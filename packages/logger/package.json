@@ -28,18 +28,6 @@
   "dependencies": {
     "@refraction-ui/shared": "workspace:*"
   },
-  "peerDependencies": {
-    "@grafana/faro-web-sdk": ">=1",
-    "@grafana/faro-web-tracing": ">=1"
-  },
-  "peerDependenciesMeta": {
-    "@grafana/faro-web-sdk": {
-      "optional": true
-    },
-    "@grafana/faro-web-tracing": {
-      "optional": true
-    }
-  },
   "devDependencies": {},
   "sideEffects": false,
   "license": "MIT",

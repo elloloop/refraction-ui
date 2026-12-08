@@ -2,24 +2,24 @@ import { describe, it, expect } from 'vitest'
 import { PRESETS, resolvePreset } from '../src/presets.js'
 
 describe('presets', () => {
-  it('development is sync, pretty, level=debug, no batch, full sample', () => {
+  it('development: pretty console output, level=debug, everything kept', () => {
     const p = PRESETS.development
     expect(p.minLevel).toBe('debug')
-    expect(p.batch).toBe(false)
     expect(p.pretty).toBe(true)
     expect(p.sampleRate).toBe(1)
-    expect(p.beaconFlush).toBe(false)
+    expect(p.console).toBe(true)
   })
 
-  it('production is batched, sampled, level>=warn, beacon flush', () => {
+  it('production: level>=warn, everything kept, no console output', () => {
     const p = PRESETS.production
     expect(p.minLevel).toBe('warn')
-    expect(p.batch).toBe(true)
-    expect(p.batchSize).toBeGreaterThan(1)
-    expect(p.sampleRate).toBeGreaterThan(0)
-    expect(p.sampleRate).toBeLessThan(1)
-    expect(p.beaconFlush).toBe(true)
+    expect(p.sampleRate).toBe(1)
     expect(p.pretty).toBe(false)
+    expect(p.console).toBe(false)
+  })
+
+  it('carries no batching settings: batching belongs to a network sink', () => {
+    expect(Object.keys(PRESETS.production).sort()).toEqual(['console', 'minLevel', 'pretty', 'sampleRate'])
   })
 
   it('resolvePreset returns a defensive copy', () => {

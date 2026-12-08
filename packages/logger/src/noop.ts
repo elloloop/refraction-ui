@@ -9,8 +9,8 @@ const NOOP_SPAN: Span = {
 
 /**
  * Returned by {@link createTelemetry} when `enabled: false`. Every method is
- * an empty stub, so a bundler can dead-code-eliminate call sites and the
- * engines (console/Faro) are never imported at runtime. Zero emissions.
+ * an empty stub, so a bundler can dead-code-eliminate call sites and no
+ * engine is constructed. Zero emissions.
  */
 export function createNoopTelemetry(): Telemetry {
   const noop: Telemetry = {
@@ -29,6 +29,12 @@ export function createNoopTelemetry(): Telemetry {
     fatal(): void {
       /* no-op */
     },
+    exception(): void {
+      /* no-op */
+    },
+    event(): void {
+      /* no-op */
+    },
     child(): Telemetry {
       return noop
     },
@@ -45,6 +51,9 @@ export function createNoopTelemetry(): Telemetry {
       /* no-op */
     },
     removeSink(): void {
+      /* no-op */
+    },
+    stop(): void {
       /* no-op */
     },
   }

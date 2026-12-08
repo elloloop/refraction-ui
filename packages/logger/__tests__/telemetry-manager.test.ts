@@ -72,21 +72,17 @@ describe('createTelemetry', () => {
       t.info('drop me too')
       t.warn('keep me')
       t.error('keep me too')
-      // Production batches — flush to deliver buffered (>= warn) records.
-      await t.flush()
       expect(sink.logs.map((l) => l.level)).toEqual(['warn', 'error'])
     })
 
-    it('explicit sampleRate overrides preset default', async () => {
-      const rnd = vi.spyOn(Math, 'random').mockReturnValue(0.9)
+    it('explicit sampleRate samples warn and below, never error or fatal', () => {
       const t = createTelemetry({ ...baseProd, sampleRate: 0 })
       const sink = createMockSink()
       t.addSink(sink)
-      t.error('sampled out')
-      await t.flush()
-      // sampleRate:0 drops before buffering — flush yields nothing.
-      expect(sink.logs).toHaveLength(0)
-      rnd.mockRestore()
+      t.warn('sampled out')
+      t.error('always kept')
+      t.fatal('kept too')
+      expect(sink.logs.map((l) => l.message)).toEqual(['always kept', 'kept too'])
     })
 
     it('sampleRate=1 keeps everything', () => {
@@ -186,7 +182,7 @@ describe('createTelemetry', () => {
       t.addSink(sink)
       const child = t.child({ sessionId: 's1' })
       child.startSpan('work', { step: 1 }).end({ attributes: { step: 2 } })
-      expect(sink.spans[0].context).toEqual({ sessionId: 's1', step: 2 })
+      expect(sink.spans[0].context).toEqual({ sessionId: 's1', step: '2' })
     })
   })
 
@@ -204,12 +200,12 @@ describe('createTelemetry', () => {
       })
     })
 
-    it('redacts deeply and case-insensitively', () => {
+    it('redacts case-insensitively, and every value arrives as text', () => {
       const t = createTelemetry({ ...baseDev, redactKeys: ['secret'] })
       const sink = createMockSink()
       t.addSink(sink)
-      t.info('m', { nested: { SECRET: 'x', ok: 1 } })
-      expect(sink.logs[0].context).toEqual({ nested: { SECRET: '[REDACTED]', ok: 1 } })
+      t.info('m', { SECRET: 'x', ok: 1 })
+      expect(sink.logs[0].context).toEqual({ SECRET: '[REDACTED]', ok: '1' })
     })
 
     it('redacts span context too', () => {
@@ -265,74 +261,44 @@ describe('createTelemetry', () => {
     })
   })
 
-  // --- Behavior: prod preset batches & flushes on pagehide ---
-  describe('prod preset batching + pagehide flush', () => {
-    const listeners = new Map<string, Array<() => void>>()
-    const g = globalThis as unknown as {
-      addEventListener?: unknown
-      document?: unknown
-    }
-    let hadAdd: boolean
-    let hadDoc: boolean
-
-    beforeEach(() => {
-      listeners.clear()
-      // Node env has no DOM — stub the page lifecycle surface the manager
-      // probes (window.addEventListener + document.visibilityState).
-      hadAdd = 'addEventListener' in g
-      hadDoc = 'document' in g
-      g.addEventListener = (type: string, fn: () => void) => {
-        const arr = listeners.get(type) ?? []
-        arr.push(fn)
-        listeners.set(type, arr)
-      }
-      g.document = { visibilityState: 'hidden' }
-    })
-    afterEach(() => {
-      if (!hadAdd) delete g.addEventListener
-      if (!hadDoc) delete g.document
-    })
-
-    it('buffers records until batchSize, then flushes', async () => {
-      const t = createTelemetry({ ...baseProd, sampleRate: 1 })
+  // --- Delivery: records reach the sinks at once; batching is a network sink's job ---
+  describe('delivery', () => {
+    it('hands every record to the sinks as it is made', () => {
+      const t = createTelemetry(baseProd)
       const sink = createMockSink()
       t.addSink(sink)
-      // batchSize is 20; emit 19 warns -> still buffered
       for (let i = 0; i < 19; i++) t.warn(`w${i}`)
-      expect(sink.logs).toHaveLength(0)
-      // 20th triggers an automatic flush
-      t.warn('w19')
-      await Promise.resolve()
-      expect(sink.logs).toHaveLength(20)
+      expect(sink.logs).toHaveLength(19)
     })
 
-    it('explicit flush() delivers buffered records and calls sink.flush', async () => {
-      const t = createTelemetry({ ...baseProd, sampleRate: 1 })
+    it('flush() calls every sink\'s flush', async () => {
+      const t = createTelemetry(baseProd)
       const sink = createMockSink()
       t.addSink(sink)
-      t.error('buffered')
-      expect(sink.logs).toHaveLength(0)
       await t.flush()
-      expect(sink.logs).toHaveLength(1)
-      expect(sink.flushCalls).toBeGreaterThanOrEqual(1)
+      expect(sink.flushCalls).toBe(1)
     })
 
-    it('registers pagehide + visibilitychange listeners and flushes on pagehide', async () => {
-      const t = createTelemetry({ ...baseProd, sampleRate: 1 })
-      const sink = createMockSink()
-      t.addSink(sink)
-      t.warn('pending')
-      expect(listeners.has('pagehide')).toBe(true)
-      expect(listeners.has('visibilitychange')).toBe(true)
-      // Fire pagehide -> buffered record should be delivered.
-      for (const fn of listeners.get('pagehide')!) fn()
-      await Promise.resolve()
-      expect(sink.logs).toHaveLength(1)
-      expect(sink.logs[0].message).toBe('pending')
+    it('production has no console sink unless asked for', () => {
+      expect(createTelemetry(baseProd).sinks).toEqual([])
+      expect(createTelemetry({ ...baseProd, console: true }).sinks).toEqual(['console'])
+      expect(createTelemetry({ ...baseDev, console: false }).sinks).toEqual([])
+    })
+
+    it('adds no page listeners of its own', () => {
+      const g = globalThis as unknown as { addEventListener?: unknown }
+      const had = 'addEventListener' in g
+      const added: string[] = []
+      g.addEventListener = (type: string) => added.push(type)
+      try {
+        createTelemetry(baseProd).warn('x')
+        expect(added).toEqual([])
+      } finally {
+        if (!had) delete g.addEventListener
+      }
     })
   })
 })
-
 
 describe('determinism (injected now/random)', () => {
   it('stamps log records from the injected clock', () => {

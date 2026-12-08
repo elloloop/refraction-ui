@@ -4,8 +4,8 @@
  * on the page. Exposes `window.__rfr_telemetry` for other scripts to call
  * debug / info / warn / error / fatal / child / startSpan / flush.
  *
- * Props mirror TelemetryConfig from @refraction-ui/logger. Faro stays fully
- * hidden — the only wiring a consumer supplies is the backend `endpoint`.
+ * Props mirror TelemetryConfig from @refraction-ui/logger. No third-party SDK is
+ * involved; records reach the sinks the consumer adds through `init`.
  */
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
@@ -13,7 +13,7 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   app: string
   /** Environment preset selector. */
   env: 'development' | 'production'
-  /** Remote collector endpoint. Omit for console-only (zero-config dev). */
+  /** Remote collector endpoint, for a network sink. None is built in yet. */
   endpoint?: string
   /** Master kill switch. `false` -> tree-shakeable noop. Defaults to true. */
   enabled?: boolean

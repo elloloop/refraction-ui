@@ -12,13 +12,14 @@
 //                            entry is still emitted for back-compat.
 //   - `getEntries`/`clear`-> backed by a recording sink owned by the logger.
 //
-// The public types/behavior are intentionally unchanged: callers that used the
-// old ad-hoc logger keep working byte-for-byte.
+// Context values are what the core accepts (text, numbers, booleans) and are
+// recorded as text, scrubbed and cut short, as every core record is.
 // ---------------------------------------------------------------------------
 
 import {
   createTelemetry,
   createMockSink,
+  type LogContext,
   type LogRecord,
   type SpanRecord,
   type Telemetry,
@@ -50,11 +51,11 @@ export interface LogEntry {
 }
 
 export interface Logger {
-  debug(category: LogCategory, message: string, context?: Record<string, unknown>): void
-  info(category: LogCategory, message: string, context?: Record<string, unknown>): void
-  warn(category: LogCategory, message: string, context?: Record<string, unknown>): void
-  error(category: LogCategory, message: string, context?: Record<string, unknown>): void
-  fatal(category: LogCategory, message: string, context?: Record<string, unknown>): void
+  debug(category: LogCategory, message: string, context?: LogContext): void
+  info(category: LogCategory, message: string, context?: LogContext): void
+  warn(category: LogCategory, message: string, context?: LogContext): void
+  error(category: LogCategory, message: string, context?: LogContext): void
+  fatal(category: LogCategory, message: string, context?: LogContext): void
   getEntries(limit?: number): LogEntry[]
   clear(): void
   measurePerformance<T>(label: string, fn: () => Promise<T>): Promise<T>
@@ -155,7 +156,7 @@ export function createLogger(opts?: LoggerOptions): Logger {
     level: LogLevel,
     category: LogCategory,
     message: string,
-    context?: Record<string, unknown>,
+    context?: LogContext,
   ): void {
     root.child({ category })[level](message, context)
   }

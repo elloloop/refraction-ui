@@ -16,7 +16,8 @@ export type { TelemetryErrorBoundaryProps } from './error-boundary.js'
 export {
   createTelemetry,
   createConsoleSink,
-  createFaroSink,
+  scrubText,
+  scrubUrl,
 } from '@refraction-ui/logger'
 
 // Re-export core types for convenience
