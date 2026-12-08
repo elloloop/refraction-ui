@@ -18,6 +18,8 @@ const configProps = [
   { name: 'redactKeys', type: 'string[]', default: '[]', description: 'Context keys whose values become [REDACTED] (case-insensitive), applied before the policy.' },
   { name: 'policy', type: 'TelemetryPolicy', default: '{}', description: 'What may leave the app: allowed log names, refused attribute keys, ignored errors, how an error is described, and the scrubber. Every record passes through it, whichever way it was made.' },
   { name: 'context', type: '() => Record<string, string>', description: 'Base context read as each record is made (current screen, client). Wins over a caller\'s keys on logs, events and spans; loses to them on exceptions.' },
+  { name: 'captureGlobalErrors', type: 'boolean', default: 'false', description: 'Report every error nothing caught and every promise rejection nobody handled, as exceptions with source window_error or unhandled_rejection. One instance listens per page; a later one replaces an earlier one.' },
+  { name: 'captureScope', type: 'CaptureScope | null', default: 'window', description: 'The page global capture listens on.' },
   { name: 'console', type: 'boolean', default: "env === 'development'", description: 'Whether records also go to the console.' },
   { name: 'now / random / warn', type: 'functions', description: 'Injected clock, sampling RNG and the core\'s own warning channel, for deterministic tests.' },
 ]

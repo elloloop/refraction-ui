@@ -1,4 +1,5 @@
 import type { CollectorSinkOptions } from './collector-sink.js'
+import type { CaptureScope } from './global-capture.js'
 
 /** Severity levels, ordered low -> high. */
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error' | 'fatal'
@@ -223,6 +224,15 @@ export interface TelemetryConfig {
    * keys on logs, events and spans, and loses to them on exceptions.
    */
   context?: () => Readonly<Record<string, string>>
+  /**
+   * Whether to report every error nothing caught and every promise rejection
+   * nobody handled, as exceptions with `source` `window_error` or
+   * `unhandled_rejection`. Only one instance listens on a page: a later one
+   * replaces an earlier one, so nothing is reported twice. Default: false.
+   */
+  captureGlobalErrors?: boolean
+  /** The page global capture listens on. Default: `window`, when there is one. */
+  captureScope?: CaptureScope | null
   /** Whether records also go to the console. Defaults to `env === 'development'`. */
   console?: boolean
   /** Clock for record timestamps and span timing (ms epoch). Default: ambient `Date.now()` — inject for deterministic tests. */

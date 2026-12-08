@@ -1,5 +1,6 @@
 import { createCollectorSink } from './collector-sink.js'
 import { createConsoleSink } from './console-sink.js'
+import { captureGlobalErrors, type CaptureScope } from './global-capture.js'
 import { createNoopTelemetry } from './noop.js'
 import {
   REFUSED_KEYS_FIELD,
@@ -78,6 +79,8 @@ export function createTelemetry(config: TelemetryConfig): Telemetry {
   /** Insertion-ordered sink names. */
   const sinkOrder: string[] = []
   let stopped = false
+  /** Stops listening for the page's uncaught failures, when this instance listens. */
+  let stopCapture: (() => void) | undefined
 
   function addSinkInternal(sink: TelemetrySink): void {
     if (stopped) return
@@ -174,6 +177,7 @@ export function createTelemetry(config: TelemetryConfig): Telemetry {
 
   function stop(): void {
     if (stopped) return
+    stopCapture?.()
     for (const name of sinkOrder) {
       const sink = sinks.get(name)
       try {
@@ -351,7 +355,24 @@ export function createTelemetry(config: TelemetryConfig): Telemetry {
     return logger
   }
 
-  return makeLogger({})
+  const root = makeLogger({})
+  const captureScope = config.captureScope === undefined ? defaultCaptureScope() : config.captureScope
+  if (config.captureGlobalErrors === true && captureScope !== null) {
+    stopCapture = captureGlobalErrors(
+      captureScope,
+      (error, source) => root.exception(error, { source }),
+      policy.ignoreMessages,
+    )
+  }
+  return root
+}
+
+/** The page's window, when there is one to listen on. */
+function defaultCaptureScope(): CaptureScope | null {
+  const page = globalThis as unknown as Partial<CaptureScope>
+  return typeof page.addEventListener === 'function' && typeof page.removeEventListener === 'function'
+    ? (page as CaptureScope)
+    : null
 }
 
 export type { TelemetryPreset }

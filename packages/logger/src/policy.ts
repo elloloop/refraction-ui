@@ -1,4 +1,5 @@
 import { scrubText } from '@refraction-ui/shared'
+import { matches } from './global-capture.js'
 import { stackFrames } from './stack-frames.js'
 import type { LogContext, StackFrame, TelemetryPolicy } from './types.js'
 
@@ -95,7 +96,7 @@ export function messageOf(error: unknown): string {
 export function isIgnored(error: unknown, policy: ResolvedPolicy): boolean {
   if (policy.ignore(error)) return true
   const message = messageOf(error)
-  return policy.ignoreMessages.some((pattern) => pattern.test(message))
+  return policy.ignoreMessages.some((pattern) => matches(pattern, message))
 }
 
 /** An exception's parts as the policy lets them leave. */

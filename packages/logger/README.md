@@ -74,6 +74,8 @@ await telemetry.flush()
 | `redactKeys` | `string[]?` | Context keys (case-insensitive) whose values become `[REDACTED]`, before the policy. |
 | `policy` | `TelemetryPolicy?` | What may leave: `checkName`, `refusedAs`, `ignore`, `ignoreMessages`, `describeError`, `scrub`, `maxValueLength`. |
 | `context` | `() => Record<string, string>` | Base context read per record; wins over a caller on logs/events/spans, loses on exceptions. |
+| `captureGlobalErrors` | `boolean?` | Report uncaught errors and unhandled rejections as exceptions (`source` `window_error` / `unhandled_rejection`). One instance per page. Default `false`. |
+| `captureScope` | `CaptureScope \| null` | The page it listens on. Default `window`. |
 | `console` | `boolean?` | Console output. Default: `env === 'development'`. |
 | `now` / `random` / `warn` | functions | Injected clock, sampling RNG and the core's own warning channel. |
 

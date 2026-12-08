@@ -71,6 +71,8 @@ export type {
   CollectorMeta,
 } from './collector-wire.js'
 export { browserSummary } from './browser-summary.js'
+export { captureGlobalErrors } from './global-capture.js'
+export type { CaptureScope, CaptureSource } from './global-capture.js'
 export type { BrowserSummary } from './browser-summary.js'
 
 // Kill switch
