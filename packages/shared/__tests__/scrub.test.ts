@@ -72,6 +72,33 @@ describe('scrubUrl on a URL carried in a parameter', () => {
     const raw = 'https://a.test/auth/login/?return_to=%2Fjobs%2Fnova%3Fapply%3D1'
     expect(scrubUrl(raw)).toBe(raw)
   })
+
+  it('reads a relative return address relative to nothing, and gives it back relative', () => {
+    const scrubbed = scrubUrl('https://a.test/?return_to=page%3Ftoken%3Ds')
+    expect(new URL(scrubbed).searchParams.get('return_to')).toBe('/page?token=redacted')
+  })
+
+  it('keeps a protocol-relative return address absolute, on its own host', () => {
+    const scrubbed = scrubUrl('https://a.test/?return_to=%2F%2Fother.test%2Fx%3Ftoken%3Ds')
+    expect(new URL(scrubbed).searchParams.get('return_to')).toBe('http://other.test/x?token=redacted')
+  })
+
+  it('treats a host that only starts like the placeholder as the absolute address it is', () => {
+    const scrubbed = scrubUrl(
+      'https://a.test/?return_to=http%3A%2F%2Fnested.invalid.example.test%2Fx%3Ftoken%3Ds',
+    )
+    expect(new URL(scrubbed).searchParams.get('return_to')).toBe(
+      'http://nested.invalid.example.test/x?token=redacted',
+    )
+  })
+
+  it('stays fast on a long hostile parameter value', () => {
+    const hostile = `https://a.test/?next=${'%23'.repeat(100_000)}`
+    const started = Date.now()
+    scrubUrl(hostile)
+    scrubText(`see ${hostile}`)
+    expect(Date.now() - started).toBeLessThan(1_000)
+  })
 })
 
 describe('scrubText', () => {
