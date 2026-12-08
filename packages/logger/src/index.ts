@@ -40,6 +40,38 @@ export { MAX_FRAMES, stackFrames } from './stack-frames.js'
 // Built-in transports
 export { createConsoleSink } from './console-sink.js'
 export type { ConsoleSinkOptions } from './console-sink.js'
+export { COLLECTOR_SINK, createCollectorSink } from './collector-sink.js'
+export type { CollectorScope, CollectorSinkOptions } from './collector-sink.js'
+export {
+  BATCH_DELAY_MS,
+  CLOSING_FRAMES,
+  DROPPED_EVENT,
+  FIRST_PAUSE_MS,
+  KEEPALIVE_BUDGET_BYTES,
+  LONGEST_PAUSE_MS,
+  LONGEST_RETRY_WAIT_MS,
+  MAX_BATCH,
+  MAX_KEYS,
+  MAX_QUEUE,
+  RECEIVER_UNREACHABLE,
+  REPEAT_WINDOW_MS,
+  RETRY_DELAY_MS,
+  createCollector,
+  deliverByFetch,
+} from './collector.js'
+export type { Collector, CollectorOptions, CollectorReport, Deliver, Delivery } from './collector.js'
+export { COLLECTOR_SDK, collectorBody } from './collector-wire.js'
+export type {
+  CollectorBody,
+  CollectorEvent,
+  CollectorException,
+  CollectorItem,
+  CollectorLevel,
+  CollectorLog,
+  CollectorMeta,
+} from './collector-wire.js'
+export { browserSummary } from './browser-summary.js'
+export type { BrowserSummary } from './browser-summary.js'
 
 // Kill switch
 export { createNoopTelemetry } from './noop.js'

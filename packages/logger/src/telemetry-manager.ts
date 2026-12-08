@@ -1,3 +1,4 @@
+import { createCollectorSink } from './collector-sink.js'
 import { createConsoleSink } from './console-sink.js'
 import { createNoopTelemetry } from './noop.js'
 import {
@@ -80,7 +81,17 @@ export function createTelemetry(config: TelemetryConfig): Telemetry {
 
   function addSinkInternal(sink: TelemetrySink): void {
     if (stopped) return
-    if (!sinks.has(sink.name)) sinkOrder.push(sink.name)
+    const replaced = sinks.get(sink.name)
+    if (replaced === undefined) sinkOrder.push(sink.name)
+    else if (replaced !== sink) {
+      // A sink replaced under its name is stopped, so it does not go on sending
+      // (a collector's page listeners and timers) beside the new one.
+      try {
+        replaced.stop?.()
+      } catch (error) {
+        warn(`telemetry: sink ${sink.name} stop failed (${messageOf(error) || exceptionTypeOf(error)})`)
+      }
+    }
     sinks.set(sink.name, sink)
   }
 
@@ -89,9 +100,25 @@ export function createTelemetry(config: TelemetryConfig): Telemetry {
   }
 
   if (config.endpoint) {
-    // No network sink is built in yet: say so once, rather than let an app
-    // that set an endpoint believe its records are being sent.
-    warn('telemetry: `endpoint` is set, but no network sink is built in yet; add one with addSink.')
+    if (config.release && config.environment) {
+      addSinkInternal(
+        createCollectorSink({
+          url: config.endpoint,
+          app: config.app,
+          release: config.release,
+          environment: config.environment,
+          sdk: config.sdk,
+          sendSpans: config.sendSpans,
+          ...config.collector,
+          now,
+          warn,
+        }),
+      )
+    } else {
+      // A report without its release and environment cannot be found or kept
+      // apart in the receiver: say so once, rather than send it unlabelled.
+      warn('telemetry: `endpoint` is set without `release` and `environment`, so nothing is sent.')
+    }
   }
 
   /** Whether a record at `level` is kept: at or above the minimum, and inside its sample. */

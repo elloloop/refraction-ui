@@ -62,7 +62,11 @@ await telemetry.flush()
 | --- | --- | --- |
 | `app` | `string` | Logical app/service name on every record. **Required.** |
 | `env` | `'development' \| 'production'` | Selects a behavior preset. **Required.** |
-| `endpoint` | `string?` | Remote collector URL, for a network sink. No network sink is built in yet. |
+| `endpoint` | `string?` | A browser receiver's collect URL. With `release` and `environment`, attaches the collector sink; otherwise warns once and sends nothing. |
+| `release` / `environment` | `string?` | The receiver's `release` and `env` labels. Required with `endpoint`. |
+| `sdk` | `{ name, version }?` | Who wrote the payload. Default `refraction-ui-telemetry`. |
+| `sendSpans` | `boolean?` | Whether the collector sends spans, as `span.<name>` events. Default `false`. |
+| `collector` | `{ scope?, deliver?, setTimer? }` | The collector's seams, for tests or an own transport. |
 | `enabled` | `boolean?` | `false` → tree-shakeable noop, zero emissions. Default `true`. |
 | `minLevel` | `LogLevel?` | Records below it are dropped. Defaults to the preset. |
 | `sampleRate` | `number?` | `0..1` kept fraction of `debug`/`info`/`warn`. Default `1`. `error`, `fatal`, exceptions and events are never sampled. |
@@ -130,7 +134,13 @@ interface TelemetrySink {
 
 Built-ins:
 
-- `createConsoleSink(options?)` — default zero-dependency transport.
+- `createConsoleSink(options?)` — the development console transport.
+- `createCollectorSink(options)` — sends to a browser receiver (Grafana Alloy
+  `faro.receiver`) in Faro's payload shape, with no third-party code: batches
+  of 20 within 5 s, repeats counted per minute, losses counted
+  (`diagnostics_dropped`), a pause that doubles to 5 minutes for a receiver
+  that cannot be reached, one retry while the page is open, and a closing
+  page's requests kept within the browser's 60 KB keepalive budget.
 - `createNoopTelemetry()` — the kill-switch logger (used internally when
   `enabled: false`).
 

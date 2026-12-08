@@ -1,3 +1,5 @@
+import type { CollectorSinkOptions } from './collector-sink.js'
+
 /** Severity levels, ordered low -> high. */
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error' | 'fatal'
 
@@ -172,11 +174,26 @@ export interface TelemetryConfig {
   /** Environment preset selector. */
   env: TelemetryEnv
   /**
-   * Remote collector endpoint, for a network sink. No network sink is built in
-   * yet: records go to the console sink (in development) and to sinks added
-   * with `addSink`.
+   * A browser receiver's collect URL (a Grafana Alloy `faro.receiver`). With
+   * `release` and `environment` it attaches the collector sink, which sends
+   * records in Faro's payload shape with no third-party code. Without them the
+   * manager warns once and sends nothing.
    */
   endpoint?: string
+  /** The build: its version and id (the receiver's `release` label). Required with `endpoint`. */
+  release?: string
+  /** Where it runs: `prod`, `preview` (the receiver's `env` label). Required with `endpoint`. */
+  environment?: string
+  /** Who wrote the payload. Default: `{ name: 'refraction-ui-telemetry', version: '1' }`. */
+  sdk?: { name: string; version: string }
+  /** Whether the collector sends finished spans, as `span.<name>` events. Default: false. */
+  sendSpans?: boolean
+  /**
+   * The collector's seams: its page scope, delivery and timer. For tests, and
+   * for an app that delivers through its own transport. The clock and warning
+   * channel are `now` and `warn` below.
+   */
+  collector?: Pick<CollectorSinkOptions, 'scope' | 'deliver' | 'setTimer'>
   /**
    * Master kill switch. When `false`, a tree-shakeable noop logger is
    * returned and zero records are ever produced. Defaults to `true`.

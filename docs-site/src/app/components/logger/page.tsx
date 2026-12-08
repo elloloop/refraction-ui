@@ -5,7 +5,12 @@ import { InstallCommand } from '@/components/install-command'
 const configProps = [
   { name: 'app', type: 'string', description: 'Logical app/service name attached to every record. Required.' },
   { name: 'env', type: "'development' | 'production'", description: 'Selects a behavior preset (minimum level, default sampling, console output). Required.' },
-  { name: 'endpoint', type: 'string', description: 'Remote collector URL, for a network sink. No network sink is built in yet; records go to the console (in development) and to sinks you add.' },
+  { name: 'endpoint', type: 'string', description: 'A browser receiver\'s collect URL (a Grafana Alloy faro.receiver). With release and environment it attaches the collector sink; without them the logger warns once and sends nothing.' },
+  { name: 'release', type: 'string', description: 'The build: version and id (the receiver\'s release label). Required with endpoint.' },
+  { name: 'environment', type: 'string', description: 'Where it runs, e.g. prod or preview (the receiver\'s env label). Required with endpoint.' },
+  { name: 'sdk', type: '{ name: string; version: string }', default: "{ name: 'refraction-ui-telemetry', version: '1' }", description: 'Who wrote the payload, as the receiver records it.' },
+  { name: 'sendSpans', type: 'boolean', default: 'false', description: 'Whether the collector sends finished spans, as span.<name> events.' },
+  { name: 'collector', type: '{ scope?, deliver?, setTimer? }', description: 'The collector\'s seams: the page it listens on, its delivery and its timer. For tests, or an app with its own transport.' },
   { name: 'enabled', type: 'boolean', default: 'true', description: 'Master kill switch. When false a tree-shakeable noop logger is returned — zero records, no engine import, zero runtime cost.' },
   { name: 'minLevel', type: 'LogLevel', default: 'preset', description: 'Records below this level are dropped. Defaults to debug in development, warn in production.' },
   { name: 'sampleRate', type: 'number', default: '1', description: 'Fraction of debug, info and warn records kept, 0..1. error, fatal, exceptions and events are never sampled.' },
@@ -103,6 +108,17 @@ const prod = createTelemetry({
 })
 prod.debug('cache miss')             // dropped (below warn)
 prod.error('checkout failed', { orderId: 'o-9' }) // never sampled`
+
+const collectorCode = `const telemetry = createTelemetry({
+  app: 'notes',
+  env: 'production',
+  endpoint: 'https://telemetry.example.com/collect',
+  release: '1.4.2+abcdef123456',
+  environment: 'prod',
+  policy: { /* what may leave the app */ },
+})
+
+telemetry.exception(error, { source: 'render' }) // batched, sent within 5 seconds`
 
 const policyCode = `// Every record passes through the policy, however it was made: a logger
 // method, useLogger, the error boundary. Nothing can skip it.
@@ -348,6 +364,27 @@ export default function LoggerPage() {
         </p>
         <PropsTable props={presetRows.map((r) => ({ name: r.name, type: `dev: ${r.type}`, default: `prod: ${r.default}`, description: r.description }))} />
         <CodeBlock code={devProdCode} />
+      </section>
+
+      <div className="h-px bg-border" />
+
+      {/* Collector */}
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Sending to a receiver</h2>
+        <p className="text-sm text-muted-foreground">
+          With <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">endpoint</code>,{' '}
+          <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">release</code> and{' '}
+          <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">environment</code>, the
+          collector sink sends records to a browser receiver in Faro&apos;s payload shape, with no third-party
+          code. Reports wait up to 5 seconds and go 20 to a request; the same report within a minute is
+          counted, not sent; a receiver that cannot be reached is paused (30 seconds, doubling to 5 minutes)
+          and what it missed is counted in a <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">diagnostics_dropped</code> event.
+          A failed request is retried once while the page is open. When the page is hidden or closed,
+          what is waiting goes at once, kept alive and within the browser&apos;s keepalive budget: stacks are
+          cut, then reports are dropped and counted in the same request, rather than sent as requests the
+          browser would cancel.
+        </p>
+        <CodeBlock code={collectorCode} />
       </section>
 
       <div className="h-px bg-border" />

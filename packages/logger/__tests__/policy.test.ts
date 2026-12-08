@@ -332,10 +332,11 @@ describe('review follow-ups', () => {
     expect(sink.events[0].key.endsWith('-a')).toBe(true)
   })
 
-  it('warns once that an endpoint has no built-in network sink yet', () => {
-    const { warn } = setup({ endpoint: 'https://collector.example/collect' })
+  it('warns once and sends nothing for an endpoint without release and environment', () => {
+    const { t, warn } = setup({ endpoint: 'https://collector.example/collect' })
     expect(warn).toHaveBeenCalledTimes(1)
-    expect(warn.mock.calls[0][0]).toContain('no network sink is built in yet')
+    expect(warn.mock.calls[0][0]).toContain('without `release` and `environment`')
+    expect(t.sinks).not.toContain('collector')
   })
 })
 
