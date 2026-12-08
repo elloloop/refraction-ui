@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import * as React from 'react'
 import { renderToString } from 'react-dom/server'
+import { createTelemetry, createMockSink } from '@refraction-ui/logger'
 import {
   TelemetryProvider,
   useTelemetry,
@@ -157,5 +158,24 @@ describe('useLogger (SSR)', () => {
     expect(() => {
       renderToString(React.createElement(ScopedConsumer))
     }).not.toThrow()
+  })
+})
+
+describe('TelemetryProvider with an instance the app made', () => {
+  it('gives every hook that instance, and makes none of its own', () => {
+    const telemetry = createTelemetry({ app: 'test-app', env: 'production' })
+    telemetry.addSink(createMockSink('app-sink'))
+    function Probe() {
+      const provided = useTelemetry()
+      return React.createElement('span', {
+        'data-same': String(provided === telemetry),
+        'data-sinks': JSON.stringify(provided.sinks),
+      })
+    }
+    const html = renderToString(
+      React.createElement(TelemetryProvider, { telemetry }, React.createElement(Probe)),
+    )
+    expect(html).toContain('data-same="true"')
+    expect(html).toContain('data-sinks="[&quot;app-sink&quot;]"')
   })
 })

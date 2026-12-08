@@ -11,7 +11,7 @@ export interface TelemetryErrorBoundaryProps {
   fallback?:
     | React.ReactNode
     | ((error: Error, reset: () => void) => React.ReactNode)
-  /** Extra bound context attached to the reported error record. */
+  /** Context added to the reported exception, after `source: 'render'`. */
   context?: LogContext
   /** Invoked after the error has been reported to the telemetry sink. */
   onError?: (error: Error, info: React.ErrorInfo) => void
@@ -22,9 +22,9 @@ interface TelemetryErrorBoundaryState {
 }
 
 /**
- * TelemetryErrorBoundary — a React error boundary that reports caught render
- * errors to the provider's telemetry sink (at `error` level) before showing
- * an optional fallback.
+ * TelemetryErrorBoundary — a React error boundary that reports a caught render
+ * error through the provider's telemetry as an exception (`source` `render`,
+ * plus the `context` prop) before showing an optional fallback.
  *
  * ```tsx
  * <TelemetryErrorBoundary fallback={<p>Something broke.</p>}>
@@ -48,15 +48,9 @@ export class TelemetryErrorBoundary extends React.Component<
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo): void {
-    const telemetry = this.context?.telemetry
-    if (telemetry) {
-      telemetry.error(error.message, {
-        ...this.props.context,
-        name: error.name,
-        stack: error.stack,
-        componentStack: info.componentStack,
-      })
-    }
+    // Reported as an exception: its type, scrubbed message and stack frames come
+    // from the core's policy, like every other failure the app reports.
+    this.context?.telemetry.exception(error, { source: 'render', ...this.props.context })
     this.props.onError?.(error, info)
   }
 

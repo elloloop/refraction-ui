@@ -2,6 +2,8 @@
 export { TelemetryProvider, useTelemetry, useLogger } from './telemetry-provider.js'
 export type {
   TelemetryProviderProps,
+  TelemetryInstanceProviderProps,
+  TelemetryConfigProviderProps,
   TelemetryContextValue,
 } from './telemetry-provider.js'
 

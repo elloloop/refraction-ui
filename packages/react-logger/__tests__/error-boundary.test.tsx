@@ -93,7 +93,7 @@ describe('TelemetryErrorBoundary fallback rendering', () => {
  * this monorepo and adding one is out of scope for this package.
  */
 describe('TelemetryErrorBoundary reporting (componentDidCatch)', () => {
-  it('reports a captured error to the telemetry sink at error level', () => {
+  it('reports a captured error as an exception, with source render and its context', () => {
     const telemetry = createTelemetry({ app: 'test-app', env: 'development' })
     const sink = createMockSink('boundary-sink')
     telemetry.addSink(sink)
@@ -109,13 +109,13 @@ describe('TelemetryErrorBoundary reporting (componentDidCatch)', () => {
       componentStack: '\n    in Boom\n    in TelemetryErrorBoundary',
     } as React.ErrorInfo)
 
-    expect(sink.logs).toHaveLength(1)
-    const record = sink.logs[0]
-    expect(record.level).toBe('error')
-    expect(record.message).toBe('render exploded')
-    expect(record.context.name).toBe('Error')
-    expect(record.context.sessionId).toBe('s-9')
-    expect(record.context.componentStack).toContain('in Boom')
+    expect(sink.logs).toEqual([])
+    expect(sink.exceptions).toHaveLength(1)
+    const record = sink.exceptions[0]
+    expect(record.type).toBe('Error')
+    expect(record.value).toBe('render exploded')
+    expect(record.context).toEqual({ source: 'render', sessionId: 's-9' })
+    expect(record.frames.length).toBeGreaterThan(0)
   })
 
   it('invokes the onError callback after reporting', () => {
@@ -138,7 +138,7 @@ describe('TelemetryErrorBoundary reporting (componentDidCatch)', () => {
     } as React.ErrorInfo)
 
     expect(received).toBe(error)
-    expect(sink.logs).toHaveLength(1)
+    expect(sink.exceptions).toHaveLength(1)
   })
 
   it('does not throw when rendered without a TelemetryProvider', () => {

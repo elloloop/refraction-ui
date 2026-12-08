@@ -55,7 +55,7 @@ const telemetryMembers = [
 ]
 
 const providerProps = [
-  { name: 'value', type: 'Telemetry', description: 'A telemetry instance from createTelemetry(). Create it once, outside render.' },
+  { name: 'telemetry', type: 'Telemetry', description: 'A telemetry instance from createTelemetry(), made once outside render (it may start before React). Or pass the createTelemetry config as props instead, and the provider makes one, once.' },
   { name: 'children', type: 'React.ReactNode', description: 'Subtree that gains access to the logger via useLogger / useSpan.' },
 ]
 
@@ -173,7 +173,7 @@ const telemetry = createTelemetry({
 })
 
 export function Providers({ children }: { children: React.ReactNode }) {
-  return <TelemetryProvider value={telemetry}>{children}</TelemetryProvider>
+  return <TelemetryProvider telemetry={telemetry}>{children}</TelemetryProvider>
 }`
 
 const useLoggerCode = `'use client'
@@ -229,9 +229,9 @@ const telemetry = createTelemetry({ app: 'interview-app', env: 'production' })
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
-    <TelemetryProvider value={telemetry}>
-      {/* Any thrown render error is logged at error level with the
-          component stack, then the fallback is shown. */}
+    <TelemetryProvider telemetry={telemetry}>
+      {/* Any thrown render error is reported as an exception (source
+          'render', scrubbed, with its stack frames), then the fallback is shown. */}
       <TelemetryErrorBoundary
         fallback={<p>Something went wrong. The team has been notified.</p>}
       >
@@ -456,8 +456,10 @@ export default function LoggerPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">React: TelemetryErrorBoundary</h2>
         <p className="text-sm text-muted-foreground">
-          A React error boundary that logs any thrown render error at <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">error</code> level
-          (with the component stack) through the nearest provider, then renders a fallback.
+          A React error boundary that reports any thrown render error as an exception
+          (<code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">source: &apos;render&apos;</code> plus its
+          {' '}<code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">context</code> prop, through the policy)
+          via the nearest provider, then renders a fallback.
         </p>
         <CodeBlock code={errorBoundaryCode} />
       </section>
