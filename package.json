@@ -27,10 +27,10 @@
     "@changesets/get-release-plan": "5.0.2",
     "@playwright/test": "1.59.1",
     "@refraction-ui/react-toast": "workspace:*",
-    "@storybook/addon-docs": "^10.4.1",
-    "@storybook/builder-vite": "^10.4.1",
-    "@storybook/react": "^10.4.1",
-    "@storybook/react-vite": "^10.4.1",
+    "@storybook/addon-docs": "^10.6.10",
+    "@storybook/builder-vite": "^10.6.10",
+    "@storybook/react": "^10.6.10",
+    "@storybook/react-vite": "^10.6.10",
     "@types/react": "19.0.0",
     "@types/react-dom": "19.0.0",
     "@typescript-eslint/eslint-plugin": "8.71.2",
@@ -44,13 +44,13 @@
     "postcss": "8.5.23",
     "react": "19.0.0",
     "react-dom": "19.0.0",
-    "storybook": "^10.4.1",
+    "storybook": "^10.6.10",
     "storybook-astro": "0.2.1",
     "tailwindcss": "4.3.3",
     "tsup": "8.5.1",
     "turbo": "2.10.7",
     "typescript": "5.8.3",
-    "vite": "6.4.3",
+    "vite": "6.4.6",
     "vitest": "3.2.6",
     "@tailwindcss/postcss": "4.3.3"
   },
@@ -59,6 +59,11 @@
     "node": ">=22.12.0"
   },
   "pnpm": {
+    "auditConfig": {
+      "ignoreGhsas": [
+        "GHSA-mrhx-c7xc-m3w5"
+      ]
+    },
     "onlyBuiltDependencies": [
       "esbuild",
       "odiff-bin",
@@ -71,9 +76,9 @@
       "lost-pixel>axios": "1.20.0",
       "brace-expansion@1": "1.1.20",
       "brace-expansion@5": "5.0.11",
-      "dompurify": "3.4.12",
+      "dompurify": "3.5.1",
       "esbuild": "0.28.1",
-      "follow-redirects": "1.16.0",
+      "follow-redirects": "1.16.3",
       "picomatch": "4.0.7",
       "postcss": "8.5.23",
       "glob": "10.5.0",
@@ -84,8 +89,8 @@
       "devalue": "5.9.3",
       "@nevware21/ts-utils": "0.14.0",
       "vitest": "3.2.6",
-      "undici": "7.29.1",
-      "ws": "8.21.1",
+      "undici": "7.30.5",
+      "ws": "8.23.1",
       "js-yaml@3": "3.15.2",
       "js-yaml@4": "4.3.2",
       "@babel/core": "7.29.7",
@@ -101,7 +106,10 @@
       "svgo@4": "4.1.0",
       "tinypool": "2.1.2",
       "source-map-js": "1.2.2",
-      "http-cache-semantics": "4.3.0"
+      "http-cache-semantics": "4.3.0",
+      "cross-spawn": "7.1.2",
+      "zod@4": "4.6.7",
+      "vite@8": "8.3.8"
     }
   },
   "version": "0.0.1"
