@@ -186,6 +186,12 @@ export interface RefractionComposerProps
   renderSuggestion?: (candidate: ComposerCandidate, context: SuggestionRenderContext) => React.ReactNode
   /** Attachments staged at creation (SSR-deterministic, e.g. restored drafts). */
   initialAttachments?: ComposerAttachmentDraft[]
+  /**
+   * Draw the composer's own row of attachment chips (default true); false when
+   * the host draws them (its own thumbnails, upload progress, retry), while the
+   * composer still stages, validates and submits the attachments.
+   */
+  attachmentTray?: boolean
   draftStore?: ComposerDraftStore
   draftKey?: string
   validator?: ComposerValidator
@@ -352,6 +358,7 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
       onAttachmentRejected,
       onEvent,
       apiRef,
+      attachmentTray = true,
       id,
       className,
       ...rest
@@ -1012,7 +1019,7 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
             </div>
           )}
 
-          {state.attachments.length > 0 && (
+          {attachmentTray && state.attachments.length > 0 && (
             <div className={composerTrayClass}>
               {state.attachments.map((attachment) => (
                 <span

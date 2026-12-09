@@ -138,6 +138,22 @@ describe('RefractionComposer (interaction, jsdom)', () => {
     expect(onChange).toHaveBeenNthCalledWith(2, 'ab')
   })
 
+  it('submits the staged attachments when the host draws them (attachmentTray false)', () => {
+    const onSubmit = vi.fn<(s: ComposerSubmission) => void>()
+    render(
+      <RefractionComposer
+        attachmentTray={false}
+        initialAttachments={[{ kind: 'file', name: 'report.pdf', sizeBytes: 1024 }]}
+        onSubmit={onSubmit}
+      />,
+    )
+    const el = textarea()
+    typeText(el, 'see attached')
+    keyDown(el, 'Enter')
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    expect(onSubmit.mock.calls[0][0].attachments.map((a) => a.name)).toEqual(['report.pdf'])
+  })
+
   it('H2 Enter submits (payload + clear); Shift+Enter stays a newline; whitespace-only is a guarded no-op', () => {
     const onSubmit = vi.fn<(s: ComposerSubmission) => void>()
     render(<RefractionComposer onSubmit={onSubmit} />)

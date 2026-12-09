@@ -12,6 +12,9 @@ export const SlashAndEmoji = {
 export const Attachments = {
   render: () => <ComposerExamples section="attachments" />,
 }
+export const HostDrawnAttachments = {
+  render: () => <ComposerExamples section="hostAttachments" />,
+}
 export const BusyStop = { render: () => <ComposerExamples section="busyStop" /> }
 export const EditMode = { render: () => <ComposerExamples section="editMode" /> }
 export const States = { render: () => <ComposerExamples section="states" /> }
