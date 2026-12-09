@@ -186,6 +186,12 @@ export interface RefractionComposerProps
   renderSuggestion?: (candidate: ComposerCandidate, context: SuggestionRenderContext) => React.ReactNode
   /** Attachments staged at creation (SSR-deterministic, e.g. restored drafts). */
   initialAttachments?: ComposerAttachmentDraft[]
+  /**
+   * Draw the composer's own row of attachment chips (default true); false when
+   * the host draws them (its own thumbnails, upload progress, retry), while the
+   * composer still stages, validates and submits the attachments.
+   */
+  attachmentTray?: boolean
   draftStore?: ComposerDraftStore
   draftKey?: string
   validator?: ComposerValidator
@@ -352,6 +358,7 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
       onAttachmentRejected,
       onEvent,
       apiRef,
+      attachmentTray = true,
       id,
       className,
       ...rest
@@ -397,6 +404,18 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
       () => new Set(),
     )
     const exitTimersRef = React.useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map())
+    // The preview links addFiles made for pasted, dropped or picked files. Each is released when
+    // its attachment is removed or reset away, however that happens, or when the composer unmounts
+    // with it still staged; a submitted one goes to the host with the submission and is kept.
+    const createdPreviewsRef = React.useRef<Set<string>>(new Set())
+    // Releases a preview link this composer made, once; a host's own links (initialAttachments,
+    // addAttachment through apiRef) are the host's to release.
+    const releasePreview = (previewUrl: string | undefined) => {
+      if (previewUrl === undefined || !createdPreviewsRef.current.delete(previewUrl)) return
+      if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+        URL.revokeObjectURL(previewUrl)
+      }
+    }
 
     // One stable config object. The core reads maxLength/maxAttachments/
     // validator/replyToMessageId/draft fields lazily on each operation, so
@@ -471,20 +490,60 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
     const listId = `${idBase}-listbox`
     const optionId = (index: number) => `${idBase}-option-${index}`
 
+    // The handle a host gets: the core itself, except that removing or resetting through it also
+    // releases the preview links this composer made for what it removes. A host that draws its own
+    // chips (attachmentTray={false}) removes through here, so nothing it removes keeps its link.
+    const hostApi = React.useMemo<ComposerAPI>(() => {
+      const previewsOf = (keep: (id: string) => boolean): (string | undefined)[] =>
+        api
+          .getState()
+          .attachments.filter((attachment) => !keep(attachment.id))
+          .map((attachment) => attachment.previewUrl)
+      return new Proxy(api, {
+        get(target, property, receiver) {
+          if (property === 'removeAttachment') {
+            return (id: string) => {
+              const released = previewsOf((other) => other !== id)
+              target.removeAttachment(id)
+              released.forEach(releasePreview)
+            }
+          }
+          if (property === 'reset') {
+            return () => {
+              const released = previewsOf(() => false)
+              target.reset()
+              released.forEach(releasePreview)
+            }
+          }
+          return Reflect.get(target, property, receiver)
+        },
+      })
+      // releasePreview reads only refs, so `api` is the only dependency.
+    }, [api])
+
+    React.useEffect(
+      () => () => {
+        // Unmounting with files still staged: their links would outlive the composer.
+        for (const attachment of api.getState().attachments) releasePreview(attachment.previewUrl)
+      },
+      // releasePreview reads only refs, so `api` is the only dependency.
+      [api],
+    )
+
     React.useEffect(() => {
       if (!apiRef) return
       if (typeof apiRef === 'function') {
-        apiRef(api)
+        apiRef(hostApi)
         return () => {
           apiRef(null)
         }
       }
       const mutableRef = apiRef as React.MutableRefObject<ComposerAPI | null>
-      mutableRef.current = api
+      mutableRef.current = hostApi
       return () => {
         mutableRef.current = null
       }
-    }, [apiRef, api])
+    }, [apiRef, hostApi])
 
     // ---- prop → core sync -------------------------------------------------
 
@@ -685,22 +744,13 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
             if (previewUrl !== undefined) URL.revokeObjectURL(previewUrl)
             continue
           }
+          if (previewUrl !== undefined) createdPreviewsRef.current.add(previewUrl)
           const added = api.getState().attachments.find((a) => a.id === attachmentId)
           if (added) onAttachmentAddRef.current?.(added, file)
         }
       },
       [api, onAttachmentAddRef],
     )
-
-    const releasePreview = (previewUrl: string | undefined) => {
-      if (
-        previewUrl !== undefined &&
-        typeof URL !== 'undefined' &&
-        typeof URL.revokeObjectURL === 'function'
-      ) {
-        URL.revokeObjectURL(previewUrl)
-      }
-    }
 
     // Remove with an exit animation, then drop from core state. Reduced motion
     // (or SSR) removes immediately — no interpolation, still full feedback.
@@ -1012,7 +1062,7 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
             </div>
           )}
 
-          {state.attachments.length > 0 && (
+          {attachmentTray && state.attachments.length > 0 && (
             <div className={composerTrayClass}>
               {state.attachments.map((attachment) => (
                 <span
