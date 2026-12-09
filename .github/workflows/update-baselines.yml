@@ -22,7 +22,8 @@ permissions:
 jobs:
   update-baselines:
     if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'regen-baselines'
-    runs-on: ubuntu-latest
+    # Playwright cannot install Chromium on ubuntu-latest (26.04); the visual references are made on 24.04.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:

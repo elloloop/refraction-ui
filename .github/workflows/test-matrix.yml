@@ -83,7 +83,8 @@ jobs:
         run: pnpm turbo run lint typecheck test build --filter="*astro*" --continue
 
   test-matrix-flutter:
-    runs-on: ubuntu-latest
+    # Playwright cannot install Chromium on ubuntu-latest (26.04); the visual references are made on 24.04.
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     steps:
@@ -181,7 +182,8 @@ jobs:
           flutter build $SMOKE_BUILD
 
   browser-tests:
-    runs-on: ubuntu-latest
+    # Playwright cannot install Chromium on ubuntu-latest (26.04); the visual references are made on 24.04.
+    runs-on: ubuntu-24.04
     needs: [test-matrix-react, test-matrix-astro, test-matrix-flutter]
     permissions:
       contents: read
