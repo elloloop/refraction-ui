@@ -144,12 +144,13 @@ export interface TelemetryPolicy {
    */
   checkName?: (name: string) => boolean
   /**
-   * For a log, event or span attribute key that may not be sent, the name it
-   * is listed under in `refused_keys` (the key itself, or a placeholder when
-   * the key's text could carry anything); `undefined` when it may be sent.
-   * Exception context is not filtered by key: it is what the app's own capture
-   * code sets (`source`, a digest, a trace id), and it is scrubbed like the rest.
-   * Default: every key is allowed.
+   * For a context key that may not be sent, on a log, event, span or
+   * exception (an error boundary's `context` included), the name it is listed
+   * under in `refused_keys` (the key itself, or a placeholder when the key's
+   * text could carry anything); `undefined` when it may be sent. An
+   * exception's `source` (where it was caught) is the logger's own field and
+   * always kept. The app's base `context` and what `describeError` adds are the
+   * app's own and only scrubbed. Default: every key is allowed.
    */
   refusedAs?: (key: string) => string | undefined
   /** Errors never reported, such as a request the app cancelled itself. */

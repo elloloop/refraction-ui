@@ -219,3 +219,21 @@ describe('createCollectorSink on its own', () => {
     expect(bodies[0]?.meta.sdk).toEqual({ name: 'refraction-ui-telemetry', version: '1' })
   })
 })
+
+describe('the page a report names', () => {
+  it('redacts personal data and identifiers in the path, and drops the query', async () => {
+    const at = page('/users/alice@example.com/reset/7f3a9c1e2b?token=abc')
+    const { t, bodies, tick } = setup({}, at.scope)
+    t.warn('call_reconnect_slow')
+    await tick()
+    expect(bodies[0]?.body.meta.page).toEqual({ url: 'https://app.example.test/users/redacted/reset/redacted' })
+  })
+
+  it('applies the policy’s own scrubber to it', async () => {
+    const at = page('/acme-corp/notes')
+    const { t, bodies, tick } = setup({ policy: { scrub: (text) => text.replace('acme-corp', 'company') } }, at.scope)
+    t.warn('call_reconnect_slow')
+    await tick()
+    expect(bodies[0]?.body.meta.page?.url).toBe('https://app.example.test/company/notes')
+  })
+})

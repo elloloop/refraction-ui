@@ -5,7 +5,9 @@
  * debug / info / warn / error / fatal / child / startSpan / flush.
  *
  * Props mirror TelemetryConfig from @refraction-ui/logger. No third-party SDK is
- * involved; records reach the sinks the consumer adds through `init`.
+ * involved. With `endpoint`, `release` and `environment` set, records go to that
+ * browser receiver (a Grafana Alloy `faro.receiver`) through the logger's built-in
+ * collector; any other sinks the consumer adds through `init` get them too.
  */
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
@@ -13,8 +15,16 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   app: string
   /** Environment preset selector. */
   env: 'development' | 'production'
-  /** Remote collector endpoint, for a network sink. None is built in yet. */
+  /**
+   * The browser receiver's collect URL (a Grafana Alloy `faro.receiver`). Sends
+   * only with `release` and `environment` set too; without them the logger warns
+   * once and sends nothing, as an unlabelled report could not be found.
+   */
   endpoint?: string
+  /** The build: its version and id (the receiver's `release` label). */
+  release?: string
+  /** Where it runs: `prod`, `preview` (the receiver's `environment` label). */
+  environment?: string
   /** Master kill switch. `false` -> tree-shakeable noop. Defaults to true. */
   enabled?: boolean
   /** Fraction of records kept, 0..1. Defaults to the preset value. */
@@ -27,6 +37,8 @@ const {
   app,
   env,
   endpoint,
+  release,
+  environment,
   enabled,
   sampleRate,
   redactKeys,
@@ -37,6 +49,8 @@ const configJSON = JSON.stringify({
   app,
   env,
   endpoint,
+  release,
+  environment,
   enabled,
   sampleRate,
   redactKeys,

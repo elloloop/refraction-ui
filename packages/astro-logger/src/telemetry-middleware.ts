@@ -47,7 +47,14 @@ export interface TelemetryMiddlewareOptions extends TelemetryConfig {
  * import { createTelemetryMiddleware } from '@refraction-ui/astro-logger'
  *
  * export const onRequest = defineMiddleware(
- *   createTelemetryMiddleware({ app: 'web', env: 'production', endpoint: '/collect' }),
+ *   createTelemetryMiddleware({
+ *     app: 'web',
+ *     env: 'production',
+ *     // A browser receiver's collect URL; sends only with release and environment set.
+ *     endpoint: 'https://telemetry.example.com/collect',
+ *     release: import.meta.env.PUBLIC_RELEASE,
+ *     environment: 'prod',
+ *   }),
  * )
  * ```
  */

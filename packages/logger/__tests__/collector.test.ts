@@ -271,6 +271,29 @@ describe('createCollector (ported reporter behaviour)', () => {
     expect(h.bodies()[3]?.events).toBeUndefined()
   })
 
+  it('counts what a waiting loss count stands for when a pause drops it', async () => {
+    let take = false
+    const h = harness(() => ({ taken: take }))
+    for (const name of ['a', 'b', 'c']) h.collector.report(failure(name), name)
+    await h.tick()
+    // 3 lost; the receiver is paused.
+    h.advance(FIRST_PAUSE_MS)
+    for (let i = 0; i < 25; i += 1) h.collector.report(failure(`n${i}`), `n${i}`)
+    await h.tick()
+    // The first 20 went and were lost; 5 reports and the count of the first 3 still wait, and are
+    // dropped by the next tick, inside the new pause.
+    await h.tick()
+    take = true
+    h.advance(10 * FIRST_PAUSE_MS)
+    h.collector.report(failure('z'), 'z')
+    await h.tick()
+    const counted = h
+      .bodies()
+      .at(-1)
+      ?.events?.find((item) => item.name === DROPPED_EVENT)
+    expect(counted?.attributes.count).toBe(String(3 + 25))
+  })
+
   it('sends everything waiting when the page is hidden, and nothing when nothing waits', async () => {
     const h = harness()
     for (let i = 0; i < MAX_BATCH + 1; i += 1) h.collector.report(failure(`f${i}`), `f${i}`)

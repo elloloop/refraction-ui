@@ -242,11 +242,19 @@ describe('policy: exceptions', () => {
     ])
   })
 
-  it('does not filter exception context by key, and scrubs it', () => {
+  it('keeps an exception’s source although the policy refuses it elsewhere, and scrubs the context', () => {
     const { t, sink } = setup()
     t.exception(new Error('x'), { source: 'render', digest: 'mail pat@example.com' })
     expect(sink.exceptions[0].context.source).toBe('render')
     expect(sink.exceptions[0].context.digest).toBe('mail redacted')
+    expect(sink.exceptions[0].context[REFUSED_KEYS_FIELD]).toBeUndefined()
+  })
+
+  it('applies refused keys to an exception’s own context too, as an error boundary passes it', () => {
+    const { t, sink } = setup()
+    t.exception(new Error('x'), { source: 'render', email: 'ada@example.com', note_id: 'n1' })
+    expect(sink.exceptions[0].context).toMatchObject({ source: 'render', note_id: 'n1', [REFUSED_KEYS_FIELD]: 'email' })
+    expect(JSON.stringify(sink.exceptions[0])).not.toContain('ada')
   })
 
   it('reports nothing for an ignored error or message', () => {
@@ -399,5 +407,143 @@ describe('never throws into the app', () => {
     t.error('notes_failed')
     expect(sink.logs).toHaveLength(1)
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('disk full'))
+  })
+})
+
+describe('second review: what an exception carries', () => {
+  it('does not read the error’s message as stack frames', () => {
+    const { t, sink } = setup()
+    const error = new Error('boom\n    at Bearer sk_live_abc123:1:2')
+    error.stack = `Error: boom\n    at Bearer sk_live_abc123:1:2\n    at render (https://app.test/main.js:10:5)`
+    t.exception(error)
+    expect(sink.exceptions[0].frames.map((frame) => frame.filename)).toEqual(['https://app.test/main.js'])
+    expect(JSON.stringify(sink.exceptions[0])).not.toContain('sk_live')
+  })
+
+  it('cleans a frame’s file name through the policy’s scrubber and cuts it short', () => {
+    const { t, sink } = setup({
+      policy: { ...appPolicy, scrub: (text) => text.replace(/internal-host/g, 'host'), maxValueLength: 40 },
+    })
+    const error = new Error('x')
+    error.stack = `Error: x\n    at f (https://internal-host.test/${'a'.repeat(80)}.js:1:2)`
+    t.exception(error)
+    const [frame] = sink.exceptions[0].frames
+    expect(frame?.filename).not.toContain('internal-host')
+    expect(frame?.filename.length).toBeLessThanOrEqual(40)
+  })
+
+  it('reports an error whose message is not text', () => {
+    const { t, sink } = setup()
+    const error = new Error('x')
+    ;(error as unknown as { message: unknown }).message = { toString: () => 'mail pat@example.com failed' }
+    t.exception(error)
+    expect(sink.exceptions[0].value).toBe('mail redacted failed')
+  })
+
+  it('reports an error whose message cannot be read, and never throws into the app', () => {
+    const { t, sink } = setup()
+    // Reading the message throws the error itself, so every attempt to describe it throws again.
+    const error = new Error('x')
+    Object.defineProperty(error, 'message', {
+      get() {
+        throw error
+      },
+    })
+    expect(() => t.exception(error)).not.toThrow()
+    expect(sink.exceptions[0].value).toBe('')
+  })
+
+  it('does not throw into the app when a sink throws an error whose message cannot be read', () => {
+    const { t } = setup()
+    const hostile = new Error('x')
+    Object.defineProperty(hostile, 'message', {
+      get() {
+        throw hostile
+      },
+    })
+    const sink: TelemetrySink = {
+      name: 'hostile',
+      log: () => {
+        throw hostile
+      },
+      flush: async () => undefined,
+    }
+    t.addSink(sink)
+    expect(() => t.info('note_saved')).not.toThrow()
+  })
+
+  it('scrubs attribute keys', () => {
+    const { t, sink } = setup({ policy: {} })
+    t.info('note_saved', { 'mail pat@example.com': 'v' })
+    expect(Object.keys(sink.logs[0].context)).toContain('mail redacted')
+    expect(JSON.stringify(sink.logs[0])).not.toContain('pat@example.com')
+  })
+
+  it('scrubs a huge message quickly, and still cuts it short', () => {
+    const { t, sink } = setup()
+    const started = performance.now()
+    t.exception(new Error(`mail pat@example.com ${'x'.repeat(2_000_000)}`))
+    expect(performance.now() - started).toBeLessThan(1_000)
+    // Only the first 16 KB is scrubbed; the cut is far past what the record keeps.
+    expect(sink.exceptions[0].value.startsWith('mail redacted x')).toBe(true)
+    expect(sink.exceptions[0].value.length).toBe(300)
+  })
+
+  it('redacts the word a cut before scrubbing split, so no part of it leaks', () => {
+    const { t, sink } = setup()
+    // The big redaction pulls the end of the scrubbed text into what the record keeps.
+    t.exception(new Error(`https://a.example/?token=${'x'.repeat(16_345)} alice@example.com`))
+    expect(sink.exceptions[0].value).not.toContain('alice')
+  })
+
+  it('never lets a caller forge refused_keys, from a child’s context or a log’s', () => {
+    const { t, sink } = setup()
+    t.child({ refused_keys: 'none' }).exception(new Error('x'), { source: 'render', email: 'a@b.co' })
+    t.child({ refused_keys: 'none' }).info('note_saved', { refused_keys: 'nothing', note_id: 'n1' })
+    expect(sink.exceptions[0].context[REFUSED_KEYS_FIELD]).toBe('email')
+    expect(Object.keys(sink.exceptions[0].context).at(-1)).toBe(REFUSED_KEYS_FIELD)
+    expect(sink.logs[0].context[REFUSED_KEYS_FIELD]).toBeUndefined()
+  })
+
+  it('reports a span’s failure and a log message that are not text', () => {
+    const { t, sink } = setup()
+    const span = t.startSpan('note_save')
+    const failure = new Error('x')
+    ;(failure as unknown as { message: unknown }).message = { toString: () => 'mail pat@example.com' }
+    span.end({ error: failure })
+    ;(t.info as (message: unknown) => void)(new Error('plain js passed an error'))
+    expect(sink.spans[0].error?.message).toBe('mail redacted')
+    expect(sink.logs).toHaveLength(1)
+  })
+
+  it('reads frames past the message when the stack names the error’s type differently', () => {
+    const { t, sink } = setup()
+    class TokenError extends Error {}
+    const error = new TokenError('boom\n    at Bearer sk_live_abc123:1:2')
+    error.name = 'TokenError'
+    error.stack = `Error: boom\n    at Bearer sk_live_abc123:1:2\n    at f (https://app.test/m.js:1:2)`
+    t.exception(error)
+    expect(sink.exceptions[0].frames.map((frame) => frame.filename)).toEqual(['https://app.test/m.js'])
+  })
+})
+
+describe('the risk review, second round: cutting and stacks', () => {
+  it('keeps all but the tail of a long value with no spaces', () => {
+    const { t, sink } = setup({ policy: { ...appPolicy, maxValueLength: 20_000 } })
+    const json = JSON.stringify({ items: Array.from({ length: 3_000 }, (_, i) => ({ id: i })) })
+    expect(json.length).toBeGreaterThan(16_384)
+    t.exception(new Error(json))
+    const value = sink.exceptions[0].value
+    expect(value.startsWith('{"items":[{"id":0}')).toBe(true)
+    expect(value.length).toBeGreaterThan(16_000)
+    expect(value.endsWith('redacted')).toBe(true)
+  })
+
+  it('keeps the top frame of a Firefox or Safari stack whose message appears in it', () => {
+    const { t, sink } = setup()
+    const error = new Error('x')
+    error.stack = 'fetchData@https://app.example/x.js:10:3\nrun@https://app.example/main.js:2:1'
+    t.exception(error)
+    expect(sink.exceptions[0].frames.map((frame) => frame.function)).toEqual(['fetchData', 'run'])
   })
 })

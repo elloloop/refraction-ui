@@ -118,6 +118,33 @@ describe('TelemetryErrorBoundary reporting (componentDidCatch)', () => {
     expect(record.frames.length).toBeGreaterThan(0)
   })
 
+  it('passes its context prop through the policy’s refused keys', () => {
+    const telemetry = createTelemetry({
+      app: 'test-app',
+      env: 'development',
+      console: false,
+      policy: { refusedAs: (key) => (key === 'user_name' ? key : undefined) },
+    })
+    const sink = createMockSink('boundary-sink')
+    telemetry.addSink(sink)
+
+    const boundary = new TelemetryErrorBoundary({
+      children: null,
+      context: { user_name: 'Ada Lovelace', panel: 'notes' },
+    })
+    boundary.context = { telemetry }
+    boundary.componentDidCatch(new Error('render exploded'), {
+      componentStack: '\n    in Boom',
+    } as React.ErrorInfo)
+
+    expect(sink.exceptions[0]?.context).toEqual({
+      source: 'render',
+      panel: 'notes',
+      refused_keys: 'user_name',
+    })
+    expect(JSON.stringify(sink.exceptions)).not.toContain('Ada')
+  })
+
   it('invokes the onError callback after reporting', () => {
     const telemetry = createTelemetry({ app: 'test-app', env: 'development' })
     const sink = createMockSink('boundary-sink-2')

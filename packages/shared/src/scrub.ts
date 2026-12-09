@@ -2,12 +2,15 @@
  * scrub — removes secrets and personal data from text before it leaves the
  * browser in a telemetry report.
  *
- * `scrubUrl` drops a URL's user info and redacts the values of query and
+ * `scrubUrl` drops a URL's user info, redacts the values of query and
  * fragment parameters whose names carry secrets (`token`, `code`, `state`,
  * `signature`, …), including inside a URL carried in another parameter
- * (`return_to=/page?token=…`). `scrubText` finds absolute URLs, bearer and
- * basic credentials, JWTs, email addresses and international phone numbers
- * inside free text and redacts them.
+ * (`return_to=/page?token=…`), and redacts any parameter value or path segment
+ * that holds an email address or a phone number, encoded or not. `scrubPath`
+ * also redacts a path's identifiers, for a page's address. `scrubText` finds
+ * absolute URLs, bearer and basic credentials, JWTs, secrets written as
+ * `name=value` or `"name": "value"`, email addresses and international phone
+ * numbers inside free text and redacts them.
  *
  * Zero-dependency and deterministic: it reads only its input.
  */
@@ -45,10 +48,51 @@ const SECRET_PARAMETERS: ReadonlySet<string> = new Set([
   'samlresponse',
   'code_verifier',
   'credential',
+  'access_key',
+  'auth_code',
+  'private_key',
+  'sid',
+  'sessid',
+  'jsessionid',
+  'phpsessid',
+  'cookie',
+  'set-cookie',
 ])
 
-/** A parameter whose name contains one of these is secret too (`X-Amz-Signature`). */
-const SECRET_FRAGMENTS = ['token', 'secret', 'password', 'signature', 'credential']
+/** A parameter whose name contains one of these is secret too (`X-Amz-Signature`, `x-api-key`). */
+const SECRET_FRAGMENTS = [
+  'token',
+  'secret',
+  'password',
+  'signature',
+  'credential',
+  'apikey',
+  'api_key',
+  'api-key',
+  'access_key',
+  'private_key',
+  'session',
+  'sessid',
+  '.sid',
+]
+
+/**
+ * Secret names that are also everyday words (`error code: 500`, `state: open`):
+ * secret after `=` or as a quoted name, as a URL or JSON writes them, but not
+ * before a bare `:` in prose.
+ */
+const EVERYDAY_SECRET_NAMES: ReadonlySet<string> = new Set([
+  'code',
+  'state',
+  'key',
+  'sig',
+  'ticket',
+  'auth',
+  'otp',
+])
+
+/** How deep URLs carried in parameters are followed; anything deeper that could hide one is redacted. */
+const MAX_NESTING = 4
 
 /** Whether a query or fragment parameter named `name` carries a secret. */
 export function isSecretParameter(name: string): boolean {
@@ -94,14 +138,21 @@ function isAbsoluteUrl(value: string): boolean {
  * comparing text; a protocol-relative one (`//host/…`) names its own host and
  * stays absolute.
  */
-function scrubNested(value: string): string {
+function scrubNested(value: string, depth: number): string {
   if (isAbsoluteUrl(value)) {
-    // An absolute URL is scrubbed when it carries parameters or user info; one with neither is
-    // left exactly as it was written.
-    return carriesParameters(value) || hasUserInfo(value) ? scrubUrl(value) : value
+    // An absolute URL is scrubbed when it carries parameters, user info or personal data in its
+    // path; one with none of them is left exactly as it was written.
+    const plain = !carriesParameters(value) && !hasUserInfo(value)
+    if (plain && redactPersonal(decoded_(value)) === decoded_(value)) return value
+    return depth > MAX_NESTING ? REDACTED : scrubUrlAt(value, undefined, depth)
   }
-  if (!carriesParameters(value)) return value
-  const scrubbed = scrubUrl(value, NESTED_ORIGIN)
+  if (!carriesParameters(value)) {
+    // A plain value: an address or a number in it is the person's, whatever else it says.
+    if (redactPersonal(value) !== value) return REDACTED
+    return scrubEncodedAgain(value, depth)
+  }
+  if (depth > MAX_NESTING) return REDACTED
+  const scrubbed = scrubUrlAt(value, NESTED_ORIGIN, depth)
   let resolved: URL
   try {
     resolved = new URL(scrubbed)
@@ -113,12 +164,40 @@ function scrubNested(value: string): string {
   return `${resolved.pathname}${resolved.search}${resolved.hash}`
 }
 
-function scrubParameters(text: string): { readonly text: string; readonly changed: boolean } {
+/**
+ * A value encoded once more than its parameter needs (`https%3A%2F%2F…` after
+ * the parameter's own decoding): decoded and scrubbed as a nested URL, and
+ * kept as written when that finds nothing to remove.
+ */
+function scrubEncodedAgain(value: string, depth: number): string {
+  if (!value.includes('%')) return value
+  const decoded = decoded_(value)
+  if (decoded === value) return value
+  if (depth > MAX_NESTING) return REDACTED
+  const scrubbed = scrubNested(decoded, depth + 1)
+  return scrubbed === decoded ? value : scrubbed
+}
+
+/** `text` percent-decoded, or as it is when it is not valid percent-encoding. */
+function decoded_(text: string): string {
+  try {
+    return decodeURIComponent(text)
+  } catch {
+    return text
+  }
+}
+
+function scrubParameters(
+  text: string,
+  depth: number,
+): { readonly text: string; readonly changed: boolean } {
   const parameters = new URLSearchParams(text)
   let changed = false
   const kept = new URLSearchParams()
   for (const [name, value] of parameters) {
-    const scrubbed = isSecretParameter(name) ? REDACTED : scrubNested(value)
+    // URLSearchParams has decoded the value, so an encoded address (`alice%40example.com`) is
+    // seen as the address it is.
+    const scrubbed = isSecretParameter(name) ? REDACTED : scrubNested(value, depth + 1)
     if (scrubbed !== value) changed = true
     kept.append(name, scrubbed)
   }
@@ -133,6 +212,10 @@ function scrubParameters(text: string): { readonly text: string; readonly change
  * as the URL parser writes it.
  */
 export function scrubUrl(raw: string, base?: string): string {
+  return scrubUrlAt(raw, base, 0)
+}
+
+function scrubUrlAt(raw: string, base: string | undefined, depth: number): string {
   let url: URL
   try {
     url = base === undefined ? new URL(raw) : new URL(raw, base)
@@ -143,8 +226,10 @@ export function scrubUrl(raw: string, base?: string): string {
   }
   url.username = ''
   url.password = ''
+  const path = scrubPathSegments(url.pathname, () => false)
+  if (path !== url.pathname) url.pathname = path
   if (url.search) {
-    const { text, changed } = scrubParameters(url.search.slice(1))
+    const { text, changed } = scrubParameters(url.search.slice(1), depth)
     if (changed) url.search = text
   }
   if (url.hash.includes('=')) {
@@ -153,22 +238,65 @@ export function scrubUrl(raw: string, base?: string): string {
     // parameters. A fragment with no `?` (`#access_token=…`) is parameters throughout.
     const query = fragment.indexOf('?')
     const route = query === -1 ? '' : fragment.slice(0, query + 1)
-    const { text, changed } = scrubParameters(query === -1 ? fragment : fragment.slice(query + 1))
+    const { text, changed } = scrubParameters(
+      query === -1 ? fragment : fragment.slice(query + 1),
+      depth,
+    )
     if (changed) url.hash = `${route}${text}`
   }
   return url.toString()
 }
 
+/**
+ * `pathname` with every segment that holds an email address or a phone number
+ * (decoded first, so `alice%40example.com` counts), or that `isIdentifier`
+ * picks, replaced by REDACTED.
+ */
+function scrubPathSegments(pathname: string, isIdentifier: (segment: string) => boolean): string {
+  return pathname
+    .split('/')
+    .map((segment) => {
+      if (segment === '') return segment
+      const plain = decoded_(segment)
+      return redactPersonal(plain) !== plain || isIdentifier(plain) ? REDACTED : segment
+    })
+    .join('/')
+}
+
+/**
+ * Whether a path segment names one record rather than a place in the app: a
+ * long run of digits, a mix of letters and digits eight or more long (an id, a
+ * hash, a reset code), or anything 32 or more long.
+ */
+function isIdentifierSegment(segment: string): boolean {
+  if (segment.length >= 32) return true
+  if (/^\d{6,}$/.test(segment)) return true
+  return segment.length >= 8 && /\d/.test(segment) && /[A-Za-z]/.test(segment)
+}
+
+/**
+ * A page's path as a report may carry it: every segment that holds an email
+ * address or a phone number, or that names one record (an id, a hash, a reset
+ * code), redacted, so `/users/alice@example.com/reset/7f3a9c1e2b` becomes
+ * `/users/redacted/reset/redacted`.
+ */
+export function scrubPath(pathname: string): string {
+  return scrubPathSegments(pathname, isIdentifierSegment)
+}
+
 const ABSOLUTE_URL = /(?:https?|wss?):\/\/[^\s"'<>`]+/gi
-const BEARER = /\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/gi
-const JWT = /\beyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]*/g
+const BEARER = /\b(Bearer|Basic)\s+([A-Za-z0-9._~+/=-]+)/gi
 const PHONE = /\+\d[\d\s().-]{6,}\d/g
+/** A phone number whose `+` is encoded and whose spaces may be too (`%2B44 7700 900123`). */
+const ENCODED_PHONE = /%2[Bb]\d(?:[\d().-]|\s|%20|\+){6,}\d/g
 
 const isAlpha = (c: string | undefined): boolean =>
   c !== undefined && ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'))
 const isDigit = (c: string | undefined): boolean => c !== undefined && c >= '0' && c <= '9'
+/** Letters beyond ASCII count too, so `zoë@exämple.com` is an address. */
+const isWide = (c: string | undefined): boolean => c !== undefined && c > '\u007f'
 const isDomainChar = (c: string | undefined): boolean =>
-  isAlpha(c) || isDigit(c) || c === '.' || c === '-'
+  isAlpha(c) || isDigit(c) || c === '.' || c === '-' || isWide(c)
 const isLocalChar = (c: string | undefined): boolean =>
   isDomainChar(c) || c === '_' || c === '%' || c === '+'
 
@@ -185,17 +313,35 @@ function redactEmails(text: string): string {
   let out = ''
   let kept = 0
   let search = 0
+  // The next `@` and the next `%40` (an encoded one), each found once and kept until passed, so
+  // the scan stays linear.
+  let nextAt = -2
+  let nextEncoded = -2
+  // A scan back stops where the previous candidate ended, so no character is read back over
+  // twice, even in `%40%40%40…`. A local part never holds a real `@`, but `%40` is three local
+  // characters: after an encoded candidate, a scan that reaches it jumps to where that
+  // candidate's own local part began.
+  let floor = 0
+  let resume = 0
   for (;;) {
-    const at = text.indexOf('@', search)
-    if (at === -1) break
-    search = at + 1
+    if (nextAt !== -1 && nextAt < search) nextAt = text.indexOf('@', search)
+    if (nextEncoded !== -1 && nextEncoded < search) nextEncoded = text.indexOf('%40', search)
+    if (nextAt === -1 && nextEncoded === -1) break
+    const encoded = nextAt === -1 || (nextEncoded !== -1 && nextEncoded < nextAt)
+    const at = encoded ? nextEncoded : nextAt
+    const width = encoded ? 3 : 1
+    search = at + width
     let start = at
-    while (start > kept && isLocalChar(text[start - 1])) start -= 1
+    const back = Math.max(kept, floor)
+    while (start > back && isLocalChar(text[start - 1])) start -= 1
+    if (start === back && back === floor && resume < floor) start = Math.max(kept, resume)
+    floor = at + width
+    resume = encoded ? start : floor
     if (start === at) continue
-    let end = at + 1
+    let end = at + width
     while (end < text.length && isDomainChar(text[end])) end += 1
     let matchEnd = -1
-    for (let dot = end - 3; dot > at + 1; dot -= 1) {
+    for (let dot = end - 3; dot > at + width; dot -= 1) {
       if (text[dot] === '.' && isAlpha(text[dot + 1]) && isAlpha(text[dot + 2])) {
         matchEnd = dot + 3
         while (matchEnd < end && isAlpha(text[matchEnd])) matchEnd += 1
@@ -210,16 +356,219 @@ function redactEmails(text: string): string {
   return out + text.slice(kept)
 }
 
+const isBase64UrlChar = (c: string | undefined): boolean =>
+  isAlpha(c) || isDigit(c) || c === '_' || c === '-'
+
+/** Where the run of base64url characters starting at `from` ends. */
+function runEnd(text: string, from: number): number {
+  let end = from
+  while (end < text.length && isBase64UrlChar(text[end])) end += 1
+  return end
+}
+
+/**
+ * `text` with every JWT redacted: `eyJ…` at a word's start, then two dots, the
+ * first two parts four or more long (what `\beyJ[\w-]{4,}\.[\w-]{4,}\.[\w-]*`
+ * matches). Scanned once instead of by that pattern, which backtracks
+ * quadratically on `eyJ-eyJ-eyJ-…`.
+ */
+function redactJwts(text: string): string {
+  let out = ''
+  let kept = 0
+  let search = 0
+  for (;;) {
+    const start = text.indexOf('eyJ', search)
+    if (start === -1) break
+    search = start + 3
+    const before = text[start - 1]
+    if (start > 0 && (isAlpha(before) || isDigit(before) || before === '_')) continue
+    const header = runEnd(text, start + 3)
+    // A later `eyJ` inside this run ends where it does, so it fails or succeeds alike.
+    search = Math.max(search, header)
+    if (header - (start + 3) < 4 || text[header] !== '.') continue
+    const payload = runEnd(text, header + 1)
+    if (payload - (header + 1) < 4 || text[payload] !== '.') continue
+    const end = runEnd(text, payload + 1)
+    out += text.slice(kept, start) + REDACTED
+    kept = end
+    search = end
+  }
+  return out + text.slice(kept)
+}
+
+/** `text` percent-decoded twice at most (`%2540` → `@`); as it is where the encoding breaks. */
+function decodedFully(text: string): string {
+  const once = decoded_(text)
+  return once.includes('%') ? decoded_(once) : once
+}
+
+/** The characters that end a piece of a URL or a path. */
+const PIECE_END = /[\s"'<>`/?&=#;,()[\]{}]/
+
+/**
+ * `text` with every piece of a URL or path (between `/`, `?`, `&`, `=`, `#`,
+ * `;`, spaces, quotes) that is percent-encoded and decodes to an email address
+ * or a phone number replaced by REDACTED: `/users/%2B447700900123`,
+ * `?phone=%2B44…`, `alice%2540example.com`, wherever they are written.
+ */
+function redactEncodedPersonal(text: string): string {
+  if (!text.includes('%')) return text
+  let out = ''
+  let kept = 0
+  let start = 0
+  for (let index = 0; index <= text.length; index += 1) {
+    if (index < text.length && !PIECE_END.test(text[index] as string)) continue
+    const piece = text.slice(start, index)
+    if (piece.includes('%')) {
+      // Form encoding writes a space as `+` (`%2B44+7700+900123`): read it both ways.
+      const plain = decodedFully(piece)
+      const spaced = decodedFully(piece.replace(/\+/g, ' '))
+      if (
+        (plain !== piece && redactPersonal(plain) !== plain) ||
+        (spaced !== piece && redactPersonal(spaced) !== spaced)
+      ) {
+        out += text.slice(kept, start) + REDACTED
+        kept = index
+      }
+    }
+    start = index + 1
+  }
+  return out + text.slice(kept)
+}
+
+/** `text` with every email address and international phone number redacted. */
+function redactPersonal(text: string): string {
+  return redactEmails(text).replace(PHONE, REDACTED).replace(ENCODED_PHONE, REDACTED)
+}
+
+/**
+ * Whether `token`, after a scheme written in other than its usual case
+ * (`bearer`, `BASIC`), looks like a credential rather than a word: it has a
+ * digit, a symbol or a capital after its first letter, or is long.
+ * `Authorization: bearer abc123` is redacted; `basic validation failed` is not.
+ */
+function isCredentialLike(token: string): boolean {
+  return token.length >= 24 || /[\d._~+/=-]/.test(token) || /[A-Z]/.test(token.slice(1))
+}
+
+const isNameChar = (c: string | undefined): boolean =>
+  isAlpha(c) || isDigit(c) || c === '_' || c === '-' || c === '.'
+const isQuote = (c: string | undefined): boolean => c === '"' || c === "'"
+const isBlank = (c: string | undefined): boolean => c === ' ' || c === '\t'
+/** Where an unquoted value ends. */
+const VALUE_END = new Set([' ', '\t', '\n', '\r', '&', '"', "'", '<', '>', ',', ';', '}', ']', ')'])
+
+/** The name written just before `index` (an `=` or `:`), skipping spaces and one quote. */
+function nameBefore(
+  text: string,
+  index: number,
+  floor: number,
+): { readonly name: string; readonly quoted: boolean } {
+  let end = index
+  while (end > floor && isBlank(text[end - 1])) end -= 1
+  const quoted = end > floor && isQuote(text[end - 1])
+  if (quoted) end -= 1
+  // An escaped quote, as JSON inside a string writes it: `{\"access_token\":…}`.
+  if (quoted && end > floor && text[end - 1] === '\\') end -= 1
+  let start = end
+  while (start > floor && isNameChar(text[start - 1])) start -= 1
+  return { name: text.slice(start, end), quoted }
+}
+
+/** Where the token starting at `from` ends: at a space or any other VALUE_END. */
+function tokenEnd(text: string, from: number): number {
+  let end = from
+  while (end < text.length && !VALUE_END.has(text[end] as string)) end += 1
+  return end
+}
+
+/**
+ * Where the value after a separator at `index` starts and ends, or null when
+ * there is none: a quoted string (quotes escaped as `\"` too), an array up to
+ * its `]`, an `Authorization` header's scheme and credential, or one token.
+ */
+function valueAfter(
+  text: string,
+  index: number,
+  header: boolean,
+): { readonly start: number; readonly end: number } | null {
+  let start = index + 1
+  while (start < text.length && isBlank(text[start])) start += 1
+  const escaped = text[start] === '\\' && isQuote(text[start + 1])
+  if (escaped) start += 1
+  const quote = isQuote(text[start]) ? text[start] : undefined
+  if (quote !== undefined) start += 1
+  let end = start
+  if (quote !== undefined) {
+    while (
+      end < text.length &&
+      text[end] !== '\n' &&
+      !(text[end] === quote && (!escaped || text[end - 1] === '\\'))
+    ) {
+      end += 1
+    }
+    if (escaped && text[end - 1] === '\\') end -= 1
+  } else if (text[start] === '[') {
+    while (end < text.length && text[end] !== ']' && text[end] !== '\n') end += 1
+    if (text[end] === ']') end += 1
+  } else {
+    end = tokenEnd(text, start)
+    // `Token abc123`, `Digest …`: a scheme word, then the credential.
+    if (header && /^[A-Za-z]+$/.test(text.slice(start, end)) && text[end] === ' ') {
+      const credential = tokenEnd(text, end + 1)
+      if (credential > end + 1) end = credential
+    }
+  }
+  return end === start ? null : { start, end }
+}
+
+/**
+ * `text` with the value of every secret written as `name=value`,
+ * `"name": "value"` or `name: value` redacted, outside URLs too
+ * (`/callback?code=…`, `{"access_token":"…"}`, `password=…`,
+ * `Authorization: Token …`). Scans out from each `=` and `:`, so a long
+ * hostile message cannot make it slow.
+ */
+function redactAssignments(text: string): string {
+  let out = ''
+  let kept = 0
+  for (let index = 0; index < text.length; index += 1) {
+    const separator = text[index]
+    if (separator !== '=' && separator !== ':') continue
+    const { name, quoted } = nameBefore(text, index, kept)
+    if (name === '' || !isSecretParameter(name)) continue
+    const lower = name.toLowerCase()
+    if (separator === ':' && !quoted && EVERYDAY_SECRET_NAMES.has(lower)) continue
+    const header = lower.endsWith('authorization')
+    const value = valueAfter(text, index, header)
+    if (value === null) continue
+    const written = text.slice(value.start, value.end)
+    // Already redacted, by the URL or credential passes before this one (`Bearer redacted`).
+    const settled = written.toLowerCase()
+    if (settled === REDACTED || settled === `bearer ${REDACTED}` || settled === `basic ${REDACTED}`) {
+      index = value.end - 1
+      continue
+    }
+    out += text.slice(kept, value.start) + REDACTED
+    kept = value.end
+    index = value.end - 1
+  }
+  return out + text.slice(kept)
+}
+
 /**
  * `text` with every absolute URL scrubbed (`scrubUrl`), and every bearer or
- * basic credential, JWT, email address and international phone number
- * redacted. Package scopes (`@scope/name`), versions and plain numbers are
- * kept.
+ * basic credential, JWT, secret written as `name=value` or `"name": "value"`,
+ * email address and international phone number redacted. Package scopes
+ * (`@scope/name`), versions and plain numbers are kept.
  */
 export function scrubText(text: string): string {
   const withoutCredentials = text
     .replace(ABSOLUTE_URL, (url) => scrubUrl(url))
-    .replace(BEARER, (_match, scheme: string) => `${scheme} ${REDACTED}`)
-    .replace(JWT, REDACTED)
-  return redactEmails(withoutCredentials).replace(PHONE, REDACTED)
+    .replace(BEARER, (match, scheme: string, token: string) =>
+      scheme === 'Bearer' || scheme === 'Basic' || isCredentialLike(token)
+        ? `${scheme} ${REDACTED}`
+        : match,
+    )
+  return redactPersonal(redactEncodedPersonal(redactAssignments(redactJwts(withoutCredentials))))
 }

@@ -3,7 +3,7 @@ import { createConsoleSink } from './console-sink.js'
 import { captureGlobalErrors, type CaptureScope } from './global-capture.js'
 import { createNoopTelemetry } from './noop.js'
 import {
-  REFUSED_KEYS_FIELD,
+  EXCEPTION_SOURCE,
   REFUSED_NAME,
   allowedAttributes,
   cleanedContext,
@@ -13,6 +13,7 @@ import {
   isIgnored,
   messageOf,
   resolvePolicy,
+  type ResolvedPolicy,
 } from './policy.js'
 import { resolvePreset, type TelemetryPreset } from './presets.js'
 import { redact } from './redact.js'
@@ -48,6 +49,15 @@ import {
  * The returned object IS a logger (root context = `{}`); `child()` derives
  * loggers with bound context.
  */
+/** A span's failure that is not an Error, as text; nothing when it cannot be turned into text. */
+function textOfFailure(failure: unknown): string {
+  try {
+    return typeof failure === 'string' ? failure : String(failure)
+  } catch {
+    return ''
+  }
+}
+
 export function createTelemetry(config: TelemetryConfig): Telemetry {
   if (config.enabled === false) {
     return createNoopTelemetry()
@@ -113,6 +123,7 @@ export function createTelemetry(config: TelemetryConfig): Telemetry {
           sdk: config.sdk,
           sendSpans: config.sendSpans,
           ...config.collector,
+          scrub: policy.scrub,
           now,
           warn,
         }),
@@ -243,12 +254,17 @@ export function createTelemetry(config: TelemetryConfig): Telemetry {
         guarded('an exception record', () => {
           if (isIgnored(error, policy)) return
           const parts = exceptionParts(error, policy)
-          // Bound context passes the key check, as on every other record; the per-call
-          // context is the app's own capture code (source, digest) and is only scrubbed.
-          const call = cleanedContext(redact(context, redactKeys), policy)
-          // Only the policy lists refused keys; a call cannot forge or hide that list.
-          delete call[REFUSED_KEYS_FIELD]
-          const caller = { ...allowedAttributes(redact(bound, redactKeys), policy), ...call }
+          // Bound and per-call context pass the key check, as on every other record. A caller's
+          // `source` (where the exception was caught: render, window_error, …) is the logger's own
+          // field on an exception, so a policy that keeps callers from setting it elsewhere still
+          // lets it through here; it is scrubbed like every value, and keys keep the caller's order.
+          const ownsSource = context[EXCEPTION_SOURCE] !== undefined
+          const checking: ResolvedPolicy = {
+            ...policy,
+            refusedAs: (name) =>
+              ownsSource && name === EXCEPTION_SOURCE ? undefined : policy.refusedAs(name),
+          }
+          const caller = allowedAttributes(redact({ ...bound, ...context }, redactKeys), checking)
           const record: ExceptionRecord = {
             type: parts.type,
             value: parts.value,
@@ -317,9 +333,7 @@ export function createTelemetry(config: TelemetryConfig): Telemetry {
                   ? {
                       error: {
                         name: policy.clean(failure instanceof Error ? exceptionTypeOf(failure) : 'Error'),
-                        message: policy.clean(
-                          failure instanceof Error ? failure.message : String(failure),
-                        ),
+                        message: policy.clean(messageOf(failure) || textOfFailure(failure)),
                       },
                     }
                   : {}),

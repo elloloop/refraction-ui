@@ -349,7 +349,8 @@ export function createCollector(options: CollectorOptions): Collector {
       }
     }
     if (now() < pausedUntil) {
-      dropped += queue.length
+      // An earlier loss count waiting in the queue stands for many reports, not one.
+      dropped += reportsIn(queue)
       queue = []
       return
     }

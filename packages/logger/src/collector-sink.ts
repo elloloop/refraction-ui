@@ -1,4 +1,4 @@
-import { scrubUrl } from '@refraction-ui/shared'
+import { scrubPath, scrubText, scrubUrl } from '@refraction-ui/shared'
 import { browserSummary } from './browser-summary.js'
 import { createCollector, type Collector, type Deliver } from './collector.js'
 import { COLLECTOR_SDK, type CollectorLevel, type CollectorMeta } from './collector-wire.js'
@@ -43,6 +43,8 @@ export interface CollectorSinkOptions {
   readonly now?: () => number
   readonly setTimer?: (run: () => void, ms: number) => void
   readonly warn?: (message: string) => void
+  /** The policy's scrubber, applied to the page's address too. Default: scrubText. */
+  readonly scrub?: (text: string) => string
 }
 
 /** The sink's name; a second collector sink under it replaces the first. */
@@ -75,13 +77,23 @@ function defaultScope(): CollectorScope | null {
 export function createCollectorSink(options: CollectorSinkOptions): TelemetrySink {
   const scope = options.scope === undefined ? defaultScope() : options.scope
   const sdk = options.sdk ?? COLLECTOR_SDK
+  const scrub = options.scrub ?? scrubText
+
+  /**
+   * The page as a report names it: its origin and path, never its query or
+   * fragment, with every path segment that holds personal data or names one
+   * record (an id, a reset code) redacted, and the policy's scrubber applied.
+   */
+  function pageUrl(location: { readonly origin: string; readonly pathname: string }): string {
+    return scrub(scrubUrl(`${location.origin}${scrubPath(location.pathname)}`))
+  }
 
   function meta(): CollectorMeta {
     const location = scope?.location
     const userAgent = scope?.navigator?.userAgent
     return {
       app: { name: options.app, version: options.release, environment: options.environment },
-      ...(location === undefined ? {} : { page: { url: scrubUrl(`${location.origin}${location.pathname}`) } }),
+      ...(location === undefined ? {} : { page: { url: pageUrl(location) } }),
       ...(userAgent === undefined ? {} : { browser: browserSummary(userAgent) }),
       sdk,
     }

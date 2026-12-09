@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { isSecretParameter, scrubText, scrubUrl } from '../src/scrub.js'
+import { isSecretParameter, scrubPath, scrubText, scrubUrl } from '../src/scrub.js'
 
 describe('scrubUrl', () => {
   it('removes credentials and redacts secret query values', () => {
@@ -14,7 +14,7 @@ describe('scrubUrl', () => {
     expect(
       scrubUrl('https://x.test/?Access_Token=a&X-Amz-Signature=b&my_api_key=c&refresh_token=d'),
     ).toBe(
-      'https://x.test/?Access_Token=redacted&X-Amz-Signature=redacted&my_api_key=c&refresh_token=redacted',
+      'https://x.test/?Access_Token=redacted&X-Amz-Signature=redacted&my_api_key=redacted&refresh_token=redacted',
     )
   })
 
@@ -144,5 +144,147 @@ describe('scrubText', () => {
   it('keeps package scopes, versions and plain numbers', () => {
     const text = 'loaded @scope/pkg 1.1.0 in 1234 ms, 3 of 12'
     expect(scrubText(text)).toBe(text)
+  })
+})
+
+describe('the second review: personal data and secrets the first pass missed', () => {
+  it('redacts an email address or phone number in a kept parameter, encoded or not', () => {
+    expect(scrubUrl('https://x.test/cb?code=abc&email=alice@example.com&page=2')).toBe(
+      'https://x.test/cb?code=redacted&email=redacted&page=2',
+    )
+    expect(scrubUrl('https://x.test/?email=alice%40example.com&phone=%2B44%207700%20900123')).toBe(
+      'https://x.test/?email=redacted&phone=redacted',
+    )
+  })
+
+  it('redacts a path segment that holds an email address or phone number, encoded or not', () => {
+    expect(scrubUrl('https://x.test/users/alice%40example.com/edit')).toBe(
+      'https://x.test/users/redacted/edit',
+    )
+    expect(scrubText('see https://x.test/users/alice@example.com now')).toBe(
+      'see https://x.test/users/redacted now',
+    )
+    expect(scrubText('moved to /users/alice%40example.com')).toBe('moved to /users/redacted')
+  })
+
+  it('keeps a script’s address as it is: its file names are no one’s', () => {
+    const script = 'https://app.test/_next/static/chunks/main-7f3a9c1e2b4d.js'
+    expect(scrubUrl(script)).toBe(script)
+  })
+
+  it('redacts secrets written outside an absolute URL', () => {
+    expect(scrubText('GET /oauth/callback?code=SECRET&state=s failed')).toBe(
+      'GET /oauth/callback?code=redacted&state=redacted failed',
+    )
+    expect(scrubText('load //cdn.test/a.js?token=abc')).toBe('load //cdn.test/a.js?token=redacted')
+    expect(scrubText('{"access_token":"eyJabc.def","expires":3600}')).toBe(
+      '{"access_token":"redacted","expires":3600}',
+    )
+    expect(scrubText('login password=hunter2 rejected')).toBe('login password=redacted rejected')
+    expect(scrubText('Authorization: Token 9f8e7d6c')).toBe('Authorization: redacted')
+  })
+
+  it('leaves everyday words before a bare colon alone', () => {
+    expect(scrubText('error code: 500, state: open, key: name')).toBe(
+      'error code: 500, state: open, key: name',
+    )
+  })
+
+  it('knows more secret names', () => {
+    for (const name of ['api-key', 'x-api-key', 'access_key', 'auth_code', 'AWS_SECRET_ACCESS_KEY']) {
+      expect(isSecretParameter(name)).toBe(true)
+    }
+    expect(scrubUrl('https://x.test/?x-api-key=k1&auth_code=c1&page=2')).toBe(
+      'https://x.test/?x-api-key=redacted&auth_code=redacted&page=2',
+    )
+  })
+
+  it('redacts a credential-looking token after a scheme in any case, but not a word', () => {
+    expect(scrubText('basic validation failed')).toBe('basic validation failed')
+    expect(scrubText('Authorization: bearer abc123')).toBe('Authorization: bearer redacted')
+  })
+
+  it('follows a nested URL that was encoded twice', () => {
+    const scrubbed = scrubUrl(
+      'https://x.test/?next=https%253A%252F%252Fapi.test%252Fcb%253Ftoken%253Dsecret',
+    )
+    expect(scrubbed).not.toContain('secret')
+  })
+
+  it('redacts an email address with letters beyond ASCII', () => {
+    expect(scrubText('from zoë@exämple.com')).toBe('from redacted')
+  })
+
+  it('stays within the stack on deeply nested URLs, redacting what is too deep to follow', () => {
+    // About 24 KB of URLs each carried in the one before: the old scrubber overflowed the stack
+    // here and the report was dropped.
+    const url = `https://a.test/?next=${'/a?next='.repeat(3000)}x&token=deepest`
+    expect(url.length).toBeGreaterThan(20_000)
+    const scrubbed = scrubText(url)
+    expect(scrubbed).not.toContain('deepest')
+  })
+})
+
+describe('scrubPath: a page’s path as a report carries it', () => {
+  it('redacts personal data and identifiers, and keeps the app’s own words', () => {
+    expect(scrubPath('/users/alice@example.com/reset/7f3a9c1e2b')).toBe(
+      '/users/redacted/reset/redacted',
+    )
+    expect(scrubPath('/notes/n-1')).toBe('/notes/n-1')
+    expect(scrubPath('/orders/12345678/items')).toBe('/orders/redacted/items')
+    expect(scrubPath('/settings/v2/profile')).toBe('/settings/v2/profile')
+  })
+})
+
+describe('the risk review: what the second pass still missed', () => {
+  it('redacts encoded phone numbers and twice-encoded addresses wherever they are written', () => {
+    expect(scrubText('GET /api/lookup?phone=%2B447700900123 failed')).toBe('GET /api/lookup?phone=redacted failed')
+    expect(scrubText('fetch /users/%2B447700900123 failed')).toBe('fetch /users/redacted failed')
+    expect(scrubText('https://x.com/#/users/%2B447700900123')).toBe('https://x.com/#/users/redacted')
+    expect(scrubText('https://x.com/s?%2B447700900123')).toBe('https://x.com/s?redacted')
+    expect(scrubText('/users/alice%2540example.com')).toBe('/users/redacted')
+  })
+
+  it('redacts an Authorization credential even when a later part of the line was redacted', () => {
+    expect(scrubText('Authorization: Token sk_live_abc123 retrying https://api.x.com/v1?sig=abc')).toBe(
+      'Authorization: redacted retrying https://api.x.com/v1?sig=redacted',
+    )
+  })
+
+  it('redacts secrets in escaped JSON, arrays, and after a tab', () => {
+    expect(scrubText('Bad response: {\\"access_token\\":\\"ya29.abc\\",\\"password\\":\\"hunter2\\"}')).toBe(
+      'Bad response: {\\"access_token\\":\\"redacted\\",\\"password\\":\\"redacted\\"}',
+    )
+    expect(scrubText('"token": ["a","b"]')).toBe('"token": redacted')
+    expect(scrubText('password:\thunter2')).toBe('password:\tredacted')
+  })
+
+  it('knows session cookie names', () => {
+    expect(scrubText('Cookie: connect.sid=s%3Aabc123')).toBe('Cookie: redacted')
+    expect(scrubText('JSESSIONID=ABC123')).toBe('JSESSIONID=redacted')
+    expect(scrubText('https://x/app;jsessionid=ABC123')).toBe('https://x/app;jsessionid=redacted')
+  })
+
+  it('redacts all of an address whose local part holds an encoded @', () => {
+    expect(scrubText('alice%40work@example.com')).toBe('redacted')
+  })
+
+  it('stays linear on the inputs that made it slow', () => {
+    for (const hostile of ['eyJ-'.repeat(50_000), 'Authorization: redacted '.repeat(8_000), '%40'.repeat(60_000)]) {
+      const started = performance.now()
+      scrubText(hostile)
+      expect(performance.now() - started).toBeLessThan(500)
+    }
+  })
+})
+
+describe('the risk review, second round', () => {
+  it('redacts a form-encoded phone number, and one whose plus alone is encoded', () => {
+    expect(scrubText('phone=%2B44+7700+900123')).toBe('phone=redacted')
+    expect(scrubText('call %2B44 7700 900123 now')).toBe('call redacted now')
+  })
+
+  it('redacts a secret value that merely ends in an earlier redaction', () => {
+    expect(scrubText('"credentials": "admin:hunter2 Bearer xyz"')).toBe('"credentials": "redacted"')
   })
 })

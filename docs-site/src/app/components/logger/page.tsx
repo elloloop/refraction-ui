@@ -26,7 +26,7 @@ const configProps = [
 
 const policyProps = [
   { name: 'checkName', type: '(name: string) => boolean', description: 'Whether a log name may be sent. A refused name is sent as log_name_refused with no attributes, and warn says why.' },
-  { name: 'refusedAs', type: '(key: string) => string | undefined', description: 'For a log, event or span attribute key that may not leave, the name listed for it in refused_keys. Exception context is scrubbed but not filtered by key.' },
+  { name: 'refusedAs', type: '(key: string) => string | undefined', description: 'For a context key that may not leave, on a log, event, span or exception (an error boundary\u2019s context included), the name listed for it in refused_keys. An exception\u2019s source is the logger\u2019s own and always kept.' },
   { name: 'ignore', type: '(error: unknown) => boolean', description: 'Errors never reported, such as a request the app cancelled itself.' },
   { name: 'ignoreMessages', type: 'RegExp[]', description: 'Messages of errors never reported, e.g. /^ResizeObserver loop/.' },
   { name: 'describeError', type: '(error: unknown) => ErrorDescription | undefined', description: 'Names an exception\'s type, value or extra context (a failed call\'s trace_id) in place of what the core derives; for a log line\'s error, only its context is used, after the base context. Scrubbed all the same.' },
