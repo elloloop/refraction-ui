@@ -69,6 +69,12 @@ function carriesParameters(value: string): boolean {
   return start !== -1 && value.indexOf('=', start) !== -1
 }
 
+/** Whether the absolute URL `value` names a user or a password. */
+function hasUserInfo(value: string): boolean {
+  const url = new URL(value)
+  return url.username !== '' || url.password !== ''
+}
+
 /** Whether `value` is an absolute URL: one that parses with no base. */
 function isAbsoluteUrl(value: string): boolean {
   try {
@@ -89,8 +95,12 @@ function isAbsoluteUrl(value: string): boolean {
  * stays absolute.
  */
 function scrubNested(value: string): string {
+  if (isAbsoluteUrl(value)) {
+    // An absolute URL is scrubbed when it carries parameters or user info; one with neither is
+    // left exactly as it was written.
+    return carriesParameters(value) || hasUserInfo(value) ? scrubUrl(value) : value
+  }
   if (!carriesParameters(value)) return value
-  if (isAbsoluteUrl(value)) return scrubUrl(value)
   const scrubbed = scrubUrl(value, NESTED_ORIGIN)
   let resolved: URL
   try {
@@ -138,14 +148,19 @@ export function scrubUrl(raw: string, base?: string): string {
     if (changed) url.search = text
   }
   if (url.hash.includes('=')) {
-    const { text, changed } = scrubParameters(url.hash.slice(1))
-    if (changed) url.hash = text
+    const fragment = url.hash.slice(1)
+    // A hash router's route (`#/callback?code=…`) keeps its path; only what follows its `?` is
+    // parameters. A fragment with no `?` (`#access_token=…`) is parameters throughout.
+    const query = fragment.indexOf('?')
+    const route = query === -1 ? '' : fragment.slice(0, query + 1)
+    const { text, changed } = scrubParameters(query === -1 ? fragment : fragment.slice(query + 1))
+    if (changed) url.hash = `${route}${text}`
   }
   return url.toString()
 }
 
 const ABSOLUTE_URL = /(?:https?|wss?):\/\/[^\s"'<>`]+/gi
-const BEARER = /\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/g
+const BEARER = /\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/gi
 const JWT = /\beyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]*/g
 const PHONE = /\+\d[\d\s().-]{6,}\d/g
 
