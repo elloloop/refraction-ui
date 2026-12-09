@@ -73,6 +73,15 @@ describe('RefractionComposer (SSR)', () => {
     expect(html).toContain('aria-label="Remove attachment report.pdf"')
   })
 
+  it('draws no chips of its own when the host draws them (attachmentTray false)', () => {
+    const html = render({
+      attachmentTray: false,
+      initialAttachments: [{ kind: 'file', name: 'report.pdf', sizeBytes: 1024 }],
+    })
+    expect(html).not.toContain('report.pdf')
+    expect(html).not.toContain('Remove attachment')
+  })
+
   it('G6 dir passes through and layout classes stay logical (no left/right literals)', () => {
     const html = render({ dir: 'rtl', maxLength: 10, defaultValue: '12345678' })
     expect(html).toContain('dir="rtl"')

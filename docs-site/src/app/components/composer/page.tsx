@@ -160,6 +160,13 @@ const composerProps = [
     description: 'Attachments staged at creation (SSR-deterministic).',
   },
   {
+    name: 'attachmentTray',
+    type: 'boolean',
+    default: 'true',
+    description:
+      'Draw the composer’s own row of attachment chips; false when the host draws them. The attachments are still staged, validated and submitted.',
+  },
+  {
     name: 'draftStore / draftKey',
     type: 'ComposerDraftStore / string',
     description:
@@ -371,6 +378,12 @@ export default function ComposerPage() {
           Under reduced motion the removal is instant.
         </p>
         <ComposerExamples section="attachments" />
+        <p className="text-sm text-muted-foreground">
+          A host that draws its own file row (thumbnails, upload progress, retry) sets{' '}
+          <code className="text-xs bg-muted px-1 rounded">attachmentTray={'{false}'}</code>: the
+          composer stops drawing its chips but still stages, validates and submits the attachments.
+        </p>
+        <ComposerExamples section="hostAttachments" />
       </section>
 
       <section className="space-y-4">

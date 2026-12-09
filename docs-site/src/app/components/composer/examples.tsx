@@ -5,6 +5,7 @@ import {
   RefractionComposer,
   createEmojiTrigger,
   type ComposerAPI,
+  type ComposerAttachmentDraft,
   type ComposerSubmission,
   type ComposerTrigger,
 } from '@refraction-ui/react-composer'
@@ -22,6 +23,7 @@ interface ComposerExamplesProps {
     | 'expressionPanel'
     | 'clipboard'
     | 'attachments'
+    | 'hostAttachments'
     | 'busyStop'
     | 'editMode'
     | 'states'
@@ -38,6 +40,7 @@ export function ComposerExamples({ section }: ComposerExamplesProps) {
   if (section === 'expressionPanel') return <ExpressionPanelExample />
   if (section === 'clipboard') return <ClipboardExample />
   if (section === 'attachments') return <AttachmentsExample />
+  if (section === 'hostAttachments') return <HostAttachmentsExample />
   if (section === 'busyStop') return <BusyStopExample />
   if (section === 'editMode') return <EditModeExample />
   if (section === 'states') return <StatesExample />
@@ -159,6 +162,35 @@ function ExpressionPanelExample() {
 }
 
 /* ── Attachments ───────────────────────────────────────────────── */
+
+/* ── Attachments the host draws ─────────────────────────────────── */
+
+const HOST_STAGED: ComposerAttachmentDraft[] = [
+  { kind: 'file', name: 'quarterly-report.pdf', mimeType: 'application/pdf', sizeBytes: 482_000 },
+]
+
+function HostAttachmentsExample() {
+  return (
+    <div className={`${card} space-y-3`}>
+      <ul aria-label="Files the host is uploading" className="flex gap-2">
+        {HOST_STAGED.map((file) => (
+          <li
+            key={file.name}
+            className="rounded-lg border border-border bg-muted px-3 py-2 text-sm text-foreground"
+          >
+            {file.name} · uploading 64%
+          </li>
+        ))}
+      </ul>
+      <RefractionComposer
+        attachmentTray={false}
+        initialAttachments={HOST_STAGED}
+        placeholder="The host draws the file row above; the composer still sends it…"
+        onSubmit={() => undefined}
+      />
+    </div>
+  )
+}
 
 function AttachmentsExample() {
   const apiRef = React.useRef<ComposerAPI>(null)

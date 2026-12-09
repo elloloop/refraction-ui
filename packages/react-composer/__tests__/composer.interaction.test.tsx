@@ -138,6 +138,107 @@ describe('RefractionComposer (interaction, jsdom)', () => {
     expect(onChange).toHaveBeenNthCalledWith(2, 'ab')
   })
 
+  it('submits the staged attachments when the host draws them (attachmentTray false)', () => {
+    const onSubmit = vi.fn<(s: ComposerSubmission) => void>()
+    render(
+      <RefractionComposer
+        attachmentTray={false}
+        initialAttachments={[{ kind: 'file', name: 'report.pdf', sizeBytes: 1024 }]}
+        onSubmit={onSubmit}
+      />,
+    )
+    const el = textarea()
+    typeText(el, 'see attached')
+    keyDown(el, 'Enter')
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    expect(onSubmit.mock.calls[0][0].attachments.map((a) => a.name)).toEqual(['report.pdf'])
+  })
+
+  describe('preview links of pasted files when the host draws the chips', () => {
+    let made: string[]
+    let released: string[]
+    const original = { create: URL.createObjectURL, revoke: URL.revokeObjectURL }
+
+    beforeEach(() => {
+      made = []
+      released = []
+      URL.createObjectURL = (() => {
+        const link = `blob:preview-${made.length + 1}`
+        made.push(link)
+        return link
+      }) as typeof URL.createObjectURL
+      URL.revokeObjectURL = ((link: string) => {
+        released.push(link)
+      }) as typeof URL.revokeObjectURL
+    })
+
+    afterEach(() => {
+      URL.createObjectURL = original.create
+      URL.revokeObjectURL = original.revoke
+    })
+
+    function hostComposer(onSubmit?: (s: ComposerSubmission) => void) {
+      const apiRef = React.createRef<ComposerAPI>()
+      render(<RefractionComposer attachmentTray={false} apiRef={apiRef} onSubmit={onSubmit} />)
+      firePaste(textarea(), {
+        files: [
+          new File(['a'], 'a.png', { type: 'image/png' }),
+          new File(['b'], 'b.png', { type: 'image/png' }),
+        ],
+      })
+      const api = apiRef.current
+      if (api === null) throw new Error('apiRef not set')
+      return api
+    }
+
+    it('releases the link of a file the host removes through apiRef, and only that one', () => {
+      const api = hostComposer()
+      const [first] = api.getState().attachments
+      act(() => api.removeAttachment(first!.id))
+      expect(released).toEqual(['blob:preview-1'])
+      expect(api.getState().attachments.map((a) => a.name)).toEqual(['b.png'])
+    })
+
+    it('releases every staged link on reset, and a removed one only once', () => {
+      const api = hostComposer()
+      const [first] = api.getState().attachments
+      act(() => api.removeAttachment(first!.id))
+      act(() => api.reset())
+      expect(released).toEqual(['blob:preview-1', 'blob:preview-2'])
+    })
+
+    it('releases staged links when the composer unmounts', () => {
+      hostComposer()
+      act(() => root.unmount())
+      root = createRoot(container)
+      expect(released.sort()).toEqual(['blob:preview-1', 'blob:preview-2'])
+    })
+
+    it('keeps the links of submitted files: they go to the host with the submission', () => {
+      const onSubmit = vi.fn<(s: ComposerSubmission) => void>()
+      hostComposer(onSubmit)
+      typeText(textarea(), 'see attached')
+      keyDown(textarea(), 'Enter')
+      expect(onSubmit.mock.calls[0]![0].attachments.map((a) => a.previewUrl)).toEqual([
+        'blob:preview-1',
+        'blob:preview-2',
+      ])
+      act(() => root.unmount())
+      root = createRoot(container)
+      expect(released).toEqual([])
+    })
+
+    it('leaves a host’s own link alone: it added it, so it releases it', () => {
+      const api = hostComposer()
+      let id: string | null = null
+      act(() => {
+        id = api.addAttachment({ kind: 'image', name: 'mine.png', previewUrl: 'blob:host-own' })
+      })
+      act(() => api.removeAttachment(id!))
+      expect(released).toEqual([])
+    })
+  })
+
   it('H2 Enter submits (payload + clear); Shift+Enter stays a newline; whitespace-only is a guarded no-op', () => {
     const onSubmit = vi.fn<(s: ComposerSubmission) => void>()
     render(<RefractionComposer onSubmit={onSubmit} />)
