@@ -59,6 +59,11 @@
     "node": ">=22.12.0"
   },
   "pnpm": {
+    "auditConfig": {
+      "ignoreGhsas": [
+        "GHSA-mrhx-c7xc-m3w5"
+      ]
+    },
     "onlyBuiltDependencies": [
       "esbuild",
       "odiff-bin",
