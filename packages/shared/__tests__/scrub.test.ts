@@ -190,6 +190,13 @@ describe('the second review: personal data and secrets the first pass missed', (
     )
   })
 
+  it('keeps a JSON error body’s code: an everyday name is a secret only after =', () => {
+    expect(scrubText('{"code":"not_found","message":"no such note"}')).toBe(
+      '{"code":"not_found","message":"no such note"}',
+    )
+    expect(scrubText('POST /token code=abc123&state=s')).toBe('POST /token code=redacted&state=redacted')
+  })
+
   it('knows more secret names', () => {
     for (const name of ['api-key', 'x-api-key', 'access_key', 'auth_code', 'AWS_SECRET_ACCESS_KEY']) {
       expect(isSecretParameter(name)).toBe(true)

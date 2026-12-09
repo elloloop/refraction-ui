@@ -77,9 +77,9 @@ const SECRET_FRAGMENTS = [
 ]
 
 /**
- * Secret names that are also everyday words (`error code: 500`, `state: open`):
- * secret after `=` or as a quoted name, as a URL or JSON writes them, but not
- * before a bare `:` in prose.
+ * Secret names that are also everyday words (`error code: 500`, `state: open`,
+ * a JSON error body's `"code": "not_found"`): secret after `=`, as a URL or a
+ * form body writes them, but not after `:`.
  */
 const EVERYDAY_SECRET_NAMES: ReadonlySet<string> = new Set([
   'code',
@@ -110,7 +110,7 @@ const NESTED_ORIGIN = 'http://nested.invalid'
  */
 function carriesParameters(value: string): boolean {
   const start = value.search(/[?#]/)
-  return start !== -1 && value.indexOf('=', start) !== -1
+  return start !== -1 && value.includes('=', start)
 }
 
 /** Whether the absolute URL `value` names a user or a password. */
@@ -300,6 +300,54 @@ const isDomainChar = (c: string | undefined): boolean =>
 const isLocalChar = (c: string | undefined): boolean =>
   isDomainChar(c) || c === '_' || c === '%' || c === '+'
 
+/** The next `@` and the next `%40` (an encoded one), each found once and kept until passed. */
+interface NextCandidates {
+  plain: number
+  encoded: number
+}
+
+/** The next `@` or `%40` at or after `search`, and how wide it is; null when there is none. */
+function nextCandidate(
+  text: string,
+  search: number,
+  next: NextCandidates,
+): { readonly at: number; readonly width: number } | null {
+  if (next.plain !== -1 && next.plain < search) next.plain = text.indexOf('@', search)
+  if (next.encoded !== -1 && next.encoded < search) next.encoded = text.indexOf('%40', search)
+  if (next.plain === -1 && next.encoded === -1) return null
+  const encoded = next.plain === -1 || (next.encoded !== -1 && next.encoded < next.plain)
+  return encoded ? { at: next.encoded, width: 3 } : { at: next.plain, width: 1 }
+}
+
+/**
+ * Where the local part before the `@` at `at` starts: scanned back no further
+ * than `back`, and, when that reaches `floor` (the end of an encoded `%40`
+ * candidate), on to `jump`, where that candidate's own local part began.
+ */
+function localStart(text: string, at: number, back: number, floor: number, jump: number): number {
+  let start = at
+  while (start > back && isLocalChar(text[start - 1])) start -= 1
+  return start === back && back === floor && jump < floor ? jump : start
+}
+
+/**
+ * Where the address whose `@` (of `width` characters) is at `at` ends: after
+ * the letters following the last `.` of its domain that two or more letters
+ * follow; -1 when there is no such `.`.
+ */
+function addressEnd(text: string, at: number, width: number): number {
+  let end = at + width
+  while (end < text.length && isDomainChar(text[end])) end += 1
+  for (let dot = end - 3; dot > at + width; dot -= 1) {
+    if (text[dot] === '.' && isAlpha(text[dot + 1]) && isAlpha(text[dot + 2])) {
+      let after = dot + 3
+      while (after < end && isAlpha(text[after])) after += 1
+      return after
+    }
+  }
+  return -1
+}
+
 /**
  * `text` with every email address redacted: the matches of
  * `[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`, found by scanning out from
@@ -313,10 +361,7 @@ function redactEmails(text: string): string {
   let out = ''
   let kept = 0
   let search = 0
-  // The next `@` and the next `%40` (an encoded one), each found once and kept until passed, so
-  // the scan stays linear.
-  let nextAt = -2
-  let nextEncoded = -2
+  const next: NextCandidates = { plain: -2, encoded: -2 }
   // A scan back stops where the previous candidate ended, so no character is read back over
   // twice, even in `%40%40%40…`. A local part never holds a real `@`, but `%40` is three local
   // characters: after an encoded candidate, a scan that reaches it jumps to where that
@@ -324,30 +369,14 @@ function redactEmails(text: string): string {
   let floor = 0
   let resume = 0
   for (;;) {
-    if (nextAt !== -1 && nextAt < search) nextAt = text.indexOf('@', search)
-    if (nextEncoded !== -1 && nextEncoded < search) nextEncoded = text.indexOf('%40', search)
-    if (nextAt === -1 && nextEncoded === -1) break
-    const encoded = nextAt === -1 || (nextEncoded !== -1 && nextEncoded < nextAt)
-    const at = encoded ? nextEncoded : nextAt
-    const width = encoded ? 3 : 1
+    const found = nextCandidate(text, search, next)
+    if (found === null) break
+    const { at, width } = found
     search = at + width
-    let start = at
-    const back = Math.max(kept, floor)
-    while (start > back && isLocalChar(text[start - 1])) start -= 1
-    if (start === back && back === floor && resume < floor) start = Math.max(kept, resume)
+    const start = localStart(text, at, Math.max(kept, floor), floor, Math.max(kept, resume))
     floor = at + width
-    resume = encoded ? start : floor
-    if (start === at) continue
-    let end = at + width
-    while (end < text.length && isDomainChar(text[end])) end += 1
-    let matchEnd = -1
-    for (let dot = end - 3; dot > at + width; dot -= 1) {
-      if (text[dot] === '.' && isAlpha(text[dot + 1]) && isAlpha(text[dot + 2])) {
-        matchEnd = dot + 3
-        while (matchEnd < end && isAlpha(text[matchEnd])) matchEnd += 1
-        break
-      }
-    }
+    resume = width === 3 ? start : floor
+    const matchEnd = start === at ? -1 : addressEnd(text, at, width)
     if (matchEnd === -1) continue
     out += text.slice(kept, start) + REDACTED
     kept = matchEnd
@@ -498,28 +527,37 @@ function valueAfter(
   if (escaped) start += 1
   const quote = isQuote(text[start]) ? text[start] : undefined
   if (quote !== undefined) start += 1
-  let end = start
-  if (quote !== undefined) {
-    while (
-      end < text.length &&
-      text[end] !== '\n' &&
-      !(text[end] === quote && (!escaped || text[end - 1] === '\\'))
-    ) {
-      end += 1
-    }
-    if (escaped && text[end - 1] === '\\') end -= 1
-  } else if (text[start] === '[') {
-    while (end < text.length && text[end] !== ']' && text[end] !== '\n') end += 1
-    if (text[end] === ']') end += 1
-  } else {
-    end = tokenEnd(text, start)
-    // `Token abc123`, `Digest …`: a scheme word, then the credential.
-    if (header && /^[A-Za-z]+$/.test(text.slice(start, end)) && text[end] === ' ') {
-      const credential = tokenEnd(text, end + 1)
-      if (credential > end + 1) end = credential
-    }
-  }
+  let end: number
+  if (quote !== undefined) end = quotedEnd(text, start, quote, escaped)
+  else if (text[start] === '[') end = arrayEnd(text, start)
+  else end = plainEnd(text, start, header)
   return end === start ? null : { start, end }
+}
+
+/** Where a value inside `quote`s ends (before `\\` + quote when `escaped`), or at the line's end. */
+function quotedEnd(text: string, start: number, quote: string, escaped: boolean): number {
+  let end = start
+  while (end < text.length && text[end] !== '\n') {
+    if (text[end] === quote && (!escaped || text[end - 1] === '\\')) break
+    end += 1
+  }
+  return escaped && text[end - 1] === '\\' ? end - 1 : end
+}
+
+/** Where an array value ends: after its `]`, or at the line's end. */
+function arrayEnd(text: string, start: number): number {
+  let end = start
+  while (end < text.length && text[end] !== ']' && text[end] !== '\n') end += 1
+  return text[end] === ']' ? end + 1 : end
+}
+
+/** Where an unquoted value ends: one token, or a header's scheme word and credential. */
+function plainEnd(text: string, start: number, header: boolean): number {
+  const end = tokenEnd(text, start)
+  // `Token abc123`, `Digest …`: a scheme word, then the credential.
+  if (!header || !/^[A-Za-z]+$/.test(text.slice(start, end)) || text[end] !== ' ') return end
+  const credential = tokenEnd(text, end + 1)
+  return credential > end + 1 ? credential : end
 }
 
 /**
@@ -535,10 +573,10 @@ function redactAssignments(text: string): string {
   for (let index = 0; index < text.length; index += 1) {
     const separator = text[index]
     if (separator !== '=' && separator !== ':') continue
-    const { name, quoted } = nameBefore(text, index, kept)
+    const { name } = nameBefore(text, index, kept)
     if (name === '' || !isSecretParameter(name)) continue
     const lower = name.toLowerCase()
-    if (separator === ':' && !quoted && EVERYDAY_SECRET_NAMES.has(lower)) continue
+    if (separator === ':' && EVERYDAY_SECRET_NAMES.has(lower)) continue
     const header = lower.endsWith('authorization')
     const value = valueAfter(text, index, header)
     if (value === null) continue
