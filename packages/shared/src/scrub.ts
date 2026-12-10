@@ -57,6 +57,9 @@ const SECRET_PARAMETERS: ReadonlySet<string> = new Set([
   'phpsessid',
   'cookie',
   'set-cookie',
+  'pw',
+  'pass',
+  'pin',
 ])
 
 /** A parameter whose name contains one of these is secret too (`X-Amz-Signature`, `x-api-key`). */
@@ -74,6 +77,7 @@ const SECRET_FRAGMENTS = [
   'session',
   'sessid',
   '.sid',
+  'passphrase',
 ]
 
 /**
@@ -89,6 +93,9 @@ const EVERYDAY_SECRET_NAMES: ReadonlySet<string> = new Set([
   'ticket',
   'auth',
   'otp',
+  'pw',
+  'pass',
+  'pin',
 ])
 
 /** How deep URLs carried in parameters are followed; anything deeper that could hide one is redacted. */
@@ -504,6 +511,18 @@ function nameBefore(
   return { name: text.slice(start, end), quoted }
 }
 
+/** Where a value that runs to the end of its line ends: at a line break or a quote. */
+const LINE_END = new Set(['\n', '\r', '"', "'"])
+
+/**
+ * How far the value after a secret's name runs, when it is not quoted or an
+ * array: one token after `=` (`password=abc&next=…`); the scheme and credential
+ * of an `Authorization` header; and to the end of the line after a bare `:`,
+ * where the rest of the line is the value (`Cookie: a=1; b=2`,
+ * `password: correct horse battery staple`).
+ */
+type ValueReach = 'token' | 'header' | 'line'
+
 /** Where the token starting at `from` ends: at a space or any other VALUE_END. */
 function tokenEnd(text: string, from: number): number {
   let end = from
@@ -519,7 +538,7 @@ function tokenEnd(text: string, from: number): number {
 function valueAfter(
   text: string,
   index: number,
-  header: boolean,
+  reach: ValueReach,
 ): { readonly start: number; readonly end: number } | null {
   let start = index + 1
   while (start < text.length && isBlank(text[start])) start += 1
@@ -530,7 +549,7 @@ function valueAfter(
   let end: number
   if (quote !== undefined) end = quotedEnd(text, start, quote, escaped)
   else if (text[start] === '[') end = arrayEnd(text, start)
-  else end = plainEnd(text, start, header)
+  else end = plainEnd(text, start, reach)
   return end === start ? null : { start, end }
 }
 
@@ -551,11 +570,18 @@ function arrayEnd(text: string, start: number): number {
   return text[end] === ']' ? end + 1 : end
 }
 
-/** Where an unquoted value ends: one token, or a header's scheme word and credential. */
-function plainEnd(text: string, start: number, header: boolean): number {
+/** Where an unquoted value ends: as far as `reach` says. */
+function plainEnd(text: string, start: number, reach: ValueReach): number {
+  if (reach === 'line') {
+    let end = start
+    while (end < text.length && !LINE_END.has(text[end] as string)) end += 1
+    // Trailing spaces stay outside the value.
+    while (end > start && isBlank(text[end - 1])) end -= 1
+    return end
+  }
   const end = tokenEnd(text, start)
   // `Token abc123`, `Digest …`: a scheme word, then the credential.
-  if (!header || !/^[A-Za-z]+$/.test(text.slice(start, end)) || text[end] !== ' ') return end
+  if (reach !== 'header' || !/^[A-Za-z]+$/.test(text.slice(start, end)) || text[end] !== ' ') return end
   const credential = tokenEnd(text, end + 1)
   return credential > end + 1 ? credential : end
 }
@@ -567,6 +593,12 @@ function plainEnd(text: string, start: number, header: boolean): number {
  * `Authorization: Token …`). Scans out from each `=` and `:`, so a long
  * hostile message cannot make it slow.
  */
+/** How far the value after the secret name `lower` and its `separator` runs. */
+function reachOf(lower: string, separator: string): ValueReach {
+  if (lower.endsWith('authorization')) return 'header'
+  return separator === ':' ? 'line' : 'token'
+}
+
 function redactAssignments(text: string): string {
   let out = ''
   let kept = 0
@@ -577,8 +609,7 @@ function redactAssignments(text: string): string {
     if (name === '' || !isSecretParameter(name)) continue
     const lower = name.toLowerCase()
     if (separator === ':' && EVERYDAY_SECRET_NAMES.has(lower)) continue
-    const header = lower.endsWith('authorization')
-    const value = valueAfter(text, index, header)
+    const value = valueAfter(text, index, reachOf(lower, separator))
     if (value === null) continue
     const written = text.slice(value.start, value.end)
     // Already redacted, by the URL or credential passes before this one (`Bearer redacted`).
