@@ -295,3 +295,29 @@ describe('the risk review, second round', () => {
     expect(scrubText('"credentials": "admin:hunter2 Bearer xyz"')).toBe('"credentials": "redacted"')
   })
 })
+
+describe('the scrubber stack review: the gaps it left', () => {
+  it('redacts every cookie on a Cookie or Set-Cookie line, to its end', () => {
+    expect(scrubText('Cookie: theme=dark; remember_me=SECRETVALUE\nnext line')).toBe(
+      'Cookie: redacted\nnext line',
+    )
+    expect(scrubText('Set-Cookie: sid=abc123; Path=/; HttpOnly')).toBe('Set-Cookie: redacted')
+    expect(scrubText('{"header": "Cookie: a=1; b=2", "status": 401}')).toBe(
+      '{"header": "Cookie: redacted", "status": 401}',
+    )
+  })
+
+  it('redacts a secret written after a colon to the end of its line, spaces and all', () => {
+    expect(scrubText('password: correct horse battery staple')).toBe('password: redacted')
+    expect(scrubText('token: abc def\nstatus: 401')).toBe('token: redacted\nstatus: 401')
+  })
+
+  it('knows pw, pass, pin and passphrase, and reads the everyday ones only after =', () => {
+    expect(scrubText('login pw=hunter2 pass=s3cret pin=1234 passphrase=open')).toBe(
+      'login pw=redacted pass=redacted pin=redacted passphrase=redacted',
+    )
+    expect(scrubText('passphrase: open sesame')).toBe('passphrase: redacted')
+    expect(scrubText('pass: true, pin: 2, pw: 3')).toBe('pass: true, pin: 2, pw: 3')
+    expect(isSecretParameter('my_passphrase')).toBe(true)
+  })
+})
