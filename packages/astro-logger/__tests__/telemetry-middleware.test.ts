@@ -81,7 +81,7 @@ describe('createTelemetryMiddleware (real core)', () => {
     expect(span.context).toMatchObject({
       method: 'POST',
       path: '/api/users',
-      status: 200,
+      status: '200',
     })
     expect(span.durationMs).toBeGreaterThanOrEqual(0)
   })
@@ -118,9 +118,9 @@ describe('createTelemetryMiddleware (real core)', () => {
     })
   })
 
-  it('flushes the real core after the response (production batched preset)', async () => {
+  it('flushes the real core after the response (production preset)', async () => {
     const sink = createMockSink()
-    // Production preset batches; flush() must drain the buffer to the sink.
+    // flush() must reach the sink once the response is produced.
     const telemetry = createTelemetry({
       app: 'web',
       env: 'production',
@@ -139,7 +139,7 @@ describe('createTelemetryMiddleware (real core)', () => {
 
     expect(sink.flushCalls).toBeGreaterThanOrEqual(1)
     expect(sink.spans).toHaveLength(1)
-    expect(sink.spans[0].context).toMatchObject({ status: 500 })
+    expect(sink.spans[0].context).toMatchObject({ status: '500' })
   })
 
   it('builds its own telemetry from config when none is provided', async () => {

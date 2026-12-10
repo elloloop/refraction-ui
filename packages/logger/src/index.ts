@@ -1,11 +1,19 @@
-// Types (vendor-neutral — no Faro/Grafana types are exported)
+// Types (vendor-neutral)
 export type {
   LogLevel,
+  SampledLevel,
+  AttributeValue,
   LogContext,
+  RecordContext,
   LogRecord,
   SpanRecord,
+  StackFrame,
+  ExceptionRecord,
+  EventRecord,
   TelemetrySink,
   TelemetryEnv,
+  ErrorDescription,
+  TelemetryPolicy,
   TelemetryConfig,
   Logger,
   Span,
@@ -20,19 +28,59 @@ export type { TelemetryPreset } from './telemetry-manager.js'
 // Presets
 export { PRESETS, resolvePreset } from './presets.js'
 
+// Policy: what may leave the app
+export {
+  MAX_VALUE_LENGTH,
+  REFUSED_NAME,
+  REFUSED_KEYS_FIELD,
+  exceptionTypeOf,
+} from './policy.js'
+export { MAX_FRAMES, stackFrames } from './stack-frames.js'
+
 // Built-in transports
 export { createConsoleSink } from './console-sink.js'
 export type { ConsoleSinkOptions } from './console-sink.js'
-
-// Faro engine (optional peers loaded dynamically; types stay vendor-neutral)
-export { createFaroSink } from './faro-engine.js'
-export type { FaroEngineOptions } from './faro-engine.js'
+export { COLLECTOR_SINK, createCollectorSink } from './collector-sink.js'
+export type { CollectorScope, CollectorSinkOptions } from './collector-sink.js'
+export {
+  BATCH_DELAY_MS,
+  CLOSING_FRAMES,
+  DROPPED_EVENT,
+  FIRST_PAUSE_MS,
+  KEEPALIVE_BUDGET_BYTES,
+  LONGEST_PAUSE_MS,
+  LONGEST_RETRY_WAIT_MS,
+  MAX_BATCH,
+  MAX_KEYS,
+  MAX_QUEUE,
+  RECEIVER_UNREACHABLE,
+  REPEAT_WINDOW_MS,
+  RETRY_DELAY_MS,
+  createCollector,
+  deliverByFetch,
+} from './collector.js'
+export type { Collector, CollectorOptions, CollectorReport, Deliver, Delivery } from './collector.js'
+export { COLLECTOR_SDK, collectorBody } from './collector-wire.js'
+export type {
+  CollectorBody,
+  CollectorEvent,
+  CollectorException,
+  CollectorItem,
+  CollectorLevel,
+  CollectorLog,
+  CollectorMeta,
+} from './collector-wire.js'
+export { browserSummary } from './browser-summary.js'
+export { captureGlobalErrors } from './global-capture.js'
+export type { CaptureScope, CaptureSource } from './global-capture.js'
+export type { BrowserSummary } from './browser-summary.js'
 
 // Kill switch
 export { createNoopTelemetry } from './noop.js'
 
 // Utilities
 export { redact } from './redact.js'
+export { REDACTED, scrubText, scrubUrl } from '@refraction-ui/shared'
 
 // Mock sink (for testing)
 export { createMockSink } from './mock-sink.js'

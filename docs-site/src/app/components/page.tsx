@@ -108,7 +108,7 @@ const components = [
   { name: 'Rich Editor', href: '/components/rich-editor', description: 'Rich text editor (coming soon).', category: 'Workplace' },
 
   // Telemetry
-  { name: 'Logger', href: '/components/logger', description: 'Headless Faro-backed telemetry: createTelemetry, child loggers, async spans, React provider/hooks.', category: 'Telemetry' },
+  { name: 'Logger', href: '/components/logger', description: 'Headless telemetry with a privacy policy: exceptions, events, child loggers, spans, React hooks.', category: 'Telemetry' },
 
   // Other
   { name: 'Install Prompt', href: '/components/install-prompt', description: 'PWA install banner with install and dismiss actions.', category: 'Other' },

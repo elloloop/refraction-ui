@@ -1,3 +1,6 @@
+import type { CollectorSinkOptions } from './collector-sink.js'
+import type { CaptureScope } from './global-capture.js'
+
 /** Severity levels, ordered low -> high. */
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error' | 'fatal'
 
@@ -10,38 +13,93 @@ export const LEVEL_ORDER: Record<LogLevel, number> = {
   fatal: 50,
 }
 
-/** Bound key/value pairs attached to every record emitted by a logger. */
-export type LogContext = Record<string, unknown>
+/** The levels a record can be sampled at; `error` and `fatal` are always kept. */
+export type SampledLevel = 'debug' | 'info' | 'warn'
 
-/** A single structured log record handed to a sink. */
-export interface LogRecord {
-  level: LogLevel
-  message: string
+/** A value a caller may attach to a record. Kept as text; `null`/`undefined` are left out. */
+export type AttributeValue = string | number | boolean | null | undefined
+
+/**
+ * What a caller attaches to a record or binds to a child logger: codes, ids,
+ * counts. Every value is turned into text, passed through the policy and
+ * scrubbed before any sink sees it.
+ */
+export type LogContext = Readonly<Record<string, AttributeValue>>
+
+/** A record's context after the policy: text only, scrubbed and cut short. */
+export type RecordContext = Readonly<Record<string, string>>
+
+/** Fields every record carries. */
+interface RecordBase {
+  /** When the record was made (ms epoch, from the injected clock). */
   timestamp: number
   app: string
   env: TelemetryEnv
-  /** Merged bound context (child loggers) + per-call context, post-redaction. */
-  context: LogContext
 }
 
-/** A span record handed to a sink when a span ends. */
+/** A single structured log record handed to a sink. */
+export interface LogRecord extends RecordBase {
+  level: LogLevel
+  /** The record's name or message, scrubbed; `REFUSED_NAME` when the policy refused it. */
+  message: string
+  /** Bound + per-call context after the policy, then the base context, then a related error's described context. */
+  context: RecordContext
+  /** What makes two records "the same" for a sink that suppresses repeats: `log|<level>|<message>`. */
+  key: string
+}
+
+/** A span record handed to a sink when a span ends; its times are its start and end. */
 export interface SpanRecord {
+  app: string
+  env: TelemetryEnv
   name: string
   startTime: number
   endTime: number
   durationMs: number
-  app: string
-  env: TelemetryEnv
-  /** Merged bound context + span attributes, post-redaction. */
-  context: LogContext
+  /** Bound context + span attributes after the policy, then the base context. */
+  context: RecordContext
   /** 'ok' unless ended with an error. */
   status: 'ok' | 'error'
+  /** The error a span ended with: its name, and its message scrubbed and cut short. */
   error?: { name: string; message: string }
 }
 
+/** One frame of a stack: a script's address (secrets redacted), function, line and column. */
+export interface StackFrame {
+  readonly filename: string
+  readonly function: string
+  readonly lineno: number
+  readonly colno: number
+}
+
+/** An exception handed to a sink: a failure the app did not expect. */
+export interface ExceptionRecord extends RecordBase {
+  /** The error's kind (`TypeError`), or what `describeError` named it. */
+  type: string
+  /** What failed, scrubbed and cut short, or what `describeError` said. */
+  value: string
+  /** The stack's top frames, each script address scrubbed; empty when there is none. */
+  frames: readonly StackFrame[]
+  /** The base context, then bound context (key-checked) and the call's context (scrubbed), then `describeError`'s. */
+  context: RecordContext
+  /** What makes two exceptions "the same": type, value, `source` and the top frame. */
+  key: string
+}
+
+/** A named fact the app reports (`rpc_failed`), with text attributes. */
+export interface EventRecord extends RecordBase {
+  name: string
+  /** The caller's attributes after the policy, then the base context. */
+  attributes: RecordContext
+  /** What makes two events "the same": `<name>|<caller's key, or the name>`. */
+  key: string
+}
+
 /**
- * Vendor-neutral telemetry sink. Engines (console, Faro, custom) implement
- * this — no vendor type ever leaks across this boundary.
+ * Vendor-neutral telemetry sink. Engines (console, a network collector,
+ * custom) implement this — no vendor type ever leaks across this boundary.
+ * `exception` and `event` are optional: a sink without them does not receive
+ * those records.
  */
 export interface TelemetrySink {
   /** Engine name, for diagnostics. */
@@ -50,12 +108,66 @@ export interface TelemetrySink {
   log(record: LogRecord): void
   /** Receive a finished span. May buffer; honor flush(). */
   span(record: SpanRecord): void
+  /** Receive an exception. May buffer; honor flush(). */
+  exception?(record: ExceptionRecord): void
+  /** Receive an event. May buffer; honor flush(). */
+  event?(record: EventRecord): void
   /** Force-deliver any buffered records. Resolves once delivery is attempted. */
   flush(): Promise<void>
+  /** Release anything the sink holds (timers, listeners); it receives nothing after. */
+  stop?(): void
 }
 
 /** Telemetry environment — selects a behavior preset. */
 export type TelemetryEnv = 'development' | 'production'
+
+/** What `describeError` may say of an error, in place of what the core would derive. */
+export interface ErrorDescription {
+  /** The exception's type, in place of the error's name. */
+  type?: string
+  /** The exception's value, in place of its message. Scrubbed all the same. */
+  value?: string
+  /** Context added last, after the caller's (a failed call's `trace_id`). Scrubbed all the same. */
+  context?: Readonly<Record<string, string>>
+}
+
+/**
+ * What an app allows to leave it. Every record passes through these, whichever
+ * way it came in (a logger method, a hook, the error boundary, a global
+ * listener), so no path can skip them.
+ */
+export interface TelemetryPolicy {
+  /**
+   * Whether a log record's name may be sent. A refused name is sent as
+   * `REFUSED_NAME` with no attributes, and the injected `warn` says why.
+   * Default: every name is allowed.
+   */
+  checkName?: (name: string) => boolean
+  /**
+   * For a context key that may not be sent, on a log, event, span or
+   * exception (an error boundary's `context` included), the name it is listed
+   * under in `refused_keys` (the key itself, or a placeholder when the key's
+   * text could carry anything); `undefined` when it may be sent. An
+   * exception's `source` (where it was caught) is the logger's own field and
+   * always kept. The app's base `context` and what `describeError` adds are the
+   * app's own and only scrubbed. Default: every key is allowed.
+   */
+  refusedAs?: (key: string) => string | undefined
+  /** Errors never reported, such as a request the app cancelled itself. */
+  ignore?: (error: unknown) => boolean
+  /** Messages of errors never reported (`/^ResizeObserver loop/`). */
+  ignoreMessages?: readonly RegExp[]
+  /**
+   * Names an error's type, value or extra context, in place of what the core
+   * derives. Used for exceptions, and for the error a log line is about (only
+   * its context, added after the base context). Not filtered by key.
+   */
+  describeError?: (error: unknown) => ErrorDescription | undefined
+  /** Scrubs every value and message. Default: `scrubText` from `@refraction-ui/shared`. */
+  scrub?: (text: string) => string
+  /** The longest value or message a record carries. Default: `MAX_VALUE_LENGTH`. */
+  maxValueLength?: number
+}
 
 /** Config for {@link createTelemetry} — mirrors `createAI`'s config shape. */
 export interface TelemetryConfig {
@@ -64,42 +176,101 @@ export interface TelemetryConfig {
   /** Environment preset selector. */
   env: TelemetryEnv
   /**
-   * Remote collector endpoint. When omitted, telemetry stays console-only
-   * (no network engine is constructed).
+   * A browser receiver's collect URL (a Grafana Alloy `faro.receiver`). With
+   * `release` and `environment` it attaches the collector sink, which sends
+   * records in Faro's payload shape with no third-party code. Without them the
+   * manager warns once and sends nothing.
    */
   endpoint?: string
+  /** The build: its version and id (the receiver's `release` label). Required with `endpoint`. */
+  release?: string
+  /** Where it runs: `prod`, `preview` (the receiver's `env` label). Required with `endpoint`. */
+  environment?: string
+  /** Who wrote the payload. Default: `{ name: 'refraction-ui-telemetry', version: '1' }`. */
+  sdk?: { name: string; version: string }
+  /** Whether the collector sends finished spans, as `span.<name>` events. Default: false. */
+  sendSpans?: boolean
+  /**
+   * The collector's seams: its page scope, delivery and timer. For tests, and
+   * for an app that delivers through its own transport. The clock and warning
+   * channel are `now` and `warn` below.
+   */
+  collector?: Pick<CollectorSinkOptions, 'scope' | 'deliver' | 'setTimer'>
   /**
    * Master kill switch. When `false`, a tree-shakeable noop logger is
    * returned and zero records are ever produced. Defaults to `true`.
    */
   enabled?: boolean
+  /** Records strictly below this level are dropped. Defaults to the preset's. */
+  minLevel?: LogLevel
   /**
-   * Fraction of records kept, 0..1. Defaults to the preset value
-   * (1 in development, 0.25 in production). Records below the sample
-   * are dropped before reaching any sink.
+   * Fraction of `debug`, `info` and `warn` records kept, 0..1, unless `sample`
+   * names that level. Defaults to the preset value (1). `error`, `fatal`,
+   * exceptions and events are never sampled.
    */
   sampleRate?: number
+  /** Per-level fraction kept, 0..1, for `debug`, `info` and `warn`. Overrides `sampleRate`. */
+  sample?: Partial<Record<SampledLevel, number>>
   /**
-   * Context keys to strip (deep) before a record is emitted. Use for
-   * PII / secrets, e.g. `['password', 'token', 'authorization']`.
+   * Context keys whose values become `[REDACTED]` (case-insensitive) before a
+   * record is emitted, e.g. `['password', 'token', 'authorization']`. Applied
+   * before the policy.
    */
   redactKeys?: string[]
+  /** What may leave the app; see {@link TelemetryPolicy}. */
+  policy?: TelemetryPolicy
+  /**
+   * Context read each time a record is made (the current screen, the client).
+   * It is not filtered by key (the app sets it), and it wins over a caller's
+   * keys on logs, events and spans, and loses to them on exceptions.
+   */
+  context?: () => Readonly<Record<string, string>>
+  /**
+   * Whether to report every error nothing caught and every promise rejection
+   * nobody handled, as exceptions with `source` `window_error` or
+   * `unhandled_rejection`. Only one instance listens on a page: a later one
+   * replaces an earlier one, so nothing is reported twice. Default: false.
+   */
+  captureGlobalErrors?: boolean
+  /** The page global capture listens on. Default: `window`, when there is one. */
+  captureScope?: CaptureScope | null
+  /** Whether records also go to the console. Defaults to `env === 'development'`. */
+  console?: boolean
   /** Clock for record timestamps and span timing (ms epoch). Default: ambient `Date.now()` — inject for deterministic tests. */
   now?: () => number
   /** RNG for sample-rate decisions. Default: ambient `Math.random` — inject for deterministic tests. */
   random?: () => number
+  /** Where the core reports its own problems (a refused name). Default: `console.warn`. */
+  warn?: (message: string) => void
 }
 
 /** A logger bound to a context. Child loggers inherit + extend that context. */
 export interface Logger {
-  debug(message: string, context?: LogContext): void
-  info(message: string, context?: LogContext): void
-  warn(message: string, context?: LogContext): void
-  error(message: string, context?: LogContext): void
-  fatal(message: string, context?: LogContext): void
+  /**
+   * Emit a record at a level. `error`, when given, is the failure the line is
+   * about: what the policy's `describeError` says of it (a failed call's trace
+   * id) is added after the base context. Its message is not sent.
+   */
+  debug(message: string, context?: LogContext, error?: unknown): void
+  info(message: string, context?: LogContext, error?: unknown): void
+  warn(message: string, context?: LogContext, error?: unknown): void
+  error(message: string, context?: LogContext, error?: unknown): void
+  fatal(message: string, context?: LogContext, error?: unknown): void
+  /**
+   * Report `error`, a failure the app did not expect, with `context` saying
+   * where it came from (`source`). `key` overrides what makes two reports the
+   * same failure.
+   */
+  exception(error: unknown, context?: LogContext, key?: string): void
+  /**
+   * Report `name`, something the app decided or saw (a call that failed), with
+   * `attributes` naming it. Reports sharing `key` (default: the name) are the
+   * same event to a sink that suppresses repeats.
+   */
+  event(name: string, attributes?: LogContext, key?: string): void
   /**
    * Derive a logger with additional bound context (e.g.
-   * `{ sessionId, interviewId, turnId }`). Merges over the parent's context.
+   * `{ feature: 'notes' }`). Merges over the parent's context.
    */
   child(context: LogContext): Logger
   /** Begin a span. Call {@link Span.end} to record its duration. */
@@ -122,4 +293,10 @@ export interface Telemetry extends Logger {
   addSink(sink: TelemetrySink): void
   /** Remove a sink by name. */
   removeSink(name: string): void
+  /**
+   * Stop: every sink is stopped and removed, and every method becomes a
+   * no-op. Flush first to deliver what is waiting.
+   */
+  stop(): void
+  child(context: LogContext): Telemetry
 }

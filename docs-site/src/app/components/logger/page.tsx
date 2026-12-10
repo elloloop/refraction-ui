@@ -4,18 +4,43 @@ import { InstallCommand } from '@/components/install-command'
 
 const configProps = [
   { name: 'app', type: 'string', description: 'Logical app/service name attached to every record. Required.' },
-  { name: 'env', type: "'development' | 'production'", description: 'Selects a behavior preset (level, batching, sampling, flush). Required.' },
-  { name: 'endpoint', type: 'string', description: 'Remote collector URL. When omitted, telemetry stays console-only and no network engine is constructed.' },
+  { name: 'env', type: "'development' | 'production'", description: 'Selects a behavior preset (minimum level, default sampling, console output). Required.' },
+  { name: 'endpoint', type: 'string', description: 'A browser receiver\'s collect URL (a Grafana Alloy faro.receiver). With release and environment it attaches the collector sink; without them the logger warns once and sends nothing.' },
+  { name: 'release', type: 'string', description: 'The build: version and id (the receiver\'s release label). Required with endpoint.' },
+  { name: 'environment', type: 'string', description: 'Where it runs, e.g. prod or preview (the receiver\'s env label). Required with endpoint.' },
+  { name: 'sdk', type: '{ name: string; version: string }', default: "{ name: 'refraction-ui-telemetry', version: '1' }", description: 'Who wrote the payload, as the receiver records it.' },
+  { name: 'sendSpans', type: 'boolean', default: 'false', description: 'Whether the collector sends finished spans, as span.<name> events.' },
+  { name: 'collector', type: '{ scope?, deliver?, setTimer? }', description: 'The collector\'s seams: the page it listens on, its delivery and its timer. For tests, or an app with its own transport.' },
   { name: 'enabled', type: 'boolean', default: 'true', description: 'Master kill switch. When false a tree-shakeable noop logger is returned — zero records, no engine import, zero runtime cost.' },
-  { name: 'sampleRate', type: 'number', default: 'preset', description: 'Fraction of records kept, 0..1. Defaults to the preset value (1 in development, 0.25 in production).' },
-  { name: 'redactKeys', type: 'string[]', default: '[]', description: 'Context keys to strip (deep, case-insensitive) before a record is emitted. Use for PII / secrets.' },
+  { name: 'minLevel', type: 'LogLevel', default: 'preset', description: 'Records below this level are dropped. Defaults to debug in development, warn in production.' },
+  { name: 'sampleRate', type: 'number', default: '1', description: 'Fraction of debug, info and warn records kept, 0..1. error, fatal, exceptions and events are never sampled.' },
+  { name: 'sample', type: "Partial<Record<'debug' | 'info' | 'warn', number>>", default: '{}', description: 'Per-level fraction kept; overrides sampleRate for the levels it names.' },
+  { name: 'redactKeys', type: 'string[]', default: '[]', description: 'Context keys whose values become [REDACTED] (case-insensitive), applied before the policy.' },
+  { name: 'policy', type: 'TelemetryPolicy', default: '{}', description: 'What may leave the app: allowed log names, refused attribute keys, ignored errors, how an error is described, and the scrubber. Every record passes through it, whichever way it was made.' },
+  { name: 'context', type: '() => Record<string, string>', description: 'Base context read as each record is made (current screen, client). Wins over a caller\'s keys on logs, events and spans; loses to them on exceptions.' },
+  { name: 'captureGlobalErrors', type: 'boolean', default: 'false', description: 'Report every error nothing caught and every promise rejection nobody handled, as exceptions with source window_error or unhandled_rejection. One instance listens per page; a later one replaces an earlier one.' },
+  { name: 'captureScope', type: 'CaptureScope | null', default: 'window', description: 'The page global capture listens on.' },
+  { name: 'console', type: 'boolean', default: "env === 'development'", description: 'Whether records also go to the console.' },
+  { name: 'now / random / warn', type: 'functions', description: 'Injected clock, sampling RNG and the core\'s own warning channel, for deterministic tests.' },
+]
+
+const policyProps = [
+  { name: 'checkName', type: '(name: string) => boolean', description: 'Whether a log name may be sent. A refused name is sent as log_name_refused with no attributes, and warn says why.' },
+  { name: 'refusedAs', type: '(key: string) => string | undefined', description: 'For a context key that may not leave, on a log, event, span or exception (an error boundary\u2019s context included), the name listed for it in refused_keys. An exception\u2019s source is the logger\u2019s own and always kept.' },
+  { name: 'ignore', type: '(error: unknown) => boolean', description: 'Errors never reported, such as a request the app cancelled itself.' },
+  { name: 'ignoreMessages', type: 'RegExp[]', description: 'Messages of errors never reported, e.g. /^ResizeObserver loop/.' },
+  { name: 'describeError', type: '(error: unknown) => ErrorDescription | undefined', description: 'Names an exception\'s type, value or extra context (a failed call\'s trace_id) in place of what the core derives; for a log line\'s error, only its context is used, after the base context. Scrubbed all the same.' },
+  { name: 'scrub', type: '(text: string) => string', default: 'scrubText', description: 'Scrubs every value and message: URL secrets, bearer and basic credentials, JWTs, email addresses, phone numbers.' },
+  { name: 'maxValueLength', type: 'number', default: '300', description: 'The longest value or message a record carries.' },
 ]
 
 const loggerMembers = [
-  { name: 'debug / info / warn / error / fatal', type: '(message: string, context?: LogContext) => void', description: 'Emit a structured record at that level. Dropped if below the preset min level or filtered by the sample rate.' },
+  { name: 'debug / info / warn / error / fatal', type: '(message: string, context?: LogContext, error?: unknown) => void', description: 'Emit a structured record at that level. Dropped if below the min level or filtered by the sample rate (never error or fatal). error, when given, adds what policy.describeError says of it (a failed call\'s trace id) after the base context; its message is not sent.' },
   { name: 'child', type: '(context: LogContext) => Logger', description: 'Derive a logger with merged bound context (e.g. sessionId, interviewId, turnId). The parent is unaffected.' },
   { name: 'startSpan', type: '(name: string, attributes?: LogContext) => Span', description: 'Begin a timed span for an async flow. Call span.end() to record its duration.' },
-  { name: 'flush', type: '() => Promise<void>', description: 'Deliver buffered records (batched presets) and flush every sink. Resolves once delivery is attempted.' },
+  { name: 'exception', type: '(error: unknown, context?: LogContext, key?: string) => void', description: 'Report a failure the app did not expect: its type, scrubbed value and parsed stack frames. key overrides what makes two reports the same failure.' },
+  { name: 'event', type: '(name: string, attributes?: LogContext, key?: string) => void', description: 'Report a named fact (a call that failed). Never sampled.' },
+  { name: 'flush', type: '() => Promise<void>', description: 'Flush every sink (a network sink sends what it has waiting). Resolves once delivery is attempted.' },
 ]
 
 const spanMembers = [
@@ -26,26 +51,22 @@ const telemetryMembers = [
   { name: 'sinks', type: 'readonly string[]', description: 'Registered sink names, in insertion order.' },
   { name: 'addSink', type: '(sink: TelemetrySink) => void', description: 'Register an additional sink (e.g. a custom collector). Same name replaces the existing sink.' },
   { name: 'removeSink', type: '(name: string) => void', description: 'Remove a sink by name.' },
+  { name: 'stop', type: '() => void', description: 'Stop every sink and turn every method into a no-op. Flush first to deliver what is waiting.' },
 ]
 
 const providerProps = [
-  { name: 'value', type: 'Telemetry', description: 'A telemetry instance from createTelemetry(). Create it once, outside render.' },
+  { name: 'telemetry', type: 'Telemetry', description: 'A telemetry instance from createTelemetry(), made once outside render (it may start before React). Or pass the createTelemetry config as props instead, and the provider makes one, once.' },
   { name: 'children', type: 'React.ReactNode', description: 'Subtree that gains access to the logger via useLogger / useSpan.' },
 ]
 
 const presetRows = [
   { name: 'min level', type: 'debug', default: 'warn', description: 'development emits everything; production drops below warn.' },
-  { name: 'delivery', type: 'sync', default: 'batched (size 20)', description: 'development delivers immediately; production buffers and flushes in batches.' },
-  { name: 'sample rate', type: '1', default: '0.25', description: 'development keeps every record; production keeps a quarter by default.' },
-  { name: 'console output', type: 'pretty', default: 'structured JSON', description: 'development is human-readable; production is machine-parseable.' },
-  { name: 'beacon flush on exit', type: 'no', default: 'yes', description: 'production flushes on pagehide + visibilitychange (hidden) so in-flight data is not lost.' },
+  { name: 'sample rate', type: '1', default: '1', description: 'Both keep every record by default; error, fatal, exceptions and events are never sampled.' },
+  { name: 'console output', type: 'pretty', default: 'off', description: 'development prints human-readable lines; production prints nothing unless console: true (then structured JSON).' },
 ]
 
 const installCode = `# everything ships in the React meta (headless core included)
-pnpm add @refraction-ui/react
-
-# optional — only needed when you set an \`endpoint\`
-pnpm add @grafana/faro-web-sdk @grafana/faro-web-tracing`
+pnpm add @refraction-ui/react`
 
 const quickStartCode = `import { createTelemetry } from '@refraction-ui/react'
 
@@ -54,7 +75,7 @@ export const telemetry = createTelemetry({
   app: 'interview-service',
   env: process.env.NODE_ENV === 'production' ? 'production' : 'development',
   endpoint: process.env.NEXT_PUBLIC_TELEMETRY_ENDPOINT, // optional
-  sampleRate: 0.25,                                      // optional
+  sample: { debug: 0 },                                  // optional
   redactKeys: ['password', 'token', 'authorization'],    // optional
   enabled: true,                                         // optional (default true)
 })
@@ -79,16 +100,49 @@ const devProdCode = `// Zero-config dev: no endpoint -> console-only, pretty, le
 const dev = createTelemetry({ app: 'studio', env: 'development' })
 dev.debug('cache miss', { key: 'user:42' }) // printed immediately, pretty
 
-// Production: batched + sampled + level>=warn + structured JSON +
-// beacon flush on pagehide / visibilitychange. Same call sites,
-// different runtime behavior — no code changes needed.
+// Production: level>=warn, no console output. Same call sites,
+// different runtime behavior — no code changes needed. Batching and
+// delivery on page exit belong to the network sink, not the logger.
 const prod = createTelemetry({
   app: 'studio',
   env: 'production',
   endpoint: 'https://collector.example/ingest',
 })
 prod.debug('cache miss')             // dropped (below warn)
-prod.error('checkout failed', { orderId: 'o-9' }) // buffered, sampled, flushed`
+prod.error('checkout failed', { orderId: 'o-9' }) // never sampled`
+
+const collectorCode = `const telemetry = createTelemetry({
+  app: 'notes',
+  env: 'production',
+  endpoint: 'https://telemetry.example.com/collect',
+  release: '1.4.2+abcdef123456',
+  environment: 'prod',
+  policy: { /* what may leave the app */ },
+})
+
+telemetry.exception(error, { source: 'render' }) // batched, sent within 5 seconds`
+
+const policyCode = `// Every record passes through the policy, however it was made: a logger
+// method, useLogger, the error boundary. Nothing can skip it.
+const telemetry = createTelemetry({
+  app: 'notes',
+  env: 'production',
+  policy: {
+    checkName: (name) => /^[a-z]+(_[a-z0-9]+)+$/.test(name),
+    refusedAs: (key) => (['email', 'token'].includes(key) ? key : undefined),
+    ignore: (error) => error instanceof DOMException && error.name === 'AbortError',
+    ignoreMessages: [/^ResizeObserver loop/],
+  },
+  context: () => ({ screen: location.pathname.split('/')[1] || 'home' }),
+})
+
+telemetry.warn('notes_save_slow', { note_id: 'n1', email: 'pat@example.com' })
+// -> context { note_id: 'n1', refused_keys: 'email', screen: 'notes' }
+
+telemetry.exception(new TypeError('cannot read items'), { source: 'render' })
+// -> type TypeError, value scrubbed, stack frames parsed with URL secrets redacted
+
+telemetry.event('rpc_failed', { service: 'notes', code: 'unavailable' })`
 
 const killSwitchCode = `// enabled: false returns a tree-shakeable noop logger. Every method is a
 // no-op, no engine is ever imported, and bundlers can drop the call sites.
@@ -119,7 +173,7 @@ const telemetry = createTelemetry({
 })
 
 export function Providers({ children }: { children: React.ReactNode }) {
-  return <TelemetryProvider value={telemetry}>{children}</TelemetryProvider>
+  return <TelemetryProvider telemetry={telemetry}>{children}</TelemetryProvider>
 }`
 
 const useLoggerCode = `'use client'
@@ -175,9 +229,9 @@ const telemetry = createTelemetry({ app: 'interview-app', env: 'production' })
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
-    <TelemetryProvider value={telemetry}>
-      {/* Any thrown render error is logged at error level with the
-          component stack, then the fallback is shown. */}
+    <TelemetryProvider telemetry={telemetry}>
+      {/* Any thrown render error is reported as an exception (source
+          'render', scrubbed, with its stack frames), then the fallback is shown. */}
       <TelemetryErrorBoundary
         fallback={<p>Something went wrong. The team has been notified.</p>}
       >
@@ -270,8 +324,8 @@ export default function LoggerPage() {
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Logger / Telemetry</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
           A headless, vendor-neutral telemetry core that makes logging trivial for complex async
-          flows — AI interviews, live meetings, streaming pipelines. Internally Faro-backed, but
-          Faro is fully hidden: your only wiring is an optional collector endpoint. Mirrors the
+          flows — AI interviews, live meetings, streaming pipelines. No third-party SDK: every record
+          passes through your policy before any sink sees it. Mirrors the
           {' '}<code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">@refraction-ui/ai</code> provider pattern.
         </p>
       </div>
@@ -281,10 +335,8 @@ export default function LoggerPage() {
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
         <InstallCommand frameworkPackages={{ react: '@refraction-ui/react', astro: '@refraction-ui/astro' }} />
         <p className="text-sm text-muted-foreground">
-          The headless logger core is re-exported from <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">@refraction-ui/react</code> — no separate install needed.
-          The Grafana Faro packages are <strong>optional peer dependencies</strong> — install them only
-          when you configure an <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">endpoint</code>;
-          without them the logger silently stays console-only.
+          The headless logger core is re-exported from <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">@refraction-ui/react</code> — no separate install needed,
+          and no third-party package is involved.
         </p>
         <CodeBlock code={installCode} language="bash" />
       </section>
@@ -314,6 +366,43 @@ export default function LoggerPage() {
         </p>
         <PropsTable props={presetRows.map((r) => ({ name: r.name, type: `dev: ${r.type}`, default: `prod: ${r.default}`, description: r.description }))} />
         <CodeBlock code={devProdCode} />
+      </section>
+
+      <div className="h-px bg-border" />
+
+      {/* Collector */}
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Sending to a receiver</h2>
+        <p className="text-sm text-muted-foreground">
+          With <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">endpoint</code>,{' '}
+          <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">release</code> and{' '}
+          <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">environment</code>, the
+          collector sink sends records to a browser receiver in Faro&apos;s payload shape, with no third-party
+          code. Reports wait up to 5 seconds and go 20 to a request; the same report within a minute is
+          counted, not sent; a receiver that cannot be reached is paused (30 seconds, doubling to 5 minutes)
+          and what it missed is counted in a <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">diagnostics_dropped</code> event.
+          A failed request is retried once while the page is open. When the page is hidden or closed,
+          what is waiting goes at once, kept alive and within the browser&apos;s keepalive budget: stacks are
+          cut, then reports are dropped and counted in the same request, rather than sent as requests the
+          browser would cancel.
+        </p>
+        <CodeBlock code={collectorCode} />
+      </section>
+
+      <div className="h-px bg-border" />
+
+      {/* Policy */}
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">What may leave the app</h2>
+        <p className="text-sm text-muted-foreground">
+          The <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">policy</code> decides
+          what a record may carry. It runs inside the telemetry instance, before any sink, so every way a
+          record is made obeys it. Every value and message is scrubbed of URL secrets, credentials, JWTs,
+          email addresses and phone numbers, and cut short; a refused key is left out and listed in{' '}
+          <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">refused_keys</code>.
+        </p>
+        <PropsTable props={policyProps} />
+        <CodeBlock code={policyCode} />
       </section>
 
       <div className="h-px bg-border" />
@@ -367,8 +456,10 @@ export default function LoggerPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">React: TelemetryErrorBoundary</h2>
         <p className="text-sm text-muted-foreground">
-          A React error boundary that logs any thrown render error at <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">error</code> level
-          (with the component stack) through the nearest provider, then renders a fallback.
+          A React error boundary that reports any thrown render error as an exception
+          (<code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">source: &apos;render&apos;</code> plus its
+          {' '}<code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">context</code> prop, through the policy)
+          via the nearest provider, then renders a fallback.
         </p>
         <CodeBlock code={errorBoundaryCode} />
       </section>

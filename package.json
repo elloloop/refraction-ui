@@ -95,8 +95,6 @@
       "js-yaml@4": "4.3.2",
       "@babel/core": "7.29.7",
       "posthog-js": "1.407.2",
-      "@grafana/faro-web-sdk": "2.8.2",
-      "@grafana/faro-web-tracing": "2.8.2",
       "@opentelemetry/core": "2.8.0",
       "@opentelemetry/resources": "2.8.0",
       "@opentelemetry/sdk-trace-web": "2.8.0",

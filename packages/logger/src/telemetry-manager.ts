@@ -1,9 +1,26 @@
+import { createCollectorSink } from './collector-sink.js'
 import { createConsoleSink } from './console-sink.js'
+import { captureGlobalErrors, type CaptureScope } from './global-capture.js'
 import { createNoopTelemetry } from './noop.js'
+import {
+  EXCEPTION_SOURCE,
+  REFUSED_NAME,
+  allowedAttributes,
+  cleanedContext,
+  exceptionKey,
+  exceptionParts,
+  exceptionTypeOf,
+  isIgnored,
+  messageOf,
+  resolvePolicy,
+  type ResolvedPolicy,
+} from './policy.js'
 import { resolvePreset, type TelemetryPreset } from './presets.js'
 import { redact } from './redact.js'
 import {
   LEVEL_ORDER,
+  type EventRecord,
+  type ExceptionRecord,
   type LogContext,
   type LogLevel,
   type LogRecord,
@@ -19,191 +36,316 @@ import {
  * registered sinks. Manager/provider pattern, mirroring `createAI`.
  *
  * - `enabled: false` -> tree-shakeable noop (zero emissions, no engines).
- * - no `endpoint` -> console-only transport.
- * - `endpoint` set -> async Faro engine is registered when the optional
- *   peers exist; console stays as a safe fallback until then.
+ * - Every record, however it is made, passes through the config's `policy`
+ *   (ignored errors, name check, refused keys, scrubbing) before any sink sees
+ *   it, so no way into the manager can skip what the app allows to leave.
+ * - `debug`/`info`/`warn` records may be sampled; `error`, `fatal`, exceptions
+ *   and events never are.
+ * - The console sink is on in development by default; batching, repeat
+ *   suppression and page-exit delivery belong to a network sink.
+ * - No method throws into the app: a failure inside telemetry is reported
+ *   through the injected `warn`.
  *
  * The returned object IS a logger (root context = `{}`); `child()` derives
- * loggers with bound context (sessionId / interviewId / turnId / ...).
+ * loggers with bound context.
  */
+/** A span's failure that is not an Error, as text; nothing when it cannot be turned into text. */
+function textOfFailure(failure: unknown): string {
+  try {
+    return typeof failure === 'string' ? failure : String(failure)
+  } catch {
+    return ''
+  }
+}
+
 export function createTelemetry(config: TelemetryConfig): Telemetry {
   if (config.enabled === false) {
     return createNoopTelemetry()
   }
 
   const preset = resolvePreset(config.env)
-  const sampleRate = config.sampleRate ?? preset.sampleRate
+  const minLevel = config.minLevel ?? preset.minLevel
+  const baseRate = config.sampleRate ?? preset.sampleRate
+  const levelRates = config.sample ?? {}
   const redactKeys = config.redactKeys ?? []
-  // Injection boundary: ambient time/randomness default here; inject `now`/`random` for determinism.
+  const policy = resolvePolicy(config.policy)
+  const baseContext = config.context ?? (() => ({}))
+  // Injection boundary: ambient time/randomness/console default here; inject them for determinism.
   const now = config.now ?? (() => Date.now())
   const random = config.random ?? (() => Math.random())
+  const warnChannel = config.warn ?? ((message: string) => console.warn(message))
+
+  /** Reports a problem inside telemetry; the channel itself failing must not reach the app either. */
+  function warn(message: string): void {
+    try {
+      warnChannel(message)
+    } catch {
+      // The warning channel is the last place telemetry can report to; when it
+      // fails there is nowhere safer left, and throwing would reach the app.
+    }
+  }
 
   const sinks = new Map<string, TelemetrySink>()
   /** Insertion-ordered sink names. */
   const sinkOrder: string[] = []
-  /** Batch buffer (production preset only). */
-  const buffer: Array<{ kind: 'log'; record: LogRecord } | { kind: 'span'; record: SpanRecord }> = []
+  let stopped = false
+  /** Stops listening for the page's uncaught failures, when this instance listens. */
+  let stopCapture: (() => void) | undefined
 
   function addSinkInternal(sink: TelemetrySink): void {
-    if (sinks.has(sink.name)) {
-      sinks.set(sink.name, sink)
-    } else {
-      sinks.set(sink.name, sink)
-      sinkOrder.push(sink.name)
-    }
-  }
-
-  // Console transport is always present as the zero-dependency baseline.
-  addSinkInternal(createConsoleSink({ pretty: preset.pretty }))
-
-  // When an endpoint is configured, attempt to attach the Faro engine. The
-  // import is lazy + dynamic so the optional peers never become required and
-  // Faro names stay out of the public API.
-  if (config.endpoint) {
-    const endpoint = config.endpoint
-    void import('./faro-engine.js')
-      .then(({ createFaroSink }) => createFaroSink({ app: config.app, endpoint }))
-      .then((faro) => {
-        if (faro) addSinkInternal(faro)
-      })
-      .catch(() => {
-        /* peers absent or init failed — console remains */
-      })
-  }
-
-  function shouldSample(): boolean {
-    if (sampleRate >= 1) return true
-    if (sampleRate <= 0) return false
-    return random() < sampleRate
-  }
-
-  function dispatch(
-    entry: { kind: 'log'; record: LogRecord } | { kind: 'span'; record: SpanRecord },
-  ): void {
-    if (preset.batch) {
-      buffer.push(entry)
-      if (buffer.length >= preset.batchSize) {
-        void flushBuffer()
+    if (stopped) return
+    const replaced = sinks.get(sink.name)
+    if (replaced === undefined) sinkOrder.push(sink.name)
+    else if (replaced !== sink) {
+      // A sink replaced under its name is stopped, so it does not go on sending
+      // (a collector's page listeners and timers) beside the new one.
+      try {
+        replaced.stop?.()
+      } catch (error) {
+        warn(`telemetry: sink ${sink.name} stop failed (${messageOf(error) || exceptionTypeOf(error)})`)
       }
-      return
     }
-    deliver(entry)
+    sinks.set(sink.name, sink)
   }
 
-  function deliver(
-    entry: { kind: 'log'; record: LogRecord } | { kind: 'span'; record: SpanRecord },
-  ): void {
+  if (config.console ?? preset.console) {
+    addSinkInternal(createConsoleSink({ pretty: preset.pretty }))
+  }
+
+  if (config.endpoint) {
+    if (config.release && config.environment) {
+      addSinkInternal(
+        createCollectorSink({
+          url: config.endpoint,
+          app: config.app,
+          release: config.release,
+          environment: config.environment,
+          sdk: config.sdk,
+          sendSpans: config.sendSpans,
+          ...config.collector,
+          scrub: policy.scrub,
+          now,
+          warn,
+        }),
+      )
+    } else {
+      // A report without its release and environment cannot be found or kept
+      // apart in the receiver: say so once, rather than send it unlabelled.
+      warn('telemetry: `endpoint` is set without `release` and `environment`, so nothing is sent.')
+    }
+  }
+
+  /** Whether a record at `level` is kept: at or above the minimum, and inside its sample. */
+  function keeps(level: LogLevel): boolean {
+    if (LEVEL_ORDER[level] < LEVEL_ORDER[minLevel]) return false
+    if (level === 'error' || level === 'fatal') return true
+    const rate = levelRates[level] ?? baseRate
+    if (rate >= 1) return true
+    if (rate <= 0) return false
+    return random() < rate
+  }
+
+  /** Runs `make` unless stopped; a failure inside it is reported, never thrown into the app. */
+  function guarded(what: string, make: () => void): void {
+    if (stopped) return
+    try {
+      make()
+    } catch (error) {
+      warn(`telemetry: ${what} failed (${messageOf(error) || exceptionTypeOf(error)})`)
+    }
+  }
+
+  /** Hands a record to every sink; one sink's failure does not keep it from the others. */
+  function deliver(handOver: (sink: TelemetrySink) => void): void {
     for (const name of sinkOrder) {
       const sink = sinks.get(name)
       if (!sink) continue
-      if (entry.kind === 'log') sink.log(entry.record)
-      else sink.span(entry.record)
+      guarded(`sink ${name}`, () => handOver(sink))
     }
   }
 
-  async function flushBuffer(): Promise<void> {
-    if (buffer.length > 0) {
-      const pending = buffer.splice(0, buffer.length)
-      for (const entry of pending) deliver(entry)
-    }
+  /** The base context as text, scrubbed and cut short. It is the app's own, so no key is refused. */
+  function base(): Record<string, string> {
+    return cleanedContext(baseContext(), policy)
+  }
+
+  /** The caller's attributes as the policy lets them leave (logs, events, spans). */
+  function attributesOf(bound: LogContext, context: LogContext): Record<string, string> {
+    return allowedAttributes(redact({ ...bound, ...context }, redactKeys), policy)
+  }
+
+  async function flushSinks(): Promise<void> {
     await Promise.all(
-      sinkOrder.map((name) => sinks.get(name)?.flush() ?? Promise.resolve()),
+      sinkOrder.map(async (name) => {
+        try {
+          await sinks.get(name)?.flush()
+        } catch (error) {
+          warn(`telemetry: sink ${name} flush failed (${messageOf(error) || exceptionTypeOf(error)})`)
+        }
+      }),
     )
   }
 
-  // ---- page-exit beacon flush (production preset) -------------------------
-  // Browser only — `navigator.sendBeacon` is used by the underlying engine
-  // transport; here we just trigger a flush on the page-exit signals.
-  const root = globalThis as {
-    addEventListener?: (type: string, listener: () => void) => void
-    document?: { visibilityState?: string }
-    navigator?: { sendBeacon?: unknown }
-  }
-  if (preset.beaconFlush && typeof root.addEventListener === 'function') {
-    const onExit = (): void => {
-      void flushBuffer()
+  function stop(): void {
+    if (stopped) return
+    stopCapture?.()
+    for (const name of sinkOrder) {
+      const sink = sinks.get(name)
+      try {
+        sink?.stop?.()
+      } catch (error) {
+        warn(`telemetry: sink ${name} stop failed (${messageOf(error) || exceptionTypeOf(error)})`)
+      }
     }
-    root.addEventListener('pagehide', onExit)
-    root.addEventListener('visibilitychange', () => {
-      if (root.document?.visibilityState === 'hidden') onExit()
-    })
+    stopped = true
+    sinks.clear()
+    sinkOrder.length = 0
   }
 
-  function makeLogger(boundContext: LogContext): Telemetry {
-    function emit(level: LogLevel, message: string, context?: LogContext): void {
-      if (LEVEL_ORDER[level] < LEVEL_ORDER[preset.minLevel]) return
-      if (!shouldSample()) return
-      const merged = redact({ ...boundContext, ...context }, redactKeys)
-      const record: LogRecord = {
-        level,
-        message,
-        timestamp: now(),
-        app: config.app,
-        env: config.env,
-        context: merged,
-      }
-      dispatch({ kind: 'log', record })
+  function makeLogger(bound: LogContext): Telemetry {
+    function emit(level: LogLevel, message: string, context: LogContext = {}, error?: unknown): void {
+      guarded('a log record', () => {
+        if (!keeps(level)) return
+        const named = policy.checkName(message)
+        if (!named) {
+          warn(
+            `telemetry: ${JSON.stringify(policy.clean(message))} is not a log name this app allows; it was sent as ${REFUSED_NAME}.`,
+          )
+        }
+        const text = named ? policy.clean(message) : REFUSED_NAME
+        const attributes = named ? attributesOf(bound, context) : {}
+        // What describeError says of a related error (a failed call's trace id) goes last.
+        const described =
+          named && error !== undefined
+            ? cleanedContext(policy.describeError(error)?.context ?? {}, policy)
+            : {}
+        const record: LogRecord = {
+          level,
+          message: text,
+          timestamp: now(),
+          app: config.app,
+          env: config.env,
+          // The app's base context wins over a caller's keys; a related error's context comes last.
+          context: { ...attributes, ...base(), ...described },
+          key: `log|${level}|${text}`,
+        }
+        deliver((sink) => sink.log(record))
+      })
     }
 
     const logger: Telemetry = {
-      debug(message, context?) {
-        emit('debug', message, context)
+      debug(message, context?, error?) {
+        emit('debug', message, context, error)
       },
-      info(message, context?) {
-        emit('info', message, context)
+      info(message, context?, error?) {
+        emit('info', message, context, error)
       },
-      warn(message, context?) {
-        emit('warn', message, context)
+      warn(message, context?, error?) {
+        emit('warn', message, context, error)
       },
-      error(message, context?) {
-        emit('error', message, context)
+      error(message, context?, error?) {
+        emit('error', message, context, error)
       },
-      fatal(message, context?) {
-        emit('fatal', message, context)
+      fatal(message, context?, error?) {
+        emit('fatal', message, context, error)
+      },
+
+      exception(error: unknown, context: LogContext = {}, key?: string): void {
+        guarded('an exception record', () => {
+          if (isIgnored(error, policy)) return
+          const parts = exceptionParts(error, policy)
+          // Bound and per-call context pass the key check, as on every other record. A caller's
+          // `source` (where the exception was caught: render, window_error, …) is the logger's own
+          // field on an exception, so a policy that keeps callers from setting it elsewhere still
+          // lets it through here; it is scrubbed like every value, and keys keep the caller's order.
+          const ownsSource = context[EXCEPTION_SOURCE] !== undefined
+          const checking: ResolvedPolicy = {
+            ...policy,
+            refusedAs: (name) =>
+              ownsSource && name === EXCEPTION_SOURCE ? undefined : policy.refusedAs(name),
+          }
+          const caller = allowedAttributes(redact({ ...bound, ...context }, redactKeys), checking)
+          const record: ExceptionRecord = {
+            type: parts.type,
+            value: parts.value,
+            frames: parts.frames,
+            timestamp: now(),
+            app: config.app,
+            env: config.env,
+            // A caller's context wins over the base; what describeError adds wins over both.
+            context: { ...base(), ...caller, ...parts.described },
+            // A built key's parts are already clean; only a caller's key is scrubbed (not cut).
+            key: key === undefined ? exceptionKey(parts, caller.source) : policy.scrub(key),
+          }
+          deliver((sink) => sink.exception?.(record))
+        })
+      },
+
+      event(name: string, attributes: LogContext = {}, key?: string): void {
+        guarded('an event record', () => {
+          const record: EventRecord = {
+            name: policy.clean(name),
+            timestamp: now(),
+            app: config.app,
+            env: config.env,
+            // The app's base context wins over a caller's keys.
+            attributes: { ...attributesOf(bound, attributes), ...base() },
+            // Each part is scrubbed on its own, so a URL in one cannot swallow the separator.
+            key: `${policy.scrub(name)}|${policy.scrub(key ?? name)}`,
+          }
+          deliver((sink) => sink.event?.(record))
+        })
       },
 
       child(context: LogContext): Telemetry {
-        return makeLogger({ ...boundContext, ...context })
+        return makeLogger({ ...bound, ...context })
       },
 
-      startSpan(name: string, attributes?: LogContext): Span {
-        const startTime = now()
+      startSpan(name: string, attributes: LogContext = {}): Span {
+        let startTime: number | undefined
+        guarded('a span', () => {
+          startTime = now()
+        })
         let ended = false
         return {
           end(opts?: { error?: unknown; attributes?: LogContext }): void {
             if (ended) return
             ended = true
-            const endTime = now()
-            const merged = redact(
-              { ...boundContext, ...attributes, ...opts?.attributes },
-              redactKeys,
-            )
-            const err = opts?.error
-            const record: SpanRecord = {
-              name,
-              startTime,
-              endTime,
-              durationMs: endTime - startTime,
-              app: config.app,
-              env: config.env,
-              context: merged,
-              status: err ? 'error' : 'ok',
-              ...(err
-                ? {
-                    error: {
-                      name: err instanceof Error ? err.name : 'Error',
-                      message: err instanceof Error ? err.message : String(err),
-                    },
-                  }
-                : {}),
-            }
-            dispatch({ kind: 'span', record })
+            // A span whose start could not be read has no duration to report.
+            if (startTime === undefined) return
+            const started = startTime
+            guarded('a span record', () => {
+              const endTime = now()
+              const failure = opts?.error
+              const record: SpanRecord = {
+                name: policy.clean(name),
+                startTime: started,
+                endTime,
+                durationMs: endTime - started,
+                app: config.app,
+                env: config.env,
+                context: {
+                  ...attributesOf(bound, { ...attributes, ...opts?.attributes }),
+                  ...base(),
+                },
+                status: failure ? 'error' : 'ok',
+                ...(failure
+                  ? {
+                      error: {
+                        name: policy.clean(failure instanceof Error ? exceptionTypeOf(failure) : 'Error'),
+                        message: policy.clean(messageOf(failure) || textOfFailure(failure)),
+                      },
+                    }
+                  : {}),
+              }
+              deliver((sink) => sink.span(record))
+            })
           },
         }
       },
 
       flush(): Promise<void> {
-        return flushBuffer()
+        return flushSinks()
       },
 
       get sinks(): string[] {
@@ -215,18 +357,36 @@ export function createTelemetry(config: TelemetryConfig): Telemetry {
       },
 
       removeSink(name: string): void {
-        if (sinks.has(name)) {
-          sinks.delete(name)
-          const idx = sinkOrder.indexOf(name)
-          if (idx !== -1) sinkOrder.splice(idx, 1)
-        }
+        if (!sinks.has(name)) return
+        sinks.delete(name)
+        const index = sinkOrder.indexOf(name)
+        if (index !== -1) sinkOrder.splice(index, 1)
       },
+
+      stop,
     }
 
     return logger
   }
 
-  return makeLogger({})
+  const root = makeLogger({})
+  const captureScope = config.captureScope === undefined ? defaultCaptureScope() : config.captureScope
+  if (config.captureGlobalErrors === true && captureScope !== null) {
+    stopCapture = captureGlobalErrors(
+      captureScope,
+      (error, source) => root.exception(error, { source }),
+      policy.ignoreMessages,
+    )
+  }
+  return root
+}
+
+/** The page's window, when there is one to listen on. */
+function defaultCaptureScope(): CaptureScope | null {
+  const page = globalThis as unknown as Partial<CaptureScope>
+  return typeof page.addEventListener === 'function' && typeof page.removeEventListener === 'function'
+    ? (page as CaptureScope)
+    : null
 }
 
 export type { TelemetryPreset }

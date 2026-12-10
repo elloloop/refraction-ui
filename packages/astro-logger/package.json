@@ -18,17 +18,7 @@
     "@refraction-ui/shared": "workspace:*"
   },
   "peerDependencies": {
-    "astro": ">=4.0.0",
-    "@grafana/faro-web-sdk": ">=1",
-    "@grafana/faro-web-tracing": ">=1"
-  },
-  "peerDependenciesMeta": {
-    "@grafana/faro-web-sdk": {
-      "optional": true
-    },
-    "@grafana/faro-web-tracing": {
-      "optional": true
-    }
+    "astro": ">=4.0.0"
   },
   "devDependencies": {},
   "sideEffects": false,

@@ -84,3 +84,4 @@ export {
   isLibraryOriginError,
   captureLibraryOriginError,
 } from './library-origin-error.js'
+export { REDACTED, isSecretParameter, scrubUrl, scrubPath, scrubText } from './scrub.js'

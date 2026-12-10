@@ -28,32 +28,49 @@ export interface TelemetryContextValue {
 
 export const TelemetryContext = React.createContext<TelemetryContextValue | null>(null)
 
-export interface TelemetryProviderProps extends TelemetryConfig {
+/** A provider for a telemetry instance the app made itself (it may start before React). */
+export interface TelemetryInstanceProviderProps {
+  /** The instance every hook and error boundary below uses. */
+  telemetry: Telemetry
   children: React.ReactNode
 }
 
+/** A provider that makes its own instance from a config, once. */
+export interface TelemetryConfigProviderProps extends TelemetryConfig {
+  telemetry?: undefined
+  children: React.ReactNode
+}
+
+export type TelemetryProviderProps = TelemetryInstanceProviderProps | TelemetryConfigProviderProps
+
 /**
- * TelemetryProvider — wraps your app with telemetry context.
+ * TelemetryProvider — wraps your app with telemetry context: either an
+ * instance the app made itself, or one it makes from a config, once.
  *
  * ```tsx
- * <TelemetryProvider app="interview-service" env="production">
- *   <App />
- * </TelemetryProvider>
+ * // An instance made at module scope, before React renders:
+ * <TelemetryProvider telemetry={telemetry}><App /></TelemetryProvider>
+ *
+ * // Or a config:
+ * <TelemetryProvider app="interview-service" env="production"><App /></TelemetryProvider>
  * ```
  */
-export function TelemetryProvider({ children, ...config }: TelemetryProviderProps) {
-  const telemetryRef = React.useRef<Telemetry | null>(null)
-
-  if (!telemetryRef.current) {
-    telemetryRef.current = createTelemetry(config)
+export function TelemetryProvider(props: TelemetryProviderProps) {
+  const created = React.useRef<Telemetry | null>(null)
+  let telemetry: Telemetry
+  if (props.telemetry !== undefined) {
+    telemetry = props.telemetry
+  } else {
+    if (!created.current) {
+      const { children: _children, telemetry: _none, ...config } = props
+      created.current = createTelemetry(config)
+    }
+    telemetry = created.current
   }
 
-  const value = React.useMemo<TelemetryContextValue>(
-    () => ({ telemetry: telemetryRef.current! }),
-    [],
-  )
+  const value = React.useMemo<TelemetryContextValue>(() => ({ telemetry }), [telemetry])
 
-  return React.createElement(TelemetryContext.Provider, { value }, children)
+  return React.createElement(TelemetryContext.Provider, { value }, props.children)
 }
 
 /**

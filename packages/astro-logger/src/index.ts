@@ -22,7 +22,7 @@ export type {
   DevFeedbackSink,
 } from '@refraction-ui/shared'
 
-// Re-export core types and factories for convenience (Faro stays hidden)
+// Re-export core types and factories for convenience
 export {
   createTelemetry,
   createConsoleSink,
