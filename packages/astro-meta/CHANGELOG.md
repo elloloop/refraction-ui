@@ -1,5 +1,48 @@
 # @refraction-ui/astro
 
+## 0.24.0
+
+### Minor Changes
+
+- bb49a94: The telemetry logger can send to a browser receiver again, with no third-party code. With `endpoint`, `release` and `environment`, `createTelemetry` attaches the new collector sink (`createCollectorSink`), which posts records in Faro's payload shape to a Grafana Alloy `faro.receiver`:
+  
+  - Reports wait up to 5 seconds and go 20 to a request; the same report within a minute is counted and the count sent with its next one (`repeated`).
+  - A receiver that cannot be reached is paused (30 seconds, doubling to 5 minutes); what it missed is counted and sent as a `diagnostics_dropped` event with the next request it takes. The console says so once.
+  - A failed request (network error, 408, 429 or 5xx) is retried once while the page is open, honouring a readable `Retry-After` up to 30 seconds.
+  - When the page is hidden or closed, what is waiting goes at once, kept alive. Requests made then stay, with every keepalive request still in flight, within a 60 KB keepalive budget: stacks are cut to 5 frames, then reports are dropped and counted in the same request, rather than sent as ordinary requests the browser would cancel. A larger batch sent as an ordinary request while the page was open can still be cancelled if the page closes before it completes.
+  - Each request carries the app, release, environment, the page address and a coarse browser summary (`browserSummary`), never the user-agent string. Spans are sent, as `span.<name>` events, only with `sendSpans: true`.
+  - The page address is the origin and path only: no query or fragment, every path segment that holds an email address or phone number, or names one record (an id, a hash, a reset code), redacted (`scrubPath`), and the policy's scrubber applied.
+  - An `endpoint` without `release` and `environment` sends nothing, and the logger warns once. The Astro `TelemetryScript` takes `release` and `environment` props for this.
+  - A loss count waiting when the receiver is paused is counted for the reports it stands for, not as one.
+  - `@refraction-ui/react` re-exports the logger's whole public API (the policy and error-description types, the collector's payload and delivery types, `captureGlobalErrors`, `stackFrames`, `browserSummary`, and the collector's timing and size constants), so an app needs no other package to configure, test or type against it.
+- bb49a94: The telemetry logger can report a page's uncaught failures. With `captureGlobalErrors: true`, `createTelemetry` listens for every error nothing caught (a `reportError` call is one) and every promise rejection nobody handled, and reports each through `exception()` with `source` `window_error` or `unhandled_rejection`, so the policy applies: `policy.ignore` leaves out what the app never reports (a request it cancelled), `policy.ignoreMessages` matches the browser's own words for an error event (`/^ResizeObserver loop/`), and a rejection with no reason is left out. Only one instance listens on a page: a later one replaces an earlier one, so no failure is reported twice, and `stop()` removes the listeners. `captureGlobalErrors` is also exported for use on its own.
+- bb49a94: The telemetry logger gains `exception()`, `event()` and `stop()`, and a `policy` that decides what may leave the app. Every record passes through the policy before any sink sees it, whichever way it was made (a logger method, a child logger, `useLogger`, the error boundary).
+  
+  - `policy.checkName` refuses a log name (sent as `log_name_refused`). `policy.refusedAs` leaves out a context key on a log, event, span or exception (an error boundary's `context` included) and lists it in `refused_keys`; an exception's `source` is the logger's own field and always kept. `policy.ignore` and `policy.ignoreMessages` drop errors that are never reported. `policy.describeError` names an exception's type, value or extra context.
+  - Every value and message is scrubbed of URL secrets, bearer and basic credentials, JWTs, email addresses and phone numbers, and cut to 300 characters. `scrubText` and `scrubUrl` are exported.
+  - `exception()` records the error's type, scrubbed value and parsed stack frames (`stackFrames`, top 30, URL secrets redacted). `context` adds a base context read as each record is made.
+  - The level methods take an optional third argument, the error a line is about: what `describeError` says of it (a failed call's trace id) is added after the base context; its message is not sent.
+  
+  Behaviour changes:
+  
+  - **The Grafana Faro engine is removed**, with `createFaroSink` and the optional `@grafana/faro-*` peer dependencies. Setting `endpoint` no longer loads Faro: with `release` and `environment` it attaches the built-in collector sink instead (see its changeset).
+  - **Context values are text.** Numbers and booleans arrive as strings, `null` and `undefined` are left out, and nested objects are no longer walked.
+  - **`error`, `fatal`, exceptions and events are never sampled**, and the production preset now keeps every record by default (it was 0.25). `sample` sets a fraction per level for `debug`, `info` and `warn`.
+  - **The manager no longer batches or flushes on page exit.** Records reach sinks as they are made; batching and page-exit delivery belong to a network sink. The presets lose `batch`, `batchSize` and `beaconFlush`.
+  - **The console sink is on only in development by default.** Set `console: true` to keep console output in production.
+  - **`SpanRecord` carries its error name and message scrubbed.**
+  - **A refused log name's text is scrubbed** before it appears in the core's warning.
+  
+  What leaves is scrubbed more thoroughly (`scrubText`, `scrubUrl`):
+  
+  - An email address or phone number in a URL's parameters or path is redacted, encoded or not, and wherever an encoded one is written (`?email=alice%40example.com`, `/users/%2B447700900123`, `phone=%2B44+7700+900123`, `alice%2540example.com`).
+  - Secrets written outside an absolute URL are redacted: `/callback?code=…`, `{"access_token":"…"}` (escaped `\"` too, and arrays), `password=…`, `Authorization: Token …`. Everyday names (`code`, `state`, `key`, …) count only after `=`, as URLs and form bodies write them, so `error code: 500` and a JSON error body's `"code": "not_found"` are kept.
+  - More secret names are recognised (`api-key`, `x-api-key`, `access_key`, `auth_code`, `private_key`, and session cookies: `sid`, `connect.sid`, `JSESSIONID`, `PHPSESSID`, `Cookie`).
+  - A credential after `bearer` or `basic` in another case is redacted when it looks like one (`bearer abc123`), and a plain word is kept (`basic validation failed`).
+  - URLs carried in parameters are followed four deep, and twice-encoded ones decoded; deeper nesting is redacted instead of overflowing the stack and losing the report. Email addresses with letters beyond ASCII are found.
+  - An exception's frames are read past the message the stack repeats, so a message line shaped like a frame is not sent as a file name; file names pass through the policy's scrubber and length too.
+  - An error whose message is not text is reported with it as text; one whose message or name cannot be read is reported without it, and never throws into the app. Attribute keys are scrubbed, and no caller can set or hide `refused_keys`. At most 16 KB of a value is scrubbed before it is cut short, and the word that cut split is redacted. JWTs are found by a linear scan; the old pattern took seconds on a long hostile message.
+
 ## 0.23.0
 
 ### Minor Changes
