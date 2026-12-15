@@ -24,21 +24,39 @@ import {
   commitTokenAt,
   detectTypedEmoji,
   expandRangeOverTokens,
-  serializeTokens,
   snapSelectionToTokens,
 } from './tokens.js'
+import {
+  DEFAULT_MAX_HISTORY,
+  appendHistory,
+  capHistory,
+  caretOnFirstLine,
+  caretOnLastLine,
+  searchHistory,
+} from './history.js'
+import {
+  expandRange,
+  expandTokens,
+  pasteToken,
+  resolvePasteCollapse,
+  shouldCollapsePaste,
+  PASTE_TOKEN_TRIGGER_ID,
+  type ResolvedPasteCollapse,
+} from './paste-collapse.js'
 import type {
   ActiveTriggerState,
   ComposerAPI,
   ComposerAttachment,
   ComposerConfig,
   ComposerDraft,
+  ComposerHistoryEntry,
   ComposerOutput,
   ComposerSelection,
   ComposerState,
   ComposerSubmission,
   ComposerToken,
   EnterResult,
+  HistorySearchState,
   PlacedToken,
   ResolvedToken,
 } from './types.js'
@@ -59,6 +77,22 @@ interface EditModeSnapshot {
   tokens: PlacedToken[]
   selection: ComposerSelection
   attachments: ComposerAttachment[]
+  prefixMode: string | null
+}
+
+/** The draft kept while ArrowUp/ArrowDown walk the sent messages. */
+interface HistoryStash {
+  value: string
+  tokens: PlacedToken[]
+  prefixMode: string | null
+}
+
+/** The reverse search, closed. */
+export const CLOSED_HISTORY_SEARCH: HistorySearchState = {
+  isOpen: false,
+  query: '',
+  matches: [],
+  activeIndex: 0,
 }
 
 function validateDraft(raw: unknown): ComposerDraft | null {
@@ -85,6 +119,7 @@ function validateDraft(raw: unknown): ComposerDraft | null {
     tokens: draft.tokens as PlacedToken[],
     attachmentIds: draft.attachmentIds as string[],
     updatedAt: typeof draft.updatedAt === 'number' ? draft.updatedAt : 0,
+    ...(typeof draft.prefixMode === 'string' ? { prefixMode: draft.prefixMode } : {}),
   }
 }
 
@@ -97,6 +132,14 @@ export function createComposer(config: ComposerConfig = {}): ComposerAPI {
   const draftDebounceMs = config.draftDebounceMs ?? DEFAULT_DRAFT_DEBOUNCE_MS
   const typingSignalIntervalMs = config.typingSignalIntervalMs ?? DEFAULT_TYPING_SIGNAL_INTERVAL_MS
   const emojiTrigger = triggers.find((t) => t.symbol === ':') ?? null
+  const prefixModes = (config.prefixModes ?? []).filter((m) => m.symbol !== '')
+  const maxHistory = config.maxHistory ?? DEFAULT_MAX_HISTORY
+  const pasteCollapse = resolvePasteCollapse(config.collapsePastes)
+
+  /** `id` when it names a configured prefix mode, else null. */
+  function knownPrefixMode(id: unknown): string | null {
+    return typeof id === 'string' && prefixModes.some((m) => m.id === id) ? id : null
+  }
 
   // --- mutable internal state -------------------------------------------------
   let value = config.initialValue ?? ''
@@ -117,6 +160,16 @@ export function createComposer(config: ComposerConfig = {}): ComposerAPI {
   let lastTypingAt = Number.NEGATIVE_INFINITY
   let draftTimer: ReturnType<typeof setTimeout> | null = null
   let destroyed = false
+  let prefixMode: string | null = null
+  let history: ComposerHistoryEntry[] = capHistory(config.history ?? [], maxHistory)
+  /** The entry shown while walking the history, and the draft it put aside; null when not walking. */
+  let historyWalk: { index: number; stash: HistoryStash } | null = null
+  let historySearch: HistorySearchState = CLOSED_HISTORY_SEARCH
+  /** The committed candidate's argument hint and the offset it shows at. */
+  let hintText: string | null = null
+  let hintAt = 0
+  /** Collapsed pastes in this message so far, for their labels' numbers. */
+  let pasteCount = 0
 
   const listeners = new Set<(state: ComposerState) => void>()
 
@@ -128,6 +181,8 @@ export function createComposer(config: ComposerConfig = {}): ComposerAPI {
         value = draft.value
         tokens = draft.tokens
         selection = { start: value.length, end: value.length }
+        prefixMode = knownPrefixMode(draft.prefixMode)
+        pasteCount = tokens.filter((t) => t.triggerId === PASTE_TOKEN_TRIGGER_ID).length
       }
     } catch {
       // fail closed — start empty
@@ -147,6 +202,13 @@ export function createComposer(config: ComposerConfig = {}): ComposerAPI {
       caret: match.caret,
       query: match.query,
     }
+  }
+
+  /** The argument hint while the caret rests after its committed token with nothing typed after. */
+  function visibleHint(): string | null {
+    if (hintText === null || selection.start !== selection.end || selection.start < hintAt) return null
+    if (!tokens.some((t) => t.end === hintAt)) return null
+    return value.slice(hintAt).trim() === '' ? hintText : null
   }
 
   function buildState(): ComposerState {
@@ -171,6 +233,10 @@ export function createComposer(config: ComposerConfig = {}): ComposerAPI {
       counter,
       mode,
       editingMessageId,
+      prefixMode,
+      hint: visibleHint(),
+      browsingHistory: historyWalk !== null,
+      historySearch: { ...historySearch, matches: historySearch.matches.map((m) => ({ ...m })) },
     }
   }
 
@@ -194,6 +260,12 @@ export function createComposer(config: ComposerConfig = {}): ComposerAPI {
       })
   }
 
+  /** The triggers that arm now: all of them outside a prefix mode, the listed ones inside it. */
+  function armedTriggers(): ResolvedTrigger[] {
+    const current = prefixMode
+    return current === null ? triggers : triggers.filter((t) => t.prefixModes.includes(current))
+  }
+
   function recomputeTriggers(): void {
     const collapsed = selection.start === selection.end
     activeMatch =
@@ -201,7 +273,7 @@ export function createComposer(config: ComposerConfig = {}): ComposerAPI {
         ? detectActiveTrigger({
             text: value,
             caret: selection.start,
-            triggers,
+            triggers: armedTriggers(),
             isComposing,
             dismissed,
             tokenRanges: tokens,
@@ -231,6 +303,7 @@ export function createComposer(config: ComposerConfig = {}): ComposerAPI {
         tokens: [...tokens],
         attachmentIds: attachments.map((a) => a.id),
         updatedAt: now(),
+        ...(prefixMode !== null ? { prefixMode } : {}),
       })
     }, draftDebounceMs)
   }
@@ -304,11 +377,31 @@ export function createComposer(config: ComposerConfig = {}): ComposerAPI {
       return { applied: true, editStart: result.edit?.start ?? newSelection.start }
     }
 
+    let nextText = newText
+    let nextSelection = newSelection
+    if (!opts.programmatic) {
+      // A person's edit ends any walk through the history: what they typed is the draft now.
+      historyWalk = null
+      if (prefixMode === null && value === '' && tokens.length === 0) {
+        // A mode's symbol typed (or pasted) first into an empty field enters the mode and is not kept.
+        const entered = prefixModes.find((m) => nextText.startsWith(m.symbol))
+        if (entered !== undefined) {
+          prefixMode = entered.id
+          const shift = entered.symbol.length
+          nextText = nextText.slice(shift)
+          nextSelection = {
+            start: Math.max(0, nextSelection.start - shift),
+            end: Math.max(0, nextSelection.end - shift),
+          }
+        }
+      }
+    }
+
     const result = applyValueEdit({
       oldValue: value,
-      newValue: newText,
+      newValue: nextText,
       tokens,
-      newSelection,
+      newSelection: nextSelection,
       maxLength: config.maxLength,
     })
 
@@ -324,7 +417,7 @@ export function createComposer(config: ComposerConfig = {}): ComposerAPI {
       onEvent({ type: 'paste-trimmed' })
     }
 
-    const editStart = result.edit?.start ?? newSelection.start
+    const editStart = result.edit?.start ?? nextSelection.start
     value = result.value
     tokens = result.tokens
     selection = snapSelectionToTokens(tokens, result.selection, previousSelection)
@@ -345,14 +438,94 @@ export function createComposer(config: ComposerConfig = {}): ComposerAPI {
     return { applied: true, editStart }
   }
 
+  /** The value with collapsed pastes expanded, and its tokens' ranges in it. */
+  function expandedOutput(): ComposerOutput {
+    const expanded = expandTokens(value, tokens)
+    return {
+      plainText: expanded.text,
+      tokens: expanded.tokens.map((t) => ({
+        type: t.triggerId,
+        id: t.id,
+        display: t.text,
+        start: t.start,
+        end: t.end,
+      })),
+    }
+  }
+
   function buildSubmissionTokens(): { plainText: string; tokens: ResolvedToken[] } {
-    const plainText = payloadFor(value)
-    const leading = value.length - value.trimStart().length
-    const serialized = serializeTokens(value, tokens)
+    const output = expandedOutput()
+    const plainText = payloadFor(output.plainText)
+    const leading = output.plainText.length - output.plainText.trimStart().length
     return {
       plainText,
-      tokens: serialized.tokens.map((t) => ({ ...t, start: t.start - leading, end: t.end - leading })),
+      tokens: output.tokens.map((t) => ({ ...t, start: t.start - leading, end: t.end - leading })),
     }
+  }
+
+  /** Ends any walk through the history and closes the reverse search. */
+  function leaveHistory(): void {
+    historyWalk = null
+    historySearch = CLOSED_HISTORY_SEARCH
+  }
+
+  /** Shows a sent message in the field, caret at its end, menus closed. */
+  function showHistoryEntry(entry: ComposerHistoryEntry): void {
+    value = entry.text
+    tokens = []
+    prefixMode = knownPrefixMode(entry.prefixMode)
+    selection = { start: value.length, end: value.length }
+    activeMatch = null
+    dismissed = []
+    clipShadow = null
+    hintText = null
+    pasteCount = 0
+    suggestions.sync(null)
+    scheduleDraftWrite()
+  }
+
+  /** Whether ArrowUp/ArrowDown may walk the history now. */
+  function canWalkHistory(): boolean {
+    return (
+      !destroyed &&
+      !disabled &&
+      !readOnly &&
+      !isComposing &&
+      !suggestions.state.isOpen &&
+      !historySearch.isOpen &&
+      selection.start === selection.end
+    )
+  }
+
+  /** A long paste, collapsed into one token at the selection. */
+  function insertCollapsedPaste(text: string, rules: ResolvedPasteCollapse): void {
+    const range = expandRangeOverTokens(tokens, selection)
+    const token = pasteToken(text, pasteCount + 1, generateId('rfr-paste'), rules)
+    if (config.maxLength !== undefined) {
+      const replacedSpan = value.slice(range.start, range.end)
+      const nextLength =
+        graphemeLength(value) - graphemeLength(replacedSpan) + graphemeLength(token.display)
+      // Whole or not at all, as a committed suggestion.
+      if (nextLength > config.maxLength) {
+        onEvent({ type: 'insert-rejected', reason: 'max-length' })
+        emit()
+        return
+      }
+    }
+    pasteCount += 1
+    historyWalk = null
+    const kept = tokens.filter((t) => t.end <= range.start || t.start >= range.end)
+    const committed = commitTokenAt({ value, tokens: kept, start: range.start, end: range.end, token })
+    const delta = committed.value.length - value.length
+    value = committed.value
+    tokens = committed.tokens
+    selection = committed.selection
+    clipShadow = null
+    shiftDismissedForEdit(range.start, range.end, delta)
+    recomputeTriggers()
+    fireTypingSignal()
+    scheduleDraftWrite()
+    emit()
   }
 
   function commitSuggestion(index?: number): boolean {
@@ -394,6 +567,8 @@ export function createComposer(config: ComposerConfig = {}): ComposerAPI {
     value = committed.value
     tokens = committed.tokens
     selection = committed.selection
+    hintText = item.hint !== undefined && item.hint.trim() !== '' ? item.hint : null
+    hintAt = selection.start
     shiftDismissedForEdit(match.symbolStart, match.caret, delta)
     suggestions.cancelDeferredDismiss()
     activeMatch = null
@@ -427,7 +602,17 @@ export function createComposer(config: ComposerConfig = {}): ComposerAPI {
       attachments: [...attachments],
       replyToMessageId: config.replyToMessageId,
       ...(mode === 'edit' ? { editingMessageId } : {}),
+      ...(prefixMode !== null ? { prefixMode } : {}),
     }
+    history = appendHistory(
+      history,
+      { text: plainText, ...(prefixMode !== null ? { prefixMode } : {}) },
+      maxHistory,
+    )
+    leaveHistory()
+    prefixMode = null
+    hintText = null
+    pasteCount = 0
 
     // Optimistic: snapshot then clear synchronously; transport is host-owned.
     value = ''
@@ -538,6 +723,10 @@ export function createComposer(config: ComposerConfig = {}): ComposerAPI {
 
     applyEnter({ shiftPressed }): EnterResult {
       if (destroyed || disabled || readOnly) return 'noop'
+      if (historySearch.isOpen) {
+        // Enter takes the chosen match into the field; it never sends from the search.
+        return api.acceptHistorySearch() ? 'committed-suggestion' : 'noop'
+      }
       const menu = suggestions.state
       if (menu.isOpen && !isComposing) {
         // While the menu is open Enter always commits, never submits (D11).
@@ -677,7 +866,16 @@ export function createComposer(config: ComposerConfig = {}): ComposerAPI {
 
     beginEdit({ value: editValue, tokens: editTokens, messageId }): void {
       if (destroyed || disabled) return
-      preEditSnapshot = { value, tokens: [...tokens], selection, attachments: [...attachments] }
+      preEditSnapshot = {
+        value,
+        tokens: [...tokens],
+        selection,
+        attachments: [...attachments],
+        prefixMode,
+      }
+      leaveHistory()
+      prefixMode = null
+      hintText = null
       mode = 'edit'
       editingMessageId = messageId
       value = editValue
@@ -700,6 +898,7 @@ export function createComposer(config: ComposerConfig = {}): ComposerAPI {
         tokens = snapshot.tokens
         selection = snapshot.selection
         attachments = snapshot.attachments
+        prefixMode = snapshot.prefixMode
       }
       activeMatch = null
       suggestions.close()
@@ -707,8 +906,8 @@ export function createComposer(config: ComposerConfig = {}): ComposerAPI {
     },
 
     copySelection(): string {
-      // Tokens copy as their display text — the value already inlines it.
-      return value.slice(selection.start, selection.end)
+      // Tokens copy as what they stand for: a display, or a collapsed paste's whole text.
+      return expandRange(value, tokens, selection.start, selection.end)
     },
 
     cutSelection(): string {
@@ -716,21 +915,31 @@ export function createComposer(config: ComposerConfig = {}): ComposerAPI {
       if (selection.start === selection.end) return ''
       const range = expandRangeOverTokens(tokens, selection)
       const text = value.slice(range.start, range.end)
-      // Clip shadow: same-instance paste can restore live tokens (E12).
-      clipShadow = {
-        text,
-        tokens: tokens
-          .filter((t) => t.start >= range.start && t.end <= range.end)
-          .map((t) => ({ ...t, start: t.start - range.start, end: t.end - range.start })),
-      }
+      const inside = tokens.filter((t) => t.start >= range.start && t.end <= range.end)
+      // Clip shadow: same-instance paste can restore live tokens (E12). A cut
+      // holding a collapsed paste puts the whole text on the clipboard instead,
+      // and a paste of it collapses again by the paste rules.
+      const stands = inside.some((t) => t.expandsTo !== undefined)
+      clipShadow = stands
+        ? null
+        : {
+            text,
+            tokens: inside.map((t) => ({ ...t, start: t.start - range.start, end: t.end - range.start })),
+          }
+      const clipboard = stands ? expandRange(value, tokens, range.start, range.end) : text
       const nextText = value.slice(0, range.start) + value.slice(range.end)
       mutateValue(nextText, { start: range.start, end: range.start })
-      return text
+      return clipboard
     },
 
     pasteText(text): void {
       if (destroyed || disabled || readOnly) return
       const shadow = clipShadow
+      const restoresCut = shadow !== null && text === shadow.text
+      if (!restoresCut && !isComposing && pasteCollapse !== null && shouldCollapsePaste(text, pasteCollapse)) {
+        insertCollapsedPaste(text, pasteCollapse)
+        return
+      }
       const range = expandRangeOverTokens(tokens, selection)
       const nextText = value.slice(0, range.start) + text + value.slice(range.end)
       const caret = range.start + text.length
@@ -751,6 +960,127 @@ export function createComposer(config: ComposerConfig = {}): ComposerAPI {
         tokens = [...tokens, ...restored].sort((a, b) => a.start - b.start)
         emit()
       }
+    },
+
+    setPrefixMode(id): void {
+      if (destroyed || disabled || readOnly) return
+      const next = id === null ? null : knownPrefixMode(id)
+      if (id !== null && next === null) return
+      if (next === prefixMode) return
+      prefixMode = next
+      recomputeTriggers()
+      scheduleDraftWrite()
+      emit()
+    },
+
+    exitPrefixMode(): boolean {
+      if (destroyed || disabled || readOnly || prefixMode === null) return false
+      if (value !== '' || selection.start !== 0 || selection.end !== 0) return false
+      prefixMode = null
+      recomputeTriggers()
+      scheduleDraftWrite()
+      emit()
+      return true
+    },
+
+    setHistory(entries): void {
+      if (destroyed) return
+      history = capHistory(entries, maxHistory)
+      const searching = historySearch.isOpen
+      historyWalk = null
+      historySearch = searching
+        ? { ...historySearch, matches: searchHistory(history, historySearch.query), activeIndex: 0 }
+        : CLOSED_HISTORY_SEARCH
+      emit()
+    },
+
+    historyPrevious(): boolean {
+      if (!canWalkHistory() || history.length === 0) return false
+      if (!caretOnFirstLine(value, selection.start)) return false
+      if (historyWalk === null) {
+        historyWalk = { index: history.length - 1, stash: { value, tokens: [...tokens], prefixMode } }
+      } else if (historyWalk.index === 0) {
+        return false
+      } else {
+        historyWalk = { ...historyWalk, index: historyWalk.index - 1 }
+      }
+      showHistoryEntry(history[historyWalk.index] as ComposerHistoryEntry)
+      emit()
+      return true
+    },
+
+    historyNext(): boolean {
+      const walk = historyWalk
+      if (!canWalkHistory() || walk === null) return false
+      if (!caretOnLastLine(value, selection.start)) return false
+      if (walk.index < history.length - 1) {
+        historyWalk = { ...walk, index: walk.index + 1 }
+        showHistoryEntry(history[walk.index + 1] as ComposerHistoryEntry)
+        emit()
+        return true
+      }
+      // Past the newest message: the draft that was in the field comes back.
+      historyWalk = null
+      value = walk.stash.value
+      tokens = [...walk.stash.tokens]
+      prefixMode = walk.stash.prefixMode
+      selection = { start: value.length, end: value.length }
+      pasteCount = tokens.filter((t) => t.triggerId === PASTE_TOKEN_TRIGGER_ID).length
+      hintText = null
+      activeMatch = null
+      suggestions.sync(null)
+      scheduleDraftWrite()
+      emit()
+      return true
+    },
+
+    openHistorySearch(): boolean {
+      if (destroyed || disabled || readOnly || isComposing) return false
+      activeMatch = null
+      suggestions.close()
+      historyWalk = null
+      historySearch = { isOpen: true, query: '', matches: searchHistory(history, ''), activeIndex: 0 }
+      emit()
+      return true
+    },
+
+    setHistorySearchQuery(query): void {
+      if (destroyed || !historySearch.isOpen) return
+      historySearch = { isOpen: true, query, matches: searchHistory(history, query), activeIndex: 0 }
+      emit()
+    },
+
+    moveHistorySearchNext(): void {
+      if (destroyed || !historySearch.isOpen || historySearch.matches.length === 0) return
+      const count = historySearch.matches.length
+      historySearch = { ...historySearch, activeIndex: (historySearch.activeIndex + 1) % count }
+      emit()
+    },
+
+    moveHistorySearchPrevious(): void {
+      if (destroyed || !historySearch.isOpen || historySearch.matches.length === 0) return
+      const count = historySearch.matches.length
+      historySearch = { ...historySearch, activeIndex: (historySearch.activeIndex - 1 + count) % count }
+      emit()
+    },
+
+    acceptHistorySearch(): boolean {
+      if (destroyed || !historySearch.isOpen) return false
+      const chosen = historySearch.matches[historySearch.activeIndex]
+      historySearch = CLOSED_HISTORY_SEARCH
+      if (chosen === undefined) {
+        emit()
+        return false
+      }
+      showHistoryEntry(chosen)
+      emit()
+      return true
+    },
+
+    closeHistorySearch(): void {
+      if (destroyed || !historySearch.isOpen) return
+      historySearch = CLOSED_HISTORY_SEARCH
+      emit()
     },
 
     submit(): ComposerSubmission | null {
@@ -776,12 +1106,16 @@ export function createComposer(config: ComposerConfig = {}): ComposerAPI {
       dismissed = []
       clipShadow = null
       lastTypingAt = Number.NEGATIVE_INFINITY
+      prefixMode = null
+      hintText = null
+      pasteCount = 0
+      leaveHistory()
       recomputeTriggers()
       emit()
     },
 
     serialize(): ComposerOutput {
-      return serializeTokens(value, tokens)
+      return expandedOutput()
     },
 
     destroy(): void {
