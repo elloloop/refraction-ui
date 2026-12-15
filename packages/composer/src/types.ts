@@ -22,6 +22,11 @@ export interface ComposerCandidate {
   id: string
   display: string
   subtitle?: string
+  /**
+   * What the candidate takes after it, shown as ghost text right after the
+   * committed token until the person types its arguments (`<file>`).
+   */
+  hint?: string
   metadata?: Record<string, unknown>
 }
 
@@ -60,7 +65,74 @@ export interface ComposerTrigger {
    * ('@Jordan Lee'); the emoji recipe returns the unicode itself.
    */
   toDisplay?: (candidate: ComposerCandidate) => string
+  /**
+   * The prefix modes (by id) in which this trigger also arms. Outside every
+   * prefix mode a trigger always arms; inside one it arms only when listed
+   * here. Default none: a shell-style mode is free of '/' and '@' menus.
+   */
+  prefixModes?: readonly string[]
   resolve: ComposerTriggerResolver
+}
+
+// ---------------------------------------------------------------------------
+// Prefix modes, history and collapsed pastes
+// ---------------------------------------------------------------------------
+
+/**
+ * A mode the message enters when its symbol is typed (or pasted) first into an
+ * empty field, as a coding agent's `!` runs a shell command: the symbol is not
+ * kept in the value, Backspace on the empty field leaves the mode, and the
+ * submission names it.
+ */
+export interface ComposerPrefixMode {
+  /** Names the mode in state, drafts, history and the submission ('shell'). */
+  id: string
+  /** Typed first into an empty message, it enters the mode ('!'). */
+  symbol: string
+  /** What the adapter shows while the mode is on ('Shell command'). */
+  label: string
+  /** The field's placeholder while the mode is on. */
+  placeholder?: string
+}
+
+/** One message the person sent before, oldest first in a history list. */
+export interface ComposerHistoryEntry {
+  /** The message as it was sent (collapsed pastes expanded). */
+  text: string
+  /** The prefix mode it was sent in, if any. */
+  prefixMode?: string
+}
+
+/** The reverse search over sent messages (Ctrl+R in a shell). */
+export interface HistorySearchState {
+  isOpen: boolean
+  query: string
+  /** The entries whose text holds the query, newest first, each text once. */
+  matches: ComposerHistoryEntry[]
+  activeIndex: number
+}
+
+/** Where a collapsed paste's label comes from. */
+export interface PastedTextInfo {
+  /** 1 for the message's first collapsed paste, 2 for its second, … */
+  index: number
+  lines: number
+  /** UTF-16 length of the pasted text. */
+  chars: number
+}
+
+/**
+ * A long paste becomes one atomic token ("[Pasted text #1 +42 lines]") that
+ * stands for the whole text: the field stays readable, and the submission,
+ * the serialized output, copy and the validator get the text itself.
+ */
+export interface ComposerPasteCollapse {
+  /** A paste of at least this many lines collapses. Default 10. */
+  minLines?: number
+  /** A paste of at least this many characters collapses. Default 1000. */
+  minChars?: number
+  /** The token's text. Default `[Pasted text #<index> +<lines> lines]`. */
+  label?: (paste: PastedTextInfo) => string
 }
 
 /** A committed, atomic inline unit (identity + frozen display). */
@@ -70,6 +142,11 @@ export interface ComposerToken {
   id: string
   label: string
   display: string
+  /**
+   * What the token stands for in the submission, the serialized output and a
+   * copy, when that is not its display: a collapsed paste's whole text.
+   */
+  expandsTo?: string
   metadata?: Record<string, unknown>
 }
 
@@ -120,13 +197,15 @@ export type ComposerAttachmentDraft = Omit<ComposerAttachment, 'id' | 'status'> 
 // ---------------------------------------------------------------------------
 
 export interface ComposerSubmission {
-  /** Trimmed message text with token displays inlined. */
+  /** Trimmed message text with token displays inlined (collapsed pastes expanded). */
   plainText: string
   tokens: ResolvedToken[]
   attachments: ComposerAttachment[]
   replyToMessageId?: string
   /** Present when submitting from edit mode. */
   editingMessageId?: string
+  /** The prefix mode the message was written in, by id; absent outside one. */
+  prefixMode?: string
 }
 
 export interface ComposerOutput {
@@ -191,6 +270,13 @@ export interface ComposerState {
   counter: CounterState
   mode: ComposerMode
   editingMessageId?: string
+  /** The prefix mode on now, by id; null outside every prefix mode. */
+  prefixMode: string | null
+  /** The argument hint to show after the caret now; null when there is none. */
+  hint: string | null
+  /** Set while ArrowUp/ArrowDown walk the sent messages. */
+  browsingHistory: boolean
+  historySearch: HistorySearchState
 }
 
 // ---------------------------------------------------------------------------
@@ -213,6 +299,8 @@ export interface ComposerDraft {
   tokens: PlacedToken[]
   attachmentIds: string[]
   updatedAt: number
+  /** The prefix mode the draft was being written in. */
+  prefixMode?: string
 }
 
 /** Injected persistence seam; the core ships only an in-memory default. */
@@ -257,6 +345,14 @@ export interface ComposerConfig {
   generateId?: (prefix?: string) => string
   /** Notice channel ('paste-trimmed', 'attachment-rejected', 'typing', …). */
   onEvent?: (event: ComposerEvent) => void
+  /** Modes a leading symbol switches the message into ('!' for a shell command). */
+  prefixModes?: ComposerPrefixMode[]
+  /** Messages sent before, oldest first, for ArrowUp/ArrowDown and the reverse search. */
+  history?: readonly ComposerHistoryEntry[]
+  /** The most history entries kept; the oldest go first. Default 500. */
+  maxHistory?: number
+  /** Collapse long pastes into one token; true takes the defaults. Default off. */
+  collapsePastes?: boolean | ComposerPasteCollapse
 }
 
 // ---------------------------------------------------------------------------
@@ -313,6 +409,33 @@ export interface ComposerAPI {
   cutSelection(): string
   /** Clipboard seam: plain-text insert at caret (clamped); restores tokens only for a same-instance cut. */
   pasteText(text: string): void
+
+  /** Enters a prefix mode by id, or leaves it with null; an unknown id is ignored. */
+  setPrefixMode(id: string | null): void
+  /**
+   * Backspace on an empty field in a prefix mode: leaves the mode and returns
+   * true (the adapter then swallows the key); false when there was nothing to leave.
+   */
+  exitPrefixMode(): boolean
+
+  /** Replaces the sent messages, oldest first; ends any walk through them. */
+  setHistory(entries: readonly ComposerHistoryEntry[]): void
+  /**
+   * ArrowUp on the first line: shows the message sent before the one shown
+   * (the draft is kept), and returns true; false when there is none, the caret
+   * is below the first line, a menu is open or text is selected.
+   */
+  historyPrevious(): boolean
+  /** ArrowDown on the last line while walking the history: the next message, then the kept draft. */
+  historyNext(): boolean
+  /** Opens the reverse search over sent messages; false when the field takes no input. */
+  openHistorySearch(): boolean
+  setHistorySearchQuery(query: string): void
+  moveHistorySearchNext(): void
+  moveHistorySearchPrevious(): void
+  /** Puts the chosen match in the field and closes the search; false with no match. */
+  acceptHistorySearch(): boolean
+  closeHistorySearch(): void
 
   submit(): ComposerSubmission | null
   reset(): void

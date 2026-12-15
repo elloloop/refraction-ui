@@ -27,6 +27,7 @@ interface ComposerExamplesProps {
     | 'busyStop'
     | 'editMode'
     | 'states'
+    | 'agent'
 }
 
 const card = 'rounded-xl border border-border bg-card p-8'
@@ -44,7 +45,70 @@ export function ComposerExamples({ section }: ComposerExamplesProps) {
   if (section === 'busyStop') return <BusyStopExample />
   if (section === 'editMode') return <EditModeExample />
   if (section === 'states') return <StatesExample />
+  if (section === 'agent') return <AgentExample />
   return null
+}
+
+/* ── Coding agent ──────────────────────────────────────────────── */
+
+const AGENT_COMMANDS = [
+  { id: 'review', display: 'review', subtitle: 'Review a pull request', hint: '<pull request>' },
+  { id: 'compact', display: 'compact', subtitle: 'Summarize the conversation so far', hint: '[instructions]' },
+  { id: 'init', display: 'init', subtitle: 'Write a CLAUDE.md for this folder' },
+]
+
+const AGENT_FILES = ['src/app.tsx', 'src/app.test.tsx', 'src/routes/index.ts', 'package.json', 'README.md']
+
+const agentTriggers: ComposerTrigger[] = [
+  {
+    id: 'command',
+    symbol: '/',
+    scope: 'startOfMessage',
+    resolve: (query) => AGENT_COMMANDS.filter((c) => c.display.startsWith(query.toLowerCase())),
+  },
+  {
+    id: 'file',
+    symbol: '@',
+    maxQueryLength: 200,
+    queryPattern: /^[^\s]*$/,
+    resolve: (query) =>
+      AGENT_FILES.filter((path) => path.includes(query)).map((path) => ({ id: path, display: path })),
+  },
+]
+
+const agentModes = [{ id: 'shell', symbol: '!', label: 'Shell command', placeholder: 'Run a command in this folder' }]
+
+function AgentExample() {
+  const [sent, setSent] = React.useState<ComposerSubmission[]>([])
+  return (
+    <div className={`${card} space-y-4`}>
+      <RefractionComposer
+        placeholder="Ask Claude to do something in this folder"
+        triggers={agentTriggers}
+        prefixModes={agentModes}
+        history={[{ text: 'Run the tests and fix what fails' }, { text: 'git status', prefixMode: 'shell' }]}
+        collapsePastes
+        minLines={2}
+        onSubmit={(submission) => setSent((all) => [...all, submission])}
+      />
+      <p className="text-xs text-muted-foreground">
+        Type / for commands, @ for files, ! for a shell command. ArrowUp walks what you sent; Ctrl+R searches it.
+        Paste ten lines or more to see them collapse.
+      </p>
+      {sent.length > 0 && (
+        <ul className="space-y-1 text-sm">
+          {sent.map((submission, index) => (
+            <li key={index} className="truncate">
+              {submission.prefixMode === 'shell' ? '! ' : ''}
+              {submission.plainText.split('\n').length > 1
+                ? `${submission.plainText.split('\n')[0]} … (${submission.plainText.split('\n').length} lines)`
+                : submission.plainText}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
 }
 
 /* ── Basic ─────────────────────────────────────────────────────── */

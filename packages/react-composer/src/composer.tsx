@@ -25,6 +25,9 @@ import type {
   ComposerConfig,
   ComposerDraftStore,
   ComposerEvent,
+  ComposerHistoryEntry,
+  ComposerPasteCollapse,
+  ComposerPrefixMode,
   ComposerSubmission,
   ComposerTrigger,
   ComposerValidator,
@@ -78,6 +81,14 @@ export interface RefractionComposerStrings {
   accessoryPanelLabel: string
   /** Live-region announcement while the suggestion menu shows results. */
   resultsAnnouncement: (count: number) => string
+  /** Accessible name of the reverse search over sent messages. */
+  historySearchLabel: string
+  /** Placeholder of the reverse search's field. */
+  historySearchPlaceholder: string
+  /** Shown when no sent message holds the query. */
+  historyNoMatchesLabel: (query: string) => string
+  /** Accessible name of the button that leaves a prefix mode. */
+  leavePrefixModeLabel: (mode: string) => string
 }
 
 export const DEFAULT_COMPOSER_STRINGS: RefractionComposerStrings = {
@@ -98,6 +109,10 @@ export const DEFAULT_COMPOSER_STRINGS: RefractionComposerStrings = {
   cancelEditLabel: 'Cancel edit',
   accessoryPanelLabel: 'Emoji and stickers',
   resultsAnnouncement: (count) => `${count} suggestions available`,
+  historySearchLabel: 'Search sent messages',
+  historySearchPlaceholder: 'Search sent messages',
+  historyNoMatchesLabel: (query) => (query === '' ? 'Nothing sent yet' : `No sent message holds "${query}"`),
+  leavePrefixModeLabel: (mode) => `Leave ${mode}`,
 }
 
 // ---------------------------------------------------------------------------
@@ -169,6 +184,23 @@ export interface RefractionComposerProps
   dir?: 'ltr' | 'rtl' | 'auto'
   /** Trigger configs (mention '@', slash '/', emoji ':', …). Fixed at mount. */
   triggers?: ComposerTrigger[]
+  /**
+   * Modes a leading symbol switches the message into, as a coding agent's `!`
+   * runs a shell command. Fixed at mount. While one is on, its label shows in
+   * the action row, the surface carries `data-prefix-mode`, and Backspace on
+   * the empty field leaves it.
+   */
+  prefixModes?: ComposerPrefixMode[]
+  /**
+   * Messages sent before, oldest first. ArrowUp on the first line and
+   * ArrowDown on the last walk them; Ctrl+R searches them. A new array
+   * replaces the list; the composer also adds each message it sends.
+   */
+  history?: readonly ComposerHistoryEntry[]
+  /** The most history entries kept. Default 500. Fixed at mount. */
+  maxHistory?: number
+  /** Collapse long pastes into one token; true takes the defaults. Fixed at mount. */
+  collapsePastes?: boolean | ComposerPasteCollapse
   /**
    * Whether a plain Enter submits. Defaults to true (SSR-deterministic);
    * after mount a coarse pointer (`(pointer: coarse)`) flips the default to
@@ -337,6 +369,10 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
       autoFocus,
       dir,
       triggers,
+      prefixModes,
+      history,
+      maxHistory,
+      collapsePastes,
       submitOnEnter,
       strings: stringsProp,
       leading,
@@ -428,6 +464,10 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
         minLines,
         maxLines,
         triggers,
+        prefixModes,
+        history,
+        maxHistory,
+        collapsePastes,
         onEvent: (event) => {
           if (event.type === 'typing') onTypingActivityRef.current?.()
           if (event.type === 'attachment-rejected') onAttachmentRejectedRef.current?.(event)
@@ -556,6 +596,13 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
     React.useEffect(() => {
       api.setBusy(busy)
     }, [api, busy])
+    // A new history list replaces the core's; the mount-time list is already in it.
+    const mountedHistoryRef = React.useRef(history)
+    React.useEffect(() => {
+      if (history === undefined || history === mountedHistoryRef.current) return
+      mountedHistoryRef.current = history
+      api.setHistory(history)
+    }, [api, history])
 
     // Controlled value: the prop wins. Re-runs on internal state changes too,
     // so an edit the parent ignored snaps back to the prop (like a native
@@ -642,10 +689,27 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
       return submission !== null
     }, [api, onSubmitRef, withValueChange])
 
+    const historySearchRef = React.useRef<HTMLInputElement | null>(null)
+    const focusField = () => textareaRef.current?.focus()
+
     const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
       const snapshot = api.getState()
       const menuOpen = snapshot.suggestion.isOpen && !snapshot.isComposing
       const hasMenuItems = snapshot.suggestion.items.length > 0
+      const plain = !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey
+
+      // Ctrl+R searches the sent messages, as in a shell (Cmd+R stays the browser's reload).
+      if (event.ctrlKey && !event.metaKey && !event.altKey && (event.key === 'r' || event.key === 'R')) {
+        if (api.openHistorySearch()) {
+          event.preventDefault()
+          return
+        }
+      }
+
+      if (event.key === 'Backspace' && plain && !snapshot.isComposing && api.exitPrefixMode()) {
+        event.preventDefault()
+        return
+      }
 
       if (menuOpen) {
         if (event.key === 'ArrowDown' && hasMenuItems) {
@@ -689,6 +753,17 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
         return
       }
 
+      // History walk: the core moves only when the caret is on the first (or
+      // last) line, so ArrowUp/ArrowDown keep moving between lines natively.
+      if (event.key === 'ArrowUp' && plain && !menuOpen && withValueChange(() => api.historyPrevious())) {
+        event.preventDefault()
+        return
+      }
+      if (event.key === 'ArrowDown' && plain && !menuOpen && withValueChange(() => api.historyNext())) {
+        event.preventDefault()
+        return
+      }
+
       if (event.key === 'Enter') {
         if (menuOpen) {
           // While the menu is open Enter always commits, never submits —
@@ -706,6 +781,32 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
         event.preventDefault()
         if (snapshot.disabled || snapshot.readOnly) return
         submitNow()
+      }
+    }
+
+    // The reverse search's own field: typing filters, arrows and Ctrl+R move,
+    // Enter takes the match into the composer, Escape goes back unchanged.
+    const handleHistorySearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+      if (event.key === 'ArrowDown' || (event.ctrlKey && (event.key === 'r' || event.key === 'R'))) {
+        event.preventDefault()
+        api.moveHistorySearchNext()
+        return
+      }
+      if (event.key === 'ArrowUp') {
+        event.preventDefault()
+        api.moveHistorySearchPrevious()
+        return
+      }
+      if (event.key === 'Enter') {
+        event.preventDefault()
+        withValueChange(() => api.acceptHistorySearch())
+        focusField()
+        return
+      }
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        api.closeHistorySearch()
+        focusField()
       }
     }
 
@@ -882,8 +983,16 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
       }
     }, [menuOpen])
     const hasText = state.value.trim().length > 0
+    const activePrefixMode =
+      state.prefixMode === null ? undefined : prefixModes?.find((mode) => mode.id === state.prefixMode)
     const effectivePlaceholder =
-      state.disabled && disabledPlaceholder !== undefined ? disabledPlaceholder : placeholder
+      state.disabled && disabledPlaceholder !== undefined
+        ? disabledPlaceholder
+        : (activePrefixMode?.placeholder ?? placeholder)
+    const historySearch = state.historySearch
+    React.useEffect(() => {
+      if (historySearch.isOpen) historySearchRef.current?.focus()
+    }, [historySearch.isOpen])
     const segments = React.useMemo(
       () => segmentValue(state.value, state.tokens),
       [state.value, state.tokens],
@@ -996,6 +1105,65 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
       >
+        {historySearch.isOpen && (
+          <div
+            role="search"
+            aria-label={strings.historySearchLabel}
+            data-rfr-composer-history-search=""
+            className={cn(composerMenuClass, 'absolute start-0 bottom-full mb-2')}
+          >
+            <input
+              ref={historySearchRef}
+              type="search"
+              value={historySearch.query}
+              placeholder={strings.historySearchPlaceholder}
+              aria-label={strings.historySearchLabel}
+              aria-controls={`${idBase}-history`}
+              aria-activedescendant={
+                historySearch.matches.length > 0 ? `${idBase}-history-${historySearch.activeIndex}` : undefined
+              }
+              className="w-full border-b border-border bg-transparent px-3 py-2 text-sm focus-visible:outline-none"
+              onChange={(event) => api.setHistorySearchQuery(event.currentTarget.value)}
+              onKeyDown={handleHistorySearchKeyDown}
+              onBlur={() => api.closeHistorySearch()}
+            />
+            <div id={`${idBase}-history`} role="listbox" aria-label={strings.historySearchLabel}>
+              {historySearch.matches.length === 0 ? (
+                <div className="px-3 py-2 text-sm text-muted-foreground">
+                  {strings.historyNoMatchesLabel(historySearch.query)}
+                </div>
+              ) : (
+                historySearch.matches.map((match, index) => {
+                  const active = index === historySearch.activeIndex
+                  const mode = prefixModes?.find((m) => m.id === match.prefixMode)
+                  return (
+                    <button
+                      key={`${index}-${match.prefixMode ?? ''}-${match.text}`}
+                      id={`${idBase}-history-${index}`}
+                      type="button"
+                      role="option"
+                      aria-selected={active}
+                      className={composerMenuItemVariants({ active: active ? 'true' : 'false' })}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => {
+                        for (let i = historySearch.activeIndex; i !== index; ) {
+                          api.moveHistorySearchNext()
+                          i = (i + 1) % historySearch.matches.length
+                        }
+                        withValueChange(() => api.acceptHistorySearch())
+                        focusField()
+                      }}
+                    >
+                      {mode !== undefined && <span className="text-xs text-muted-foreground">{mode.symbol}</span>}
+                      <span className="flex-1 truncate">{match.text}</span>
+                    </button>
+                  )
+                })
+              )}
+            </div>
+          </div>
+        )}
+
         {menuOpen && (
           <div
             id={listId}
@@ -1018,6 +1186,7 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
 
         <div
           data-dragover={dragActive ? '' : undefined}
+          data-prefix-mode={state.prefixMode ?? undefined}
           className={cn(
             composerSurfaceVariants({
               surface,
@@ -1121,6 +1290,11 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
                   <span key={segment.key}>{paintEmojiArtwork ? <EmojiText text={segment.text} emojiArtwork twemojiBaseUrl={twemojiBaseUrl} /> : segment.text}</span>
                 ),
               )}
+              {state.hint !== null && (
+                <span data-rfr-composer-hint="" className="text-muted-foreground">
+                  {`${state.value.endsWith(' ') ? '' : ' '}${state.hint}`}
+                </span>
+              )}
               {'\u200b'}
             </div>
             <textarea
@@ -1174,6 +1348,24 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
               >
                 <IconSmiley />
               </button>
+            )}
+            {activePrefixMode !== undefined && (
+              <span
+                data-rfr-composer-prefix-mode={activePrefixMode.id}
+                className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs font-medium"
+              >
+                <span aria-hidden="true">{activePrefixMode.symbol}</span>
+                {activePrefixMode.label}
+                <button
+                  type="button"
+                  aria-label={strings.leavePrefixModeLabel(activePrefixMode.label)}
+                  className="text-muted-foreground hover:text-foreground"
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => api.setPrefixMode(null)}
+                >
+                  ✕
+                </button>
+              </span>
             )}
             {leading}
             <div className="flex-1" />

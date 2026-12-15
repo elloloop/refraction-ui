@@ -123,6 +123,31 @@ const composerProps = [
       "Inline trigger configs (mention '@', slash '/', emoji ':', tag '#', custom multi-char). Each provides a `resolve(query)` for the suggestion menu. Fixed at mount.",
   },
   {
+    name: 'prefixModes',
+    type: 'ComposerPrefixMode[]',
+    description:
+      "Modes a leading symbol switches the message into ({ id, symbol, label, placeholder? }), as a coding agent's `!` runs a shell command. The symbol is not kept; Backspace on the empty field leaves the mode; the submission's `prefixMode` names it. A trigger arms inside a mode only when its `prefixModes` lists it. Fixed at mount.",
+  },
+  {
+    name: 'history',
+    type: 'ComposerHistoryEntry[]',
+    description:
+      'Messages sent before, oldest first ({ text, prefixMode? }). ArrowUp on the first line and ArrowDown on the last walk them, keeping the draft; Ctrl+R opens a search over them. A new array replaces the list; each sent message is added too.',
+  },
+  {
+    name: 'maxHistory',
+    type: 'number',
+    default: '500',
+    description: 'The most history entries kept; the oldest go first. Fixed at mount.',
+  },
+  {
+    name: 'collapsePastes',
+    type: 'boolean | ComposerPasteCollapse',
+    default: 'false',
+    description:
+      'Fold a long paste (default 10 lines or 1000 characters) into one atomic "[Pasted text #1 +42 lines]" token. Submission, serialize, copy and the validator get the whole text. Fixed at mount.',
+  },
+  {
     name: 'submitOnEnter',
     type: 'boolean',
     default: 'true',
@@ -403,6 +428,22 @@ export default function ComposerPage() {
           event&apos;s core API; files and upload transport remain host-owned. This island covers text,
           image handoff and attachment staging; it does not add React&apos;s mention or accessory UI.
         </p>
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Coding agent</h2>
+        <p className="text-sm text-muted-foreground">
+          Everything a coding agent&apos;s prompt box does. A leading{' '}
+          <code className="text-xs bg-muted px-1 rounded">!</code> switches into a{' '}
+          <code className="text-xs bg-muted px-1 rounded">prefixModes</code> entry (Backspace on the
+          empty field leaves it). ArrowUp on the first line and ArrowDown on the last walk the{' '}
+          <code className="text-xs bg-muted px-1 rounded">history</code>, keeping the draft; Ctrl+R
+          searches it. A command&apos;s <code className="text-xs bg-muted px-1 rounded">hint</code>{' '}
+          shows as ghost text until its arguments are typed, and{' '}
+          <code className="text-xs bg-muted px-1 rounded">collapsePastes</code> folds a long paste
+          into one label that is sent whole.
+        </p>
+        <ComposerExamples section="agent" />
       </section>
 
       <section className="space-y-4">

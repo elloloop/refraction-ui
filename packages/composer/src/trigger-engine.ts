@@ -39,6 +39,8 @@ export interface ResolvedTrigger {
   maxVisibleResults: number
   wrapNavigation: boolean
   toDisplay: (candidate: ComposerCandidate) => string
+  /** The prefix modes in which the trigger also arms. */
+  prefixModes: readonly string[]
   resolve: ComposerTrigger['resolve']
 }
 
@@ -57,6 +59,7 @@ export function resolveTriggerConfig(trigger: ComposerTrigger): ResolvedTrigger 
     maxVisibleResults: trigger.maxVisibleResults ?? DEFAULT_MAX_VISIBLE_RESULTS,
     wrapNavigation: trigger.wrapNavigation ?? true,
     toDisplay: trigger.toDisplay ?? ((candidate) => `${symbol}${candidate.display}`),
+    prefixModes: [...(trigger.prefixModes ?? [])],
     resolve: trigger.resolve,
   }
 }
