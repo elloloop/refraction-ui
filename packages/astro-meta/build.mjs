@@ -1,6 +1,8 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { embedCli } from '@refraction-ui/cli/embed';
+import { colors } from '@refraction-ui/tailwind-config';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -16,6 +18,8 @@ fs.mkdirSync(distDir, { recursive: true });
 
 // 2. Resolve all workspace dependencies recursively
 const workspaceDepsToCopy = new Set();
+// Needed to build this package, not to use it.
+const BUILD_ONLY = new Set(['cli', 'tailwind-config']);
 
 function resolveWorkspaceDeps(pkgDir) {
   const pkgJsonPath = path.join(pkgDir, 'package.json');
@@ -27,7 +31,7 @@ function resolveWorkspaceDeps(pkgDir) {
   for (const dep of Object.keys(allDeps)) {
     if (dep.startsWith('@refraction-ui/')) {
       const folderName = dep.replace('@refraction-ui/', '');
-      if (!workspaceDepsToCopy.has(folderName)) {
+      if (!workspaceDepsToCopy.has(folderName) && !BUILD_ONLY.has(folderName)) {
         workspaceDepsToCopy.add(folderName);
         resolveWorkspaceDeps(path.join(rootPackagesDir, folderName));
       }
@@ -190,3 +194,24 @@ for (const folderName of copiedPackages) {
 }
 
 console.log('Astro meta-package built successfully. Copied packages:', copiedPackages.length);
+
+// 7. Ship the default theme, the same one the React package has.
+const stylesheet = path.join(rootPackagesDir, 'react-meta', 'src', 'styles.css');
+fs.copyFileSync(stylesheet, path.join(distDir, 'styles.css'));
+
+// 8. Put the `refraction` command and this version's catalogue into cli/.
+const { name, version } = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf-8'));
+const catalog = embedCli({
+  packageDir: __dirname,
+  framework: 'astro',
+  package: name,
+  version,
+  entries: { [name]: path.join(distDir, 'index.ts') },
+  docsDir: path.resolve(rootPackagesDir, '..', 'docs-site', 'src', 'app', 'components'),
+  docsUrl: 'https://elloloop.github.io/refraction-ui',
+  stylesheet,
+  colors,
+  // The build copies each component and, under the same name, its headless core into dist.
+  codeOf: (origin) => [path.join(distDir, origin), path.join(distDir, origin.replace(/^astro-/, ''))],
+});
+console.log(`Embedded the refraction command with ${catalog.components.length} components.`);

@@ -6,6 +6,9 @@
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "bin": {
+    "refraction": "./cli/refraction.js"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -25,17 +28,18 @@
     "./styles.css": "./dist/styles.css"
   },
   "files": [
-    "dist"
+    "dist",
+    "cli"
   ],
   "scripts": {
-    "build": "tsup && node ./scripts/build-esm-split.mjs && cp src/styles.css dist/styles.css && node ./scripts/embed-internal-types.mjs && node ./scripts/ensure-use-client.mjs",
+    "build": "tsup && node ./scripts/build-esm-split.mjs && cp src/styles.css dist/styles.css && node ./scripts/embed-internal-types.mjs && node ./scripts/ensure-use-client.mjs && node ./scripts/embed-cli.mjs",
     "dev": "tsup --watch",
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage --passWithNoTests",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src --ext .ts,.tsx",
-    "clean": "rm -rf dist"
+    "clean": "rm -rf dist cli"
   },
   "peerDependencies": {
     "react": ">=18",
@@ -49,6 +53,7 @@
   },
   "devDependencies": {
     "@refraction-ui/accordion": "workspace:*",
+    "@refraction-ui/cli": "workspace:*",
     "@refraction-ui/react-accordion": "workspace:*",
     "@refraction-ui/react-action-list": "workspace:*",
     "@refraction-ui/react-adaptive-tab-nav": "workspace:*",
@@ -227,8 +232,11 @@
     "@refraction-ui/react-waveform": "workspace:*",
     "@refraction-ui/react-wizard": "workspace:*",
     "@refraction-ui/shared": "workspace:*",
+    "@refraction-ui/tailwind-config": "workspace:*",
+    "@tailwindcss/postcss": "4.3.3",
     "@types/react": "19.0.0",
     "@types/react-dom": "19.0.0",
+    "postcss": "8.5.23",
     "react": "19.0.0",
     "react-dom": "19.0.0"
   },

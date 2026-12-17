@@ -52,6 +52,25 @@ npm install @refraction-ui/astro
 flutter pub add refraction_ui
 ```
 
+### Command line
+
+Both npm packages come with a `refraction` command, for people and for coding agents:
+
+| Command | What it does |
+| --- | --- |
+| `refraction create <folder>` | Starts a new app that uses Refraction |
+| `refraction init` | Sets up Tailwind and the theme in an app you have |
+| `refraction doctor` | Finds what is wrong with the setup, and says how to fix it |
+| `refraction list`, `search`, `show`, `tokens` | Look up components, props and theme tokens |
+| `refraction preview <component>` | Draws a component to a PNG (React) |
+| `refraction check` | Finds imports that fail, plain HTML controls and fixed colours |
+| `refraction describe`, `info` | Say what a project uses, and which versions |
+| `refraction update` | Lists what a newer version changes for the components you use |
+| `refraction screen <url>`, `layout <url>` | Photograph a running app, or print what is on the page |
+| `refraction skills add` | Teaches coding agents in a project to use the command |
+
+Run it with `npx refraction`, or `pnpm refraction`. It works by fixed rules and uses no AI model.
+
 ## Features
 
 - **Headless core** -- pure TypeScript, framework-agnostic

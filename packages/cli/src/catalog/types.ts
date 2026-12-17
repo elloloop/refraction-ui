@@ -1,0 +1,85 @@
+/**
+ * The catalogue: what one release of a Refraction package contains. The package's build
+ * generates it from the built types and the docs site, and ships it next to the CLI, so
+ * it always describes the version it was installed with.
+ */
+
+/** Bump when a reader of an older catalogue would misread a newer one. */
+export const CATALOG_SCHEMA = 1
+
+export type Framework = 'react' | 'astro'
+
+export interface Prop {
+  name: string
+  type: string
+  required: boolean
+  default?: string
+  description?: string
+}
+
+export interface Part {
+  /** The export's name, such as `DialogContent`. */
+  name: string
+  /** The specifier it is imported from, such as `@refraction-ui/react/form`. */
+  from: string
+  description?: string
+  /** The DOM element whose attributes it also takes, such as `HTMLButtonElement`. */
+  element?: string
+  props: Prop[]
+}
+
+/** The shape of a type that a prop refers to, such as `DataTableColumn`. */
+export interface TypeShape {
+  name: string
+  /** The members of an object type; absent for an alias, which has `definition`. */
+  members?: Prop[]
+  definition?: string
+}
+
+export interface Example {
+  id: string
+  title: string
+  description?: string
+  /** The docs example module's export and the props it is rendered with. */
+  component: string
+  props: Record<string, unknown>
+}
+
+export interface Component {
+  id: string
+  title: string
+  category: string
+  summary: string
+  docsUrl?: string
+  parts: Part[]
+  types: TypeShape[]
+  usage: string[]
+  examples: Example[]
+  /**
+   * The tokens its code reads by name with nothing to fall back on, as written, such as
+   * `hsl(var(--primary))`. Absent when it styles itself with Tailwind classes alone.
+   */
+  reads?: string[]
+}
+
+export interface Token {
+  name: string
+  light: string
+  /** Absent when dark mode keeps the light value. */
+  dark?: string
+  /** The Tailwind colour it is, so `primary` is used as `bg-primary`. Absent for a non-colour. */
+  color?: string
+}
+
+export interface Catalog {
+  schema: number
+  package: string
+  version: string
+  framework: Framework
+  components: Component[]
+  /** Every runtime export and the specifiers that provide it, components included. */
+  exports: Record<string, string[]>
+  /** Every type-only export. */
+  typeExports: Record<string, string[]>
+  tokens: Token[]
+}

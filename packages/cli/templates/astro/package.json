@@ -1,0 +1,20 @@
+{
+  "name": "{{name}}",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "check": "refraction check"
+  },
+  "dependencies": {
+    "@refraction-ui/astro": "{{version}}",
+    "astro": "^7.2.8"
+  },
+  "devDependencies": {
+    "@refraction-ui/tailwind-config": "^0.4.0",
+    "@tailwindcss/vite": "^4.3.3",
+    "tailwindcss": "^4.3.3"
+  }
+}

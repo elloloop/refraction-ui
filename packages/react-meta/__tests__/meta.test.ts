@@ -233,3 +233,31 @@ describe('@refraction-ui/react (meta package)', () => {
     expect(offenders).toEqual([])
   })
 })
+
+describe('the refraction command', () => {
+  const packageDir = join(testDir, '..')
+  const read = (path: string) => readFileSync(join(packageDir, path), 'utf8')
+
+  it('is where package.json says, and is published', () => {
+    const { bin, files } = JSON.parse(read('package.json'))
+    expect(read(bin.refraction)).toMatch(/^#!\/usr\/bin\/env node/)
+    expect(files).toContain('cli')
+  })
+
+  it('has a catalogue of exactly what the package exports', () => {
+    const catalog = JSON.parse(read('cli/catalog.json'))
+    const listed = Object.entries<string[]>(catalog.exports)
+    const from = (entry: string) => listed.filter(([, places]) => places.includes(entry)).map(([name]) => name).sort()
+    expect(catalog.version).toBe(JSON.parse(read('package.json')).version)
+    expect(from('@refraction-ui/react')).toEqual(Object.keys(MetaExports).sort())
+    expect(from('@refraction-ui/react/theme')).toEqual(Object.keys(ThemeExports).sort())
+  })
+
+  it('can draw every example the catalogue lists', () => {
+    const catalog = JSON.parse(read('cli/catalog.json'))
+    const bundle = read('cli/preview/preview.js')
+    const ids = catalog.components.filter((component: { examples: unknown[] }) => component.examples.length).map((component: { id: string }) => component.id)
+    expect(ids.length).toBeGreaterThan(100)
+    expect(ids.filter((id: string) => !bundle.includes(id))).toEqual([])
+  })
+})

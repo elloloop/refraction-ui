@@ -3,11 +3,16 @@
   "version": "0.25.0",
   "description": "All Refraction UI Astro components in one package",
   "type": "module",
+  "bin": {
+    "refraction": "./cli/refraction.js"
+  },
   "exports": {
-    ".": "./dist/index.ts"
+    ".": "./dist/index.ts",
+    "./styles.css": "./dist/styles.css"
   },
   "files": [
-    "dist"
+    "dist",
+    "cli"
   ],
   "scripts": {
     "build": "node build.mjs",
@@ -153,9 +158,12 @@
     "@refraction-ui/astro-voice-pill": "workspace:*",
     "@refraction-ui/astro-waveform": "workspace:*",
     "@refraction-ui/astro-wizard": "workspace:*",
+    "@refraction-ui/cli": "workspace:*",
     "@refraction-ui/shared": "workspace:*",
+    "@refraction-ui/tailwind-config": "workspace:*",
     "@types/node": "22.0.0",
-    "jsdom": "29.0.2"
+    "jsdom": "29.0.2",
+    "typescript": "5.8.3"
   },
   "publishConfig": {
     "access": "public"
