@@ -10,6 +10,11 @@ import { run } from '../src/program.js'
 const made: string[] = []
 afterEach(() => made.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true })))
 
+// A test here can run for seconds without a pause: it builds a TypeScript program, or a whole package. The
+// worker answers the runner only between such stretches, and a reply that waits 60 seconds fails the run
+// though every test passed. So each test ends by letting the waiting messages in.
+afterEach(() => new Promise<void>((resolve) => setImmediate(resolve)))
+
 /** A folder with these files in it, removed after the test. */
 export function folder(files: Record<string, string | object> = {}): string {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'refraction-test-')))
