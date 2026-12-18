@@ -162,3 +162,7 @@ storybook-static-astro/
 
 # Standard-library Python PR gate tests create local bytecode caches.
 __pycache__/
+
+# The refraction command, embedded by the build
+packages/react-meta/cli/
+packages/astro-meta/cli/

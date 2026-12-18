@@ -1,0 +1,29 @@
+@import 'tailwindcss' source(none);
+@import '../src/styles.css';
+@config './tailwind.config.mjs';
+@source '../../*/src/**/*.{ts,tsx}';
+@source '../../../docs-site/src/app/components/*/examples.tsx';
+
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: hsl(var(--border));
+  }
+}
+
+body {
+  margin: 0;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-family: var(--font-sans, system-ui), system-ui, sans-serif;
+}
+
+#refraction-preview {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  padding: 1.5rem;
+  width: 100%;
+}

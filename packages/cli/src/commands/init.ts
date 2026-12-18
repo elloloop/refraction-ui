@@ -1,167 +1,103 @@
-import { Command } from 'commander';
-import { safeWrite, type WriteOptions } from '../lib/fs-utils';
+import { writeFileSync } from 'node:fs'
+import { dirname, join, relative } from 'node:path'
+import { CliError, type Result } from '../io.js'
+import type { Context } from '../context.js'
+import { findInstalled, installCommand, packageManagerOf, TAILWIND_CONFIG } from '../project/packages.js'
+import { findProjects, type Project } from '../project/project.js'
+import { colorSource, definedTokens, readStyles, scansLibrary, setsBorderColor, type TextFile } from '../project/styles.js'
+import { addSkills, agentsHere, skillNames } from '../skills/skills.js'
+import { loadCatalog } from '../catalog/load.js'
 
-const DEFAULT_GLOBALS_CSS = `@tailwind base;
-@tailwind components;
-@tailwind utilities;
-
+const TAILWIND_IMPORT = /^[ \t]*@import\s+['"]tailwindcss['"][^;]*;[ \t]*\n?/m
+const TAILWIND_LAYERS = /^[ \t]*@tailwind\s+base\s*;/m
+const BORDERS = `
 @layer base {
-  :root {
-    --background: 0 0% 100%;
-    --foreground: 240 10% 3.9%;
-
-    --card: 0 0% 100%;
-    --card-foreground: 240 10% 3.9%;
-
-    --popover: 0 0% 100%;
-    --popover-foreground: 240 10% 3.9%;
-
-    --primary: 240 5.9% 10%;
-    --primary-foreground: 0 0% 98%;
-
-    --secondary: 240 4.8% 95.9%;
-    --secondary-foreground: 240 5.9% 10%;
-
-    --muted: 240 4.8% 95.9%;
-    --muted-foreground: 240 3.8% 46.1%;
-
-    --accent: 240 4.8% 95.9%;
-    --accent-foreground: 240 5.9% 10%;
-
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
-
-    --border: 240 5.9% 90%;
-    --input: 240 5.9% 90%;
-    --ring: 240 5.9% 10%;
-
-    --radius: 0.5rem;
-
-    --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
-    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  *,
+  ::before,
+  ::after {
+    border-color: hsl(var(--border));
   }
+}
+`
+const CONFIG_NAME = 'tailwind.config.mjs'
 
-  .dark {
-    --background: 240 10% 3.9%;
-    --foreground: 0 0% 98%;
+/** `refraction init` makes the edits doctor asks for, and only the ones that are missing. */
+export function init(context: Context, options: { skills?: boolean }): Result {
+  const { io } = context
+  const projects = findProjects(io.cwd)
+  if (projects.length > 1) throw new CliError('Several packages here use Refraction.', 'Run this inside the one to set up.')
+  const [project] = projects
+  const library = project.library ?? loadCatalog(context).catalog.package
+  const done: string[] = []
+  const todo: string[] = []
+  const show = (path: string) => relative(io.cwd, path)
 
-    --card: 240 10% 3.9%;
-    --card-foreground: 0 0% 98%;
+  const missing = [library, 'tailwindcss', TAILWIND_CONFIG].filter((name) => !findInstalled(project.dir, name))
+  if (missing.length) todo.push(`Install what is missing, then run this again:\n      ${installCommand(packageManagerOf(io.cwd), missing)}`)
+  else setUpStyles(project, library, done, todo, show)
 
-    --popover: 240 10% 3.9%;
-    --popover-foreground: 0 0% 98%;
+  if (options.skills !== false) {
+    for (const { path, change } of addSkills(context, skillNames(context), agentsHere(context), false)) {
+      if (change === 'added' || change === 'updated') done.push(`${change} ${show(path)}`)
+    }
+  }
+  const text = [
+    done.length ? `Done\n${done.map((line) => `  ✓ ${line}`).join('\n')}` : '',
+    todo.length ? `Left for you\n${todo.map((line) => `  - ${line}`).join('\n')}` : done.length ? 'Check it with `refraction doctor`.' : 'Nothing to do: this project is set up.',
+  ]
+  return { data: { done, todo }, text: text.filter(Boolean).join('\n\n'), exitCode: todo.length ? 1 : 0 }
+}
 
-    --primary: 0 0% 98%;
-    --primary-foreground: 240 5.9% 10%;
+function setUpStyles(project: Project, library: string, done: string[], todo: string[], show: (path: string) => string): void {
+  const styles = readStyles(project)
+  const main = styles.sheets.find(({ path, text }) => path.startsWith(project.dir) && (TAILWIND_IMPORT.test(text) || TAILWIND_LAYERS.test(text)))
+  if (!main) {
+    todo.push('Add a stylesheet that has `@import "tailwindcss";`, import it from your app, then run this again.')
+    return
+  }
+  const lines: string[] = []
+  if (!definedTokens(styles).has('--primary')) lines.push(`@import '${library}/styles.css';`)
 
-    --secondary: 240 3.7% 15.9%;
-    --secondary-foreground: 0 0% 98%;
-
-    --muted: 240 3.7% 15.9%;
-    --muted-foreground: 240 5% 64.9%;
-
-    --accent: 240 3.7% 15.9%;
-    --accent-foreground: 0 0% 98%;
-
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
-
-    --border: 240 3.7% 15.9%;
-    --input: 240 3.7% 15.9%;
-    --ring: 240 4.9% 83.9%;
+  const needsConfig = !scansLibrary(styles, library) || colorSource(styles) === 'none'
+  const config = styles.configs[0]
+  if (needsConfig && config) {
+    todo.push(
+      `In ${show(config.path)}, add refractionPreset from '${TAILWIND_CONFIG}' to \`presets\` and '${contentPath(project, library, dirname(config.path))}' to \`content\`.`,
+    )
+  } else if (needsConfig) {
+    const path = join(project.dir, CONFIG_NAME)
+    writeFileSync(path, configSource(contentPath(project, library, project.dir)))
+    done.push(`added ${show(path)}`)
+    if (TAILWIND_IMPORT.test(main.text)) lines.push(`@config '${relative(dirname(main.path), path)}';`)
+  }
+  const borders = TAILWIND_IMPORT.test(main.text) && !setsBorderColor(styles) ? BORDERS : ''
+  if (lines.length || borders) {
+    writeFileSync(main.path, (lines.length ? insert(main, lines) : main.text) + borders)
+    done.push(`edited ${show(main.path)}`)
   }
 }
 
-@layer base {
-  * {
-    @apply border-border;
-  }
-  body {
-    @apply bg-background text-foreground;
-  }
+/** Imports have to come first in a stylesheet, so new ones go right after Tailwind's. */
+function insert({ text }: TextFile, lines: string[]): string {
+  const added = `${lines.join('\n')}\n`
+  const found = TAILWIND_IMPORT.exec(text)
+  if (!found) return added + text
+  const end = found.index + found[0].length
+  return `${text.slice(0, end)}${found[0].endsWith('\n') ? '' : '\n'}${added}${text.slice(end)}`
 }
-`;
 
-const TAILWIND_CONFIG = `import type { Config } from 'tailwindcss'
-import { refractionPreset } from '@refraction-ui/tailwind-config'
+/** The library's files as Tailwind has to find them from a config in `from`. */
+function contentPath(project: Project, library: string, from: string): string {
+  const path = relative(from, join(findInstalled(project.dir, library)!.link, 'dist')).split('\\').join('/')
+  return `${path.startsWith('.') ? path : `./${path}`}/**/*.{js,ts,astro}`
+}
+
+function configSource(content: string): string {
+  return `import { refractionPreset } from '${TAILWIND_CONFIG}'
 
 export default {
-  content: [
-    './src/**/*.{js,ts,jsx,tsx,mdx}',
-    './app/**/*.{js,ts,jsx,tsx,mdx}',
-    './components/**/*.{js,ts,jsx,tsx,mdx}',
-  ],
   presets: [refractionPreset],
-  theme: {
-    extend: {},
-  },
-  plugins: [],
-} satisfies Config
-`;
-
-export function registerInit(program: Command) {
-  program
-    .command('init')
-    .description('Bootstrap a new Refraction UI project with theme CSS and Tailwind config')
-    .option('--css <path>', 'Path for globals.css', 'src/globals.css')
-    .option('--tailwind <path>', 'Path for tailwind config', 'tailwind.config.ts')
-    .option('--force', 'Overwrite existing files')
-    .action(async (opts) => {
-      const dryRun = program.opts().dryRun ?? false;
-      const overwrite = opts.force ?? false;
-      const writeOpts: WriteOptions = { overwrite, dryRun };
-
-      console.log('');
-      console.log('Initializing Refraction UI...');
-      console.log('');
-
-      try {
-        await safeWrite(opts.css, DEFAULT_GLOBALS_CSS, writeOpts);
-      } catch {
-        console.log(`  Skipping ${opts.css} (already exists, use --force to overwrite)`);
-      }
-
-      try {
-        await safeWrite(opts.tailwind, TAILWIND_CONFIG, writeOpts);
-      } catch {
-        console.log(`  Skipping ${opts.tailwind} (already exists, use --force to overwrite)`);
-      }
-
-      console.log('');
-      console.log('Next steps:');
-      console.log('');
-      console.log('  1. Install dependencies:');
-      console.log('     pnpm add @refraction-ui/react-theme @refraction-ui/tailwind-config');
-      console.log('');
-      console.log('  2. Add components:');
-      console.log('     pnpm add @refraction-ui/react-button @refraction-ui/react-dialog');
-      console.log('');
-      console.log('  3. Wrap your app with ThemeProvider:');
-      console.log('     import { ThemeProvider } from "@refraction-ui/react-theme"');
-      console.log('');
-      console.log('  4. Use components:');
-      console.log('     import { Button } from "@refraction-ui/react-button"');
-      console.log('');
-    });
-
-  program
-    .command('add <component>')
-    .description('Show the install command for a component')
-    .action((component: string) => {
-      const name = component.startsWith('react-') ? component : `react-${component}`;
-      console.log('');
-      console.log(`Install @refraction-ui/${name}:`);
-      console.log('');
-      console.log(`  pnpm add @refraction-ui/${name}`);
-      console.log('');
-      console.log('Usage:');
-      console.log('');
-      const pascal = component
-        .replace(/^react-/, '')
-        .split('-')
-        .map((s: string) => s.charAt(0).toUpperCase() + s.slice(1))
-        .join('');
-      console.log(`  import { ${pascal} } from "@refraction-ui/${name}"`);
-      console.log('');
-    });
+  content: ['${content}'],
+}
+`
 }

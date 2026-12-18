@@ -121,3 +121,19 @@ describe('@refraction-ui/astro (meta package)', () => {
     expect(adapter).not.toMatch(/from\s*['"]@refraction-ui\//)
   })
 })
+
+describe('the refraction command', () => {
+  const read = (path: string) => readFileSync(join(packageDir, path), 'utf8')
+
+  it('is where package.json says, with the catalogue of this version', () => {
+    const { bin, files, version } = JSON.parse(read('package.json'))
+    expect(read(bin.refraction)).toMatch(/^#!\/usr\/bin\/env node/)
+    expect(files).toContain('cli')
+    expect(JSON.parse(read('cli/catalog.json'))).toMatchObject({ package: '@refraction-ui/astro', framework: 'astro', version })
+  })
+
+  it('comes with the default theme', () => {
+    const { exports } = JSON.parse(read('package.json'))
+    expect(read(exports['./styles.css'])).toContain('--primary:')
+  })
+})

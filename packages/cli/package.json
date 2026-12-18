@@ -3,50 +3,36 @@
   "private": true,
   "version": "0.1.1",
   "type": "module",
-  "description": "Refraction UI command line interface",
-  "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
-  "bin": {
-    "refraction": "dist/index.js"
-  },
+  "description": "The `refraction` command, embedded in @refraction-ui/react and @refraction-ui/astro",
   "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "require": "./dist/index.cjs"
-    }
+    "./embed": {
+      "types": "./dist/embed.d.ts",
+      "import": "./dist/embed.js"
+    },
+    "./package.json": "./package.json"
   },
   "files": [
-    "dist"
+    "dist",
+    "skills",
+    "templates"
   ],
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",
-    "lint": "eslint . --ext .ts",
-    "lint:fix": "eslint . --ext .ts --fix",
-    "test": "vitest",
-    "test:coverage": "vitest --coverage",
-    "test:watch": "vitest --watch",
+    "lint": "eslint src __tests__ --ext .ts",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "clean": "rm -rf dist"
   },
-  "dependencies": {
-    "commander": "10.0.0",
-    "cosmiconfig": "8.3.6",
-    "js-yaml": "4.1.1"
-  },
   "devDependencies": {
-    "@types/js-yaml": "4.0.5",
-    "@types/node": "20.8.2"
+    "@babel/parser": "7.29.7",
+    "@babel/types": "7.29.7",
+    "@types/node": "22.19.1",
+    "commander": "10.0.0",
+    "typescript": "5.8.3"
   },
-  "keywords": [
-    "cli",
-    "ui",
-    "components",
-    "refraction",
-    "design-system"
-  ],
-  "author": "Refraction UI Team",
   "license": "MIT",
   "sideEffects": false,
   "repository": {
@@ -56,6 +42,6 @@
   },
   "homepage": "https://elloloop.github.io/refraction-ui/",
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=22.12.0"
   }
 }

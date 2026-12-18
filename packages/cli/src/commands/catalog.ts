@@ -1,0 +1,135 @@
+import { CliError, type Result } from '../io.js'
+import type { Context } from '../context.js'
+import { loadCatalog, type Loaded } from '../catalog/load.js'
+import { findComponent, searchCatalog } from '../catalog/search.js'
+import type { Catalog, Component, Part, Prop, TypeShape } from '../catalog/types.js'
+import { columns, count, firstSentence, indent, oneLine } from '../text.js'
+
+const DEFAULT_LIMIT = 10
+const SUGGESTIONS = 3
+
+function withNote({ note }: Loaded, text: string): string {
+  return note ? `note: ${note}\n\n${text}` : text
+}
+
+function summaryOf({ id, title, category, summary, parts }: Component) {
+  return { id, title, category, summary, parts: parts.map((part) => part.name) }
+}
+
+/** `refraction list` */
+export function list(context: Context, options: { category?: string }): Result {
+  const loaded = loadCatalog(context)
+  const { components, package: name, version } = loaded.catalog
+  const wanted = options.category?.toLowerCase()
+  const shown = components.filter((component) => !wanted || component.category.toLowerCase() === wanted)
+  const categories = [...new Set(components.map((component) => component.category))].sort()
+  if (!shown.length) throw new CliError(`There is no category called ${options.category}.`, `The categories are ${categories.join(', ')}.`)
+  const groups = categories.map((category) => ({ category, members: shown.filter((component) => component.category === category) })).filter(({ members }) => members.length)
+  const text = [
+    `${name} ${version}: ${count(shown.length, 'component')}`,
+    ...groups.map(({ category, members }) => `${category}\n${wanted ? columns(members.map(({ id, summary }) => [id, firstSentence(summary)]), '  ') : `  ${members.map(({ id }) => id).join(', ')}`}`),
+    ...(wanted ? [] : ['`refraction list --category <name>` says what each is for. `refraction search <words>` finds one.']),
+  ].join('\n\n')
+  return { data: { package: name, version, note: loaded.note, components: shown.map(summaryOf) }, text: withNote(loaded, text) }
+}
+
+/** `refraction search <words…>` */
+export function search(context: Context, words: string[], options: { limit?: number }): Result {
+  const loaded = loadCatalog(context)
+  const query = words.join(' ')
+  const matches = searchCatalog(loaded.catalog, query).slice(0, options.limit ?? DEFAULT_LIMIT)
+  const data = { query, note: loaded.note, matches: matches.map(({ component }) => summaryOf(component)) }
+  if (!matches.length) {
+    return { data, text: withNote(loaded, `Nothing matches "${query}". \`refraction list\` shows every component.`), exitCode: 1 }
+  }
+  const rows = matches.map(({ component }) => [component.id, firstSentence(component.summary)])
+  return { data, text: withNote(loaded, `${columns(rows)}\n\nSee one with \`refraction show ${matches[0].component.id}\`.`) }
+}
+
+export function requireComponent(catalog: Catalog, name: string): Component {
+  const component = findComponent(catalog, name)
+  if (component) return component
+  const close = searchCatalog(catalog, name).slice(0, SUGGESTIONS).map((match) => match.component.id)
+  throw new CliError(
+    `${catalog.package} ${catalog.version} has no component called ${name}.`,
+    close.length ? `Did you mean ${close.join(', ')}?` : 'List every component with `refraction list`.',
+  )
+}
+
+/** `refraction show <component…>` */
+export function show(context: Context, names: string[]): Result {
+  const loaded = loadCatalog(context)
+  const components = names.map((name) => requireComponent(loaded.catalog, name))
+  return {
+    data: { package: loaded.catalog.package, version: loaded.catalog.version, note: loaded.note, components },
+    text: withNote(loaded, components.map((component) => describeComponent(loaded.catalog, component)).join('\n\n\n')),
+  }
+}
+
+function describeComponent(catalog: Catalog, component: Component): string {
+  const { title, category, summary, parts, types, usage, examples, docsUrl } = component
+  const blocks = [
+    `${title} (${category}, ${catalog.package} ${catalog.version})`,
+    oneLine(summary),
+    importLines(parts),
+    ...parts.map(describePart),
+    ...types.map(describeType),
+  ]
+  if (usage.length) blocks.push(`Example\n${indent(usage[0])}`)
+  if (examples.length) {
+    blocks.push(`Pictures: refraction preview ${component.id} --example <name>\n${columns(examples.map(({ id, title: name }) => [id, name]), '  ')}`)
+  }
+  if (docsUrl) blocks.push(docsUrl)
+  return blocks.filter(Boolean).join('\n\n')
+}
+
+function importLines(parts: Part[]): string {
+  const bySource = Map.groupBy(parts, (part) => part.from)
+  return [...bySource].map(([from, members]) => `import { ${members.map((part) => part.name).join(', ')} } from '${from}'`).join('\n')
+}
+
+function describePart({ name, description, element, props }: Part): string {
+  const head = description ? `${name}: ${firstSentence(description)}` : name
+  const inherited = element ? `Also takes every ${element} attribute.` : ''
+  return [head, props.length ? describeProps(props) : '', inherited && indent(inherited)].filter(Boolean).join('\n')
+}
+
+function describeType({ name, members, definition }: TypeShape): string {
+  return members ? `type ${name}\n${describeProps(members)}` : `type ${name} = ${definition}`
+}
+
+function describeProps(props: Prop[]): string {
+  return props
+    .map((prop) => {
+      const value = `  ${prop.name}${prop.required ? '' : '?'}: ${prop.type}${prop.default === undefined ? '' : ` = ${prop.default}`}`
+      return prop.description ? `${value}\n      ${oneLine(prop.description)}` : value
+    })
+    .join('\n')
+}
+
+/** The class most often written with a token: a foreground is a text colour, a border a border. */
+function utility(name: string, color?: string): string {
+  if (!color) return `var(${name})`
+  if (color.endsWith('foreground')) return `text-${color}`
+  return /^(border|input|ring)$/.test(color) ? `${color === 'ring' ? 'ring' : 'border'}-${color}` : `bg-${color}`
+}
+
+/** `refraction tokens [filter]` */
+export function tokens(context: Context, filter?: string): Result {
+  const loaded = loadCatalog(context)
+  const shown = loaded.catalog.tokens.filter(({ name }) => !filter || name.includes(filter.toLowerCase()))
+  if (!shown.length) throw new CliError(`No token matches ${filter}.`, 'List every token with `refraction tokens`.')
+  const data = { package: loaded.catalog.package, version: loaded.catalog.version, note: loaded.note, tokens: shown }
+  if (!filter) {
+    const colors = shown.filter((token) => token.color)
+    const others = shown.filter((token) => !token.color)
+    const text = [
+      `Colours\n  ${colors.map((token) => token.color).join(', ')}`,
+      `Others\n  ${others.map((token) => token.name).join(', ')}`,
+      'Use a colour as bg-<name>, text-<name> or border-<name>. `refraction tokens <word>` shows the values.',
+    ].join('\n\n')
+    return { data, text: withNote(loaded, text) }
+  }
+  const rows = shown.map(({ name, light, dark, color }) => [name, light, dark ?? '(same)', utility(name, color)])
+  return { data, text: withNote(loaded, columns([['token', 'light', 'dark', 'use it as'], ...rows])) }
+}

@@ -6,6 +6,20 @@
       "dependsOn": ["^build"],
       "outputs": ["dist/**"]
     },
+    "@refraction-ui/react#build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs-site/src/app/components/**"],
+      "outputs": ["dist/**", "cli/**"]
+    },
+    "@refraction-ui/astro#build": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/docs-site/src/app/components/**",
+        "$TURBO_ROOT$/packages/react-meta/src/styles.css"
+      ],
+      "outputs": ["dist/**", "cli/**"]
+    },
     "lint": {
       "dependsOn": ["^lint"]
     },

@@ -1,0 +1,62 @@
+---
+name: refraction-ui
+description: Build and change interfaces with Refraction UI, using its `refraction` command to find components, read their real props, draw them and check the result. Use when adding or changing a screen, form, dialog, table, menu, button or any other interface in a project that depends on @refraction-ui/react or @refraction-ui/astro, when choosing colours or theme tokens, when a Refraction component looks wrong or has no styles, or when updating Refraction.
+---
+
+# Building with Refraction UI
+
+The `refraction` command comes with the installed package, so what it prints is true for the
+version this project uses. Trust it over memory and over the website, which shows the latest
+version. Run it inside the app's own folder with the project's package manager:
+`pnpm refraction …`, `yarn refraction …`, `bunx refraction …` or `npx refraction …`.
+Nothing it does uses a model, so it costs only what you read. Every command takes `--json`, which
+is longer: use it in scripts, not to read.
+
+## Before you write interface code
+
+1. Find the component by what it is for: `refraction search "pick a date"`.
+2. Read it: `refraction show date-picker`. It prints the import line, every prop with its type
+   and default, the types those props need, and an example. Use no prop that is not listed.
+3. If you are choosing between two, look at them: `refraction preview date-picker --theme dark`
+   writes a PNG and prints its path. Open the file. Add `--example <name>` for one example, or
+   `--props '{"variant":"outline"}' --text Save` for exactly the one you plan to use. `preview`
+   is in the React package only.
+
+## While you write
+
+- Import from `@refraction-ui/react` (or `/theme`, `/form`) or `@refraction-ui/astro`. Names such
+  as `@refraction-ui/react-button` are not published.
+- Use a component before an HTML control. Write a plain `<button>`, `<input>`, `<select>`,
+  `<textarea>` or `<dialog>` only when `refraction search` has nothing that fits.
+- Colours come from tokens: `bg-card`, `text-muted-foreground`, `border-border`. `refraction tokens`
+  lists them and `refraction tokens primary` shows values. A hex value or `bg-gray-100` ignores the theme and breaks dark mode.
+- Do not restyle a component to imitate one of its own variants. Look for the variant first.
+
+## Before you say it is done
+
+1. `refraction check --since <base branch>` reports only the lines you changed. Fix every error,
+   and every warning that is yours. For a deliberate exception, put this on the line above:
+   `// refraction-ignore-next-line raw-control` and say why in the same comment.
+2. Look at the running app: `refraction screen localhost:3000/settings` in light and
+   `--theme dark`, and `--device phone`. Open the pictures. `--click "Open menu"` reaches what is
+   behind a button. The command also prints errors the page reported.
+3. `refraction layout localhost:3000/settings` prints roles and names. A button or field without
+   a name is a bug: people who use a screen reader cannot tell what it does.
+
+## When something is wrong
+
+- No styles, wrong colours, or an import that fails: `refraction doctor` says why and how to fix it.
+  It also names a token that a component you use reads and your theme does not give a value it
+  can read.
+- A note that the installed version "came without a catalogue": the names are that version's own,
+  so an import that `check` accepts exists. The props shown are a newer version's, so run the type
+  check after you use one.
+- Setting up a project: `refraction init`.
+- Updating: `refraction update` lists what changes for the components this project uses, and which
+  of the project's own components the newer version now has. It edits nothing and prints the
+  command to run.
+
+## When there is no component
+
+Build it from Refraction's parts and tokens in the project's own components folder. Do not copy a
+component out of the library, and do not give yours a name the library already uses.

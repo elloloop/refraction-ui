@@ -43,10 +43,35 @@ Redeclare any variable after the import:
 
 Dark tokens activate automatically when `.dark` is applied to the root element (the default `ThemeProvider` mode), or when `[data-theme="dark"]` is set (the `attribute: 'data-theme'` mode). Either configuration works without extra setup.
 
-## Smaller bundles
+## Command line
 
-Install individual packages for smaller bundles:
+The package comes with a `refraction` command. It knows the version you have installed, so what it
+prints matches what you can import:
 
 ```bash
-npm install @refraction-ui/react-button
+npx refraction doctor                          # why is something not styled, and how to fix it
+npx refraction search "pick a date"            # find a component by what it is for
+npx refraction show date-picker                # its import, props, types and an example
+npx refraction preview button --theme dark     # draw it to a PNG
+npx refraction check --since main              # wrong imports, plain controls and fixed colours
+npx refraction init                            # set up Tailwind and the theme in this app
 ```
+
+It follows fixed rules: it uses no AI model and sends nothing about your project anywhere. `doctor`
+and `update` ask npm for the latest version; `doctor --offline` does not. `npx refraction help` lists
+every command, and each takes `--json`.
+
+`preview`, `screen` and `layout` use the Chrome or Chromium on your machine. Set `CHROME_PATH` to
+choose another.
+
+`check` reads its settings from `package.json`:
+
+```json
+{ "refraction": { "check": { "ignore": ["src/legacy"], "off": ["raw-color"] } } }
+```
+
+To allow one line, put `// refraction-ignore-next-line raw-control` above it.
+
+## Smaller bundles
+
+Import only what you use. Every component is a module of its own, so your bundler leaves out the rest.
