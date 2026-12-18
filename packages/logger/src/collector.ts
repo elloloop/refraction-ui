@@ -450,11 +450,15 @@ export function createCollector(options: CollectorOptions): Collector {
       queue.length > 0 || spanQueue.length > 0 || measurementQueue.length > 0
     if (!waiting()) return
     do {
+      // A closing page shares one keepalive budget across its requests: while
+      // more reports wait behind this batch, spans and measurements stay back,
+      // so they cannot spend the room a later report needs.
+      const reportsBehind = closing && queue.length > MAX_BATCH
       send(
         {
           items: queue.splice(0, MAX_BATCH),
-          spans: spanQueue.splice(0, MAX_SPAN_BATCH),
-          measurements: measurementQueue.splice(0, MAX_MEASUREMENT_BATCH),
+          spans: reportsBehind ? [] : spanQueue.splice(0, MAX_SPAN_BATCH),
+          measurements: reportsBehind ? [] : measurementQueue.splice(0, MAX_MEASUREMENT_BATCH),
         },
         closing,
         0,

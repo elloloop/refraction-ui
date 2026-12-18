@@ -8,6 +8,8 @@ import {
   DROPPED_EVENT,
   DROPPED_SPANS,
   KEEPALIVE_BUDGET_BYTES,
+  MAX_BATCH,
+  MAX_MEASUREMENT_BATCH,
   MAX_MEASUREMENT_QUEUE,
   MAX_SPAN_BATCH,
   MAX_SPAN_QUEUE,
@@ -575,6 +577,31 @@ describe('the collector on a closing page', () => {
     expect(body?.measurements).toBeUndefined()
     const kept = body?.logs?.length ?? 0
     expect(body?.events?.[0]?.attributes).toEqual({ count: String(3 + 8 - kept) })
+  })
+
+  it('sends every waiting report before any span or measurement spends the budget', async () => {
+    const h = collectorHarness()
+    const reports = 2 * MAX_BATCH
+    for (let i = 0; i < reports; i += 1) h.collector.report({ message: `save_failed_${i}`, level: 'error' }, `save_failed_${i}`)
+    for (let i = 0; i < MAX_SPAN_BATCH; i += 1) {
+      h.collector.span({ ...otlpSpan(i), attributes: [otlpAttribute('request_id', LONG.repeat(4))] })
+    }
+    for (let i = 0; i < MAX_MEASUREMENT_BATCH; i += 1) {
+      h.collector.measurement({ type: 'screen_open', values: { duration_ms: i }, context: { screen: LONG } })
+    }
+    h.collector.flush(true)
+    await h.settle()
+    expect(h.sent.every((entry) => entry.keepalive)).toBe(true)
+    expect(h.sent.reduce((total, entry) => total + entry.bytes, 0)).toBeLessThanOrEqual(KEEPALIVE_BUDGET_BYTES)
+    const logs = h.sent.flatMap((entry) => entry.body.logs ?? [])
+    expect(logs.map((log) => log.message)).toEqual(Array.from({ length: reports }, (_, i) => `save_failed_${i}`))
+    // The first request carries reports alone, since more reports wait behind it.
+    expect(h.sent[0]?.body.traces).toBeUndefined()
+    expect(h.sent[0]?.body.measurements).toBeUndefined()
+    // The spans had to give way, so some were sent and the rest not.
+    const sentSpans = h.sent.reduce((total, entry) => total + (entry.body.traces?.resourceSpans[0]?.scopeSpans[0]?.spans.length ?? 0), 0)
+    expect(sentSpans).toBeGreaterThan(0)
+    expect(sentSpans).toBeLessThan(MAX_SPAN_BATCH)
   })
 
   it('carries a waiting span loss count it cannot fit as spans, not reports', async () => {
