@@ -1,5 +1,13 @@
 # @refraction-ui/react
 
+## 0.31.0
+
+### Minor Changes
+
+- 1b3b281: Add the `refraction` command. It looks up components, props and tokens for the installed version (`list`, `search`, `show`, `tokens`), checks a project (`doctor`, `check`, `describe`, `info`, `update`), draws components and photographs a running app (`preview`, `screen`, `layout`), and sets projects up (`create`, `init`, `skills`). `@refraction-ui/astro` also ships the default theme as `@refraction-ui/astro/styles.css`.
+- 623c833: Add `Snackbar`: a transient message with at most one action, such as Undo. It announces itself politely, waits while pointed at or focused, and closes by itself.
+- 623c833: Add `SwatchPicker`: one colour from a few, as round swatches. It is a group of native radios, so the arrow keys move between the colours and a screen reader names each one.
+
 ## 0.30.0
 
 ### Minor Changes
