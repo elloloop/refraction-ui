@@ -24,6 +24,7 @@ const components = [
   { name: 'Dropdown Menu', href: '/components/dropdown-menu', description: 'Dropdown menu with items, separators, labels, and keyboard navigation.', category: 'Core UI' },
   { name: 'Command', href: '/components/command', description: 'Searchable command palette with groups and keyboard navigation.', category: 'Core UI' },
   { name: 'Toast', href: '/components/toast', description: 'Notification toasts with auto-dismiss, hover pause, and 4 variants.', category: 'Core UI' },
+  { name: 'Snackbar', href: '/components/snackbar', description: 'A transient message with at most one action, such as Undo, that closes by itself.', category: 'Core UI' },
   { name: 'Tabs', href: '/components/tabs', description: 'Tabbed interface with keyboard navigation and ARIA support.', category: 'Core UI' },
   { name: 'Accordion', href: '/components/accordion', description: 'Vertically stacked headings that each reveal a section of content.', category: 'Core UI' },
   { name: 'Password Input', href: '/components/password-input', description: 'Password field with a built-in reveal/hide toggle.', category: 'Core UI' },
@@ -73,6 +74,7 @@ const components = [
   { name: 'Radio', href: '/components/radio', description: 'Single-select group of radio options with keyboard and ARIA support.', category: 'Forms' },
   { name: 'Segmented Control', href: '/components/segmented-control', description: 'Pill-shaped single-select for switching between a small set of options.', category: 'Forms' },
   { name: 'Slider', href: '/components/slider', description: 'Control for selecting a numeric value from a continuous range.', category: 'Forms' },
+  { name: 'Swatch Picker', href: '/components/swatch-picker', description: 'One colour from a few, as round swatches that are native radios.', category: 'Forms' },
   { name: 'Social Auth Button', href: '/components/social-auth-button', description: 'Branded social sign-in buttons for Google, GitHub, Microsoft, and Apple.', category: 'Forms' },
 
   // Media

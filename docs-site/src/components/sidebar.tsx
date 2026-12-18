@@ -30,6 +30,7 @@ const componentGroups = [
       { name: 'Dropdown Menu', href: '/components/dropdown-menu' },
       { name: 'Command', href: '/components/command' },
       { name: 'Toast', href: '/components/toast' },
+      { name: 'Snackbar', href: '/components/snackbar' },
       { name: 'Tabs', href: '/components/tabs' },
     ],
   },
@@ -181,6 +182,7 @@ const componentGroups = [
     items: [
       { name: 'Radio', href: '/components/radio' },
       { name: 'Slider', href: '/components/slider' },
+      { name: 'Swatch Picker', href: '/components/swatch-picker' },
       { name: 'Combobox', href: '/components/combobox' },
       { name: 'Command Input', href: '/components/command-input' },
       { name: 'Input Group', href: '/components/input-group' },
