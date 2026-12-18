@@ -66,6 +66,7 @@ await telemetry.flush()
 | `release` / `environment` | `string?` | The receiver's `release` and `env` labels. Required with `endpoint`. |
 | `sdk` | `{ name, version }?` | Who wrote the payload. Default `refraction-ui-telemetry`. |
 | `sendSpans` | `boolean?` | Whether the collector sends spans, as `span.<name>` events. Default `false`. |
+| `spans` | `{ serviceName }?` | Turns on `reportCall` and `measure`: reported calls go as OTLP spans of `serviceName`, measurements beside the reports. Absent: both do nothing and keep nothing. |
 | `collector` | `{ scope?, deliver?, setTimer? }` | The collector's seams, for tests or an own transport. |
 | `enabled` | `boolean?` | `false` → tree-shakeable noop, zero emissions. Default `true`. |
 | `minLevel` | `LogLevel?` | Records below it are dropped. Defaults to the preset. |
@@ -107,6 +108,62 @@ context, plus sink management.
 | `addSink(sink)` | Register an additional `TelemetrySink`. |
 | `removeSink(name)` | Remove a sink by name. |
 | `stop()` | Stop every sink; every method becomes a no-op. |
+| `reportCall(call)` | Report one finished attempt of a call as an OTLP client span (see below). Nothing without `spans`. |
+| `measure(type, durationMs)` | Report a timing (`app_start`), with the base context's `screen` and `client`. Nothing without `spans`. |
+| `spansOn()` | Whether reported calls are sent: `spans` is set and the collector sink is running. |
+
+### Call spans and timings
+
+With `spans: { serviceName }` beside `endpoint`, `release` and `environment`,
+the collector also sends the calls an app reports, as OTLP spans in OTLP's
+JSON encoding under the body's `traces` key, and its timings under
+`measurements`. The JSON is written by hand: no tracing library runs in the
+app.
+
+```ts
+const telemetry = createTelemetry({
+  app: 'notes',
+  env: 'production',
+  endpoint: 'https://collector.example/collect',
+  release: '1.4.2+abcdef1',
+  environment: 'prod',
+  spans: { serviceName: 'notes-web' },
+  context: () => ({ screen: currentScreen(), client: 'web' }),
+})
+
+// After each attempt of a call, with the ids its traceparent header carried:
+telemetry.reportCall({
+  traceId,                 // 32 hex digits
+  spanId,                  // 16 hex digits: the parent id of the attempt's traceparent
+  name: '/notes.v1.NoteService/GetNote',
+  startTime,               // ms since the epoch, fractions kept
+  endTime,
+  failed: false,           // true: status error
+  attributes: { code: 'ok', request_id: requestId },
+})
+
+telemetry.measure('app_start', 1234)
+```
+
+- A span is kind client (3), with status error (2) when `failed`, else ok (1),
+  and times as nanosecond text. Its resource names `serviceName`, `release` as
+  `service.version` and `environment` as `deployment.environment`, under the
+  scope `app-calls`.
+- Its attributes are the caller's after the policy (refused keys dropped,
+  values scrubbed and cut to 300 characters), then the base context's
+  `screen`. A child logger's bound context is not added.
+- A call whose ids are not hex of the right length (or are all zero), whose
+  times are not milliseconds since the epoch or end before they start, or
+  that has no name, is not sent, and `warn` says why: a receiver would refuse
+  the whole request.
+- A measurement is `{ type, values: { duration_ms }, timestamp, context }`,
+  its context the base context's `screen` and `client`.
+- Spans wait in a queue of their own, 100 long, so they never take a report's
+  place: past it the oldest is dropped and counted in a `diagnostics_dropped`
+  event with `kind: 'spans'`. One request carries up to 20 reports, 50 spans
+  and 20 measurements, and a body with only spans still goes on the 5 second
+  timer. Retries and pauses are the reports' own. When the page closes,
+  reports go first and spans fill what is left of the keepalive budget.
 
 ### Presets
 
@@ -129,6 +186,8 @@ interface TelemetrySink {
   span(record: SpanRecord): void
   exception?(record: ExceptionRecord): void
   event?(record: EventRecord): void
+  call?(record: CallRecord): void
+  measurement?(record: MeasurementRecord): void
   flush(): Promise<void>
   stop?(): void
 }
@@ -142,7 +201,8 @@ Built-ins:
   of 20 within 5 s, repeats counted per minute, losses counted
   (`diagnostics_dropped`), a pause that doubles to 5 minutes for a receiver
   that cannot be reached, one retry while the page is open, and a closing
-  page's requests kept within the browser's 60 KB keepalive budget.
+  page's requests kept within the browser's 60 KB keepalive budget. With
+  `spans`, reported calls go as OTLP spans and timings as measurements.
 - `createNoopTelemetry()` — the kill-switch logger (used internally when
   `enabled: false`).
 

@@ -1,9 +1,10 @@
-import { createCollectorSink } from './collector-sink.js'
+import { COLLECTOR_SINK, createCollectorSink } from './collector-sink.js'
 import { createConsoleSink } from './console-sink.js'
 import { captureGlobalErrors, type CaptureScope } from './global-capture.js'
 import { createNoopTelemetry } from './noop.js'
 import {
   EXCEPTION_SOURCE,
+  REFUSED_KEYS_FIELD,
   REFUSED_NAME,
   allowedAttributes,
   cleanedContext,
@@ -19,11 +20,14 @@ import { resolvePreset, type TelemetryPreset } from './presets.js'
 import { redact } from './redact.js'
 import {
   LEVEL_ORDER,
+  type CallRecord,
+  type CallReport,
   type EventRecord,
   type ExceptionRecord,
   type LogContext,
   type LogLevel,
   type LogRecord,
+  type MeasurementRecord,
   type Span,
   type SpanRecord,
   type Telemetry,
@@ -58,6 +62,32 @@ function textOfFailure(failure: unknown): string {
   }
 }
 
+const TRACE_ID = /^[0-9a-f]{32}$/i
+const SPAN_ID = /^[0-9a-f]{16}$/i
+const ALL_ZEROS = /^0+$/
+
+/** Whether `id` is a valid trace or span id for `shape`: hex of its length, not all zero. */
+function validId(id: unknown, shape: RegExp): boolean {
+  return typeof id === 'string' && shape.test(id) && !ALL_ZEROS.test(id)
+}
+
+/** Whether `time` is milliseconds since the epoch. */
+function validTime(time: unknown): time is number {
+  return typeof time === 'number' && Number.isFinite(time) && time >= 0
+}
+
+/** Why `call` cannot be sent as a span, or undefined when it can. A receiver refuses a bad id. */
+function callProblem(call: CallReport): string | undefined {
+  if (!validId(call.traceId, TRACE_ID)) return 'its trace id is not 32 hex digits, not all zero'
+  if (!validId(call.spanId, SPAN_ID)) return 'its span id is not 16 hex digits, not all zero'
+  if (!validTime(call.startTime) || !validTime(call.endTime)) {
+    return 'its times are not milliseconds since the epoch'
+  }
+  if (call.endTime < call.startTime) return 'it ends before it starts'
+  if (typeof call.failed !== 'boolean') return 'its failed is not true or false'
+  return undefined
+}
+
 export function createTelemetry(config: TelemetryConfig): Telemetry {
   if (config.enabled === false) {
     return createNoopTelemetry()
@@ -83,6 +113,17 @@ export function createTelemetry(config: TelemetryConfig): Telemetry {
       // The warning channel is the last place telemetry can report to; when it
       // fails there is nowhere safer left, and throwing would reach the app.
     }
+  }
+
+  /** The `spans` option when it names a service; reported calls and measurements are sent only with it. */
+  const spans =
+    config.spans === undefined
+      ? undefined
+      : typeof config.spans.serviceName === 'string' && config.spans.serviceName !== ''
+        ? { serviceName: config.spans.serviceName }
+        : undefined
+  if (config.spans !== undefined && spans === undefined) {
+    warn('telemetry: `spans` names no `serviceName`, so no call or measurement is sent.')
   }
 
   const sinks = new Map<string, TelemetrySink>()
@@ -122,6 +163,7 @@ export function createTelemetry(config: TelemetryConfig): Telemetry {
           environment: config.environment,
           sdk: config.sdk,
           sendSpans: config.sendSpans,
+          spans,
           ...config.collector,
           scrub: policy.scrub,
           now,
@@ -354,6 +396,67 @@ export function createTelemetry(config: TelemetryConfig): Telemetry {
 
       addSink(sink: TelemetrySink): void {
         addSinkInternal(sink)
+      },
+
+      reportCall(call: CallReport): void {
+        guarded('a call span', () => {
+          if (spans === undefined) return
+          const name = typeof call.name === 'string' ? policy.clean(call.name) : ''
+          const problem = callProblem(call) ?? (name === '' ? 'it has no name' : undefined)
+          if (problem !== undefined) {
+            warn(`telemetry: a call was not sent as a span: ${problem}.`)
+            return
+          }
+          // The caller's attributes pass the policy; refused keys are dropped, not listed, since a
+          // span carries only its own attributes. The base context's screen comes after them.
+          const attributes = allowedAttributes(redact(call.attributes ?? {}, redactKeys), policy)
+          delete attributes[REFUSED_KEYS_FIELD]
+          const screen = base().screen
+          const record: CallRecord = {
+            app: config.app,
+            env: config.env,
+            traceId: call.traceId,
+            spanId: call.spanId,
+            name,
+            startTime: call.startTime,
+            endTime: call.endTime,
+            failed: call.failed,
+            attributes: screen === undefined ? attributes : { ...attributes, screen },
+          }
+          deliver((sink) => sink.call?.(record))
+        })
+      },
+
+      measure(type: string, durationMs: number): void {
+        guarded('a measurement', () => {
+          if (spans === undefined) return
+          const name = typeof type === 'string' ? policy.clean(type) : ''
+          if (name === '') {
+            warn('telemetry: a measurement was not sent: it has no type.')
+            return
+          }
+          if (!validTime(durationMs)) {
+            warn('telemetry: a measurement was not sent: its duration is not a number of milliseconds.')
+            return
+          }
+          const { screen, client } = base()
+          const record: MeasurementRecord = {
+            app: config.app,
+            env: config.env,
+            type: name,
+            durationMs,
+            timestamp: now(),
+            context: {
+              ...(screen === undefined ? {} : { screen }),
+              ...(client === undefined ? {} : { client }),
+            },
+          }
+          deliver((sink) => sink.measurement?.(record))
+        })
+      },
+
+      spansOn(): boolean {
+        return !stopped && spans !== undefined && sinks.has(COLLECTOR_SINK)
       },
 
       removeSink(name: string): void {

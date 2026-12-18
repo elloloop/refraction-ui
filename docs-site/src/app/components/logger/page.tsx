@@ -10,6 +10,7 @@ const configProps = [
   { name: 'environment', type: 'string', description: 'Where it runs, e.g. prod or preview (the receiver\'s env label). Required with endpoint.' },
   { name: 'sdk', type: '{ name: string; version: string }', default: "{ name: 'refraction-ui-telemetry', version: '1' }", description: 'Who wrote the payload, as the receiver records it.' },
   { name: 'sendSpans', type: 'boolean', default: 'false', description: 'Whether the collector sends finished spans, as span.<name> events.' },
+  { name: 'spans', type: '{ serviceName: string }', description: 'Turns on reportCall and measure: reported calls go as OTLP spans of serviceName (release as service.version, environment as deployment.environment), measurements beside the reports. Absent: both do nothing and keep nothing.' },
   { name: 'collector', type: '{ scope?, deliver?, setTimer? }', description: 'The collector\'s seams: the page it listens on, its delivery and its timer. For tests, or an app with its own transport.' },
   { name: 'enabled', type: 'boolean', default: 'true', description: 'Master kill switch. When false a tree-shakeable noop logger is returned — zero records, no engine import, zero runtime cost.' },
   { name: 'minLevel', type: 'LogLevel', default: 'preset', description: 'Records below this level are dropped. Defaults to debug in development, warn in production.' },
@@ -52,6 +53,9 @@ const telemetryMembers = [
   { name: 'addSink', type: '(sink: TelemetrySink) => void', description: 'Register an additional sink (e.g. a custom collector). Same name replaces the existing sink.' },
   { name: 'removeSink', type: '(name: string) => void', description: 'Remove a sink by name.' },
   { name: 'stop', type: '() => void', description: 'Stop every sink and turn every method into a no-op. Flush first to deliver what is waiting.' },
+  { name: 'reportCall', type: '(call: CallReport) => void', description: 'Report one finished attempt of a call (traceId, spanId, name, startTime, endTime in ms since the epoch, failed, attributes) as an OTLP client span. Nothing without spans; a call with ids or times a receiver would refuse is not sent, and warn says why.' },
+  { name: 'measure', type: '(type: string, durationMs: number) => void', description: 'Report a timing such as app_start, with the base context\u2019s screen and client. Nothing without spans.' },
+  { name: 'spansOn', type: '() => boolean', description: 'Whether reported calls are sent: spans is set and the collector sink is running.' },
 ]
 
 const providerProps = [
@@ -121,6 +125,29 @@ const collectorCode = `const telemetry = createTelemetry({
 })
 
 telemetry.exception(error, { source: 'render' }) // batched, sent within 5 seconds`
+
+const callSpansCode = `const telemetry = createTelemetry({
+  app: 'notes',
+  env: 'production',
+  endpoint: 'https://collector.example/collect',
+  release: '1.4.2+abcdef1',
+  environment: 'prod',
+  spans: { serviceName: 'notes-web' },
+  context: () => ({ screen: currentScreen(), client: 'web' }),
+})
+
+// After each attempt of a call, with the ids its traceparent header carried:
+telemetry.reportCall({
+  traceId,              // 32 hex digits
+  spanId,               // 16 hex digits
+  name: '/notes.v1.NoteService/GetNote',
+  startTime,            // ms since the epoch, fractions kept
+  endTime,
+  failed: false,        // true: the span's status is error
+  attributes: { code: 'ok', request_id: requestId },
+})
+
+telemetry.measure('app_start', 1234)`
 
 const policyCode = `// Every record passes through the policy, however it was made: a logger
 // method, useLogger, the error boundary. Nothing can skip it.
@@ -387,6 +414,24 @@ export default function LoggerPage() {
           browser would cancel.
         </p>
         <CodeBlock code={collectorCode} />
+      </section>
+
+      <div className="h-px bg-border" />
+
+      {/* Call spans */}
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Call spans and timings</h2>
+        <p className="text-sm text-muted-foreground">
+          With <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">spans</code>, the
+          collector also sends the calls an app reports as OTLP client spans, in OTLP&apos;s JSON encoding under
+          the body&apos;s <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">traces</code> key,
+          and its timings under <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">measurements</code>,
+          written by hand with no tracing library. A span&apos;s attributes pass the policy, then the base
+          context&apos;s screen is added. Spans wait in a queue of their own, 100 long, so they never take a
+          report&apos;s place; past it the oldest is dropped and counted. A request carries up to 20 reports,
+          50 spans and 20 measurements, and a closing page sends reports first, then the spans that still fit.
+        </p>
+        <CodeBlock code={callSpansCode} />
       </section>
 
       <div className="h-px bg-border" />
