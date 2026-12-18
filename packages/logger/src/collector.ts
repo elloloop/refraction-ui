@@ -4,7 +4,10 @@ import {
   type CollectorException,
   type CollectorItem,
   type CollectorLog,
+  type CollectorMeasurement,
   type CollectorMeta,
+  type CollectorSpan,
+  type OtlpAttribute,
 } from './collector-wire.js'
 
 /**
@@ -17,6 +20,18 @@ export const BATCH_DELAY_MS = 5_000
 export const MAX_BATCH = 20
 /** The most items waiting at once; past it a report is dropped and counted (DROPPED_EVENT). */
 export const MAX_QUEUE = 50
+/**
+ * The most call spans waiting at once, apart from reports: past it the oldest
+ * is dropped and counted (DROPPED_EVENT with `kind` DROPPED_SPANS), so a burst
+ * of calls never takes a report's place.
+ */
+export const MAX_SPAN_QUEUE = 100
+/** The most call spans one request carries, beside its reports. */
+export const MAX_SPAN_BATCH = 50
+/** The most measurements waiting at once; past it one is dropped and counted as a report. */
+export const MAX_MEASUREMENT_QUEUE = 50
+/** The most measurements one request carries, beside its reports. */
+export const MAX_MEASUREMENT_BATCH = 20
 /**
  * How long one failure is reported once: the same failure again within it is
  * counted, not sent, and the count goes with its next report (`repeated`). A
@@ -41,6 +56,8 @@ export const LONGEST_PAUSE_MS = 5 * 60_000
  * sent. The count goes with the next request the collector makes.
  */
 export const DROPPED_EVENT = 'diagnostics_dropped'
+/** The `kind` a DROPPED_EVENT carries when what it counts is call spans, not reports. */
+export const DROPPED_SPANS = 'spans'
 /** The one line a person's console sees about a receiver that takes nothing. */
 export const RECEIVER_UNREACHABLE =
   'Telemetry: the receiver could not be reached or did not take a report, so it was dropped.'
@@ -84,6 +101,9 @@ export type CollectorReport =
   | Omit<CollectorEvent, 'timestamp'>
   | Omit<CollectorLog, 'timestamp'>
 
+/** A measurement before it is stamped with the time it was made. */
+export type CollectorMeasurementReport = Omit<CollectorMeasurement, 'timestamp'>
+
 export interface CollectorOptions {
   /** The receiver's collect URL. */
   readonly url: string
@@ -91,6 +111,11 @@ export interface CollectorOptions {
   readonly domain: string
   /** What every request says of the app, page and browser, read as each request is sent. */
   readonly meta: () => CollectorMeta
+  /**
+   * The OTLP resource call spans are sent under (the app's service, version
+   * and environment). Without it the collector keeps no spans.
+   */
+  readonly resource?: readonly OtlpAttribute[]
   readonly deliver?: Deliver
   readonly now?: () => number
   readonly setTimer?: (run: () => void, ms: number) => void
@@ -104,6 +129,13 @@ export interface Collector {
    * (default: now).
    */
   report(item: CollectorReport, key: string, at?: number): void
+  /**
+   * Queues a finished call's span in its own queue of MAX_SPAN_QUEUE, the
+   * oldest dropped and counted past it. Nothing without `resource`.
+   */
+  span(span: CollectorSpan): void
+  /** Queues a measurement made at `at` (default: now); never counted as a repeat. */
+  measurement(item: CollectorMeasurementReport, at?: number): void
   /**
    * Sends everything waiting now. `closing` (the default) says the page is
    * being hidden or closed: requests stay within the keepalive budget and are
@@ -169,14 +201,24 @@ function stamped(item: CollectorReport, at: number, repeats: number): CollectorI
   return { ...item, timestamp, attributes: { ...item.attributes, ...repeated } }
 }
 
-/** How many reports `batch` stands for: each item, and what an earlier count in it said was lost. */
-function reportsIn(batch: readonly CollectorItem[]): number {
+/** What one request carries: reports, call spans and measurements, each in its own list. */
+interface Batch {
+  readonly items: CollectorItem[]
+  readonly spans: CollectorSpan[]
+  readonly measurements: CollectorMeasurement[]
+}
+
+/** How many reports and spans `items` stand for: each item, and what an earlier count in it said was lost. */
+function tally(items: readonly CollectorItem[]): { reports: number; spans: number } {
   let reports = 0
-  for (const item of batch) {
+  let spans = 0
+  for (const item of items) {
     const counted = 'name' in item && item.name === DROPPED_EVENT
-    reports += counted ? Number(item.attributes.count) : 1
+    if (!counted) reports += 1
+    else if (item.attributes.kind === DROPPED_SPANS) spans += Number(item.attributes.count)
+    else reports += Number(item.attributes.count)
   }
-  return reports
+  return { reports, spans }
 }
 
 /** `item` with its stack cut to CLOSING_FRAMES, when it is an exception with more. */
@@ -195,9 +237,14 @@ export function createCollector(options: CollectorOptions): Collector {
   const warn = options.warn ?? ((message: string) => console.warn(message))
   const seen = new Map<string, Seen>()
   /** Batches waiting for their one retry; a closing page sends them at once. */
-  const retrying = new Set<CollectorItem[]>()
+  const retrying = new Set<Batch>()
   let queue: CollectorItem[] = []
+  let spanQueue: CollectorSpan[] = []
+  let measurementQueue: CollectorMeasurement[] = []
+  /** Reports and measurements that never reached the receiver, not yet said. */
   let dropped = 0
+  /** Call spans that never reached the receiver, not yet said. */
+  let droppedSpans = 0
   let timerSet = false
   let pausedUntil = 0
   let nextPause = FIRST_PAUSE_MS
@@ -239,43 +286,75 @@ export function createCollector(options: CollectorOptions): Collector {
     warn(RECEIVER_UNREACHABLE)
   }
 
-  function droppedItem(count: number): CollectorItem {
-    return stamped(
-      { name: DROPPED_EVENT, domain: options.domain, attributes: { count: String(count) } },
-      now(),
-      0,
-    )
+  function droppedItem(count: number, kind?: typeof DROPPED_SPANS): CollectorItem {
+    const attributes: Record<string, string> =
+      kind === undefined ? { count: String(count) } : { count: String(count), kind }
+    return stamped({ name: DROPPED_EVENT, domain: options.domain, attributes }, now(), 0)
   }
 
-  function bodyOf(items: readonly CollectorItem[]): string {
-    return JSON.stringify(collectorBody(options.meta(), items))
+  /** Counts what `batch` stood for as lost: its reports and measurements, and its spans apart. */
+  function lose(batch: Batch): void {
+    const counts = tally(batch.items)
+    dropped += counts.reports + batch.measurements.length
+    droppedSpans += counts.spans + batch.spans.length
+  }
+
+  function bodyOf(batch: Batch): string {
+    const resource = options.resource
+    const calls = resource === undefined ? undefined : { resource, spans: batch.spans }
+    return JSON.stringify(collectorBody(options.meta(), batch.items, calls, batch.measurements))
   }
 
   /**
    * `batch` as it may leave a closing page within what is left of the
-   * keepalive budget: stacks cut first, then whole items dropped from the end
-   * and counted in a DROPPED_EVENT that goes with it. Empty when not even the
-   * count fits; what it stood for is then counted in `dropped`.
+   * keepalive budget. Reports go first: stacks cut, then measurements and then
+   * whole items dropped from the end and counted in a DROPPED_EVENT that goes
+   * with them. Spans fill what is left; those that do not fit are counted in
+   * `droppedSpans`. Undefined when not even the reports' count fits; what the
+   * batch stood for is then counted as lost.
    */
-  function fitClosing(batch: readonly CollectorItem[]): CollectorItem[] {
+  function fitClosing(batch: Batch): Batch | undefined {
     const room = KEEPALIVE_BUDGET_BYTES - keepaliveBytes
-    let items = batch.map(trimmed)
+    let items = batch.items.map(trimmed)
+    let measurements = batch.measurements
     let lostHere = 0
-    const withCount = (): CollectorItem[] =>
-      lostHere > 0 ? [...items, droppedItem(lostHere)] : items
-    while (items.length > 0 && bytesOf(bodyOf(withCount())) > room) {
-      lostHere += reportsIn(items.slice(-1))
+    let lostSpansHere = 0
+    const compose = (spans: CollectorSpan[]): Batch => {
+      const counts: CollectorItem[] = [
+        ...(lostHere > 0 ? [droppedItem(lostHere)] : []),
+        ...(lostSpansHere > 0 ? [droppedItem(lostSpansHere, DROPPED_SPANS)] : []),
+      ]
+      return { items: [...items, ...counts], spans, measurements }
+    }
+    const fits = (spans: CollectorSpan[]): boolean => bytesOf(bodyOf(compose(spans))) <= room
+    while ((items.length > 0 || measurements.length > 0) && !fits([])) {
+      if (measurements.length > 0) {
+        measurements = measurements.slice(0, -1)
+        lostHere += 1
+        continue
+      }
+      const counts = tally(items.slice(-1))
+      lostHere += counts.reports
+      lostSpansHere += counts.spans
       items = items.slice(0, -1)
     }
-    const fitted = withCount()
-    if (bytesOf(bodyOf(fitted)) > room) {
-      dropped += reportsIn(batch)
-      return []
+    if (!fits([])) {
+      lose(batch)
+      return undefined
     }
-    return fitted
+    // The most spans that still fit, found by halving: each try writes the whole body once.
+    let low = 0
+    let high = batch.spans.length
+    while (low < high) {
+      const mid = Math.ceil((low + high) / 2)
+      if (fits(batch.spans.slice(0, mid))) low = mid
+      else high = mid - 1
+    }
+    droppedSpans += batch.spans.length - low
+    return compose(batch.spans.slice(0, low))
   }
 
-  function send(batch: CollectorItem[], closing: boolean, attempt: number): void {
+  function send(batch: Batch, closing: boolean, attempt: number): void {
     if (stopped) return
     let items = batch
     let body = bodyOf(items)
@@ -284,8 +363,9 @@ export function createCollector(options: CollectorOptions): Collector {
     if (!keepalive && closing) {
       // A closing page cannot send an ordinary request (the browser cancels it),
       // so the request shrinks to fit the keepalive budget instead.
-      items = fitClosing(batch)
-      if (items.length === 0) return
+      const fitted = fitClosing(batch)
+      if (fitted === undefined) return
+      items = fitted
       body = bodyOf(items)
       size = bytesOf(body)
       keepalive = true
@@ -302,7 +382,7 @@ export function createCollector(options: CollectorOptions): Collector {
       })
   }
 
-  function settle(batch: CollectorItem[], delivery: Delivery, closing: boolean, attempt: number): void {
+  function settle(batch: Batch, delivery: Delivery, closing: boolean, attempt: number): void {
     if (delivery.taken) {
       nextPause = FIRST_PAUSE_MS
       return
@@ -318,7 +398,7 @@ export function createCollector(options: CollectorOptions): Collector {
               if (!retrying.delete(batch)) return
               // Sending paused meanwhile: the batch is counted, not sent into the pause.
               if (now() < pausedUntil) {
-                dropped += reportsIn(batch)
+                lose(batch)
                 return
               }
               send(batch, false, 1)
@@ -328,7 +408,7 @@ export function createCollector(options: CollectorOptions): Collector {
         return
       }
     }
-    dropped += reportsIn(batch)
+    lose(batch)
     lost(delivery.retryAfterMs ?? 0)
   }
 
@@ -350,8 +430,10 @@ export function createCollector(options: CollectorOptions): Collector {
     }
     if (now() < pausedUntil) {
       // An earlier loss count waiting in the queue stands for many reports, not one.
-      dropped += reportsIn(queue)
+      lose({ items: queue, spans: spanQueue, measurements: measurementQueue })
       queue = []
+      spanQueue = []
+      measurementQueue = []
       return
     }
     if (dropped > 0) {
@@ -359,11 +441,30 @@ export function createCollector(options: CollectorOptions): Collector {
       dropped = 0
       queue.push(droppedItem(count))
     }
-    if (queue.length === 0) return
+    if (droppedSpans > 0) {
+      const count = droppedSpans
+      droppedSpans = 0
+      queue.push(droppedItem(count, DROPPED_SPANS))
+    }
+    const waiting = (): boolean =>
+      queue.length > 0 || spanQueue.length > 0 || measurementQueue.length > 0
+    if (!waiting()) return
     do {
-      send(queue.splice(0, MAX_BATCH), closing, 0)
-    } while (all && queue.length > 0)
-    if (queue.length > 0) wait()
+      // A closing page shares one keepalive budget across its requests: while
+      // more reports wait behind this batch, spans and measurements stay back,
+      // so they cannot spend the room a later report needs.
+      const reportsBehind = closing && queue.length > MAX_BATCH
+      send(
+        {
+          items: queue.splice(0, MAX_BATCH),
+          spans: reportsBehind ? [] : spanQueue.splice(0, MAX_SPAN_BATCH),
+          measurements: reportsBehind ? [] : measurementQueue.splice(0, MAX_MEASUREMENT_BATCH),
+        },
+        closing,
+        0,
+      )
+    } while (all && waiting())
+    if (waiting()) wait()
   }
 
   function tick(): void {
@@ -386,10 +487,30 @@ export function createCollector(options: CollectorOptions): Collector {
       queue.push(stamped(item, at, remember(key, at)))
       wait()
     },
+    span(span) {
+      if (stopped || options.resource === undefined) return
+      if (spanQueue.length >= MAX_SPAN_QUEUE) {
+        spanQueue.shift()
+        droppedSpans += 1
+      }
+      spanQueue.push(span)
+      wait()
+    },
+    measurement(item, at = now()) {
+      if (stopped) return
+      if (measurementQueue.length >= MAX_MEASUREMENT_QUEUE) {
+        dropped += 1
+        return
+      }
+      measurementQueue.push({ ...item, timestamp: new Date(at).toISOString() })
+      wait()
+    },
     flush: (closing = true) => contained('flush', () => sendWaiting(true, closing)),
     stop() {
       stopped = true
       queue = []
+      spanQueue = []
+      measurementQueue = []
       retrying.clear()
     },
   }

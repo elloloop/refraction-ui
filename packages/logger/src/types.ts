@@ -64,6 +64,57 @@ export interface SpanRecord {
   error?: { name: string; message: string }
 }
 
+/**
+ * One finished attempt of a call the app made (a request to its server), as
+ * the app reports it with {@link Telemetry.reportCall}. Its ids are the ones
+ * the attempt's `traceparent` header carried, so the server's spans join the
+ * same trace.
+ */
+export interface CallReport {
+  /** The trace's id: 32 hex digits, not all zero. */
+  traceId: string
+  /** This attempt's span id, the parent id its `traceparent` carried: 16 hex digits, not all zero. */
+  spanId: string
+  /** What was called (`/notes.v1.NoteService/GetNote`); never an id. */
+  name: string
+  /** When the attempt started, in milliseconds since the epoch; fractions are kept. */
+  startTime: number
+  /** When it ended, in milliseconds since the epoch; not before `startTime`. */
+  endTime: number
+  /** Whether it failed (the span's status is error); every other outcome is ok. */
+  failed: boolean
+  /** What the app says of it (`code`, `request_id`), passed through the policy. */
+  attributes?: Readonly<Record<string, string>>
+}
+
+/** A call handed to a sink: the app's report after the policy, with the base context's screen. */
+export interface CallRecord {
+  app: string
+  env: TelemetryEnv
+  traceId: string
+  spanId: string
+  /** The call's name, scrubbed and cut short. */
+  name: string
+  startTime: number
+  endTime: number
+  failed: boolean
+  /** The caller's attributes after the policy, then the base context's `screen`. */
+  attributes: RecordContext
+}
+
+/** A timing handed to a sink, from {@link Telemetry.measure}. */
+export interface MeasurementRecord {
+  app: string
+  env: TelemetryEnv
+  /** What was measured (`app_start`), scrubbed and cut short. */
+  type: string
+  durationMs: number
+  /** When it was measured (ms epoch, from the injected clock). */
+  timestamp: number
+  /** The base context's `screen` and `client`, those it has. */
+  context: RecordContext
+}
+
 /** One frame of a stack: a script's address (secrets redacted), function, line and column. */
 export interface StackFrame {
   readonly filename: string
@@ -112,6 +163,10 @@ export interface TelemetrySink {
   exception?(record: ExceptionRecord): void
   /** Receive an event. May buffer; honor flush(). */
   event?(record: EventRecord): void
+  /** Receive a finished call, when the config has `spans`. May buffer; honor flush(). */
+  call?(record: CallRecord): void
+  /** Receive a measurement, when the config has `spans`. May buffer; honor flush(). */
+  measurement?(record: MeasurementRecord): void
   /** Force-deliver any buffered records. Resolves once delivery is attempted. */
   flush(): Promise<void>
   /** Release anything the sink holds (timers, listeners); it receives nothing after. */
@@ -190,6 +245,13 @@ export interface TelemetryConfig {
   sdk?: { name: string; version: string }
   /** Whether the collector sends finished spans, as `span.<name>` events. Default: false. */
   sendSpans?: boolean
+  /**
+   * Turns on {@link Telemetry.reportCall} and {@link Telemetry.measure}: the
+   * collector sends each reported call as an OTLP span of `serviceName` (with
+   * `release` as its version and `environment` as its environment), and each
+   * measurement beside the reports. Absent: both do nothing and nothing is kept.
+   */
+  spans?: { serviceName: string }
   /**
    * The collector's seams: its page scope, delivery and timer. For tests, and
    * for an app that delivers through its own transport. The clock and warning
@@ -293,6 +355,24 @@ export interface Telemetry extends Logger {
   addSink(sink: TelemetrySink): void
   /** Remove a sink by name. */
   removeSink(name: string): void
+  /**
+   * Report one finished attempt of a call, to be sent as an OTLP client span.
+   * Nothing without the config's `spans`. A call whose ids or times are not
+   * valid is not sent, and the injected `warn` says why. Its attributes pass
+   * the policy; the base context's `screen` is added after them.
+   */
+  reportCall(call: CallReport): void
+  /**
+   * Report how long `type` took (`app_start`, `screen_open`), in milliseconds,
+   * with the base context's `screen` and `client`. Nothing without `spans`.
+   */
+  measure(type: string, durationMs: number): void
+  /**
+   * Whether reported calls are sent: the config has `spans` and the collector
+   * sink is running. An app can use it to say, in a call's headers, that the
+   * call's span will be sent.
+   */
+  spansOn(): boolean
   /**
    * Stop: every sink is stopped and removed, and every method becomes a
    * no-op. Flush first to deliver what is waiting.

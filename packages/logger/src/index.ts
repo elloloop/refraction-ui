@@ -7,6 +7,9 @@ export type {
   RecordContext,
   LogRecord,
   SpanRecord,
+  CallReport,
+  CallRecord,
+  MeasurementRecord,
   StackFrame,
   ExceptionRecord,
   EventRecord,
@@ -46,21 +49,40 @@ export {
   BATCH_DELAY_MS,
   CLOSING_FRAMES,
   DROPPED_EVENT,
+  DROPPED_SPANS,
   FIRST_PAUSE_MS,
   KEEPALIVE_BUDGET_BYTES,
   LONGEST_PAUSE_MS,
   LONGEST_RETRY_WAIT_MS,
   MAX_BATCH,
   MAX_KEYS,
+  MAX_MEASUREMENT_BATCH,
+  MAX_MEASUREMENT_QUEUE,
   MAX_QUEUE,
+  MAX_SPAN_BATCH,
+  MAX_SPAN_QUEUE,
   RECEIVER_UNREACHABLE,
   REPEAT_WINDOW_MS,
   RETRY_DELAY_MS,
   createCollector,
   deliverByFetch,
 } from './collector.js'
-export type { Collector, CollectorOptions, CollectorReport, Deliver, Delivery } from './collector.js'
-export { COLLECTOR_SDK, collectorBody } from './collector-wire.js'
+export type {
+  Collector,
+  CollectorMeasurementReport,
+  CollectorOptions,
+  CollectorReport,
+  Deliver,
+  Delivery,
+} from './collector.js'
+export {
+  CALL_SPAN_SCOPE,
+  COLLECTOR_SDK,
+  OTLP_CLIENT_KIND,
+  collectorBody,
+  otlpAttribute,
+  unixNanos,
+} from './collector-wire.js'
 export type {
   CollectorBody,
   CollectorEvent,
@@ -68,7 +90,13 @@ export type {
   CollectorItem,
   CollectorLevel,
   CollectorLog,
+  CollectorMeasurement,
   CollectorMeta,
+  CollectorSpan,
+  CollectorSpans,
+  CollectorTraces,
+  OtlpAttribute,
+  OtlpStatusCode,
 } from './collector-wire.js'
 export { browserSummary } from './browser-summary.js'
 export { captureGlobalErrors } from './global-capture.js'

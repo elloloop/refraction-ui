@@ -56,6 +56,15 @@ export function createNoopTelemetry(): Telemetry {
     stop(): void {
       /* no-op */
     },
+    reportCall(): void {
+      /* no-op */
+    },
+    measure(): void {
+      /* no-op */
+    },
+    spansOn(): boolean {
+      return false
+    },
   }
   return noop
 }

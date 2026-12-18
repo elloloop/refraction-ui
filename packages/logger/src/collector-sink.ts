@@ -1,12 +1,22 @@
 import { scrubPath, scrubText, scrubUrl } from '@refraction-ui/shared'
 import { browserSummary } from './browser-summary.js'
 import { createCollector, type Collector, type Deliver } from './collector.js'
-import { COLLECTOR_SDK, type CollectorLevel, type CollectorMeta } from './collector-wire.js'
+import {
+  COLLECTOR_SDK,
+  OTLP_CLIENT_KIND,
+  otlpAttribute,
+  unixNanos,
+  type CollectorLevel,
+  type CollectorMeta,
+  type OtlpAttribute,
+} from './collector-wire.js'
 import type {
+  CallRecord,
   EventRecord,
   ExceptionRecord,
   LogLevel,
   LogRecord,
+  MeasurementRecord,
   SpanRecord,
   TelemetrySink,
 } from './types.js'
@@ -37,6 +47,13 @@ export interface CollectorSinkOptions {
   readonly sdk?: { readonly name: string; readonly version: string }
   /** Whether finished spans are sent, as `span.<name>` events. Default: false. */
   readonly sendSpans?: boolean
+  /**
+   * Whether reported calls are sent, as OTLP spans of `serviceName` (with
+   * `release` as `service.version` and `environment` as
+   * `deployment.environment`), and measurements beside the reports. Absent:
+   * neither is sent or kept.
+   */
+  readonly spans?: { readonly serviceName: string }
   /** The page to read and listen on. Default: `window`, when there is one. */
   readonly scope?: CollectorScope | null
   readonly deliver?: Deliver
@@ -99,10 +116,21 @@ export function createCollectorSink(options: CollectorSinkOptions): TelemetrySin
     }
   }
 
+  const spans = options.spans
+  const resource: readonly OtlpAttribute[] | undefined =
+    spans === undefined
+      ? undefined
+      : [
+          otlpAttribute('service.name', spans.serviceName),
+          otlpAttribute('service.version', options.release),
+          otlpAttribute('deployment.environment', options.environment),
+        ]
+
   const collector: Collector = createCollector({
     url: options.url,
     domain: options.app,
     meta,
+    resource,
     deliver: options.deliver,
     now: options.now,
     setTimer: options.setTimer,
@@ -163,6 +191,28 @@ export function createCollectorSink(options: CollectorSinkOptions): TelemetrySin
         // Every span is its own report: spans are not repeats of each other.
         `span|${record.name}|${record.startTime}`,
         record.endTime,
+      )
+    },
+
+    call(record: CallRecord): void {
+      if (resource === undefined) return
+      collector.span({
+        traceId: record.traceId,
+        spanId: record.spanId,
+        name: record.name,
+        kind: OTLP_CLIENT_KIND,
+        startTimeUnixNano: unixNanos(record.startTime),
+        endTimeUnixNano: unixNanos(record.endTime),
+        status: { code: record.failed ? 2 : 1 },
+        attributes: Object.entries(record.attributes).map(([key, value]) => otlpAttribute(key, value)),
+      })
+    },
+
+    measurement(record: MeasurementRecord): void {
+      if (resource === undefined) return
+      collector.measurement(
+        { type: record.type, values: { duration_ms: record.durationMs }, context: record.context },
+        record.timestamp,
       )
     },
 
