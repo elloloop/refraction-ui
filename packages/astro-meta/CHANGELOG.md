@@ -1,5 +1,19 @@
 # @refraction-ui/astro
 
+## 0.27.0
+
+### Minor Changes
+
+- c295f0d: The `refraction` command works in Flutter apps. A Dart project is found by its `pubspec.yaml`, and
+  every command reads the catalogue of the `refraction_ui` version that project resolved: `list`,
+  `search`, `show` and `tokens` print Dart imports, constructor parameters and
+  `context.refractionColors.<name>`; `doctor` checks the package, the theme and the imports; `check`
+  applies its five rules to Dart files; `describe`, `info`, `update`, `init` and `create` follow.
+  `refraction_ui` brings the command itself, as `dart run refraction_ui:refraction`.
+  
+  `refraction update` no longer offers the latest release to a project that is on a pre-release
+  ahead of it.
+
 ## 0.26.0
 
 ### Minor Changes
