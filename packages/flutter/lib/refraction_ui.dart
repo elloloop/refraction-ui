@@ -64,6 +64,8 @@ export 'src/components/switch.dart';
 export 'src/components/data_table.dart';
 export 'src/components/tabs.dart';
 export 'src/components/toast.dart';
+export 'src/components/snackbar.dart';
+export 'src/components/swatch_picker.dart';
 export 'src/components/tooltip.dart';
 export 'src/components/file_upload.dart';
 export 'src/components/card.dart';

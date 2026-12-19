@@ -1,5 +1,14 @@
 ## 0.52.0-dev.1
 
+- Add `RefractionSwatchPicker`: one colour from a few, as round swatches. It is a
+  group of radios: Tab reaches the chosen swatch, the arrow keys move between the
+  colours and choose as they go, and a screen reader says the name of each.
+- Add `RefractionSnackbar.show`: a short message about something that just
+  happened, with at most one action, such as Undo. It closes by itself, waits
+  while a person points at it or has focus inside it, and its future says why it
+  closed (`timeout`, `action` or `dismiss`). A new one takes the place of the one
+  on screen.
+
 - The package brings the `refraction` command, the same one the web packages have:
   `dart run refraction_ui:refraction`. It reads the version an app resolved, so
   `search`, `show` and `tokens` print the widgets, parameters and colours that

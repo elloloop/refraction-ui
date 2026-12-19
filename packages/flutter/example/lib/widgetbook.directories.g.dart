@@ -122,6 +122,8 @@ import 'package:example/use_cases/slider_use_cases.dart'
     as _example_use_cases_slider_use_cases;
 import 'package:example/use_cases/slot_picker_use_cases.dart'
     as _example_use_cases_slot_picker_use_cases;
+import 'package:example/use_cases/snackbar_use_cases.dart'
+    as _example_use_cases_snackbar_use_cases;
 import 'package:example/use_cases/social_auth_button_use_cases.dart'
     as _example_use_cases_social_auth_button_use_cases;
 import 'package:example/use_cases/sortable_list_use_cases.dart'
@@ -134,6 +136,8 @@ import 'package:example/use_cases/steps_use_cases.dart'
     as _example_use_cases_steps_use_cases;
 import 'package:example/use_cases/sticky_note_use_cases.dart'
     as _example_use_cases_sticky_note_use_cases;
+import 'package:example/use_cases/swatch_picker_use_cases.dart'
+    as _example_use_cases_swatch_picker_use_cases;
 import 'package:example/use_cases/switch_use_cases.dart'
     as _example_use_cases_switch_use_cases;
 import 'package:example/use_cases/table_of_contents_use_cases.dart'
@@ -1077,6 +1081,19 @@ final directories = <_widgetbook.WidgetbookNode>[
         ],
       ),
       _widgetbook.WidgetbookComponent(
+        name: 'RefractionSnackbar',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Message only',
+            builder: _example_use_cases_snackbar_use_cases.plainSnackbar,
+          ),
+          _widgetbook.WidgetbookUseCase(
+            name: 'With an action',
+            builder: _example_use_cases_snackbar_use_cases.actionSnackbar,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
         name: 'RefractionSocialAuthButton',
         useCases: [
           _widgetbook.WidgetbookUseCase(
@@ -1186,6 +1203,21 @@ final directories = <_widgetbook.WidgetbookNode>[
             name: 'Purple Note',
             builder: _example_use_cases_sticky_note_use_cases
                 .stickyNotePurpleUseCase,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
+        name: 'RefractionSwatchPicker',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Choosing a colour',
+            builder:
+                _example_use_cases_swatch_picker_use_cases.defaultSwatchPicker,
+          ),
+          _widgetbook.WidgetbookUseCase(
+            name: 'Disabled',
+            builder:
+                _example_use_cases_swatch_picker_use_cases.disabledSwatchPicker,
           ),
         ],
       ),
