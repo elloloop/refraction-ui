@@ -1,3 +1,15 @@
+## 0.52.0-dev.1
+
+- The package brings the `refraction` command, the same one the web packages have:
+  `dart run refraction_ui:refraction`. It reads the version an app resolved, so
+  `search`, `show` and `tokens` print the widgets, parameters and colours that
+  version really has; `doctor` checks the package, the theme and the imports;
+  `check` finds Material widgets that have a Refraction widget, fixed colours and
+  imports of files under `src/`; `update` lists what a newer version changes for
+  the widgets an app uses; `create` starts a new app. It needs Node.js 22 or
+  newer, uses no AI model and sends nothing about a project anywhere. See the
+  README's "Command line".
+
 ## 0.51.0-dev.1
 
 - Allow compatible super_clipboard versions from 0.10.0-dev.2, as required by pub.dev library validation. Publish as a prerelease while the clipboard dependency is itself a prerelease. Consumers retain reproducible exact Refraction pins and lockfiles. Version 0.51.0 was not published because validation rejected its exact dependency range.

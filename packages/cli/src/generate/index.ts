@@ -133,7 +133,8 @@ function toComponent(id: string, parts: Part[], types: TypeShape[], page: DocsPa
   }
 }
 
-function categoryOf(folder: string): string {
+/** The category a component's story files it under, which every framework's catalogue shares. */
+export function categoryOf(folder: string): string {
   if (!existsSync(folder)) return UNCATEGORISED
   const story = readdirSync(folder).find((file) => file.endsWith('.stories.tsx'))
   return (story && STORY_CATEGORY.exec(readFileSync(join(folder, story), 'utf8'))?.[2]) ?? UNCATEGORISED

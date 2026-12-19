@@ -3,6 +3,7 @@ import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } f
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach } from 'vitest'
+import { SKILL, TEMPLATE } from '../src/catalog/frameworks.js'
 import type { Catalog } from '../src/catalog/types.js'
 import type { Io } from '../src/io.js'
 import { run } from '../src/program.js'
@@ -80,7 +81,9 @@ const packageDir = join(import.meta.dirname, '..')
 /** What the published package has next to the CLI. */
 export function assets(catalog: Catalog | undefined = sampleCatalog()): string {
   const dir = folder(catalog ? { 'catalog.json': catalog } : {})
-  for (const name of ['skills', 'templates']) cpSync(join(packageDir, name), join(dir, name), { recursive: true })
+  // As the build does it: a package has the skill and the template of its own framework.
+  const framework = catalog?.framework ?? 'react'
+  for (const [name, own] of [['skills', SKILL[framework]], ['templates', TEMPLATE[framework]]]) cpSync(join(packageDir, name, own), join(dir, name, own), { recursive: true })
   return dir
 }
 
@@ -151,4 +154,19 @@ export async function refraction(args: string[], { cwd, assetsDir = assets(), io
   const code = await run(args, { cwd, env: { PATH: process.env.PATH, HOME: cwd }, nodeVersion: '22.0.0', platform: process.platform, out: (line) => out.push(line), err: (line) => err.push(line), fetch: noNetwork, ...io }, assetsDir)
   const printed = out.join('\n')
   return { code, out: printed, err: err.join('\n'), json: args.includes('--json') && printed ? JSON.parse(printed) : undefined }
+}
+
+/** A tar file as npm and pub write one. */
+export function tar(files: Record<string, string>, { longNames = false } = {}): Buffer {
+  const entry = (name: string, body: string, type: string) => {
+    const header = Buffer.alloc(512)
+    header.write(name, 0)
+    header.write(`${Buffer.byteLength(body).toString(8).padStart(11, '0')}\0`, 124)
+    header.write(type, 156)
+    const padded = Buffer.alloc(Math.ceil(Buffer.byteLength(body) / 512) * 512)
+    padded.write(body)
+    return [header, padded]
+  }
+  const blocks = Object.entries(files).flatMap(([name, body]) => (longNames ? [...entry('PaxHeader', `${name.length + 9} path=${name}\n`, 'x'), ...entry('short', body, '0')] : entry(name, body, '0')))
+  return Buffer.concat([...blocks, Buffer.alloc(1024)])
 }

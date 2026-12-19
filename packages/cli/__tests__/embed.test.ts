@@ -1,7 +1,8 @@
 import { spawnSync } from 'node:child_process'
-import { accessSync, constants, existsSync, writeFileSync } from 'node:fs'
+import { accessSync, constants, existsSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { docs, FLUTTER, flutterApp, MAIN, sampleApi } from './flutter-support.js'
 import { folder } from './support.js'
 
 // The built files, because what is published is the build. They are loaded by path, so that
@@ -26,5 +27,23 @@ describe('embedCli', () => {
     const ran = spawnSync(process.execPath, [join(dir, 'cli', BIN_FILE), '--version'], { cwd: dir, encoding: 'utf8' })
     expect(ran).toMatchObject({ status: 0, stdout: '@refraction-ui/react 1.2.3\n', stderr: '' })
     expect(spawnSync(process.execPath, [join(dir, 'cli', BIN_FILE), 'nope'], { cwd: dir }).status).toBe(2)
+    // A package brings what is about its own framework, and nobody else's.
+    expect(readdirSync(join(dir, 'cli/skills'))).toEqual(['refraction-ui'])
+    expect(readdirSync(join(dir, 'cli/templates'))).toEqual(['vite'])
+  })
+
+  it('puts the same command into a Flutter package, with the catalogue of its widgets', async () => {
+    const { BIN_FILE, embedFlutterCli } = (await import(built)) as typeof import('../src/embed.js')
+    const dir = folder({ 'pubspec.yaml': `name: ${FLUTTER}\nversion: 1.0.0\n`, 'cli/old.js': '' })
+    const catalog = embedFlutterCli({ packageDir: dir, api: sampleApi(), docsDir: docs() })
+    expect(catalog).toMatchObject({ package: FLUTTER, version: '1.0.0', framework: 'flutter' })
+    expect(existsSync(join(dir, 'cli/old.js'))).toBe(false)
+    expect(readdirSync(join(dir, 'cli/skills'))).toEqual(['refraction-ui-flutter'])
+    expect(readdirSync(join(dir, 'cli/templates'))).toEqual(['flutter'])
+
+    // Started in an app, as the package's Dart entry point starts it.
+    const ran = spawnSync(process.execPath, [join(dir, 'cli', BIN_FILE), 'show', 'button'], { cwd: flutterApp({}, catalog), encoding: 'utf8' })
+    expect(ran).toMatchObject({ status: 0, stderr: '' })
+    expect(ran.stdout).toContain(`import '${MAIN}';`)
   })
 })

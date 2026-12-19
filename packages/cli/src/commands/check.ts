@@ -3,11 +3,11 @@ import { join, relative, resolve } from 'node:path'
 import { CliError, type Result } from '../io.js'
 import type { Context } from '../context.js'
 import { loadCatalog } from '../catalog/load.js'
-import { checkFile, RULES, type Finding, type RuleName } from '../check/rules.js'
+import { RULES, type Finding, type RuleName } from '../check/rules.js'
 import { isIgnored, readSettings, ruleNamed } from '../check/settings.js'
+import { checkSource, isInterfaceFile } from '../check/source.js'
 import { changedLines } from '../project/files.js'
 import { displayPath, findProjects, type Project } from '../project/project.js'
-import { ASTRO_FILE, scanFile, SCRIPT_FILE } from '../source/scan.js'
 import { count } from '../text.js'
 
 export interface CheckOptions {
@@ -24,12 +24,12 @@ export interface FileFinding extends Finding {
 
 /** Enough to work through in one go. An agent pays for every line it reads. */
 const LISTED = 50
-const TEST_FILE = /(^|\/)(__tests__|__mocks__|e2e|tests?|\.storybook)\/|\.(test|spec|stories)\.\w+$/
+const TEST_FILE = /(^|\/)(__tests__|__mocks__|e2e|tests?|integration_test|\.storybook)\/|\.(test|spec|stories)\.\w+$|_test\.dart$/
 
 /** The files of a project the rules are about: its own interface code, not its tests. */
 export function interfaceFiles(project: Project): string[] {
   const settings = readSettings(project.manifest)
-  return project.files.filter((file) => (SCRIPT_FILE.test(file) || ASTRO_FILE.test(file)) && !TEST_FILE.test(file) && !isIgnored(file, settings))
+  return project.files.filter((file) => isInterfaceFile(project, file) && !TEST_FILE.test(file) && !isIgnored(file, settings))
 }
 
 /** `refraction check [paths…]` */
@@ -53,11 +53,11 @@ export function check(context: Context, paths: string[], options: CheckOptions):
       if (wanted.length && !wanted.some((root) => !relative(root, path).startsWith('..'))) continue
       if (changed && !changed.has(file)) continue
       files++
-      const scan = scanFile(file, readFileSync(path, 'utf8'))
+      const checked = checkSource(project, file, readFileSync(path, 'utf8'), catalog)
       const name = displayPath(cwd, project, file)
-      if (scan.error) unreadable.push(`${name}: ${scan.error}`)
+      if (checked.error) unreadable.push(`${name}: ${checked.error}`)
       const lines = changed?.get(file)
-      for (const finding of checkFile(scan, catalog)) {
+      for (const finding of checked.findings) {
         if (off.has(finding.rule) || (only && !only.includes(finding.rule)) || (lines && !lines.has(finding.line))) continue
         findings.push({ file: name, ...finding })
       }

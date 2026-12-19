@@ -29,7 +29,7 @@ export function readSettings({ refraction }: Manifest): CheckSettings {
 function list(value: unknown, name: string): string[] {
   if (value === undefined) return []
   if (Array.isArray(value) && value.every((item) => typeof item === 'string')) return value
-  throw new CliError(`${name} in package.json must be a list of names.`)
+  throw new CliError(`${name} in package.json or pubspec.yaml must be a list of names.`)
 }
 
 export function isIgnored(file: string, { ignore }: CheckSettings): boolean {

@@ -8,7 +8,7 @@ import { findInstalled, installCommand, packageManagerOf, readManifest } from '.
 import { findProjects } from '../src/project/project.js'
 import { compareVersions, readTarFile } from '../src/project/registry.js'
 import { colorSource, definedTokens, fullColorOf, readStyles, scansLibrary, setsBorderColor, tokenValues } from '../src/project/styles.js'
-import { folder, git, installed, installedTypes, refraction, sampleCatalog } from './support.js'
+import { folder, git, installed, installedTypes, refraction, sampleCatalog, tar } from './support.js'
 
 const uses = (version = '^2.0.0') => ({ dependencies: { '@refraction-ui/react': version } })
 
@@ -74,21 +74,6 @@ describe('compareVersions', () => {
     expect(compareVersions(newer, newer)).toBe(0)
   })
 })
-
-/** A tar file as npm writes one. */
-function tar(files: Record<string, string>, { longNames = false } = {}): Buffer {
-  const entry = (name: string, body: string, type: string) => {
-    const header = Buffer.alloc(512)
-    header.write(name, 0)
-    header.write(`${Buffer.byteLength(body).toString(8).padStart(11, '0')}\0`, 124)
-    header.write(type, 156)
-    const padded = Buffer.alloc(Math.ceil(Buffer.byteLength(body) / 512) * 512)
-    padded.write(body)
-    return [header, padded]
-  }
-  const blocks = Object.entries(files).flatMap(([name, body]) => (longNames ? [...entry('PaxHeader', `${name.length + 9} path=${name}\n`, 'x'), ...entry('short', body, '0')] : entry(name, body, '0')))
-  return Buffer.concat([...blocks, Buffer.alloc(1024)])
-}
 
 describe('readTarFile', () => {
   it('finds a file after others, also when its path is in a record of its own', () => {

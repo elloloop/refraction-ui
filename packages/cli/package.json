@@ -31,7 +31,8 @@
     "@babel/types": "7.29.7",
     "@types/node": "22.19.1",
     "commander": "10.0.0",
-    "typescript": "5.8.3"
+    "typescript": "5.8.3",
+    "yaml": "2.9.1"
   },
   "license": "MIT",
   "sideEffects": false,

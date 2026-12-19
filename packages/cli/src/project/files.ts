@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, readdirSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 
-const SKIPPED = new Set(['node_modules', 'dist', 'build', 'out', 'coverage', 'storybook-static', 'vendor'])
+const SKIPPED = new Set(['node_modules', 'dist', 'build', 'out', 'coverage', 'storybook-static', 'vendor', '.dart_tool'])
 const GIT_OUTPUT_LIMIT = 256 * 1024 * 1024
 
 export function git(dir: string, args: string[]): string | undefined {

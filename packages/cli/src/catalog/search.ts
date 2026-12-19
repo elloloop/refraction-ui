@@ -74,9 +74,12 @@ function scoreWord(component: Component, word: string): number {
 }
 
 export function findPart(catalog: Catalog, name: string): { component: Component; part: Part } | undefined {
-  for (const component of catalog.components) {
-    const part = component.parts.find((candidate) => candidate.name === name)
-    if (part) return { component, part }
+  // A Dart class is found by its own name too, when what it has is `RefractionDialog.show`.
+  for (const matches of [(part: Part) => part.name === name, (part: Part) => part.name.startsWith(`${name}.`)]) {
+    for (const component of catalog.components) {
+      const part = component.parts.find(matches)
+      if (part) return { component, part }
+    }
   }
   return undefined
 }
@@ -86,6 +89,7 @@ export function findComponent(catalog: Catalog, name: string): Component | undef
   const wanted = name.toLowerCase()
   return (
     catalog.components.find((component) => component.id === wanted) ??
-    catalog.components.find((component) => component.parts.some((part) => part.name.toLowerCase() === wanted.replace(/[-\s]/g, '')))
+    catalog.components.find((component) => component.parts.some((part) => part.name.toLowerCase() === wanted.replace(/[-\s]/g, ''))) ??
+    catalog.components.find((component) => component.parts.some((part) => part.name.toLowerCase().startsWith(`${wanted}.`)))
   )
 }

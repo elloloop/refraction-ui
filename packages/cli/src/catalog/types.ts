@@ -7,7 +7,7 @@
 /** Bump when a reader of an older catalogue would misread a newer one. */
 export const CATALOG_SCHEMA = 1
 
-export type Framework = 'react' | 'astro'
+export type Framework = 'react' | 'astro' | 'flutter'
 
 export interface Prop {
   name: string
@@ -15,16 +15,20 @@ export interface Prop {
   required: boolean
   default?: string
   description?: string
+  /** A Dart argument that is given by its place and not by its name. */
+  positional?: true
 }
 
 export interface Part {
-  /** The export's name, such as `DialogContent`. */
+  /** The export's name, such as `DialogContent`, or a Dart constructor or static method, such as `RefractionButton.icon`. */
   name: string
-  /** The specifier it is imported from, such as `@refraction-ui/react/form`. */
+  /** What it is imported from, such as `@refraction-ui/react/form` or `package:refraction_ui/refraction_ui.dart`. */
   from: string
   description?: string
   /** The DOM element whose attributes it also takes, such as `HTMLButtonElement`. */
   element?: string
+  /** What a Dart static method gives back, such as `Future<T?>` for `RefractionDialog.show`. */
+  returns?: string
   props: Prop[]
 }
 
@@ -69,6 +73,9 @@ export interface Token {
   dark?: string
   /** The Tailwind colour it is, so `primary` is used as `bg-primary`. Absent for a non-colour. */
   color?: string
+  /** How Dart code reads it, such as `context.refractionColors.primary`. */
+  use?: string
+  description?: string
 }
 
 export interface Catalog {

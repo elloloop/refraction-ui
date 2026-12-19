@@ -54,22 +54,23 @@ flutter pub add refraction_ui
 
 ### Command line
 
-Both npm packages come with a `refraction` command, for people and for coding agents:
+The React, Astro and Flutter packages each come with the `refraction` command, for people and for coding agents:
 
 | Command | What it does |
 | --- | --- |
 | `refraction create <folder>` | Starts a new app that uses Refraction |
-| `refraction init` | Sets up Tailwind and the theme in an app you have |
+| `refraction init` | Sets up Tailwind and the theme in an app you have, or says what a Flutter app still needs |
 | `refraction doctor` | Finds what is wrong with the setup, and says how to fix it |
 | `refraction list`, `search`, `show`, `tokens` | Look up components, props and theme tokens |
 | `refraction preview <component>` | Draws a component to a PNG (React) |
-| `refraction check` | Finds imports that fail, plain HTML controls and fixed colours |
+| `refraction check` | Finds imports that fail, plain HTML controls or Material widgets, and fixed colours |
 | `refraction describe`, `info` | Say what a project uses, and which versions |
 | `refraction update` | Lists what a newer version changes for the components you use |
 | `refraction screen <url>`, `layout <url>` | Photograph a running app, or print what is on the page |
 | `refraction skills add` | Teaches coding agents in a project to use the command |
 
-Run it with `npx refraction`, or `pnpm refraction`. It works by fixed rules and uses no AI model.
+Run it with `npx refraction`, or `pnpm refraction`. In a Flutter app run it with
+`dart run refraction_ui:refraction`, which needs Node.js 22 or newer. It works by fixed rules and uses no AI model.
 
 ## Features
 

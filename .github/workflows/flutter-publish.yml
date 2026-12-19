@@ -66,9 +66,35 @@ jobs:
         # publish. The logic/widget suite still gates the release.
         run: flutter test --exclude-tags golden
 
+      - uses: pnpm/action-setup@v2
+        with:
+          version: 10.13.1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: pnpm
+
+      - name: Put the refraction command into the package
+        # `dart run refraction_ui:refraction` starts cli/refraction.js with the catalogue of
+        # this version, which the Dart analyzer reads from lib/. Neither is kept in git.
+        run: |
+          make install
+          pnpm --filter @refraction-ui/cli build
+          node packages/flutter/tool/embed_cli.mjs
+
+      - name: Run the command from the package
+        working-directory: packages/flutter
+        run: dart run refraction_ui:refraction list
+
       - name: Dry-run publish (sanity check)
         working-directory: packages/flutter
-        run: dart pub publish --dry-run
+        run: |
+          set -euo pipefail
+          dart pub publish --dry-run | tee "$RUNNER_TEMP/publish.txt"
+          # Without these two the package would publish and its command would not start.
+          grep -q 'catalog.json' "$RUNNER_TEMP/publish.txt"
+          grep -q 'refraction.js' "$RUNNER_TEMP/publish.txt"
 
       - name: Publish to pub.dev
         working-directory: packages/flutter
