@@ -60,6 +60,7 @@ The library ships **127 components** (`lib/src/components/`); the most-used ones
 | `RefractionSelect` | Single-value dropdown |
 | `RefractionCheckbox` | Tri-state checkbox (true / false / null) |
 | `RefractionRadioGroup` | Grouped radio buttons with keyboard nav |
+| `RefractionSwatchPicker` | One colour from a few, as round swatches with arrow-key choice |
 | `RefractionSwitch` | Animated on/off toggle |
 | `RefractionOtpInput` | One-time code with auto-advance + paste support |
 | `RefractionRichChatInput` | Multi-line input with action slots (send, attach, mic) |
@@ -77,6 +78,7 @@ The library ships **127 components** (`lib/src/components/`); the most-used ones
 |---|---|
 | `RefractionAlert` | Inline banner (info, success, warning, destructive) |
 | `RefractionToast` | Transient notification with auto-dismiss |
+| `RefractionSnackbar` | A short message with at most one action, such as Undo; waits while pointed at or focused |
 | `RefractionTooltip` | Hover/focus tooltip |
 | `RefractionSkeleton` | Pulsing placeholder for loading states |
 | `RefractionProgressDisplay` | Determinate / indeterminate progress bar |
