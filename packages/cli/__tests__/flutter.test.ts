@@ -530,9 +530,9 @@ describe('setting up a Flutter app', () => {
     expect(read('pubspec.yaml')).toContain(`${FLUTTER}: ^1.0.0`)
     expect(read('test/widget_test.dart')).toContain(`import 'package:my_app/main.dart';`)
     expect(existsSync(join(cwd, 'my_app/.gitignore'))).toBe(true)
-    for (const file of readdirSync(join(cwd, 'my_app'), { recursive: true, withFileTypes: true })) {
-      if (file.isFile()) expect(readFileSync(join(file.parentPath, file.name), 'utf8')).not.toContain('{{')
-    }
+    const written = readdirSync(join(cwd, 'my_app'), { recursive: true, withFileTypes: true }).filter((file) => file.isFile())
+    for (const file of written) expect(readFileSync(join(file.parentPath, file.name), 'utf8')).not.toContain('{{')
+    expect(written.map((file) => file.name).sort()).toEqual(['.gitignore', 'analysis_options.yaml', 'main.dart', 'pubspec.yaml', 'widget_test.dart'])
     // What it wrote passes its own checks.
     const made = flutterApp({ 'pubspec.yaml': read('pubspec.yaml'), 'lib/main.dart': read('lib/main.dart'), 'test/widget_test.dart': read('test/widget_test.dart') })
     expect((await flutter(['check', '--json'], made)).json).toMatchObject({ files: 1, errors: 0, warnings: 0 })

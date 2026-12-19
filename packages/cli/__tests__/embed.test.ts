@@ -40,6 +40,10 @@ describe('embedCli', () => {
     expect(existsSync(join(dir, 'cli/old.js'))).toBe(false)
     expect(readdirSync(join(dir, 'cli/skills'))).toEqual(['refraction-ui-flutter'])
     expect(readdirSync(join(dir, 'cli/templates'))).toEqual(['flutter'])
+    // Nothing in there is a file a Dart tool reads as the package's own: no pubspec, no analysis options, no .dart.
+    const held = readdirSync(join(dir, 'cli'), { recursive: true, withFileTypes: true }).filter((file) => file.isFile()).map((file) => file.name)
+    expect(held.filter((name) => /\.dart$|^pubspec\.yaml$|^analysis_options\.yaml$/.test(name))).toEqual([])
+    expect(held).toEqual(expect.arrayContaining(['pubspec.yaml.tmpl', 'main.dart.tmpl', 'widget_test.dart.tmpl']))
 
     // Started in an app, as the package's Dart entry point starts it.
     const ran = spawnSync(process.execPath, [join(dir, 'cli', BIN_FILE), 'show', 'button'], { cwd: flutterApp({}, catalog), encoding: 'utf8' })

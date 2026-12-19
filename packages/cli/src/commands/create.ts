@@ -11,6 +11,11 @@ const PACKAGE_NAME = /^[a-z0-9][a-z0-9._-]*$/
 const DART_NAME = /^[a-z][a-z0-9_]*$/
 /** npm leaves a .gitignore out of a package, so the templates carry it under this name. */
 const RENAMED: Record<string, string> = { _gitignore: '.gitignore' }
+/**
+ * A template file may end in this, and is written without it. The Flutter template's files do: they
+ * ship inside a Dart package, where a Dart tool would read a pubspec or a .dart file as that package's own.
+ */
+const HELD = '.tmpl'
 
 export interface CreateOptions {
   name?: string
@@ -36,7 +41,8 @@ export function create({ io, assetsDir }: Context, folder: string, options: Crea
     .sort()
     .map((path) => {
       const inside = relative(template, path)
-      const renamed = join(dirname(inside), RENAMED[basename(inside)] ?? basename(inside))
+      const file = basename(inside)
+      const renamed = join(dirname(inside), RENAMED[file] ?? (file.endsWith(HELD) ? file.slice(0, -HELD.length) : file))
       return { path: renamed, text: readFileSync(path, 'utf8').replaceAll('{{name}}', name).replaceAll('{{version}}', catalog.version) }
     })
   if (!options.dryRun) {
