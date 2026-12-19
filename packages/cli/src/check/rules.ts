@@ -18,15 +18,15 @@ export interface Finding {
 /** Every rule and what it is for. Errors are code that does not work; warnings are drift. */
 export const RULES = {
   'unknown-export': { severity: 'error', about: 'Imports a name the installed version does not export.' },
-  'private-package': { severity: 'error', about: 'Imports a Refraction package that is not published.' },
-  'raw-control': { severity: 'warning', about: 'Uses a plain HTML control where Refraction has a component.' },
+  'private-package': { severity: 'error', about: 'Imports a Refraction package that is not published, or a file inside one.' },
+  'raw-control': { severity: 'warning', about: 'Uses a plain HTML control or Material widget where Refraction has a component.' },
   'shadowed-component': { severity: 'warning', about: 'Exports a component under a name Refraction already uses for one.' },
   'raw-color': { severity: 'warning', about: 'Uses a fixed colour, which ignores the theme and dark mode.' },
 } as const satisfies Record<string, { severity: Severity; about: string }>
 
 export type RuleName = keyof typeof RULES
 
-type RawFinding = Omit<Finding, 'severity'>
+export type RawFinding = Omit<Finding, 'severity'>
 
 /** Checks one file against the catalogue of the version it runs with. */
 export function checkFile(scan: Scan, catalog: Catalog): Finding[] {
@@ -59,7 +59,7 @@ function checkImports(scan: Scan, catalog: Catalog): RawFinding[] {
 
 const TYPO_DISTANCE = 2
 
-function closestName(name: string, catalog: Catalog): string | undefined {
+export function closestName(name: string, catalog: Catalog): string | undefined {
   const names = [...Object.keys(catalog.exports), ...Object.keys(catalog.typeExports)]
   const ranked = names.map((candidate) => ({ candidate, distance: editDistance(name, candidate) })).sort((a, b) => a.distance - b.distance)
   return ranked[0]?.distance <= TYPO_DISTANCE ? ranked[0].candidate : undefined

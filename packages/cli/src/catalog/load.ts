@@ -2,9 +2,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { CliError } from '../io.js'
 import type { Context } from '../context.js'
-import { findInstalled, LIBRARIES } from '../project/packages.js'
-import { packageRoot } from '../project/project.js'
-import { readManifest, declaredRange } from '../project/packages.js'
+import { declaredLibrary, packageRoot } from '../project/project.js'
+import { findLibrary, isPub } from '../project/pub.js'
 import { catalogFromTypes } from './installed.js'
 import { CATALOG_SCHEMA, type Catalog } from './types.js'
 
@@ -33,13 +32,18 @@ export function readCatalog(file: string): Catalog | undefined {
 export function loadCatalog({ io, assetsDir }: Context, dir = io.cwd): Loaded {
   const own = readCatalog(join(assetsDir, CATALOG_FILE))
   if (!own) throw new CliError(`The catalogue is missing from ${assetsDir}.`, 'Install the package again.')
-  const manifest = readManifest(packageRoot(dir) ?? dir)
-  const name = LIBRARIES.find((library) => manifest && declaredRange(manifest, library)) ?? own.package
-  const installed = findInstalled(dir, name)
+  const name = declaredLibrary(packageRoot(dir) ?? dir) ?? own.package
+  const installed = findLibrary(dir, name)
+  // A web catalogue says nothing true about a Flutter project, nor the other way round.
+  const other = isPub(name) !== isPub(own.package)
+  if (!installed && other) throw new CliError(`${name} is declared here and is not installed.`, isPub(name) ? 'Run `flutter pub get`.' : 'Install the packages of this project.')
   if (!installed || (installed.name === own.package && installed.version === own.version)) return { catalog: own }
   const theirs = readCatalog(join(installed.dir, CLI_DIR, CATALOG_FILE))
   if (theirs) return { catalog: theirs }
-  const fromTypes = installed.name === own.package ? catalogFromTypes(installed, own) : undefined
+  if (other) {
+    throw new CliError(`${installed.name} ${installed.version} is installed here and came without a catalogue.`, `Update ${installed.name}, or look at a copy from its repository, which has none until it is built.`)
+  }
+  const fromTypes = installed.name === own.package && !isPub(name) ? catalogFromTypes(installed, own) : undefined
   if (fromTypes) {
     return { catalog: fromTypes, namesOnly: true, note: `${installed.name} ${installed.version} came without a catalogue. Names are read from its types; props are those of ${own.version}.` }
   }

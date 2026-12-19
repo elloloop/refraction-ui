@@ -71,7 +71,7 @@ function describeComponent(catalog: Catalog, component: Component): string {
   const blocks = [
     `${title} (${category}, ${catalog.package} ${catalog.version})`,
     oneLine(summary),
-    importLines(parts),
+    catalog.framework === 'flutter' ? dartImports(parts) : importLines(parts),
     ...parts.map(describePart),
     ...types.map(describeType),
   ]
@@ -88,8 +88,14 @@ function importLines(parts: Part[]): string {
   return [...bySource].map(([from, members]) => `import { ${members.map((part) => part.name).join(', ')} } from '${from}'`).join('\n')
 }
 
-function describePart({ name, description, element, props }: Part): string {
-  const head = description ? `${name}: ${firstSentence(description)}` : name
+/** Dart imports a library whole. */
+function dartImports(parts: Part[]): string {
+  return [...new Set(parts.map((part) => part.from))].map((from) => `import '${from}';`).join('\n')
+}
+
+function describePart({ name, description, element, returns, props }: Part): string {
+  const called = returns ? `${name}(…) gives ${returns}` : name
+  const head = description ? `${called}: ${firstSentence(description)}` : called
   const inherited = element ? `Also takes every ${element} attribute.` : ''
   return [head, props.length ? describeProps(props) : '', inherited && indent(inherited)].filter(Boolean).join('\n')
 }
@@ -101,7 +107,7 @@ function describeType({ name, members, definition }: TypeShape): string {
 function describeProps(props: Prop[]): string {
   return props
     .map((prop) => {
-      const value = `  ${prop.name}${prop.required ? '' : '?'}: ${prop.type}${prop.default === undefined ? '' : ` = ${prop.default}`}`
+      const value = `  ${prop.name}${prop.required ? '' : '?'}: ${prop.type}${prop.default === undefined ? '' : ` = ${prop.default}`}${prop.positional ? '  (given by place, without its name)' : ''}`
       return prop.description ? `${value}\n      ${oneLine(prop.description)}` : value
     })
     .join('\n')
@@ -117,19 +123,21 @@ function utility(name: string, color?: string): string {
 /** `refraction tokens [filter]` */
 export function tokens(context: Context, filter?: string): Result {
   const loaded = loadCatalog(context)
-  const shown = loaded.catalog.tokens.filter(({ name }) => !filter || name.includes(filter.toLowerCase()))
+  const shown = loaded.catalog.tokens.filter(({ name }) => !filter || name.toLowerCase().includes(filter.toLowerCase()))
   if (!shown.length) throw new CliError(`No token matches ${filter}.`, 'List every token with `refraction tokens`.')
   const data = { package: loaded.catalog.package, version: loaded.catalog.version, note: loaded.note, tokens: shown }
   if (!filter) {
-    const colors = shown.filter((token) => token.color)
-    const others = shown.filter((token) => !token.color)
+    const colors = shown.filter((token) => token.color ?? token.use)
+    const others = shown.filter((token) => !colors.includes(token))
+    // Dart reads a colour from the theme by its name; a class of Tailwind's is made from it.
+    const reader = colors[0]?.use?.replace(/\.[^.]+$/, '.<name>')
     const text = [
-      `Colours\n  ${colors.map((token) => token.color).join(', ')}`,
-      `Others\n  ${others.map((token) => token.name).join(', ')}`,
-      'Use a colour as bg-<name>, text-<name> or border-<name>. `refraction tokens <word>` shows the values.',
+      `Colours\n  ${colors.map((token) => token.color ?? token.name).join(', ')}`,
+      ...(others.length ? [`Others\n  ${others.map((token) => token.name).join(', ')}`] : []),
+      `${reader ? `Read a colour as ${reader}.` : 'Use a colour as bg-<name>, text-<name> or border-<name>.'} \`refraction tokens <word>\` shows the values.`,
     ].join('\n\n')
     return { data, text: withNote(loaded, text) }
   }
-  const rows = shown.map(({ name, light, dark, color }) => [name, light, dark ?? '(same)', utility(name, color)])
+  const rows = shown.map(({ name, light, dark, color, use }) => [name, light, dark ?? '(same)', use ?? utility(name, color)])
   return { data, text: withNote(loaded, columns([['token', 'light', 'dark', 'use it as'], ...rows])) }
 }

@@ -207,7 +207,8 @@ function isComponentValue(node: t.Expression | null | undefined): boolean {
   return node.type === 'ArrowFunctionExpression' || node.type === 'FunctionExpression' || node.type === 'ClassExpression'
 }
 
-function readIgnores(source: string, scan: Scan): void {
+/** Reads the `refraction-ignore-file` and `refraction-ignore-next-line` comments of any language. */
+export function readIgnores(source: string, scan: Pick<Scan, 'ignoredInFile' | 'ignoredOnLine'>): void {
   if (!source.includes('refraction-ignore-')) return
   source.split('\n').forEach((text, index) => {
     for (const [, scope, names] of text.matchAll(IGNORE)) {

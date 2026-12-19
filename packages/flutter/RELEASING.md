@@ -82,14 +82,15 @@ Open https://github.com/elloloop/refraction-ui/actions/workflows/flutter-publish
 1. **Verify tag matches pubspec version** — fails fast if you tagged `refraction_ui-v0.1.1` but `pubspec.yaml` still says `0.1.0`.
 2. **`dart analyze lib`** — must report `No issues found!`.
 3. **`flutter test`** — must pass.
-4. **`dart pub publish --dry-run`** — must say `Package has 0 warnings.`
-5. **`dart pub publish --force`** — actually uploads. This step is the only one that touches pub.dev's API.
+4. **Put the `refraction` command into the package** — builds `packages/cli`, has the Dart analyzer read what `lib/` exports, and writes `cli/` (the command, this version's catalogue, the skill and the app template) and `.pubignore`. Neither is kept in git: `tool/embed_cli.mjs` makes both, so a publish from a laptop would leave the command out.
+5. **`dart pub publish --dry-run`** — must say `Package has 0 warnings.`, and must list `cli/catalog.json` and `cli/refraction.js`.
+6. **`dart pub publish --force`** — actually uploads. This step is the only one that touches pub.dev's API.
 
-If any of (1)-(4) fails, no publish happens and the tag still exists — you can fix forward and either retry the workflow run (uses the same tag) or push a different tag for the corrected version.
+If any of (1)-(5) fails, no publish happens and the tag still exists — you can fix forward and either retry the workflow run (uses the same tag) or push a different tag for the corrected version.
 
 ### 6. Verify on pub.dev
 
-Within ~30 seconds of step (5) finishing, the new version appears at https://pub.dev/packages/refraction_ui. The package score takes a few hours to recompute.
+Within ~30 seconds of step (6) finishing, the new version appears at https://pub.dev/packages/refraction_ui. The package score takes a few hours to recompute.
 
 ## Manual / emergency release
 

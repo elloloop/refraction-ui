@@ -114,6 +114,23 @@ jobs:
           cache: pnpm
       - name: Install browser test dependencies
         run: make install
+      - name: Test the tool that reads what the package exports
+        working-directory: packages/cli/dart/api
+        run: |
+          dart pub get
+          dart format --output=none --set-exit-if-changed .
+          dart analyze --fatal-infos
+          dart test
+      - name: Put the refraction command into the package
+        run: |
+          pnpm --filter @refraction-ui/cli build
+          node packages/flutter/tool/embed_cli.mjs
+      - name: Run the command as an app runs it
+        working-directory: packages/flutter/example
+        run: |
+          flutter pub get
+          dart run refraction_ui:refraction doctor --offline
+          dart run refraction_ui:refraction show button
       - name: Install Chromium
         run: pnpm exec playwright install --with-deps chromium
       - name: Build composer input harness

@@ -7,6 +7,8 @@ import { findProjects, type Project } from '../project/project.js'
 import { colorSource, definedTokens, readStyles, scansLibrary, setsBorderColor, type TextFile } from '../project/styles.js'
 import { addSkills, agentsHere, skillNames } from '../skills/skills.js'
 import { loadCatalog } from '../catalog/load.js'
+import { themeState, WRAP_APP } from '../doctor/flutter.js'
+import { findPubInstalled, FLUTTER, pubAddCommand } from '../project/pub.js'
 
 const TAILWIND_IMPORT = /^[ \t]*@import\s+['"]tailwindcss['"][^;]*;[ \t]*\n?/m
 const TAILWIND_LAYERS = /^[ \t]*@tailwind\s+base\s*;/m
@@ -27,14 +29,18 @@ export function init(context: Context, options: { skills?: boolean }): Result {
   const projects = findProjects(io.cwd)
   if (projects.length > 1) throw new CliError('Several packages here use Refraction.', 'Run this inside the one to set up.')
   const [project] = projects
-  const library = project.library ?? loadCatalog(context).catalog.package
   const done: string[] = []
   const todo: string[] = []
   const show = (path: string) => relative(io.cwd, path)
 
-  const missing = [library, 'tailwindcss', TAILWIND_CONFIG].filter((name) => !findInstalled(project.dir, name))
-  if (missing.length) todo.push(`Install what is missing, then run this again:\n      ${installCommand(packageManagerOf(io.cwd), missing)}`)
-  else setUpStyles(project, library, done, todo, show)
+  if (project.kind === 'pub') {
+    todo.push(...flutterSteps(project))
+  } else {
+    const library = project.library ?? loadCatalog(context).catalog.package
+    const missing = [library, 'tailwindcss', TAILWIND_CONFIG].filter((name) => !findInstalled(project.dir, name))
+    if (missing.length) todo.push(`Install what is missing, then run this again:\n      ${installCommand(packageManagerOf(io.cwd), missing)}`)
+    else setUpStyles(project, library, done, todo, show)
+  }
 
   if (options.skills !== false) {
     for (const { path, change } of addSkills(context, skillNames(context), agentsHere(context), false)) {
@@ -46,6 +52,13 @@ export function init(context: Context, options: { skills?: boolean }): Result {
     todo.length ? `Left for you\n${todo.map((line) => `  - ${line}`).join('\n')}` : done.length ? 'Check it with `refraction doctor`.' : 'Nothing to do: this project is set up.',
   ]
   return { data: { done, todo }, text: text.filter(Boolean).join('\n\n'), exitCode: todo.length ? 1 : 0 }
+}
+
+/** A Dart package is set up by its own tools and in its own code, so what is missing is left to the person. */
+function flutterSteps(project: Project): string[] {
+  if (!project.library) return [`Add the library, then run this again:\n      ${pubAddCommand([FLUTTER])}`]
+  if (!findPubInstalled(project.dir, project.library)) return ['Get the packages, then run this again:\n      flutter pub get']
+  return themeState(project) === 'missing' ? [`Wrap the app in the theme, where it starts:\n      ${WRAP_APP}`] : []
 }
 
 function setUpStyles(project: Project, library: string, done: string[], todo: string[], show: (path: string) => string): void {

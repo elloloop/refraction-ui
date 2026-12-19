@@ -4,7 +4,7 @@ import type { Context } from '../context.js'
 import { CliError } from '../io.js'
 import { loadCatalog } from '../catalog/load.js'
 import type { Catalog } from '../catalog/types.js'
-import { checkFile } from '../check/rules.js'
+import { checkSource } from '../check/source.js'
 import { interfaceFiles } from '../commands/check.js'
 import { usesOf } from '../commands/describe.js'
 import { findPart } from '../catalog/search.js'
@@ -12,7 +12,6 @@ import { findInstalled, installCommand, packageManagerOf, readManifest, TAILWIND
 import type { Project } from '../project/project.js'
 import { compareVersions, findRelease } from '../project/registry.js'
 import { colorSource, fullColorOf, readStyles, scansLibrary, setsBorderColor, tokenValues, type ColorSource, type Styles } from '../project/styles.js'
-import { scanFile } from '../source/scan.js'
 import { count } from '../text.js'
 
 export type Status = 'ok' | 'info' | 'warn' | 'fail'
@@ -54,7 +53,7 @@ export async function checkProject(context: Context, project: Project, options: 
   ]
 }
 
-async function checkLatest({ io }: Context, { name, version }: Installed): Promise<Check> {
+export async function checkLatest({ io }: Context, { name, version }: Installed): Promise<Check> {
   try {
     const latest = (await findRelease(io, name)).version
     if (compareVersions(version, latest) >= 0) return { name: 'latest', status: 'ok', message: 'This is the latest version.' }
@@ -185,12 +184,13 @@ function checkReads(project: Project, values: Map<string, string[]>, catalog: Ca
   }
 }
 
-function checkImports(project: Project, catalog: Catalog): Check {
+export function checkImports(project: Project, catalog: Catalog): Check {
+  const mention = project.kind === 'pub' ? `package:${catalog.package}/` : '@refraction-ui/'
   const broken = interfaceFiles(project).flatMap((file) => {
     const source = readFileSync(join(project.dir, file), 'utf8')
-    if (!source.includes('@refraction-ui/')) return []
-    return checkFile(scanFile(file, source), catalog)
-      .filter((finding) => finding.severity === 'error')
+    if (!source.includes(mention)) return []
+    return checkSource(project, file, source, catalog)
+      .findings.filter((finding) => finding.severity === 'error')
       .map((finding) => `${file}:${finding.line} ${finding.message}`)
   })
   if (!broken.length) return { name: 'imports', status: 'ok', message: 'Every import from Refraction exists.' }

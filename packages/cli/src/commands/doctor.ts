@@ -2,9 +2,10 @@ import { relative } from 'node:path'
 import type { Result } from '../io.js'
 import type { Context } from '../context.js'
 import { checkProject, type Check, type DoctorOptions, type Status } from '../doctor/checks.js'
+import { checkFlutterProject } from '../doctor/flutter.js'
 import { findBrowser } from '../browser/chrome.js'
 import { skillStates } from '../skills/skills.js'
-import { findInstalled } from '../project/packages.js'
+import { findLibrary } from '../project/pub.js'
 import { findProjects, type Project } from '../project/project.js'
 import { count, indent } from '../text.js'
 
@@ -16,7 +17,8 @@ export async function doctor(context: Context, options: DoctorOptions): Promise<
   const projects = findProjects(io.cwd)
   const reports = []
   for (const project of projects) {
-    reports.push({ name: project.name, dir: relative(io.cwd, project.dir) || '.', checks: await checkProject(context, project, options) })
+    const checks = await (project.kind === 'pub' ? checkFlutterProject : checkProject)(context, project, options)
+    reports.push({ name: project.name, dir: relative(io.cwd, project.dir) || '.', checks })
   }
   const machine = [...checkVersions(projects), ...checkCatalogues(reports), checkBrowser(context), checkSkill(context)]
   const all = [...reports.flatMap((report) => report.checks), ...machine]
@@ -58,7 +60,7 @@ function checkVersions(projects: Project[]): Check[] {
   if (projects.length < 2) return []
   const byVersion = Map.groupBy(
     projects.flatMap((project) => {
-      const installed = project.library && findInstalled(project.dir, project.library)
+      const installed = project.library && findLibrary(project.dir, project.library)
       return installed ? [{ project: project.name, version: `${installed.name} ${installed.version}` }] : []
     }),
     ({ version }) => version,

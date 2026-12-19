@@ -1,12 +1,17 @@
 import { gunzipSync } from 'node:zlib'
 import { CliError, type Io } from '../io.js'
+import { isPub } from './pub.js'
 
 const NPM = 'https://registry.npmjs.org'
 const TIMEOUT_MS = 10_000
 
+const PUB = 'https://pub.dev'
+
 export interface Release {
   version: string
   tarball: string
+  /** The folder the package's files are in, inside the archive. */
+  root: string
 }
 
 async function request(io: Io, url: string): Promise<Response> {
@@ -23,19 +28,37 @@ async function request(io: Io, url: string): Promise<Response> {
 /** A package's place in a registry: a scope keeps its `@`, and everything else is escaped. */
 const packagePath = (name: string) => encodeURIComponent(name).replace(/^%40/, '@')
 
+const LATEST = 'latest'
+
 /** A published version, by number or by tag. */
-export async function findRelease(io: Io, name: string, version = 'latest'): Promise<Release> {
+export async function findRelease(io: Io, name: string, version = LATEST): Promise<Release> {
+  if (isPub(name)) return findPubRelease(io, name, version)
   const registry = (io.env.npm_config_registry ?? NPM).replace(/\/$/, '')
   // What a person typed as the version stays one part of the path.
   const response = await request(io, `${registry}/${packagePath(name)}/${encodeURIComponent(version)}`)
   const manifest = (await response.json()) as { version: string; dist: { tarball: string } }
-  return { version: manifest.version, tarball: manifest.dist.tarball }
+  return { version: manifest.version, tarball: manifest.dist.tarball, root: 'package/' }
+}
+
+/** pub.dev's latest is its newest stable version; a pre-release has to be asked for by number. */
+async function findPubRelease(io: Io, name: string, version: string): Promise<Release> {
+  const registry = (io.env.PUB_HOSTED_URL ?? PUB).replace(/\/$/, '')
+  const path = version === LATEST ? '' : `/versions/${encodeURIComponent(version)}`
+  const response = await request(io, `${registry}/api/packages/${encodeURIComponent(name)}${path}`)
+  const answer = (await response.json()) as PubVersion | { latest: PubVersion }
+  const found = 'latest' in answer ? answer.latest : answer
+  return { version: found.version, tarball: found.archive_url, root: '' }
+}
+
+interface PubVersion {
+  version: string
+  archive_url: string
 }
 
 /** One file of a published package, or `undefined` when it has none there. */
 export async function readPublishedFile(io: Io, release: Release, path: string): Promise<string | undefined> {
   const response = await request(io, release.tarball)
-  return readTarFile(gunzipSync(Buffer.from(await response.arrayBuffer())), `package/${path}`)
+  return readTarFile(gunzipSync(Buffer.from(await response.arrayBuffer())), `${release.root}${path}`)
 }
 
 const BLOCK = 512

@@ -30,3 +30,9 @@ migrate_working_dir/
 /build/
 /coverage/
 test/failures/
+
+# The `refraction` command and this version's catalogue, which `tool/embed_cli.mjs` builds
+# before a version is published. The same script writes .pubignore, which is this file
+# without the next line, so that the published package has the folder.
+/cli/
+/.pubignore

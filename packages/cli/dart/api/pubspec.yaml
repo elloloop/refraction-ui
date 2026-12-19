@@ -1,0 +1,15 @@
+name: refraction_api
+description: Prints what a Dart package exports, for the catalogue of the refraction command.
+publish_to: none
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  analyzer: ^14.8.0
+  path: ^1.9.1
+  yaml: ^3.1.4
+
+dev_dependencies:
+  lints: ^6.1.0
+  test: ^1.34.0

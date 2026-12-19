@@ -337,6 +337,42 @@ in addition to widget/web behavior tests. Build success does not prove physical
 keyboard or OS clipboard behavior on those platforms. Actual clipboard fixtures
 cover macOS and the iOS simulator; see [COMPOSER_TESTING](COMPOSER_TESTING.md).
 
+## Command line
+
+The package comes with the `refraction` command, the same one the web packages have. It knows the
+version your app resolved, so what it prints matches what you can import:
+
+```bash
+dart run refraction_ui:refraction doctor                 # is the app set up: the package, the theme, the imports
+dart run refraction_ui:refraction search "pick a date"   # find a widget by what it is for
+dart run refraction_ui:refraction show date-picker       # its import, every parameter, its enums and an example
+dart run refraction_ui:refraction tokens primary         # a colour's values, and how code reads it
+dart run refraction_ui:refraction check --since main     # imports that fail, Material widgets and fixed colours
+dart run refraction_ui:refraction update                 # what a newer version changes for the widgets you use
+dart run refraction_ui:refraction create my_app          # a new app that uses Refraction
+```
+
+It needs Node.js 22 or newer on the machine. It follows fixed rules: it uses no AI model and sends
+nothing about your project anywhere. `doctor` and `update` ask pub.dev for the latest version;
+`doctor --offline` does not. `help` lists every command, and each takes `--json`.
+
+`check` reports a Material or Cupertino widget only when your version of the package has a widget
+for it, a colour written as `Color(0xFF…)` or `Colors.red` in place of `context.refractionColors`,
+and an import of a file under `package:refraction_ui/src/`. For a deliberate exception, put
+`// refraction-ignore-next-line raw-color` on the line above, and say why. Settings go in
+`pubspec.yaml`:
+
+```yaml
+refraction:
+  check:
+    ignore: [lib/generated]
+    off: [raw-color]
+```
+
+`dart run refraction_ui:refraction skills add` teaches the coding agents in a project to use the
+command. Drawing a widget to a picture (`preview`) is for the React package so far; `screen <url>`
+photographs an app that runs on the web.
+
 ## Compatibility
 
 | Requirement | Version |

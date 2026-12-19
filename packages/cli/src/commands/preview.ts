@@ -34,6 +34,9 @@ const PREVIEW_WIDTH = '800x600'
 /** `refraction preview <component>` */
 export async function preview(context: Context, name: string, options: PreviewOptions): Promise<Result> {
   const assets = join(context.assetsDir, 'preview')
+  if (readCatalog(join(context.assetsDir, CATALOG_FILE))?.framework === 'flutter') {
+    throw new CliError('A Flutter widget cannot be drawn by this command yet.', 'Run your app for the web and take a picture of it with `refraction screen <url>`.')
+  }
   if (!existsSync(assets)) {
     throw new CliError('Only the React package can draw components.', `Run \`npx -p ${REACT} refraction preview ${name}\`, or \`refraction screen <url>\` for your own app.`)
   }
