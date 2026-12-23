@@ -16,6 +16,9 @@ class Pressable extends StatefulWidget {
   /// What a screen reader says after the name.
   final String? semanticHint;
 
+  /// Holds the area's focus, for an owner that moves it.
+  final FocusNode? focusNode;
+
   final PressableBuilder builder;
 
   const Pressable({
@@ -23,6 +26,7 @@ class Pressable extends StatefulWidget {
     required this.onPressed,
     required this.builder,
     this.semanticHint,
+    this.focusNode,
   });
 
   @override
@@ -50,6 +54,7 @@ class _PressableState extends State<Pressable> {
           onExit: (_) => setState(() => _hovered = false),
           child: FocusableActionDetector(
             enabled: enabled,
+            focusNode: widget.focusNode,
             mouseCursor: MouseCursor.defer,
             onShowFocusHighlight: (shown) => setState(() => _focused = shown),
             actions: {

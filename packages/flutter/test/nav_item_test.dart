@@ -1,0 +1,189 @@
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:refraction_ui/refraction_ui.dart';
+
+void main() {
+  final colors = RefractionThemeData.minimalLight().colors;
+
+  Widget app(Widget child, {TextDirection direction = TextDirection.ltr}) =>
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.minimalLight(),
+          child: Directionality(
+            textDirection: direction,
+            child: Scaffold(body: Center(child: child)),
+          ),
+        ),
+      );
+
+  Future<TestGesture> hover(WidgetTester tester, Finder finder) async {
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(finder));
+    await tester.pumpAndSettle(const Duration(milliseconds: 400));
+    return mouse;
+  }
+
+  RefractionNavItem chats({
+    int count = 0,
+    bool selected = false,
+    bool collapsed = false,
+    String? semanticLabel,
+    RefractionNavCountLabel? countLabel,
+    Widget? liveDot,
+    VoidCallback? onTap,
+  }) => countLabel == null
+      ? RefractionNavItem(
+          label: 'Chats',
+          icon: const Icon(Icons.chat_bubble_outline),
+          activeIcon: const Icon(Icons.chat_bubble),
+          count: count,
+          selected: selected,
+          collapsed: collapsed,
+          semanticLabel: semanticLabel,
+          liveDot: liveDot,
+          onTap: onTap ?? () {},
+        )
+      : RefractionNavItem(
+          label: 'Chats',
+          count: count,
+          countLabel: countLabel,
+          onTap: () {},
+        );
+
+  final item = find.byType(RefractionNavItem);
+
+  /// What a screen reader gets for the whole control.
+  final node = find.descendant(of: item, matching: find.byType(MergeSemantics));
+
+  for (final (count, shown, spoken) in [
+    (0, null, 'Chats'),
+    (-3, null, 'Chats'),
+    (2, '2', 'Chats, 2 unread'),
+    (99, '99', 'Chats, 99 unread'),
+    (128, '99+', 'Chats, 99+ unread'),
+  ]) {
+    for (final collapsed in [false, true]) {
+      testWidgets('$count is $shown, collapsed: $collapsed', (tester) async {
+        await tester.pumpWidget(app(chats(count: count, collapsed: collapsed)));
+        expect(
+          find.descendant(of: item, matching: find.byType(Text)),
+          findsNWidgets((collapsed ? 0 : 1) + (shown == null ? 0 : 1)),
+        );
+        if (shown != null) expect(find.text(shown), findsOneWidget);
+        expect(
+          tester.getSemantics(node),
+          isSemantics(label: spoken, isButton: true, isSelected: false),
+        );
+      });
+    }
+  }
+
+  testWidgets('the words for the count and the whole name can be given', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(chats(count: 120, countLabel: (count, shown) => '$count von $shown')),
+    );
+    expect(tester.getSemantics(node), isSemantics(label: 'Chats, 120 von 99+'));
+    await tester.pumpWidget(
+      app(
+        chats(
+          count: 2,
+          semanticLabel: 'Chats, live',
+          liveDot: const RefractionLiveDot(live: false, label: 'Live'),
+        ),
+      ),
+    );
+    expect(find.byType(RefractionLiveDot), findsOneWidget);
+    expect(tester.getSemantics(node), isSemantics(label: 'Chats, live'));
+  });
+
+  testWidgets('the selected one says so and has a bar and its own icon', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(chats(selected: true)));
+    expect(tester.getSemantics(node), isSemantics(isSelected: true));
+    expect(find.byIcon(Icons.chat_bubble), findsOneWidget);
+    final bar = find.byWidgetPredicate(
+      (widget) =>
+          widget is DecoratedBox &&
+          (widget.decoration as BoxDecoration).color == colors.primary,
+    );
+    expect(tester.getSize(bar), const Size(4, 28));
+    await tester.pumpWidget(app(chats()));
+    expect(bar, findsNothing);
+    expect(find.byIcon(Icons.chat_bubble_outline), findsOneWidget);
+  });
+
+  testWidgets('is pressed by tap and Enter, and shows the focus', (
+    tester,
+  ) async {
+    var taps = 0;
+    await tester.pumpWidget(app(chats(onTap: () => taps++)));
+    await tester.tap(item);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(taps, 2);
+    final box = tester.widget<Container>(
+      find.descendant(of: item, matching: find.byType(Container)).first,
+    );
+    final ring = (box.foregroundDecoration! as BoxDecoration).border! as Border;
+    expect(ring.top.color, colors.ring);
+  });
+
+  testWidgets('without onTap it is disabled', (tester) async {
+    await tester.pumpWidget(
+      app(const RefractionNavItem(label: 'Chats', onTap: null)),
+    );
+    expect(
+      tester.getSemantics(node),
+      isSemantics(hasEnabledState: true, isEnabled: false),
+    );
+  });
+
+  for (final direction in TextDirection.values) {
+    testWidgets('collapsed, its label opens beside it: ${direction.name}', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        app(
+          chats(
+            collapsed: true,
+            count: 2,
+            liveDot: const RefractionLiveDot(live: false),
+          ),
+          direction: direction,
+        ),
+      );
+      expect(tester.getSize(item), const Size(44, 44));
+      expect(find.text('Chats'), findsNothing);
+      await hover(tester, item);
+      final label = tester.getRect(find.text('Chats'));
+      final target = tester.getRect(item);
+      expect(label.center.dy, moreOrLessEquals(target.center.dy, epsilon: 1));
+      if (direction == TextDirection.ltr) {
+        expect(label.left, greaterThan(target.right));
+      } else {
+        expect(label.right, lessThan(target.left));
+      }
+    });
+  }
+
+  testWidgets('expanded, it has no tooltip, and keeps the focus', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(chats(collapsed: true)));
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    final focus = FocusManager.instance.primaryFocus;
+    await tester.pumpWidget(app(chats()));
+    await tester.pumpAndSettle();
+    expect(FocusManager.instance.primaryFocus, focus);
+    expect(find.text('Chats'), findsOneWidget);
+  });
+}

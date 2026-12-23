@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../internal/label_tooltip.dart';
 import '../theme/refraction_theme.dart';
 
 /// A short hover/long-press hint anchored to a child widget.
@@ -63,19 +64,8 @@ class RefractionTooltip extends StatelessWidget {
         ),
       ),
       waitDuration: waitDuration,
-      decoration: BoxDecoration(
-        color: colors.popover,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: colors.border),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 8,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: tooltipDecoration(colors),
+      padding: tooltipPadding,
       preferBelow: false,
       verticalOffset: 24,
       child: child,

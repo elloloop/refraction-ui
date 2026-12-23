@@ -16,6 +16,13 @@
   By default "creme" finds "Crème".
 - Add `RefractionKeycap` and `RefractionKeyLegend`, a key as it is on a keyboard: a
   legend prints ⌥ on an Apple keyboard and Alt on any other.
+- Add `RefractionIconButton`, a button that is only an icon: its `label` is what a
+  screen reader says and the tooltip, and a finger has at least 44 pixels to hit.
+- Add `RefractionNavItem`, a destination of a sidebar or, `collapsed`, of a rail, with
+  a count that a screen reader hears in its name: "Chats, 2 unread".
+- Add `RefractionListItem` and `RefractionListItemGroup`, rows to open or to choose
+  from. In a group of choices, the arrow keys, Home and End move between the rows.
+- Fix a disabled ghost, outline or link `RefractionButton` being drawn on a grey box.
 - Fix `RefractionBadge` ignoring the font of the theme.
 
 ## 0.52.0-dev.1

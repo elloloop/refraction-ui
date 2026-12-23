@@ -47,6 +47,7 @@ The library ships **127 components** (`lib/src/components/`); the most-used ones
 | Widget | Purpose |
 |---|---|
 | `RefractionSidebar` | Persistent side navigation with collapsible groups |
+| `RefractionNavItem` | One destination of a sidebar or a rail, with a count |
 | `RefractionTabs` | Top-bar / segmented tab controller |
 | `RefractionAccordion` | Disclosure list with optional `allowMultiple` |
 | `RefractionBreadcrumbs` | Trail navigation with overflow handling |
@@ -73,6 +74,7 @@ The library ships **127 components** (`lib/src/components/`); the most-used ones
 | Widget | Purpose |
 |---|---|
 | `RefractionButton` | Variants: primary, secondary, destructive, outline, ghost, link. Sizes: sm / default / lg / icon |
+| `RefractionIconButton` | A button that is only an icon, with a name and a tooltip |
 | `RefractionCommandMenu` | Searchable command palette (cmd-K style) |
 | `RefractionDropdownMenu` | Context menu / overflow menu |
 
@@ -97,6 +99,7 @@ The library ships **127 components** (`lib/src/components/`); the most-used ones
 | `RefractionMediaFrame` | A box of a fixed shape for an image or a video, with a corner caption |
 | `RefractionBadge` | Compact label (primary, secondary, destructive, outline) |
 | `RefractionHighlightText` | Text with the parts that match a search marked |
+| `RefractionListItem` / `RefractionListItemGroup` | Rows to open or choose from, with a title, a subtitle, a time and an action |
 | `RefractionKeycap` / `RefractionKeyLegend` | A key as it is on a keyboard, with the signs of the platform |
 
 ### Theming
