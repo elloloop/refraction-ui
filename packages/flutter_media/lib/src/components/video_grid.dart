@@ -13,6 +13,18 @@ enum RefractionVideoGridLayout {
   speaker,
 }
 
+/// Where a [RefractionVideoGrid] places a tile.
+enum RefractionVideoGridRegion {
+  /// The even grid.
+  grid,
+
+  /// The large tile of the speaker view.
+  spotlight,
+
+  /// The row under the large tile.
+  filmstrip,
+}
+
 /// Data describing a video meeting participant tile in the grid.
 class RefractionVideoTileData {
   /// Unique participant identifier.
@@ -33,6 +45,12 @@ class RefractionVideoTileData {
   /// URL of the participant's avatar image.
   final String? avatarUrl;
 
+  /// Whether the participant has raised their hand.
+  final bool handRaised;
+
+  /// Whether this entry is a shared screen.
+  final bool screenShare;
+
   /// Creates participant data for [RefractionVideoGrid].
   const RefractionVideoTileData({
     required this.id,
@@ -41,6 +59,8 @@ class RefractionVideoTileData {
     this.speaking = false,
     this.pinned = false,
     this.avatarUrl,
+    this.handRaised = false,
+    this.screenShare = false,
   });
 }
 
@@ -59,13 +79,62 @@ class RefractionVideoGrid extends StatelessWidget {
   /// Falls back to the first participant when omitted.
   final String? spotlightId;
 
+  /// The video of a participant. Returning null, or leaving this out, shows
+  /// the avatar.
+  final Widget? Function(
+    BuildContext context,
+    RefractionVideoTileData participant,
+    RefractionVideoGridRegion region,
+  )?
+  renderMedia;
+
+  /// Replaces a whole tile. Return `tile.copyWith(menu: ...)` to add to the
+  /// grid's own.
+  final Widget Function(
+    BuildContext context,
+    RefractionVideoTileData participant,
+    RefractionVideoGridRegion region,
+    RefractionVideoTile tile,
+  )?
+  tileBuilder;
+
+  /// The words the tiles show and say.
+  final RefractionVideoTileLabels tileLabels;
+
   /// Creates a [RefractionVideoGrid].
   const RefractionVideoGrid({
     super.key,
     required this.participants,
     this.layout = RefractionVideoGridLayout.auto,
     this.spotlightId,
+    this.renderMedia,
+    this.tileBuilder,
+    this.tileLabels = const RefractionVideoTileLabels(),
   });
+
+  Widget _tile(
+    BuildContext context,
+    RefractionVideoTileData p,
+    RefractionVideoGridRegion region,
+  ) {
+    final tile = RefractionVideoTile(
+      name: p.name,
+      micState: p.micState,
+      speaking: p.speaking,
+      pinned: p.pinned,
+      handRaised: p.handRaised,
+      screenShare: p.screenShare,
+      avatarUrl: p.avatarUrl,
+      mediaSlot: renderMedia?.call(context, p, region),
+      // The layout sets the large tile's height.
+      fill: region == RefractionVideoGridRegion.spotlight,
+      labels: tileLabels,
+    );
+    return KeyedSubtree(
+      key: ValueKey(p.id),
+      child: tileBuilder?.call(context, p, region, tile) ?? tile,
+    );
+  }
 
   int _computeGridColumns(int count) {
     if (count <= 1) return 1;
@@ -82,7 +151,9 @@ class RefractionVideoGrid extends StatelessWidget {
 
     // Resolve effective layout
     final effectiveLayout = layout == RefractionVideoGridLayout.auto
-        ? (count <= 1 ? RefractionVideoGridLayout.speaker : RefractionVideoGridLayout.grid)
+        ? (count <= 1
+              ? RefractionVideoGridLayout.speaker
+              : RefractionVideoGridLayout.grid)
         : layout;
 
     if (effectiveLayout == RefractionVideoGridLayout.speaker) {
@@ -95,20 +166,19 @@ class RefractionVideoGrid extends StatelessWidget {
         orElse: () => participants.first,
       );
 
-      final filmstrip = participants.where((p) => p.id != spotlightParticipant.id).toList();
+      final filmstrip = participants
+          .where((p) => p.id != spotlightParticipant.id)
+          .toList();
 
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Spotlight Area
           Expanded(
-            child: RefractionVideoTile(
-              key: ValueKey(spotlightParticipant.id),
-              name: spotlightParticipant.name,
-              micState: spotlightParticipant.micState,
-              speaking: spotlightParticipant.speaking,
-              pinned: spotlightParticipant.pinned,
-              avatarUrl: spotlightParticipant.avatarUrl,
+            child: _tile(
+              context,
+              spotlightParticipant,
+              RefractionVideoGridRegion.spotlight,
             ),
           ),
           // Filmstrip Area
@@ -120,20 +190,14 @@ class RefractionVideoGrid extends StatelessWidget {
                 scrollDirection: Axis.horizontal,
                 itemCount: filmstrip.length,
                 separatorBuilder: (context, index) => const SizedBox(width: 8),
-                itemBuilder: (context, index) {
-                  final p = filmstrip[index];
-                  return SizedBox(
-                    width: 144,
-                    child: RefractionVideoTile(
-                      key: ValueKey(p.id),
-                      name: p.name,
-                      micState: p.micState,
-                      speaking: p.speaking,
-                      pinned: p.pinned,
-                      avatarUrl: p.avatarUrl,
-                    ),
-                  );
-                },
+                itemBuilder: (context, index) => SizedBox(
+                  width: 144,
+                  child: _tile(
+                    context,
+                    filmstrip[index],
+                    RefractionVideoGridRegion.filmstrip,
+                  ),
+                ),
               ),
             ),
           ],
@@ -152,17 +216,8 @@ class RefractionVideoGrid extends StatelessWidget {
         childAspectRatio: 16 / 9,
       ),
       itemCount: count,
-      itemBuilder: (context, index) {
-        final p = participants[index];
-        return RefractionVideoTile(
-          key: ValueKey(p.id),
-          name: p.name,
-          micState: p.micState,
-          speaking: p.speaking,
-          pinned: p.pinned,
-          avatarUrl: p.avatarUrl,
-        );
-      },
+      itemBuilder: (context, index) =>
+          _tile(context, participants[index], RefractionVideoGridRegion.grid),
     );
   }
 }
