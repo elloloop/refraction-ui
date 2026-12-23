@@ -164,7 +164,7 @@ telemetry.measure('app_start', 1234)
   and 20 measurements. It goes on the 5 second timer, or as soon as 50 spans
   wait, so a screen that makes many calls at once does not overrun the queue
   between two ticks; at most 4 such early requests are in flight, and none is
-  made while sending is paused.
+  made while a failed request waits for its retry or sending is paused.
   Retries and pauses are the reports' own. When the page closes,
   reports go first and spans fill what is left of the keepalive budget.
 

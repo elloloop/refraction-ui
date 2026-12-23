@@ -142,8 +142,9 @@ export interface Collector {
   /**
    * Queues a finished call's span in its own queue of MAX_SPAN_QUEUE, the
    * oldest dropped and counted past it. The one that fills a batch
-   * (MAX_SPAN_BATCH) sends it at once, unless sending is paused or
-   * MAX_EARLY_REQUESTS are in flight. Nothing without `resource`.
+   * (MAX_SPAN_BATCH) sends it at once, unless a request waits for its retry,
+   * sending is paused or MAX_EARLY_REQUESTS are in flight. Nothing without
+   * `resource`.
    */
   span(span: CollectorSpan): void
   /** Queues a measurement made at `at` (default: now); never counted as a repeat. */
@@ -488,14 +489,16 @@ export function createCollector(options: CollectorOptions): Collector {
   }
 
   /**
-   * Whether the spans waiting go now rather than on the timer. Not while
-   * sending is paused: what is waiting would be counted as lost at once, a
-   * batch at a time, instead of on the timer.
+   * Whether the spans waiting go now rather than on the timer. Not while a
+   * request the receiver did not take waits for its retry: it may have asked
+   * to be left alone. Not while sending is paused either: what is waiting
+   * would be counted as lost at once, a batch at a time.
    */
   function sendsEarly(): boolean {
     return (
       spanQueue.length >= MAX_SPAN_BATCH &&
       earlyRequests < MAX_EARLY_REQUESTS &&
+      retrying.size === 0 &&
       now() >= pausedUntil
     )
   }

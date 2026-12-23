@@ -5,6 +5,7 @@ import {
   DROPPED_SPANS,
   FIRST_PAUSE_MS,
   KEEPALIVE_BUDGET_BYTES,
+  LONGEST_PAUSE_MS,
   MAX_BATCH,
   MAX_EARLY_REQUESTS,
   MAX_MEASUREMENT_BATCH,
@@ -85,7 +86,8 @@ function harness(
 
 const span = (n: number, attributes: CollectorSpan['attributes'] = []): CollectorSpan => ({
   traceId: '4bf92f3577b34da6a3ce929d0e0e4736',
-  spanId: n.toString(16).padStart(16, 'a'),
+  // Never all zeros, which is no span id.
+  spanId: (n + 1).toString(16).padStart(16, '0'),
   name: '/notes.v1.NoteService/GetNote',
   kind: 3,
   startTimeUnixNano: '1',
@@ -195,6 +197,26 @@ describe('a burst of call spans', () => {
     ])
   })
 
+  it('makes no early request while a failed one waits for its retry, and does again once that got through', async () => {
+    let busy = true
+    const h = harness(() => (busy ? { taken: false, retryable: true, retryAfterMs: 10_000 } : { taken: true }))
+    burst(h.collector, MAX_SPAN_BATCH)
+    await h.settle()
+    expect(h.sent).toHaveLength(1)
+    // The receiver asked to be left alone: a second burst waits, held to the queue's room.
+    burst(h.collector, 3 * MAX_SPAN_BATCH, MAX_SPAN_BATCH)
+    await h.settle()
+    expect(h.sent).toHaveLength(1)
+    busy = false
+    await h.tick()
+    burst(h.collector, 2 * MAX_SPAN_BATCH, 4 * MAX_SPAN_BATCH)
+    await h.settle()
+    expect(losses(h.sent)).toEqual([{ count: String(MAX_SPAN_BATCH), kind: DROPPED_SPANS }])
+    // Everything else arrived: the first batch by its retry.
+    const arrived = new Set(h.sent.slice(1).flatMap((entry) => spansOf(entry).map((sent) => sent.spanId)))
+    expect(arrived.size).toBe(5 * MAX_SPAN_BATCH)
+  })
+
   it('is not sent as a closing page’s: nothing is cut to fit the keepalive budget', async () => {
     const h = harness()
     const long = [otlpAttribute('request_id', 'x'.repeat(KEEPALIVE_BUDGET_BYTES / MAX_SPAN_BATCH))]
@@ -226,28 +248,35 @@ describe('a burst of call spans', () => {
     expect(spanTotal(h.sent)).toBe((MAX_EARLY_REQUESTS * MAX_SPAN_BATCH) + MAX_SPAN_QUEUE)
   })
 
-  it.each<[string, () => Delivery | Promise<Delivery>]>([
-    ['taken', () => ({ taken: true })],
-    ['refused, and waiting for its retry', () => ({ taken: false, retryable: true })],
-    ['broken off', () => Promise.reject(new Error('socket closed'))],
-  ])('may send early again once an early request is %s', async (_what, outcome) => {
-    let finish: (() => void) | undefined
-    const h = harness(() =>
-      finish === undefined
-        ? new Promise<Delivery>((resolve) => {
-            finish = () => resolve(outcome())
-          })
-        : never(),
+  it('may send early again once an early request is taken', async () => {
+    const finish: (() => void)[] = []
+    const h = harness(
+      () => new Promise<Delivery>((resolve) => finish.push(() => resolve({ taken: true }))),
     )
     burst(h.collector, (MAX_EARLY_REQUESTS + 1) * MAX_SPAN_BATCH)
     await h.settle()
     expect(h.sent).toHaveLength(MAX_EARLY_REQUESTS)
-    finish?.()
+    finish[0]?.()
     await h.settle()
     h.collector.span(span(9_999))
     await h.settle()
     expect(h.sent).toHaveLength(MAX_EARLY_REQUESTS + 1)
     expect(spanCounts(h.sent).at(-1)).toBe(MAX_SPAN_BATCH)
+  })
+
+  it('may send as many early again once the ones that broke off are given up and the pause is over', async () => {
+    let broken = true
+    const h = harness(() => (broken ? Promise.reject(new Error('socket closed')) : never()))
+    burst(h.collector, MAX_EARLY_REQUESTS * MAX_SPAN_BATCH)
+    await h.settle()
+    await h.tick()
+    // Each request and its one retry broke off.
+    expect(h.sent).toHaveLength(2 * MAX_EARLY_REQUESTS)
+    broken = false
+    h.advance(LONGEST_PAUSE_MS)
+    burst(h.collector, (MAX_EARLY_REQUESTS + 1) * MAX_SPAN_BATCH)
+    await h.settle()
+    expect(h.sent).toHaveLength(3 * MAX_EARLY_REQUESTS)
   })
 
   it('makes no request after stop', async () => {
