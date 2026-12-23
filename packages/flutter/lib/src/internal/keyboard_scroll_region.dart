@@ -12,10 +12,14 @@ class KeyboardScrollRegion extends StatefulWidget {
   final ScrollController? vertical;
   final Widget child;
 
+  /// The region's focus, for an owner that moves focus to it and disposes it.
+  final FocusNode? focusNode;
+
   const KeyboardScrollRegion({
     super.key,
     this.horizontal,
     this.vertical,
+    this.focusNode,
     required this.child,
   });
 
@@ -26,20 +30,30 @@ class KeyboardScrollRegion extends StatefulWidget {
 class _KeyboardScrollRegionState extends State<KeyboardScrollRegion> {
   static const double _step = 48;
 
-  late final _focusNode = FocusNode(debugLabel: 'KeyboardScrollRegion')
-    ..addListener(() => setState(() {}));
+  late final FocusNode _focusNode;
   bool _scrolls = false;
 
   @override
+  void initState() {
+    super.initState();
+    _focusNode =
+        widget.focusNode ?? FocusNode(debugLabel: 'KeyboardScrollRegion');
+    _focusNode.addListener(_onFocus);
+  }
+
+  void _onFocus() => setState(() {});
+
+  @override
   void dispose() {
-    _focusNode.dispose();
+    _focusNode.removeListener(_onFocus);
+    if (widget.focusNode == null) _focusNode.dispose();
     super.dispose();
   }
 
   static bool _canScroll(ScrollController? controller) =>
       controller != null &&
       controller.hasClients &&
-      controller.position.maxScrollExtent > 0;
+      controller.position.maxScrollExtent > controller.position.minScrollExtent;
 
   bool _onMetrics(ScrollMetricsNotification notification) {
     final scrolls =
@@ -57,16 +71,21 @@ class _KeyboardScrollRegionState extends State<KeyboardScrollRegion> {
     final (controller, sign) = switch (event.logicalKey) {
       LogicalKeyboardKey.arrowRight => (widget.horizontal, rtl ? -1 : 1),
       LogicalKeyboardKey.arrowLeft => (widget.horizontal, rtl ? 1 : -1),
-      LogicalKeyboardKey.arrowDown => (widget.vertical, 1),
-      LogicalKeyboardKey.arrowUp => (widget.vertical, -1),
+      LogicalKeyboardKey.arrowDown ||
+      LogicalKeyboardKey.pageDown => (widget.vertical, 1),
+      LogicalKeyboardKey.arrowUp ||
+      LogicalKeyboardKey.pageUp => (widget.vertical, -1),
       _ => (null, 0),
     };
     if (!_canScroll(controller)) return KeyEventResult.ignored;
-    controller!.jumpTo(
-      (controller.offset + sign * _step).clamp(
-        0,
-        controller.position.maxScrollExtent,
-      ),
+    final position = controller!.position;
+    final page =
+        event.logicalKey == LogicalKeyboardKey.pageDown ||
+        event.logicalKey == LogicalKeyboardKey.pageUp;
+    controller.jumpTo(
+      (position.pixels +
+              sign * (page ? position.viewportDimension * 0.9 : _step))
+          .clamp(position.minScrollExtent, position.maxScrollExtent),
     );
     return KeyEventResult.handled;
   }

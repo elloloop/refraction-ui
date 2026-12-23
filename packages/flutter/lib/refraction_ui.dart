@@ -152,6 +152,7 @@ export 'src/components/adaptive_tab_nav.dart';
 export 'src/components/collapsible_rail.dart';
 export 'src/components/logger.dart';
 export 'src/components/version_selector.dart';
+export 'src/components/virtual_list.dart';
 export 'src/components/skip_to_content.dart';
 export 'src/components/feedback_dialog.dart';
 export 'src/components/alert.dart';
