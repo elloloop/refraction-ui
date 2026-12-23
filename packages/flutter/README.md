@@ -87,6 +87,7 @@ The library ships **127 components** (`lib/src/components/`); the most-used ones
 | `RefractionSnackbar` | A short message with at most one action, such as Undo; waits while pointed at or focused |
 | `RefractionLiveDot` | A small dot that breathes while something is live |
 | `RefractionStatusBadge` | A badge with a leading dot or icon for a status in a word |
+| `RefractionStepCard` / `RefractionInstructionList` | One step of a guided setup with a live status, and numbered steps |
 | `RefractionLevelBars` / `RefractionLiveLevelBars` | Audio level bars, exact or following a live level |
 | `RefractionTooltip` | Hover/focus tooltip |
 | `RefractionSkeleton` | Pulsing placeholder for loading states |
@@ -100,6 +101,7 @@ The library ships **127 components** (`lib/src/components/`); the most-used ones
 | `RefractionMediaFrame` | A box of a fixed shape for an image or a video, with a corner caption |
 | `RefractionBadge` | Compact label (primary, secondary, destructive, outline) |
 | `RefractionHighlightText` | Text with the parts that match a search marked |
+| `RefractionMarkupText` | Text with bold words, code and widgets in it, or a chat message with links and mentions |
 | `RefractionListItem` / `RefractionListItemGroup` | Rows to open or choose from, with a title, a subtitle, a time and an action |
 | `RefractionKeycap` / `RefractionKeyLegend` | A key as it is on a keyboard, with the signs of the platform |
 

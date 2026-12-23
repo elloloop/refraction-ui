@@ -2,6 +2,11 @@
 
 - Add `RefractionField`, a control with a label and a hint that a screen reader says as
   the control's own; a press on the label focuses the control, or presses a checkbox.
+- Add `RefractionMarkupText`: bold words, code and widgets in a line of text or, for a
+  chat message, links and mentions. Only http, https and mailto addresses are links.
+- Add `RefractionInstructionList`, numbered steps on a quiet surface, and
+  `RefractionStepCard`, one step of a guided setup whose status a screen reader says as
+  it changes.
 - Fix `RefractionCheckbox` and `RefractionSwitch`, which the keyboard could not reach.
 - Fix `RefractionTooltip`, whose words were made larger twice when the text of the device
   is large.
