@@ -6,10 +6,13 @@ import 'package:refraction_ui/refraction_ui.dart';
 import 'widget_test_helper.dart';
 
 void main() {
-  final node = find.descendant(
-    of: find.byType(RefractionField),
-    matching: find.byType(MergeSemantics),
-  );
+  // A chip in the control has a node of its own.
+  final node = find
+      .descendant(
+        of: find.byType(RefractionFieldControl),
+        matching: find.byType(MergeSemantics),
+      )
+      .first;
 
   Widget field(Widget child, {RefractionFieldLayout? layout}) => themed(
     RefractionField(
@@ -25,6 +28,16 @@ void main() {
     for (final (name, control) in [
       ('input', const RefractionInput()),
       ('text area', const RefractionTextarea()),
+      ('time picker', RefractionTimePicker(value: null, onChanged: (_) {})),
+      (
+        'multi combobox',
+        const RefractionMultiCombobox(
+          options: [],
+          value: [
+            RefractionMultiComboboxOption(value: 'ada', label: 'Ada Lovelace'),
+          ],
+        ),
+      ),
     ]) {
       testWidgets('$name has the name and the hint of the field', (
         tester,

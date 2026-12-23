@@ -38,8 +38,8 @@ enum RefractionFieldLabelTone {
 /// )
 /// ```
 ///
-/// The input, password field, text area, select, checkbox and switch of this
-/// package take the label by themselves. Put any other control in a
+/// The input, password field, text area, select, multi combobox, time picker,
+/// checkbox and switch of this package take the label by themselves. Put any other control in a
 /// [RefractionFieldControl].
 class RefractionField extends StatefulWidget {
   /// The name of the control.
@@ -102,8 +102,14 @@ class _RefractionFieldState extends State<RefractionField> {
     super.dispose();
   }
 
+  static bool _isNamed(FocusNode node) =>
+      node.context?.findAncestorWidgetOfExactType<RefractionFieldControl>() !=
+      null;
+
   void _onLabelTap() {
-    final control = _control.traversalDescendants.firstOrNull;
+    // The control itself, not a button beside it such as one that removes.
+    final nodes = _control.traversalDescendants;
+    final control = nodes.where(_isNamed).firstOrNull ?? nodes.firstOrNull;
     if (control == null) return;
     control.requestFocus();
     if (widget.layout == RefractionFieldLayout.inline) {
@@ -189,21 +195,26 @@ class _RefractionFieldState extends State<RefractionField> {
 }
 
 /// Gives the label and the hint of the [RefractionField] around it to the one
-/// control in it. Outside a field it does nothing.
+/// control in it. Outside a field it gives the control its own [label], if any.
 ///
 /// Leave buttons that belong to the control, such as one that clears it, outside
 /// of it: everything inside becomes one control for a screen reader.
 class RefractionFieldControl extends StatelessWidget {
+  /// The name of the control when no field around it has one.
+  final String? label;
+
   /// The control.
   final Widget child;
 
   /// Creates a control that takes the label of the field around it.
-  const RefractionFieldControl({super.key, required this.child});
+  const RefractionFieldControl({super.key, this.label, required this.child});
 
   @override
   Widget build(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<_FieldScope>();
-    if (scope == null || scope.label == null) return child;
+    if (scope == null || scope.label == null) {
+      return label == null ? child : Semantics(label: label, child: child);
+    }
     scope.onNamed!();
     return MergeSemantics(
       child: Semantics(

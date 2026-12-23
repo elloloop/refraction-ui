@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../internal/anchored_panel.dart';
 import '../internal/time_text.dart';
 import '../theme/refraction_theme.dart';
+import 'field.dart';
 
 /// Why a [RefractionTimePicker] refused what was typed.
 enum RefractionTimeInvalidReason {
@@ -68,7 +69,7 @@ class RefractionTimePicker extends StatefulWidget {
   /// The message for a refused entry, in place of the English one.
   final String Function(RefractionTimeInvalidReason reason)? invalidMessage;
 
-  /// The field's name for a screen reader.
+  /// The name for a screen reader, when no [RefractionField] around it has one.
   final String semanticLabel;
 
   /// The name of the list of suggestions.
@@ -486,36 +487,38 @@ class _RefractionTimePickerState extends State<RefractionTimePicker> {
           child: child,
         ),
       ),
-      child: Semantics(
+      child: RefractionFieldControl(
         label: widget.semanticLabel,
-        expanded: _open,
-        child: TextField(
-          controller: _text,
-          focusNode: _focus,
-          enabled: widget.enabled,
-          readOnly: widget.onChanged == null,
-          autocorrect: false,
-          enableSuggestions: false,
-          style: style,
-          cursorColor: theme.colors.foreground,
-          decoration: InputDecoration.collapsed(
-            hintText: widget.placeholder,
-            hintStyle: style.copyWith(color: theme.colors.mutedForeground),
+        child: Semantics(
+          expanded: _open,
+          child: TextField(
+            controller: _text,
+            focusNode: _focus,
+            enabled: widget.enabled,
+            readOnly: widget.onChanged == null,
+            autocorrect: false,
+            enableSuggestions: false,
+            style: style,
+            cursorColor: theme.colors.foreground,
+            decoration: InputDecoration.collapsed(
+              hintText: widget.placeholder,
+              hintStyle: style.copyWith(color: theme.colors.mutedForeground),
+            ),
+            onTap: _show,
+            onChanged: (text) {
+              _show();
+              setState(() {
+                _invalid = null;
+                // Only an exact match is marked, so that Enter after "10:07"
+                // takes 10:07 and not the suggestion beside it.
+                final typed = _parse(text);
+                _active = typed == null ? -1 : _times.indexOf(typed);
+              });
+              _reveal(_active);
+            },
+            // A keyboard on screen has no Enter key to read.
+            onEditingComplete: _commitActive,
           ),
-          onTap: _show,
-          onChanged: (text) {
-            _show();
-            setState(() {
-              _invalid = null;
-              // Only an exact match is marked, so that Enter after "10:07"
-              // takes 10:07 and not the suggestion beside it.
-              final typed = _parse(text);
-              _active = typed == null ? -1 : _times.indexOf(typed);
-            });
-            _reveal(_active);
-          },
-          // A keyboard on screen has no Enter key to read.
-          onEditingComplete: _commitActive,
         ),
       ),
     );

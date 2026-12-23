@@ -7,6 +7,7 @@ import '../internal/anchored_panel.dart';
 import '../internal/multi_combobox_logic.dart';
 import '../internal/pressable.dart';
 import '../theme/refraction_theme.dart';
+import 'field.dart';
 
 /// One choice of a [RefractionMultiCombobox].
 @immutable
@@ -156,7 +157,7 @@ class RefractionMultiCombobox extends StatefulWidget {
   /// Shown in the field while nothing is typed.
   final String? placeholder;
 
-  /// The field's name for a screen reader.
+  /// The name for a screen reader, when no [RefractionField] around it has one.
   final String? semanticLabel;
 
   /// Turns the whole field off.
@@ -576,35 +577,37 @@ class _RefractionMultiComboboxState extends State<RefractionMultiCombobox> {
                 widthFactor: 1,
                 heightFactor: 1,
                 child: IntrinsicWidth(
-                  child: Semantics(
+                  child: RefractionFieldControl(
                     label: widget.semanticLabel,
-                    expanded: _open,
-                    child: TextField(
-                      controller: _text,
-                      focusNode: _focus,
-                      enabled: widget.enabled,
-                      autocorrect: false,
-                      enableSuggestions: false,
-                      style: style,
-                      cursorColor: theme.colors.foreground,
-                      decoration: InputDecoration.collapsed(
-                        hintText: widget.placeholder,
-                        hintStyle: style.copyWith(
-                          color: theme.colors.mutedForeground,
+                    child: Semantics(
+                      expanded: _open,
+                      child: TextField(
+                        controller: _text,
+                        focusNode: _focus,
+                        enabled: widget.enabled,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        style: style,
+                        cursorColor: theme.colors.foreground,
+                        decoration: InputDecoration.collapsed(
+                          hintText: widget.placeholder,
+                          hintStyle: style.copyWith(
+                            color: theme.colors.mutedForeground,
+                          ),
                         ),
+                        onTap: _show,
+                        onChanged: (query) {
+                          _show();
+                          _setQuery(query);
+                        },
+                        // A keyboard on screen has no Enter key to read; its
+                        // action key chooses, and the field keeps the focus.
+                        onEditingComplete: () {
+                          final items = _items();
+                          final active = _activeIndex(items);
+                          if (_open && active >= 0) _choose(items[active]);
+                        },
                       ),
-                      onTap: _show,
-                      onChanged: (query) {
-                        _show();
-                        _setQuery(query);
-                      },
-                      // A keyboard on screen has no Enter key to read; its
-                      // action key chooses, and the field keeps the focus.
-                      onEditingComplete: () {
-                        final items = _items();
-                        final active = _activeIndex(items);
-                        if (_open && active >= 0) _choose(items[active]);
-                      },
                     ),
                   ),
                 ),
