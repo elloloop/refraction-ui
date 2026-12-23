@@ -120,7 +120,7 @@ describe('policy: names and messages', () => {
     t.warn('Saving failed for pat@example.com', { note_id: 'n1' })
     expect(sink.logs[0].message).toBe(REFUSED_NAME)
     expect(sink.logs[0].context).toEqual({ screen: 'notes', client: 'web' })
-    expect(sink.logs[0].key).toBe(`log|warn|${REFUSED_NAME}`)
+    expect(sink.logs[0].key).toBe(`log|warn|${REFUSED_NAME}|[]`)
     expect(warn).toHaveBeenCalledTimes(1)
   })
 

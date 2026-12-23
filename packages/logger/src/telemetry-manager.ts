@@ -12,6 +12,7 @@ import {
   exceptionParts,
   exceptionTypeOf,
   isIgnored,
+  logKey,
   messageOf,
   resolvePolicy,
   type ResolvedPolicy,
@@ -269,7 +270,7 @@ export function createTelemetry(config: TelemetryConfig): Telemetry {
           env: config.env,
           // The app's base context wins over a caller's keys; a related error's context comes last.
           context: { ...attributes, ...base(), ...described },
-          key: `log|${level}|${text}`,
+          key: logKey(level, text, { ...attributes, ...described }),
         }
         deliver((sink) => sink.log(record))
       })

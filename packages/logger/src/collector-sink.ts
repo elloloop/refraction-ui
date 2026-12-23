@@ -152,6 +152,7 @@ export function createCollectorSink(options: CollectorSinkOptions): TelemetrySin
         { message: record.message, level: COLLECTOR_LEVEL[record.level], context: record.context },
         record.key,
         record.timestamp,
+        `log|${record.level}|${record.message}`,
       )
     },
 

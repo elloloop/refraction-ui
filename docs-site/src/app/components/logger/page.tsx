@@ -405,11 +405,14 @@ export default function LoggerPage() {
           <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">release</code> and{' '}
           <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">environment</code>, the
           collector sink sends records to a browser receiver in Faro&apos;s payload shape, with no third-party
-          code. Reports wait up to 5 seconds and go 20 to a request; the same report within a minute is
-          counted, not sent; a receiver that cannot be reached is paused (30 seconds, doubling to 5 minutes)
+          code. Reports wait up to 5 seconds and go 20 to a request. The same report, for a log line the same
+          level, name and details, goes once a minute: its copies are counted, and when the minute ends the
+          last one goes, with <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">repeated</code>{' '}
+          saying how many more there were. One log name sends at most 10 different lines a minute at each
+          level; those past it are counted together in the same way. A receiver that cannot be reached is paused (30 seconds, doubling to 5 minutes)
           and what it missed is counted in a <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">diagnostics_dropped</code> event.
           A failed request is retried once while the page is open. When the page is hidden or closed,
-          what is waiting goes at once, kept alive and within the browser&apos;s keepalive budget: stacks are
+          what is waiting or counted goes at once, kept alive and within the browser&apos;s keepalive budget: stacks are
           cut, then reports are dropped and counted in the same request, rather than sent as requests the
           browser would cancel.
         </p>

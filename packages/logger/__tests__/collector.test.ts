@@ -188,7 +188,7 @@ describe('createCollector (ported reporter behaviour)', () => {
     ])
   })
 
-  it('forgets the oldest failure’s count once it holds too many', async () => {
+  it('sends the oldest report again once it holds too many, and what it counted with a flush', async () => {
     const h = harness()
     // Flushed as an open page would be: 200 closing flushes in a row would, rightly,
     // overrun the keepalive budget, which is not what this test is about.
@@ -201,8 +201,9 @@ describe('createCollector (ported reporter behaviour)', () => {
     h.collector.flush(false)
     await h.tick()
     const sent = h.bodies().flatMap((body) => body.events ?? []).map((item) => item.name)
-    expect(sent).toHaveLength(MAX_KEYS + 2)
-    expect(sent.at(-1)).toBe('e0')
+    expect(sent).toHaveLength(MAX_KEYS + 3)
+    // e0 was pushed out, so it goes as new; the last one's second copy was counted until the flush.
+    expect(sent.slice(-2)).toEqual(['e0', `e${MAX_KEYS}`])
   })
 
   it('pauses after a request the receiver did not take, says so once, and resumes after the pause', async () => {

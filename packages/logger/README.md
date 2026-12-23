@@ -201,13 +201,35 @@ Built-ins:
 - `createConsoleSink(options?)` — the development console transport.
 - `createCollectorSink(options)` — sends to a browser receiver (Grafana Alloy
   `faro.receiver`) in Faro's payload shape, with no third-party code: batches
-  of 20 within 5 s, repeats counted per minute, losses counted
+  of 20 within 5 s, repeats counted (see below), losses counted
   (`diagnostics_dropped`), a pause that doubles to 5 minutes for a receiver
   that cannot be reached, one retry while the page is open, and a closing
   page's requests kept within the browser's 60 KB keepalive budget. With
   `spans`, reported calls go as OTLP spans and timings as measurements.
 - `createNoopTelemetry()` — the kill-switch logger (used internally when
   `enabled: false`).
+
+### Repeats
+
+The collector sends a report once a minute. The same report within it is
+counted, and when the minute ends the last copy goes, with `repeated` saying
+how many **more** there were.
+
+- 5 copies are one line, then one with `repeated: 3`; 2 copies are two lines,
+  the second without `repeated`. The lines sent plus every `repeated` are
+  exactly what happened.
+- A log line is the same when its level, name and details are, in any order.
+  The ids of the trace it is about (`trace_id`, `work_trace_id`) and the base
+  context do not count.
+- One log name sends at most 10 different lines a minute at each level. Past
+  that lines are counted together, and the last of them goes when the minute
+  ends, saying how many more there were: 11 different lines are 10, then the
+  11th.
+- What is counted also goes when the page is hidden or closed, and with
+  `flush()`. Counts wait through a pause, and give way to new reports. One that
+  is lost is counted in `diagnostics_dropped` with every copy it stood for.
+- An exception is the same by its type, value, `source` and top frame, and an
+  event by its key; neither has a limit on how many differ.
 
 ### Utilities
 

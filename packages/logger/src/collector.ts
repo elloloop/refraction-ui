@@ -43,13 +43,22 @@ export const MAX_MEASUREMENT_QUEUE = 50
 /** The most measurements one request carries, beside its reports. */
 export const MAX_MEASUREMENT_BATCH = 20
 /**
- * How long one failure is reported once: the same failure again within it is
- * counted, not sent, and the count goes with its next report (`repeated`). A
- * failure in a render loop or a poll costs one line a minute, not one a frame.
+ * How long one report is sent once: the same report again within it is counted,
+ * not sent. When it ends the last copy goes, saying in `repeated` how many more
+ * there were, and it starts again. A failure in a render loop or a poll costs
+ * one line a minute, not one a frame, and the reports sent plus what they say
+ * in `repeated` are exactly what happened.
  */
 export const REPEAT_WINDOW_MS = 60_000
-/** How many failures' counts are kept at once; past it the oldest are forgotten. */
+/** How many reports' repeats are counted at once; past it the oldest's last copy goes early. */
 export const MAX_KEYS = 200
+/**
+ * The most lines one group (a log's name at one level) sends within
+ * REPEAT_WINDOW_MS. Lines past it are counted together, and the last of them
+ * goes as soon as the group may send again, saying in `repeated` how many more
+ * there were.
+ */
+export const MAX_LINES_PER_NAME = 10
 /**
  * How long nothing is sent after a request the receiver did not take: doubled
  * with each one lost in a row, up to the most, and reset by one that gets
@@ -135,10 +144,11 @@ export interface CollectorOptions {
 export interface Collector {
   /**
    * Queues `item`, unless a report with the same `key` went within
-   * REPEAT_WINDOW_MS, which this counts instead. `at` is when it was made
-   * (default: now).
+   * REPEAT_WINDOW_MS or its `group` sent MAX_LINES_PER_NAME in that time: then
+   * it is counted, and the last one counted goes later for them all. `at` is
+   * when it was made (default: now). Without a `group` only its key limits it.
    */
-  report(item: CollectorReport, key: string, at?: number): void
+  report(item: CollectorReport, key: string, at?: number, group?: string): void
   /**
    * Queues a finished call's span in its own queue of MAX_SPAN_QUEUE, the
    * oldest dropped and counted past it. The one that fills a batch
@@ -150,7 +160,7 @@ export interface Collector {
   /** Queues a measurement made at `at` (default: now); never counted as a repeat. */
   measurement(item: CollectorMeasurementReport, at?: number): void
   /**
-   * Sends everything waiting now. `closing` (the default) says the page is
+   * Sends everything waiting now, counted copies too. `closing` (the default) says the page is
    * being hidden or closed: requests stay within the keepalive budget and are
    * not retried.
    */
@@ -201,12 +211,34 @@ function bytesOf(text: string): number {
   return new TextEncoder().encode(text).byteLength
 }
 
-interface Seen {
-  until: number
-  repeats: number
+/** A report as it was made, and what may hold it back. */
+interface Line {
+  readonly item: CollectorReport
+  readonly key: string
+  readonly at: number
+  readonly group: string | undefined
 }
 
-/** `item` stamped at `at`, carrying `repeated` when earlier copies of it were counted. */
+/** What is counted under one key, or for one group past its limit. */
+interface Counted {
+  /** Until when the report sent under this key holds its copies back. */
+  readonly until: number
+  readonly group: string | undefined
+  /** Whether this counts the lines a group could not send, not the copies of one it did. */
+  readonly over: boolean
+  /** The last one counted, which goes for them all. */
+  last?: Line
+  count: number
+}
+
+/** An item waiting or sent, and how many reports and spans are lost with it. */
+interface Queued {
+  readonly item: CollectorItem
+  readonly reports: number
+  readonly spans: number
+}
+
+/** `item` stamped at `at`, carrying `repeated` when it stands for others too. */
 function stamped(item: CollectorReport, at: number, repeats: number): CollectorItem {
   const timestamp = new Date(at).toISOString()
   const repeated: Record<string, string> = repeats > 0 ? { repeated: String(repeats) } : {}
@@ -216,29 +248,29 @@ function stamped(item: CollectorReport, at: number, repeats: number): CollectorI
 
 /** What one request carries: reports, call spans and measurements, each in its own list. */
 interface Batch {
-  readonly items: CollectorItem[]
+  readonly items: Queued[]
   readonly spans: CollectorSpan[]
   readonly measurements: CollectorMeasurement[]
 }
 
-/** How many reports and spans `items` stand for: each item, and what an earlier count in it said was lost. */
-function tally(items: readonly CollectorItem[]): { reports: number; spans: number } {
+/** How many reports and spans `items` stand for. */
+function tally(items: readonly Queued[]): { reports: number; spans: number } {
   let reports = 0
   let spans = 0
-  for (const item of items) {
-    const counted = 'name' in item && item.name === DROPPED_EVENT
-    if (!counted) reports += 1
-    else if (item.attributes.kind === DROPPED_SPANS) spans += Number(item.attributes.count)
-    else reports += Number(item.attributes.count)
+  for (const queued of items) {
+    reports += queued.reports
+    spans += queued.spans
   }
   return { reports, spans }
 }
 
-/** `item` with its stack cut to CLOSING_FRAMES, when it is an exception with more. */
-function trimmed(item: CollectorItem): CollectorItem {
-  if (!('type' in item) || item.stacktrace === undefined) return item
-  if (item.stacktrace.frames.length <= CLOSING_FRAMES) return item
-  return { ...item, stacktrace: { frames: item.stacktrace.frames.slice(0, CLOSING_FRAMES) } }
+/** `queued` with its stack cut to CLOSING_FRAMES, when it is an exception with more. */
+function trimmed(queued: Queued): Queued {
+  const { item } = queued
+  if (!('type' in item) || item.stacktrace === undefined) return queued
+  if (item.stacktrace.frames.length <= CLOSING_FRAMES) return queued
+  const frames = item.stacktrace.frames.slice(0, CLOSING_FRAMES)
+  return { ...queued, item: { ...item, stacktrace: { frames } } }
 }
 
 /** A collector that batches, limits and sends reports to the receiver at `options.url`. */
@@ -248,10 +280,11 @@ export function createCollector(options: CollectorOptions): Collector {
   const now = options.now ?? (() => Date.now())
   const setTimer = options.setTimer ?? ((run, ms) => void setTimeout(run, ms))
   const warn = options.warn ?? ((message: string) => console.warn(message))
-  const seen = new Map<string, Seen>()
+  /** What was sent lately or is counted, by key, the oldest first. */
+  const counted = new Map<string, Counted>()
   /** Batches waiting for their one retry; a closing page sends them at once. */
   const retrying = new Set<Batch>()
-  let queue: CollectorItem[] = []
+  let queue: Queued[] = []
   let spanQueue: CollectorSpan[] = []
   let measurementQueue: CollectorMeasurement[] = []
   /** Reports and measurements that never reached the receiver, not yet said. */
@@ -284,12 +317,94 @@ export function createCollector(options: CollectorOptions): Collector {
     }
   }
 
-  function remember(key: string, at: number): number {
-    const before = seen.get(key)
-    seen.delete(key)
-    if (seen.size >= MAX_KEYS) seen.delete(seen.keys().next().value as string)
-    seen.set(key, { until: at + REPEAT_WINDOW_MS, repeats: 0 })
-    return before?.repeats ?? 0
+  /** Queues `line`, standing for `count` reports. */
+  function enqueue(line: Line, count: number): void {
+    queue.push({ item: stamped(line.item, line.at, count - 1), reports: count, spans: 0 })
+  }
+
+  /** Starts counting under `key`. A full table lets its oldest go: what that counted is sent, not lost. */
+  function startCounting(key: string, group: string | undefined, over: boolean): Counted {
+    if (counted.size >= MAX_KEYS) {
+      const [oldest, entry] = counted.entries().next().value as [string, Counted]
+      counted.delete(oldest)
+      if (entry.last !== undefined) enqueue(entry.last, entry.count)
+    }
+    const entry: Counted = { until: now() + REPEAT_WINDOW_MS, group, over, count: 0 }
+    counted.set(key, entry)
+    return entry
+  }
+
+  function countIn(entry: Counted, line: Line, count: number): void {
+    entry.last = line
+    entry.count += count
+    wait()
+  }
+
+  /** Whether `group` has sent all it may for now. */
+  function atLimit(group: string | undefined): boolean {
+    if (group === undefined) return false
+    let sent = 0
+    for (const entry of counted.values()) {
+      if (!entry.over && entry.group === group && now() < entry.until) sent += 1
+    }
+    return sent >= MAX_LINES_PER_NAME
+  }
+
+  /**
+   * Queues `line`, standing for `count` reports, or counts it: with its own
+   * copies when one went lately, or, unless `always`, with its group's other
+   * lines past the limit.
+   */
+  function place(line: Line, count: number, always = false): void {
+    const same = counted.get(line.key)
+    if (same !== undefined && (same.last !== undefined || now() < same.until)) {
+      countIn(same, line, count)
+      return
+    }
+    if (!always && atLimit(line.group)) {
+      const key = `over|${line.group}`
+      countIn(counted.get(key) ?? startCounting(key, line.group, true), line, count)
+      return
+    }
+    if (queue.length >= MAX_QUEUE) {
+      dropped += count
+      return
+    }
+    // Taken out and put back at the end: the table's order is its age.
+    counted.delete(line.key)
+    startCounting(line.key, line.group, false)
+    enqueue(line, count)
+    wait()
+  }
+
+  /**
+   * The next counted line that may go, or any when `everything`. A group's
+   * lines past its limit come before its repeats, which would otherwise take
+   * every place again.
+   */
+  function nextCounted(everything: boolean): { key: string; last: Line; count: number } | undefined {
+    let repeat: { key: string; last: Line; count: number } | undefined
+    for (const [key, { last, count, over, group, until }] of counted) {
+      if (last === undefined) continue
+      if (over && (everything || !atLimit(group))) return { key, last, count }
+      if (!over && (everything || now() >= until)) repeat ??= { key, last, count }
+    }
+    return repeat
+  }
+
+  /** Queues counted lines while the next request has room beside new reports; the rest stay counted. */
+  function releaseCounted(everything: boolean): void {
+    while (queue.length < MAX_BATCH) {
+      const next = nextCounted(everything)
+      if (next === undefined) return
+      counted.delete(next.key)
+      place(next.last, next.count, everything)
+    }
+  }
+
+  function isCounting(): boolean {
+    for (const entry of counted.values()) if (entry.last !== undefined) return true
+    return false
   }
 
   /** A request was not taken: pause (at least `atLeast`), doubling the next pause, and say so once. */
@@ -301,10 +416,14 @@ export function createCollector(options: CollectorOptions): Collector {
     warn(RECEIVER_UNREACHABLE)
   }
 
-  function droppedItem(count: number, kind?: typeof DROPPED_SPANS): CollectorItem {
+  function droppedItem(count: number, kind?: typeof DROPPED_SPANS): Queued {
     const attributes: Record<string, string> =
       kind === undefined ? { count: String(count) } : { count: String(count), kind }
-    return stamped({ name: DROPPED_EVENT, domain: options.domain, attributes }, now(), 0)
+    return {
+      item: stamped({ name: DROPPED_EVENT, domain: options.domain, attributes }, now(), 0),
+      reports: kind === undefined ? count : 0,
+      spans: kind === undefined ? 0 : count,
+    }
   }
 
   /** Counts what `batch` stood for as lost: its reports and measurements, and its spans apart. */
@@ -317,7 +436,8 @@ export function createCollector(options: CollectorOptions): Collector {
   function bodyOf(batch: Batch): string {
     const resource = options.resource
     const calls = resource === undefined ? undefined : { resource, spans: batch.spans }
-    return JSON.stringify(collectorBody(options.meta(), batch.items, calls, batch.measurements))
+    const items = batch.items.map((queued) => queued.item)
+    return JSON.stringify(collectorBody(options.meta(), items, calls, batch.measurements))
   }
 
   /**
@@ -335,7 +455,7 @@ export function createCollector(options: CollectorOptions): Collector {
     let lostHere = 0
     let lostSpansHere = 0
     const compose = (spans: CollectorSpan[]): Batch => {
-      const counts: CollectorItem[] = [
+      const counts: Queued[] = [
         ...(lostHere > 0 ? [droppedItem(lostHere)] : []),
         ...(lostSpansHere > 0 ? [droppedItem(lostSpansHere, DROPPED_SPANS)] : []),
       ]
@@ -454,6 +574,8 @@ export function createCollector(options: CollectorOptions): Collector {
       queue = []
       spanQueue = []
       measurementQueue = []
+      // What is counted is kept, and goes once the pause is over.
+      if (isCounting()) wait()
       return
     }
     if (dropped > 0) {
@@ -468,12 +590,13 @@ export function createCollector(options: CollectorOptions): Collector {
     }
     const waiting = (): boolean =>
       queue.length > 0 || spanQueue.length > 0 || measurementQueue.length > 0
-    if (!waiting()) return
     do {
+      releaseCounted(all)
+      if (!waiting()) break
       // A closing page shares one keepalive budget across its requests: while
       // more reports wait behind this batch, spans and measurements stay back,
       // so they cannot spend the room a later report needs.
-      const reportsBehind = closing && queue.length > MAX_BATCH
+      const reportsBehind = closing && (queue.length > MAX_BATCH || isCounting())
       send(
         {
           items: queue.splice(0, MAX_BATCH),
@@ -484,8 +607,8 @@ export function createCollector(options: CollectorOptions): Collector {
         0,
         early,
       )
-    } while (all && waiting())
-    if (waiting()) wait()
+    } while (all && (waiting() || isCounting()))
+    if (waiting() || isCounting()) wait()
   }
 
   /**
@@ -509,19 +632,8 @@ export function createCollector(options: CollectorOptions): Collector {
   }
 
   return {
-    report(item, key, at = now()) {
-      if (stopped) return
-      const known = seen.get(key)
-      if (known !== undefined && now() < known.until) {
-        known.repeats += 1
-        return
-      }
-      if (queue.length >= MAX_QUEUE) {
-        dropped += 1
-        return
-      }
-      queue.push(stamped(item, at, remember(key, at)))
-      wait()
+    report(item, key, at = now(), group) {
+      if (!stopped) place({ item, key, at, group }, 1)
     },
     span(span) {
       if (stopped || options.resource === undefined) return
@@ -548,6 +660,7 @@ export function createCollector(options: CollectorOptions): Collector {
       queue = []
       spanQueue = []
       measurementQueue = []
+      counted.clear()
       retrying.clear()
     },
   }
