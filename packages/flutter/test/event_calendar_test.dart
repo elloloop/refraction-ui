@@ -232,6 +232,7 @@ void main() {
       DateTime? now,
       List<_Event> events = const [],
       bool create = true,
+      bool select = true,
       TextDirection direction = TextDirection.ltr,
       double width = 760,
       double scale = 1,
@@ -267,7 +268,9 @@ void main() {
                         onViewChanged: views.add,
                         onDateChanged: dates.add,
                         onCreate: create ? created.add : null,
-                        onSelectEvent: (e) => selected.add(e.id),
+                        onSelectEvent: select
+                            ? (e) => selected.add(e.id)
+                            : null,
                       ),
                     ),
                   ),
@@ -315,6 +318,33 @@ void main() {
       _event('Night', DateTime(2026, 10, 13, 13), DateTime(2026, 10, 14, 9)),
       _event('Holiday', _now, _now, allDay: true),
     ];
+
+    testWidgets('without a handler are read and cannot be pressed', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        calendar(
+          select: false,
+          view: _month,
+          events: [
+            _event(
+              'Review',
+              DateTime(2026, 10, 14, 9),
+              DateTime(2026, 10, 14, 10),
+            ),
+          ],
+        ),
+      );
+      final node = tester.getSemantics(
+        cell('Review, 9:00 AM – 10:00 AM, Wednesday, October 14, 2026'),
+      );
+      expect(node.flagsCollection.isButton, isFalse);
+      await tester.tap(find.text('Review'));
+      await tester.pumpAndSettle();
+      expect(created, isEmpty);
+      semantics.dispose();
+    });
 
     testWidgets('names the period in each view and pages through', (
       tester,

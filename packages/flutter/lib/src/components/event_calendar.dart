@@ -689,7 +689,9 @@ class _RefractionEventCalendarState extends State<RefractionEventCalendar> {
         stacked: timed,
         continuesBefore: piece.continuesBefore,
         continuesAfter: piece.continuesAfter,
-        onPressed: () => widget.onSelectEvent?.call(event),
+        onPressed: widget.onSelectEvent == null
+            ? null
+            : () => widget.onSelectEvent!(event),
       ),
     );
   }
@@ -1460,7 +1462,9 @@ class _EventBlock extends StatelessWidget {
   final bool stacked;
   final bool continuesBefore;
   final bool continuesAfter;
-  final VoidCallback onPressed;
+
+  /// What a press does. Without it the block is only read.
+  final VoidCallback? onPressed;
 
   const _EventBlock({
     required this.event,
@@ -1534,38 +1538,44 @@ class _EventBlock extends StatelessWidget {
               );
             },
           );
-    return Pressable(
-      onPressed: onPressed,
-      builder: (context, hovered, focused) => Semantics(
-        label: label,
-        child: ExcludeSemantics(
-          child: Container(
-            clipBehavior: Clip.hardEdge,
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-            decoration: BoxDecoration(
-              color: hovered
-                  ? Color.alphaBlend(
-                      theme.colors.foreground.withValues(alpha: 0.08),
-                      background,
-                    )
-                  : background,
-              borderRadius: BorderRadius.circular(theme.radiusSm),
-              border: Border.all(
-                color: focused ? theme.colors.ring : theme.colors.background,
-                width: focused ? 2 : 1,
-              ),
+    Widget block(BuildContext context, bool hovered, bool focused) => Semantics(
+      container: onPressed == null,
+      label: label,
+      child: ExcludeSemantics(
+        child: Container(
+          clipBehavior: Clip.hardEdge,
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+          decoration: BoxDecoration(
+            color: hovered
+                ? Color.alphaBlend(
+                    theme.colors.foreground.withValues(alpha: 0.08),
+                    background,
+                  )
+                : background,
+            borderRadius: BorderRadius.circular(theme.radiusSm),
+            border: Border.all(
+              color: focused ? theme.colors.ring : theme.colors.background,
+              width: focused ? 2 : 1,
             ),
-            // A short event shows what fits of it.
-            child: OverflowBox(
-              alignment: AlignmentDirectional.topStart,
-              minHeight: 0,
-              maxHeight: double.infinity,
-              child: content,
-            ),
+          ),
+          // A short event shows what fits of it.
+          child: OverflowBox(
+            alignment: AlignmentDirectional.topStart,
+            minHeight: 0,
+            maxHeight: double.infinity,
+            child: content,
           ),
         ),
       ),
     );
+    return onPressed == null
+        // Takes the press, so that it does not ask for a new event below.
+        ? GestureDetector(
+            excludeFromSemantics: true,
+            onTap: () {},
+            child: block(context, false, false),
+          )
+        : Pressable(onPressed: onPressed, builder: block);
   }
 }
 
