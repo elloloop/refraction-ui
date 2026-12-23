@@ -70,6 +70,7 @@ export 'src/components/snackbar.dart';
 export 'src/components/swatch_picker.dart';
 export 'src/components/tooltip.dart';
 export 'src/components/file_upload.dart';
+export 'src/components/link_preview.dart';
 export 'src/components/card.dart';
 export 'src/components/card_grid.dart';
 export 'src/components/date_picker.dart';
