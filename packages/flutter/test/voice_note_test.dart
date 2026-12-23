@@ -1,0 +1,231 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:refraction_ui/refraction_ui.dart';
+
+Widget app(
+  Widget child, {
+  TextDirection direction = TextDirection.ltr,
+  bool still = false,
+  double width = 320,
+  double scale = 1,
+}) => MaterialApp(
+  home: RefractionTheme(
+    data: RefractionThemeData.minimalLight(),
+    child: MediaQuery(
+      data: MediaQueryData(
+        disableAnimations: still,
+        textScaler: TextScaler.linear(scale),
+      ),
+      child: Directionality(
+        textDirection: direction,
+        child: Scaffold(
+          body: SingleChildScrollView(
+            child: Center(
+              child: SizedBox(width: width, child: child),
+            ),
+          ),
+        ),
+      ),
+    ),
+  ),
+);
+
+void main() {
+  late List<String> calls;
+  late List<Duration> seeks;
+  setUp(() {
+    calls = [];
+    seeks = [];
+  });
+
+  RefractionVoiceNote note({
+    RefractionVoiceNoteStatus status = RefractionVoiceNoteStatus.paused,
+    Duration position = const Duration(seconds: 12),
+    Duration? duration = const Duration(seconds: 40),
+    double? rate,
+    List<double> rates = const [1, 1.5, 2],
+    ValueChanged<double>? onRateChanged,
+  }) => RefractionVoiceNote(
+    samples: const [0.2, 0.8, 0.4],
+    status: status,
+    position: position,
+    duration: duration,
+    rate: rate,
+    rates: rates,
+    onRateChanged: onRateChanged,
+    onPlay: () => calls.add('play'),
+    onPause: () => calls.add('pause'),
+    onSeek: seeks.add,
+  );
+
+  Finder wave() => find.byType(RefractionWaveform).first;
+
+  testWidgets('plays, pauses and shows the time', (tester) async {
+    await tester.pumpWidget(app(note()));
+    expect(find.text('0:12 / 0:40'), findsOneWidget);
+    await tester.tap(find.byTooltip('Play'));
+    await tester.pumpWidget(
+      app(note(status: RefractionVoiceNoteStatus.playing)),
+    );
+    await tester.tap(find.byTooltip('Pause'));
+    await tester.pumpWidget(app(note(status: RefractionVoiceNoteStatus.ended)));
+    await tester.tap(find.byTooltip('Play'));
+    expect(calls, ['play', 'pause', 'play']);
+  });
+
+  testWidgets('seeks to a press and along a drag, within the note', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(note()));
+    final box = tester.getRect(wave());
+
+    await tester.tapAt(Offset(box.left + box.width / 4, box.center.dy));
+    expect(seeks.single.inSeconds, 10);
+
+    seeks.clear();
+    await tester.dragFrom(box.center, Offset(box.width, 0));
+    expect(seeks.last, const Duration(seconds: 40));
+  });
+
+  testWidgets('seeks with the keys', (tester) async {
+    await tester.pumpWidget(app(note()));
+    // Play, then the waveform.
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    for (final key in [
+      LogicalKeyboardKey.arrowRight,
+      LogicalKeyboardKey.arrowUp,
+      LogicalKeyboardKey.arrowLeft,
+      LogicalKeyboardKey.arrowDown,
+      LogicalKeyboardKey.home,
+      LogicalKeyboardKey.end,
+      LogicalKeyboardKey.keyA,
+    ]) {
+      await tester.sendKeyEvent(key);
+    }
+    expect(seeks.map((s) => s.inSeconds), [17, 17, 7, 7, 0, 40]);
+  });
+
+  testWidgets('runs time the way the text does', (tester) async {
+    await tester.pumpWidget(app(note(), direction: TextDirection.rtl));
+    final box = tester.getRect(wave());
+    await tester.tapAt(Offset(box.left + box.width / 4, box.center.dy));
+    expect(seeks.single.inSeconds, 30);
+
+    seeks.clear();
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    expect(seeks.map((s) => s.inSeconds).toSet(), {17, 7});
+  });
+
+  testWidgets('is a slider to a screen reader', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(app(note()));
+
+    final slider = find.semantics.byLabel('Seek');
+    expect(slider, findsOne);
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Seek')),
+      isSemantics(
+        isSlider: true,
+        value: '0:12 of 0:40',
+        increasedValue: '0:17 of 0:40',
+        decreasedValue: '0:07 of 0:40',
+        hasIncreaseAction: true,
+        hasDecreaseAction: true,
+      ),
+    );
+    tester.semantics.increase(slider);
+    tester.semantics.decrease(slider);
+    expect(seeks.map((s) => s.inSeconds), [17, 7]);
+    expect(find.bySemanticsLabel('Voice note'), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('cannot seek without a length, but still shows the time', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(note(duration: null)));
+    expect(find.text('0:12 / 0:00'), findsOneWidget);
+    await tester.tap(wave());
+    expect(seeks, isEmpty);
+  });
+
+  testWidgets('steps through the speeds', (tester) async {
+    final handle = tester.ensureSemantics();
+    final rates = <double>[];
+    await tester.pumpWidget(app(note(onRateChanged: rates.add)));
+
+    for (final label in ['1×', '1.5×', '2×']) {
+      await tester.tap(find.text(label));
+      await tester.pump();
+    }
+    expect(rates, [1.5, 2, 1]);
+
+    tester.semantics.tap(find.semantics.byLabel('Playback speed 1×'));
+    expect(rates.last, 1.5);
+
+    // The app's own speed, not in the list, starts the list again.
+    await tester.pumpWidget(app(note(rate: 3, onRateChanged: rates.add)));
+    await tester.tap(find.text('3×'));
+    expect(rates.last, 1);
+
+    await tester.pumpWidget(
+      app(note(rate: -1, rates: const [], onRateChanged: rates.add)),
+    );
+    await tester.tap(find.text('1×'));
+    expect(rates.last, 1);
+    handle.dispose();
+  });
+
+  testWidgets('says that it is loading', (tester) async {
+    await tester.pumpWidget(
+      app(note(status: RefractionVoiceNoteStatus.loading)),
+    );
+    expect(find.text('Loading…'), findsOneWidget);
+    expect(
+      tester
+          .widget<CircularProgressIndicator>(
+            find.byType(CircularProgressIndicator),
+          )
+          .value,
+      isNull,
+    );
+
+    await tester.pumpWidget(
+      app(note(status: RefractionVoiceNoteStatus.loading), still: true),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Loading…'), findsOneWidget);
+  });
+
+  testWidgets('stops everything when the audio fails', (tester) async {
+    await tester.pumpWidget(app(note(status: RefractionVoiceNoteStatus.error)));
+    expect(find.text('This voice note could not be played'), findsOneWidget);
+
+    await tester.tap(find.byType(RefractionIconButton));
+    await tester.tap(find.text('1×'));
+    await tester.tap(wave());
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.end);
+    expect(calls, isEmpty);
+    expect(seeks, isEmpty);
+  });
+
+  testWidgets('fits large text in a narrow space', (tester) async {
+    await tester.pumpWidget(
+      app(
+        note(status: RefractionVoiceNoteStatus.error),
+        width: 220,
+        scale: 3,
+        direction: TextDirection.rtl,
+      ),
+    );
+    expect(tester.takeException(), isNull);
+  });
+}
