@@ -211,6 +211,7 @@ export 'src/components/infinite_canvas.dart';
 export 'src/components/sticky_note.dart';
 export 'src/components/flow_editor.dart';
 export 'src/components/graph_view.dart';
+export 'src/components/hierarchy_canvas.dart';
 export 'src/components/live_cursors.dart';
 export 'src/components/mini_map.dart';
 

@@ -157,7 +157,8 @@ void main() {
         find.descendant(of: table, matching: find.byType(Scrollable)),
       );
       expect(scroll.position.maxScrollExtent, greaterThan(0));
-      if (FocusManager.instance.primaryFocus?.debugLabel != 'RefractionTable') {
+      if (FocusManager.instance.primaryFocus?.debugLabel !=
+          'KeyboardScrollRegion') {
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.pump();
       }
@@ -184,7 +185,7 @@ void main() {
     await tester.pump();
     expect(
       FocusManager.instance.primaryFocus?.debugLabel,
-      isNot('RefractionTable'),
+      isNot('KeyboardScrollRegion'),
     );
   });
 

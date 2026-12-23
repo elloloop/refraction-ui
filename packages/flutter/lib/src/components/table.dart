@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
+import '../internal/keyboard_scroll_region.dart';
 import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
 
@@ -152,44 +152,12 @@ class RefractionTable extends StatefulWidget {
 }
 
 class _RefractionTableState extends State<RefractionTable> {
-  static const double _step = 48;
-
   final _scroll = ScrollController();
-  late final _focusNode = FocusNode(debugLabel: 'RefractionTable')
-    ..addListener(() => setState(() {}));
-  bool _scrolls = false;
 
   @override
   void dispose() {
     _scroll.dispose();
-    _focusNode.dispose();
     super.dispose();
-  }
-
-  bool _onMetrics(ScrollMetricsNotification notification) {
-    final scrolls = notification.metrics.maxScrollExtent > 0;
-    if (scrolls != _scrolls) setState(() => _scrolls = scrolls);
-    return false;
-  }
-
-  KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
-    if (event is KeyUpEvent || !node.hasPrimaryFocus) {
-      return KeyEventResult.ignored;
-    }
-    final rtl = Directionality.of(context) == TextDirection.rtl;
-    final direction = switch (event.logicalKey) {
-      LogicalKeyboardKey.arrowRight => rtl ? -1 : 1,
-      LogicalKeyboardKey.arrowLeft => rtl ? 1 : -1,
-      _ => 0,
-    };
-    if (direction == 0) return KeyEventResult.ignored;
-    _scroll.jumpTo(
-      (_scroll.offset + direction * _step).clamp(
-        0,
-        _scroll.position.maxScrollExtent,
-      ),
-    );
-    return KeyEventResult.handled;
   }
 
   Widget _head(RefractionThemeData theme, RefractionTableColumn column) {
@@ -286,37 +254,19 @@ class _RefractionTableState extends State<RefractionTable> {
     );
   }
 
-  Widget _scrolling(RefractionThemeData theme) =>
-      NotificationListener<ScrollMetricsNotification>(
-        onNotification: _onMetrics,
-        child: Focus(
-          focusNode: _focusNode,
-          canRequestFocus: _scrolls,
-          skipTraversal: !_scrolls,
-          onKeyEvent: _onKeyEvent,
-          child: DecoratedBox(
-            position: DecorationPosition.foreground,
-            decoration: BoxDecoration(
-              border: _focusNode.hasPrimaryFocus
-                  ? Border.all(color: theme.colors.ring, width: 2)
-                  : null,
-            ),
-            child: LayoutBuilder(
-              builder: (context, constraints) => Scrollbar(
-                controller: _scroll,
-                child: SingleChildScrollView(
-                  controller: _scroll,
-                  scrollDirection: Axis.horizontal,
-                  child: _AtLeast(
-                    width: constraints.maxWidth,
-                    child: _table(theme),
-                  ),
-                ),
-              ),
-            ),
-          ),
+  Widget _scrolling(RefractionThemeData theme) => KeyboardScrollRegion(
+    horizontal: _scroll,
+    child: LayoutBuilder(
+      builder: (context, constraints) => Scrollbar(
+        controller: _scroll,
+        child: SingleChildScrollView(
+          controller: _scroll,
+          scrollDirection: Axis.horizontal,
+          child: _AtLeast(width: constraints.maxWidth, child: _table(theme)),
         ),
-      );
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
