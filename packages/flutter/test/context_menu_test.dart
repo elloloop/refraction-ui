@@ -1,0 +1,330 @@
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:refraction_ui/refraction_ui.dart';
+
+void main() {
+  final done = <String>[];
+  final openings = <bool>[];
+
+  setUp(() {
+    done.clear();
+    openings.clear();
+  });
+
+  List<RefractionDropdownEntry> items({
+    bool hidden = false,
+    String sort = 'Name',
+  }) => [
+    RefractionDropdownItem(
+      label: 'Rename',
+      onSelected: () => done.add('rename'),
+    ),
+    RefractionContextMenuItem(
+      label: 'Delete',
+      destructive: true,
+      shortcut: 'Del',
+      icon: const Icon(Icons.delete_outline),
+      onSelected: () => done.add('delete'),
+    ),
+    const RefractionContextMenuItem(label: 'Move', disabled: true, inset: true),
+    RefractionContextMenuCheckboxItem(
+      label: 'Show hidden',
+      checked: hidden,
+      onChanged: (value) => done.add('hidden $value'),
+    ),
+    for (final name in ['Name', 'Date'])
+      RefractionContextMenuRadioItem<String>(
+        label: 'By $name',
+        value: name,
+        groupValue: sort,
+        onChanged: (value) => done.add('sort $value'),
+      ),
+  ];
+
+  Widget app(Widget child, {TextDirection direction = TextDirection.ltr}) =>
+      MaterialApp(
+        builder: (context, app) => Directionality(
+          textDirection: direction,
+          child: RefractionTheme(
+            data: RefractionThemeData.minimalLight(),
+            child: app!,
+          ),
+        ),
+        home: Scaffold(body: Center(child: child)),
+      );
+
+  Widget menu({
+    bool enabled = true,
+    bool focusable = true,
+    List<RefractionDropdownEntry>? entries,
+    Widget? child,
+  }) => RefractionContextMenu(
+    enabled: enabled,
+    focusable: focusable,
+    items: entries ?? items(),
+    onOpenChanged: openings.add,
+    child:
+        child ??
+        const SizedBox(width: 200, height: 100, child: Text('notes.txt')),
+  );
+
+  final target = find.text('notes.txt');
+
+  Future<void> rightClick(WidgetTester tester, Offset at) async {
+    await tester.tapAt(
+      at,
+      buttons: kSecondaryButton,
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> key(WidgetTester tester, LogicalKeyboardKey key) async {
+    await tester.sendKeyEvent(key);
+    await tester.pumpAndSettle();
+  }
+
+  bool focused(WidgetTester tester, String label) =>
+      Focus.of(tester.element(find.text(label))).hasPrimaryFocus;
+
+  testWidgets('a secondary click opens at the pointer and chooses', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(menu()));
+    final at = tester.getCenter(target);
+    await rightClick(tester, at);
+    final row = tester.getRect(find.widgetWithText(MenuItemButton, 'Rename'));
+    expect(row.left, moreOrLessEquals(at.dx, epsilon: 2));
+    expect(row.top, moreOrLessEquals(at.dy, epsilon: 6));
+
+    await tester.tap(find.text('Rename'));
+    await tester.pumpAndSettle();
+    expect(done, ['rename']);
+    expect(find.text('Rename'), findsNothing);
+    expect(openings, [true, false]);
+  });
+
+  testWidgets('a second click moves the menu; an outside press closes it', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(menu()));
+    final start = tester.getTopLeft(find.byType(RefractionContextMenu));
+    await rightClick(tester, start + const Offset(10, 10));
+    final first = tester.getTopLeft(find.text('Rename'));
+    await rightClick(tester, start + const Offset(190, 4));
+    expect(find.text('Rename'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('Rename')).dx, greaterThan(first.dx));
+
+    await tester.tapAt(const Offset(2, 2));
+    await tester.pumpAndSettle();
+    expect(find.text('Rename'), findsNothing);
+  });
+
+  testWidgets('a long press opens for a finger, not for a mouse', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(menu()));
+    await tester.longPress(target, kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(find.text('Rename'), findsNothing);
+    await tester.longPress(target);
+    await tester.pumpAndSettle();
+    expect(find.text('Rename'), findsOneWidget);
+    expect(done, isEmpty);
+  });
+
+  testWidgets('at a corner it stays inside the window, above the pointer', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(Align(alignment: Alignment.bottomRight, child: menu())),
+    );
+    await rightClick(tester, const Offset(790, 590));
+    final panel = tester.getRect(find.widgetWithText(MenuItemButton, 'Rename'));
+    final last = tester.getRect(find.widgetWithText(MenuItemButton, 'By Date'));
+    expect(panel.right, lessThanOrEqualTo(800));
+    expect(last.bottom, moreOrLessEquals(590, epsilon: 6));
+  });
+
+  testWidgets('right to left it opens towards the left', (tester) async {
+    await tester.pumpWidget(app(menu(), direction: TextDirection.rtl));
+    final at = tester.getCenter(target);
+    await rightClick(tester, at);
+    final row = tester.getRect(find.widgetWithText(MenuItemButton, 'Rename'));
+    expect(row.right, moreOrLessEquals(at.dx, epsilon: 2));
+  });
+
+  for (final direction in TextDirection.values) {
+    testWidgets('Shift+F10 and the Menu key open under it, $direction', (
+      tester,
+    ) async {
+      // A short menu, so that there is room for it below the child.
+      await tester.pumpWidget(
+        app(menu(entries: items().sublist(0, 2)), direction: direction),
+      );
+      await key(tester, LogicalKeyboardKey.tab);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await key(tester, LogicalKeyboardKey.f10);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      expect(focused(tester, 'Rename'), isTrue);
+      // The destructive row is tinted while it has the focus.
+      await key(tester, LogicalKeyboardKey.arrowDown);
+      expect(focused(tester, 'Delete'), isTrue);
+      final box = tester.getRect(find.byType(RefractionContextMenu));
+      final row = tester.getRect(find.widgetWithText(MenuItemButton, 'Rename'));
+      expect(row.top, moreOrLessEquals(box.bottom, epsilon: 6));
+      expect(
+        direction == TextDirection.ltr ? row.left : row.right,
+        moreOrLessEquals(
+          direction == TextDirection.ltr ? box.left : box.right,
+          epsilon: 2,
+        ),
+      );
+
+      await key(tester, LogicalKeyboardKey.escape);
+      expect(find.text('Rename'), findsNothing);
+      expect(Focus.of(tester.element(target)).hasPrimaryFocus, isTrue);
+      await key(tester, LogicalKeyboardKey.contextMenu);
+      expect(find.text('Rename'), findsOneWidget);
+    });
+  }
+
+  testWidgets('the focus goes back to the field it was opened from', (
+    tester,
+  ) async {
+    final field = FocusNode();
+    addTearDown(field.dispose);
+    await tester.pumpWidget(
+      app(
+        menu(
+          focusable: false,
+          child: SizedBox(width: 200, child: TextField(focusNode: field)),
+        ),
+      ),
+    );
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    await key(tester, LogicalKeyboardKey.contextMenu);
+    expect(field.hasPrimaryFocus, isFalse);
+    await key(tester, LogicalKeyboardKey.escape);
+    expect(field.hasPrimaryFocus, isTrue);
+  });
+
+  testWidgets('checkable rows report and change their state', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      app(menu(entries: items(hidden: true, sort: 'Date'))),
+    );
+    await rightClick(tester, tester.getCenter(target));
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Show hidden')),
+      isSemantics(hasCheckedState: true, isChecked: true),
+    );
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('By Name')),
+      isSemantics(
+        hasCheckedState: true,
+        isChecked: false,
+        isInMutuallyExclusiveGroup: true,
+      ),
+    );
+    // Down past Delete and the disabled row.
+    for (var i = 0; i < 3; i++) {
+      await key(tester, LogicalKeyboardKey.arrowDown);
+    }
+    expect(focused(tester, 'Show hidden'), isTrue);
+    await tester.tap(find.text('Show hidden'));
+    await tester.pumpAndSettle();
+    await rightClick(tester, tester.getCenter(target));
+    await tester.tap(find.text('By Name'));
+    await tester.pumpAndSettle();
+    expect(done, ['hidden false', 'sort Name']);
+    handle.dispose();
+  });
+
+  testWidgets('rows without a callback and disabled rows do nothing', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(
+        menu(
+          entries: const [
+            RefractionContextMenuItem(label: 'Move', disabled: true),
+            RefractionContextMenuCheckboxItem(
+              label: 'On',
+              checked: false,
+              onChanged: null,
+            ),
+            RefractionContextMenuRadioItem<int>(
+              label: 'One',
+              value: 1,
+              groupValue: null,
+              onChanged: null,
+            ),
+          ],
+        ),
+      ),
+    );
+    await rightClick(tester, tester.getCenter(target));
+    for (final label in ['Move', 'On', 'One']) {
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      expect(find.text(label), findsOneWidget);
+    }
+  });
+
+  testWidgets('a screen reader can open it', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(app(menu()));
+    final node = tester.getSemantics(find.bySemanticsLabel('notes.txt'));
+    expect(
+      node,
+      isSemantics(hasLongPressAction: true, onLongPressHint: 'Open menu'),
+    );
+    node.owner!.performAction(node.id, SemanticsAction.longPress);
+    await tester.pumpAndSettle();
+    expect(find.text('Rename'), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('disabled or empty, nothing opens', (tester) async {
+    await tester.pumpWidget(app(menu()));
+    await rightClick(tester, tester.getCenter(target));
+    await tester.pumpWidget(app(menu(enabled: false)));
+    await tester.pumpAndSettle();
+    expect(find.text('Rename'), findsNothing);
+    await rightClick(tester, tester.getCenter(target));
+    await tester.longPress(target);
+    await tester.pumpAndSettle();
+    await key(tester, LogicalKeyboardKey.contextMenu);
+    expect(find.text('Rename'), findsNothing);
+
+    await tester.pumpWidget(app(menu(entries: const [])));
+    await rightClick(tester, tester.getCenter(target));
+    expect(openings, [true, false]);
+  });
+
+  testWidgets('large text in a narrow window does not overflow', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(240, 400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      app(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(240, 400),
+            textScaler: TextScaler.linear(2.5),
+          ),
+          child: menu(),
+        ),
+      ),
+    );
+    await rightClick(tester, tester.getCenter(target));
+    expect(tester.takeException(), isNull);
+  });
+}
