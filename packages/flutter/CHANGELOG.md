@@ -18,6 +18,10 @@
   button.
 - Add `RefractionGifPicker`, a search for GIFs that the app loads from any source. Under
   reduced motion it shows pictures that do not move.
+- Add `RefractionAdaptiveTabNav`, the main sections of an app: pills in the bar of a wide
+  window, a tab bar at the bottom of a narrow one.
+- Add `RefractionCollapsibleRail`, a page with a rail that can be made small and that
+  slides over the page in a narrow window.
 - Add `color` to `RefractionSkeleton`, for one on a card in a dark theme whose muted
   colour is the card's.
 - Fix `RefractionCheckbox` and `RefractionSwitch`, which the keyboard could not reach.

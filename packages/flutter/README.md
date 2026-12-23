@@ -108,6 +108,8 @@ The library ships **127 components** (`lib/src/components/`); the most-used ones
 | `RefractionPinnedBar` | The pinned messages of a conversation, one at a time |
 | `RefractionReactionTray` | A few reactions to choose from, with the rest behind a button |
 | `RefractionGifPicker` | A search for GIFs that the app loads from any source |
+| `RefractionAdaptiveTabNav` | The main sections of an app: pills in a wide window, a tab bar at the bottom of a narrow one |
+| `RefractionCollapsibleRail` | A page with a rail that can be made small and slides over the page in a narrow window |
 | `RefractionListItem` / `RefractionListItemGroup` | Rows to open or choose from, with a title, a subtitle, a time and an action |
 | `RefractionKeycap` / `RefractionKeyLegend` | A key as it is on a keyboard, with the signs of the platform |
 
