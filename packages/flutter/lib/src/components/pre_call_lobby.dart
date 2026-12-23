@@ -213,10 +213,7 @@ class RefractionPreCallLobby extends StatelessWidget {
               value: value,
               dropdownColor: colors.popover,
               icon: Icon(Icons.arrow_drop_down, color: colors.foreground),
-              style: TextStyle(
-                color: colors.foreground,
-                fontSize: 14.0,
-              ),
+              style: theme.textStyle.copyWith(fontSize: 14.0),
               onChanged: onChanged,
               items: options.map((opt) {
                 return DropdownMenuItem<String>(

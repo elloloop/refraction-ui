@@ -47,6 +47,8 @@
   colour is the card's.
 - Fix the accent of `minimalDark` and `fintechDark`, which was the colour of a menu, so
   that no row under the pointer or the keyboard showed.
+- Fix `RefractionSelect` and the device lists of `RefractionPreCallLobby`, which did not
+  use the font of the theme.
 - Fix `RefractionCheckbox` and `RefractionSwitch`, which the keyboard could not reach.
 - Fix `RefractionTooltip`, whose words were made larger twice when the text of the device
   is large.

@@ -133,7 +133,7 @@ class _RefractionSelectState<T> extends State<RefractionSelect<T>> {
                     hint: widget.placeholder != null
                         ? Text(
                             widget.placeholder!,
-                            style: TextStyle(
+                            style: theme.data.textStyle.copyWith(
                               color: colors.mutedForeground,
                               fontSize: fontSize,
                             ),
@@ -145,7 +145,7 @@ class _RefractionSelectState<T> extends State<RefractionSelect<T>> {
                     isExpanded: true,
                     isDense: size != null,
                     dropdownColor: colors.popover,
-                    style: TextStyle(
+                    style: theme.data.textStyle.copyWith(
                       color: colors.foreground,
                       fontSize: fontSize,
                     ),

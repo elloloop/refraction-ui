@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
@@ -77,5 +78,37 @@ void main() {
     await tester.ensureVisible(joinButtonFinder);
     await tester.tap(joinButtonFinder);
     expect(joinTapped, isTrue);
+  });
+
+  testWidgets('writes the chosen device in the theme font', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.light().copyWith(fontFamily: 'Example'),
+          child: Scaffold(
+            body: RefractionPreCallLobby(
+              cameraOn: true,
+              micOn: true,
+              cameras: const [
+                RefractionMediaDeviceOption(id: 'c1', label: 'Desk camera'),
+              ],
+              selectedCamera: 'c1',
+              onToggleCamera: () {},
+              onToggleMic: () {},
+              onJoin: () {},
+              onDeviceChange: (kind, id) {},
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final paragraph = tester.renderObject<RenderParagraph>(
+      find.descendant(
+        of: find.text('Desk camera'),
+        matching: find.byType(RichText),
+      ),
+    );
+    expect(paragraph.text.style?.fontFamily, 'Example');
   });
 }
