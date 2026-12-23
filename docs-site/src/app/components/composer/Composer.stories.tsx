@@ -23,3 +23,5 @@ export const KeyboardUnicode = { render: () => <ComposerExamples section="unicod
 export const ClipboardPaste = { render: () => <ComposerExamples section="clipboard" /> }
 
 export const IconToolbar = { render: () => <ComposerExamples section="toolbar" /> }
+
+export const CodingAgent = { render: () => <ComposerExamples section="agent" /> }
