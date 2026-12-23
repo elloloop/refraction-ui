@@ -207,7 +207,15 @@ class _RefractionFloatingPanelState extends State<RefractionFloatingPanel> {
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
-    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    final keys = HardwareKeyboard.instance;
+    // With a modifier an arrow is the app's, or the browser's to go back.
+    if (event is KeyUpEvent ||
+        keys.isAltPressed ||
+        keys.isControlPressed ||
+        keys.isMetaPressed ||
+        keys.isShiftPressed) {
+      return KeyEventResult.ignored;
+    }
     final at = _corner._alignment;
     var right = at.x > 0;
     var bottom = at.y > 0;

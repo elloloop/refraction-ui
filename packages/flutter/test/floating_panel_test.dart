@@ -150,6 +150,10 @@ void main() {
       _Corner.bottomRight,
     ]);
     await key(tester, LogicalKeyboardKey.keyA);
+    // Alt and Left is how a browser goes back.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await key(tester, LogicalKeyboardKey.arrowLeft);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
     expect(moves, hasLength(4));
   });
 
