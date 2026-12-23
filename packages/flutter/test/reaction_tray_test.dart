@@ -1,0 +1,265 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:refraction_ui/refraction_ui.dart';
+
+import 'widget_test_helper.dart';
+
+final _options = [
+  for (var i = 0; i < 10; i++)
+    RefractionReactionOption(
+      id: '$i',
+      glyph: Text('g$i'),
+      label: 'Reaction $i',
+      isActive: i == 1,
+    ),
+];
+
+void main() {
+  String focused() {
+    final context = FocusManager.instance.primaryFocus!.context!;
+    return (find
+                .descendant(
+                  of: find.byWidget(context.widget),
+                  matching: find.byWidgetPredicate(
+                    (w) => w is Semantics && w.properties.label != null,
+                  ),
+                )
+                .evaluate()
+                .first
+                .widget
+            as Semantics)
+        .properties
+        .label!;
+  }
+
+  testWidgets('it shows a few, and the rest on a press', (tester) async {
+    await tester.pumpWidget(themed(RefractionReactionTray(options: _options)));
+    expect(find.text('g5'), findsOneWidget);
+    expect(find.text('g6'), findsNothing);
+    await tester.tap(find.byTooltip('More reactions'));
+    await tester.pumpAndSettle();
+    expect(find.text('g9'), findsOneWidget);
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Fewer reactions')),
+      isSemantics(isButton: true, hasExpandedState: true, isExpanded: true),
+    );
+    // The rest start under the first.
+    expect(
+      tester.getCenter(find.text('g6')).dx,
+      tester.getCenter(find.text('g0')).dx,
+    );
+    await tester.tap(find.byTooltip('Fewer reactions'));
+    await tester.pumpAndSettle();
+    expect(find.text('g6'), findsNothing);
+  });
+
+  testWidgets('it shows where the mouse is', (tester) async {
+    await tester.pumpWidget(themed(RefractionReactionTray(options: _options)));
+    await hover(tester, find.text('g0'));
+    final cell = tester.widget<AnimatedContainer>(
+      find.ancestor(
+        of: find.text('g0'),
+        matching: find.byType(AnimatedContainer),
+      ),
+    );
+    expect(
+      (cell.decoration! as BoxDecoration).color,
+      RefractionThemeData.minimalLight().colors.accent,
+    );
+  });
+
+  testWidgets('there is no button when all of them fit', (tester) async {
+    await tester.pumpWidget(
+      themed(RefractionReactionTray(options: _options.sublist(0, 6))),
+    );
+    expect(find.text('g5'), findsOneWidget);
+    expect(find.byTooltip('More reactions'), findsNothing);
+  });
+
+  testWidgets('it can show only the button', (tester) async {
+    await tester.pumpWidget(
+      themed(RefractionReactionTray(options: _options, inlineCount: 0)),
+    );
+    expect(find.text('g0'), findsNothing);
+    expect(find.byTooltip('More reactions'), findsOneWidget);
+  });
+
+  testWidgets('a narrow place has fewer in a row', (tester) async {
+    await tester.pumpWidget(
+      themed(
+        width: 160,
+        RefractionReactionTray(options: _options, initiallyExpanded: true),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    double dy(String text) => tester.getCenter(find.text(text)).dy;
+    expect(dy('g0'), dy('g1'));
+    expect(dy('g2'), greaterThan(dy('g1')));
+    expect(find.text('g9'), findsOneWidget);
+  });
+
+  testWidgets('it takes the room it needs where there is no limit', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        UnconstrainedBox(child: RefractionReactionTray(options: _options)),
+      ),
+    );
+    expect(find.text('g5'), findsOneWidget);
+  });
+
+  testWidgets('a press chooses, and the glyph grows for a moment', (
+    tester,
+  ) async {
+    final chosen = <String>[];
+    await tester.pumpWidget(
+      themed(
+        RefractionReactionTray(
+          options: _options,
+          onSelected: (option) => chosen.add(option.id),
+        ),
+      ),
+    );
+    double scale() => tester
+        .widget<AnimatedScale>(
+          find.ancestor(
+            of: find.text('g2'),
+            matching: find.byType(AnimatedScale),
+          ),
+        )
+        .scale;
+    await tester.tap(find.text('g2'));
+    await tester.pump();
+    expect(chosen, ['2']);
+    expect(scale(), 1.25);
+    await tester.pump(const Duration(milliseconds: 180));
+    expect(scale(), 1);
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Reaction 1')),
+      isSemantics(
+        label: 'Reaction 1',
+        isButton: true,
+        hasToggledState: true,
+        isToggled: true,
+      ),
+    );
+  });
+
+  testWidgets('nothing moves for a reader who wants less motion', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: RefractionReactionTray(options: _options),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('g2'));
+    await tester.tap(find.byTooltip('More reactions'));
+    await tester.pump();
+    expect(
+      tester.widgetList<AnimatedScale>(find.byType(AnimatedScale)),
+      everyElement(isA<AnimatedScale>().having((s) => s.scale, 'scale', 1)),
+    );
+    expect(find.text('g9'), findsOneWidget);
+  });
+
+  testWidgets('the arrow keys move inside it, and Tab leaves it', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        Column(
+          children: [
+            RefractionReactionTray(
+              options: _options,
+              autofocus: true,
+              initiallyExpanded: true,
+            ),
+            TextButton(onPressed: () {}, child: const Text('after')),
+          ],
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(focused(), 'Reaction 0');
+    Future<void> press(LogicalKeyboardKey key) async {
+      await tester.sendKeyEvent(key);
+      await tester.pump();
+    }
+
+    await press(LogicalKeyboardKey.arrowLeft);
+    expect(focused(), 'Reaction 0');
+    await press(LogicalKeyboardKey.arrowRight);
+    expect(focused(), 'Reaction 1');
+    await press(LogicalKeyboardKey.arrowDown);
+    expect(focused(), 'Reaction 7');
+    await press(LogicalKeyboardKey.arrowDown);
+    expect(focused(), 'Reaction 7');
+    await press(LogicalKeyboardKey.end);
+    expect(focused(), 'Reaction 9');
+    await press(LogicalKeyboardKey.home);
+    expect(focused(), 'Reaction 6');
+    await press(LogicalKeyboardKey.arrowUp);
+    expect(focused(), 'Reaction 0');
+    await press(LogicalKeyboardKey.arrowUp);
+    expect(focused(), 'Reaction 0');
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await press(LogicalKeyboardKey.end);
+    expect(focused(), 'Reaction 9');
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+
+    await press(LogicalKeyboardKey.tab);
+    expect(
+      Focus.of(tester.element(find.text('after'))).hasPrimaryFocus,
+      isTrue,
+    );
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await press(LogicalKeyboardKey.tab);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    expect(focused(), 'Reaction 9', reason: 'back where it was');
+  });
+
+  testWidgets('from right to left the arrows go the other way', (tester) async {
+    await tester.pumpWidget(
+      themed(
+        direction: TextDirection.rtl,
+        RefractionReactionTray(options: _options, autofocus: true),
+      ),
+    );
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pump();
+    expect(focused(), 'Reaction 1');
+  });
+
+  testWidgets('it survives fewer reactions, with the focus on one', (
+    tester,
+  ) async {
+    Widget tray(int count) => themed(
+      RefractionReactionTray(
+        options: _options.sublist(0, count),
+        autofocus: true,
+      ),
+    );
+    await tester.pumpWidget(tray(6));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.end);
+    await tester.pump();
+    await tester.pumpWidget(tray(2));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(focused(), 'Reaction 0', reason: 'where it was before');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    expect(focused(), 'Reaction 1');
+    await tester.pumpWidget(tray(0));
+    expect(tester.takeException(), isNull);
+  });
+}
