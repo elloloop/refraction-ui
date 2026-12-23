@@ -40,6 +40,28 @@ void main() {
       );
     });
 
+    testWidgets('has the muted colour, or the one it is given', (tester) async {
+      Color? color() =>
+          (tester
+                      .widget<Container>(
+                        find.descendant(
+                          of: find.byType(RefractionSkeleton),
+                          matching: find.byType(Container),
+                        ),
+                      )
+                      .decoration!
+                  as BoxDecoration)
+              .color;
+      await tester.pumpWidget(
+        buildApp(const RefractionSkeleton(animate: false)),
+      );
+      expect(color(), RefractionThemeData.light().colors.muted);
+      await tester.pumpWidget(
+        buildApp(const RefractionSkeleton(animate: false, color: Colors.teal)),
+      );
+      expect(color(), Colors.teal);
+    });
+
     testWidgets('circular shape mirrors width into height', (
       WidgetTester tester,
     ) async {

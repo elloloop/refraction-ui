@@ -16,6 +16,10 @@
 - Add `RefractionPinnedBar`, the pinned messages of a conversation, one at a time.
 - Add `RefractionReactionTray`, a few reactions to choose from with the rest behind a
   button.
+- Add `RefractionGifPicker`, a search for GIFs that the app loads from any source. Under
+  reduced motion it shows pictures that do not move.
+- Add `color` to `RefractionSkeleton`, for one on a card in a dark theme whose muted
+  colour is the card's.
 - Fix `RefractionCheckbox` and `RefractionSwitch`, which the keyboard could not reach.
 - Fix `RefractionTooltip`, whose words were made larger twice when the text of the device
   is large.

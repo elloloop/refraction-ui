@@ -66,6 +66,10 @@ class RefractionSkeleton extends StatefulWidget {
   /// for static placeholders (for example, in golden tests).
   final bool animate;
 
+  /// The colour of the block. Defaults to [RefractionColors.muted], which some
+  /// dark themes also give to a card: choose another for a skeleton on one.
+  final Color? color;
+
   /// Creates a skeleton placeholder.
   const RefractionSkeleton({
     super.key,
@@ -73,6 +77,7 @@ class RefractionSkeleton extends StatefulWidget {
     this.width,
     this.height,
     this.animate = true,
+    this.color,
   });
 
   @override
@@ -145,7 +150,7 @@ class _RefractionSkeletonState extends State<RefractionSkeleton>
         width: finalWidth,
         height: finalHeight,
         decoration: BoxDecoration(
-          color: colors.muted,
+          color: widget.color ?? colors.muted,
           borderRadius: borderRadius,
         ),
       ),
