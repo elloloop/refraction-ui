@@ -104,6 +104,7 @@ The library ships **127 components** (`lib/src/components/`); the most-used ones
 | `RefractionMarkupText` | Text with bold words, code and widgets in it, or a chat message with links and mentions |
 | `RefractionColorChip` | A label with a colour of its own, for a speaker or a tag |
 | `RefractionThreadSummary` | The line under a message that opens its thread |
+| `RefractionJumpToLatest` | A button over a list that goes back to its newest item and counts what came in |
 | `RefractionListItem` / `RefractionListItemGroup` | Rows to open or choose from, with a title, a subtitle, a time and an action |
 | `RefractionKeycap` / `RefractionKeyLegend` | A key as it is on a keyboard, with the signs of the platform |
 

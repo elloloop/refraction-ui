@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
+import '../internal/announce.dart';
 import '../internal/pressable.dart';
 import '../theme/refraction_colors.dart';
 import '../theme/refraction_theme.dart';
@@ -156,14 +156,10 @@ class _RefractionStepCardState extends State<RefractionStepCard> {
   void didUpdateWidget(RefractionStepCard old) {
     super.didUpdateWidget(old);
     if (old.status == widget.status) return;
-    // Where the platform cannot be told to say something, the status is a live
-    // region instead.
-    if (!MediaQuery.supportsAnnounceOf(context)) return;
     final hint = _liveHint;
-    SemanticsService.sendAnnouncement(
-      View.of(context),
+    announce(
+      context,
       '${widget.title}: $_status${hint == null ? '' : '. $hint'}',
-      Directionality.of(context),
     );
   }
 
@@ -300,7 +296,7 @@ class _RefractionStepCardState extends State<RefractionStepCard> {
     final icon = Icon(status._icon, size: 14, color: foreground);
     return Semantics(
       container: true,
-      liveRegion: !MediaQuery.supportsAnnounceOf(context),
+      liveRegion: needsLiveRegion(context),
       child: Container(
         constraints: const BoxConstraints(maxWidth: 160),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
