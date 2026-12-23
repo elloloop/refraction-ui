@@ -1,6 +1,14 @@
 import * as React from 'react'
 import { createPortal } from 'react-dom'
-import { cn, cva, generateId, devWarn } from '@refraction-ui/shared'
+import { HighlightText, type HighlightTextProps } from '@refraction-ui/react-highlight-text'
+import { cn, cva, devWarn, FOCUSABLE_SELECTOR } from '@refraction-ui/shared'
+import {
+  DEFAULT_SIDE_OFFSET,
+  scrollOptionIntoList,
+  useComboboxPlacement,
+  useIsomorphicLayoutEffect,
+  type ComboboxAlign,
+} from './placement.js'
 
 /* ─── Types ────────────────────────────────────────────────────── */
 
@@ -19,26 +27,47 @@ const defaultFilter: ComboboxFilter = (option, query) => {
 
 /* ─── Variants ─────────────────────────────────────────────────── */
 
+const fieldSizes = {
+  sm: 'h-8 text-xs',
+  default: 'h-9 text-sm',
+  lg: 'h-10 text-base',
+}
+
 export const comboboxTriggerVariants = cva({
   base: 'flex w-full items-center justify-between rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
   variants: {
-    size: {
-      sm: 'h-8 text-xs',
-      default: 'h-9 text-sm',
-      lg: 'h-10 text-base',
-    },
+    size: fieldSizes,
   },
   defaultVariants: {
     size: 'default',
   },
 })
 
+export const comboboxFieldVariants = cva({
+  base: 'flex w-full items-center gap-2 rounded-md border border-input bg-transparent px-3 shadow-sm focus-within:ring-1 focus-within:ring-ring',
+  variants: {
+    size: fieldSizes,
+    disabled: {
+      true: 'cursor-not-allowed opacity-50',
+      false: 'cursor-text',
+    },
+  },
+  defaultVariants: {
+    size: 'default',
+    disabled: 'false',
+  },
+})
+
+/** The field draws the focus ring, so its input draws none. */
+const fieldInputClass =
+  'min-w-0 flex-1 text-ellipsis bg-transparent outline-none placeholder:text-muted-foreground focus-visible:ring-0 focus-visible:ring-offset-0 disabled:cursor-not-allowed'
+
 export const comboboxContentVariants = cva({
-  base: 'relative z-50 max-h-96 min-w-[8rem] overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-md animate-in fade-in-0 zoom-in-95',
+  base: 'relative z-50 flex max-h-[min(24rem,var(--combobox-available-height,24rem))] min-w-[8rem] flex-col overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-md animate-in fade-in-0 zoom-in-95',
 })
 
 export const comboboxInputVariants = cva({
-  base: 'flex h-9 w-full rounded-md border-0 border-b bg-transparent px-3 py-2 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50',
+  base: 'flex h-9 w-full shrink-0 rounded-md border-0 border-b bg-transparent px-3 py-2 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50',
 })
 
 export const comboboxListVariants = cva({
@@ -73,13 +102,16 @@ interface RegisteredItem {
 
 interface ComboboxContextValue {
   value: string | undefined
-  onValueChange: (value: string) => void
+  /** Take a value, close the list and give focus back. */
+  choose: (value: string) => void
   open: boolean
   setOpen: (open: boolean) => void
   query: string
   setQuery: (query: string) => void
   highlightedValue: string | undefined
   setHighlightedValue: (value: string | undefined) => void
+  /** Set when the pointer moved the highlight: that option is already in view. */
+  highlightedByPointerRef: React.MutableRefObject<boolean>
   registerItem: (item: RegisteredItem) => void
   unregisterItem: (id: string) => void
   matches: (option: { value: string; label: string; disabled?: boolean }) => boolean
@@ -98,7 +130,16 @@ interface ComboboxContextValue {
   hasOptions: boolean
   filter: ComboboxFilter
   selectedLabel: string | undefined
-  triggerRef: React.MutableRefObject<HTMLButtonElement | null>
+  /** Id of the ComboboxField, when there is one in place of a trigger. */
+  fieldId: string | undefined
+  setFieldId: (id: string | undefined) => void
+  returnFocus: () => void
+  /** Focus is coming back by `returnFocus`, which must not open the list. */
+  returningFocusRef: React.MutableRefObject<boolean>
+  /** The trigger, or the field's input: what focus returns to. */
+  triggerRef: React.MutableRefObject<HTMLElement | null>
+  /** The trigger, or the box around the field: what the list hangs from. */
+  anchorRef: React.MutableRefObject<HTMLElement | null>
   contentRef: React.MutableRefObject<HTMLDivElement | null>
   inputRef: React.MutableRefObject<HTMLInputElement | null>
 }
@@ -139,9 +180,14 @@ export interface ComboboxProps {
  *   Combobox > ComboboxTrigger + ComboboxContent
  *   ComboboxContent > ComboboxInput + ComboboxList(ComboboxItem...) + ComboboxEmpty
  *
+ * Or, to type in the box itself:
+ *   Combobox > ComboboxField + ComboboxContent
+ *   ComboboxContent > ComboboxList(ComboboxItem...) + ComboboxEmpty
+ *
  * Supports both controlled (value/onValueChange) and uncontrolled (defaultValue) modes.
  * Options can be supplied via the `options` prop (auto-renders items) or by composing
- * <ComboboxItem> children inside <ComboboxList> for full control.
+ * <ComboboxItem> children inside <ComboboxList> for full control. With both, the
+ * children are shown and `options` names the selected value before the first opening.
  */
 export function Combobox({
   value: valueProp,
@@ -167,11 +213,16 @@ export function Combobox({
   const [highlightedValue, setHighlightedValue] = React.useState<string | undefined>(undefined)
   const [registry, setRegistry] = React.useState<RegisteredItem[]>([])
   const [visibleCount, setVisibleCount] = React.useState(0)
+  const [fieldId, setFieldId] = React.useState<string>()
 
-  const idBaseRef = React.useRef<string>(generateId('combobox'))
-  const idBase = idBaseRef.current
+  const idBase = React.useId()
 
-  const triggerRef = React.useRef<HTMLButtonElement | null>(null)
+  // Items leave the registry when the list closes; the selected label must not.
+  const labelsRef = React.useRef(new Map<string, string>())
+  const highlightedByPointerRef = React.useRef(false)
+  const returningFocusRef = React.useRef(false)
+  const triggerRef = React.useRef<HTMLElement | null>(null)
+  const anchorRef = React.useRef<HTMLElement | null>(null)
   const contentRef = React.useRef<HTMLDivElement | null>(null)
   const inputRef = React.useRef<HTMLInputElement | null>(null)
 
@@ -197,7 +248,25 @@ export function Combobox({
     [disabled, isOpenControlled, onOpenChange],
   )
 
+  const returnFocus = React.useCallback(() => {
+    setTimeout(() => {
+      returningFocusRef.current = true
+      triggerRef.current?.focus()
+      returningFocusRef.current = false
+    }, 0)
+  }, [])
+
+  const choose = React.useCallback(
+    (next: string) => {
+      handleValueChange(next)
+      handleOpenChange(false)
+      returnFocus()
+    },
+    [handleValueChange, handleOpenChange, returnFocus],
+  )
+
   const registerItem = React.useCallback((item: RegisteredItem) => {
+    labelsRef.current.set(item.value, item.label)
     setRegistry((prev) => {
       const existing = prev.findIndex((i) => i.id === item.id)
       if (existing >= 0) {
@@ -237,7 +306,7 @@ export function Combobox({
       if (opt) return opt.label
     }
     const reg = registry.find((r) => r.value === value)
-    return reg?.label
+    return reg?.label ?? labelsRef.current.get(value)
   }, [value, options, registry])
 
   const ids = React.useMemo(
@@ -246,7 +315,8 @@ export function Combobox({
       content: `${idBase}-content`,
       list: `${idBase}-list`,
       input: `${idBase}-input`,
-      item: (v: string) => `${idBase}-item-${v}`,
+      // An id cannot hold a space, or nothing can refer to it.
+      item: (v: string) => `${idBase}-item-${v.replace(/[\s%]/g, encodeURIComponent)}`,
     }),
     [idBase],
   )
@@ -259,53 +329,36 @@ export function Combobox({
       const target = e.target as Node | null
       if (!target) return
       if (contentRef.current?.contains(target)) return
-      if (triggerRef.current?.contains(target)) return
+      if (anchorRef.current?.contains(target)) return
       handleOpenChange(false)
     }
     document.addEventListener('mousedown', handler)
     return () => document.removeEventListener('mousedown', handler)
   }, [open, handleOpenChange])
 
-  // When opening, default highlight: selected value or first available
-  React.useEffect(() => {
-    if (!open) return
-    if (highlightedValue !== undefined) return
-    const candidates = registry.filter(
-      (r) => !r.disabled && itemMatchesQuery(r.label, r.value, r.disabled),
-    )
-    if (candidates.length === 0) return
-    const selected = candidates.find((r) => r.value === value)
-    setHighlightedValue(selected ? selected.value : candidates[0].value)
-  }, [open, highlightedValue, registry, value, itemMatchesQuery])
-
-  // When query changes, reset highlight to first match
+  // Keep the highlight on an option that can be chosen: on opening the selected
+  // one, and while typing the first match.
   React.useEffect(() => {
     if (!open) return
     const candidates = registry.filter(
       (r) => !r.disabled && itemMatchesQuery(r.label, r.value, r.disabled),
     )
-    if (candidates.length === 0) {
-      setHighlightedValue(undefined)
-      return
-    }
-    if (
-      highlightedValue === undefined ||
-      !candidates.some((c) => c.value === highlightedValue)
-    ) {
-      setHighlightedValue(candidates[0].value)
-    }
-  }, [query, open, registry, itemMatchesQuery, highlightedValue])
+    if (candidates.some((c) => c.value === highlightedValue)) return
+    const selected = query ? undefined : candidates.find((c) => c.value === value)
+    setHighlightedValue((selected ?? candidates[0])?.value)
+  }, [query, value, open, registry, itemMatchesQuery, highlightedValue])
 
   const ctx = React.useMemo<ComboboxContextValue>(
     () => ({
       value,
-      onValueChange: handleValueChange,
+      choose,
       open,
       setOpen: handleOpenChange,
       query,
       setQuery,
       highlightedValue,
       setHighlightedValue,
+      highlightedByPointerRef,
       registerItem,
       unregisterItem,
       matches,
@@ -318,13 +371,18 @@ export function Combobox({
       hasOptions: !!options,
       filter,
       selectedLabel,
+      fieldId,
+      setFieldId,
+      returnFocus,
+      returningFocusRef,
       triggerRef,
+      anchorRef,
       contentRef,
       inputRef,
     }),
     [
       value,
-      handleValueChange,
+      choose,
       open,
       handleOpenChange,
       query,
@@ -339,11 +397,33 @@ export function Combobox({
       options,
       filter,
       selectedLabel,
+      fieldId,
+      returnFocus,
     ],
   )
 
   return (
     <ComboboxContext.Provider value={ctx}>{children}</ComboboxContext.Provider>
+  )
+}
+
+/* ─── Chevron ──────────────────────────────────────────────────── */
+
+function Chevron() {
+  return (
+    <svg
+      className="h-4 w-4 opacity-50 shrink-0"
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="m6 9 6 6 6-6" />
+    </svg>
   )
 }
 
@@ -360,15 +440,16 @@ export const ComboboxTrigger = React.forwardRef<
   ComboboxTriggerProps
 >(function ComboboxTrigger({ className, children, size = 'default', placeholder = 'Select…', ...props }, forwardedRef) {
   const ctx = useComboboxContext()
-  const { open, setOpen, disabled, ids, selectedLabel, triggerRef } = ctx
+  const { open, setOpen, disabled, ids, selectedLabel, triggerRef, anchorRef } = ctx
 
   const ref = React.useCallback(
     (node: HTMLButtonElement | null) => {
       triggerRef.current = node
+      anchorRef.current = node
       if (typeof forwardedRef === 'function') forwardedRef(node)
       else if (forwardedRef) forwardedRef.current = node
     },
-    [forwardedRef, triggerRef],
+    [forwardedRef, triggerRef, anchorRef],
   )
 
   const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -418,34 +499,234 @@ export const ComboboxTrigger = React.forwardRef<
       <span className={cn('truncate', isPlaceholder && 'text-muted-foreground')}>
         {label}
       </span>
-      <svg
-        className="h-4 w-4 opacity-50 shrink-0"
-        xmlns="http://www.w3.org/2000/svg"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        <path d="m6 9 6 6 6-6" />
-      </svg>
+      <Chevron />
     </button>
   )
 })
+
+/* ─── ComboboxField ────────────────────────────────────────────── */
+
+export interface ComboboxFieldProps
+  extends Omit<
+    React.InputHTMLAttributes<HTMLInputElement>,
+    'size' | 'type' | 'role' | 'value' | 'defaultValue'
+  > {
+  size?: 'sm' | 'default' | 'lg'
+}
+
+/**
+ * The combobox as one field to type in, instead of a trigger that opens a list
+ * with its own search box. It shows the selected label, and empties for typing
+ * while the list is open. Closing without a choice brings the label back.
+ *
+ * `className` goes to the box; the ref and every other prop go to its input.
+ * Name it with a `<label htmlFor>` or `aria-label`.
+ */
+export const ComboboxField = React.forwardRef<HTMLInputElement, ComboboxFieldProps>(
+  function ComboboxField(
+    {
+      className,
+      size = 'default',
+      placeholder = 'Search…',
+      disabled: fieldDisabled = false,
+      id: idProp,
+      onChange,
+      onKeyDown,
+      onFocus,
+      onBlur,
+      onClick,
+      ...props
+    },
+    forwardedRef,
+  ) {
+    const {
+      open,
+      setOpen,
+      disabled: comboboxDisabled,
+      query,
+      setQuery,
+      highlightedValue,
+      selectedLabel,
+      ids,
+      setFieldId,
+      returningFocusRef,
+      triggerRef,
+      anchorRef,
+      contentRef,
+    } = useComboboxContext()
+    const handleOptionKey = useOptionKeys()
+    const disabled = comboboxDisabled || fieldDisabled
+    const id = idProp ?? ids.trigger
+    const inputRef = React.useRef<HTMLInputElement | null>(null)
+    const leftWithWindowRef = React.useRef(false)
+
+    const ref = React.useCallback(
+      (node: HTMLInputElement | null) => {
+        inputRef.current = node
+        triggerRef.current = node
+        if (typeof forwardedRef === 'function') forwardedRef(node)
+        else if (forwardedRef) forwardedRef.current = node
+      },
+      [forwardedRef, triggerRef],
+    )
+
+    useIsomorphicLayoutEffect(() => {
+      setFieldId(id)
+      return () => setFieldId(undefined)
+    }, [id, setFieldId])
+
+    // Closing with the focus still here: select the label, so that typing
+    // replaces it and starts a new search.
+    useIsomorphicLayoutEffect(() => {
+      const input = inputRef.current
+      if (!open && input && input === input.ownerDocument.activeElement) input.select()
+    }, [open])
+
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+      setQuery(e.target.value)
+      if (!open) setOpen(true)
+      onChange?.(e)
+    }
+
+    const handleFocus = (e: React.FocusEvent<HTMLInputElement>) => {
+      const cameBack = returningFocusRef.current || leftWithWindowRef.current
+      leftWithWindowRef.current = false
+      if (!open && !cameBack) setOpen(true)
+      onFocus?.(e)
+    }
+
+    const handleBlur = (e: React.FocusEvent<HTMLInputElement>) => {
+      // Still the active element: the whole window lost the focus, not the field.
+      leftWithWindowRef.current = e.target === e.target.ownerDocument.activeElement
+      const stays = leftWithWindowRef.current || contentRef.current?.contains(e.relatedTarget)
+      if (open && !stays) setOpen(false)
+      onBlur?.(e)
+    }
+
+    const handleClick = (e: React.MouseEvent<HTMLInputElement>) => {
+      if (!open) setOpen(true)
+      onClick?.(e)
+    }
+
+    const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+      handleOptionKey(e)
+      onKeyDown?.(e)
+    }
+
+    // The chevron and the padding around the input act as part of the field.
+    const handleBoxMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+      const input = inputRef.current
+      if (!input || e.target === input) return
+      e.preventDefault()
+      if (disabled) return
+      if (input === input.ownerDocument.activeElement) setOpen(!open)
+      else input.focus()
+    }
+
+    return (
+      <div
+        ref={anchorRef as React.RefObject<HTMLDivElement>}
+        data-state={open ? 'open' : 'closed'}
+        data-disabled={disabled ? '' : undefined}
+        className={cn(
+          comboboxFieldVariants({ size, disabled: disabled ? 'true' : 'false' }),
+          className,
+        )}
+        onMouseDown={handleBoxMouseDown}
+      >
+        <input
+          autoComplete="off"
+          spellCheck={false}
+          {...props}
+          ref={ref}
+          id={id}
+          type="text"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={open}
+          aria-controls={open ? ids.list : undefined}
+          aria-activedescendant={
+            open && highlightedValue !== undefined ? ids.item(highlightedValue) : undefined
+          }
+          disabled={disabled}
+          value={open ? query : (selectedLabel ?? '')}
+          placeholder={placeholder}
+          onChange={handleChange}
+          onFocus={handleFocus}
+          onBlur={handleBlur}
+          onClick={handleClick}
+          onKeyDown={handleKeyDown}
+          className={fieldInputClass}
+        />
+        <Chevron />
+      </div>
+    )
+  },
+)
 
 /* ─── ComboboxContent ──────────────────────────────────────────── */
 
 export interface ComboboxContentProps extends React.HTMLAttributes<HTMLDivElement> {
   /** Render content inside a portal (defaults true). */
   portal?: boolean
+  /** Horizontal alignment to the trigger or field. Defaults to `start`. */
+  align?: ComboboxAlign
+  /** Gap between the trigger or field and the list in px. Defaults to 4. */
+  sideOffset?: number
 }
 
 export const ComboboxContent = React.forwardRef<HTMLDivElement, ComboboxContentProps>(
-  function ComboboxContent({ className, children, portal = true, ...props }, forwardedRef) {
-    const ctx = useComboboxContext()
-    const { open, ids, contentRef, hasOptions, options, inputRef } = ctx
+  function ComboboxContent(props, ref) {
+    return useComboboxContext().open ? <ComboboxPopup {...props} ref={ref} /> : null
+  },
+)
+
+const subscribeToNothing = () => () => {}
+
+/** False on the server and while hydrating its markup, true from then on. */
+function useIsHydrated(): boolean {
+  return React.useSyncExternalStore(
+    subscribeToNothing,
+    () => true,
+    () => false,
+  )
+}
+
+/** Mounted only while the list is open, so that every opening is placed afresh. */
+const ComboboxPopup = React.forwardRef<HTMLDivElement, ComboboxContentProps>(
+  function ComboboxPopup(
+    {
+      className,
+      children,
+      portal = true,
+      align = 'start',
+      sideOffset = DEFAULT_SIDE_OFFSET,
+      style,
+      onMouseDown,
+      ...props
+    },
+    forwardedRef,
+  ) {
+    const {
+      ids,
+      query,
+      highlightedValue,
+      highlightedByPointerRef,
+      fieldId,
+      anchorRef,
+      contentRef,
+      inputRef,
+    } = useComboboxContext()
+    const hydrated = useIsHydrated()
+    const frameRef = React.useRef<HTMLDivElement | null>(null)
+    const placement = useComboboxPlacement({
+      enabled: hydrated,
+      anchorRef,
+      contentRef,
+      frameRef,
+      align,
+      sideOffset,
+    })
 
     const ref = React.useCallback(
       (node: HTMLDivElement | null) => {
@@ -457,52 +738,135 @@ export const ComboboxContent = React.forwardRef<HTMLDivElement, ComboboxContentP
     )
 
     React.useEffect(() => {
-      if (open) {
-        // Auto-focus the input when opening
-        const t = setTimeout(() => inputRef.current?.focus(), 0)
-        return () => clearTimeout(t)
-      }
-    }, [open, inputRef])
+      // Auto-focus the input when opening
+      const t = setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 0)
+      return () => clearTimeout(t)
+    }, [inputRef])
 
-    if (!open) return null
+    useIsomorphicLayoutEffect(() => {
+      const byPointer = highlightedByPointerRef.current
+      highlightedByPointerRef.current = false
+      if (byPointer) return
+      const option = contentRef.current?.querySelector<HTMLElement>(
+        '[role="option"][data-highlighted]',
+      )
+      const list = option?.closest<HTMLElement>('[role="listbox"]')
+      if (option && list) scrollOptionIntoList(option, list)
+      // The room changes too: an on-screen keyboard opens over the page.
+    }, [highlightedValue, query, placement.room, contentRef, highlightedByPointerRef])
 
-    // If options were supplied via prop and no list children given, render a default list
+    const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+      onMouseDown?.(e)
+      // Pressing an option leaves the focus where the person types.
+      const focusable = (e.target as Element).closest(FOCUSABLE_SELECTOR)
+      if (!focusable || !e.currentTarget.contains(focusable)) e.preventDefault()
+    }
+
     const content = (
-      <div
-        {...props}
-        ref={ref}
-        id={ids.content}
-        data-state={open ? 'open' : 'closed'}
-        className={cn(comboboxContentVariants(), className)}
-      >
-        {children ?? (
-          <>
-            <ComboboxInput />
-            <ComboboxList>
-              {hasOptions
-                ? options.map((opt) => (
-                    <ComboboxItem
-                      key={opt.value}
-                      value={opt.value}
-                      disabled={opt.disabled}
-                    >
-                      {opt.label}
-                    </ComboboxItem>
-                  ))
-                : null}
-            </ComboboxList>
-            <ComboboxEmpty>No results.</ComboboxEmpty>
-          </>
-        )}
-      </div>
+      <>
+        {hydrated && <div ref={frameRef} aria-hidden="true" style={FRAME_STYLE} />}
+        <div
+          {...props}
+          ref={ref}
+          id={ids.content}
+          data-state="open"
+          data-side={placement.side}
+          className={cn(comboboxContentVariants(), className)}
+          style={{ ...placement.style, ...style }}
+          onMouseDown={handleMouseDown}
+        >
+          {children ?? (
+            <>
+              {fieldId === undefined && <ComboboxInput />}
+              <ComboboxList />
+              <ComboboxEmpty>No results.</ComboboxEmpty>
+            </>
+          )}
+        </div>
+      </>
     )
 
-    if (portal && typeof document !== 'undefined') {
-      return createPortal(content, document.body)
-    }
-    return content
+    return portal && hydrated ? createPortal(content, document.body) : content
   },
 )
+
+/** Covers what `position: fixed` counts from, to measure it. */
+const FRAME_STYLE: React.CSSProperties = {
+  position: 'fixed',
+  inset: 0,
+  margin: 0,
+  visibility: 'hidden',
+  pointerEvents: 'none',
+}
+
+/* ─── Keyboard ─────────────────────────────────────────────────── */
+
+/** The keys of a field that keeps the focus while they move through the list. */
+function useOptionKeys(): (e: React.KeyboardEvent<HTMLInputElement>) => void {
+  const { open, setOpen, choose, returnFocus, highlightedValue, setHighlightedValue, contentRef } =
+    useComboboxContext()
+
+  // Read from the DOM, which has the options in the order they are shown.
+  const getCandidates = (): string[] =>
+    Array.from(
+      contentRef.current?.querySelectorAll(
+        '[role="option"]:not([data-disabled]):not([data-hidden])',
+      ) ?? [],
+      (option) => option.getAttribute('data-value') ?? '',
+    )
+
+  const moveHighlight = (delta: 1 | -1) => {
+    const candidates = getCandidates()
+    const index = highlightedValue === undefined ? -1 : candidates.indexOf(highlightedValue)
+    const next = index === -1 && delta === -1 ? candidates.length - 1 : index + delta
+    setHighlightedValue(candidates[(next + candidates.length) % candidates.length])
+  }
+
+  return (e) => {
+    // Keys pressed while an input method composes a word belong to it.
+    if (e.nativeEvent.isComposing) return
+
+    if (!open) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault()
+        setOpen(true)
+      }
+      return
+    }
+
+    switch (e.key) {
+      case 'ArrowDown':
+        e.preventDefault()
+        moveHighlight(1)
+        break
+      case 'ArrowUp':
+        e.preventDefault()
+        moveHighlight(-1)
+        break
+      case 'Home':
+        e.preventDefault()
+        setHighlightedValue(getCandidates().at(0))
+        break
+      case 'End':
+        e.preventDefault()
+        setHighlightedValue(getCandidates().at(-1))
+        break
+      case 'Enter':
+        // Also with nothing to choose: an open list must not submit a form.
+        e.preventDefault()
+        if (highlightedValue !== undefined) choose(highlightedValue)
+        break
+      case 'Escape':
+        e.preventDefault()
+        setOpen(false)
+        returnFocus()
+        break
+      case 'Tab':
+        setOpen(false)
+        break
+    }
+  }
+}
 
 /* ─── ComboboxInput ────────────────────────────────────────────── */
 
@@ -510,20 +874,8 @@ export interface ComboboxInputProps extends React.InputHTMLAttributes<HTMLInputE
 
 export const ComboboxInput = React.forwardRef<HTMLInputElement, ComboboxInputProps>(
   function ComboboxInput({ className, onChange, onKeyDown, placeholder = 'Search…', ...props }, forwardedRef) {
-    const ctx = useComboboxContext()
-    const {
-      query,
-      setQuery,
-      ids,
-      open,
-      setOpen,
-      highlightedValue,
-      setHighlightedValue,
-      onValueChange,
-      itemMatchesQuery,
-      inputRef,
-      triggerRef,
-    } = ctx
+    const { query, setQuery, ids, open, highlightedValue, inputRef } = useComboboxContext()
+    const handleOptionKey = useOptionKeys()
 
     const ref = React.useCallback(
       (node: HTMLInputElement | null) => {
@@ -539,73 +891,10 @@ export const ComboboxInput = React.forwardRef<HTMLInputElement, ComboboxInputPro
       onChange?.(e)
     }
 
-    const getCandidates = (): { value: string; label: string }[] => {
-      // Read DOM order from the registry — but registry is in context.
-      // Re-derive from contentRef DOM order for stable navigation.
-      const root = ctx.contentRef.current
-      if (!root) return []
-      const els = Array.from(
-        root.querySelectorAll<HTMLElement>(
-          '[role="option"]:not([data-disabled]):not([data-hidden])',
-        ),
-      )
-      return els.map((el) => ({
-        value: el.getAttribute('data-value') ?? '',
-        label: el.textContent ?? '',
-      }))
-    }
-
-    const moveHighlight = (delta: number) => {
-      const candidates = getCandidates()
-      if (candidates.length === 0) {
-        setHighlightedValue(undefined)
-        return
-      }
-      const idx = candidates.findIndex((c) => c.value === highlightedValue)
-      let next: number
-      if (idx === -1) {
-        next = delta > 0 ? 0 : candidates.length - 1
-      } else {
-        next = (idx + delta + candidates.length) % candidates.length
-      }
-      setHighlightedValue(candidates[next].value)
-    }
-
     const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-      if (e.key === 'ArrowDown') {
-        e.preventDefault()
-        moveHighlight(1)
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault()
-        moveHighlight(-1)
-      } else if (e.key === 'Home') {
-        e.preventDefault()
-        const candidates = getCandidates()
-        if (candidates.length) setHighlightedValue(candidates[0].value)
-      } else if (e.key === 'End') {
-        e.preventDefault()
-        const candidates = getCandidates()
-        if (candidates.length) setHighlightedValue(candidates[candidates.length - 1].value)
-      } else if (e.key === 'Enter') {
-        if (highlightedValue !== undefined) {
-          e.preventDefault()
-          onValueChange(highlightedValue)
-          setOpen(false)
-          setTimeout(() => triggerRef.current?.focus(), 0)
-        }
-      } else if (e.key === 'Escape') {
-        e.preventDefault()
-        setOpen(false)
-        setTimeout(() => triggerRef.current?.focus(), 0)
-      } else if (e.key === 'Tab') {
-        setOpen(false)
-      }
+      handleOptionKey(e)
       onKeyDown?.(e)
     }
-
-    // Suppress unused warning for itemMatchesQuery (used elsewhere via ctx)
-    void itemMatchesQuery
-    void open
 
     return (
       <input
@@ -632,20 +921,29 @@ export const ComboboxInput = React.forwardRef<HTMLInputElement, ComboboxInputPro
 
 /* ─── ComboboxList ─────────────────────────────────────────────── */
 
-export interface ComboboxListProps extends React.HTMLAttributes<HTMLDivElement> {}
+export interface ComboboxListProps extends React.HTMLAttributes<HTMLDivElement> {
+  /** The items. Without any, the `options` given to `Combobox` are listed. */
+  children?: React.ReactNode
+}
 
 export const ComboboxList = React.forwardRef<HTMLDivElement, ComboboxListProps>(
   function ComboboxList({ className, children, ...props }, ref) {
-    const { ids } = useComboboxContext()
+    const { ids, fieldId, options } = useComboboxContext()
     return (
       <div
+        aria-labelledby={props['aria-label'] ? undefined : (fieldId ?? ids.trigger)}
         {...props}
         ref={ref}
         id={ids.list}
         role="listbox"
         className={cn(comboboxListVariants(), className)}
       >
-        {children}
+        {children ??
+          options.map((option) => (
+            <ComboboxItem key={option.value} value={option.value} disabled={option.disabled}>
+              {option.label}
+            </ComboboxItem>
+          ))}
       </div>
     )
   },
@@ -668,15 +966,14 @@ export const ComboboxItem = React.forwardRef<HTMLDivElement, ComboboxItemProps>(
     const ctx = useComboboxContext()
     const {
       value,
-      onValueChange,
-      setOpen,
+      choose,
       highlightedValue,
       setHighlightedValue,
+      highlightedByPointerRef,
       registerItem,
       unregisterItem,
       itemMatchesQuery,
       ids,
-      triggerRef,
     } = ctx
 
     const isSelected = value === itemValue
@@ -694,14 +991,14 @@ export const ComboboxItem = React.forwardRef<HTMLDivElement, ComboboxItemProps>(
 
     const handleClick = () => {
       if (itemDisabled) return
-      onValueChange(itemValue)
-      setOpen(false)
-      setTimeout(() => triggerRef.current?.focus(), 0)
+      choose(itemValue)
     }
 
     const handlePointerMove = () => {
       if (itemDisabled) return
-      if (highlightedValue !== itemValue) setHighlightedValue(itemValue)
+      if (highlightedValue === itemValue) return
+      highlightedByPointerRef.current = true
+      setHighlightedValue(itemValue)
     }
 
     if (!matches) {
@@ -741,6 +1038,22 @@ export const ComboboxItem = React.forwardRef<HTMLDivElement, ComboboxItemProps>(
         {children}
       </div>
     )
+  },
+)
+
+/* ─── ComboboxMatch ────────────────────────────────────────────── */
+
+/** What is typed in the enclosing combobox now; empty while its list is closed. */
+export function useComboboxQuery(): string {
+  return useComboboxContext().query
+}
+
+export interface ComboboxMatchProps extends Omit<HighlightTextProps, 'query'> {}
+
+/** An option's text, with the letters that match what is typed marked. */
+export const ComboboxMatch = React.forwardRef<HTMLSpanElement, ComboboxMatchProps>(
+  function ComboboxMatch(props, ref) {
+    return <HighlightText {...props} ref={ref} query={useComboboxQuery()} />
   },
 )
 

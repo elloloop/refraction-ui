@@ -3,10 +3,12 @@ import { useState } from 'react'
 import {
   Combobox,
   ComboboxTrigger,
+  ComboboxField,
   ComboboxContent,
   ComboboxInput,
   ComboboxList,
   ComboboxItem,
+  ComboboxMatch,
   ComboboxEmpty,
   type ComboboxOption,
 } from '@refraction-ui/react-combobox'
@@ -34,7 +36,7 @@ const ComboboxOptionsWrapper = (args: any) => {
   return (
     <div className="max-w-xs space-y-3">
       <Combobox {...args} value={value} onValueChange={setValue}>
-        <ComboboxTrigger placeholder="Select a framework..." />
+        <ComboboxTrigger aria-label="Framework" placeholder="Select a framework..." />
         <ComboboxContent />
       </Combobox>
       <p className="text-xs text-muted-foreground">
@@ -51,6 +53,43 @@ export const OptionsProp: Story = {
   render: (args) => <ComboboxOptionsWrapper {...args} />,
 }
 
+const topics = [
+  { value: 'astronomy', label: 'Astronomy', books: 96 },
+  { value: 'botany', label: 'Botany', books: 57 },
+  { value: 'cooking', label: 'Cooking', books: 318 },
+  { value: 'photography', label: 'Photography', books: 112 },
+]
+
+export const Field: Story = {
+  args: {
+    options: topics,
+    defaultValue: 'botany',
+  },
+  render: (args) => (
+    <div className="max-w-xs">
+      <Combobox {...args}>
+        <ComboboxField aria-label="Topic" placeholder="Search topics..." />
+        <ComboboxContent>
+          <ComboboxList>
+            {topics.map((topic) => (
+              <ComboboxItem
+                key={topic.value}
+                value={topic.value}
+                label={topic.label}
+                className="justify-between gap-4"
+              >
+                <ComboboxMatch text={topic.label} />
+                <span className="text-xs tabular-nums text-muted-foreground">{topic.books}</span>
+              </ComboboxItem>
+            ))}
+          </ComboboxList>
+          <ComboboxEmpty>No topic matches.</ComboboxEmpty>
+        </ComboboxContent>
+      </Combobox>
+    </div>
+  ),
+}
+
 export const Composed: Story = {
   args: {
     defaultValue: 'remix',
@@ -58,7 +97,7 @@ export const Composed: Story = {
   render: (args) => (
     <div className="max-w-xs">
       <Combobox {...args}>
-        <ComboboxTrigger placeholder="Select a framework..." />
+        <ComboboxTrigger aria-label="Framework" placeholder="Select a framework..." />
         <ComboboxContent>
           <ComboboxInput placeholder="Search..." />
           <ComboboxList>
