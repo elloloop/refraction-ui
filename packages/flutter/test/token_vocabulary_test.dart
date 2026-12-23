@@ -82,6 +82,49 @@ void main() {
       ];
       expect(ramp.toSet().length, 5, reason: 'all five chart colors differ');
     });
+
+    test('no two chart colors of a built-in palette look the same', () {
+      for (final (name, colors) in [
+        ('minimalLight', RefractionColors.minimalLight),
+        ('minimalDark', RefractionColors.minimalDark),
+        ('fintechLight', RefractionColors.fintechLight),
+        ('fintechDark', RefractionColors.fintechDark),
+        ('wellnessLight', RefractionColors.wellnessLight),
+        ('wellnessDark', RefractionColors.wellnessDark),
+        ('creativeLight', RefractionColors.creativeLight),
+        ('creativeDark', RefractionColors.creativeDark),
+        ('productivityLight', RefractionColors.productivityLight),
+        ('productivityDark', RefractionColors.productivityDark),
+        ('refractionLight', RefractionColors.refractionLight),
+        ('refractionDark', RefractionColors.refractionDark),
+        ('luxeLight', RefractionColors.luxeLight),
+        ('luxeDark', RefractionColors.luxeDark),
+        ('warmLight', RefractionColors.warmLight),
+        ('warmDark', RefractionColors.warmDark),
+        ('signalLight', RefractionColors.signalLight),
+        ('signalDark', RefractionColors.signalDark),
+        ('pulseLight', RefractionColors.pulseLight),
+        ('pulseDark', RefractionColors.pulseDark),
+        ('monoLight', RefractionColors.monoLight),
+        ('monoDark', RefractionColors.monoDark),
+      ]) {
+        final ramp = [
+          colors.chart1,
+          colors.chart2,
+          colors.chart3,
+          colors.chart4,
+          colors.chart5,
+        ];
+        for (var i = 0; i < 5; i++) {
+          for (var j = 0; j < i; j++) {
+            final (a, b) = (ramp[i], ramp[j]);
+            final apart =
+                (a.r - b.r).abs() + (a.g - b.g).abs() + (a.b - b.b).abs();
+            expect(apart, greaterThan(0.2), reason: '$name ${j + 1}, ${i + 1}');
+          }
+        }
+      }
+    });
   });
 
   group('RefractionColors extended roles — overrides', () {

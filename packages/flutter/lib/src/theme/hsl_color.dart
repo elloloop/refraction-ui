@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 /// Parses an HSL string defined in the Refraction CSS tokens (e.g. "250 50% 50%")
@@ -66,4 +67,10 @@ class ColorMath {
     final hue = (hsl.hue + degrees) % 360.0;
     return hsl.withHue(hue < 0 ? hue + 360.0 : hue).toColor();
   }
+
+  /// How much color [color] has: 0.0 for black, white and every gray, 1.0 for
+  /// a pure hue. Unlike HSL saturation it is low for a near-black tint too.
+  static double chroma(Color color) =>
+      math.max(color.r, math.max(color.g, color.b)) -
+      math.min(color.r, math.min(color.g, color.b));
 }
