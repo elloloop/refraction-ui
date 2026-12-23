@@ -36,6 +36,7 @@ export 'src/theme/refraction_theme.dart';
 export 'src/theme/refraction_theme_data.dart';
 export 'src/theme/refraction_typography.dart';
 export 'src/components/accordion.dart';
+export 'src/components/command_dialog.dart';
 export 'src/components/diff_viewer.dart';
 export 'src/components/dropdown_menu.dart';
 export 'src/components/command_menu.dart';
