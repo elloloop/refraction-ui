@@ -399,6 +399,18 @@ class _RefractionMultiComboboxState extends State<RefractionMultiCombobox> {
       return KeyEventResult.ignored;
     }
     final key = event.logicalKey;
+    final keyboard = HardwareKeyboard.instance;
+    // With a modifier a cursor key moves or selects in the text.
+    if ((key == LogicalKeyboardKey.arrowDown ||
+            key == LogicalKeyboardKey.arrowUp ||
+            key == LogicalKeyboardKey.home ||
+            key == LogicalKeyboardKey.end) &&
+        (keyboard.isShiftPressed ||
+            keyboard.isControlPressed ||
+            keyboard.isMetaPressed ||
+            keyboard.isAltPressed)) {
+      return KeyEventResult.ignored;
+    }
     final items = _items();
     final active = _activeIndex(items);
     if (key == LogicalKeyboardKey.arrowDown ||

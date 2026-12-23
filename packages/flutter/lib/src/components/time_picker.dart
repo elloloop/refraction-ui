@@ -298,6 +298,13 @@ class _RefractionTimePickerState extends State<RefractionTimePicker> {
     final alt = HardwareKeyboard.instance.isAltPressed;
     final down = key == LogicalKeyboardKey.arrowDown;
     if (down || key == LogicalKeyboardKey.arrowUp) {
+      final keyboard = HardwareKeyboard.instance;
+      // These move or select in the text.
+      if (keyboard.isShiftPressed ||
+          keyboard.isControlPressed ||
+          keyboard.isMetaPressed) {
+        return KeyEventResult.ignored;
+      }
       if (alt) {
         down ? _show() : _close();
       } else if (_open) {

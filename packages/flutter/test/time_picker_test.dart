@@ -487,4 +487,39 @@ void main() {
     );
     handle.dispose();
   });
+
+  testWidgets('the field keeps its cursor keys and what is composing', (
+    tester,
+  ) async {
+    TextEditingValue value() =>
+        tester.widget<EditableText>(find.byType(EditableText)).controller.value;
+    Future<void> shifted(LogicalKeyboardKey pressed) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await key(tester, pressed);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    }
+
+    Future<void> compose(String text) async {
+      tester.testTextInput.updateEditingValue(
+        TextEditingValue(
+          text: text,
+          selection: TextSelection.collapsed(offset: text.length),
+          composing: TextRange(start: 0, end: text.length),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await tester.pumpWidget(app(picker(value: at(9, 0), use24: true)));
+    await tester.tap(find.byType(TextField));
+    await tester.pumpAndSettle();
+    await type(tester, '10:30');
+    await shifted(LogicalKeyboardKey.arrowUp);
+    expect(value().selection.extentOffset, 0);
+    await compose('11');
+    await key(tester, LogicalKeyboardKey.enter);
+    await key(tester, LogicalKeyboardKey.arrowDown);
+    expect(changes, isEmpty);
+    expect(text(tester), '11');
+  });
 }

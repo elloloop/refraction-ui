@@ -504,4 +504,41 @@ void main() {
       ada.hashCode,
     );
   });
+
+  testWidgets('the field keeps its cursor keys and what is composing', (
+    tester,
+  ) async {
+    TextEditingValue value() =>
+        tester.widget<EditableText>(find.byType(EditableText)).controller.value;
+    Future<void> shifted(LogicalKeyboardKey pressed) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await key(tester, pressed);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    }
+
+    Future<void> compose(String text) async {
+      tester.testTextInput.updateEditingValue(
+        TextEditingValue(
+          text: text,
+          selection: TextSelection.collapsed(offset: text.length),
+          composing: TextRange(start: 0, end: text.length),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await tester.pumpWidget(app(box(initial: [ada])));
+    await open(tester);
+    for (final pressed in [
+      LogicalKeyboardKey.arrowUp,
+      LogicalKeyboardKey.home,
+    ]) {
+      await type(tester, 'al');
+      await shifted(pressed);
+      expect(value().selection.extentOffset, 0);
+    }
+    await compose('al');
+    await key(tester, LogicalKeyboardKey.enter);
+    expect(changes, isEmpty);
+  });
 }
