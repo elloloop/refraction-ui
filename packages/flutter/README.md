@@ -79,6 +79,9 @@ The library ships **127 components** (`lib/src/components/`); the most-used ones
 | `RefractionAlert` | Inline banner (info, success, warning, destructive) |
 | `RefractionToast` | Transient notification with auto-dismiss |
 | `RefractionSnackbar` | A short message with at most one action, such as Undo; waits while pointed at or focused |
+| `RefractionLiveDot` | A small dot that breathes while something is live |
+| `RefractionStatusBadge` | A badge with a leading dot or icon for a status in a word |
+| `RefractionLevelBars` / `RefractionLiveLevelBars` | Audio level bars, exact or following a live level |
 | `RefractionTooltip` | Hover/focus tooltip |
 | `RefractionSkeleton` | Pulsing placeholder for loading states |
 | `RefractionProgressDisplay` | Determinate / indeterminate progress bar |

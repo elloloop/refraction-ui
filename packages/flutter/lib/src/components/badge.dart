@@ -85,7 +85,7 @@ class RefractionBadge extends StatelessWidget {
         border: borderColor != null ? Border.all(color: borderColor) : null,
       ),
       child: DefaultTextStyle(
-        style: TextStyle(
+        style: theme.data.textStyle.copyWith(
           color: foregroundColor,
           fontSize: 12,
           fontWeight: FontWeight.w600,

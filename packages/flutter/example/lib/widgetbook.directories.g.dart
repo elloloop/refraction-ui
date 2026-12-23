@@ -62,12 +62,16 @@ import 'package:example/use_cases/input_group_use_cases.dart'
     as _example_use_cases_input_group_use_cases;
 import 'package:example/use_cases/kanban_board_use_cases.dart'
     as _example_use_cases_kanban_board_use_cases;
+import 'package:example/use_cases/level_bars_use_cases.dart'
+    as _example_use_cases_level_bars_use_cases;
 import 'package:example/use_cases/link_card_use_cases.dart'
     as _example_use_cases_link_card_use_cases;
 import 'package:example/use_cases/live_captions_use_cases.dart'
     as _example_use_cases_live_captions_use_cases;
 import 'package:example/use_cases/live_cursors_use_cases.dart'
     as _example_use_cases_live_cursors_use_cases;
+import 'package:example/use_cases/live_dot_use_cases.dart'
+    as _example_use_cases_live_dot_use_cases;
 import 'package:example/use_cases/live_transcript_use_cases.dart'
     as _example_use_cases_live_transcript_use_cases;
 import 'package:example/use_cases/marquee_strip_use_cases.dart'
@@ -130,6 +134,8 @@ import 'package:example/use_cases/sortable_list_use_cases.dart'
     as _example_use_cases_sortable_list_use_cases;
 import 'package:example/use_cases/stat_grid_use_cases.dart'
     as _example_use_cases_stat_grid_use_cases;
+import 'package:example/use_cases/status_badge_use_cases.dart'
+    as _example_use_cases_status_badge_use_cases;
 import 'package:example/use_cases/status_indicator_use_cases.dart'
     as _example_use_cases_status_indicator_use_cases;
 import 'package:example/use_cases/steps_use_cases.dart'
@@ -625,6 +631,15 @@ final directories = <_widgetbook.WidgetbookNode>[
         ],
       ),
       _widgetbook.WidgetbookComponent(
+        name: 'RefractionLevelBars',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Exact and tapered',
+            builder: _example_use_cases_level_bars_use_cases.defaultLevelBars,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
         name: 'RefractionLinkCard',
         useCases: [
           _widgetbook.WidgetbookUseCase(
@@ -663,6 +678,24 @@ final directories = <_widgetbook.WidgetbookNode>[
             name: 'Default',
             builder: _example_use_cases_live_cursors_use_cases
                 .liveCursorsDefaultUseCase,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
+        name: 'RefractionLiveDot',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Live and still',
+            builder: _example_use_cases_live_dot_use_cases.defaultLiveDot,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
+        name: 'RefractionLiveLevelBars',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Live level',
+            builder: _example_use_cases_level_bars_use_cases.liveLevelBars,
           ),
         ],
       ),
@@ -1140,6 +1173,16 @@ final directories = <_widgetbook.WidgetbookNode>[
             name: 'Two Columns',
             builder: _example_use_cases_stat_grid_use_cases
                 .statGridTwoColumnsUseCase,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
+        name: 'RefractionStatusBadge',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Permission states',
+            builder:
+                _example_use_cases_status_badge_use_cases.defaultStatusBadge,
           ),
         ],
       ),

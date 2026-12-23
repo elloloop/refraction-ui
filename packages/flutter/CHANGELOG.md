@@ -1,3 +1,13 @@
+## Unreleased
+
+- Add `RefractionLiveDot`: a small dot that breathes while something is live. Under
+  reduced motion its halo holds still as a soft ring.
+- Add `RefractionStatusBadge`: a badge with a leading dot or icon for a status in a
+  word, such as "Allowed"; `pulsing` draws a breathing dot while it is worked out.
+- Add `RefractionLevelBars`, which draws the audio levels it is given, and
+  `RefractionLiveLevelBars`, which keeps a scrolling history of one live level.
+- Fix `RefractionBadge` ignoring the font of the theme.
+
 ## 0.52.0-dev.1
 
 - Add `RefractionSwatchPicker`: one colour from a few, as round swatches. It is a
