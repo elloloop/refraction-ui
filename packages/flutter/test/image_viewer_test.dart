@@ -1,0 +1,459 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:refraction_ui/refraction_ui.dart';
+
+/// An image that is there at once, or fails to be.
+class _Picture extends ImageProvider<_Picture> {
+  _Picture(this.picture);
+  final ui.Image? picture;
+
+  @override
+  Future<_Picture> obtainKey(ImageConfiguration configuration) =>
+      SynchronousFuture(this);
+
+  @override
+  ImageStreamCompleter loadImage(_Picture key, ImageDecoderCallback decode) {
+    return OneFrameImageStreamCompleter(
+      picture == null
+          ? Future.error(StateError('no picture'))
+          : SynchronousFuture(ImageInfo(image: picture!.clone())),
+    );
+  }
+}
+
+Future<ui.Image> _draw(int width, int height) {
+  final recorder = ui.PictureRecorder();
+  Canvas(recorder).drawColor(Colors.teal, BlendMode.src);
+  return recorder.endRecording().toImage(width, height);
+}
+
+void main() {
+  late ui.Image wide;
+  setUpAll(() async => wide = await _draw(1600, 900));
+
+  final indexes = <int>[];
+  var closed = 0;
+  setUp(() {
+    indexes.clear();
+    closed = 0;
+    PaintingBinding.instance.imageCache.clear();
+  });
+
+  List<RefractionImageViewerImage> pictures([int count = 3]) => [
+    for (var i = 0; i < count; i++)
+      RefractionImageViewerImage(
+        image: _Picture(wide),
+        alt: 'Picture ${i + 1}',
+        caption: i == 0 ? const Text('The first one') : null,
+      ),
+  ];
+
+  Widget app(
+    Widget home, {
+    TextDirection direction = TextDirection.ltr,
+    double scale = 1,
+    bool still = false,
+  }) => MaterialApp(
+    builder: (context, app) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(
+        textScaler: TextScaler.linear(scale),
+        disableAnimations: still,
+      ),
+      child: Directionality(
+        textDirection: direction,
+        child: RefractionTheme(
+          data: RefractionThemeData.minimalLight(),
+          child: app!,
+        ),
+      ),
+    ),
+    home: Scaffold(body: home),
+  );
+
+  Widget viewer({
+    List<RefractionImageViewerImage>? images,
+    int? index,
+    bool loop = false,
+    List<Widget> Function(BuildContext, int)? actions,
+  }) => RefractionImageViewer(
+    images: images ?? pictures(),
+    index: index,
+    loop: loop,
+    actions: actions,
+    onIndexChanged: indexes.add,
+    onClose: () => closed++,
+  );
+
+  final picture = find.byType(AnimatedContainer);
+  Matrix4 transform(WidgetTester tester) => tester
+      .widget<Transform>(
+        find.descendant(of: picture, matching: find.byType(Transform)).first,
+      )
+      .transform;
+  double zoom(WidgetTester tester) => transform(tester).entry(0, 0);
+  Offset offset(WidgetTester tester) =>
+      Offset(transform(tester).entry(0, 3), transform(tester).entry(1, 3));
+  Offset middle(WidgetTester tester) => tester.getCenter(
+    find.ancestor(of: picture, matching: find.byType(ClipRect)).first,
+  );
+
+  MouseCursor cursor(WidgetTester tester) => tester
+      .widget<MouseRegion>(
+        find.ancestor(of: picture, matching: find.byType(MouseRegion)).first,
+      )
+      .cursor;
+
+  Future<void> key(WidgetTester tester, LogicalKeyboardKey key) async {
+    await tester.sendKeyEvent(key);
+    await tester.pumpAndSettle();
+  }
+
+  List<String> said(WidgetTester tester) => [
+    for (final a in tester.takeAnnouncements()) a.message,
+  ];
+
+  Future<void> press(WidgetTester tester, IconData icon) async {
+    await tester.tap(find.byIcon(icon));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('opens over the page, and Escape gives the focus back', (
+    tester,
+  ) async {
+    final opener = FocusNode();
+    addTearDown(opener.dispose);
+    await tester.pumpWidget(
+      app(
+        Builder(
+          builder: (context) => TextButton(
+            focusNode: opener,
+            onPressed: () => RefractionImageViewer.show(
+              context,
+              images: pictures(),
+              initialIndex: 1,
+              onIndexChanged: indexes.add,
+            ),
+            child: const Text('Open'),
+          ),
+        ),
+      ),
+    );
+    opener.requestFocus();
+    await tester.pump();
+    await key(tester, LogicalKeyboardKey.enter);
+    expect(find.bySemanticsLabel('Picture 2'), findsOneWidget);
+    expect(find.text('Image 2 of 3'), findsOneWidget);
+    expect(said(tester), ['Image 2 of 3']);
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    expect(indexes, [2]);
+    await key(tester, LogicalKeyboardKey.escape);
+    expect(find.byType(RefractionImageViewer), findsNothing);
+    expect(opener.hasPrimaryFocus, isTrue);
+
+    // A press outside, and the close button.
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(find.byType(RefractionImageViewer), findsNothing);
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await press(tester, Icons.close);
+    expect(find.byType(RefractionImageViewer), findsNothing);
+  });
+
+  testWidgets('keys zoom, pan and fit again, and say the zoom', (tester) async {
+    await tester.pumpWidget(app(viewer(images: pictures(1))));
+    await tester.pumpAndSettle();
+    await key(tester, LogicalKeyboardKey.equal);
+    expect(zoom(tester), 1.5);
+    expect(said(tester), ['Zoom 150%']);
+    await key(tester, LogicalKeyboardKey.numpadAdd);
+    expect(zoom(tester), 2.25);
+    await key(tester, LogicalKeyboardKey.arrowLeft);
+    expect(offset(tester).dx, 48);
+    await key(tester, LogicalKeyboardKey.arrowUp);
+    expect(offset(tester).dy, 48);
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    await key(tester, LogicalKeyboardKey.arrowDown);
+    expect(offset(tester), Offset.zero);
+    await key(tester, LogicalKeyboardKey.minus);
+    expect(zoom(tester), 1.5);
+    await key(tester, LogicalKeyboardKey.digit0);
+    expect(zoom(tester), 1);
+    await key(tester, LogicalKeyboardKey.arrowUp);
+    await key(tester, LogicalKeyboardKey.keyA);
+    expect(zoom(tester), 1);
+    await key(tester, LogicalKeyboardKey.escape);
+    expect(closed, 1);
+  });
+
+  testWidgets('keys with a modifier are left alone', (tester) async {
+    await tester.pumpWidget(app(viewer()));
+    await tester.pumpAndSettle();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await key(tester, LogicalKeyboardKey.equal);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    expect(zoom(tester), 1);
+  });
+
+  testWidgets('a field among the actions keeps its keys', (tester) async {
+    await tester.pumpWidget(
+      app(
+        viewer(
+          actions: (context, index) => const [
+            SizedBox(width: 100, child: TextField()),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'ab');
+    await key(tester, LogicalKeyboardKey.arrowLeft);
+    await key(tester, LogicalKeyboardKey.digit0);
+    expect(indexes, isEmpty);
+    expect(
+      tester
+          .widget<EditableText>(find.byType(EditableText))
+          .controller
+          .selection
+          .extentOffset,
+      1,
+    );
+
+    // A press on the image takes the keys back.
+    await tester.tapAt(middle(tester));
+    await tester.pump(kDoubleTapTimeout);
+    await tester.pumpAndSettle();
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    expect(indexes, [1]);
+  });
+
+  testWidgets('goes through the set, fitting each image', (tester) async {
+    await tester.pumpWidget(app(viewer()));
+    await tester.pumpAndSettle();
+    expect(find.text('The first one'), findsOneWidget);
+    await press(tester, Icons.chevron_left);
+    expect(indexes, isEmpty);
+    await press(tester, Icons.zoom_in);
+    await press(tester, Icons.chevron_right);
+    expect(find.text('Image 2 of 3'), findsOneWidget);
+    expect(zoom(tester), 1);
+    expect(find.text('The first one'), findsNothing);
+    await press(tester, Icons.chevron_right);
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    expect(indexes, [1, 2]);
+    await key(tester, LogicalKeyboardKey.arrowLeft);
+    expect(indexes, [1, 2, 1]);
+  });
+
+  testWidgets('a set can loop, and a kept index follows its owner', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(viewer(index: 0, loop: true)));
+    await tester.pumpAndSettle();
+    await press(tester, Icons.chevron_left);
+    expect(indexes, [2]);
+    expect(find.text('Image 1 of 3'), findsOneWidget);
+    said(tester);
+    await tester.pumpWidget(app(viewer(index: 2, loop: true)));
+    await tester.pumpAndSettle();
+    expect(find.text('Image 3 of 3'), findsOneWidget);
+    expect(said(tester), ['Image 3 of 3']);
+  });
+
+  testWidgets('right to left, the arrows follow the reading direction', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(viewer(), direction: TextDirection.rtl));
+    await tester.pumpAndSettle();
+    await key(tester, LogicalKeyboardKey.arrowLeft);
+    expect(indexes, [1]);
+    expect(
+      tester.getCenter(find.byIcon(Icons.chevron_left)).dx,
+      greaterThan(400),
+    );
+  });
+
+  testWidgets('buttons stop at the limits and the keys go on working', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(viewer(images: pictures(1))));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.chevron_left), findsNothing);
+    await press(tester, Icons.zoom_in);
+    // Tab to zoom out, and use it until it turns itself off.
+    await key(tester, LogicalKeyboardKey.tab);
+    await key(tester, LogicalKeyboardKey.tab);
+    await key(tester, LogicalKeyboardKey.enter);
+    expect(zoom(tester), 1);
+    await key(tester, LogicalKeyboardKey.equal);
+    expect(zoom(tester), 1.5);
+    for (var i = 0; i < 6; i++) {
+      await key(tester, LogicalKeyboardKey.equal);
+    }
+    expect(zoom(tester), 8);
+    expect(find.text('800%'), findsOneWidget);
+    await press(tester, Icons.zoom_out);
+    expect(zoom(tester), closeTo(8 / 1.5, 0.001));
+    await press(tester, Icons.restart_alt);
+    expect(zoom(tester), 1);
+  });
+
+  testWidgets('a double tap zooms where it was, and back', (tester) async {
+    await tester.pumpWidget(app(viewer()));
+    await tester.pumpAndSettle();
+    final at = middle(tester) + const Offset(100, 40);
+    Future<void> twice() async {
+      await tester.tapAt(at);
+      await tester.pump(kDoubleTapMinTime);
+      await tester.tapAt(at);
+      await tester.pumpAndSettle();
+    }
+
+    await twice();
+    expect(zoom(tester), 2);
+    expect(offset(tester).dx, -100);
+    await twice();
+    expect(zoom(tester), 1);
+  });
+
+  testWidgets('drag moves a zoomed image and pinch zooms it', (tester) async {
+    await tester.pumpWidget(app(viewer()));
+    await tester.pumpAndSettle();
+    final drag = await tester.startGesture(middle(tester));
+    await drag.moveBy(const Offset(50, 0));
+    await drag.moveBy(const Offset(50, 0));
+    await tester.pump();
+    expect(offset(tester), Offset.zero);
+    await drag.up();
+    await tester.pumpAndSettle();
+
+    await press(tester, Icons.zoom_in);
+    final again = await tester.startGesture(middle(tester));
+    await again.moveBy(const Offset(40, 0));
+    await again.moveBy(const Offset(40, 0));
+    await tester.pump();
+    expect(offset(tester).dx, greaterThan(30));
+    expect(cursor(tester), SystemMouseCursors.grabbing);
+    await again.moveBy(const Offset(4000, 0));
+    await tester.pump();
+    // Its left edge stops at the stage's.
+    expect(offset(tester).dx, 200);
+    await again.up();
+    await tester.pumpAndSettle();
+    expect(cursor(tester), SystemMouseCursors.grab);
+
+    await press(tester, Icons.restart_alt);
+    final one = await tester.startGesture(middle(tester) - const Offset(50, 0));
+    final two = await tester.startGesture(middle(tester) + const Offset(50, 0));
+    await one.moveBy(const Offset(-50, 0));
+    await two.moveBy(const Offset(50, 0));
+    await one.moveBy(const Offset(-50, 0));
+    await two.moveBy(const Offset(50, 0));
+    await tester.pump();
+    expect(zoom(tester), greaterThan(1.3));
+    await one.up();
+    await two.up();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('the wheel and a trackpad pinch zoom under the pointer', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(viewer()));
+    await tester.pumpAndSettle();
+    final mouse = TestPointer(1, PointerDeviceKind.mouse);
+    mouse.hover(middle(tester) + const Offset(100, 0));
+    await tester.sendEventToBinding(mouse.scroll(const Offset(0, -200)));
+    await tester.pump();
+    expect(zoom(tester), closeTo(1.49, 0.01));
+    expect(offset(tester).dx, lessThan(0));
+    await tester.sendEventToBinding(mouse.scroll(const Offset(0, 900)));
+    await tester.pump();
+    expect(zoom(tester), 1);
+    await tester.sendEventToBinding(mouse.scale(2));
+    await tester.pump();
+    expect(zoom(tester), 2);
+  });
+
+  testWidgets('a zoom by a button glides unless animations are off', (
+    tester,
+  ) async {
+    for (final still in [false, true]) {
+      await tester.pumpWidget(app(viewer(), still: still));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.zoom_in));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(zoom(tester), still ? 1.5 : lessThan(1.5));
+      await tester.pumpAndSettle();
+      await press(tester, Icons.restart_alt);
+    }
+  });
+
+  testWidgets('an image that cannot load says what it was', (tester) async {
+    await tester.pumpWidget(
+      app(
+        viewer(
+          images: [
+            RefractionImageViewerImage(image: _Picture(null), alt: 'A map'),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('A map'), findsOneWidget);
+    expect(find.byIcon(Icons.broken_image_outlined), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('new images are listened to, and a given size is used', (
+    tester,
+  ) async {
+    final small = (await tester.runAsync(() => _draw(100, 100)))!;
+    await tester.pumpWidget(app(viewer(images: pictures(1))));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(
+      app(
+        viewer(
+          images: [
+            RefractionImageViewerImage(image: _Picture(small), alt: 'Small'),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getSize(picture), const Size(100, 100));
+    await tester.pumpWidget(
+      app(
+        viewer(
+          images: [
+            RefractionImageViewerImage(
+              image: _Picture(small),
+              alt: 'Small',
+              size: const Size(50, 40),
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getSize(picture), const Size(50, 40));
+  });
+
+  testWidgets('fits a narrow window with large text', (tester) async {
+    tester.view.physicalSize = const Size(320, 560);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(app(viewer(), scale: 3));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byIcon(Icons.restart_alt).hitTestable(), findsOneWidget);
+  });
+}
