@@ -481,7 +481,10 @@ class _RefractionVirtualListState<T> extends State<RefractionVirtualList<T>> {
   }
 
   KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
-    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    // Someone editing text in a row keeps Home and End for the cursor.
+    final editing = FocusManager.instance.primaryFocus?.context
+        ?.findAncestorStateOfType<EditableTextState>();
+    if (event is KeyUpEvent || editing != null) return KeyEventResult.ignored;
     if (event.logicalKey == LogicalKeyboardKey.home) {
       _scrollToIndex(0, RefractionVirtualListAlign.start, Duration.zero);
     } else if (event.logicalKey == LogicalKeyboardKey.end) {

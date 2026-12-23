@@ -296,6 +296,43 @@ void main() {
     expect(top(tester, 0), 0);
   });
 
+  testWidgets('leaves Home and End to a text field in a row', (tester) async {
+    final text = TextEditingController(text: 'a message');
+    addTearDown(text.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.minimalLight(),
+          child: Scaffold(
+            body: SizedBox(
+              height: 200,
+              child: RefractionVirtualList<int>(
+                controller: controller,
+                items: numbers(0, 50),
+                itemKey: (i) => i,
+                itemBuilder: (context, item, index) => item == 2
+                    ? TextField(controller: text)
+                    : SizedBox(height: 40, child: Text('item $item')),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byType(TextField));
+    await tester.pumpAndSettle();
+    text.selection = const TextSelection.collapsed(offset: 4);
+    final row = tester.getTopLeft(find.byType(TextField));
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.home);
+    await tester.pumpAndSettle();
+    expect(text.selection.baseOffset, 0);
+    await tester.sendKeyEvent(LogicalKeyboardKey.end);
+    await tester.pumpAndSettle();
+    expect(text.selection.baseOffset, text.text.length);
+    expect(tester.getTopLeft(find.byType(TextField)), row);
+  });
+
   testWidgets('keeps the focused item built', (tester) async {
     await tester.pumpWidget(list(numbers(0, 100), buttons: true));
     await tester.pumpAndSettle();
