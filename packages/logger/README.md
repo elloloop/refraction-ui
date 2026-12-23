@@ -161,8 +161,11 @@ telemetry.measure('app_start', 1234)
 - Spans wait in a queue of their own, 100 long, so they never take a report's
   place: past it the oldest is dropped and counted in a `diagnostics_dropped`
   event with `kind: 'spans'`. One request carries up to 20 reports, 50 spans
-  and 20 measurements, and a body with only spans still goes on the 5 second
-  timer. Retries and pauses are the reports' own. When the page closes,
+  and 20 measurements. It goes on the 5 second timer, or as soon as 50 spans
+  wait, so a screen that makes many calls at once does not overrun the queue
+  between two ticks; at most 4 such early requests are in flight, and none is
+  made while a failed request waits for its retry or sending is paused.
+  Retries and pauses are the reports' own. When the page closes,
   reports go first and spans fill what is left of the keepalive budget.
 
 ### Presets
