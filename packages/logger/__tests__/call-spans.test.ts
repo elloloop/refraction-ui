@@ -9,6 +9,7 @@ import {
   DROPPED_SPANS,
   KEEPALIVE_BUDGET_BYTES,
   MAX_BATCH,
+  MAX_EARLY_REQUESTS,
   MAX_MEASUREMENT_BATCH,
   MAX_MEASUREMENT_QUEUE,
   MAX_SPAN_BATCH,
@@ -123,6 +124,9 @@ function call(overrides: Partial<CallReport> = {}): CallReport {
     ...overrides,
   }
 }
+
+/** The spans one burst sends before the timer; what comes after them waits in the queue. */
+const SENT_EARLY = MAX_EARLY_REQUESTS * MAX_SPAN_BATCH
 
 /** The `n`th of many distinct span ids. */
 const spanId = (n: number): string => n.toString(16).padStart(16, 'a')
@@ -285,13 +289,16 @@ describe('reportCall', () => {
 
   it('keeps the newest spans past the queue’s room, sends at most a batch a request, and counts the rest', async () => {
     const h = setup()
-    for (let i = 0; i < 150; i += 1) h.t.reportCall(call({ spanId: spanId(i) }))
+    const made = SENT_EARLY + 150
+    for (let i = 0; i < made; i += 1) h.t.reportCall(call({ spanId: spanId(i) }))
     await h.t.flush()
     await h.settle()
-    const bodies = h.bodies()
+    const early = h.bodies().slice(0, MAX_EARLY_REQUESTS)
+    expect(early.flatMap((body) => spansOf(body))).toHaveLength(SENT_EARLY)
+    const bodies = h.bodies().slice(MAX_EARLY_REQUESTS)
     expect(bodies.map((body) => spansOf(body).length)).toEqual([MAX_SPAN_BATCH, MAX_SPAN_BATCH])
     expect(bodies.flatMap((body) => spansOf(body).map((span) => span.spanId))).toEqual(
-      Array.from({ length: MAX_SPAN_QUEUE }, (_, i) => spanId(150 - MAX_SPAN_QUEUE + i)),
+      Array.from({ length: MAX_SPAN_QUEUE }, (_, i) => spanId(made - MAX_SPAN_QUEUE + i)),
     )
     expect(bodies[0]?.events).toEqual([
       {
@@ -306,13 +313,13 @@ describe('reportCall', () => {
 
   it('never delays or drops an exception, a log or an event for a full span queue', async () => {
     const h = setup()
-    for (let i = 0; i < 150; i += 1) h.t.reportCall(call({ spanId: spanId(i) }))
+    for (let i = 0; i < SENT_EARLY + 150; i += 1) h.t.reportCall(call({ spanId: spanId(i) }))
     h.t.exception(new TypeError('cannot read items'), { source: 'window_error' })
     h.t.error('notes_save_failed')
     h.t.event('rpc_failed', { code: 'unavailable' })
     expect(h.timers.map((timer) => timer.ms)).toEqual([BATCH_DELAY_MS])
     await h.tick()
-    const first = h.bodies()[0]
+    const first = h.bodies()[MAX_EARLY_REQUESTS]
     expect(first?.exceptions?.map((item) => item.value)).toEqual(['cannot read items'])
     expect(first?.logs?.map((item) => item.message)).toEqual(['notes_save_failed'])
     expect(first?.events?.map((item) => item.name)).toEqual(['rpc_failed', DROPPED_EVENT])
@@ -320,15 +327,17 @@ describe('reportCall', () => {
     expect(spansOf(first)).toHaveLength(MAX_SPAN_BATCH)
     // What was left of the spans waits for the next request.
     await h.tick()
-    expect(spansOf(h.bodies()[1])).toHaveLength(MAX_SPAN_BATCH)
+    expect(spansOf(h.bodies()[MAX_EARLY_REQUESTS + 1])).toHaveLength(MAX_SPAN_BATCH)
   })
 
   it('keeps a closing page’s requests within the keepalive budget, reports first, spans in what is left', async () => {
     const h = setup()
+    // One short of a full batch, which would have gone already.
+    const waiting = MAX_SPAN_BATCH - 1
     for (let i = 0; i < 20; i += 1) {
       h.t.warn(`notes_slow_${i}`, { a: LONG, b: LONG, c: LONG, d: LONG, e: LONG, f: LONG, g: LONG })
     }
-    for (let i = 0; i < MAX_SPAN_QUEUE; i += 1) {
+    for (let i = 0; i < waiting; i += 1) {
       h.t.reportCall(call({ spanId: spanId(i), attributes: { code: 'ok', request_id: LONG } }))
     }
     h.listeners.get('pagehide')?.()
@@ -340,12 +349,12 @@ describe('reportCall', () => {
     expect(first?.events).toBeUndefined()
     const sentSpans = h.bodies().reduce((total, body) => total + spansOf(body).length, 0)
     expect(sentSpans).toBeGreaterThan(0)
-    expect(sentSpans).toBeLessThan(MAX_SPAN_QUEUE)
+    expect(sentSpans).toBeLessThan(waiting)
     // The page stayed: the spans that did not fit are counted with the next request.
     h.t.error('notes_load_failed')
     await h.tick()
     expect(h.bodies().at(-1)?.events?.[0]?.attributes).toEqual({
-      count: String(MAX_SPAN_QUEUE - sentSpans),
+      count: String(waiting - sentSpans),
       kind: DROPPED_SPANS,
     })
   })
@@ -582,8 +591,10 @@ describe('the collector on a closing page', () => {
   it('sends every waiting report before any span or measurement spends the budget', async () => {
     const h = collectorHarness()
     const reports = 2 * MAX_BATCH
+    // One short of a full batch, which would have gone already.
+    const waiting = MAX_SPAN_BATCH - 1
     for (let i = 0; i < reports; i += 1) h.collector.report({ message: `save_failed_${i}`, level: 'error' }, `save_failed_${i}`)
-    for (let i = 0; i < MAX_SPAN_BATCH; i += 1) {
+    for (let i = 0; i < waiting; i += 1) {
       h.collector.span({ ...otlpSpan(i), attributes: [otlpAttribute('request_id', LONG.repeat(4))] })
     }
     for (let i = 0; i < MAX_MEASUREMENT_BATCH; i += 1) {
@@ -601,22 +612,26 @@ describe('the collector on a closing page', () => {
     // The spans had to give way, so some were sent and the rest not.
     const sentSpans = h.sent.reduce((total, entry) => total + (entry.body.traces?.resourceSpans[0]?.scopeSpans[0]?.spans.length ?? 0), 0)
     expect(sentSpans).toBeGreaterThan(0)
-    expect(sentSpans).toBeLessThan(MAX_SPAN_BATCH)
+    expect(sentSpans).toBeLessThan(waiting)
   })
 
   it('carries a waiting span loss count it cannot fit as spans, not reports', async () => {
     const h = collectorHarness()
-    for (let i = 0; i <= MAX_SPAN_QUEUE; i += 1) h.collector.span(otlpSpan(i))
+    for (let i = 0; i <= SENT_EARLY + MAX_SPAN_QUEUE; i += 1) h.collector.span(otlpSpan(i))
+    // The early requests arrive, so the closing page has its whole keepalive budget.
+    await h.settle()
+    expect(h.sent).toHaveLength(MAX_EARLY_REQUESTS)
     for (let i = 0; i < 7; i += 1) h.collector.report(bigLog(`slow_${i}`, 10), `slow_${i}`)
     h.collector.flush(true)
     await h.settle()
-    const events = h.sent[0]?.body.events ?? []
+    const closing = h.sent[MAX_EARLY_REQUESTS]?.body
+    const events = closing?.events ?? []
     const spanCount = events.find((event) => event.attributes.kind === DROPPED_SPANS)
     // The queue's own loss went into the request's report list last, so it is cut first, and the
     // count that replaces it still says one span.
     expect(spanCount?.attributes.count).toBe('1')
     const reportCount = events.find((event) => event.name === DROPPED_EVENT && event.attributes.kind === undefined)
-    expect(Number(reportCount?.attributes.count)).toBe(7 - (h.sent[0]?.body.logs?.length ?? 0))
+    expect(Number(reportCount?.attributes.count)).toBe(7 - (closing?.logs?.length ?? 0))
   })
 
   it('sends nothing it cannot fit even a count in, and says reports and spans apart later', async () => {

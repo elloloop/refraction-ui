@@ -26,8 +26,18 @@ export const MAX_QUEUE = 50
  * of calls never takes a report's place.
  */
 export const MAX_SPAN_QUEUE = 100
-/** The most call spans one request carries, beside its reports. */
+/**
+ * The most call spans one request carries, beside its reports. This many
+ * waiting go at once, without waiting for the timer: a screen that makes a
+ * hundred calls as it opens would otherwise overrun the queue between two ticks.
+ */
 export const MAX_SPAN_BATCH = 50
+/**
+ * The most requests in flight at once that a full batch of call spans sent
+ * without waiting for the timer. Past it spans wait in their queue, so a long
+ * burst on a stalled network cannot open a request for every batch.
+ */
+export const MAX_EARLY_REQUESTS = 4
 /** The most measurements waiting at once; past it one is dropped and counted as a report. */
 export const MAX_MEASUREMENT_QUEUE = 50
 /** The most measurements one request carries, beside its reports. */
@@ -131,7 +141,9 @@ export interface Collector {
   report(item: CollectorReport, key: string, at?: number): void
   /**
    * Queues a finished call's span in its own queue of MAX_SPAN_QUEUE, the
-   * oldest dropped and counted past it. Nothing without `resource`.
+   * oldest dropped and counted past it. The one that fills a batch
+   * (MAX_SPAN_BATCH) sends it at once, unless sending is paused or
+   * MAX_EARLY_REQUESTS are in flight. Nothing without `resource`.
    */
   span(span: CollectorSpan): void
   /** Queues a measurement made at `at` (default: now); never counted as a repeat. */
@@ -250,6 +262,8 @@ export function createCollector(options: CollectorOptions): Collector {
   let nextPause = FIRST_PAUSE_MS
   let warned = false
   let keepaliveBytes = 0
+  /** Requests in flight that a full batch of spans sent before the timer. */
+  let earlyRequests = 0
   let stopped = false
 
   /**
@@ -354,7 +368,7 @@ export function createCollector(options: CollectorOptions): Collector {
     return compose(batch.spans.slice(0, low))
   }
 
-  function send(batch: Batch, closing: boolean, attempt: number): void {
+  function send(batch: Batch, closing: boolean, attempt: number, early = false): void {
     if (stopped) return
     let items = batch
     let body = bodyOf(items)
@@ -371,6 +385,7 @@ export function createCollector(options: CollectorOptions): Collector {
       keepalive = true
     }
     if (keepalive) keepaliveBytes += size
+    if (early) earlyRequests += 1
     // A deliver that throws or rejects is a request that did not arrive, never
     // an unhandled rejection in the app.
     void Promise.resolve()
@@ -378,6 +393,7 @@ export function createCollector(options: CollectorOptions): Collector {
       .catch((): Delivery => ({ taken: false, retryable: true }))
       .then((delivery) => {
         if (keepalive) keepaliveBytes -= size
+        if (early) earlyRequests -= 1
         contained('delivery', () => settle(items, delivery, closing, attempt))
       })
   }
@@ -418,8 +434,11 @@ export function createCollector(options: CollectorOptions): Collector {
     setTimer(tick, BATCH_DELAY_MS)
   }
 
-  /** Sends one batch, or every one when `all`, and waits again for what is left. */
-  function sendWaiting(all: boolean, closing: boolean): void {
+  /**
+   * Sends one batch, or every one when `all`, and waits again for what is left.
+   * `early` says a full batch of spans asked for it, not the timer or a flush.
+   */
+  function sendWaiting(all: boolean, closing: boolean, early = false): void {
     if (stopped) return
     if (closing) {
       // Batches waiting for a retry would be lost with the page: they go now.
@@ -462,9 +481,23 @@ export function createCollector(options: CollectorOptions): Collector {
         },
         closing,
         0,
+        early,
       )
     } while (all && waiting())
     if (waiting()) wait()
+  }
+
+  /**
+   * Whether the spans waiting go now rather than on the timer. Not while
+   * sending is paused: what is waiting would be counted as lost at once, a
+   * batch at a time, instead of on the timer.
+   */
+  function sendsEarly(): boolean {
+    return (
+      spanQueue.length >= MAX_SPAN_BATCH &&
+      earlyRequests < MAX_EARLY_REQUESTS &&
+      now() >= pausedUntil
+    )
   }
 
   function tick(): void {
@@ -494,7 +527,8 @@ export function createCollector(options: CollectorOptions): Collector {
         droppedSpans += 1
       }
       spanQueue.push(span)
-      wait()
+      if (sendsEarly()) contained('span batch', () => sendWaiting(false, false, true))
+      else wait()
     },
     measurement(item, at = now()) {
       if (stopped) return
