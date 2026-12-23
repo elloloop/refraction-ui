@@ -54,13 +54,16 @@ class RefractionTooltip extends StatelessWidget {
 
     return Tooltip(
       richMessage: WidgetSpan(
-        child: DefaultTextStyle(
-          style: TextStyle(
-            color: colors.popoverForeground,
-            fontSize: 12,
-            fontWeight: FontWeight.w500,
+        // The tooltip already makes the span larger with the text of the device.
+        child: MediaQuery.withNoTextScaling(
+          child: DefaultTextStyle(
+            style: TextStyle(
+              color: colors.popoverForeground,
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+            ),
+            child: message,
           ),
-          child: message,
         ),
       ),
       waitDuration: waitDuration,

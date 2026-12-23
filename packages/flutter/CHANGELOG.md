@@ -1,3 +1,8 @@
+## Unreleased
+
+- Fix `RefractionTooltip`, whose words were made larger twice when the text of the device
+  is large.
+
 ## 0.52.0-dev.2
 
 - Add `RefractionLiveDot`: a small dot that breathes while something is live. Under
