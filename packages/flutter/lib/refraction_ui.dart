@@ -113,6 +113,7 @@ export 'src/components/animated_text.dart';
 export 'src/components/slide_viewer.dart';
 export 'src/components/charts.dart';
 export 'src/components/funnel_chart.dart';
+export 'src/components/series_line_chart.dart';
 export 'src/components/waveform.dart';
 export 'src/components/voice_pill.dart';
 export 'src/components/voice_note.dart';
