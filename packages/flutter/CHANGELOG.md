@@ -6,6 +6,12 @@
   word, such as "Allowed"; `pulsing` draws a breathing dot while it is worked out.
 - Add `RefractionLevelBars`, which draws the audio levels it is given, and
   `RefractionLiveLevelBars`, which keeps a scrolling history of one live level.
+- Add `RefractionPageHeader`, the heading of an application page: its actions move
+  under the text where the page is narrow.
+- Add `RefractionPaneHeader`, the bar across the top of one pane. Every pane header
+  has the same height, so the lines under neighbouring panes meet.
+- Add `RefractionActionList`, a list whose rows are each one button.
+- Add `RefractionMediaFrame`, a box that keeps its shape before the media loads.
 - Fix `RefractionBadge` ignoring the font of the theme.
 
 ## 0.52.0-dev.1

@@ -10,6 +10,8 @@
 // **************************************************************************
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
+import 'package:example/use_cases/action_list_use_cases.dart'
+    as _example_use_cases_action_list_use_cases;
 import 'package:example/use_cases/audience_feature_card_use_cases.dart'
     as _example_use_cases_audience_feature_card_use_cases;
 import 'package:example/use_cases/audio_room_use_cases.dart'
@@ -80,14 +82,20 @@ import 'package:example/use_cases/mascot_use_cases.dart'
     as _example_use_cases_mascot_use_cases;
 import 'package:example/use_cases/mastery_bar_use_cases.dart'
     as _example_use_cases_mastery_bar_use_cases;
+import 'package:example/use_cases/media_frame_use_cases.dart'
+    as _example_use_cases_media_frame_use_cases;
 import 'package:example/use_cases/mini_map_use_cases.dart'
     as _example_use_cases_mini_map_use_cases;
 import 'package:example/use_cases/numbered_steps_use_cases.dart'
     as _example_use_cases_numbered_steps_use_cases;
 import 'package:example/use_cases/otp_input_use_cases.dart'
     as _example_use_cases_otp_input_use_cases;
+import 'package:example/use_cases/page_header_use_cases.dart'
+    as _example_use_cases_page_header_use_cases;
 import 'package:example/use_cases/pagination_use_cases.dart'
     as _example_use_cases_pagination_use_cases;
+import 'package:example/use_cases/pane_header_use_cases.dart'
+    as _example_use_cases_pane_header_use_cases;
 import 'package:example/use_cases/password_input_use_cases.dart'
     as _example_use_cases_password_input_use_cases;
 import 'package:example/use_cases/payment_use_cases.dart'
@@ -178,6 +186,19 @@ final directories = <_widgetbook.WidgetbookNode>[
   _widgetbook.WidgetbookFolder(
     name: 'components',
     children: [
+      _widgetbook.WidgetbookComponent(
+        name: 'RefractionActionList',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Compact',
+            builder: _example_use_cases_action_list_use_cases.compactActionList,
+          ),
+          _widgetbook.WidgetbookUseCase(
+            name: 'Files',
+            builder: _example_use_cases_action_list_use_cases.defaultActionList,
+          ),
+        ],
+      ),
       _widgetbook.WidgetbookComponent(
         name: 'RefractionAudienceFeatureCard',
         useCases: [
@@ -759,6 +780,15 @@ final directories = <_widgetbook.WidgetbookNode>[
         ],
       ),
       _widgetbook.WidgetbookComponent(
+        name: 'RefractionMediaFrame',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Shapes and captions',
+            builder: _example_use_cases_media_frame_use_cases.defaultMediaFrame,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
         name: 'RefractionMiniMap',
         useCases: [
           _widgetbook.WidgetbookUseCase(
@@ -792,6 +822,19 @@ final directories = <_widgetbook.WidgetbookNode>[
         ],
       ),
       _widgetbook.WidgetbookComponent(
+        name: 'RefractionPageHeader',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Narrow',
+            builder: _example_use_cases_page_header_use_cases.narrowPageHeader,
+          ),
+          _widgetbook.WidgetbookUseCase(
+            name: 'With actions',
+            builder: _example_use_cases_page_header_use_cases.defaultPageHeader,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
         name: 'RefractionPagination',
         useCases: [
           _widgetbook.WidgetbookUseCase(
@@ -806,6 +849,15 @@ final directories = <_widgetbook.WidgetbookNode>[
             name: 'No Controls',
             builder:
                 _example_use_cases_pagination_use_cases.noControlsPagination,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
+        name: 'RefractionPaneHeader',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Split view',
+            builder: _example_use_cases_pane_header_use_cases.defaultPaneHeader,
           ),
         ],
       ),

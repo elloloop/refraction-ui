@@ -52,6 +52,9 @@ The library ships **127 components** (`lib/src/components/`); the most-used ones
 | `RefractionBreadcrumbs` | Trail navigation with overflow handling |
 | `RefractionBottomNav` | Mobile bottom navigation |
 | `RefractionNavbar` | App-bar with leading/trailing slots |
+| `RefractionPageHeader` | The heading of an application page, with a description and actions |
+| `RefractionPaneHeader` | The bar across the top of one pane: back, avatar, title and actions |
+| `RefractionActionList` | A list whose rows are each one action |
 
 ### Inputs & forms
 | Widget | Purpose |
@@ -91,6 +94,7 @@ The library ships **127 components** (`lib/src/components/`); the most-used ones
 | Widget | Purpose |
 |---|---|
 | `RefractionAvatar` | Image with fallback initials |
+| `RefractionMediaFrame` | A box of a fixed shape for an image or a video, with a corner caption |
 | `RefractionBadge` | Compact label (primary, secondary, destructive, outline) |
 
 ### Theming
