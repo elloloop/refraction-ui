@@ -148,6 +148,10 @@ export 'src/components/empty_state.dart';
 
 // Marketing & Landing components
 export 'src/components/section_head.dart';
+export 'src/components/page_header.dart';
+export 'src/components/pane_header.dart';
+export 'src/components/action_list.dart';
+export 'src/components/media_frame.dart';
 export 'src/components/stat_grid.dart';
 export 'src/components/numbered_steps.dart';
 export 'src/components/pricing_card.dart';

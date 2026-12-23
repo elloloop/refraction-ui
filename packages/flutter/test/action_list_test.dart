@@ -1,0 +1,150 @@
+import 'dart:ui' show PointerDeviceKind;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:refraction_ui/refraction_ui.dart';
+
+void main() {
+  final theme = RefractionThemeData.minimalLight();
+
+  Widget app(List<Widget> rows) => MaterialApp(
+    home: RefractionTheme(
+      data: theme,
+      child: Scaffold(
+        body: RefractionActionList(semanticLabel: 'Files', children: rows),
+      ),
+    ),
+  );
+
+  Container box(WidgetTester tester) => tester.widget(
+    find
+        .descendant(
+          of: find.byType(RefractionActionListItem),
+          matching: find.byType(Container),
+        )
+        .first,
+  );
+
+  testWidgets('a tap, Enter and Space each do the row action', (tester) async {
+    var presses = 0;
+    await tester.pumpWidget(
+      app([
+        RefractionActionListItem(
+          title: const Text('Report'),
+          onPressed: () => presses++,
+        ),
+      ]),
+    );
+    await tester.tap(find.text('Report'));
+    expect(presses, 1);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    final ring = box(tester).foregroundDecoration! as BoxDecoration;
+    expect(ring.border!.top.color, theme.colors.ring);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(presses, 2);
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    expect(presses, 3);
+  });
+
+  testWidgets('tints the row under the pointer', (tester) async {
+    await tester.pumpWidget(
+      app([
+        RefractionActionListItem(title: const Text('Report'), onPressed: () {}),
+      ]),
+    );
+    expect(box(tester).color, isNull);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(find.text('Report')));
+    await tester.pump();
+    expect(box(tester).color, theme.colors.muted);
+    await mouse.moveTo(const Offset(400, 500));
+    await tester.pump();
+    expect(box(tester).color, isNull);
+  });
+
+  testWidgets('a row without an action is faded and cannot be reached', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app([
+        const RefractionActionListItem(
+          title: Text('Archived'),
+          onPressed: null,
+        ),
+      ]),
+    );
+    expect(tester.widget<Opacity>(find.byType(Opacity)).opacity, 0.5);
+    await tester.tap(find.text('Archived'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(box(tester).foregroundDecoration, isNull);
+  });
+
+  testWidgets('reads as a list of buttons', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      app([
+        RefractionActionListItem(
+          title: const Text('Report'),
+          description: const Text('Updated today'),
+          meta: const Text('Finance'),
+          trailing: const Text('2 MB'),
+          onPressed: () {},
+        ),
+        const RefractionActionListItem(
+          title: Text('Archived'),
+          onPressed: null,
+        ),
+      ]),
+    );
+    expect(
+      tester.getSemantics(find.byType(RefractionActionList)).role,
+      SemanticsRole.list,
+    );
+    expect(
+      tester.getSemantics(find.text('Report')),
+      isSemantics(
+        label: 'Report\nUpdated today\nFinance\n2 MB',
+        isButton: true,
+        isEnabled: true,
+        hasTapAction: true,
+      ),
+    );
+    expect(
+      tester.getSemantics(find.text('Archived')),
+      isSemantics(isButton: true, hasEnabledState: true, isEnabled: false),
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('is lower when compact, with a line between rows', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app([
+        RefractionActionListItem(title: const Text('One'), onPressed: () {}),
+        RefractionActionListItem(
+          title: const Text('Two'),
+          density: RefractionActionListDensity.compact,
+          onPressed: () {},
+        ),
+      ]),
+    );
+    final rows = find.byType(RefractionActionListItem);
+    expect(
+      tester.getSize(rows.first).height - tester.getSize(rows.last).height,
+      8,
+    );
+    expect(
+      tester.getTopLeft(rows.last).dy - tester.getBottomLeft(rows.first).dy,
+      1,
+    );
+  });
+}
