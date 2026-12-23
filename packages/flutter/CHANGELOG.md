@@ -7,6 +7,10 @@
 - Add `RefractionInstructionList`, numbered steps on a quiet surface, and
   `RefractionStepCard`, one step of a guided setup whose status a screen reader says as
   it changes.
+- Add `RefractionColorChip`, a label with a colour of its own, and
+  `RefractionCategoryColors`, the eight colours of the web themes. The same key has the
+  same colour on every platform.
+- Add `RefractionThreadSummary`, the line under a message that opens its thread.
 - Fix `RefractionCheckbox` and `RefractionSwitch`, which the keyboard could not reach.
 - Fix `RefractionTooltip`, whose words were made larger twice when the text of the device
   is large.

@@ -30,6 +30,7 @@
 /// `RefractionThemeData.fintechDark()` or `RefractionThemeData.wellnessLight()`.
 library;
 
+export 'src/theme/refraction_category_colors.dart';
 export 'src/theme/refraction_colors.dart';
 export 'src/theme/refraction_theme.dart';
 export 'src/theme/refraction_theme_data.dart';
@@ -134,6 +135,8 @@ export 'src/components/highlight_text.dart';
 export 'src/components/markup_text.dart';
 export 'src/components/instruction_list.dart';
 export 'src/components/step_card.dart';
+export 'src/components/color_chip.dart';
+export 'src/components/thread_summary.dart';
 export 'src/components/logger.dart';
 export 'src/components/version_selector.dart';
 export 'src/components/skip_to_content.dart';

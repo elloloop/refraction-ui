@@ -1,0 +1,159 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:refraction_ui/refraction_ui.dart';
+
+import 'widget_test_helper.dart';
+
+void main() {
+  final node = find.descendant(
+    of: find.byType(RefractionThreadSummary),
+    matching: find.byType(MergeSemantics),
+  );
+
+  const people = [
+    RefractionThreadParticipant(name: 'Ada Lovelace'),
+    RefractionThreadParticipant(name: 'Alan Mathison Turing'),
+    RefractionThreadParticipant(name: ' Grace '),
+    RefractionThreadParticipant(name: 'Joan Clarke'),
+  ];
+
+  testWidgets('is one button with one name', (tester) async {
+    var opened = 0;
+    await tester.pumpWidget(
+      themed(
+        RefractionThreadSummary(
+          label: '12 replies',
+          detail: 'Last reply 2 hours ago',
+          participants: people,
+          onPressed: () => opened++,
+        ),
+      ),
+    );
+    await tester.tap(find.text('Last reply 2 hours ago'));
+    expect(opened, 1);
+    expect(
+      tester.getSemantics(node),
+      isSemantics(
+        label: '12 replies, Last reply 2 hours ago',
+        isButton: true,
+        hasTapAction: true,
+      ),
+    );
+  });
+
+  testWidgets('says the name it is given, and leaves blank parts out', (
+    tester,
+  ) async {
+    Future<String> name(String? detail, String? semanticLabel) async {
+      await tester.pumpWidget(
+        themed(
+          RefractionThreadSummary(
+            label: '2 replies',
+            detail: detail,
+            semanticLabel: semanticLabel,
+            onPressed: () {},
+          ),
+        ),
+      );
+      return tester.getSemantics(node).label;
+    }
+
+    expect(await name(' ', null), '2 replies');
+    expect(await name('now', 'Open the thread'), 'Open the thread');
+  });
+
+  testWidgets('draws the first people, from the start of the line', (
+    tester,
+  ) async {
+    for (final direction in TextDirection.values) {
+      await tester.pumpWidget(
+        themed(
+          RefractionThreadSummary(
+            label: '4 replies',
+            participants: people,
+            onPressed: () {},
+          ),
+          direction: direction,
+        ),
+      );
+      expect(find.byType(RefractionAvatar), findsNWidgets(3));
+      final (ada, alan) = (
+        tester.getCenter(find.text('AL')).dx,
+        tester.getCenter(find.text('AM')).dx,
+      );
+      expect(find.text('G'), findsOneWidget);
+      expect(alan - ada, direction == TextDirection.ltr ? 18 : -18);
+    }
+  });
+
+  testWidgets('draws no people when it may not', (tester) async {
+    await tester.pumpWidget(
+      themed(
+        RefractionThreadSummary(
+          label: '4 replies',
+          participants: people,
+          maxAvatars: 0,
+          onPressed: () {},
+        ),
+      ),
+    );
+    expect(find.byType(RefractionAvatar), findsNothing);
+  });
+
+  testWidgets('shows the focus, and is underlined under the pointer', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(RefractionThreadSummary(label: '1 reply', onPressed: () {})),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(
+      tester
+          .widgetList<Container>(find.byType(Container))
+          .map((box) => box.foregroundDecoration)
+          .whereType<BoxDecoration>()
+          .single
+          .border,
+      isNotNull,
+      reason: 'the focus ring',
+    );
+    await hover(tester, find.text('1 reply'));
+    expect(
+      tester.widget<Text>(find.text('1 reply')).style!.decoration,
+      TextDecoration.underline,
+    );
+  });
+
+  testWidgets('is disabled without a press', (tester) async {
+    await tester.pumpWidget(
+      themed(const RefractionThreadSummary(label: '1 reply', onPressed: null)),
+    );
+    expect(
+      tester.getSemantics(node),
+      isSemantics(isButton: true, isEnabled: false, hasTapAction: false),
+    );
+  });
+
+  testWidgets('the detail moves to a second line in a narrow pane', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        RefractionThreadSummary(
+          label: '12 replies',
+          detail: 'Last reply 2 hours ago',
+          participants: people,
+          onPressed: () {},
+        ),
+        width: 220,
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.getTopLeft(find.text('Last reply 2 hours ago')).dy,
+      greaterThan(tester.getTopLeft(find.text('12 replies')).dy),
+    );
+  });
+}

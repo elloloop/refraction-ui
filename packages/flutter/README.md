@@ -102,6 +102,8 @@ The library ships **127 components** (`lib/src/components/`); the most-used ones
 | `RefractionBadge` | Compact label (primary, secondary, destructive, outline) |
 | `RefractionHighlightText` | Text with the parts that match a search marked |
 | `RefractionMarkupText` | Text with bold words, code and widgets in it, or a chat message with links and mentions |
+| `RefractionColorChip` | A label with a colour of its own, for a speaker or a tag |
+| `RefractionThreadSummary` | The line under a message that opens its thread |
 | `RefractionListItem` / `RefractionListItemGroup` | Rows to open or choose from, with a title, a subtitle, a time and an action |
 | `RefractionKeycap` / `RefractionKeyLegend` | A key as it is on a keyboard, with the signs of the platform |
 
