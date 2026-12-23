@@ -114,6 +114,12 @@ The library ships **127 components** (`lib/src/components/`); the most-used ones
 | `RefractionVoiceNote` | A recorded message with play, a waveform to seek on and a speed |
 | `RefractionLinkPreview` | A web page's site, title, description and picture, small or full |
 | `RefractionFileCard` | A file with its kind, size, upload progress and actions |
+| `RefractionFunnelChart` | The steps of a funnel with the share and the drop between them |
+| `RefractionSeriesLineChart` | Several series over labelled categories, with a legend and a tooltip |
+| `RefractionTable` | A table whose cells hold any widget; it wraps, then scrolls sideways |
+| `RefractionHierarchyCanvas` | A tree of cards, laid out for you |
+| `RefractionVirtualList` | A long list that builds what is near the view and can follow its end |
+| `RefractionEventCalendar` | Events by day, week or month, with new ones by drag or keyboard |
 | `RefractionListItem` / `RefractionListItemGroup` | Rows to open or choose from, with a title, a subtitle, a time and an action |
 | `RefractionKeycap` / `RefractionKeyLegend` | A key as it is on a keyboard, with the signs of the platform |
 

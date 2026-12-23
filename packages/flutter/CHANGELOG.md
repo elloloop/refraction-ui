@@ -27,11 +27,20 @@
   the sound.
 - Add `RefractionLinkPreview`, a web page's site, title, description and picture.
 - Add `RefractionFileCard`, a file with its size, its upload and its actions.
+- Add `RefractionFunnelChart`, a funnel of steps with the share and the drop between them.
+- Add `RefractionSeriesLineChart`, several series over labelled categories.
+- Add `RefractionTable`, a table whose cells hold any widget.
+- Add `RefractionHierarchyCanvas`, a tree of cards laid out for you.
+- Add `RefractionVirtualList`, a list that builds what is near the view and can open at
+  and follow its end.
+- Add `RefractionEventCalendar`, events by day, week or month.
 - Add `color` to `RefractionSkeleton`, for one on a card in a dark theme whose muted
   colour is the card's.
 - Fix `RefractionCheckbox` and `RefractionSwitch`, which the keyboard could not reach.
 - Fix `RefractionTooltip`, whose words were made larger twice when the text of the device
   is large.
+- Fix `chart2` to `chart5` being one gray in a palette whose primary is black, white or
+  gray, such as the default one.
 
 ## 0.52.0-dev.2
 
