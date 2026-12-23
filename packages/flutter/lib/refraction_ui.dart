@@ -125,6 +125,8 @@ export 'src/components/status_badge.dart';
 export 'src/components/live_dot.dart';
 export 'src/components/level_bars.dart';
 export 'src/components/keyboard_shortcut.dart';
+export 'src/components/keycap.dart';
+export 'src/components/highlight_text.dart';
 export 'src/components/logger.dart';
 export 'src/components/version_selector.dart';
 export 'src/components/skip_to_content.dart';

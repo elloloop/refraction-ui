@@ -12,6 +12,10 @@
   has the same height, so the lines under neighbouring panes meet.
 - Add `RefractionActionList`, a list whose rows are each one button.
 - Add `RefractionMediaFrame`, a box that keeps its shape before the media loads.
+- Add `RefractionHighlightText`, which marks the parts of a text that match a search.
+  By default "creme" finds "Crème".
+- Add `RefractionKeycap` and `RefractionKeyLegend`, a key as it is on a keyboard: a
+  legend prints ⌥ on an Apple keyboard and Alt on any other.
 - Fix `RefractionBadge` ignoring the font of the theme.
 
 ## 0.52.0-dev.1
