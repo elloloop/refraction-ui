@@ -44,7 +44,11 @@ export interface LogRecord extends RecordBase {
   message: string
   /** Bound + per-call context after the policy, then the base context, then a related error's described context. */
   context: RecordContext
-  /** What makes two records "the same" for a sink that suppresses repeats: `log|<level>|<message>`. */
+  /**
+   * What makes two records "the same" for a sink that suppresses repeats: the
+   * level, the message and the details, without the base context and the ids of
+   * the trace the line is about.
+   */
   key: string
 }
 

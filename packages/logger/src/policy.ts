@@ -1,7 +1,7 @@
 import { REDACTED, scrubText } from '@refraction-ui/shared'
 import { matches } from './global-capture.js'
 import { stackFrames } from './stack-frames.js'
-import type { LogContext, StackFrame, TelemetryPolicy } from './types.js'
+import type { LogContext, LogLevel, StackFrame, TelemetryPolicy } from './types.js'
 
 /** The longest value or message a record carries, unless the policy says otherwise. */
 export const MAX_VALUE_LENGTH = 300
@@ -216,4 +216,15 @@ export function exceptionParts(error: unknown, policy: ResolvedPolicy): Exceptio
 export function exceptionKey(parts: ExceptionParts, source: string | undefined): string {
   const top = parts.frames[0]
   return [parts.type, parts.value, source ?? '', top?.filename ?? '', top?.lineno ?? ''].join('|')
+}
+
+/** The details that say which trace a line is about: they differ on every copy of the same line. */
+const TRACE_ID_KEYS: ReadonlySet<string> = new Set(['trace_id', 'work_trace_id'])
+
+/** What makes two log lines the same: level, name, and details in any order without their trace ids. */
+export function logKey(level: LogLevel, name: string, details: Readonly<Record<string, string>>): string {
+  const told = Object.entries(details)
+    .filter(([key]) => !TRACE_ID_KEYS.has(key))
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+  return `log|${level}|${name}|${JSON.stringify(told)}`
 }
