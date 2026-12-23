@@ -164,6 +164,7 @@ export 'src/components/command.dart';
 export 'src/components/code_block.dart';
 export 'src/components/avatar_group.dart';
 export 'src/components/combobox.dart';
+export 'src/components/multi_combobox.dart';
 export 'src/components/link_card.dart';
 export 'src/components/progress_display.dart';
 export 'src/components/radio.dart';
