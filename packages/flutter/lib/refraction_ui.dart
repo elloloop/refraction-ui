@@ -56,6 +56,7 @@ export 'src/components/dialog.dart';
 export 'src/components/incoming_call_card.dart';
 export 'src/components/install_prompt.dart';
 export 'src/components/input.dart';
+export 'src/components/shortcuts_dialog.dart';
 export 'src/components/textarea.dart';
 
 export 'src/components/input_group.dart';
