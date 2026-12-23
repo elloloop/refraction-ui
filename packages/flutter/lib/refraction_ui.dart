@@ -39,6 +39,7 @@ export 'src/components/accordion.dart';
 export 'src/components/diff_viewer.dart';
 export 'src/components/dropdown_menu.dart';
 export 'src/components/command_menu.dart';
+export 'src/components/event_calendar.dart';
 export 'src/components/radio_group.dart';
 export 'src/components/avatar.dart';
 export 'src/components/badge.dart';
