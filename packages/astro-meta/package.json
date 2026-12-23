@@ -1,6 +1,6 @@
 {
   "name": "@refraction-ui/astro",
-  "version": "0.27.0",
+  "version": "0.28.0",
   "description": "All Refraction UI Astro components in one package",
   "type": "module",
   "bin": {
