@@ -10,7 +10,7 @@ const configProps = [
   { name: 'environment', type: 'string', description: 'Where it runs, e.g. prod or preview (the receiver\'s env label). Required with endpoint.' },
   { name: 'sdk', type: '{ name: string; version: string }', default: "{ name: 'refraction-ui-telemetry', version: '1' }", description: 'Who wrote the payload, as the receiver records it.' },
   { name: 'sendSpans', type: 'boolean', default: 'false', description: 'Whether the collector sends finished spans, as span.<name> events.' },
-  { name: 'spans', type: '{ serviceName: string }', description: 'Turns on reportCall and measure: reported calls go as OTLP spans of serviceName (release as service.version, environment as deployment.environment), measurements beside the reports. Absent: both do nothing and keep nothing.' },
+  { name: 'spans', type: '{ serviceName: string }', description: 'Turns on reportCall, measure and the traces of work: calls and work go as OTLP spans of serviceName (release as service.version, environment as deployment.environment), measurements beside the reports. Absent: nothing of them is sent or kept, and work only runs.' },
   { name: 'collector', type: '{ scope?, deliver?, setTimer? }', description: 'The collector\'s seams: the page it listens on, its delivery and its timer. For tests, or an app with its own transport.' },
   { name: 'enabled', type: 'boolean', default: 'true', description: 'Master kill switch. When false a tree-shakeable noop logger is returned — zero records, no engine import, zero runtime cost.' },
   { name: 'minLevel', type: 'LogLevel', default: 'preset', description: 'Records below this level are dropped. Defaults to debug in development, warn in production.' },
@@ -26,7 +26,7 @@ const configProps = [
 ]
 
 const policyProps = [
-  { name: 'checkName', type: '(name: string) => boolean', description: 'Whether a log name may be sent. A refused name is sent as log_name_refused with no attributes, and warn says why.' },
+  { name: 'checkName', type: '(name: string) => boolean', description: 'Whether a log name, or a name of work, may be sent. A refused log name is sent as log_name_refused with no attributes; work under a refused name runs and sends no trace. warn says why.' },
   { name: 'refusedAs', type: '(key: string) => string | undefined', description: 'For a context key that may not leave, on a log, event, span or exception (an error boundary\u2019s context included), the name listed for it in refused_keys. An exception\u2019s source is the logger\u2019s own and always kept.' },
   { name: 'ignore', type: '(error: unknown) => boolean', description: 'Errors never reported, such as a request the app cancelled itself.' },
   { name: 'ignoreMessages', type: 'RegExp[]', description: 'Messages of errors never reported, e.g. /^ResizeObserver loop/.' },
@@ -54,6 +54,8 @@ const telemetryMembers = [
   { name: 'removeSink', type: '(name: string) => void', description: 'Remove a sink by name.' },
   { name: 'stop', type: '() => void', description: 'Stop every sink and turn every method into a no-op. Flush first to deliver what is waiting.' },
   { name: 'reportCall', type: '(call: CallReport) => void', description: 'Report one finished attempt of a call (traceId, spanId, name, startTime, endTime in ms since the epoch, failed, attributes) as an OTLP client span. Nothing without spans; a call with ids or times a receiver would refuse is not sent, and warn says why.' },
+  { name: 'work', type: '<T>(name: string, run: (work: Work) => T | PromiseLike<T>) => Promise<T>', description: 'Run a piece of the app\u2019s work and send one trace of it. work gives run its traceId, a log and fail(). What run returns or throws comes back unchanged.' },
+  { name: 'reportWork', type: '(work: WorkReport) => void', description: 'Report finished work timed elsewhere (name, traceId, spanId, startTime, endTime, failed, logged), sent as work sends its own, with no screen. Nothing without spans; work a receiver would refuse is not sent, and warn says why.' },
   { name: 'measure', type: '(type: string, durationMs: number) => void', description: 'Report a timing such as app_start, with the base context\u2019s screen and client. Nothing without spans.' },
   { name: 'spansOn', type: '() => boolean', description: 'Whether reported calls are sent: spans is set and the collector sink is running.' },
 ]
@@ -148,6 +150,25 @@ telemetry.reportCall({
 })
 
 telemetry.measure('app_start', 1234)`
+
+const workCode = `// One call around a piece of work: one trace of it, however it ends.
+const file = await telemetry.work('notes_export', async (work) => {
+  const saved = await exportNote(note.id)
+  work.log.info('notes_export_saved', { note_id: note.id }) // carries work_trace_id
+  if (saved.partial) work.fail() // failed, though nothing was thrown
+  return saved.file // comes back unchanged, as does anything thrown
+})
+
+// Work timed in another process, with its own ids:
+telemetry.reportWork({
+  name: 'notes_index_rebuild',
+  traceId,              // 32 hex digits
+  spanId,               // 16 hex digits
+  startTime,            // ms since the epoch, fractions kept
+  endTime,
+  failed: false,
+  logged: 'warn',       // optional: the worst it logged
+})`
 
 const policyCode = `// Every record passes through the policy, however it was made: a logger
 // method, useLogger, the error boundary. Nothing can skip it.
@@ -438,6 +459,29 @@ export default function LoggerPage() {
           closing page sends reports first, then the spans that still fit.
         </p>
         <CodeBlock code={callSpansCode} />
+      </section>
+
+      <div className="h-px bg-border" />
+
+      {/* Work */}
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Work</h2>
+        <p className="text-sm text-muted-foreground">
+          <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">work</code> wraps a piece of the app&apos;s work once
+          and sends one trace of it, an OTLP internal span beside the call spans: how long it took, whether it
+          failed (it threw, or called <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">fail()</code>),
+          the screen, and the worst it logged. A cancellation the policy ignores sends nothing. Lines written
+          with <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">work.log</code> also carry the
+          trace&apos;s id in <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">work_trace_id</code>.
+        </p>
+        <p className="text-sm text-muted-foreground">
+          The result or error always comes back unchanged, and no failure inside telemetry reaches the app.
+          Without <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">spans</code>, or under a
+          name the policy refuses, the work runs, its log still logs, and <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">work.traceId</code>{' '}
+          is undefined. On the no-op logger, which the hooks give outside a provider, the work runs and its log
+          logs nothing.
+        </p>
+        <CodeBlock code={workCode} />
       </section>
 
       <div className="h-px bg-border" />

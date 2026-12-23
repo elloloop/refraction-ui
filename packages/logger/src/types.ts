@@ -106,6 +106,55 @@ export interface CallRecord {
   attributes: RecordContext
 }
 
+/** The worst a piece of work logged, on its trace. */
+export type WorkLogged = 'warn' | 'error'
+
+/** The logger's own calls, for lines written inside {@link Telemetry.work}. */
+export type WorkLog = Pick<Logger, 'info' | 'warn' | 'error'>
+
+/** What {@link Telemetry.work} hands the work it runs. */
+export interface Work {
+  /** The id of the work's trace; undefined when no trace will be sent. */
+  readonly traceId: string | undefined
+  /** The logger, whose lines also carry the trace's id in `work_trace_id`, when there is one. */
+  readonly log: WorkLog
+  /** Says the work failed, for work that fails without throwing. */
+  fail(): void
+}
+
+/** A finished piece of work timed elsewhere, as the app reports it with {@link Telemetry.reportWork}. */
+export interface WorkReport {
+  /** The work's fixed name (`notes_export`); never an id. */
+  name: string
+  /** The trace's id: 32 hex digits, not all zero. */
+  traceId: string
+  /** The work's span id: 16 hex digits, not all zero. */
+  spanId: string
+  /** When it started, in milliseconds since the epoch; fractions are kept. */
+  startTime: number
+  /** When it ended, in milliseconds since the epoch; not before `startTime`. */
+  endTime: number
+  /** Whether it failed. */
+  failed: boolean
+  /** The worst it logged, when it logged a warning or an error. */
+  logged?: WorkLogged
+}
+
+/** A finished piece of work handed to a sink. */
+export interface WorkRecord {
+  app: string
+  env: TelemetryEnv
+  traceId: string
+  spanId: string
+  /** The work's name, scrubbed and cut short. */
+  name: string
+  startTime: number
+  endTime: number
+  failed: boolean
+  /** The base context's `screen`, unless the work was timed elsewhere, then `logged`; those there are. */
+  attributes: RecordContext
+}
+
 /** A timing handed to a sink, from {@link Telemetry.measure}. */
 export interface MeasurementRecord {
   app: string
@@ -169,6 +218,8 @@ export interface TelemetrySink {
   event?(record: EventRecord): void
   /** Receive a finished call, when the config has `spans`. May buffer; honor flush(). */
   call?(record: CallRecord): void
+  /** Receive a finished piece of work, when the config has `spans`. May buffer; honor flush(). */
+  work?(record: WorkRecord): void
   /** Receive a measurement, when the config has `spans`. May buffer; honor flush(). */
   measurement?(record: MeasurementRecord): void
   /** Force-deliver any buffered records. Resolves once delivery is attempted. */
@@ -197,8 +248,9 @@ export interface ErrorDescription {
  */
 export interface TelemetryPolicy {
   /**
-   * Whether a log record's name may be sent. A refused name is sent as
-   * `REFUSED_NAME` with no attributes, and the injected `warn` says why.
+   * Whether a log record's name, or a name of work, may be sent. A refused
+   * log name is sent as `REFUSED_NAME` with no attributes; work under a
+   * refused name runs and sends no trace. The injected `warn` says why.
    * Default: every name is allowed.
    */
   checkName?: (name: string) => boolean
@@ -250,10 +302,11 @@ export interface TelemetryConfig {
   /** Whether the collector sends finished spans, as `span.<name>` events. Default: false. */
   sendSpans?: boolean
   /**
-   * Turns on {@link Telemetry.reportCall} and {@link Telemetry.measure}: the
-   * collector sends each reported call as an OTLP span of `serviceName` (with
-   * `release` as its version and `environment` as its environment), and each
-   * measurement beside the reports. Absent: both do nothing and nothing is kept.
+   * Turns on {@link Telemetry.reportCall}, {@link Telemetry.measure} and the
+   * traces of {@link Telemetry.work}: the collector sends each reported call
+   * and piece of work as an OTLP span of `serviceName` (with `release` as its
+   * version and `environment` as its environment), and each measurement beside
+   * the reports. Absent: nothing of them is sent or kept, and work only runs.
    */
   spans?: { serviceName: string }
   /**
@@ -366,6 +419,22 @@ export interface Telemetry extends Logger {
    * the policy; the base context's `screen` is added after them.
    */
   reportCall(call: CallReport): void
+  /**
+   * Run `run`, a piece of the app's work under a fixed `name`, and send one
+   * trace of it: when it started and ended, whether it failed (it threw, or
+   * called `fail()`), the base context's `screen` and the worst it logged. An
+   * error the policy ignores (a cancellation) sends nothing. What `run` returns
+   * or throws always comes back unchanged. Without `spans`, or under a name the
+   * policy refuses, the work only runs.
+   */
+  work<T>(name: string, run: (work: Work) => T | PromiseLike<T>): Promise<T>
+  /**
+   * Report a finished piece of work timed elsewhere (another process), to be
+   * sent as {@link Telemetry.work} sends its own, with no screen. Nothing
+   * without `spans`. Work whose name, ids or times are not valid is not sent,
+   * and the injected `warn` says why.
+   */
+  reportWork(work: WorkReport): void
   /**
    * Report how long `type` took (`app_start`, `screen_open`), in milliseconds,
    * with the base context's `screen` and `client`. Nothing without `spans`.

@@ -6,6 +6,7 @@ import type {
   MeasurementRecord,
   SpanRecord,
   TelemetrySink,
+  WorkRecord,
 } from './types.js'
 
 export interface MockSinkExtended extends TelemetrySink {
@@ -19,6 +20,8 @@ export interface MockSinkExtended extends TelemetrySink {
   events: EventRecord[]
   /** Every call record received, in order. */
   calls: CallRecord[]
+  /** Every record of work received, in order. */
+  works: WorkRecord[]
   /** Every measurement record received, in order. */
   measurements: MeasurementRecord[]
   /** Number of times {@link TelemetrySink.flush} was called. */
@@ -40,6 +43,7 @@ export function createMockSink(name: string = 'mock'): MockSinkExtended {
     exceptions: [],
     events: [],
     calls: [],
+    works: [],
     measurements: [],
     flushCalls: 0,
     stopCalls: 0,
@@ -62,6 +66,10 @@ export function createMockSink(name: string = 'mock'): MockSinkExtended {
 
     call(record: CallRecord): void {
       sink.calls.push(record)
+    },
+
+    work(record: WorkRecord): void {
+      sink.works.push(record)
     },
 
     measurement(record: MeasurementRecord): void {

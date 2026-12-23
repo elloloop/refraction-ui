@@ -4,10 +4,12 @@ import { createCollector, type Collector, type Deliver } from './collector.js'
 import {
   COLLECTOR_SDK,
   OTLP_CLIENT_KIND,
+  OTLP_INTERNAL_KIND,
   otlpAttribute,
   unixNanos,
   type CollectorLevel,
   type CollectorMeta,
+  type CollectorSpan,
   type OtlpAttribute,
 } from './collector-wire.js'
 import type {
@@ -19,6 +21,7 @@ import type {
   MeasurementRecord,
   SpanRecord,
   TelemetrySink,
+  WorkRecord,
 } from './types.js'
 
 /** The part of a page the sink reads and listens on: the window, or a test's stand-in. */
@@ -48,7 +51,7 @@ export interface CollectorSinkOptions {
   /** Whether finished spans are sent, as `span.<name>` events. Default: false. */
   readonly sendSpans?: boolean
   /**
-   * Whether reported calls are sent, as OTLP spans of `serviceName` (with
+   * Whether reported calls and work are sent, as OTLP spans of `serviceName` (with
    * `release` as `service.version` and `environment` as
    * `deployment.environment`), and measurements beside the reports. Absent:
    * neither is sent or kept.
@@ -74,6 +77,20 @@ const COLLECTOR_LEVEL: Record<LogLevel, CollectorLevel> = {
   warn: 'warn',
   error: 'error',
   fatal: 'error',
+}
+
+/** A finished call or piece of work as the receiver reads it. */
+function spanOf(record: CallRecord | WorkRecord, kind: CollectorSpan['kind']): CollectorSpan {
+  return {
+    traceId: record.traceId,
+    spanId: record.spanId,
+    name: record.name,
+    kind,
+    startTimeUnixNano: unixNanos(record.startTime),
+    endTimeUnixNano: unixNanos(record.endTime),
+    status: { code: record.failed ? 2 : 1 },
+    attributes: Object.entries(record.attributes).map(([key, value]) => otlpAttribute(key, value)),
+  }
 }
 
 function defaultScope(): CollectorScope | null {
@@ -196,17 +213,12 @@ export function createCollectorSink(options: CollectorSinkOptions): TelemetrySin
     },
 
     call(record: CallRecord): void {
-      if (resource === undefined) return
-      collector.span({
-        traceId: record.traceId,
-        spanId: record.spanId,
-        name: record.name,
-        kind: OTLP_CLIENT_KIND,
-        startTimeUnixNano: unixNanos(record.startTime),
-        endTimeUnixNano: unixNanos(record.endTime),
-        status: { code: record.failed ? 2 : 1 },
-        attributes: Object.entries(record.attributes).map(([key, value]) => otlpAttribute(key, value)),
-      })
+      // The collector keeps no span without a resource.
+      collector.span(spanOf(record, OTLP_CLIENT_KIND))
+    },
+
+    work(record: WorkRecord): void {
+      collector.span(spanOf(record, OTLP_INTERNAL_KIND))
     },
 
     measurement(record: MeasurementRecord): void {

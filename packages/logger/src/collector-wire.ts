@@ -66,15 +66,18 @@ export type OtlpStatusCode = 1 | 2
 /** OTLP's span kind for the client side of a call. */
 export const OTLP_CLIENT_KIND = 3
 
+/** OTLP's span kind for work inside the app. */
+export const OTLP_INTERNAL_KIND = 1
+
 /**
- * One finished call, as an OTLP span in OTLP's JSON encoding: ids as hex,
+ * One finished call or piece of work, as an OTLP span in OTLP's JSON encoding: ids as hex,
  * times as nanoseconds since the epoch in decimal text.
  */
 export interface CollectorSpan {
   readonly traceId: string
   readonly spanId: string
   readonly name: string
-  readonly kind: typeof OTLP_CLIENT_KIND
+  readonly kind: typeof OTLP_CLIENT_KIND | typeof OTLP_INTERNAL_KIND
   readonly startTimeUnixNano: string
   readonly endTimeUnixNano: string
   readonly status: { readonly code: OtlpStatusCode }
@@ -92,7 +95,7 @@ export interface CollectorTraces {
   }[]
 }
 
-/** The scope every call span is sent under. */
+/** The scope every span is sent under, a call's or a piece of work's. */
 export const CALL_SPAN_SCOPE = 'app-calls'
 
 /** A timing the app measured (how long the app took to start), in milliseconds. */

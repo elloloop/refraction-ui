@@ -66,7 +66,7 @@ await telemetry.flush()
 | `release` / `environment` | `string?` | The receiver's `release` and `env` labels. Required with `endpoint`. |
 | `sdk` | `{ name, version }?` | Who wrote the payload. Default `refraction-ui-telemetry`. |
 | `sendSpans` | `boolean?` | Whether the collector sends spans, as `span.<name>` events. Default `false`. |
-| `spans` | `{ serviceName }?` | Turns on `reportCall` and `measure`: reported calls go as OTLP spans of `serviceName`, measurements beside the reports. Absent: both do nothing and keep nothing. |
+| `spans` | `{ serviceName }?` | Turns on `reportCall`, `measure` and the traces of `work`: calls and work go as OTLP spans of `serviceName`, measurements beside the reports. Absent: nothing of them is sent or kept, and `work` only runs. |
 | `collector` | `{ scope?, deliver?, setTimer? }` | The collector's seams, for tests or an own transport. |
 | `enabled` | `boolean?` | `false` → tree-shakeable noop, zero emissions. Default `true`. |
 | `minLevel` | `LogLevel?` | Records below it are dropped. Defaults to the preset. |
@@ -109,6 +109,8 @@ context, plus sink management.
 | `removeSink(name)` | Remove a sink by name. |
 | `stop()` | Stop every sink; every method becomes a no-op. |
 | `reportCall(call)` | Report one finished attempt of a call as an OTLP client span (see below). Nothing without `spans`. |
+| `work(name, run)` | Run a piece of the app's work and send one trace of it (see below). Gives back what `run` returns or throws, unchanged. |
+| `reportWork(work)` | Report finished work timed elsewhere, to be sent the same way with no screen. Nothing without `spans`. |
 | `measure(type, durationMs)` | Report a timing (`app_start`), with the base context's `screen` and `client`. Nothing without `spans`. |
 | `spansOn()` | Whether reported calls are sent: `spans` is set and the collector sink is running. |
 
@@ -168,6 +170,54 @@ telemetry.measure('app_start', 1234)
   Retries and pauses are the reports' own. When the page closes,
   reports go first and spans fill what is left of the keepalive budget.
 
+### Work
+
+`work` wraps a piece of the app's work once and sends one trace of it. It needs
+`spans`, as call spans do.
+
+```ts
+// One call around a piece of work: one trace of it, however it ends.
+const file = await telemetry.work('notes_export', async (work) => {
+  const saved = await exportNote(note.id)
+  work.log.info('notes_export_saved', { note_id: note.id }) // carries work_trace_id
+  if (saved.partial) work.fail() // failed, though nothing was thrown
+  return saved.file // comes back unchanged, as does anything thrown
+})
+
+// Work timed in another process, with its own ids:
+telemetry.reportWork({
+  name: 'notes_index_rebuild',
+  traceId,              // 32 hex digits
+  spanId,               // 16 hex digits
+  startTime,            // ms since the epoch, fractions kept
+  endTime,
+  failed: false,
+  logged: 'warn',       // optional: the worst it logged
+})
+```
+
+- The trace is one span of kind internal (1), in the call spans' queue and
+  format, with status error (2) when the work threw or called `fail()`, else ok
+  (1). Its attributes are the base context's `screen`, and `logged`: `warn` or
+  `error`, the worst the work logged through `work.log`. It has no parent, so
+  work inside work is a trace of its own.
+- An error the policy's `ignore` or `ignoreMessages` names, such as a
+  cancellation, sends nothing.
+- `work.log` is the logger's own `info`, `warn` and `error`. Its lines also
+  carry the trace's id in `work_trace_id`. Logging an error does not fail the
+  work.
+- The name passes the policy's `checkName`: give it a fixed one, never an id.
+  Under a refused name the work runs, `warn` says so, and no trace is sent.
+- `work.traceId` is undefined when no trace will be sent: without `spans`,
+  without a sink that takes work, under a refused name, or once telemetry is
+  stopped. Lines then carry no `work_trace_id`.
+- On the no-op logger (`enabled: false`, or outside a provider) `work` only
+  runs what it is given, and `work.log` logs nothing, as the logger's own calls
+  do.
+- No failure inside telemetry changes what the app gets.
+- `reportWork` checks ids and times as `reportCall` does, and the name as `work`
+  does.
+
 ### Presets
 
 | | development | production |
@@ -190,6 +240,7 @@ interface TelemetrySink {
   exception?(record: ExceptionRecord): void
   event?(record: EventRecord): void
   call?(record: CallRecord): void
+  work?(record: WorkRecord): void
   measurement?(record: MeasurementRecord): void
   flush(): Promise<void>
   stop?(): void
@@ -205,7 +256,7 @@ Built-ins:
   (`diagnostics_dropped`), a pause that doubles to 5 minutes for a receiver
   that cannot be reached, one retry while the page is open, and a closing
   page's requests kept within the browser's 60 KB keepalive budget. With
-  `spans`, reported calls go as OTLP spans and timings as measurements.
+  `spans`, reported calls and work go as OTLP spans and timings as measurements.
 - `createNoopTelemetry()` — the kill-switch logger (used internally when
   `enabled: false`).
 
@@ -237,7 +288,8 @@ how many **more** there were.
 - `scrubText(text)` / `scrubUrl(url)` — the default scrubber.
 - `stackFrames(stack)` — an error stack's top frames, URL secrets redacted.
 - `createMockSink(name?)` — recording sink for tests (`logs`, `spans`,
-  `exceptions`, `events`, `flushCalls`, `stopCalls`). Mirrors `createMockAIProvider`.
+  `exceptions`, `events`, `calls`, `works`, `measurements`, `flushCalls`,
+  `stopCalls`). Mirrors `createMockAIProvider`.
 - `LEVEL_ORDER` — numeric level ordering for threshold comparisons.
 
 ## License
