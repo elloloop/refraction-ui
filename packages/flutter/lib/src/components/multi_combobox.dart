@@ -302,16 +302,7 @@ class _RefractionMultiComboboxState extends State<RefractionMultiCombobox> {
     );
     if (next < 0) return;
     setState(() => _setActive(items[next]));
-    if (_scroll.hasClients) {
-      final position = _scroll.position;
-      final top = next * _rowExtent;
-      final bottom = top + _rowExtent - position.viewportDimension;
-      if (top < position.pixels) {
-        _scroll.jumpTo(top);
-      } else if (bottom > position.pixels) {
-        _scroll.jumpTo(bottom);
-      }
-    }
+    revealRow(_scroll, next, _rowExtent);
   }
 
   void _show() {
@@ -704,14 +695,7 @@ class _RefractionMultiComboboxState extends State<RefractionMultiCombobox> {
     return TextFieldTapRegion(
       child: TapRegion(
         groupId: this,
-        child: Material(
-          color: theme.colors.popover,
-          elevation: 4,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(theme.radiusMd),
-            side: BorderSide(color: theme.colors.border),
-          ),
-          clipBehavior: Clip.antiAlias,
+        child: PanelSurface(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,

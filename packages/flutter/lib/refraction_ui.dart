@@ -67,6 +67,7 @@ export 'src/components/switch.dart';
 export 'src/components/data_table.dart';
 export 'src/components/table.dart';
 export 'src/components/tabs.dart';
+export 'src/components/time_picker.dart';
 export 'src/components/toast.dart';
 export 'src/components/snackbar.dart';
 export 'src/components/swatch_picker.dart';

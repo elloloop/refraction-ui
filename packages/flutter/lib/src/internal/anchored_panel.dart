@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../theme/refraction_theme.dart';
 
 /// The room a panel keeps from the window's edges.
 const _margin = 8.0;
@@ -92,4 +93,39 @@ class AnchoredPanel extends StatelessWidget {
     },
     child: child,
   );
+}
+
+/// Scrolls a list of rows of one height so that row [index] shows.
+void revealRow(ScrollController controller, int index, double extent) {
+  if (!controller.hasClients || index < 0) return;
+  final position = controller.position;
+  final top = index * extent;
+  final bottom = top + extent - position.viewportDimension;
+  if (top < position.pixels) {
+    controller.jumpTo(top);
+  } else if (bottom > position.pixels) {
+    controller.jumpTo(bottom);
+  }
+}
+
+/// The surface of a panel: the popover colours, an edge and a shadow.
+class PanelSurface extends StatelessWidget {
+  final Widget child;
+
+  const PanelSurface({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.refractionTheme;
+    return Material(
+      color: theme.colors.popover,
+      elevation: 4,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(theme.radiusMd),
+        side: BorderSide(color: theme.colors.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: child,
+    );
+  }
 }
