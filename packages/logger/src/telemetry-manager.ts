@@ -34,6 +34,10 @@ import {
   type Telemetry,
   type TelemetryConfig,
   type TelemetrySink,
+  type Work,
+  type WorkLogged,
+  type WorkRecord,
+  type WorkReport,
 } from './types.js'
 
 /**
@@ -77,8 +81,10 @@ function validTime(time: unknown): time is number {
   return typeof time === 'number' && Number.isFinite(time) && time >= 0
 }
 
-/** Why `call` cannot be sent as a span, or undefined when it can. A receiver refuses a bad id. */
-function callProblem(call: CallReport): string | undefined {
+/** Why `call` (or work) cannot be sent as a span, or undefined when it can. A receiver refuses a bad id. */
+function callProblem(
+  call: Pick<CallReport, 'traceId' | 'spanId' | 'startTime' | 'endTime' | 'failed'>,
+): string | undefined {
   if (!validId(call.traceId, TRACE_ID)) return 'its trace id is not 32 hex digits, not all zero'
   if (!validId(call.spanId, SPAN_ID)) return 'its span id is not 16 hex digits, not all zero'
   if (!validTime(call.startTime) || !validTime(call.endTime)) {
@@ -87,6 +93,17 @@ function callProblem(call: CallReport): string | undefined {
   if (call.endTime < call.startTime) return 'it ends before it starts'
   if (typeof call.failed !== 'boolean') return 'its failed is not true or false'
   return undefined
+}
+
+/** The field a line written inside work carries: the id of the work's trace. */
+const WORK_TRACE_FIELD = 'work_trace_id'
+const TRACE_ID_LENGTH = 32
+const SPAN_ID_LENGTH = 16
+
+/** A trace or span id of `length` hex digits, never all zero. */
+function newId(length: number, random: () => number): string {
+  const digits = Array.from({ length }, () => Math.min(15, Math.floor(random() * 16)).toString(16)).join('')
+  return ALL_ZEROS.test(digits) ? `${digits.slice(1)}1` : digits
 }
 
 export function createTelemetry(config: TelemetryConfig): Telemetry {
@@ -245,8 +262,60 @@ export function createTelemetry(config: TelemetryConfig): Telemetry {
     sinkOrder.length = 0
   }
 
+  /** Whether work under `name` may be traced; the app is told when its own rule refuses the name. */
+  function allowsWork(name: unknown): name is string {
+    if (typeof name === 'string' && name !== '' && policy.checkName(name)) return true
+    const shown = typeof name === 'string' ? policy.clean(name) : ''
+    warn(`telemetry: ${JSON.stringify(shown)} is not a name of work this app allows, so its trace is not sent.`)
+    return false
+  }
+
+  /** The start of a piece of work whose trace will be sent; undefined when none will be. */
+  function startWork(name: string): Pick<WorkRecord, 'traceId' | 'spanId' | 'startTime'> | undefined {
+    let started: Pick<WorkRecord, 'traceId' | 'spanId' | 'startTime'> | undefined
+    guarded('the start of work', () => {
+      if (!allowsWork(name) || spans === undefined) return
+      if (![...sinks.values()].some((sink) => sink.work !== undefined)) return
+      started = {
+        traceId: newId(TRACE_ID_LENGTH, random),
+        spanId: newId(SPAN_ID_LENGTH, random),
+        startTime: now(),
+      }
+    })
+    return started
+  }
+
+  /** Hands finished work to the sinks, its name as the policy lets it leave. */
+  function deliverWork(
+    { name, traceId, spanId, startTime, endTime, failed, logged }: WorkReport,
+    screen: string | undefined,
+  ): void {
+    const record: WorkRecord = {
+      app: config.app,
+      env: config.env,
+      traceId,
+      spanId,
+      name: policy.clean(name),
+      startTime,
+      endTime,
+      failed,
+      attributes: {
+        ...(screen === undefined ? {} : { screen }),
+        ...(logged === undefined ? {} : { logged }),
+      },
+    }
+    deliver((sink) => sink.work?.(record))
+  }
+
   function makeLogger(bound: LogContext): Telemetry {
-    function emit(level: LogLevel, message: string, context: LogContext = {}, error?: unknown): void {
+    /** Makes one log record; `own` is what the logger itself adds to it, past the policy. */
+    function emit(
+      level: LogLevel,
+      message: string,
+      context: LogContext = {},
+      error?: unknown,
+      own: Readonly<Record<string, string>> = {},
+    ): void {
       guarded('a log record', () => {
         if (!keeps(level)) return
         const named = policy.checkName(message)
@@ -268,8 +337,9 @@ export function createTelemetry(config: TelemetryConfig): Telemetry {
           timestamp: now(),
           app: config.app,
           env: config.env,
-          // The app's base context wins over a caller's keys; a related error's context comes last.
-          context: { ...attributes, ...base(), ...described },
+          // The app's base context wins over a caller's keys; a related error's context comes
+          // after it, and the logger's own last.
+          context: { ...attributes, ...base(), ...described, ...own },
           key: logKey(level, text, { ...attributes, ...described }),
         }
         deliver((sink) => sink.log(record))
@@ -425,6 +495,70 @@ export function createTelemetry(config: TelemetryConfig): Telemetry {
             attributes: screen === undefined ? attributes : { ...attributes, screen },
           }
           deliver((sink) => sink.call?.(record))
+        })
+      },
+
+      async work<T>(name: string, run: (work: Work) => T | PromiseLike<T>): Promise<T> {
+        const started = startWork(name)
+        const own: Readonly<Record<string, string>> =
+          started === undefined ? {} : { [WORK_TRACE_FIELD]: started.traceId }
+        let failed = false
+        let logged: WorkLogged | undefined
+        const work: Work = {
+          traceId: started?.traceId,
+          log: {
+            info(message, context?, error?) {
+              emit('info', message, context, error, own)
+            },
+            warn(message, context?, error?) {
+              logged ??= 'warn'
+              emit('warn', message, context, error, own)
+            },
+            error(message, context?, error?) {
+              logged = 'error'
+              emit('error', message, context, error, own)
+            },
+          },
+          fail() {
+            failed = true
+          },
+        }
+        /** Sends the trace, unless `cancelled` says the work was; a failure here never reaches the app. */
+        const finish = (cancelled: () => boolean): void => {
+          if (started === undefined) return
+          guarded('the end of work', () => {
+            if (cancelled()) return
+            // A clock that moved back would end the work before it started.
+            const endTime = Math.max(started.startTime, now())
+            deliverWork({ ...started, name, endTime, failed, logged }, base().screen)
+          })
+        }
+        try {
+          const result = await run(work)
+          finish(() => false)
+          return result
+        } catch (error) {
+          failed = true
+          finish(() => isIgnored(error, policy))
+          throw error
+        }
+      },
+
+      reportWork(work: WorkReport): void {
+        guarded('a work report', () => {
+          if (spans === undefined) return
+          const { logged } = work
+          const problem =
+            callProblem(work) ??
+            (logged === undefined || logged === 'warn' || logged === 'error'
+              ? undefined
+              : 'its logged is not warn or error')
+          if (problem !== undefined) {
+            warn(`telemetry: work was not sent: ${problem}.`)
+            return
+          }
+          // Timed elsewhere, so the screen now showing says nothing of it.
+          if (allowsWork(work.name)) deliverWork(work, undefined)
         })
       },
 

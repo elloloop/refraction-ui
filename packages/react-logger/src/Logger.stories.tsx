@@ -110,6 +110,106 @@ function CallSpansDemo() {
   )
 }
 
+/** Numbers that look random and are the same each time, so the story's ids are too. */
+function steady(): () => number {
+  let state = 7
+  return () => {
+    state = (state * 48_271) % 2_147_483_647
+    return state / 2_147_483_647
+  }
+}
+
+function WorkDemo() {
+  const telemetry = useRef<Telemetry | null>(null)
+  const clock = useRef(START)
+  const [body, setBody] = useState('')
+  const [outcome, setOutcome] = useState('')
+
+  useEffect(() => {
+    // The real telemetry; its deliver shows each request body here instead of sending it.
+    const created = createTelemetry({
+      app: 'notes',
+      env: 'production',
+      minLevel: 'info',
+      endpoint: 'https://collector.example/collect',
+      release: '1.4.2',
+      environment: 'prod',
+      console: false,
+      spans: { serviceName: 'notes-web' },
+      context: () => ({ screen: 'notes' }),
+      now: () => clock.current,
+      random: steady(),
+      collector: {
+        deliver: async (_url, sent) => {
+          const { logs, traces } = JSON.parse(sent) as Record<string, unknown>
+          setBody(JSON.stringify({ logs, traces }, null, 2))
+          return { taken: true }
+        },
+      },
+    })
+    telemetry.current = created
+    void exportNote('saved')
+    return () => {
+      telemetry.current = null
+      created.stop()
+    }
+  }, [])
+
+  async function exportNote(how: 'saved' | 'slow' | 'failed'): Promise<void> {
+    const current = telemetry.current
+    if (current === null) return
+    try {
+      const file = await current.work('notes_export', async (work) => {
+        clock.current += how === 'slow' ? 4_000 : 320
+        if (how === 'failed') throw new Error('disk full')
+        if (how === 'slow') work.log.warn('notes_export_slow', { reason: 'large_file' })
+        else work.log.info('notes_export_saved', { note_id: 'n-7' })
+        return 'note.pdf'
+      })
+      setOutcome(`returned ${file}`)
+    } catch (error) {
+      setOutcome(`threw ${String(error)}`)
+    }
+    await current.flush()
+  }
+
+  const button = 'rounded-md border border-border bg-background px-3 py-1.5 text-sm font-medium hover:bg-muted'
+
+  return (
+    <div className="max-w-3xl space-y-4 rounded-lg border border-border bg-card p-6 text-sm">
+      <div>
+        <h3 className="mb-1 text-base font-semibold">Work</h3>
+        <p className="text-muted-foreground">
+          <code>telemetry.work(name, run)</code> sends one trace of the work, and its log lines carry the
+          trace&apos;s id. The app got: <strong data-testid="work-outcome">{outcome}</strong>.
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={button} onClick={() => void exportNote('saved')}>
+          Export a note
+        </button>
+        <button type="button" className={button} onClick={() => void exportNote('slow')}>
+          Export slowly
+        </button>
+        <button type="button" className={button} onClick={() => void exportNote('failed')}>
+          Fail an export
+        </button>
+      </div>
+      <div>
+        <p className="mb-1 font-medium">The last request&apos;s logs and traces (its meta left out)</p>
+        <pre data-testid="work-body" className="overflow-auto rounded-md bg-muted p-3 font-mono text-xs leading-relaxed">
+          {body}
+        </pre>
+      </div>
+    </div>
+  )
+}
+
+export const WorkTraces = {
+  name: 'Work',
+  render: () => <WorkDemo />,
+}
+
 export const CallSpans = {
   name: 'Call spans and timings',
   render: () => <CallSpansDemo />,
