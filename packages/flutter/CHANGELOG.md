@@ -22,6 +22,11 @@
   window, a tab bar at the bottom of a narrow one.
 - Add `RefractionCollapsibleRail`, a page with a rail that can be made small and that
   slides over the page in a narrow window.
+- Add `RefractionIncomingCallCard`, a ringing call with accept, decline and a countdown.
+- Add `RefractionVoiceNote`, a recorded message with a waveform to seek on. The app plays
+  the sound.
+- Add `RefractionLinkPreview`, a web page's site, title, description and picture.
+- Add `RefractionFileCard`, a file with its size, its upload and its actions.
 - Add `color` to `RefractionSkeleton`, for one on a card in a dark theme whose muted
   colour is the card's.
 - Fix `RefractionCheckbox` and `RefractionSwitch`, which the keyboard could not reach.

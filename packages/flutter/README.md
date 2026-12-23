@@ -110,6 +110,10 @@ The library ships **127 components** (`lib/src/components/`); the most-used ones
 | `RefractionGifPicker` | A search for GIFs that the app loads from any source |
 | `RefractionAdaptiveTabNav` | The main sections of an app: pills in a wide window, a tab bar at the bottom of a narrow one |
 | `RefractionCollapsibleRail` | A page with a rail that can be made small and slides over the page in a narrow window |
+| `RefractionIncomingCallCard` | A ringing call with accept, decline and a countdown |
+| `RefractionVoiceNote` | A recorded message with play, a waveform to seek on and a speed |
+| `RefractionLinkPreview` | A web page's site, title, description and picture, small or full |
+| `RefractionFileCard` | A file with its kind, size, upload progress and actions |
 | `RefractionListItem` / `RefractionListItemGroup` | Rows to open or choose from, with a title, a subtitle, a time and an action |
 | `RefractionKeycap` / `RefractionKeyLegend` | A key as it is on a keyboard, with the signs of the platform |
 
