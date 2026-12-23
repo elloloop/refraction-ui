@@ -52,6 +52,7 @@ export 'src/components/composer.dart';
 // couldn't reference it.
 export 'src/components/mobile_nav.dart';
 export 'src/components/dialog.dart';
+export 'src/components/incoming_call_card.dart';
 export 'src/components/install_prompt.dart';
 export 'src/components/input.dart';
 export 'src/components/textarea.dart';
