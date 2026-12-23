@@ -1,5 +1,8 @@
 ## Unreleased
 
+- Add `RefractionField`, a control with a label and a hint that a screen reader says as
+  the control's own; a press on the label focuses the control, or presses a checkbox.
+- Fix `RefractionCheckbox` and `RefractionSwitch`, which the keyboard could not reach.
 - Fix `RefractionTooltip`, whose words were made larger twice when the text of the device
   is large.
 

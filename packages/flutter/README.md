@@ -61,6 +61,7 @@ The library ships **127 components** (`lib/src/components/`); the most-used ones
 | Widget | Purpose |
 |---|---|
 | `RefractionInput` | Text input with label, helper, error states |
+| `RefractionField` | A control with a label and a hint, which a screen reader says as its own |
 | `RefractionSelect` | Single-value dropdown |
 | `RefractionCheckbox` | Tri-state checkbox (true / false / null) |
 | `RefractionRadioGroup` | Grouped radio buttons with keyboard nav |

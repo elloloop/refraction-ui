@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/refraction_theme.dart';
+import 'field.dart';
 
 /// A compact two-state toggle, themed with [RefractionTheme].
 ///
@@ -46,6 +47,9 @@ class RefractionSwitch extends StatefulWidget {
 
 class _RefractionSwitchState extends State<RefractionSwitch> {
   bool _isHovered = false;
+  bool _isFocused = false;
+
+  void _toggle() => widget.onChanged?.call(!widget.value);
 
   @override
   Widget build(BuildContext context) {
@@ -55,66 +59,74 @@ class _RefractionSwitchState extends State<RefractionSwitch> {
     final backgroundColor = widget.value ? colors.primary : colors.input;
     final thumbColor = colors.background;
 
-    return Semantics(
-      toggled: widget.value,
-      enabled: !widget.disabled,
-      child: MouseRegion(
-        onEnter: (_) => setState(() => _isHovered = true),
-        onExit: (_) => setState(() => _isHovered = false),
-        cursor: widget.disabled
-            ? SystemMouseCursors.forbidden
-            : SystemMouseCursors.click,
-        child: GestureDetector(
-          onTap: widget.disabled
-              ? null
-              : () {
-                  if (widget.onChanged != null) {
-                    widget.onChanged!(!widget.value);
-                  }
-                },
-          child: Opacity(
-            opacity: widget.disabled ? 0.5 : 1.0,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              width: 36,
-              height: 20,
-              decoration: BoxDecoration(
-                color: backgroundColor,
-                borderRadius: BorderRadius.circular(10),
-                boxShadow: _isHovered && !widget.disabled
-                    ? [
-                        BoxShadow(
-                          color: colors.ring,
-                          spreadRadius: 2,
-                          blurRadius: 4,
-                        ),
-                      ]
-                    : null,
+    return RefractionFieldControl(
+      child: Semantics(
+        toggled: widget.value,
+        enabled: !widget.disabled,
+        child: MouseRegion(
+          onEnter: (_) => setState(() => _isHovered = true),
+          onExit: (_) => setState(() => _isHovered = false),
+          cursor: widget.disabled
+              ? SystemMouseCursors.forbidden
+              : SystemMouseCursors.click,
+          child: FocusableActionDetector(
+            enabled: !widget.disabled,
+            mouseCursor: MouseCursor.defer,
+            onShowFocusHighlight: (shown) => setState(() => _isFocused = shown),
+            actions: {
+              ActivateIntent: CallbackAction<ActivateIntent>(
+                onInvoke: (_) => _toggle(),
               ),
-              child: Stack(
-                children: [
-                  AnimatedPositioned(
-                    duration: const Duration(milliseconds: 200),
-                    curve: Curves.easeInOut,
-                    left: widget.value ? 18 : 2,
-                    top: 2,
-                    child: Container(
-                      width: 16,
-                      height: 16,
-                      decoration: BoxDecoration(
-                        color: thumbColor,
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.1),
-                            blurRadius: 2,
-                            offset: const Offset(0, 1),
-                          ),
-                        ],
-                      ),
-                    ),
+            },
+            child: GestureDetector(
+              onTap: widget.disabled ? null : _toggle,
+              child: Opacity(
+                opacity: widget.disabled ? 0.5 : 1.0,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  width: 36,
+                  height: 20,
+                  decoration: BoxDecoration(
+                    color: backgroundColor,
+                    borderRadius: BorderRadius.circular(10),
+                    boxShadow: _isFocused
+                        ? [BoxShadow(color: colors.ring, spreadRadius: 2)]
+                        : _isHovered && !widget.disabled
+                        ? [
+                            BoxShadow(
+                              color: colors.ring,
+                              spreadRadius: 2,
+                              blurRadius: 4,
+                            ),
+                          ]
+                        : null,
                   ),
-                ],
+                  child: Stack(
+                    children: [
+                      AnimatedPositioned(
+                        duration: const Duration(milliseconds: 200),
+                        curve: Curves.easeInOut,
+                        left: widget.value ? 18 : 2,
+                        top: 2,
+                        child: Container(
+                          width: 16,
+                          height: 16,
+                          decoration: BoxDecoration(
+                            color: thumbColor,
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.1),
+                                blurRadius: 2,
+                                offset: const Offset(0, 1),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),

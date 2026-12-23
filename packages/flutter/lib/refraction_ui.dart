@@ -114,6 +114,7 @@ export 'src/components/reaction_bar.dart';
 export 'src/components/sheet.dart';
 export 'src/components/cookie_consent.dart';
 export 'src/components/content_protection.dart';
+export 'src/components/field.dart';
 export 'src/components/form.dart';
 export 'src/components/payment.dart';
 export 'src/components/calendar.dart';
