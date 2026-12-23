@@ -522,4 +522,23 @@ void main() {
     expect(changes, isEmpty);
     expect(text(tester), '11');
   });
+
+  testWidgets('is as tall as its content, not as its room', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.minimalLight(),
+          child: Scaffold(
+            body: Center(
+              child: RefractionTimePicker(value: null, onChanged: (_) {}),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(
+      tester.getSize(find.byType(RefractionTimePicker)).height,
+      lessThan(60),
+    );
+  });
 }

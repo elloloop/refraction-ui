@@ -534,7 +534,6 @@ class _RefractionMultiComboboxState extends State<RefractionMultiCombobox> {
         listenable: _focus,
         builder: (context, child) => Container(
           constraints: const BoxConstraints(minHeight: 46),
-          alignment: AlignmentDirectional.centerStart,
           padding: const EdgeInsets.symmetric(horizontal: 8),
           decoration: BoxDecoration(
             color: theme.colors.background,
@@ -549,7 +548,12 @@ class _RefractionMultiComboboxState extends State<RefractionMultiCombobox> {
               width: 2,
             ),
           ),
-          child: child,
+          // Not the Container's own alignment, which fills all the height.
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            heightFactor: 1,
+            child: child,
+          ),
         ),
         child: Wrap(
           spacing: 6,
@@ -567,36 +571,41 @@ class _RefractionMultiComboboxState extends State<RefractionMultiCombobox> {
               ),
             ConstrainedBox(
               constraints: const BoxConstraints(minWidth: 96, minHeight: 36),
-              child: IntrinsicWidth(
-                child: Semantics(
-                  label: widget.semanticLabel,
-                  expanded: _open,
-                  child: TextField(
-                    controller: _text,
-                    focusNode: _focus,
-                    enabled: widget.enabled,
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    style: style,
-                    cursorColor: theme.colors.foreground,
-                    decoration: InputDecoration.collapsed(
-                      hintText: widget.placeholder,
-                      hintStyle: style.copyWith(
-                        color: theme.colors.mutedForeground,
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                widthFactor: 1,
+                heightFactor: 1,
+                child: IntrinsicWidth(
+                  child: Semantics(
+                    label: widget.semanticLabel,
+                    expanded: _open,
+                    child: TextField(
+                      controller: _text,
+                      focusNode: _focus,
+                      enabled: widget.enabled,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      style: style,
+                      cursorColor: theme.colors.foreground,
+                      decoration: InputDecoration.collapsed(
+                        hintText: widget.placeholder,
+                        hintStyle: style.copyWith(
+                          color: theme.colors.mutedForeground,
+                        ),
                       ),
+                      onTap: _show,
+                      onChanged: (query) {
+                        _show();
+                        _setQuery(query);
+                      },
+                      // A keyboard on screen has no Enter key to read; its
+                      // action key chooses, and the field keeps the focus.
+                      onEditingComplete: () {
+                        final items = _items();
+                        final active = _activeIndex(items);
+                        if (_open && active >= 0) _choose(items[active]);
+                      },
                     ),
-                    onTap: _show,
-                    onChanged: (query) {
-                      _show();
-                      _setQuery(query);
-                    },
-                    // A keyboard on screen has no Enter key to read; its
-                    // action key chooses, and the field keeps the focus.
-                    onEditingComplete: () {
-                      final items = _items();
-                      final active = _activeIndex(items);
-                      if (_open && active >= 0) _choose(items[active]);
-                    },
                   ),
                 ),
               ),

@@ -459,7 +459,6 @@ class _RefractionTimePickerState extends State<RefractionTimePicker> {
       listenable: _focus,
       builder: (context, child) => Container(
         constraints: const BoxConstraints(minHeight: 44),
-        alignment: AlignmentDirectional.centerStart,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
           color: theme.colors.background,
@@ -480,7 +479,12 @@ class _RefractionTimePickerState extends State<RefractionTimePicker> {
             width: 2,
           ),
         ),
-        child: child,
+        // Not the Container's own alignment, which fills all the height.
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          heightFactor: 1,
+          child: child,
+        ),
       ),
       child: Semantics(
         label: widget.semanticLabel,
