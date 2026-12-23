@@ -83,10 +83,12 @@ class _LabelTooltipState extends State<LabelTooltip> {
 
   KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
     if (event is KeyDownEvent &&
-        event.logicalKey == LogicalKeyboardKey.escape) {
-      Tooltip.dismissAllToolTips();
+        event.logicalKey == LogicalKeyboardKey.escape &&
+        Tooltip.dismissAllToolTips()) {
+      // The next Escape reaches a dialog around the control. Flutter does the
+      // same by itself from 3.50 on.
+      return KeyEventResult.handled;
     }
-    // Escape still reaches a dialog around the control.
     return KeyEventResult.ignored;
   }
 

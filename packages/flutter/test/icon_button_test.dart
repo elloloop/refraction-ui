@@ -196,7 +196,9 @@ void main() {
     expect(find.text('Redo'), findsOneWidget);
   });
 
-  testWidgets('Escape still reaches what is around the button', (tester) async {
+  testWidgets('Escape hides the tooltip, then reaches what is around it', (
+    tester,
+  ) async {
     var escapes = 0;
     await tester.pumpWidget(
       app(
@@ -213,6 +215,10 @@ void main() {
       ),
     );
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(escapes, 0);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     expect(escapes, 1);
   });
