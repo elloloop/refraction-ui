@@ -103,11 +103,27 @@ class RefractionLinkPreview extends StatelessWidget {
   static Uri? _address(String url) {
     final uri = Uri.tryParse(url.trim());
     final web = uri != null && (uri.isScheme('http') || uri.isScheme('https'));
-    return web && uri.host.isNotEmpty ? uri : null;
+    return web && _letters(uri).isNotEmpty ? uri : null;
   }
 
+  /// The host with its escaped letters written out. Empty for one no browser
+  /// opens: it is not text, or an escape hides a mark that would let one host
+  /// read as another, as "bank.example%2F.evil.example" would.
+  static String _letters(Uri uri) {
+    final host = uri.host;
+    if (!host.contains('%')) return host.toLowerCase();
+    try {
+      final plain = Uri.decodeComponent(host);
+      return _notInHost.hasMatch(plain) ? '' : plain.toLowerCase();
+    } on FormatException {
+      return '';
+    }
+  }
+
+  static final _notInHost = RegExp(r'[\x00-\x20\x7f"#%/:<>?@\[\\\]^`{|}]');
+
   static String _host(Uri uri) {
-    final ascii = asciiHost(Uri.decodeComponent(uri.host).toLowerCase());
+    final ascii = asciiHost(_letters(uri));
     final bare = ascii.startsWith('www.') ? ascii.substring(4) : ascii;
     return uri.hasPort ? '$bare:${uri.port}' : bare;
   }

@@ -106,6 +106,29 @@ void main() {
     }
   });
 
+  testWidgets('shows nothing for a host that no browser opens', (tester) async {
+    for (final host in [
+      '%ff',
+      'a%80b.example',
+      'bank.example%2F.evil.example',
+      'bank.example%40evil.example',
+      'bank.example%20.evil.example',
+    ]) {
+      await tester.pumpWidget(
+        app(
+          RefractionLinkPreview(
+            metadata: RefractionLinkMetadata(
+              url: 'https://$host/page',
+              title: 'Title',
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull, reason: host);
+      expect(find.byType(Text), findsNothing, reason: host);
+    }
+  });
+
   testWidgets('opens as a link, by touch, mouse and keyboard', (tester) async {
     final handle = tester.ensureSemantics();
     final opened = <Uri>[];
