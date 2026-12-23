@@ -36,6 +36,8 @@
 - Add `RefractionEventCalendar`, events by day, week or month.
 - Add `color` to `RefractionSkeleton`, for one on a card in a dark theme whose muted
   colour is the card's.
+- Fix the accent of `minimalDark` and `fintechDark`, which was the colour of a menu, so
+  that no row under the pointer or the keyboard showed.
 - Fix `RefractionCheckbox` and `RefractionSwitch`, which the keyboard could not reach.
 - Fix `RefractionTooltip`, whose words were made larger twice when the text of the device
   is large.
