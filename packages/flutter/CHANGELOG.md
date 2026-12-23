@@ -34,6 +34,15 @@
 - Add `RefractionVirtualList`, a list that builds what is near the view and can open at
   and follow its end.
 - Add `RefractionEventCalendar`, events by day, week or month.
+- Add `RefractionSplitButton`, a main action with a menu beside it.
+- Add `RefractionContextMenu`, with plain, checkbox and radio items.
+- Add `RefractionMultiCombobox`, for picking several options.
+- Add `RefractionTimePicker`, for typing or picking a time of day.
+- Add `size` to `RefractionSelect`, for a compact one in a filter bar.
+- Add `RefractionShortcutsDialog`, a searchable list of keyboard shortcuts.
+- Add `RefractionCommandDialog`, a search palette with filters and recent items.
+- Add `RefractionFloatingPanel`, a small window that rests in a corner.
+- Add `RefractionImageViewer`, for looking at images with zoom and pan.
 - Add `color` to `RefractionSkeleton`, for one on a card in a dark theme whose muted
   colour is the card's.
 - Fix the accent of `minimalDark` and `fintechDark`, which was the colour of a menu, so

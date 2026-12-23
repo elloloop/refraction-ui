@@ -66,6 +66,9 @@ The library ships **127 components** (`lib/src/components/`); the most-used ones
 | `RefractionCheckbox` | Tri-state checkbox (true / false / null) |
 | `RefractionRadioGroup` | Grouped radio buttons with keyboard nav |
 | `RefractionSwatchPicker` | One colour from a few, as round swatches with arrow-key choice |
+| `RefractionMultiCombobox` | Search and pick several options, shown as chips |
+| `RefractionTimePicker` | Type or pick a time of day |
+| `RefractionSplitButton` | A main action with a menu of related ones |
 | `RefractionSwitch` | Animated on/off toggle |
 | `RefractionOtpInput` | One-time code with auto-advance + paste support |
 | `RefractionRichChatInput` | Multi-line input with action slots (send, attach, mic) |
@@ -120,6 +123,11 @@ The library ships **127 components** (`lib/src/components/`); the most-used ones
 | `RefractionHierarchyCanvas` | A tree of cards, laid out for you |
 | `RefractionVirtualList` | A long list that builds what is near the view and can follow its end |
 | `RefractionEventCalendar` | Events by day, week or month, with new ones by drag or keyboard |
+| `RefractionContextMenu` | A menu opened by right click, long press or the keyboard |
+| `RefractionShortcutsDialog` | A searchable list of keyboard shortcuts |
+| `RefractionCommandDialog` | A search palette with filters, groups and recent items |
+| `RefractionFloatingPanel` | A small window that rests in a corner of the page |
+| `RefractionImageViewer` | Images with zoom, pan and a way through a set of them |
 | `RefractionListItem` / `RefractionListItemGroup` | Rows to open or choose from, with a title, a subtitle, a time and an action |
 | `RefractionKeycap` / `RefractionKeyLegend` | A key as it is on a keyboard, with the signs of the platform |
 
