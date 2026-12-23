@@ -138,6 +138,7 @@ export 'src/components/step_card.dart';
 export 'src/components/color_chip.dart';
 export 'src/components/thread_summary.dart';
 export 'src/components/jump_to_latest.dart';
+export 'src/components/pinned_bar.dart';
 export 'src/components/logger.dart';
 export 'src/components/version_selector.dart';
 export 'src/components/skip_to_content.dart';

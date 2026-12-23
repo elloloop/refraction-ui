@@ -13,6 +13,7 @@
 - Add `RefractionThreadSummary`, the line under a message that opens its thread.
 - Add `RefractionJumpToLatest`, a button over a list that goes back to its newest item,
   and `RefractionJumpToLatestController`, which counts the items that came in meanwhile.
+- Add `RefractionPinnedBar`, the pinned messages of a conversation, one at a time.
 - Fix `RefractionCheckbox` and `RefractionSwitch`, which the keyboard could not reach.
 - Fix `RefractionTooltip`, whose words were made larger twice when the text of the device
   is large.
