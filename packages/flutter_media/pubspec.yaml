@@ -27,7 +27,7 @@ dependencies:
   # Themes, tokens and the RefractionTheme surface come from the core package.
   # Hosted constraint keeps this package publishable; the path override below
   # resolves it against the in-repo core during local development.
-  refraction_ui: ^0.49.0
+  refraction_ui: ^0.52.0
 
 dev_dependencies:
   flutter_test:

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/refraction_theme.dart';
+import 'field.dart';
 
 /// A multi-line text area for longer free-form input.
 ///
@@ -155,20 +156,25 @@ class _RefractionTextareaState extends State<RefractionTextarea> {
             selectionColor: colors.primary.withValues(alpha: 0.2),
             selectionHandleColor: colors.primary,
           ),
-          child: TextField(
-            controller: _controller,
-            focusNode: _focusNode,
-            style: TextStyle(color: colors.foreground, fontSize: 14),
-            cursorColor: colors.primary,
-            readOnly: widget.disabled,
-            onChanged: widget.onChanged,
-            onSubmitted: widget.onSubmitted,
-            minLines: widget.minLines,
-            maxLines: widget.maxLines,
-            keyboardType: TextInputType.multiline,
-            decoration: InputDecoration.collapsed(
-              hintText: widget.placeholder,
-              hintStyle: TextStyle(color: colors.mutedForeground, fontSize: 14),
+          child: RefractionFieldControl(
+            child: TextField(
+              controller: _controller,
+              focusNode: _focusNode,
+              style: TextStyle(color: colors.foreground, fontSize: 14),
+              cursorColor: colors.primary,
+              readOnly: widget.disabled,
+              onChanged: widget.onChanged,
+              onSubmitted: widget.onSubmitted,
+              minLines: widget.minLines,
+              maxLines: widget.maxLines,
+              keyboardType: TextInputType.multiline,
+              decoration: InputDecoration.collapsed(
+                hintText: widget.placeholder,
+                hintStyle: TextStyle(
+                  color: colors.mutedForeground,
+                  fontSize: 14,
+                ),
+              ),
             ),
           ),
         ),

@@ -14,3 +14,4 @@ library;
 export 'src/components/video_player.dart';
 export 'src/components/video_tile.dart';
 export 'src/components/video_grid.dart';
+export 'src/components/video_stage.dart';

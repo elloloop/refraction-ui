@@ -59,51 +59,6 @@ enum RefractionKeycapSize {
   final double _fontSize;
 }
 
-const Map<String, String> _aliases = {
-  'cmd': 'Meta',
-  'command': 'Meta',
-  'meta': 'Meta',
-  'ctrl': 'Ctrl',
-  'control': 'Ctrl',
-  'alt': 'Alt',
-  'option': 'Alt',
-  'opt': 'Alt',
-  'shift': 'Shift',
-  'enter': 'Enter',
-  'return': 'Enter',
-  'backspace': 'Backspace',
-  'delete': 'Delete',
-  'del': 'Delete',
-  'escape': 'Escape',
-  'esc': 'Escape',
-  'tab': 'Tab',
-  'space': ' ',
-  'arrowup': 'ArrowUp',
-  'arrowdown': 'ArrowDown',
-  'arrowleft': 'ArrowLeft',
-  'arrowright': 'ArrowRight',
-};
-
-/// The keys whose name is not how the key is written above.
-const Map<String, String> _names = {
-  'Meta': 'Windows',
-  ' ': 'Space',
-  'ArrowUp': 'Up Arrow',
-  'ArrowDown': 'Down Arrow',
-  'ArrowLeft': 'Left Arrow',
-  'ArrowRight': 'Right Arrow',
-};
-
-/// The keys that Apple names in its own way.
-const Map<String, String> _appleNames = {
-  'Meta': 'Command',
-  'Ctrl': 'Control',
-  'Alt': 'Option',
-  'Enter': 'Return',
-  'Backspace': 'Delete',
-  'Delete': 'Forward Delete',
-};
-
 /// What is printed on a key: a sign, a word or an icon.
 ///
 /// A screen reader hears the name of the key ("Right Option"), never its sign.
@@ -139,23 +94,13 @@ class RefractionKeyLegend extends StatelessWidget {
     this.platform,
   });
 
-  static String _keyOf(String word, bool apple) {
-    final trimmed = word.trim();
-    // The space key may be written as the space that it types.
-    if (trimmed.isEmpty) return ' ';
-    final lower = trimmed.toLowerCase();
-    if (lower == 'mod') return apple ? 'Meta' : 'Ctrl';
-    return _aliases[lower] ??
-        (trimmed.length == 1 ? trimmed.toUpperCase() : trimmed);
-  }
-
   @override
   Widget build(BuildContext context) {
     final apple =
         (platform ?? RefractionKeyPlatform.current) ==
         RefractionKeyPlatform.apple;
-    final key = _keyOf(word, apple);
-    final name = (apple ? _appleNames[key] : null) ?? _names[key] ?? key;
+    final key = keyOf(word, apple: apple);
+    final name = keyName(key, apple: apple);
     final glyph = (apple ? appleKeyDisplay : otherKeyDisplay)[key] ?? name;
     final text = switch (show) {
       RefractionKeyLegendShow.glyph => glyph,

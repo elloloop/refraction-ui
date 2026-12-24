@@ -13,6 +13,8 @@ render video keep a plugin-free dependency on `refraction_ui`.
 - `RefractionVideoPlayer` — a themed video player shell over `video_player`.
 - `RefractionVideoTile` — a single conferencing participant tile.
 - `RefractionVideoGrid` — a grid/speaker layout of participant tiles.
+- `RefractionVideoStage` — a call's videos as a grid, or one large with the others in a
+  rail, with pinning and zoom.
 
 ## Usage
 
@@ -20,7 +22,7 @@ Add both packages to your app:
 
 ```yaml
 dependencies:
-  refraction_ui: ^0.48.0
+  refraction_ui: ^0.52.0
   refraction_ui_media: ^0.1.0
 ```
 

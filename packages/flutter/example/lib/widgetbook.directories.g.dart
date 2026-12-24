@@ -12,6 +12,8 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:example/use_cases/action_list_use_cases.dart'
     as _example_use_cases_action_list_use_cases;
+import 'package:example/use_cases/adaptive_tab_nav_use_cases.dart'
+    as _example_use_cases_adaptive_tab_nav_use_cases;
 import 'package:example/use_cases/audience_feature_card_use_cases.dart'
     as _example_use_cases_audience_feature_card_use_cases;
 import 'package:example/use_cases/audio_room_use_cases.dart'
@@ -34,14 +36,22 @@ import 'package:example/use_cases/checklist_use_cases.dart'
     as _example_use_cases_checklist_use_cases;
 import 'package:example/use_cases/code_block_use_cases.dart'
     as _example_use_cases_code_block_use_cases;
+import 'package:example/use_cases/collapsible_rail_use_cases.dart'
+    as _example_use_cases_collapsible_rail_use_cases;
+import 'package:example/use_cases/color_chip_use_cases.dart'
+    as _example_use_cases_color_chip_use_cases;
 import 'package:example/use_cases/combobox_use_cases.dart'
     as _example_use_cases_combobox_use_cases;
+import 'package:example/use_cases/command_dialog_use_cases.dart'
+    as _example_use_cases_command_dialog_use_cases;
 import 'package:example/use_cases/command_use_cases.dart'
     as _example_use_cases_command_use_cases;
 import 'package:example/use_cases/composer_full_demo.dart'
     as _example_use_cases_composer_full_demo;
 import 'package:example/use_cases/composer_use_cases.dart'
     as _example_use_cases_composer_use_cases;
+import 'package:example/use_cases/context_menu_use_cases.dart'
+    as _example_use_cases_context_menu_use_cases;
 import 'package:example/use_cases/dialog_use_cases.dart'
     as _example_use_cases_dialog_use_cases;
 import 'package:example/use_cases/editor_status_bar_use_cases.dart'
@@ -50,22 +60,42 @@ import 'package:example/use_cases/editor_tabs_use_cases.dart'
     as _example_use_cases_editor_tabs_use_cases;
 import 'package:example/use_cases/empty_state_use_cases.dart'
     as _example_use_cases_empty_state_use_cases;
+import 'package:example/use_cases/event_calendar_use_cases.dart'
+    as _example_use_cases_event_calendar_use_cases;
+import 'package:example/use_cases/field_use_cases.dart'
+    as _example_use_cases_field_use_cases;
+import 'package:example/use_cases/file_card_use_cases.dart'
+    as _example_use_cases_file_card_use_cases;
+import 'package:example/use_cases/floating_panel_use_cases.dart'
+    as _example_use_cases_floating_panel_use_cases;
 import 'package:example/use_cases/floating_reactions_use_cases.dart'
     as _example_use_cases_floating_reactions_use_cases;
 import 'package:example/use_cases/flow_editor_use_cases.dart'
     as _example_use_cases_flow_editor_use_cases;
 import 'package:example/use_cases/footer_use_cases.dart'
     as _example_use_cases_footer_use_cases;
+import 'package:example/use_cases/funnel_chart_use_cases.dart'
+    as _example_use_cases_funnel_chart_use_cases;
+import 'package:example/use_cases/gif_picker_use_cases.dart'
+    as _example_use_cases_gif_picker_use_cases;
 import 'package:example/use_cases/graph_view_use_cases.dart'
     as _example_use_cases_graph_view_use_cases;
+import 'package:example/use_cases/hierarchy_canvas_use_cases.dart'
+    as _example_use_cases_hierarchy_canvas_use_cases;
 import 'package:example/use_cases/highlight_text_use_cases.dart'
     as _example_use_cases_highlight_text_use_cases;
 import 'package:example/use_cases/icon_button_use_cases.dart'
     as _example_use_cases_icon_button_use_cases;
+import 'package:example/use_cases/image_viewer_use_cases.dart'
+    as _example_use_cases_image_viewer_use_cases;
+import 'package:example/use_cases/incoming_call_card_use_cases.dart'
+    as _example_use_cases_incoming_call_card_use_cases;
 import 'package:example/use_cases/infinite_canvas_use_cases.dart'
     as _example_use_cases_infinite_canvas_use_cases;
 import 'package:example/use_cases/input_group_use_cases.dart'
     as _example_use_cases_input_group_use_cases;
+import 'package:example/use_cases/jump_to_latest_use_cases.dart'
+    as _example_use_cases_jump_to_latest_use_cases;
 import 'package:example/use_cases/kanban_board_use_cases.dart'
     as _example_use_cases_kanban_board_use_cases;
 import 'package:example/use_cases/keycap_use_cases.dart'
@@ -74,6 +104,8 @@ import 'package:example/use_cases/level_bars_use_cases.dart'
     as _example_use_cases_level_bars_use_cases;
 import 'package:example/use_cases/link_card_use_cases.dart'
     as _example_use_cases_link_card_use_cases;
+import 'package:example/use_cases/link_preview_use_cases.dart'
+    as _example_use_cases_link_preview_use_cases;
 import 'package:example/use_cases/list_item_use_cases.dart'
     as _example_use_cases_list_item_use_cases;
 import 'package:example/use_cases/live_captions_use_cases.dart'
@@ -84,6 +116,8 @@ import 'package:example/use_cases/live_dot_use_cases.dart'
     as _example_use_cases_live_dot_use_cases;
 import 'package:example/use_cases/live_transcript_use_cases.dart'
     as _example_use_cases_live_transcript_use_cases;
+import 'package:example/use_cases/markup_text_use_cases.dart'
+    as _example_use_cases_markup_text_use_cases;
 import 'package:example/use_cases/marquee_strip_use_cases.dart'
     as _example_use_cases_marquee_strip_use_cases;
 import 'package:example/use_cases/mascot_use_cases.dart'
@@ -94,6 +128,10 @@ import 'package:example/use_cases/media_frame_use_cases.dart'
     as _example_use_cases_media_frame_use_cases;
 import 'package:example/use_cases/mini_map_use_cases.dart'
     as _example_use_cases_mini_map_use_cases;
+import 'package:example/use_cases/multi_combobox_use_cases.dart'
+    as _example_use_cases_multi_combobox_use_cases;
+import 'package:example/use_cases/native_select_use_cases.dart'
+    as _example_use_cases_native_select_use_cases;
 import 'package:example/use_cases/nav_item_use_cases.dart'
     as _example_use_cases_nav_item_use_cases;
 import 'package:example/use_cases/numbered_steps_use_cases.dart'
@@ -110,6 +148,8 @@ import 'package:example/use_cases/password_input_use_cases.dart'
     as _example_use_cases_password_input_use_cases;
 import 'package:example/use_cases/payment_use_cases.dart'
     as _example_use_cases_payment_use_cases;
+import 'package:example/use_cases/pinned_bar_use_cases.dart'
+    as _example_use_cases_pinned_bar_use_cases;
 import 'package:example/use_cases/popover_use_cases.dart'
     as _example_use_cases_popover_use_cases;
 import 'package:example/use_cases/pre_call_lobby_use_cases.dart'
@@ -126,6 +166,8 @@ import 'package:example/use_cases/radio_use_cases.dart'
     as _example_use_cases_radio_use_cases;
 import 'package:example/use_cases/rating_scale_use_cases.dart'
     as _example_use_cases_rating_scale_use_cases;
+import 'package:example/use_cases/reaction_tray_use_cases.dart'
+    as _example_use_cases_reaction_tray_use_cases;
 import 'package:example/use_cases/search_bar_use_cases.dart'
     as _example_use_cases_search_bar_use_cases;
 import 'package:example/use_cases/section_head_use_cases.dart'
@@ -134,6 +176,10 @@ import 'package:example/use_cases/segmented_control_use_cases.dart'
     as _example_use_cases_segmented_control_use_cases;
 import 'package:example/use_cases/separator_use_cases.dart'
     as _example_use_cases_separator_use_cases;
+import 'package:example/use_cases/series_line_chart_use_cases.dart'
+    as _example_use_cases_series_line_chart_use_cases;
+import 'package:example/use_cases/shortcuts_dialog_use_cases.dart'
+    as _example_use_cases_shortcuts_dialog_use_cases;
 import 'package:example/use_cases/skeleton_use_cases.dart'
     as _example_use_cases_skeleton_use_cases;
 import 'package:example/use_cases/skip_to_content_use_cases.dart'
@@ -150,12 +196,16 @@ import 'package:example/use_cases/social_auth_button_use_cases.dart'
     as _example_use_cases_social_auth_button_use_cases;
 import 'package:example/use_cases/sortable_list_use_cases.dart'
     as _example_use_cases_sortable_list_use_cases;
+import 'package:example/use_cases/split_button_use_cases.dart'
+    as _example_use_cases_split_button_use_cases;
 import 'package:example/use_cases/stat_grid_use_cases.dart'
     as _example_use_cases_stat_grid_use_cases;
 import 'package:example/use_cases/status_badge_use_cases.dart'
     as _example_use_cases_status_badge_use_cases;
 import 'package:example/use_cases/status_indicator_use_cases.dart'
     as _example_use_cases_status_indicator_use_cases;
+import 'package:example/use_cases/step_card_use_cases.dart'
+    as _example_use_cases_step_card_use_cases;
 import 'package:example/use_cases/steps_use_cases.dart'
     as _example_use_cases_steps_use_cases;
 import 'package:example/use_cases/sticky_note_use_cases.dart'
@@ -166,6 +216,8 @@ import 'package:example/use_cases/switch_use_cases.dart'
     as _example_use_cases_switch_use_cases;
 import 'package:example/use_cases/table_of_contents_use_cases.dart'
     as _example_use_cases_table_of_contents_use_cases;
+import 'package:example/use_cases/table_use_cases.dart'
+    as _example_use_cases_table_use_cases;
 import 'package:example/use_cases/tabs_use_cases.dart'
     as _example_use_cases_tabs_use_cases;
 import 'package:example/use_cases/terminal_use_cases.dart'
@@ -174,8 +226,12 @@ import 'package:example/use_cases/test_results_use_cases.dart'
     as _example_use_cases_test_results_use_cases;
 import 'package:example/use_cases/textarea_use_cases.dart'
     as _example_use_cases_textarea_use_cases;
+import 'package:example/use_cases/thread_summary_use_cases.dart'
+    as _example_use_cases_thread_summary_use_cases;
 import 'package:example/use_cases/thread_view_use_cases.dart'
     as _example_use_cases_thread_view_use_cases;
+import 'package:example/use_cases/time_picker_use_cases.dart'
+    as _example_use_cases_time_picker_use_cases;
 import 'package:example/use_cases/timeline_use_cases.dart'
     as _example_use_cases_timeline_use_cases;
 import 'package:example/use_cases/toast_use_cases.dart'
@@ -184,6 +240,10 @@ import 'package:example/use_cases/tooltip_use_cases.dart'
     as _example_use_cases_tooltip_use_cases;
 import 'package:example/use_cases/version_selector_use_cases.dart'
     as _example_use_cases_version_selector_use_cases;
+import 'package:example/use_cases/virtual_list_use_cases.dart'
+    as _example_use_cases_virtual_list_use_cases;
+import 'package:example/use_cases/voice_note_use_cases.dart'
+    as _example_use_cases_voice_note_use_cases;
 import 'package:example/use_cases/voice_pill_use_cases.dart'
     as _example_use_cases_voice_pill_use_cases;
 import 'package:example/use_cases/waveform_use_cases.dart'
@@ -206,6 +266,21 @@ final directories = <_widgetbook.WidgetbookNode>[
           _widgetbook.WidgetbookUseCase(
             name: 'Files',
             builder: _example_use_cases_action_list_use_cases.defaultActionList,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
+        name: 'RefractionAdaptiveTabNav',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'In a narrow window',
+            builder: _example_use_cases_adaptive_tab_nav_use_cases
+                .dockedAdaptiveTabNav,
+          ),
+          _widgetbook.WidgetbookUseCase(
+            name: 'In a wide window',
+            builder: _example_use_cases_adaptive_tab_nav_use_cases
+                .wideAdaptiveTabNav,
           ),
         ],
       ),
@@ -419,6 +494,39 @@ final directories = <_widgetbook.WidgetbookNode>[
         ],
       ),
       _widgetbook.WidgetbookComponent(
+        name: 'RefractionCollapsibleRail',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Default',
+            builder: _example_use_cases_collapsible_rail_use_cases
+                .defaultCollapsibleRail,
+          ),
+          _widgetbook.WidgetbookUseCase(
+            name: 'In a narrow window',
+            builder: _example_use_cases_collapsible_rail_use_cases
+                .overlayCollapsibleRail,
+          ),
+          _widgetbook.WidgetbookUseCase(
+            name: 'Small',
+            builder: _example_use_cases_collapsible_rail_use_cases
+                .collapsedCollapsibleRail,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
+        name: 'RefractionColorChip',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Categories',
+            builder: _example_use_cases_color_chip_use_cases.defaultColorChip,
+          ),
+          _widgetbook.WidgetbookUseCase(
+            name: 'Editable',
+            builder: _example_use_cases_color_chip_use_cases.editableColorChip,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
         name: 'RefractionCombobox',
         useCases: [
           _widgetbook.WidgetbookUseCase(
@@ -443,6 +551,15 @@ final directories = <_widgetbook.WidgetbookNode>[
           _widgetbook.WidgetbookUseCase(
             name: 'With Many Items',
             builder: _example_use_cases_command_use_cases.manyItemsCommand,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
+        name: 'RefractionCommandDialog',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Default',
+            builder: _example_use_cases_command_dialog_use_cases.commandDialog,
           ),
         ],
       ),
@@ -533,6 +650,16 @@ final directories = <_widgetbook.WidgetbookNode>[
         ],
       ),
       _widgetbook.WidgetbookComponent(
+        name: 'RefractionContextMenu',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'On a file',
+            builder:
+                _example_use_cases_context_menu_use_cases.defaultContextMenu,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
         name: 'RefractionDialog',
         useCases: [
           _widgetbook.WidgetbookUseCase(
@@ -584,6 +711,52 @@ final directories = <_widgetbook.WidgetbookNode>[
         ],
       ),
       _widgetbook.WidgetbookComponent(
+        name: 'RefractionEventCalendar',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Month',
+            builder:
+                _example_use_cases_event_calendar_use_cases.monthEventCalendar,
+          ),
+          _widgetbook.WidgetbookUseCase(
+            name: 'Week',
+            builder: _example_use_cases_event_calendar_use_cases
+                .defaultEventCalendar,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
+        name: 'RefractionField',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Above the control',
+            builder: _example_use_cases_field_use_cases.defaultField,
+          ),
+          _widgetbook.WidgetbookUseCase(
+            name: 'Beside the control',
+            builder: _example_use_cases_field_use_cases.inlineField,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
+        name: 'RefractionFileCard',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'States',
+            builder: _example_use_cases_file_card_use_cases.defaultFileCard,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
+        name: 'RefractionFloatingPanel',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Default',
+            builder: _example_use_cases_floating_panel_use_cases.floatingPanel,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
         name: 'RefractionFloatingReactions',
         useCases: [
           _widgetbook.WidgetbookUseCase(
@@ -617,12 +790,54 @@ final directories = <_widgetbook.WidgetbookNode>[
         ],
       ),
       _widgetbook.WidgetbookComponent(
+        name: 'RefractionFunnelChart',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Sign-up funnel',
+            builder:
+                _example_use_cases_funnel_chart_use_cases.defaultFunnelChart,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
+        name: 'RefractionGifPicker',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'After an error',
+            builder: _example_use_cases_gif_picker_use_cases.failedGifPicker,
+          ),
+          _widgetbook.WidgetbookUseCase(
+            name: 'Default',
+            builder: _example_use_cases_gif_picker_use_cases.defaultGifPicker,
+          ),
+          _widgetbook.WidgetbookUseCase(
+            name: 'Loading',
+            builder: _example_use_cases_gif_picker_use_cases.loadingGifPicker,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
         name: 'RefractionGraphView',
         useCases: [
           _widgetbook.WidgetbookUseCase(
             name: 'Default with Legend',
             builder:
                 _example_use_cases_graph_view_use_cases.graphViewDefaultUseCase,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
+        name: 'RefractionHierarchyCanvas',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Start to end',
+            builder: _example_use_cases_hierarchy_canvas_use_cases
+                .sidewaysHierarchyCanvas,
+          ),
+          _widgetbook.WidgetbookUseCase(
+            name: 'Top to bottom',
+            builder: _example_use_cases_hierarchy_canvas_use_cases
+                .defaultHierarchyCanvas,
           ),
         ],
       ),
@@ -642,6 +857,25 @@ final directories = <_widgetbook.WidgetbookNode>[
           _widgetbook.WidgetbookUseCase(
             name: 'Sizes and states',
             builder: _example_use_cases_icon_button_use_cases.defaultIconButton,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
+        name: 'RefractionImageViewer',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Default',
+            builder: _example_use_cases_image_viewer_use_cases.imageViewer,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
+        name: 'RefractionIncomingCallCard',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Video call',
+            builder: _example_use_cases_incoming_call_card_use_cases
+                .defaultIncomingCallCard,
           ),
         ],
       ),
@@ -667,6 +901,26 @@ final directories = <_widgetbook.WidgetbookNode>[
             name: 'Vertical',
             builder:
                 _example_use_cases_input_group_use_cases.verticalInputGroup,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
+        name: 'RefractionInstructionList',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Default',
+            builder:
+                _example_use_cases_step_card_use_cases.defaultInstructionList,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
+        name: 'RefractionJumpToLatest',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Default',
+            builder:
+                _example_use_cases_jump_to_latest_use_cases.defaultJumpToLatest,
           ),
         ],
       ),
@@ -721,6 +975,21 @@ final directories = <_widgetbook.WidgetbookNode>[
           _widgetbook.WidgetbookUseCase(
             name: 'Minimal',
             builder: _example_use_cases_link_card_use_cases.minimalLinkCard,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
+        name: 'RefractionLinkPreview',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Compact',
+            builder:
+                _example_use_cases_link_preview_use_cases.compactLinkPreview,
+          ),
+          _widgetbook.WidgetbookUseCase(
+            name: 'Full',
+            builder:
+                _example_use_cases_link_preview_use_cases.defaultLinkPreview,
           ),
         ],
       ),
@@ -801,6 +1070,19 @@ final directories = <_widgetbook.WidgetbookNode>[
         ],
       ),
       _widgetbook.WidgetbookComponent(
+        name: 'RefractionMarkupText',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Chat message',
+            builder: _example_use_cases_markup_text_use_cases.messageMarkupText,
+          ),
+          _widgetbook.WidgetbookUseCase(
+            name: 'Copy of an app',
+            builder: _example_use_cases_markup_text_use_cases.defaultMarkupText,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
         name: 'RefractionMarqueeStrip',
         useCases: [
           _widgetbook.WidgetbookUseCase(
@@ -860,6 +1142,21 @@ final directories = <_widgetbook.WidgetbookNode>[
             name: 'Interactive Minimap',
             builder:
                 _example_use_cases_mini_map_use_cases.miniMapDefaultUseCase,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
+        name: 'RefractionMultiCombobox',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'At most two',
+            builder: _example_use_cases_multi_combobox_use_cases
+                .limitedMultiCombobox,
+          ),
+          _widgetbook.WidgetbookUseCase(
+            name: 'People',
+            builder: _example_use_cases_multi_combobox_use_cases
+                .defaultMultiCombobox,
           ),
         ],
       ),
@@ -968,6 +1265,23 @@ final directories = <_widgetbook.WidgetbookNode>[
           _widgetbook.WidgetbookUseCase(
             name: 'With Error',
             builder: _example_use_cases_payment_use_cases.errorPayment,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
+        name: 'RefractionPinnedBar',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Default',
+            builder: _example_use_cases_pinned_bar_use_cases.defaultPinnedBar,
+          ),
+          _widgetbook.WidgetbookUseCase(
+            name: 'In a narrow place',
+            builder: _example_use_cases_pinned_bar_use_cases.narrowPinnedBar,
+          ),
+          _widgetbook.WidgetbookUseCase(
+            name: 'Small',
+            builder: _example_use_cases_pinned_bar_use_cases.collapsedPinnedBar,
           ),
         ],
       ),
@@ -1109,6 +1423,21 @@ final directories = <_widgetbook.WidgetbookNode>[
         ],
       ),
       _widgetbook.WidgetbookComponent(
+        name: 'RefractionReactionTray',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'All shown',
+            builder:
+                _example_use_cases_reaction_tray_use_cases.expandedReactionTray,
+          ),
+          _widgetbook.WidgetbookUseCase(
+            name: 'Default',
+            builder:
+                _example_use_cases_reaction_tray_use_cases.defaultReactionTray,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
         name: 'RefractionSearchBar',
         useCases: [
           _widgetbook.WidgetbookUseCase(
@@ -1157,6 +1486,15 @@ final directories = <_widgetbook.WidgetbookNode>[
         ],
       ),
       _widgetbook.WidgetbookComponent(
+        name: 'RefractionSelect',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Compact sizes',
+            builder: _example_use_cases_native_select_use_cases.compactSelects,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
         name: 'RefractionSeparator',
         useCases: [
           _widgetbook.WidgetbookUseCase(
@@ -1170,6 +1508,31 @@ final directories = <_widgetbook.WidgetbookNode>[
           _widgetbook.WidgetbookUseCase(
             name: 'Vertical',
             builder: _example_use_cases_separator_use_cases.verticalSeparator,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
+        name: 'RefractionSeriesLineChart',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'One line with a gap',
+            builder: _example_use_cases_series_line_chart_use_cases
+                .areaSeriesLineChart,
+          ),
+          _widgetbook.WidgetbookUseCase(
+            name: 'Two lines',
+            builder: _example_use_cases_series_line_chart_use_cases
+                .defaultSeriesLineChart,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
+        name: 'RefractionShortcutsDialog',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Default',
+            builder:
+                _example_use_cases_shortcuts_dialog_use_cases.shortcutsDialog,
           ),
         ],
       ),
@@ -1292,6 +1655,21 @@ final directories = <_widgetbook.WidgetbookNode>[
         ],
       ),
       _widgetbook.WidgetbookComponent(
+        name: 'RefractionSplitButton',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Disabled parts',
+            builder:
+                _example_use_cases_split_button_use_cases.splitButtonDisabled,
+          ),
+          _widgetbook.WidgetbookUseCase(
+            name: 'Variants',
+            builder:
+                _example_use_cases_split_button_use_cases.splitButtonVariants,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
         name: 'RefractionStatGrid',
         useCases: [
           _widgetbook.WidgetbookUseCase(
@@ -1328,6 +1706,19 @@ final directories = <_widgetbook.WidgetbookNode>[
             name: 'Default',
             builder: _example_use_cases_status_indicator_use_cases
                 .defaultStatusIndicator,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
+        name: 'RefractionStepCard',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Statuses',
+            builder: _example_use_cases_step_card_use_cases.defaultStepCard,
+          ),
+          _widgetbook.WidgetbookUseCase(
+            name: 'With instructions',
+            builder: _example_use_cases_step_card_use_cases.expandedStepCard,
           ),
         ],
       ),
@@ -1408,6 +1799,19 @@ final directories = <_widgetbook.WidgetbookNode>[
         ],
       ),
       _widgetbook.WidgetbookComponent(
+        name: 'RefractionTable',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Compact with small capitals',
+            builder: _example_use_cases_table_use_cases.compactTable,
+          ),
+          _widgetbook.WidgetbookUseCase(
+            name: 'People',
+            builder: _example_use_cases_table_use_cases.defaultTable,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
         name: 'RefractionTableOfContents',
         useCases: [
           _widgetbook.WidgetbookUseCase(
@@ -1477,6 +1881,16 @@ final directories = <_widgetbook.WidgetbookNode>[
         ],
       ),
       _widgetbook.WidgetbookComponent(
+        name: 'RefractionThreadSummary',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Default',
+            builder: _example_use_cases_thread_summary_use_cases
+                .defaultThreadSummary,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
         name: 'RefractionThreadView',
         useCases: [
           _widgetbook.WidgetbookUseCase(
@@ -1486,6 +1900,15 @@ final directories = <_widgetbook.WidgetbookNode>[
           _widgetbook.WidgetbookUseCase(
             name: 'Empty',
             builder: _example_use_cases_thread_view_use_cases.emptyThreadView,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
+        name: 'RefractionTimePicker',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Start and end',
+            builder: _example_use_cases_time_picker_use_cases.defaultTimePicker,
           ),
         ],
       ),
@@ -1540,6 +1963,34 @@ final directories = <_widgetbook.WidgetbookNode>[
             name: 'Disabled',
             builder: _example_use_cases_version_selector_use_cases
                 .disabledVersionSelector,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
+        name: 'RefractionVirtualList',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'History',
+            builder:
+                _example_use_cases_virtual_list_use_cases.historyVirtualList,
+          ),
+          _widgetbook.WidgetbookUseCase(
+            name: 'Ten thousand rows',
+            builder:
+                _example_use_cases_virtual_list_use_cases.defaultVirtualList,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
+        name: 'RefractionVoiceNote',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Failed',
+            builder: _example_use_cases_voice_note_use_cases.failedVoiceNote,
+          ),
+          _widgetbook.WidgetbookUseCase(
+            name: 'Playing',
+            builder: _example_use_cases_voice_note_use_cases.defaultVoiceNote,
           ),
         ],
       ),

@@ -39,3 +39,64 @@ const Map<String, String> otherKeyDisplay = {
   'Tab': 'Tab',
   ' ': 'Space',
 };
+
+const Map<String, String> _aliases = {
+  'cmd': 'Meta',
+  'command': 'Meta',
+  'meta': 'Meta',
+  'ctrl': 'Ctrl',
+  'control': 'Ctrl',
+  'alt': 'Alt',
+  'option': 'Alt',
+  'opt': 'Alt',
+  'shift': 'Shift',
+  'enter': 'Enter',
+  'return': 'Enter',
+  'backspace': 'Backspace',
+  'delete': 'Delete',
+  'del': 'Delete',
+  'escape': 'Escape',
+  'esc': 'Escape',
+  'tab': 'Tab',
+  'space': ' ',
+  'arrowup': 'ArrowUp',
+  'arrowdown': 'ArrowDown',
+  'arrowleft': 'ArrowLeft',
+  'arrowright': 'ArrowRight',
+};
+
+/// The keys whose name is not how the key is written above.
+const Map<String, String> _names = {
+  'Meta': 'Windows',
+  ' ': 'Space',
+  'ArrowUp': 'Up Arrow',
+  'ArrowDown': 'Down Arrow',
+  'ArrowLeft': 'Left Arrow',
+  'ArrowRight': 'Right Arrow',
+};
+
+/// The keys that Apple names in its own way.
+const Map<String, String> _appleNames = {
+  'Meta': 'Command',
+  'Ctrl': 'Control',
+  'Alt': 'Option',
+  'Enter': 'Return',
+  'Backspace': 'Delete',
+  'Delete': 'Forward Delete',
+};
+
+/// The key that [word] writes: `cmd` is `Meta`, `mod` is the main modifier of
+/// the keyboard, and a letter is its capital.
+String keyOf(String word, {required bool apple}) {
+  final trimmed = word.trim();
+  // The space key may be written as the space that it types.
+  if (trimmed.isEmpty) return ' ';
+  final lower = trimmed.toLowerCase();
+  if (lower == 'mod') return apple ? 'Meta' : 'Ctrl';
+  return _aliases[lower] ??
+      (trimmed.length == 1 ? trimmed.toUpperCase() : trimmed);
+}
+
+/// What the [key] of [keyOf] is called out loud.
+String keyName(String key, {required bool apple}) =>
+    (apple ? _appleNames[key] : null) ?? _names[key] ?? key;

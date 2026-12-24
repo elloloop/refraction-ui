@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/refraction_theme.dart';
+import 'field.dart';
 
 /// A square checkbox styled with Refraction tokens.
 ///
@@ -49,6 +50,9 @@ class RefractionCheckbox extends StatefulWidget {
 
 class _RefractionCheckboxState extends State<RefractionCheckbox> {
   bool _isHovered = false;
+  bool _isFocused = false;
+
+  void _toggle() => widget.onChanged?.call(!widget.value);
 
   @override
   Widget build(BuildContext context) {
@@ -61,39 +65,48 @@ class _RefractionCheckboxState extends State<RefractionCheckbox> {
     final backgroundColor = widget.value ? colors.primary : Colors.transparent;
     final checkColor = colors.primaryForeground;
 
-    return Semantics(
-      checked: widget.value,
-      enabled: !widget.disabled,
-      child: MouseRegion(
-        onEnter: (_) => setState(() => _isHovered = true),
-        onExit: (_) => setState(() => _isHovered = false),
-        cursor: widget.disabled
-            ? SystemMouseCursors.forbidden
-            : SystemMouseCursors.click,
-        child: GestureDetector(
-          onTap: widget.disabled
-              ? null
-              : () {
-                  if (widget.onChanged != null) {
-                    widget.onChanged!(!widget.value);
-                  }
-                },
-          child: Opacity(
-            opacity: widget.disabled ? 0.5 : 1.0,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 150),
-              width: 16,
-              height: 16,
-              decoration: BoxDecoration(
-                color: backgroundColor,
-                border: Border.all(
-                  color: widget.value ? colors.primary : borderColor,
-                ),
-                borderRadius: BorderRadius.circular(4),
+    return RefractionFieldControl(
+      child: Semantics(
+        checked: widget.value,
+        enabled: !widget.disabled,
+        child: MouseRegion(
+          onEnter: (_) => setState(() => _isHovered = true),
+          onExit: (_) => setState(() => _isHovered = false),
+          cursor: widget.disabled
+              ? SystemMouseCursors.forbidden
+              : SystemMouseCursors.click,
+          child: FocusableActionDetector(
+            enabled: !widget.disabled,
+            mouseCursor: MouseCursor.defer,
+            onShowFocusHighlight: (shown) => setState(() => _isFocused = shown),
+            actions: {
+              ActivateIntent: CallbackAction<ActivateIntent>(
+                onInvoke: (_) => _toggle(),
               ),
-              child: widget.value
-                  ? Icon(Icons.check, size: 14, color: checkColor)
-                  : null,
+            },
+            child: GestureDetector(
+              onTap: widget.disabled ? null : _toggle,
+              child: Opacity(
+                opacity: widget.disabled ? 0.5 : 1.0,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  width: 16,
+                  height: 16,
+                  decoration: BoxDecoration(
+                    color: backgroundColor,
+                    border: Border.all(
+                      color: widget.value ? colors.primary : borderColor,
+                    ),
+                    borderRadius: BorderRadius.circular(4),
+                    boxShadow: _isFocused
+                        ? [BoxShadow(color: colors.ring, spreadRadius: 2)]
+                        : null,
+                  ),
+                  child: widget.value
+                      ? Icon(Icons.check, size: 14, color: checkColor)
+                      : null,
+                ),
+              ),
             ),
           ),
         ),

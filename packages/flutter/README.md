@@ -61,10 +61,14 @@ The library ships **127 components** (`lib/src/components/`); the most-used ones
 | Widget | Purpose |
 |---|---|
 | `RefractionInput` | Text input with label, helper, error states |
+| `RefractionField` | A control with a label and a hint, which a screen reader says as its own |
 | `RefractionSelect` | Single-value dropdown |
 | `RefractionCheckbox` | Tri-state checkbox (true / false / null) |
 | `RefractionRadioGroup` | Grouped radio buttons with keyboard nav |
 | `RefractionSwatchPicker` | One colour from a few, as round swatches with arrow-key choice |
+| `RefractionMultiCombobox` | Search and pick several options, shown as chips |
+| `RefractionTimePicker` | Type or pick a time of day |
+| `RefractionSplitButton` | A main action with a menu of related ones |
 | `RefractionSwitch` | Animated on/off toggle |
 | `RefractionOtpInput` | One-time code with auto-advance + paste support |
 | `RefractionRichChatInput` | Multi-line input with action slots (send, attach, mic) |
@@ -86,6 +90,7 @@ The library ships **127 components** (`lib/src/components/`); the most-used ones
 | `RefractionSnackbar` | A short message with at most one action, such as Undo; waits while pointed at or focused |
 | `RefractionLiveDot` | A small dot that breathes while something is live |
 | `RefractionStatusBadge` | A badge with a leading dot or icon for a status in a word |
+| `RefractionStepCard` / `RefractionInstructionList` | One step of a guided setup with a live status, and numbered steps |
 | `RefractionLevelBars` / `RefractionLiveLevelBars` | Audio level bars, exact or following a live level |
 | `RefractionTooltip` | Hover/focus tooltip |
 | `RefractionSkeleton` | Pulsing placeholder for loading states |
@@ -99,6 +104,30 @@ The library ships **127 components** (`lib/src/components/`); the most-used ones
 | `RefractionMediaFrame` | A box of a fixed shape for an image or a video, with a corner caption |
 | `RefractionBadge` | Compact label (primary, secondary, destructive, outline) |
 | `RefractionHighlightText` | Text with the parts that match a search marked |
+| `RefractionMarkupText` | Text with bold words, code and widgets in it, or a chat message with links and mentions |
+| `RefractionColorChip` | A label with a colour of its own, for a speaker or a tag |
+| `RefractionThreadSummary` | The line under a message that opens its thread |
+| `RefractionJumpToLatest` | A button over a list that goes back to its newest item and counts what came in |
+| `RefractionPinnedBar` | The pinned messages of a conversation, one at a time |
+| `RefractionReactionTray` | A few reactions to choose from, with the rest behind a button |
+| `RefractionGifPicker` | A search for GIFs that the app loads from any source |
+| `RefractionAdaptiveTabNav` | The main sections of an app: pills in a wide window, a tab bar at the bottom of a narrow one |
+| `RefractionCollapsibleRail` | A page with a rail that can be made small and slides over the page in a narrow window |
+| `RefractionIncomingCallCard` | A ringing call with accept, decline and a countdown |
+| `RefractionVoiceNote` | A recorded message with play, a waveform to seek on and a speed |
+| `RefractionLinkPreview` | A web page's site, title, description and picture, small or full |
+| `RefractionFileCard` | A file with its kind, size, upload progress and actions |
+| `RefractionFunnelChart` | The steps of a funnel with the share and the drop between them |
+| `RefractionSeriesLineChart` | Several series over labelled categories, with a legend and a tooltip |
+| `RefractionTable` | A table whose cells hold any widget; it wraps, then scrolls sideways |
+| `RefractionHierarchyCanvas` | A tree of cards, laid out for you |
+| `RefractionVirtualList` | A long list that builds what is near the view and can follow its end |
+| `RefractionEventCalendar` | Events by day, week or month, with new ones by drag or keyboard |
+| `RefractionContextMenu` | A menu opened by right click, long press or the keyboard |
+| `RefractionShortcutsDialog` | A searchable list of keyboard shortcuts |
+| `RefractionCommandDialog` | A search palette with filters, groups and recent items |
+| `RefractionFloatingPanel` | A small window that rests in a corner of the page |
+| `RefractionImageViewer` | Images with zoom, pan and a way through a set of them |
 | `RefractionListItem` / `RefractionListItemGroup` | Rows to open or choose from, with a title, a subtitle, a time and an action |
 | `RefractionKeycap` / `RefractionKeyLegend` | A key as it is on a keyboard, with the signs of the platform |
 

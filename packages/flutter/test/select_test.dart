@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
@@ -75,6 +76,35 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('New York'), findsNothing);
+    });
+
+    testWidgets('writes its value and its placeholder in the theme font', (
+      WidgetTester tester,
+    ) async {
+      Future<String?> familyOf(String? value, String text) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: RefractionTheme(
+              data: RefractionThemeData.light().copyWith(fontFamily: 'Example'),
+              child: Scaffold(
+                body: RefractionSelect<String>(
+                  value: value,
+                  items: cityItems,
+                  placeholder: 'Choose a city',
+                  onChanged: (_) {},
+                ),
+              ),
+            ),
+          ),
+        );
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.descendant(of: find.text(text), matching: find.byType(RichText)),
+        );
+        return paragraph.text.style?.fontFamily;
+      }
+
+      expect(await familyOf(null, 'Choose a city'), 'Example');
+      expect(await familyOf('nyc', 'New York'), 'Example');
     });
   });
 }

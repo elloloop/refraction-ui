@@ -1,3 +1,65 @@
+## 0.52.0
+
+The stable release of 0.51.0-dev.1, 0.52.0-dev.1 and 0.52.0-dev.2 below, with these
+changes as well.
+
+- Accept every `super_clipboard` above 0.9.1 and below 0.11.0. That is 0.10.0-dev.2 today,
+  a prerelease, and 0.10.0 itself once it is out.
+- Add `RefractionField`, a control with a label and a hint that a screen reader says as
+  the control's own; a press on the label focuses the control, or presses a checkbox.
+- Add `RefractionMarkupText`: bold words, code and widgets in a line of text or, for a
+  chat message, links and mentions. Only http, https and mailto addresses are links.
+- Add `RefractionInstructionList`, numbered steps on a quiet surface, and
+  `RefractionStepCard`, one step of a guided setup whose status a screen reader says as
+  it changes.
+- Add `RefractionColorChip`, a label with a colour of its own, and
+  `RefractionCategoryColors`, the eight colours of the web themes. The same key has the
+  same colour on every platform.
+- Add `RefractionThreadSummary`, the line under a message that opens its thread.
+- Add `RefractionJumpToLatest`, a button over a list that goes back to its newest item,
+  and `RefractionJumpToLatestController`, which counts the items that came in meanwhile.
+- Add `RefractionPinnedBar`, the pinned messages of a conversation, one at a time.
+- Add `RefractionReactionTray`, a few reactions to choose from with the rest behind a
+  button.
+- Add `RefractionGifPicker`, a search for GIFs that the app loads from any source. Under
+  reduced motion it shows pictures that do not move.
+- Add `RefractionAdaptiveTabNav`, the main sections of an app: pills in the bar of a wide
+  window, a tab bar at the bottom of a narrow one.
+- Add `RefractionCollapsibleRail`, a page with a rail that can be made small and that
+  slides over the page in a narrow window.
+- Add `RefractionIncomingCallCard`, a ringing call with accept, decline and a countdown.
+- Add `RefractionVoiceNote`, a recorded message with a waveform to seek on. The app plays
+  the sound.
+- Add `RefractionLinkPreview`, a web page's site, title, description and picture.
+- Add `RefractionFileCard`, a file with its size, its upload and its actions.
+- Add `RefractionFunnelChart`, a funnel of steps with the share and the drop between them.
+- Add `RefractionSeriesLineChart`, several series over labelled categories.
+- Add `RefractionTable`, a table whose cells hold any widget.
+- Add `RefractionHierarchyCanvas`, a tree of cards laid out for you.
+- Add `RefractionVirtualList`, a list that builds what is near the view and can open at
+  and follow its end.
+- Add `RefractionEventCalendar`, events by day, week or month.
+- Add `RefractionSplitButton`, a main action with a menu beside it.
+- Add `RefractionContextMenu`, with plain, checkbox and radio items.
+- Add `RefractionMultiCombobox`, for picking several options.
+- Add `RefractionTimePicker`, for typing or picking a time of day.
+- Add `size` to `RefractionSelect`, for a compact one in a filter bar.
+- Add `RefractionShortcutsDialog`, a searchable list of keyboard shortcuts.
+- Add `RefractionCommandDialog`, a search palette with filters and recent items.
+- Add `RefractionFloatingPanel`, a small window that rests in a corner.
+- Add `RefractionImageViewer`, for looking at images with zoom and pan.
+- Add `color` to `RefractionSkeleton`, for one on a card in a dark theme whose muted
+  colour is the card's.
+- Fix the accent of `minimalDark` and `fintechDark`, which was the colour of a menu, so
+  that no row under the pointer or the keyboard showed.
+- Fix `RefractionSelect` and the device lists of `RefractionPreCallLobby`, which did not
+  use the font of the theme.
+- Fix `RefractionCheckbox` and `RefractionSwitch`, which the keyboard could not reach.
+- Fix `RefractionTooltip`, whose words were made larger twice when the text of the device
+  is large.
+- Fix `chart2` to `chart5` being one gray in a palette whose primary is black, white or
+  gray, such as the default one.
+
 ## 0.52.0-dev.2
 
 - Add `RefractionLiveDot`: a small dot that breathes while something is live. Under

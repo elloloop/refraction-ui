@@ -225,17 +225,48 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
   /// First categorical chart color. Defaults to [primary].
   Color get chart1 => _chart1 ?? primary;
 
-  /// Second categorical chart color. Defaults to [primary] hue-rotated 45°.
-  Color get chart2 => _chart2 ?? ColorMath.rotateHue(primary, 45);
+  /// Second categorical chart color. Defaults to [primary] hue-rotated 45°, or
+  /// to a fixed color when [primary] has next to no color of its own.
+  Color get chart2 => _chart2 ?? _chart(45, _ramp2);
 
-  /// Third categorical chart color. Defaults to [primary] hue-rotated 135°.
-  Color get chart3 => _chart3 ?? ColorMath.rotateHue(primary, 135);
+  /// Third categorical chart color. Defaults to [primary] hue-rotated 135°, or
+  /// to a fixed color when [primary] has next to no color of its own.
+  Color get chart3 => _chart3 ?? _chart(135, _ramp3);
 
-  /// Fourth categorical chart color. Defaults to [primary] hue-rotated 215°.
-  Color get chart4 => _chart4 ?? ColorMath.rotateHue(primary, 215);
+  /// Fourth categorical chart color. Defaults to [primary] hue-rotated 215°, or
+  /// to a fixed color when [primary] has next to no color of its own.
+  Color get chart4 => _chart4 ?? _chart(215, _ramp4);
 
-  /// Fifth categorical chart color. Defaults to [primary] hue-rotated 300°.
-  Color get chart5 => _chart5 ?? ColorMath.rotateHue(primary, 300);
+  /// Fifth categorical chart color. Defaults to [primary] hue-rotated 300°, or
+  /// to a fixed color when [primary] has next to no color of its own.
+  Color get chart5 => _chart5 ?? _chart(300, _ramp5);
+
+  // Rotating the hue of black, white or a gray gives that same gray, so a
+  // palette built on one takes these, for a light and a dark background.
+  static const _ramp2 = (
+    HSLColor.fromAHSL(1, 173, 0.8, 0.36),
+    HSLColor.fromAHSL(1, 173, 0.7, 0.5),
+  );
+  static const _ramp3 = (
+    HSLColor.fromAHSL(1, 38, 0.92, 0.5),
+    HSLColor.fromAHSL(1, 38, 0.92, 0.6),
+  );
+  static const _ramp4 = (
+    HSLColor.fromAHSL(1, 330, 0.65, 0.5),
+    HSLColor.fromAHSL(1, 330, 0.6, 0.65),
+  );
+  static const _ramp5 = (
+    HSLColor.fromAHSL(1, 201, 0.96, 0.42),
+    HSLColor.fromAHSL(1, 201, 0.9, 0.55),
+  );
+
+  Color _chart(double degrees, (HSLColor, HSLColor) ramp) {
+    if (ColorMath.chroma(primary) >= 0.2) {
+      return ColorMath.rotateHue(primary, degrees);
+    }
+    final (light, dark) = ramp;
+    return (background.computeLuminance() > 0.18 ? light : dark).toColor();
+  }
 
   /// Creates a [RefractionColors] palette.
   ///
@@ -360,7 +391,7 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
     destructiveForeground: Color(0xFFFFFFFF),
     muted: Color(0xFF1C1C1E),
     mutedForeground: Color(0xFF8E8E93),
-    accent: Color(0xFF1C1C1E),
+    accent: Color(0xFF2C2C2E),
     accentForeground: Color(0xFFFFFFFF),
     background: Color(0xFF000000),
     foreground: Color(0xFFFFFFFF),
@@ -414,7 +445,7 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
     destructiveForeground: Color(0xFFFFFFFF),
     muted: Color(0xFF161920),
     mutedForeground: Color(0xFF8193A7),
-    accent: Color(0xFF161920),
+    accent: Color(0xFF252A36),
     accentForeground: Color(0xFFFFFFFF),
     background: Color(0xFF0B0E14),
     foreground: Color(0xFFFFFFFF),

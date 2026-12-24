@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/refraction_theme.dart';
+import 'field.dart';
 
 /// High-level validation affordance for a [RefractionInput].
 ///
@@ -221,21 +222,23 @@ class _RefractionInputState extends State<RefractionInput> {
                   selectionColor: colors.primary.withValues(alpha: 0.2),
                   selectionHandleColor: colors.primary,
                 ),
-                child: TextField(
-                  controller: _controller,
-                  focusNode: _focusNode,
-                  style: TextStyle(color: colors.foreground, fontSize: 14),
-                  cursorColor: colors.primary,
-                  obscureText: widget.obscureText,
-                  readOnly: widget.disabled,
-                  onChanged: widget.onChanged,
-                  onSubmitted: widget.onSubmitted,
-                  maxLines: widget.maxLines,
-                  decoration: InputDecoration.collapsed(
-                    hintText: widget.placeholder,
-                    hintStyle: TextStyle(
-                      color: colors.mutedForeground,
-                      fontSize: 14,
+                child: RefractionFieldControl(
+                  child: TextField(
+                    controller: _controller,
+                    focusNode: _focusNode,
+                    style: TextStyle(color: colors.foreground, fontSize: 14),
+                    cursorColor: colors.primary,
+                    obscureText: widget.obscureText,
+                    readOnly: widget.disabled,
+                    onChanged: widget.onChanged,
+                    onSubmitted: widget.onSubmitted,
+                    maxLines: widget.maxLines,
+                    decoration: InputDecoration.collapsed(
+                      hintText: widget.placeholder,
+                      hintStyle: TextStyle(
+                        color: colors.mutedForeground,
+                        fontSize: 14,
+                      ),
                     ),
                   ),
                 ),

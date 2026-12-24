@@ -1,0 +1,281 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:refraction_ui/refraction_ui.dart';
+
+typedef _Corner = RefractionFloatingPanelCorner;
+
+void main() {
+  final moves = <_Corner>[];
+  final folds = <bool>[];
+  setUp(() {
+    moves.clear();
+    folds.clear();
+  });
+
+  Widget app(
+    Widget panel, {
+    TextDirection direction = TextDirection.ltr,
+    double scale = 1,
+    bool still = false,
+  }) => MaterialApp(
+    builder: (context, app) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(
+        textScaler: TextScaler.linear(scale),
+        disableAnimations: still,
+      ),
+      child: Directionality(
+        textDirection: direction,
+        child: RefractionTheme(
+          data: RefractionThemeData.minimalLight(),
+          child: app!,
+        ),
+      ),
+    ),
+    home: Scaffold(
+      body: Stack(
+        children: [
+          Align(
+            child: TextButton(onPressed: () {}, child: const Text('page')),
+          ),
+          Positioned.fill(child: panel),
+        ],
+      ),
+    ),
+  );
+
+  Widget panel({
+    _Corner? corner,
+    _Corner defaultCorner = _Corner.bottomRight,
+    bool? collapsed,
+    bool defaultCollapsed = false,
+    Widget child = const SizedBox(height: 100, child: TextField()),
+    Widget? header = const Text('Ada Lovelace'),
+  }) => RefractionFloatingPanel(
+    label: 'Call',
+    header: header,
+    corner: corner,
+    defaultCorner: defaultCorner,
+    onCornerChanged: moves.add,
+    collapsed: collapsed,
+    defaultCollapsed: defaultCollapsed,
+    onCollapsedChanged: folds.add,
+    child: child,
+  );
+
+  final window = find.byWidgetPredicate(
+    (widget) => widget is Material && widget.elevation == 8,
+  );
+  final handle = find.byIcon(Icons.drag_indicator);
+
+  Rect rect(WidgetTester tester) => tester.getRect(window);
+
+  Future<void> key(WidgetTester tester, LogicalKeyboardKey key) async {
+    await tester.sendKeyEvent(key);
+    await tester.pumpAndSettle();
+  }
+
+  List<String> said(WidgetTester tester) => [
+    for (final a in tester.takeAnnouncements()) a.message,
+  ];
+
+  testWidgets('rests in its corner and leaves the page usable', (tester) async {
+    await tester.pumpWidget(app(panel()));
+    expect(rect(tester).bottomRight, const Offset(784, 584));
+    expect(rect(tester).width, 288);
+    expect(find.text('page').hitTestable(), findsOneWidget);
+    expect(FocusManager.instance.primaryFocus!.context!.widget, isNot(window));
+  });
+
+  testWidgets('dragged, it follows inside the window and snaps to a corner', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(panel()));
+    final start = rect(tester);
+    final drag = await tester.startGesture(tester.getCenter(handle));
+    await drag.moveBy(const Offset(-30, -30));
+    await drag.moveBy(const Offset(-30, -30));
+    await tester.pump();
+    expect(rect(tester).topLeft.dx, closeTo(start.left - 60, 0.01));
+    expect(rect(tester).topLeft.dy, closeTo(start.top - 60, 0.01));
+    await drag.moveBy(const Offset(-2000, -2000));
+    await tester.pump();
+    expect(rect(tester).topLeft, const Offset(16, 16));
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect(rect(tester).topLeft, const Offset(16, 16));
+    expect(moves, [_Corner.topLeft]);
+    expect(said(tester), ['Panel moved to top left']);
+
+    // A short drag goes back where it was.
+    await tester.drag(handle, const Offset(50, 30));
+    await tester.pumpAndSettle();
+    expect(rect(tester).topLeft, const Offset(16, 16));
+    expect(moves, hasLength(1));
+  });
+
+  testWidgets('a gesture that is taken away leaves it where it was', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(panel()));
+    final start = rect(tester);
+    final press = await tester.startGesture(tester.getCenter(handle));
+    await press.cancel();
+    await tester.pumpAndSettle();
+    final drag = await tester.startGesture(tester.getCenter(handle));
+    await drag.moveBy(const Offset(-100, -100));
+    await drag.moveBy(const Offset(-100, -100));
+    await drag.cancel();
+    await tester.pumpAndSettle();
+    expect(rect(tester).bottomRight.dx, lessThanOrEqualTo(start.right));
+  });
+
+  testWidgets('arrows on the handle move it, and stop at an edge', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(panel()));
+    await tester.tap(handle);
+    await tester.pumpAndSettle();
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    expect(moves, isEmpty);
+    await key(tester, LogicalKeyboardKey.arrowUp);
+    await key(tester, LogicalKeyboardKey.arrowLeft);
+    await key(tester, LogicalKeyboardKey.arrowDown);
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    expect(moves, [
+      _Corner.topRight,
+      _Corner.topLeft,
+      _Corner.bottomLeft,
+      _Corner.bottomRight,
+    ]);
+    await key(tester, LogicalKeyboardKey.keyA);
+    // Alt and Left is how a browser goes back.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await key(tester, LogicalKeyboardKey.arrowLeft);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    expect(moves, hasLength(4));
+  });
+
+  testWidgets('a field in the body keeps its arrows', (tester) async {
+    await tester.pumpWidget(app(panel()));
+    await tester.enterText(find.byType(TextField), 'ab');
+    await key(tester, LogicalKeyboardKey.arrowLeft);
+    await key(tester, LogicalKeyboardKey.arrowUp);
+    expect(moves, isEmpty);
+    expect(
+      tester
+          .widget<EditableText>(find.byType(EditableText))
+          .controller
+          .selection
+          .extentOffset,
+      0,
+    );
+  });
+
+  testWidgets('a screen reader hears a name and can move it', (tester) async {
+    await tester.pumpWidget(app(panel()));
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Call')),
+      isSemantics(label: 'Call'),
+    );
+    final node = tester.getSemantics(find.bySemanticsLabel('Move panel'));
+    expect(node, isSemantics(isButton: true, label: 'Move panel'));
+    final ids = node.getSemanticsData().customSemanticsActionIds!;
+    final actions = [
+      for (final id in ids) CustomSemanticsAction.getAction(id)!.label,
+    ];
+    expect(actions, [
+      'Move to top left',
+      'Move to top right',
+      'Move to bottom left',
+    ]);
+    tester.binding.performSemanticsAction(
+      SemanticsActionEvent(
+        type: SemanticsAction.customAction,
+        viewId: tester.view.viewId,
+        nodeId: node.id,
+        arguments: ids.first,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(moves, [_Corner.topLeft]);
+  });
+
+  testWidgets('collapses and expands, keeping the body', (tester) async {
+    await tester.pumpWidget(app(panel()));
+    await tester.enterText(find.byType(TextField), 'kept');
+    final open = rect(tester);
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
+    await tester.pumpAndSettle();
+    expect(rect(tester).height, lessThan(open.height));
+    expect(rect(tester).bottomRight, open.bottomRight);
+    expect(find.text('kept'), findsNothing);
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
+    await tester.pumpAndSettle();
+    expect(find.text('kept'), findsOneWidget);
+    expect(folds, [true, false]);
+  });
+
+  testWidgets('a kept corner and fold are the owner\'s', (tester) async {
+    await tester.pumpWidget(
+      app(panel(corner: _Corner.topLeft, collapsed: true, header: null)),
+    );
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
+    await tester.tap(handle);
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    expect(folds, [false]);
+    expect(moves, [_Corner.topRight]);
+    expect(rect(tester).left, 16);
+    expect(said(tester), isEmpty);
+    await tester.pumpWidget(
+      app(panel(corner: _Corner.topRight, collapsed: true)),
+    );
+    await tester.pumpAndSettle();
+    expect(rect(tester).right, 784);
+    expect(said(tester), ['Panel moved to top right']);
+  });
+
+  testWidgets('glides to a corner, or jumps without animations', (
+    tester,
+  ) async {
+    for (final still in [false, true]) {
+      await tester.pumpWidget(
+        app(panel(corner: _Corner.topLeft), still: still),
+      );
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        app(panel(corner: _Corner.topRight), still: still),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(rect(tester).right, still ? 784 : lessThan(784));
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets('stays inside a small window with large text, right to left', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(240, 200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      app(
+        panel(
+          defaultCorner: _Corner.topLeft,
+          child: Text('A long body that has to scroll in here. ' * 4),
+        ),
+        direction: TextDirection.rtl,
+        scale: 3,
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(rect(tester).left, 16);
+    expect(rect(tester).right, lessThanOrEqualTo(224));
+    expect(rect(tester).bottom, lessThanOrEqualTo(184));
+    // There is no room to move sideways, so a drag keeps it there.
+    await tester.drag(handle, const Offset(100, 0));
+    await tester.pumpAndSettle();
+    expect(rect(tester).left, 16);
+  });
+}

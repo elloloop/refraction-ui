@@ -13,6 +13,10 @@ class Pressable extends StatefulWidget {
   /// What a press does. Without it the area is disabled.
   final VoidCallback? onPressed;
 
+  /// Whether a press opens another place: a screen reader then says "link",
+  /// not "button".
+  final bool link;
+
   /// What a screen reader says after the name.
   final String? semanticHint;
 
@@ -25,6 +29,7 @@ class Pressable extends StatefulWidget {
     super.key,
     required this.onPressed,
     required this.builder,
+    this.link = false,
     this.semanticHint,
     this.focusNode,
   });
@@ -43,7 +48,8 @@ class _PressableState extends State<Pressable> {
     final enabled = onPressed != null;
     return MergeSemantics(
       child: Semantics(
-        button: true,
+        button: !widget.link,
+        link: widget.link,
         enabled: enabled,
         hint: widget.semanticHint,
         // The detector reports hover only after a key press on a touch device,
