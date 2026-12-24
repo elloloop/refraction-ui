@@ -60,6 +60,8 @@ import 'package:example/use_cases/graph_view_use_cases.dart'
     as _example_use_cases_graph_view_use_cases;
 import 'package:example/use_cases/highlight_text_use_cases.dart'
     as _example_use_cases_highlight_text_use_cases;
+import 'package:example/use_cases/icon_button_use_cases.dart'
+    as _example_use_cases_icon_button_use_cases;
 import 'package:example/use_cases/infinite_canvas_use_cases.dart'
     as _example_use_cases_infinite_canvas_use_cases;
 import 'package:example/use_cases/input_group_use_cases.dart'
@@ -72,6 +74,8 @@ import 'package:example/use_cases/level_bars_use_cases.dart'
     as _example_use_cases_level_bars_use_cases;
 import 'package:example/use_cases/link_card_use_cases.dart'
     as _example_use_cases_link_card_use_cases;
+import 'package:example/use_cases/list_item_use_cases.dart'
+    as _example_use_cases_list_item_use_cases;
 import 'package:example/use_cases/live_captions_use_cases.dart'
     as _example_use_cases_live_captions_use_cases;
 import 'package:example/use_cases/live_cursors_use_cases.dart'
@@ -90,6 +94,8 @@ import 'package:example/use_cases/media_frame_use_cases.dart'
     as _example_use_cases_media_frame_use_cases;
 import 'package:example/use_cases/mini_map_use_cases.dart'
     as _example_use_cases_mini_map_use_cases;
+import 'package:example/use_cases/nav_item_use_cases.dart'
+    as _example_use_cases_nav_item_use_cases;
 import 'package:example/use_cases/numbered_steps_use_cases.dart'
     as _example_use_cases_numbered_steps_use_cases;
 import 'package:example/use_cases/otp_input_use_cases.dart'
@@ -631,6 +637,15 @@ final directories = <_widgetbook.WidgetbookNode>[
         ],
       ),
       _widgetbook.WidgetbookComponent(
+        name: 'RefractionIconButton',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Sizes and states',
+            builder: _example_use_cases_icon_button_use_cases.defaultIconButton,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
         name: 'RefractionInfiniteCanvas',
         useCases: [
           _widgetbook.WidgetbookUseCase(
@@ -706,6 +721,24 @@ final directories = <_widgetbook.WidgetbookNode>[
           _widgetbook.WidgetbookUseCase(
             name: 'Minimal',
             builder: _example_use_cases_link_card_use_cases.minimalLinkCard,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
+        name: 'RefractionListItem',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Conversations',
+            builder: _example_use_cases_list_item_use_cases.defaultListItem,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
+        name: 'RefractionListItemGroup',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Choices',
+            builder: _example_use_cases_list_item_use_cases.choiceListItems,
           ),
         ],
       ),
@@ -827,6 +860,19 @@ final directories = <_widgetbook.WidgetbookNode>[
             name: 'Interactive Minimap',
             builder:
                 _example_use_cases_mini_map_use_cases.miniMapDefaultUseCase,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
+        name: 'RefractionNavItem',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Rail',
+            builder: _example_use_cases_nav_item_use_cases.collapsedNavItem,
+          ),
+          _widgetbook.WidgetbookUseCase(
+            name: 'Sidebar',
+            builder: _example_use_cases_nav_item_use_cases.defaultNavItem,
           ),
         ],
       ),
