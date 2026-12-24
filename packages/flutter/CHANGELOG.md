@@ -1,4 +1,4 @@
-## Unreleased
+## 0.52.0-dev.2
 
 - Add `RefractionLiveDot`: a small dot that breathes while something is live. Under
   reduced motion its halo holds still as a soft ring.
