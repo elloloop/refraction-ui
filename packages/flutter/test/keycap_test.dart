@@ -1,0 +1,165 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:refraction_ui/refraction_ui.dart';
+
+void main() {
+  final colors = RefractionThemeData.minimalLight().colors;
+
+  Widget app(Widget child, {bool still = false}) => MaterialApp(
+    home: MediaQuery(
+      data: MediaQueryData(disableAnimations: still),
+      child: RefractionTheme(
+        data: RefractionThemeData.minimalLight(),
+        child: Center(child: child),
+      ),
+    ),
+  );
+
+  group('a legend', () {
+    const apple = RefractionKeyPlatform.apple;
+    const other = RefractionKeyPlatform.other;
+    const glyph = RefractionKeyLegendShow.glyph;
+    const word = RefractionKeyLegendShow.word;
+    const both = RefractionKeyLegendShow.both;
+
+    for (final (key, platform, show, printed, spoken) in [
+      ('Mod', apple, glyph, '⌘', 'Command'),
+      ('Mod', other, glyph, 'Ctrl', 'Ctrl'),
+      ('option', apple, both, '⌥ Option', 'Option'),
+      ('Option', other, both, 'Alt', 'Alt'),
+      ('Cmd', other, word, 'Windows', 'Windows'),
+      ('Return', apple, glyph, '↵', 'Return'),
+      ('Return', other, glyph, '↵', 'Enter'),
+      ('Esc', other, both, 'Escape', 'Escape'),
+      ('Backspace', apple, word, 'Delete', 'Delete'),
+      (' ', other, glyph, 'Space', 'Space'),
+      ('ArrowUp', other, glyph, '↑', 'Up Arrow'),
+      ('k', apple, both, 'K', 'K'),
+      (' Caps Lock ', other, glyph, 'Caps Lock', 'Caps Lock'),
+    ]) {
+      testWidgets('"$key" on ${platform.name} as ${show.name}', (tester) async {
+        final semantics = tester.ensureSemantics();
+        await tester.pumpWidget(
+          app(RefractionKeyLegend(key, platform: platform, show: show)),
+        );
+        expect(find.text(printed), findsOneWidget);
+        expect(find.bySemanticsLabel(spoken), findsOneWidget);
+        semantics.dispose();
+      });
+    }
+
+    testWidgets('names the side and keeps the name under an icon', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        app(
+          const RefractionKeyLegend(
+            'Shift',
+            side: RefractionKeySide.right,
+            icon: Icon(Icons.arrow_upward),
+          ),
+        ),
+      );
+      expect(find.text('Right'), findsOneWidget);
+      expect(find.text('Shift'), findsNothing);
+      expect(find.bySemanticsLabel('Right Shift'), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets(
+      'is for the platform that the app runs on',
+      (tester) async {
+        await tester.pumpWidget(app(const RefractionKeyLegend('Mod')));
+        expect(
+          find.text(
+            defaultTargetPlatform == TargetPlatform.macOS ? '⌘' : 'Ctrl',
+          ),
+          findsOneWidget,
+        );
+      },
+      variant: const TargetPlatformVariant({
+        TargetPlatform.macOS,
+        TargetPlatform.windows,
+      }),
+    );
+  });
+
+  group('a key', () {
+    BoxDecoration decoration(WidgetTester tester) =>
+        tester
+                .widget<AnimatedContainer>(find.byType(AnimatedContainer))
+                .decoration!
+            as BoxDecoration;
+
+    testWidgets('is as large as asked, and wider for a long legend', (
+      tester,
+    ) async {
+      for (final (size, side) in [
+        (RefractionKeycapSize.sm, 20.0),
+        (RefractionKeycapSize.md, 24.0),
+        (RefractionKeycapSize.lg, 32.0),
+      ]) {
+        await tester.pumpWidget(
+          app(
+            RefractionKeycap(size: size, legend: const SizedBox.shrink()),
+            still: true,
+          ),
+        );
+        expect(tester.getSize(find.byType(RefractionKeycap)), Size(side, side));
+      }
+      await tester.pumpWidget(
+        app(
+          const RefractionKeycap(minWidth: 120, legend: SizedBox.shrink()),
+          still: true,
+        ),
+      );
+      expect(tester.getSize(find.byType(RefractionKeycap)).width, 120);
+    });
+
+    testWidgets('goes flat and down when pressed', (tester) async {
+      const legend = RefractionKeyLegend('A');
+      await tester.pumpWidget(app(const RefractionKeycap(legend: legend)));
+      final up = tester.getCenter(find.text('A')).dy;
+      expect((decoration(tester).border! as Border).bottom.width, 2);
+
+      await tester.pumpWidget(
+        app(const RefractionKeycap(legend: legend, pressed: true)),
+      );
+      await tester.pumpAndSettle();
+      expect((decoration(tester).border! as Border).bottom.width, 1);
+      expect(decoration(tester).color, colors.muted);
+      expect(decoration(tester).boxShadow, isEmpty);
+      expect(tester.getCenter(find.text('A')).dy, greaterThan(up));
+    });
+
+    testWidgets('has a ring when highlighted', (tester) async {
+      await tester.pumpWidget(
+        app(
+          const RefractionKeycap(
+            legend: RefractionKeyLegend('A'),
+            highlighted: true,
+          ),
+        ),
+      );
+      expect(decoration(tester).boxShadow!.first.color, colors.primary);
+      expect((decoration(tester).border! as Border).top.color, colors.primary);
+    });
+
+    testWidgets('can be read as something else', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        app(
+          const RefractionKeycap(
+            legend: RefractionKeyLegend('A'),
+            semanticLabel: 'The key to press next',
+          ),
+        ),
+      );
+      expect(find.bySemanticsLabel('The key to press next'), findsOneWidget);
+      expect(find.bySemanticsLabel('A'), findsNothing);
+      semantics.dispose();
+    });
+  });
+}

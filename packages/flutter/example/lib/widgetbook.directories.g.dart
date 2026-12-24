@@ -58,12 +58,16 @@ import 'package:example/use_cases/footer_use_cases.dart'
     as _example_use_cases_footer_use_cases;
 import 'package:example/use_cases/graph_view_use_cases.dart'
     as _example_use_cases_graph_view_use_cases;
+import 'package:example/use_cases/highlight_text_use_cases.dart'
+    as _example_use_cases_highlight_text_use_cases;
 import 'package:example/use_cases/infinite_canvas_use_cases.dart'
     as _example_use_cases_infinite_canvas_use_cases;
 import 'package:example/use_cases/input_group_use_cases.dart'
     as _example_use_cases_input_group_use_cases;
 import 'package:example/use_cases/kanban_board_use_cases.dart'
     as _example_use_cases_kanban_board_use_cases;
+import 'package:example/use_cases/keycap_use_cases.dart'
+    as _example_use_cases_keycap_use_cases;
 import 'package:example/use_cases/level_bars_use_cases.dart'
     as _example_use_cases_level_bars_use_cases;
 import 'package:example/use_cases/link_card_use_cases.dart'
@@ -617,6 +621,16 @@ final directories = <_widgetbook.WidgetbookNode>[
         ],
       ),
       _widgetbook.WidgetbookComponent(
+        name: 'RefractionHighlightText',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Search results',
+            builder: _example_use_cases_highlight_text_use_cases
+                .defaultHighlightText,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
         name: 'RefractionInfiniteCanvas',
         useCases: [
           _widgetbook.WidgetbookUseCase(
@@ -648,6 +662,24 @@ final directories = <_widgetbook.WidgetbookNode>[
             name: 'Default',
             builder: _example_use_cases_kanban_board_use_cases
                 .defaultKanbanBoardUseCase,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
+        name: 'RefractionKeyLegend',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Apple and other',
+            builder: _example_use_cases_keycap_use_cases.defaultKeyLegend,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
+        name: 'RefractionKeycap',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'States and sizes',
+            builder: _example_use_cases_keycap_use_cases.defaultKeycap,
           ),
         ],
       ),

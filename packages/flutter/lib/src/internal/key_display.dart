@@ -1,0 +1,41 @@
+/// What Apple prints on each key.
+const Map<String, String> appleKeyDisplay = {
+  'Ctrl': '\u2303',
+  'Control': '\u2303',
+  'Alt': '\u2325',
+  'Shift': '\u21E7',
+  'Meta': '\u2318',
+  'Cmd': '\u2318',
+  'Command': '\u2318',
+  'Enter': '\u21B5',
+  'Backspace': '\u232B',
+  'Delete': '\u2326',
+  'Escape': '\u238B',
+  'ArrowUp': '\u2191',
+  'ArrowDown': '\u2193',
+  'ArrowLeft': '\u2190',
+  'ArrowRight': '\u2192',
+  'Tab': '\u21E5',
+  ' ': '\u2423',
+};
+
+/// What every other keyboard prints on each key.
+const Map<String, String> otherKeyDisplay = {
+  'Ctrl': 'Ctrl',
+  'Control': 'Ctrl',
+  'Alt': 'Alt',
+  'Shift': 'Shift',
+  'Meta': 'Win',
+  'Cmd': 'Win',
+  'Command': 'Win',
+  'Enter': '\u21B5',
+  'Backspace': '\u232B',
+  'Delete': 'Del',
+  'Escape': 'Esc',
+  'ArrowUp': '\u2191',
+  'ArrowDown': '\u2193',
+  'ArrowLeft': '\u2190',
+  'ArrowRight': '\u2192',
+  'Tab': 'Tab',
+  ' ': 'Space',
+};

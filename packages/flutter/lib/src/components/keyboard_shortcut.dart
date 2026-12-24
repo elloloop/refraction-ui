@@ -1,47 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../internal/key_display.dart';
 import '../theme/refraction_theme.dart';
-
-const Map<String, String> _macKeyDisplay = {
-  'Ctrl': '\u2303',
-  'Control': '\u2303',
-  'Alt': '\u2325',
-  'Shift': '\u21E7',
-  'Meta': '\u2318',
-  'Cmd': '\u2318',
-  'Command': '\u2318',
-  'Enter': '\u21B5',
-  'Backspace': '\u232B',
-  'Delete': '\u2326',
-  'Escape': '\u238B',
-  'ArrowUp': '\u2191',
-  'ArrowDown': '\u2193',
-  'ArrowLeft': '\u2190',
-  'ArrowRight': '\u2192',
-  'Tab': '\u21E5',
-  ' ': '\u2423',
-};
-
-const Map<String, String> _winKeyDisplay = {
-  'Ctrl': 'Ctrl',
-  'Control': 'Ctrl',
-  'Alt': 'Alt',
-  'Shift': 'Shift',
-  'Meta': 'Win',
-  'Cmd': 'Win',
-  'Command': 'Win',
-  'Enter': '\u21B5',
-  'Backspace': '\u232B',
-  'Delete': 'Del',
-  'Escape': 'Esc',
-  'ArrowUp': '\u2191',
-  'ArrowDown': '\u2193',
-  'ArrowLeft': '\u2190',
-  'ArrowRight': '\u2192',
-  'Tab': 'Tab',
-  ' ': 'Space',
-};
 
 /// A widget that visualizes a keyboard shortcut (e.g., "⌘K" or "Ctrl + P").
 ///
@@ -78,7 +39,7 @@ class RefractionKeyboardShortcut extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = RefractionTheme.of(context);
     final useMacDisplay = platformAware && _isApplePlatform();
-    final displayMap = useMacDisplay ? _macKeyDisplay : _winKeyDisplay;
+    final displayMap = useMacDisplay ? appleKeyDisplay : otherKeyDisplay;
 
     final outerDecoration = BoxDecoration(
       color: theme.colors.muted,

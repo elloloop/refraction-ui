@@ -96,6 +96,8 @@ The library ships **127 components** (`lib/src/components/`); the most-used ones
 | `RefractionAvatar` | Image with fallback initials |
 | `RefractionMediaFrame` | A box of a fixed shape for an image or a video, with a corner caption |
 | `RefractionBadge` | Compact label (primary, secondary, destructive, outline) |
+| `RefractionHighlightText` | Text with the parts that match a search marked |
+| `RefractionKeycap` / `RefractionKeyLegend` | A key as it is on a keyboard, with the signs of the platform |
 
 ### Theming
 | Widget / class | Purpose |
