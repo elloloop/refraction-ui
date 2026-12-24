@@ -3,9 +3,8 @@
 The stable release of 0.51.0-dev.1, 0.52.0-dev.1 and 0.52.0-dev.2 below, with these
 changes as well.
 
-- Accept `super_clipboard` from 0.9.1 up to 0.11.0, so that this version does not need a
-  prerelease. An app whose other packages need 0.10.0-dev.2, such as a LiveKit one,
-  still gets it.
+- Accept every `super_clipboard` above 0.9.1 and below 0.11.0. That is 0.10.0-dev.2 today,
+  a prerelease, and 0.10.0 itself once it is out.
 - Add `RefractionField`, a control with a label and a hint that a screen reader says as
   the control's own; a press on the label focuses the control, or presses a checkbox.
 - Add `RefractionMarkupText`: bold words, code and widgets in a line of text or, for a

@@ -26,9 +26,10 @@ dependencies:
   # Flutter Clipboard exposes text only. Superlist supplies image formats and
   # user-initiated browser paste events; see COMPOSER_TESTING.md.
   # 0.9.x pins device_info_plus below 12, excluding current LiveKit SDKs; the
-  # 0.10.0 prereleases widen that. The range starts at a stable version, so that
-  # this package can be stable too, and an app that needs 0.10.0 resolves to it.
-  super_clipboard: ">=0.9.1 <0.11.0"
+  # 0.10.0 prereleases widen that. 0.9.x does not build on Android with Gradle 9
+  # either, so the range starts above its last version: it gives 0.10.0-dev.2
+  # now, and 0.10.0 itself once that is out.
+  super_clipboard: ">0.9.1 <0.11.0"
   flutter_markdown: ^0.7.7+1
   markdown: ^7.3.1
   # Renders the bundled uniform Twemoji glyph set (assets/twemoji/*.svg) as
