@@ -47,11 +47,15 @@ The library ships **127 components** (`lib/src/components/`); the most-used ones
 | Widget | Purpose |
 |---|---|
 | `RefractionSidebar` | Persistent side navigation with collapsible groups |
+| `RefractionNavItem` | One destination of a sidebar or a rail, with a count |
 | `RefractionTabs` | Top-bar / segmented tab controller |
 | `RefractionAccordion` | Disclosure list with optional `allowMultiple` |
 | `RefractionBreadcrumbs` | Trail navigation with overflow handling |
 | `RefractionBottomNav` | Mobile bottom navigation |
 | `RefractionNavbar` | App-bar with leading/trailing slots |
+| `RefractionPageHeader` | The heading of an application page, with a description and actions |
+| `RefractionPaneHeader` | The bar across the top of one pane: back, avatar, title and actions |
+| `RefractionActionList` | A list whose rows are each one action |
 
 ### Inputs & forms
 | Widget | Purpose |
@@ -70,6 +74,7 @@ The library ships **127 components** (`lib/src/components/`); the most-used ones
 | Widget | Purpose |
 |---|---|
 | `RefractionButton` | Variants: primary, secondary, destructive, outline, ghost, link. Sizes: sm / default / lg / icon |
+| `RefractionIconButton` | A button that is only an icon, with a name and a tooltip |
 | `RefractionCommandMenu` | Searchable command palette (cmd-K style) |
 | `RefractionDropdownMenu` | Context menu / overflow menu |
 
@@ -79,6 +84,9 @@ The library ships **127 components** (`lib/src/components/`); the most-used ones
 | `RefractionAlert` | Inline banner (info, success, warning, destructive) |
 | `RefractionToast` | Transient notification with auto-dismiss |
 | `RefractionSnackbar` | A short message with at most one action, such as Undo; waits while pointed at or focused |
+| `RefractionLiveDot` | A small dot that breathes while something is live |
+| `RefractionStatusBadge` | A badge with a leading dot or icon for a status in a word |
+| `RefractionLevelBars` / `RefractionLiveLevelBars` | Audio level bars, exact or following a live level |
 | `RefractionTooltip` | Hover/focus tooltip |
 | `RefractionSkeleton` | Pulsing placeholder for loading states |
 | `RefractionProgressDisplay` | Determinate / indeterminate progress bar |
@@ -88,7 +96,11 @@ The library ships **127 components** (`lib/src/components/`); the most-used ones
 | Widget | Purpose |
 |---|---|
 | `RefractionAvatar` | Image with fallback initials |
+| `RefractionMediaFrame` | A box of a fixed shape for an image or a video, with a corner caption |
 | `RefractionBadge` | Compact label (primary, secondary, destructive, outline) |
+| `RefractionHighlightText` | Text with the parts that match a search marked |
+| `RefractionListItem` / `RefractionListItemGroup` | Rows to open or choose from, with a title, a subtitle, a time and an action |
+| `RefractionKeycap` / `RefractionKeyLegend` | A key as it is on a keyboard, with the signs of the platform |
 
 ### Theming
 | Widget / class | Purpose |

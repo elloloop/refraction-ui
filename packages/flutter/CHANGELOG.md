@@ -1,3 +1,30 @@
+## Unreleased
+
+- Add `RefractionLiveDot`: a small dot that breathes while something is live. Under
+  reduced motion its halo holds still as a soft ring.
+- Add `RefractionStatusBadge`: a badge with a leading dot or icon for a status in a
+  word, such as "Allowed"; `pulsing` draws a breathing dot while it is worked out.
+- Add `RefractionLevelBars`, which draws the audio levels it is given, and
+  `RefractionLiveLevelBars`, which keeps a scrolling history of one live level.
+- Add `RefractionPageHeader`, the heading of an application page: its actions move
+  under the text where the page is narrow.
+- Add `RefractionPaneHeader`, the bar across the top of one pane. Every pane header
+  has the same height, so the lines under neighbouring panes meet.
+- Add `RefractionActionList`, a list whose rows are each one button.
+- Add `RefractionMediaFrame`, a box that keeps its shape before the media loads.
+- Add `RefractionHighlightText`, which marks the parts of a text that match a search.
+  By default "creme" finds "Crème".
+- Add `RefractionKeycap` and `RefractionKeyLegend`, a key as it is on a keyboard: a
+  legend prints ⌥ on an Apple keyboard and Alt on any other.
+- Add `RefractionIconButton`, a button that is only an icon: its `label` is what a
+  screen reader says and the tooltip, and a finger has at least 44 pixels to hit.
+- Add `RefractionNavItem`, a destination of a sidebar or, `collapsed`, of a rail, with
+  a count that a screen reader hears in its name: "Chats, 2 unread".
+- Add `RefractionListItem` and `RefractionListItemGroup`, rows to open or to choose
+  from. In a group of choices, the arrow keys, Home and End move between the rows.
+- Fix a disabled ghost, outline or link `RefractionButton` being drawn on a grey box.
+- Fix `RefractionBadge` ignoring the font of the theme.
+
 ## 0.52.0-dev.1
 
 - Add `RefractionSwatchPicker`: one colour from a few, as round swatches. It is a

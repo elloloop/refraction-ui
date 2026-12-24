@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../internal/button_colors.dart';
 import '../theme/refraction_theme.dart';
 
 /// Visual style of a [RefractionButton].
@@ -139,53 +140,16 @@ class _RefractionButtonState extends State<RefractionButton> {
     final data = theme.data;
     final colors = theme.colors;
 
-    Color backgroundColor;
-    Color foregroundColor;
-    Color? borderColor;
-
-    switch (widget.variant) {
-      case RefractionButtonVariant.destructive:
-        backgroundColor = _isHovered
-            ? colors.destructive.withValues(alpha: 0.9)
-            : colors.destructive;
-        foregroundColor = colors.destructiveForeground;
-        break;
-      case RefractionButtonVariant.outline:
-        backgroundColor = _isHovered ? colors.accent : Colors.transparent;
-        foregroundColor = _isHovered
-            ? colors.accentForeground
-            : colors.foreground;
-        borderColor = colors.input;
-        break;
-      case RefractionButtonVariant.secondary:
-        backgroundColor = _isHovered
-            ? colors.secondary.withValues(alpha: 0.8)
-            : colors.secondary;
-        foregroundColor = colors.secondaryForeground;
-        break;
-      case RefractionButtonVariant.ghost:
-        backgroundColor = _isHovered ? colors.accent : Colors.transparent;
-        foregroundColor = _isHovered
-            ? colors.accentForeground
-            : colors.foreground;
-        break;
-      case RefractionButtonVariant.link:
-        backgroundColor = Colors.transparent;
-        foregroundColor = colors.primary;
-        break;
-      case RefractionButtonVariant.primary:
-        backgroundColor = _isHovered
-            ? colors.primary.withValues(alpha: 0.9)
-            : colors.primary;
-        foregroundColor = colors.primaryForeground;
-        break;
-    }
-
-    if (widget.onPressed == null) {
-      backgroundColor = backgroundColor.withValues(alpha: 0.5);
-      foregroundColor = foregroundColor.withValues(alpha: 0.5);
-      if (borderColor != null) borderColor = borderColor.withValues(alpha: 0.5);
-    }
+    final (
+      background: backgroundColor,
+      foreground: foregroundColor,
+      border: borderColor,
+    ) = buttonColors(
+      widget.variant,
+      colors,
+      hovered: _isHovered,
+      enabled: widget.onPressed != null,
+    );
 
     EdgeInsetsGeometry padding;
     double fontSize;

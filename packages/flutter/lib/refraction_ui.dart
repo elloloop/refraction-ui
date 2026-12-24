@@ -121,7 +121,15 @@ export 'src/components/thread_view.dart';
 export 'src/components/conversation.dart';
 export 'src/components/presence_indicator.dart';
 export 'src/components/status_indicator.dart';
+export 'src/components/status_badge.dart';
+export 'src/components/live_dot.dart';
+export 'src/components/level_bars.dart';
 export 'src/components/keyboard_shortcut.dart';
+export 'src/components/icon_button.dart';
+export 'src/components/keycap.dart';
+export 'src/components/list_item.dart';
+export 'src/components/nav_item.dart';
+export 'src/components/highlight_text.dart';
 export 'src/components/logger.dart';
 export 'src/components/version_selector.dart';
 export 'src/components/skip_to_content.dart';
@@ -145,6 +153,10 @@ export 'src/components/empty_state.dart';
 
 // Marketing & Landing components
 export 'src/components/section_head.dart';
+export 'src/components/page_header.dart';
+export 'src/components/pane_header.dart';
+export 'src/components/action_list.dart';
+export 'src/components/media_frame.dart';
 export 'src/components/stat_grid.dart';
 export 'src/components/numbered_steps.dart';
 export 'src/components/pricing_card.dart';
