@@ -679,14 +679,43 @@ describe('scrolling the highlighted option into view', () => {
     vi.unstubAllGlobals()
   })
 
+  /** The pointer is seen over an option, `y` px down the page. */
+  const pointAt = (name: string, y: number) =>
+    act(
+      () =>
+        void optionNamed(name).dispatchEvent(
+          new MouseEvent('pointermove', { bubbles: true, clientX: 40, clientY: y }),
+        ),
+    )
+
   it('does not scroll under the pointer', () => {
     const before = listbox()!.scrollTop
-    act(() => void optionNamed('Topic 11').dispatchEvent(new Event('pointermove', { bubbles: true })))
+    pointAt('Topic 11', 60)
+    pointAt('Topic 11', 61)
     expect(highlighted()).toBe('t11')
     expect(listbox()!.scrollTop).toBe(before)
     press('ArrowDown')
     expect(highlighted()).toBe('t12')
     expect(listbox()!.scrollTop).toBe(13 * OPTION - LIST)
+  })
+
+  it('leaves the highlight to the keys while the pointer lies still', () => {
+    // Safari repeats the event for a pointer at rest whenever the list moves.
+    pointAt('Topic 8', 60)
+    expect(highlighted()).toBe('t10')
+    press('ArrowDown')
+    pointAt('Topic 9', 60)
+    expect(highlighted()).toBe('t11')
+    pointAt('Topic 9', 61)
+    expect(highlighted()).toBe('t9')
+  })
+
+  it('does not take a pointer that moved while the list was closed as moving', () => {
+    pointAt('Topic 8', 60)
+    press('Escape')
+    click(field())
+    pointAt('Topic 7', 90)
+    expect(highlighted()).toBe('t10')
   })
 
   it('keeps the highlighted option in view while typing moves it', () => {

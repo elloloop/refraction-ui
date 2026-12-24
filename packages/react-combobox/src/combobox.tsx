@@ -112,6 +112,8 @@ interface ComboboxContextValue {
   setHighlightedValue: (value: string | undefined) => void
   /** Set when the pointer moved the highlight: that option is already in view. */
   highlightedByPointerRef: React.MutableRefObject<boolean>
+  /** Where the pointer was last seen over an option of the open list. */
+  pointerPositionRef: React.MutableRefObject<{ x: number; y: number } | null>
   registerItem: (item: RegisteredItem) => void
   unregisterItem: (id: string) => void
   matches: (option: { value: string; label: string; disabled?: boolean }) => boolean
@@ -220,6 +222,7 @@ export function Combobox({
   // Items leave the registry when the list closes; the selected label must not.
   const labelsRef = React.useRef(new Map<string, string>())
   const highlightedByPointerRef = React.useRef(false)
+  const pointerPositionRef = React.useRef<{ x: number; y: number } | null>(null)
   const returningFocusRef = React.useRef(false)
   const triggerRef = React.useRef<HTMLElement | null>(null)
   const anchorRef = React.useRef<HTMLElement | null>(null)
@@ -359,6 +362,7 @@ export function Combobox({
       highlightedValue,
       setHighlightedValue,
       highlightedByPointerRef,
+      pointerPositionRef,
       registerItem,
       unregisterItem,
       matches,
@@ -712,6 +716,7 @@ const ComboboxPopup = React.forwardRef<HTMLDivElement, ComboboxContentProps>(
       query,
       highlightedValue,
       highlightedByPointerRef,
+      pointerPositionRef,
       fieldId,
       anchorRef,
       contentRef,
@@ -736,6 +741,11 @@ const ComboboxPopup = React.forwardRef<HTMLDivElement, ComboboxContentProps>(
       },
       [forwardedRef, contentRef],
     )
+
+    useIsomorphicLayoutEffect(() => {
+      // The pointer may have moved since the list was last open.
+      pointerPositionRef.current = null
+    }, [pointerPositionRef])
 
     React.useEffect(() => {
       // Auto-focus the input when opening
@@ -970,6 +980,7 @@ export const ComboboxItem = React.forwardRef<HTMLDivElement, ComboboxItemProps>(
       highlightedValue,
       setHighlightedValue,
       highlightedByPointerRef,
+      pointerPositionRef,
       registerItem,
       unregisterItem,
       itemMatchesQuery,
@@ -994,9 +1005,13 @@ export const ComboboxItem = React.forwardRef<HTMLDivElement, ComboboxItemProps>(
       choose(itemValue)
     }
 
-    const handlePointerMove = () => {
-      if (itemDisabled) return
-      if (highlightedValue === itemValue) return
+    const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+      // Safari also sends this event for a pointer at rest, when the list opens or
+      // scrolls under it. Only one seen in two places has moved.
+      const last = pointerPositionRef.current
+      pointerPositionRef.current = { x: e.clientX, y: e.clientY }
+      if (!last || (last.x === e.clientX && last.y === e.clientY)) return
+      if (itemDisabled || highlightedValue === itemValue) return
       highlightedByPointerRef.current = true
       setHighlightedValue(itemValue)
     }

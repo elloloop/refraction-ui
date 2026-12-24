@@ -51,12 +51,18 @@ const pageState = (page: Page) =>
     width: document.documentElement.scrollWidth,
   }))
 
-/** Scroll the page until `anchor` is `top` px under the top of the viewport. */
+/**
+ * Scroll the page until `anchor` is `top` px under the top of the viewport.
+ * Late layout above it, such as a wrapped line after a resize, can move it
+ * again, so scroll once more until it holds.
+ */
 async function scrollAnchorTo(page: Page, anchor: Locator, top: number) {
-  await anchor.evaluate((element, y) => {
-    window.scrollBy({ top: element.getBoundingClientRect().top - y, behavior: 'instant' })
-  }, top)
-  await expect.poll(async () => Math.abs((await rect(anchor)).y - top)).toBeLessThan(1)
+  await expect(async () => {
+    await anchor.evaluate((element, y) => {
+      window.scrollBy({ top: element.getBoundingClientRect().top - y, behavior: 'instant' })
+    }, top)
+    expect(Math.abs((await rect(anchor)).y - top)).toBeLessThan(1)
+  }).toPass({ timeout: 5_000 })
 }
 
 /** Leave `anchor` where it is, with 60 px of viewport from its top down. */
