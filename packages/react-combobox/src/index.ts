@@ -1,12 +1,16 @@
 export {
   Combobox,
   ComboboxTrigger,
+  ComboboxField,
   ComboboxContent,
   ComboboxInput,
   ComboboxList,
   ComboboxItem,
+  ComboboxMatch,
   ComboboxEmpty,
+  useComboboxQuery,
   comboboxTriggerVariants,
+  comboboxFieldVariants,
   comboboxContentVariants,
   comboboxInputVariants,
   comboboxListVariants,
@@ -14,11 +18,15 @@ export {
   comboboxEmptyVariants,
   type ComboboxProps,
   type ComboboxTriggerProps,
+  type ComboboxFieldProps,
   type ComboboxContentProps,
   type ComboboxInputProps,
   type ComboboxListProps,
   type ComboboxItemProps,
+  type ComboboxMatchProps,
   type ComboboxEmptyProps,
   type ComboboxOption,
   type ComboboxFilter,
 } from './combobox.js'
+
+export type { ComboboxAlign } from './placement.js'

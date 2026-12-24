@@ -182,7 +182,7 @@ export function computeMenuPosition(
   contentWidth: number,
   align: DropdownMenuAlign,
   sideOffset: number,
-): React.CSSProperties {
+): React.CSSProperties & { top: number; left: number } {
   const left =
     align === 'end'
       ? trigger.right - contentWidth
