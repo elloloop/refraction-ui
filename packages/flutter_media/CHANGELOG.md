@@ -7,7 +7,7 @@
 - Add `renderMedia`, `tileBuilder` and `tileLabels` to `RefractionVideoGrid`.
 - Change `RefractionVideoTile`: a tile that is both speaking and pinned has the colour of
   speaking, and the ring is inside the tile, in the theme's success colour.
-- Need `refraction_ui` 0.52.0-dev.2 or later, which has `RefractionIconButton`.
+- Need `refraction_ui` 0.52.0 or later, which has `RefractionIconButton`.
 
 ## 0.1.1
 

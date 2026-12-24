@@ -22,7 +22,7 @@ Add both packages to your app:
 
 ```yaml
 dependencies:
-  refraction_ui: ^0.52.0-dev.2
+  refraction_ui: ^0.52.0
   refraction_ui_media: ^0.1.0
 ```
 
