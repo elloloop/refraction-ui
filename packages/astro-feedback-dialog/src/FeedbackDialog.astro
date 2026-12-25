@@ -208,6 +208,8 @@ const titleId = api.ariaProps['aria-labelledby'] as string
         // Only a robot fills in the field that nobody sees.
         if (honeypot.value || !comment.value.trim()) return
         error.hidden = true
+        // The pressed button is disabled while the feedback is sent, and would drop the focus.
+        root.focus()
         setBusy(true)
         const detail: Record<string, string> = { comment: comment.value, type: root.dataset.rfrFeedbackType ?? 'general' }
         if (email.value) detail.email = email.value
@@ -216,11 +218,7 @@ const titleId = api.ariaProps['aria-labelledby'] as string
         let isSent = root.dispatchEvent(
           Object.assign(event, { waitUntil: (promise: Promise<unknown>) => void sending.push(promise) }),
         )
-        if (isSent && sending.length) {
-          // The pressed button is disabled while the feedback is sent.
-          root.focus()
-          isSent = await Promise.all(sending).then(() => true, () => false)
-        }
+        if (isSent && sending.length) isSent = await Promise.all(sending).then(() => true, () => false)
         setBusy(false)
         // What was written stays, to be sent again.
         if (!isSent) {

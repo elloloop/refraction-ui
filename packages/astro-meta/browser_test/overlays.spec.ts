@@ -123,7 +123,7 @@ drive('dropdown-menu', 'opens, moves through its items with the arrow keys and c
   await expect(one.getByRole('menu')).toBeHidden()
   await expect(one.getByRole('button', { name: 'Actions' })).toBeFocused()
   // A choice that moves the focus itself keeps it there.
-  await item('Rename').evaluate((el) => {
+  await one.getByRole('menuitem', { name: 'Rename', includeHidden: true }).evaluate((el) => {
     const field = document.body.appendChild(document.createElement('input'))
     field.id = 'opened-by-a-choice'
     el.addEventListener('click', () => field.focus())
@@ -270,14 +270,14 @@ for (const [slug, chosen, next] of [
 
 drive('mobile-nav', 'opens and closes', async ({ page, one, two, heard }) => {
   const trigger = one.getByRole('button')
-  await expect(one.getByRole('menuitem', { name: 'Pricing' })).toBeVisible()
+  await expect(one.getByRole('menuitem', { name: 'Classes' })).toBeVisible()
   await trigger.click()
-  await expect(one.getByRole('menuitem', { name: 'Pricing' })).toBeHidden()
+  await expect(one.getByRole('menuitem', { name: 'Classes' })).toBeHidden()
   await expect(trigger).toHaveAttribute('aria-expanded', 'false')
-  await expect(two.getByRole('menuitem', { name: 'Pricing' })).toBeVisible()
+  await expect(two.getByRole('menuitem', { name: 'Classes' })).toBeVisible()
   await trigger.press('Enter')
   await page.keyboard.press('Escape')
-  await expect(one.getByRole('menuitem', { name: 'Pricing' })).toBeHidden()
+  await expect(one.getByRole('menuitem', { name: 'Classes' })).toBeHidden()
   await expect(trigger).toBeFocused()
   expect((await heard()).map(([, detail]) => (detail as { open: boolean }).open)).toEqual([false, true, false])
 }, { events: ['rfr-mobile-nav-change'] })
@@ -313,7 +313,8 @@ drive('navbar', 'keeps its links in a menu on a phone', async ({ page, one, two 
   await expect(link).toBeHidden()
   await expect(button).toBeFocused()
   await button.click()
-  await link.click()
+  // The bar of the second copy lies over the menu of the first.
+  await link.press('Enter')
   await expect(link).toBeHidden()
   await button.click()
   // Below the menu.
@@ -353,7 +354,8 @@ drive('install-prompt', 'shows once the browser offers to install, and not again
   await offer()
   await page.clock.runFor(5000)
   await expect(banner(one)).toBeVisible()
-  await one.getByRole('button', { name: 'Later' }).click()
+  // Both banners stand at the same edge, so the second covers the first.
+  await one.getByRole('button', { name: 'Later' }).press('Enter')
   await expect(banner(one)).toBeHidden()
   await two.getByRole('button', { name: 'Install' }).click()
   await expect(banner(two)).toBeHidden()
@@ -365,7 +367,7 @@ drive('install-prompt', 'shows on a later page what the browser offered before',
   })
   await comeBack(page)
   await page.clock.runFor(5000)
-  await one.getByRole('button', { name: 'Install' }).click()
+  await one.getByRole('button', { name: 'Install' }).press('Enter')
   await expect(one.getByRole('banner')).toBeHidden()
   expect(await page.evaluate(() => window.__heard)).toEqual([['asked', null]])
 }, { before: (page) => page.clock.install() })

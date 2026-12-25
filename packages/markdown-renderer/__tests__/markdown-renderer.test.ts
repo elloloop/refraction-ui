@@ -238,6 +238,15 @@ describe('sanitizeMarkdownHtml', () => {
     expect(sanitizeMarkdownHtml('<img o onload=xnerror=alert(1)>')).not.toMatch(/\son\w+=/)
   })
 
+  it('reads a long run of spaces once', () => {
+    const spaces = ' '.repeat(200_000)
+    for (const html of [`<p>a${spaces}b</p>`, `<a href=${spaces}b>`, `<a on${spaces}b>`]) {
+      expect(sanitizeMarkdownHtml(html)).toBe(html)
+    }
+    expect(sanitizeMarkdownHtml(`<a${spaces}onclick=a()>`)).not.toContain('onclick')
+    expect(sanitizeMarkdownHtml(`<a href="${spaces}javascript:a()">`)).not.toContain('javascript')
+  })
+
   it('drops event handlers however they are quoted', () => {
     expect(sanitizeMarkdownHtml(`<img src="x" onerror="a()" onload='b()' onclick=c()>`)).toBe('<img src="x">')
   })

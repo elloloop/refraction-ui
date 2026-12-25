@@ -63,8 +63,10 @@ drive('radio', 'moves its choice with the arrow keys', async ({ page, one, two }
   await expect(radio(one, 'Express')).toBeChecked()
   await expect(radio(one, 'Express')).toBeFocused()
   await page.keyboard.press('ArrowUp')
+  await expect(radio(one, 'Standard')).toBeChecked()
+  // From the first to the last.
   await page.keyboard.press('ArrowUp')
-  await expect(radio(one, 'Overnight')).toBeChecked()
+  await expect(radio(one, 'Express')).toBeChecked()
   await expect(radio(two, 'Express')).toBeChecked()
   await expect(one.getByRole('radio', { checked: true })).toHaveCount(1)
 })

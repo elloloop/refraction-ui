@@ -83,3 +83,5 @@ Gaps found while building screens
 - `sanitizeMarkdownHtml` also takes out a script that only forms once another one is removed.
 - A server component of Next.js can import from `@refraction-ui/react` again: its entry names every export, where Next.js refused `export *`.
 - The paged grid of a `VideoStage` keeps the participant in front when it changes shape. In Safari a call could open past its first participant.
+- The Astro `FeedbackDialog` keeps the keyboard focus when the page refuses what was written at once.
+- `sanitizeMarkdownHtml` reads a long run of spaces once, however long it is.

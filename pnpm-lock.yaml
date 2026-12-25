@@ -434,6 +434,9 @@ importers:
       '@refraction-ui/react-marquee-strip':
         specifier: workspace:*
         version: link:../packages/react-marquee-strip
+      '@refraction-ui/react-mascot':
+        specifier: workspace:*
+        version: link:../packages/react-mascot
       '@refraction-ui/react-mastery-bar':
         specifier: workspace:*
         version: link:../packages/react-mastery-bar

@@ -338,10 +338,11 @@ export function sanitizeMarkdownHtml(html: string): string {
     sanitized = strip(sanitized, /<script\b[^<]*(?:(?!<\/script\b)<[^<]*)*<\/script\b[^>]*>/gi)
     // A <script> tag without its other half
     sanitized = strip(sanitized, /<\/?script\b[^>]*>/gi)
-    // on* event handler attributes
-    sanitized = strip(sanitized, /\s+on\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi)
+    // on* event handler attributes. One space in front is enough to find one, and
+    // keeps a long run of spaces from being read again from each of them.
+    sanitized = strip(sanitized, /\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi)
     // javascript: URLs in href and src attributes
-    sanitized = sanitized.replace(/(href|src)\s*=\s*["']?\s*javascript\s*:[^"'>]*/gi, '$1=""')
+    sanitized = sanitized.replace(/(href|src)\s*=\s*(?:["']\s*)?javascript\s*:[^"'>]*/gi, '$1=""')
   } while (sanitized !== before)
 
   return sanitized
