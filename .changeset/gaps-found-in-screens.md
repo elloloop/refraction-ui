@@ -81,3 +81,4 @@ Gaps found while building screens
 - The parts of an `InputGroup` line up at every size.
 - An Astro `RadioGroup` with nothing chosen can be reached with Tab before its script has loaded.
 - `sanitizeMarkdownHtml` also takes out a script that only forms once another one is removed.
+- A server component of Next.js can import from `@refraction-ui/react` again: its entry names every export, where Next.js refused `export *`.
