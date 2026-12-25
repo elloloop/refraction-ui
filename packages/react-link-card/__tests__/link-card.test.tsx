@@ -40,7 +40,20 @@ describe('LinkCard (React SSR)', () => {
     const html = renderToString(
       React.createElement(LinkCard, { href: 'https://example.com', className: 'my-card' }),
     )
-    expect(html).toContain('class="my-card"')
+    expect(html).toMatch(/class="[^"]* my-card"/)
+  })
+})
+
+describe('LinkCard look', () => {
+  it('is a card out of the box, as an anchor and around a child', () => {
+    const own = renderToString(React.createElement(LinkCard, { href: '/docs' }, 'Docs'))
+    const child = renderToString(
+      React.createElement(LinkCard, { asChild: true }, React.createElement('a', { href: '/docs' }, 'Docs')),
+    )
+    for (const html of [own, child]) {
+      expect(html).toContain('--rfr-link-card-bg')
+      expect(html).toContain('focus-visible:')
+    }
   })
 })
 

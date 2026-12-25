@@ -1,14 +1,15 @@
 import type { Config } from 'tailwindcss'
-import { refractionPreset } from '@refraction-ui/tailwind-config'
+// Read from its source, so the site's styles never depend on a build being fresh.
+import { refractionPreset } from '../packages/tailwind-config/src/preset'
 
 const config: Config = {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   presets: [refractionPreset as any],
   content: [
     './src/**/*.{ts,tsx}',
-    // Scan built package dist files for Tailwind utility classes used in cva styles
-    '../packages/*/dist/*.js',
-    '../packages/react-*/dist/*.js',
+    // The class names that the packages' own styles use.
+    '../packages/*/src/**/*.{ts,tsx}',
+    '!../packages/*/src/**/*.test.{ts,tsx}',
   ],
   theme: {
     extend: {},

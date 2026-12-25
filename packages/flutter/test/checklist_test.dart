@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+
+import 'choice_helper.dart';
+import 'theme_sweep.dart';
+import 'widget_test_helper.dart';
 
 void main() {
   group('RefractionChecklist Tests', () {
@@ -11,26 +16,18 @@ void main() {
         description: 'Detail of Task One',
         checked: true,
       ),
-      RefractionChecklistItemData(
-        id: '2',
-        label: 'Task Two',
-      ),
-      RefractionChecklistItemData(
-        id: '3',
-        label: 'Task Three',
-      ),
+      RefractionChecklistItemData(id: '2', label: 'Task Two'),
+      RefractionChecklistItemData(id: '3', label: 'Task Three'),
     ];
 
-    testWidgets('Renders items with labels and descriptions', (WidgetTester tester) async {
+    testWidgets('Renders items with labels and descriptions', (
+      WidgetTester tester,
+    ) async {
       await tester.pumpWidget(
         MaterialApp(
           home: RefractionTheme(
             data: RefractionThemeData.light(),
-            child: Scaffold(
-              body: RefractionChecklist(
-                items: testItems,
-              ),
-            ),
+            child: Scaffold(body: RefractionChecklist(items: testItems)),
           ),
         ),
       );
@@ -41,16 +38,15 @@ void main() {
       expect(find.text('Task Three'), findsOneWidget);
     });
 
-    testWidgets('Displays progress summary when showProgress is true', (WidgetTester tester) async {
+    testWidgets('Displays progress summary when showProgress is true', (
+      WidgetTester tester,
+    ) async {
       await tester.pumpWidget(
         MaterialApp(
           home: RefractionTheme(
             data: RefractionThemeData.light(),
             child: Scaffold(
-              body: RefractionChecklist(
-                items: testItems,
-                showProgress: true,
-              ),
+              body: RefractionChecklist(items: testItems, showProgress: true),
             ),
           ),
         ),
@@ -60,7 +56,9 @@ void main() {
       expect(find.text('1/3 completed'), findsOneWidget);
     });
 
-    testWidgets('Tapping an item toggles checked state and fires callbacks', (WidgetTester tester) async {
+    testWidgets('Tapping an item toggles checked state and fires callbacks', (
+      WidgetTester tester,
+    ) async {
       List<RefractionChecklistItemData> currentItems = List.from(testItems);
       String? toggledId;
 
@@ -101,6 +99,132 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(currentItems[1].checked, isFalse);
+    });
+
+    /// The box around the row of [label], which holds its mark too.
+    AnimatedContainer row(WidgetTester tester, String label) =>
+        drawnBox(tester, find.text(label));
+
+    expectReadableInEveryTheme(
+      'a checklist',
+      () => RefractionChecklist(items: testItems, showProgress: true),
+    );
+
+    testWidgets('an item is read once, with its description', (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(themed(RefractionChecklist(items: testItems)));
+      expect(
+        tester.getSemantics(find.text('Task One')),
+        isSemantics(
+          label: 'Task One\nDetail of Task One',
+          hasCheckedState: true,
+          isChecked: true,
+          isFocusable: true,
+          hasTapAction: true,
+        ),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('the keyboard reaches, rings and ticks an item', (
+      tester,
+    ) async {
+      final toggled = <String>[];
+      await tester.pumpWidget(
+        themed(
+          RefractionChecklist(
+            defaultItems: testItems,
+            onItemToggle: toggled.add,
+          ),
+        ),
+      );
+      final before = tester.getRect(find.byType(RefractionChecklist));
+      await press(tester, LogicalKeyboardKey.tab);
+      await press(tester, LogicalKeyboardKey.tab);
+      // The ring lies inside the row, where no list cuts it off.
+      expect(ring(row(tester, 'Task One')), isNull);
+      expect(ring(row(tester, 'Task Two'))!.strokeOutset, 0);
+      expect(tester.getRect(find.byType(RefractionChecklist)), before);
+
+      await press(tester, LogicalKeyboardKey.space);
+      expect(toggled, ['2']);
+    });
+
+    testWidgets('the pointer lights up one row', (tester) async {
+      await tester.pumpWidget(themed(RefractionChecklist(items: testItems)));
+      final colors = RefractionThemeData.minimalLight().colors;
+      await hover(tester, find.text('Task Two'));
+      expect(look(row(tester, 'Task Two')).color, colors.muted);
+      expect(look(row(tester, 'Task Three')).color, Colors.transparent);
+    });
+
+    testWidgets('the line through a done item has the color of its text', (
+      tester,
+    ) async {
+      final data = RefractionThemeData.refractionDark();
+      await tester.pumpWidget(
+        themed(RefractionChecklist(items: testItems), theme: data),
+      );
+      final style = tester.widget<Text>(find.text('Task One')).style!;
+      expect(style.decoration, TextDecoration.lineThrough);
+      expect(style.color, data.colors.mutedForeground);
+      expect(style.decorationColor, style.color);
+    });
+
+    testWidgets('the progress is in line with the boxes', (tester) async {
+      await tester.pumpWidget(
+        themed(RefractionChecklist(items: testItems, showProgress: true)),
+      );
+      // The first animated box is the row, the second its mark.
+      expect(
+        tester.getTopLeft(find.text('1/3 completed')).dx,
+        tester.getTopLeft(find.byType(AnimatedContainer).at(1)).dx,
+      );
+    });
+
+    testWidgets('a style beats the theme style, which beats the tokens', (
+      tester,
+    ) async {
+      const own = Color(0xFF112233);
+      const brand = Color(0xFF445566);
+      final data = RefractionThemeData.light().copyWith(
+        componentStyles: const [
+          RefractionCheckboxStyle(size: 20),
+          RefractionChecklistStyle(
+            foreground: brand,
+            padding: EdgeInsets.all(20),
+            checkbox: RefractionCheckboxStyle(checkedBackground: brand),
+          ),
+        ],
+      );
+      Color? ink() => tester.widget<Text>(find.text('Task Two')).style?.color;
+
+      await tester.pumpWidget(
+        themed(RefractionChecklist(items: testItems), theme: data),
+      );
+      expect(ink(), brand);
+      expect(row(tester, 'Task Two').padding, const EdgeInsets.all(20));
+      expect(look(drawnBoxes(tester).elementAt(1)).color, brand);
+      // The boxes follow the theme's checkboxes.
+      expect(
+        tester.getSize(find.byType(AnimatedContainer).at(1)),
+        const Size(20, 20),
+      );
+
+      await tester.pumpWidget(
+        themed(
+          RefractionChecklist(
+            items: testItems,
+            style: const RefractionChecklistStyle(foreground: own),
+          ),
+          theme: data,
+        ),
+      );
+      expect(ink(), own);
+      expect(row(tester, 'Task Two').padding, const EdgeInsets.all(20));
+
+      await tester.pumpWidget(themed(RefractionChecklist(items: testItems)));
+      expect(ink(), RefractionThemeData.minimalLight().colors.foreground);
     });
   });
 }

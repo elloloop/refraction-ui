@@ -4,7 +4,7 @@
  * Use inside a Chart or any SVG element; reference via `url(#id)` in fill/stroke.
  */
 
-interface Props {
+interface Props extends astroHTML.JSX.HTMLAttributes {
   /** Gradient ID for referencing */
   id: string
   /** Start color */
@@ -15,12 +15,12 @@ interface Props {
   direction?: 'vertical' | 'horizontal'
 }
 
-const { id, from, to, direction = 'vertical' } = Astro.props
+const { id, from, to, direction = 'vertical', class: className, ...props } = Astro.props
 
 const isVertical = direction === 'vertical'
 ---
 
-<defs>
+<defs class={className} {...props}>
   <linearGradient
     id={id}
     x1="0"

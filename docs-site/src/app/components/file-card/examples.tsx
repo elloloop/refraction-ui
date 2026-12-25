@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { Button } from '@refraction-ui/react-button'
 import { FileCard } from '@refraction-ui/react-file-card'
 
 export type FileCardExampleSection = 'basic' | 'states' | 'upload' | 'link' | 'media' | 'localised'
@@ -16,18 +17,18 @@ const UPLOAD_STEP_PERCENT = 8
 const UPLOAD_DONE_PERCENT = 100
 
 function Frame({ children }: { children: React.ReactNode }) {
-  return <div className="rounded-xl border border-border bg-card p-6 grid gap-3 sm:grid-cols-2">{children}</div>
+  return <div className="grid gap-3 sm:grid-cols-[repeat(2,minmax(0,24rem))]">{children}</div>
 }
 
-function useLastAction() {
-  const [last, setLast] = React.useState('—')
+function useLastAction(first: string) {
+  const [last, setLast] = React.useState(first)
   return { last, log: (text: string) => () => setLast(text) }
 }
 
 function LastAction({ text }: { text: string }) {
   return (
-    <p className="text-sm text-muted-foreground sm:col-span-2" aria-live="polite">
-      Last action: {text}
+    <p className="mt-1 text-sm text-muted-foreground sm:col-span-2" aria-live="polite">
+      {text}
     </p>
   )
 }
@@ -43,22 +44,22 @@ export function FileCardExamples({ section }: FileCardExamplesProps) {
 }
 
 function BasicExample() {
-  const { last, log } = useLastAction()
+  const { last, log } = useLastAction('Open one of the files.')
   return (
     <Frame>
-      <FileCard name="Q3-financial-report.pdf" mimeType="application/pdf" size={2.4 * MB} onOpen={log('open PDF')} />
-      <FileCard name="budget-2026.xlsx" size={86 * KB} onOpen={log('open spreadsheet')} />
-      <FileCard name="design-assets.zip" mimeType="application/zip" size={148 * MB} onOpen={log('open archive')} />
-      <FileCard name="useFileCard.ts" mimeType="text/plain" size={3200} onOpen={log('open code')} />
-      <FileCard name="kickoff-deck.pptx" size={12.8 * MB} onOpen={log('open deck')} />
-      <FileCard name=".env.example" size={412} onOpen={log('open dotfile')} />
+      <FileCard name="Q3-financial-report.pdf" mimeType="application/pdf" size={2.4 * MB} onOpen={log('Opened Q3-financial-report.pdf')} />
+      <FileCard name="budget-2026.xlsx" size={86 * KB} onOpen={log('Opened budget-2026.xlsx')} />
+      <FileCard name="design-assets.zip" mimeType="application/zip" size={148 * MB} onOpen={log('Opened design-assets.zip')} />
+      <FileCard name="useFileCard.ts" mimeType="text/plain" size={3200} onOpen={log('Opened useFileCard.ts')} />
+      <FileCard name="kickoff-deck.pptx" size={12.8 * MB} onOpen={log('Opened kickoff-deck.pptx')} />
+      <FileCard name="meeting-notes.docx" size={58 * KB} onOpen={log('Opened meeting-notes.docx')} />
       <LastAction text={last} />
     </Frame>
   )
 }
 
 function StatesExample() {
-  const { last, log } = useLastAction()
+  const { last, log } = useLastAction('Try a button on one of the cards.')
   return (
     <Frame>
       <FileCard
@@ -66,22 +67,22 @@ function StatesExample() {
         size={420 * MB}
         status="uploading"
         progress={45}
-        onCancel={log('cancel')}
+        onCancel={log('Cancelled customer-interviews.mp4')}
       />
-      <FileCard name="raw-export.csv" size={8 * MB} status="uploading" onCancel={log('cancel indeterminate')} />
+      <FileCard name="raw-export.csv" size={8 * MB} status="uploading" onCancel={log('Cancelled raw-export.csv')} />
       <FileCard
         name="whiteboard-photo.heic"
         size={3.1 * MB}
         status="failed"
-        error="Connection lost. Check your network and retry."
-        onRetry={log('retry')}
+        error="Connection lost. Try again."
+        onRetry={log('Trying whiteboard-photo.heic again')}
       />
       <FileCard
         name="contract-signed.pdf"
         size={640 * KB}
         status="done"
-        onOpen={log('open')}
-        onDownload={log('download')}
+        onOpen={log('Opened contract-signed.pdf')}
+        onDownload={log('Downloaded contract-signed.pdf')}
       />
       <LastAction text={last} />
     </Frame>
@@ -120,7 +121,7 @@ function UploadExample() {
   }, [state.status, stop])
 
   return (
-    <div className="rounded-xl border border-border bg-card p-6 space-y-4">
+    <div className="space-y-3">
       <FileCard
         name="product-walkthrough-final-v3.mov"
         size={96 * MB}
@@ -133,13 +134,9 @@ function UploadExample() {
         onOpen={() => {}}
         onDownload={() => {}}
       />
-      <button
-        type="button"
-        onClick={start}
-        className="rounded-md border border-border px-3 py-1.5 text-sm text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-      >
+      <Button variant="outline" size="sm" onClick={start}>
         Restart upload
-      </button>
+      </Button>
     </div>
   )
 }
@@ -155,19 +152,17 @@ function LinkExample() {
         onDownload={() => {}}
       />
       <FileCard
-        name="architecture-overview.backup-2026-10-17"
+        name="architecture-overview-for-the-platform-review.pdf"
         size={1.2 * MB}
         href="#file-card-link"
         target="_blank"
         maxNameLength={24}
         actions={
-          <a
-            href="#file-card-link"
-            download
-            className="rounded-md px-2 py-1 text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-          >
-            Save
-          </a>
+          <Button asChild variant="ghost" size="sm">
+            <a href="#file-card-link" download>
+              Save
+            </a>
+          </Button>
         }
       />
     </Frame>
@@ -209,7 +204,7 @@ function LocalisedExample() {
         progress={62}
         locale="de-DE"
         labels={{
-          uploading: 'Wird hochgeladen',
+          uploading: 'Lädt hoch',
           cancel: 'Hochladen abbrechen',
           progress: (name) => `${name} wird hochgeladen`,
           kinds: { presentation: 'Präsentation' },

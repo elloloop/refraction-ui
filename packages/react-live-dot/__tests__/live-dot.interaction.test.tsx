@@ -78,7 +78,7 @@ describe('LiveDot (interaction)', () => {
     // the browser applies under `prefers-reduced-motion: reduce`.
     render(<LiveDot live />)
     const cls = halo()!.className
-    expect(cls).toContain('animate-ping')
+    expect(cls).toContain('animate-[ping_')
     expect(cls).toContain('motion-reduce:animate-none')
   })
 
@@ -97,8 +97,8 @@ describe('LiveDot (interaction)', () => {
     render(<LiveDot color="success" />)
     render(<LiveDot color="warning" />)
     expect(dot().dataset.color).toBe('warning')
-    expect(container.querySelectorAll('.bg-warning')).toHaveLength(2)
-    expect(container.querySelectorAll('.bg-success')).toHaveLength(0)
+    expect(container.querySelectorAll('[class*="--rfr-live-dot-warning-bg"]')).toHaveLength(2)
+    expect(container.querySelectorAll('[class*="--rfr-live-dot-bg"]')).toHaveLength(0)
   })
 
   it('stays out of the tab order', () => {

@@ -38,6 +38,7 @@ export {
 } from './video-stage.js'
 
 export {
+  videoStageTokens,
   videoStageRootClass,
   videoStageLayoutClass,
   videoStageScrollAreaVariants,

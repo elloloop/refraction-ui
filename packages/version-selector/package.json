@@ -27,9 +27,13 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
+    "@refraction-ui/badge": "workspace:*",
+    "@refraction-ui/select": "workspace:*",
     "@refraction-ui/shared": "workspace:*"
   },
-  "devDependencies": {},
+  "devDependencies": {
+    "@refraction-ui/dropdown-menu": "workspace:*"
+  },
   "sideEffects": false,
   "license": "MIT",
   "repository": {

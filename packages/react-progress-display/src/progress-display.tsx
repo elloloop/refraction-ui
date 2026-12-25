@@ -1,11 +1,20 @@
 import * as React from 'react'
 import {
   createProgressDisplay,
+  createProgressBar,
+  statCardColor,
   statsGridVariants,
   statCardVariants,
+  statCardIconClass,
+  statCardValueClass,
+  statCardLabelClass,
   badgeGridVariants,
   badgeItemVariants,
+  badgeIconVariants,
+  badgeNameClass,
+  badgeStatusClass,
   progressBarVariants,
+  progressBarFillClass,
   type StatCardData,
   type BadgeData,
 } from '@refraction-ui/progress-display'
@@ -34,13 +43,15 @@ export const StatsGrid = React.forwardRef<HTMLDivElement, StatsGridProps>(
         {api.stats.map((stat) => (
           <div
             key={stat.label}
-            className={statCardVariants({
-              color: (stat.color as 'default' | 'primary' | 'success' | 'warning' | 'destructive') ?? 'default',
-            })}
+            className={statCardVariants({ color: statCardColor(stat.color) })}
           >
-            {stat.icon && <span className="text-2xl">{stat.icon}</span>}
-            <div className="text-2xl font-bold">{stat.value}</div>
-            <div className="text-sm text-muted-foreground">{stat.label}</div>
+            {stat.icon && (
+              <span className={statCardIconClass} aria-hidden="true">
+                {stat.icon}
+              </span>
+            )}
+            <div className={statCardValueClass}>{stat.value}</div>
+            <div className={statCardLabelClass}>{stat.label}</div>
           </div>
         ))}
       </div>
@@ -59,23 +70,17 @@ export interface ProgressBarProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 export const ProgressBar = React.forwardRef<HTMLDivElement, ProgressBarProps>(
-  function ProgressBar({ value, max = 100, size, className, ...props }, ref) {
-    const percent = Math.min(100, Math.max(0, (value / max) * 100))
+  function ProgressBar({ value, max, size, className, ...props }, ref) {
+    const { percent, ariaProps } = createProgressBar({ value, max })
 
     return (
       <div
         ref={ref}
         className={cn(progressBarVariants({ size }), className)}
-        role="progressbar"
-        aria-valuenow={value}
-        aria-valuemin={0}
-        aria-valuemax={max}
+        {...ariaProps}
         {...props}
       >
-        <div
-          className="h-full rounded-full bg-primary transition-all"
-          style={{ width: `${percent}%` }}
-        />
+        <div className={progressBarFillClass} style={{ width: `${percent}%` }} />
       </div>
     )
   },
@@ -97,23 +102,26 @@ export const BadgeDisplay = React.forwardRef<HTMLDivElement, BadgeDisplayProps>(
       <div
         ref={ref}
         className={cn(badgeGridVariants(), className)}
+        role="list"
         {...props}
       >
-        {api.badges.map((badge) => (
-          <div
-            key={badge.name}
-            className={badgeItemVariants({
-              state: badge.isUnlocked ? 'unlocked' : 'locked',
-            })}
-            {...api.getBadgeAriaProps(badge)}
-          >
-            <span className="text-3xl">{badge.icon}</span>
-            <span className="font-medium">{badge.name}</span>
-            {!badge.isUnlocked && (
-              <span className="text-xs text-muted-foreground">Locked</span>
-            )}
-          </div>
-        ))}
+        {api.badges.map((badge) => {
+          const state = badge.isUnlocked ? 'unlocked' : 'locked'
+          return (
+            <div
+              key={badge.name}
+              className={badgeItemVariants({ state })}
+              role="listitem"
+              {...api.getBadgeAriaProps(badge)}
+            >
+              <span className={badgeIconVariants({ state })} aria-hidden="true">
+                {badge.icon}
+              </span>
+              <span className={badgeNameClass}>{badge.name}</span>
+              {!badge.isUnlocked && <span className={badgeStatusClass}>Locked</span>}
+            </div>
+          )
+        })}
       </div>
     )
   },

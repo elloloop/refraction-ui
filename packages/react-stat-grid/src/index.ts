@@ -7,4 +7,12 @@ export {
   type StatGridLayout,
   type StatGridColumns,
 } from './stat-grid.js'
-export { type StatItem, statColumns } from '@refraction-ui/stat-grid'
+export {
+  type StatItem,
+  statColumns,
+  statGridVariants,
+  statItemVariants,
+  statLabelVariants,
+  statValueVariants,
+  statGridTokens,
+} from '@refraction-ui/stat-grid'

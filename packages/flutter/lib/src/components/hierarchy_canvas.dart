@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../internal/hierarchy_layout.dart';
 import '../internal/keyboard_scroll_region.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
 /// One card of a [RefractionHierarchyCanvas].
@@ -25,6 +26,38 @@ class RefractionHierarchyItem {
 
   @override
   int get hashCode => Object.hash(id, parentId);
+}
+
+/// How the lines of a [RefractionHierarchyCanvas] look. What is left out follows
+/// the theme. The cards look the way their builder draws them.
+class RefractionHierarchyCanvasStyle
+    extends RefractionComponentStyle<RefractionHierarchyCanvasStyle> {
+  /// The lines between cards. When one can see through it, that holds for all
+  /// of them as one: lines that lie over each other are not darker.
+  final Color? lineColor;
+
+  /// The width of those lines.
+  final double? lineWidth;
+
+  /// How round the corners of those lines are. 0 for square ones.
+  final double? lineCornerRadius;
+
+  /// Creates a style. Everything is optional.
+  const RefractionHierarchyCanvasStyle({
+    this.lineColor,
+    this.lineWidth,
+    this.lineCornerRadius,
+  });
+
+  @override
+  RefractionHierarchyCanvasStyle merge(RefractionHierarchyCanvasStyle? other) {
+    if (other == null) return this;
+    return RefractionHierarchyCanvasStyle(
+      lineColor: lineColor ?? other.lineColor,
+      lineWidth: lineWidth ?? other.lineWidth,
+      lineCornerRadius: lineCornerRadius ?? other.lineCornerRadius,
+    );
+  }
 }
 
 /// Cards arranged as a tree, such as who reports to whom, joined by lines, in
@@ -80,6 +113,13 @@ class RefractionHierarchyCanvas extends StatefulWidget {
   /// What a screen reader says after a card, from its level, 1 at the top.
   final String Function(int level) levelLabel;
 
+  /// What a screen reader calls the whole tree, as "Organization". A tree that
+  /// can scroll takes the focus, and says this then.
+  final String? semanticLabel;
+
+  /// How the lines look, before the theme.
+  final RefractionHierarchyCanvasStyle? style;
+
   /// Creates a tree of cards.
   const RefractionHierarchyCanvas({
     super.key,
@@ -92,6 +132,8 @@ class RefractionHierarchyCanvas extends StatefulWidget {
     this.levelGap = 64,
     this.padding = 24,
     this.levelLabel = _level,
+    this.semanticLabel,
+    this.style,
   }) : assert(scale > 0 && scale < double.infinity, 'scale must be positive'),
        assert(
          siblingGap >= 0 && levelGap >= 0 && padding >= 0,
@@ -202,6 +244,7 @@ class _RefractionHierarchyCanvasState extends State<RefractionHierarchyCanvas> {
   Widget _view(HierarchyPlaces places, Size card) => KeyboardScrollRegion(
     horizontal: _horizontal,
     vertical: _vertical,
+    semanticLabel: widget.semanticLabel,
     child: LayoutBuilder(
       builder: (context, constraints) => Scrollbar(
         controller: _vertical,
@@ -219,7 +262,9 @@ class _RefractionHierarchyCanvasState extends State<RefractionHierarchyCanvas> {
                   minHeight: constraints.maxHeight,
                 ),
                 child: Align(
-                  alignment: Alignment.topCenter,
+                  alignment: widget.orientation == Axis.vertical
+                      ? Alignment.topCenter
+                      : Alignment.center,
                   widthFactor: 1,
                   heightFactor: 1,
                   child: _tree(places, card),
@@ -236,6 +281,7 @@ class _RefractionHierarchyCanvasState extends State<RefractionHierarchyCanvas> {
     if (widget.items.isEmpty) return const SizedBox.shrink();
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final levels = _levels();
+    final look = RefractionComponentStyle.resolve(context, widget.style);
     Rect rect(String id) {
       final at = places.cards[id]!;
       final left = rtl ? places.size.width - at.dx - card.width : at.dx;
@@ -258,9 +304,13 @@ class _RefractionHierarchyCanvasState extends State<RefractionHierarchyCanvas> {
               orientation: widget.orientation,
               levelGap: widget.levelGap,
               rtl: rtl,
-              color: context.refractionColors.mutedForeground.withValues(
-                alpha: 0.5,
-              ),
+              color:
+                  look?.lineColor ??
+                  context.refractionColors.mutedForeground.withValues(
+                    alpha: 0.5,
+                  ),
+              width: look?.lineWidth ?? 1.5,
+              cornerRadius: look?.lineCornerRadius ?? 8,
             ),
             child: Stack(
               children: [
@@ -291,6 +341,8 @@ class _HierarchyLines extends CustomPainter {
   final double levelGap;
   final bool rtl;
   final Color color;
+  final double width;
+  final double cornerRadius;
 
   const _HierarchyLines({
     required this.edges,
@@ -298,14 +350,43 @@ class _HierarchyLines extends CustomPainter {
     required this.levelGap,
     required this.rtl,
     required this.color,
+    required this.width,
+    required this.cornerRadius,
   });
+
+  /// The way through [points], rounded where it turns.
+  Path _elbow(List<Offset> points) {
+    final path = Path()..moveTo(points.first.dx, points.first.dy);
+    for (var i = 1; i < points.length - 1; i++) {
+      final corner = points[i];
+      final back = points[i - 1] - corner;
+      final on = points[i + 1] - corner;
+      final round = [
+        cornerRadius,
+        back.distance / (i == 1 ? 1 : 2),
+        on.distance / (i == points.length - 2 ? 1 : 2),
+      ].reduce(math.min);
+      if (round <= 0) {
+        path.lineTo(corner.dx, corner.dy);
+        continue;
+      }
+      final from = corner + back / back.distance * round;
+      final to = corner + on / on.distance * round;
+      path
+        ..lineTo(from.dx, from.dy)
+        ..quadraticBezierTo(corner.dx, corner.dy, to.dx, to.dy);
+    }
+    return path..lineTo(points.last.dx, points.last.dy);
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = color
+      ..color = color.withValues(alpha: 1)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
+      ..strokeWidth = width;
+    // All lines in one layer: the shared part of two is as light as the rest.
+    canvas.saveLayer(null, Paint()..color = color);
     for (final (parent, child) in edges) {
       final List<Offset> points;
       if (orientation == Axis.vertical) {
@@ -326,8 +407,9 @@ class _HierarchyLines extends CustomPainter {
           rtl ? child.centerRight : child.centerLeft,
         ];
       }
-      canvas.drawPath(Path()..addPolygon(points, false), paint);
+      canvas.drawPath(_elbow(points), paint);
     }
+    canvas.restore();
   }
 
   // The edges are a new list at every build.

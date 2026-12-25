@@ -39,6 +39,9 @@ function useResizableLayoutContext(): ResizableLayoutContextValue {
 /*  ResizableLayout (root)                                             */
 /* ------------------------------------------------------------------ */
 
+/** Before the first paint in the browser; on the server a layout effect only gives a warning. */
+const useIsomorphicLayoutEffect = typeof window === 'undefined' ? React.useEffect : React.useLayoutEffect
+
 export interface ResizableLayoutProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'defaultValue'> {
   orientation?: Orientation
   defaultSizes?: number[]
@@ -68,20 +71,19 @@ export const ResizableLayout = React.forwardRef<HTMLDivElement, ResizableLayoutP
     },
     ref,
   ) {
-    const apiRef = React.useRef<ResizableLayoutAPI | null>(null)
-
-    if (!apiRef.current) {
-      apiRef.current = createResizableLayout({
-        orientation,
-        defaultSizes,
-        minSizes,
-        maxSizes,
-        persistKey,
-      })
-    }
-
-    const api = apiRef.current
+    const options = { orientation, defaultSizes, minSizes, maxSizes }
+    const [api, setApi] = React.useState<ResizableLayoutAPI>(() => createResizableLayout(options))
     const [sizes, setSizesState] = React.useState<number[]>(api.sizes)
+
+    // The server does not know what this browser remembers, so the first render
+    // is the same in both and the remembered sizes come right after it.
+    useIsomorphicLayoutEffect(() => {
+      if (!persistKey) return
+      const remembering = createResizableLayout({ ...options, persistKey })
+      setApi(remembering)
+      setSizesState([...remembering.sizes])
+      // The other options count only when a layout is made, as they do without a key.
+    }, [persistKey])
 
     const setSizes = React.useCallback(
       (newSizes: number[]) => {
@@ -140,7 +142,8 @@ export const ResizablePane = React.forwardRef<HTMLDivElement, ResizablePaneProps
     const paneStyle: React.CSSProperties = {
       flexBasis: `${size}%`,
       flexGrow: 0,
-      flexShrink: 0,
+      // The panes make up 100%, and give the dividers their room.
+      flexShrink: 1,
       ...style,
     }
 
@@ -170,11 +173,13 @@ export interface ResizableDividerProps extends React.HTMLAttributes<HTMLDivEleme
 /**
  * ResizableDivider — draggable handle between two panes.
  * Uses pointer events for cross-platform drag support (mouse + touch).
+ * With the keyboard, the arrow keys step it and Home and End take it to its limits.
  */
 export const ResizableDivider = React.forwardRef<HTMLDivElement, ResizableDividerProps>(
   function ResizableDivider({ index, className, ...props }, ref) {
     const { api, orientation, setSizes } = useResizableLayoutContext()
     const startPosRef = React.useRef<number>(0)
+    /** Length of the layout along the drag, negative where the panes run right to left. */
     const containerSizeRef = React.useRef<number>(0)
 
     const onPointerDown = React.useCallback(
@@ -188,8 +193,11 @@ export const ResizableDivider = React.forwardRef<HTMLDivElement, ResizableDivide
         if (!container) return
 
         const rect = container.getBoundingClientRect()
+        // Sizes count from the start, which is on the right in a right-to-left
+        // page: there a move to the right makes the pane before it smaller.
+        const rtl = getComputedStyle(target).direction === 'rtl'
         containerSizeRef.current =
-          orientation === 'horizontal' ? rect.width : rect.height
+          orientation === 'vertical' ? rect.height : rtl ? -rect.width : rect.width
         startPosRef.current =
           orientation === 'horizontal' ? e.clientX : e.clientY
 
@@ -213,26 +221,37 @@ export const ResizableDivider = React.forwardRef<HTMLDivElement, ResizableDivide
       [api, orientation, setSizes],
     )
 
-    const onPointerUp = React.useCallback(
-      (e: React.PointerEvent<HTMLDivElement>) => {
-        e.currentTarget.releasePointerCapture(e.pointerId)
-        containerSizeRef.current = 0
-        api.endResize()
+    // Also when the browser takes the pointer away; it lets go of the capture by itself.
+    const endDrag = React.useCallback(() => {
+      if (containerSizeRef.current === 0) return
+      containerSizeRef.current = 0
+      api.endResize()
+    }, [api])
+
+    const onKeyDown = React.useCallback(
+      (e: React.KeyboardEvent<HTMLDivElement>) => {
+        // Only the divider's own keys: something inside it may be typed in.
+        if (e.target !== e.currentTarget) return
+        const rtl = getComputedStyle(e.currentTarget).direction === 'rtl'
+        if (!api.resizeWithKey(index, e, rtl)) return
+        e.preventDefault()
+        setSizes([...api.sizes])
       },
-      [api],
+      [api, index, setSizes],
     )
 
     return (
       <div
         ref={ref}
-        role="separator"
-        aria-orientation={orientation}
+        {...api.getDividerAriaProps(index)}
         tabIndex={0}
         className={cn(resizableDividerVariants({ orientation }), className)}
         data-divider-index={index}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onKeyDown={onKeyDown}
         {...props}
       />
     )

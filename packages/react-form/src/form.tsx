@@ -8,8 +8,14 @@ import {
   type FieldPath,
   type FieldValues,
 } from 'react-hook-form'
-import { cn, cva, devWarn } from '@refraction-ui/shared'
+import { cn, devWarn } from '@refraction-ui/shared'
 import { Slot } from '@refraction-ui/react-slot'
+import {
+  formDescriptionVariants,
+  formItemVariants,
+  formLabelVariants,
+  formMessageVariants,
+} from './form.styles.js'
 
 /**
  * Form — RHF FormProvider wrapper.
@@ -35,8 +41,14 @@ const FormFieldContext = React.createContext<FormFieldContextValue | undefined>(
   undefined,
 )
 
+/** The words under a control, as far as they are on the page. */
+type FormItemWords = { description: boolean; message: boolean }
+
 type FormItemContextValue = {
   id: string
+  words: FormItemWords
+  /** A description or a message says whether it is on the page. */
+  report: (part: keyof FormItemWords, shown: boolean) => void
 }
 
 const FormItemContext = React.createContext<FormItemContextValue | undefined>(
@@ -128,37 +140,66 @@ function getNestedError(
 // FormItem — emits a stable id used by Label/Control/Description/Message.
 // -----------------------------------------------------------------------------
 
-const formItemVariants = cva({ base: 'space-y-2' })
-
 interface FormItemProps extends React.HTMLAttributes<HTMLDivElement> {}
+
+// React 18 warns about a layout effect on the server, where none runs.
+const useIsomorphicLayoutEffect =
+  typeof window !== 'undefined' ? React.useLayoutEffect : React.useEffect
+
+/** Whether `part` is written somewhere in `node`. */
+function holds(node: React.ReactNode, part: React.ElementType): boolean {
+  if (Array.isArray(node)) return node.some((child) => holds(child, part))
+  if (!React.isValidElement<{ children?: React.ReactNode }>(node)) return false
+  return node.type === part || holds(node.props.children, part)
+}
 
 const FormItem = React.forwardRef<HTMLDivElement, FormItemProps>(
   function FormItem({ className, ...props }, ref) {
     const id = React.useId()
+    // On the server a control comes before the words under it, so it goes by what is written
+    // here. Once they are on the page they say so themselves, also from inside another component.
+    const [words, setWords] = React.useState<FormItemWords>(() => ({
+      description: holds(props.children, FormDescription),
+      message: holds(props.children, FormMessage),
+    }))
+    const shown = React.useRef<FormItemWords>({ description: false, message: false })
+    const settle = React.useCallback(() => {
+      const { description, message } = shown.current
+      setWords((now) =>
+        now.description === description && now.message === message ? now : { description, message },
+      )
+    }, [])
+    const report = React.useCallback(
+      (part: keyof FormItemWords, isShown: boolean) => {
+        shown.current[part] = isShown
+        settle()
+      },
+      [settle],
+    )
+    // After the effects of the parts, for one that is written here and never drawn.
+    useIsomorphicLayoutEffect(settle, [settle])
+
+    const context = React.useMemo(() => ({ id, words, report }), [id, words, report])
     return (
-      <FormItemContext.Provider value={{ id }}>
+      <FormItemContext.Provider value={context}>
         <div ref={ref} className={cn(formItemVariants(), className)} {...props} />
       </FormItemContext.Provider>
     )
   },
 )
 
+/** Tells the item around it whether these words are on the page, so that the control names them. */
+function useReport(part: keyof FormItemWords, shown: boolean) {
+  const report = React.useContext(FormItemContext)?.report
+  useIsomorphicLayoutEffect(() => {
+    report?.(part, shown)
+    return () => report?.(part, false)
+  }, [report, part, shown])
+}
+
 // -----------------------------------------------------------------------------
 // FormLabel
 // -----------------------------------------------------------------------------
-
-const formLabelVariants = cva({
-  base: 'text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70',
-  variants: {
-    invalid: {
-      true: 'text-destructive',
-      false: '',
-    },
-  },
-  defaultVariants: {
-    invalid: 'false',
-  },
-})
 
 interface FormLabelProps extends React.LabelHTMLAttributes<HTMLLabelElement> {}
 
@@ -189,15 +230,16 @@ const FormControl = React.forwardRef<HTMLElement, FormControlProps>(
   function FormControl({ ...props }, ref) {
     const { invalid, formItemId, formDescriptionId, formMessageId } =
       useFormField()
+    const words = React.useContext(FormItemContext)?.words
+    const describedBy = [
+      words?.description && formDescriptionId,
+      invalid && words?.message && formMessageId,
+    ].filter(Boolean)
     return (
       <Slot
         ref={ref}
         id={formItemId}
-        aria-describedby={
-          invalid
-            ? `${formDescriptionId} ${formMessageId}`
-            : formDescriptionId
-        }
+        aria-describedby={describedBy.join(' ') || undefined}
         aria-invalid={invalid || undefined}
         {...props}
       />
@@ -217,11 +259,12 @@ const FormDescription = React.forwardRef<
   FormDescriptionProps
 >(function FormDescription({ className, ...props }, ref) {
   const { formDescriptionId } = useFormField()
+  useReport('description', true)
   return (
     <p
       ref={ref}
       id={formDescriptionId}
-      className={cn('text-sm text-muted-foreground', className)}
+      className={cn(formDescriptionVariants(), className)}
       {...props}
     />
   )
@@ -237,12 +280,13 @@ const FormMessage = React.forwardRef<HTMLParagraphElement, FormMessageProps>(
   function FormMessage({ className, children, ...props }, ref) {
     const { error, formMessageId } = useFormField()
     const body = error?.message ? String(error.message) : children
+    useReport('message', Boolean(body))
     if (!body) return null
     return (
       <p
         ref={ref}
         id={formMessageId}
-        className={cn('text-sm font-medium text-destructive', className)}
+        className={cn(formMessageVariants(), className)}
         {...props}
       >
         {body}
@@ -260,8 +304,6 @@ export {
   FormLabel,
   FormMessage,
   useFormField,
-  formItemVariants,
-  formLabelVariants,
 }
 
 export type {

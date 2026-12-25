@@ -75,6 +75,11 @@ const timePickerProps = [
     description: 'Message for a rejected entry. Defaults to an English hint naming the format or range.',
   },
   {
+    name: 'onInvalidChange',
+    type: "(reason: 'unparseable' | 'out-of-range' | null) => void",
+    description: 'Called when what was typed is rejected, and with `null` once that is over. The text stays in the field and `value` stays the time before, so hold a save back meanwhile. A form is held back by itself.',
+  },
+  {
     name: 'listLabel',
     type: 'string',
     default: "'Suggested times'",
@@ -110,7 +115,8 @@ const timePickerProps = [
   },
 ]
 
-const usageCode = `import { TimePicker } from '@refraction-ui/react'
+const usageCode = `import * as React from 'react'
+import { TimePicker } from '@refraction-ui/react'
 
 export function MeetingTimes() {
   const [start, setStart] = React.useState<number | null>(10 * 60)
@@ -133,6 +139,19 @@ export function MeetingTimes() {
   )
 }`
 
+const brandCode = `.booking {
+  --rfr-time-picker-radius: 999px;
+  --rfr-time-picker-bg: hsl(var(--muted));
+  --rfr-time-picker-border: transparent;
+  --rfr-time-picker-padding-x: 1.25rem;
+  --rfr-time-picker-icon-fg: hsl(var(--primary));
+  --rfr-time-picker-list-height: 11rem;
+
+  /* Shared by every menu and list. */
+  --rfr-menu-item-bg-active: hsl(var(--primary));
+  --rfr-menu-item-fg-active: hsl(var(--primary-foreground));
+}`
+
 const helpersCode = `import { parseTime, formatTime, suggestTimes } from '@refraction-ui/react'
 
 parseTime('9:30pm')                    // 1290
@@ -146,7 +165,7 @@ export default function TimePickerPage() {
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
@@ -159,7 +178,31 @@ export default function TimePickerPage() {
       </div>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Basic</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Example</h2>
+        <p className="text-sm text-muted-foreground">
+          Pass the start to the end picker as <code className={code}>start</code>: its
+          suggestions begin one step later and show the duration. Set{' '}
+          <code className={code}>min</code> as well so an end before the start is rejected.
+        </p>
+        <TimePickerExamples section="meeting" />
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
+        <InstallCommand frameworkPackages={{ react: '@refraction-ui/react' }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
+        <CodeBlock frameworks={{ react: usageCode }} />
+        <p className="text-sm text-muted-foreground">
+          The parsing, formatting and suggestion rules are exported as pure functions:
+        </p>
+        <CodeBlock frameworks={{ react: helpersCode }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">One time</h2>
         <p className="text-sm text-muted-foreground">
           Values are minutes since midnight, with no dates or time zones. Type a time and press
           Enter or Tab; the entry is reformatted. With the list closed, ↑ and ↓ step by 15
@@ -177,16 +220,6 @@ export default function TimePickerPage() {
           arrow-key step.
         </p>
         <TimePickerExamples section="range" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Meeting start and end</h2>
-        <p className="text-sm text-muted-foreground">
-          Pass the start to the end picker as <code className={code}>start</code>: its
-          suggestions begin one step later and show the duration. Set{' '}
-          <code className={code}>min</code> as well so an end before the start is rejected.
-        </p>
-        <TimePickerExamples section="meeting" />
       </section>
 
       <section className="space-y-4">
@@ -208,23 +241,29 @@ export default function TimePickerPage() {
         <p className="text-sm text-muted-foreground">
           A time that cannot be parsed, or is out of range, is kept so the user can fix it.
           The field is marked <code className={code}>aria-invalid</code> and a message
-          explains the problem. Escape restores the last valid time.
+          explains the problem. A form is held back, and <code className={code}>onInvalidChange</code> tells
+          a page that saves by itself. Escape restores the last valid time.
         </p>
         <TimePickerExamples section="invalid" />
       </section>
 
-      <section className="space-y-3">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
-        <InstallCommand frameworkPackages={{ react: '@refraction-ui/react' }} />
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">States</h2>
+        <p className="text-sm text-muted-foreground">
+          A read-only time can still be selected and copied; a disabled one cannot be reached.
+        </p>
+        <TimePickerExamples section="states" />
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
-        <CodeBlock frameworks={{ react: usageCode }} />
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
         <p className="text-sm text-muted-foreground">
-          The parsing, formatting and suggestion rules are exported as pure functions:
+          Colours, corners, sizes and the shadow are custom properties. Each one left out follows
+          the theme; <code className={code}>timePickerTokens</code> lists those of the field, and{' '}
+          <code className={code}>menuTokens</code> those of every list.
         </p>
-        <CodeBlock frameworks={{ react: helpersCode }} />
+        <TimePickerExamples section="branded" />
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <section className="space-y-4">
@@ -254,8 +293,8 @@ export default function TimePickerPage() {
           </li>
           <li>
             The current value is marked <code className={code}>aria-selected</code> and shows a
-            check mark. The active suggestion has an inset ring as well as a fill, so neither
-            state relies on colour alone.
+            check mark, so it does not rely on colour. The active suggestion is filled, and the
+            input names it to a screen reader.
           </li>
           <li>
             A visible <code className={code}>focus-visible</code> ring, rem-based text, and a list

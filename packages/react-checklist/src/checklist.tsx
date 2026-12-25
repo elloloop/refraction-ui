@@ -99,11 +99,11 @@ export const Checklist = React.forwardRef<HTMLDivElement, ChecklistProps>(
                       <svg
                         viewBox="0 0 12 12"
                         fill="none"
-                        className="h-3 w-3"
+                        className="h-full w-full"
                         aria-hidden="true"
                       >
                         <path
-                          d="M2 6l3 3 5-5"
+                          d="M10 3 4.5 8.5 2 6"
                           stroke="currentColor"
                           strokeWidth="1.5"
                           strokeLinecap="round"

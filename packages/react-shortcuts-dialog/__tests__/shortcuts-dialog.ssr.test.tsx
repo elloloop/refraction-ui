@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import * as React from 'react'
 import { renderToString } from 'react-dom/server'
@@ -104,7 +105,7 @@ describe('ShortcutsDialog (SSR)', () => {
     const close = /<button[^>]*aria-label="Close"[^>]*>/.exec(html)?.[0] ?? ''
     expect(close).toContain('type="button"')
     expect(close).toContain('h-11 w-11')
-    expect(close).toContain('focus-visible:ring-2')
+    expect(close).toContain('focus-visible:before:[outline:2px_solid_var(--rfr-shortcuts-dialog-ring,hsl(var(--ring)))]')
     expect(html).toMatch(/<svg aria-hidden="true"/)
   })
 

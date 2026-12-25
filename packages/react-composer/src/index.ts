@@ -22,6 +22,7 @@ export {
   createComposer,
   createEmojiTrigger,
   toMessageAttachment,
+  composerTokens,
   composerSurfaceVariants,
   composerFieldClass,
   composerTrayClass,
@@ -33,6 +34,12 @@ export {
   composerPrimaryActionVariants,
   composerAccessoryPanelClass,
   composerAccessoryToggleVariants,
+  composerActionsClass,
+  composerBannerVariants,
+  composerChipIconVariants,
+  composerMenuHintVariants,
+  composerMenuMessageVariants,
+  composerNoticeVariants,
 } from '@refraction-ui/composer'
 export type {
   ComposerAPI,

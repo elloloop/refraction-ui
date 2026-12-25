@@ -8,6 +8,12 @@
  * no DOM, no framework.
  */
 
+import {
+  formatNavItemCount,
+  getNavItemAccessibleName,
+  type NavItemCountLabelFormatter,
+} from '@refraction-ui/nav-item'
+
 /**
  * The viewport at which the nav docks to the bottom: below 768px, the
  * library's mobile breakpoint. Every docked class uses this exact query as an
@@ -20,6 +26,10 @@ export const ADAPTIVE_TAB_NAV_DOCK_MEDIA_QUERY = '(max-width: 767px)'
 export interface AdaptiveTabNavEntry<Id extends string = string> {
   id: Id
   label: string
+  /** How many things wait there, in a badge. None at zero; above 99 it reads "99+". */
+  count?: number
+  /** How a screen reader says the count after the label. Default: "3 unread". */
+  formatCountLabel?: NavItemCountLabelFormatter
 }
 
 /**
@@ -49,6 +59,8 @@ export interface AdaptiveTabNavItemAttributes {
   'data-tab': string
   'data-state': 'active' | 'inactive'
   'aria-current'?: 'page'
+  /** Only on a tab with a count: its label and the count. */
+  'aria-label'?: string
 }
 
 export interface AdaptiveTabNavAPI {
@@ -58,6 +70,8 @@ export interface AdaptiveTabNavAPI {
   duplicateIds: string[]
   /** Attributes for the tab at `index`. */
   itemAttributes: (index: number) => AdaptiveTabNavItemAttributes
+  /** What the badge of the tab at `index` reads, or null when it has none. */
+  countText: (index: number) => string | null
 }
 
 export function createAdaptiveTabNav<Id extends string>(
@@ -65,6 +79,7 @@ export function createAdaptiveTabNav<Id extends string>(
   active: Id | null,
 ): AdaptiveTabNavAPI {
   const activeIndex = activeTabNavIndex(items, active)
+  const countText = (index: number) => formatNavItemCount(items[index]?.count)
   return {
     activeIndex,
     duplicateIds: duplicateTabNavIds(items),
@@ -75,7 +90,9 @@ export function createAdaptiveTabNav<Id extends string>(
         'data-tab': items[index]?.id ?? '',
         'data-state': current ? 'active' : 'inactive',
         ...(current ? { 'aria-current': 'page' as const } : {}),
+        ...(countText(index) !== null && { 'aria-label': getNavItemAccessibleName(items[index]) }),
       }
     },
+    countText,
   }
 }

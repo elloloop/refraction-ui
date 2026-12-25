@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import '../internal/over_media.dart';
 import '../internal/video_stage_logic.dart';
 import '../internal/video_tile_name.dart';
 import 'video_tile.dart';
@@ -136,6 +137,65 @@ class RefractionVideoStageLabels {
   static String _maximize(String name) => 'Maximize $name';
 }
 
+/// The look of a [RefractionVideoStage]. What a field leaves out comes from the
+/// theme's tokens.
+class RefractionVideoStageStyle
+    extends RefractionComponentStyle<RefractionVideoStageStyle> {
+  /// Behind the tile that is maximized. Defaults to
+  /// [RefractionColors.background].
+  final Color? background;
+
+  /// The room between tiles.
+  final double? gap;
+
+  /// The width of a rail beside the stage.
+  final double? railWidth;
+
+  /// The tiles, with the buttons of their options.
+  final RefractionVideoTileStyle? tile;
+
+  /// The button that makes a maximized tile small again.
+  final RefractionButtonStyle? minimizeButton;
+
+  /// The buttons that scroll the tiles.
+  final RefractionIconButtonStyle? scrollButton;
+
+  /// The line between those buttons.
+  final Color? trackColor;
+
+  /// The part of that line that stands for what is in view.
+  final Color? thumbColor;
+
+  /// Creates a style. Everything is optional.
+  const RefractionVideoStageStyle({
+    this.background,
+    this.gap,
+    this.railWidth,
+    this.tile,
+    this.minimizeButton,
+    this.scrollButton,
+    this.trackColor,
+    this.thumbColor,
+  });
+
+  @override
+  RefractionVideoStageStyle merge(RefractionVideoStageStyle? other) {
+    if (other == null) return this;
+    return RefractionVideoStageStyle(
+      background: background ?? other.background,
+      gap: gap ?? other.gap,
+      railWidth: railWidth ?? other.railWidth,
+      tile: tile?.merge(other.tile) ?? other.tile,
+      minimizeButton:
+          minimizeButton?.merge(other.minimizeButton) ?? other.minimizeButton,
+      scrollButton:
+          scrollButton?.merge(other.scrollButton) ?? other.scrollButton,
+      trackColor: trackColor ?? other.trackColor,
+      thumbColor: thumbColor ?? other.thumbColor,
+    );
+  }
+}
+
 /// The stage of a video call: a grid that pages past four tiles, and a
 /// presentation layout, one tile on the stage and the rest in a rail, that
 /// takes over when someone is pinned or shares a screen.
@@ -203,6 +263,10 @@ class RefractionVideoStage extends StatefulWidget {
   /// The words the tiles show and say.
   final RefractionVideoTileLabels tileLabels;
 
+  /// The look of this one stage. What it leaves out comes from the
+  /// [RefractionVideoStageStyle] of the theme, and then from its tokens.
+  final RefractionVideoStageStyle? style;
+
   /// Creates a stage.
   const RefractionVideoStage({
     super.key,
@@ -216,6 +280,7 @@ class RefractionVideoStage extends StatefulWidget {
     this.tileBuilder,
     this.labels = const RefractionVideoStageLabels(),
     this.tileLabels = const RefractionVideoTileLabels(),
+    this.style,
   });
 
   @override
@@ -234,6 +299,11 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
 
   /// Holds each options button, to give it the focus back.
   final _triggers = <String, FocusNode>{};
+
+  /// The look, set at the start of each build.
+  RefractionVideoStageStyle? _look;
+
+  double get _gap => _look?.gap ?? stageGap;
 
   _Open? _open;
   String? _speaker;
@@ -383,6 +453,7 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
       menu: hasOptions ? _options(context, p, region) : null,
       fill: true,
       labels: widget.tileLabels,
+      style: _look?.tile,
     );
     return KeyedSubtree(
       key: ValueKey(p.id),
@@ -413,19 +484,12 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
       VoidCallback onPressed,
     ) => FocusTraversalOrder(
       order: NumericFocusOrder(order.toDouble()),
-      // Backed, to stay legible over any video.
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: theme.colors.background.withValues(alpha: 0.8),
-          borderRadius: BorderRadius.circular(theme.radiusPill),
-        ),
-        child: RefractionIconButton(
-          icon: Icon(icon),
-          label: label,
-          size: RefractionIconButtonSize.xs,
-          minTapTarget: 36,
-          onPressed: onPressed,
-        ),
+      // The tile gives it a fill, to be seen on any video.
+      child: RefractionIconButton(
+        icon: Icon(icon),
+        label: label,
+        minTapTarget: 36,
+        onPressed: onPressed,
       ),
     );
 
@@ -438,8 +502,6 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
         textDirection: direction == TextDirection.ltr
             ? TextDirection.rtl
             : TextDirection.ltr,
-        spacing: 4,
-        runSpacing: 4,
         children: [
           Focus(
             focusNode: _trigger(p.id, zoom: zoom),
@@ -447,7 +509,7 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
               expanded: open,
               child: button(
                 0,
-                open ? Icons.chevron_right : Icons.chevron_left,
+                open ? Icons.close : Icons.more_horiz,
                 labels.tileOptions(name),
                 () => _toggleOptions(p.id, region),
               ),
@@ -493,12 +555,12 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
     );
     Widget row(List<Widget> cells) => Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: stageGap,
+      spacing: _gap,
       children: cells,
     );
     Widget column(List<Widget> cells) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: stageGap,
+      spacing: _gap,
       children: cells,
     );
 
@@ -526,17 +588,17 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
           axis: vertical ? Axis.vertical : Axis.horizontal,
           lines: lines,
           controller: _gridScroll,
-          extent: (viewport) => (viewport - stageGap) / 2,
+          extent: (viewport) => (viewport - _gap) / 2,
           list: (extent) => GridView.builder(
             controller: _gridScroll,
             scrollDirection: vertical ? Axis.vertical : Axis.horizontal,
-            physics: _SnapPhysics(extent + stageGap),
+            physics: _SnapPhysics(extent + _gap),
             padding: EdgeInsets.zero,
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: across,
               mainAxisExtent: extent,
-              mainAxisSpacing: stageGap,
-              crossAxisSpacing: stageGap,
+              mainAxisSpacing: _gap,
+              crossAxisSpacing: _gap,
             ),
             itemCount: people.length,
             itemBuilder: (context, i) =>
@@ -587,6 +649,7 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
                 viewport: viewport,
                 content: content,
                 labels: widget.labels,
+                look: _look,
               ),
           ],
         );
@@ -594,8 +657,7 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
     );
   }
 
-  static double _length(int lines, double extent) =>
-      lines * (extent + stageGap) - stageGap;
+  double _length(int lines, double extent) => lines * (extent + _gap) - _gap;
 
   Widget _presentation(BuildContext context, Size size, String focus) {
     final focused = widget.participants.firstWhere((p) => p.id == focus);
@@ -609,7 +671,7 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
       stageIsNarrow(size) ? 80.0 : 96.0,
       size.height / 3,
     );
-    final railWidth = side ? 192.0 : railHeight * 16 / 9;
+    final railWidth = side ? _look?.railWidth ?? 192.0 : railHeight * 16 / 9;
     final tileLength = side ? railWidth * 9 / 16 : railWidth;
     // The control adds to the rail's thickness where it shows.
     final overflows =
@@ -624,7 +686,7 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
     return Flex(
       direction: side ? Axis.horizontal : Axis.vertical,
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: stageGap,
+      spacing: _gap,
       children: [
         Expanded(
           child: _tile(context, focused, RefractionVideoStageRegion.stage),
@@ -642,11 +704,10 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
               list: (extent) => ListView.separated(
                 controller: _railScroll,
                 scrollDirection: side ? Axis.vertical : Axis.horizontal,
-                physics: _SnapPhysics(extent + stageGap),
+                physics: _SnapPhysics(extent + _gap),
                 padding: EdgeInsets.zero,
                 itemCount: others.length,
-                separatorBuilder: (_, _) =>
-                    const SizedBox(width: stageGap, height: stageGap),
+                separatorBuilder: (_, _) => SizedBox(width: _gap, height: _gap),
                 itemBuilder: (context, i) => SizedBox(
                   width: side ? null : extent,
                   height: side ? extent : null,
@@ -663,9 +724,29 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
     );
   }
 
+  /// Like the other controls on the picture, which it stands on.
+  RefractionButtonStyle _minimizeStyle(RefractionThemeData theme) {
+    final colors = theme.colors;
+    return (_look?.minimizeButton ?? const RefractionButtonStyle()).merge(
+      RefractionButtonStyle(
+        background: theme.overMediaFill,
+        hoverBackground: colors.accent,
+        foreground: colors.foreground,
+        hoverForeground: colors.accentForeground,
+        borderColor: theme.overMediaEdge,
+        borderWidth: theme.overMediaEdgeWidth,
+        borderRadius: BorderRadius.circular(theme.radiusPill),
+        shadow: theme.elevationSm,
+        height: theme.controlHeightMd,
+        padding: const EdgeInsetsDirectional.only(start: 12, end: 16),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = context.refractionTheme;
+    _look = RefractionComponentStyle.resolve(context, widget.style);
     final zoomed = _zoomed;
     return Semantics(
       container: true,
@@ -708,7 +789,7 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
                 ),
                 if (zoomed != null)
                   ColoredBox(
-                    color: theme.colors.background,
+                    color: _look?.background ?? theme.colors.background,
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
@@ -725,11 +806,12 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
                             child: RefractionButton(
                               variant: RefractionButtonVariant.secondary,
                               onPressed: _exitZoom,
+                              style: _minimizeStyle(theme),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
-                                spacing: 6,
+                                spacing: 8,
                                 children: [
-                                  const Icon(Icons.fullscreen_exit, size: 16),
+                                  const Icon(Icons.fullscreen_exit, size: 18),
                                   Text(widget.labels.minimize),
                                 ],
                               ),
@@ -757,6 +839,7 @@ class _ScrollControl extends StatelessWidget {
   final double viewport;
   final double content;
   final RefractionVideoStageLabels labels;
+  final RefractionVideoStageStyle? look;
 
   const _ScrollControl({
     required this.controller,
@@ -764,6 +847,7 @@ class _ScrollControl extends StatelessWidget {
     required this.viewport,
     required this.content,
     required this.labels,
+    required this.look,
   });
 
   void _page(BuildContext context, int direction) {
@@ -772,21 +856,34 @@ class _ScrollControl extends StatelessWidget {
       0.0,
       position.maxScrollExtent,
     );
-    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+    final theme = context.refractionTheme;
+    if (MediaQuery.disableAnimationsOf(context)) {
       controller.jumpTo(to);
     } else {
       controller.animateTo(
         to,
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeOut,
+        // A page is a long way for the time that a hover takes.
+        duration: theme.motionDuration * 2,
+        curve: theme.motionCurve,
       );
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.refractionColors;
+    final theme = context.refractionTheme;
+    final colors = theme.colors;
     final vertical = axis == Axis.vertical;
+    final buttonStyle =
+        (look?.scrollButton ?? const RefractionIconButtonStyle()).merge(
+          RefractionIconButtonStyle(
+            button: RefractionButtonStyle(
+              borderColor: colors.border,
+              borderRadius: BorderRadius.circular(theme.radiusPill),
+            ),
+            dimension: 24,
+          ),
+        );
     return Semantics(
       container: true,
       explicitChildNodes: true,
@@ -813,6 +910,7 @@ class _ScrollControl extends StatelessWidget {
               size: RefractionIconButtonSize.xs,
               minTapTarget: thickness,
               variant: RefractionButtonVariant.outline,
+              style: buttonStyle,
               onPressed: enabled ? () => _page(context, direction) : null,
             );
             return Flex(
@@ -828,18 +926,24 @@ class _ScrollControl extends StatelessWidget {
                 Expanded(
                   child: ExcludeSemantics(
                     child: Center(
-                      child: SizedBox(
-                        width: vertical ? 2 : double.infinity,
-                        height: vertical ? double.infinity : 2,
-                        child: ColoredBox(
-                          color: colors.border,
-                          child: FractionallySizedBox(
-                            alignment: vertical
-                                ? Alignment(0, _align(thumb))
-                                : AlignmentDirectional(_align(thumb), 0),
-                            widthFactor: vertical ? 1 : thumb.size,
-                            heightFactor: vertical ? thumb.size : 1,
-                            child: ColoredBox(color: colors.mutedForeground),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(theme.radiusPill),
+                        child: SizedBox(
+                          width: vertical ? 3 : double.infinity,
+                          height: vertical ? double.infinity : 3,
+                          child: ColoredBox(
+                            color: look?.trackColor ?? colors.border,
+                            child: FractionallySizedBox(
+                              alignment: vertical
+                                  ? Alignment(0, _align(thumb))
+                                  : AlignmentDirectional(_align(thumb), 0),
+                              widthFactor: vertical ? 1 : thumb.size,
+                              heightFactor: vertical ? thumb.size : 1,
+                              child: ColoredBox(
+                                color:
+                                    look?.thumbColor ?? colors.mutedForeground,
+                              ),
+                            ),
                           ),
                         ),
                       ),

@@ -22,13 +22,11 @@ const checkedVariant = checked === 'indeterminate' ? 'indeterminate' : checked ?
 ---
 
 <button
-  type="button"
   class={cn(checkboxVariants({ checked: checkedVariant, size }), className)}
   disabled={disabled}
   data-rfr-checkbox
-  {...api.ariaProps}
-  {...api.dataAttributes}
-  {...props}
+  data-rfr-checkbox-size={size}
+  {...{ type: 'button', ...api.ariaProps, ...api.dataAttributes, ...props }}
 >
   {checked === true && (
     <svg
@@ -62,68 +60,72 @@ const checkedVariant = checked === 'indeterminate' ? 'indeterminate' : checked ?
 </button>
 
 <script>
-  document.querySelectorAll<HTMLButtonElement>('[data-rfr-checkbox]').forEach((el) => {
-    el.addEventListener('click', () => {
-      if (el.disabled) return
-      const currentState = el.getAttribute('aria-checked')
-      let newChecked: boolean
-      if (currentState === 'mixed') {
-        newChecked = true
-      } else {
-        newChecked = currentState !== 'true'
-      }
-      el.setAttribute('aria-checked', String(newChecked))
-      el.setAttribute('data-state', newChecked ? 'checked' : 'unchecked')
+  import { checkboxVariants } from '@refraction-ui/checkbox'
 
-      // Toggle check icon visibility
-      const svg = el.querySelector('svg')
-      if (newChecked) {
-        if (!svg) {
-          const newSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
-          newSvg.setAttribute('class', 'h-full w-full')
-          newSvg.setAttribute('viewBox', '0 0 24 24')
-          newSvg.setAttribute('fill', 'none')
-          newSvg.setAttribute('stroke', 'currentColor')
-          newSvg.setAttribute('stroke-width', '3')
-          newSvg.setAttribute('stroke-linecap', 'round')
-          newSvg.setAttribute('stroke-linejoin', 'round')
-          newSvg.setAttribute('aria-hidden', 'true')
-          const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
-          path.setAttribute('d', 'M20 6L9 17l-5-5')
-          newSvg.appendChild(path)
-          // Insert before the hidden input if it exists, otherwise append
-          const input = el.querySelector('[data-rfr-checkbox-input]')
-          if (input) {
-            el.insertBefore(newSvg, input)
-          } else {
-            el.appendChild(newSvg)
-          }
+  function initCheckboxes() {
+    document.querySelectorAll<HTMLButtonElement>('[data-rfr-checkbox]').forEach((el) => {
+      if (el.hasAttribute('data-rfr-checkbox-init')) return
+      el.setAttribute('data-rfr-checkbox-init', '')
+
+      el.addEventListener('click', () => {
+        if (el.disabled) return
+        const currentState = el.getAttribute('aria-checked')
+        let newChecked: boolean
+        if (currentState === 'mixed') {
+          newChecked = true
+        } else {
+          newChecked = currentState !== 'true'
         }
-      } else {
-        if (svg) svg.remove()
-      }
+        el.setAttribute('aria-checked', String(newChecked))
+        el.setAttribute('data-state', newChecked ? 'checked' : 'unchecked')
 
-      // Update CSS variant classes for checked state
-      if (newChecked) {
-        el.classList.add('bg-primary', 'text-primary-foreground')
-        el.classList.remove('bg-background')
-      } else {
-        el.classList.remove('bg-primary', 'text-primary-foreground')
-        el.classList.add('bg-background')
-      }
+        // Toggle check icon visibility
+        const svg = el.querySelector('svg')
+        if (newChecked) {
+          // A mixed box holds a dash, which makes way for the tick
+          if (svg && currentState === 'mixed') svg.remove()
+          if (!svg || currentState === 'mixed') {
+            const newSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+            newSvg.setAttribute('class', 'h-full w-full')
+            newSvg.setAttribute('viewBox', '0 0 24 24')
+            newSvg.setAttribute('fill', 'none')
+            newSvg.setAttribute('stroke', 'currentColor')
+            newSvg.setAttribute('stroke-width', '3')
+            newSvg.setAttribute('stroke-linecap', 'round')
+            newSvg.setAttribute('stroke-linejoin', 'round')
+            newSvg.setAttribute('aria-hidden', 'true')
+            const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+            path.setAttribute('d', 'M20 6L9 17l-5-5')
+            newSvg.appendChild(path)
+            // Insert before the hidden input if it exists, otherwise append
+            const input = el.querySelector('[data-rfr-checkbox-input]')
+            if (input) {
+              el.insertBefore(newSvg, input)
+            } else {
+              el.appendChild(newSvg)
+            }
+          }
+        } else {
+          if (svg) svg.remove()
+        }
 
-      // Update hidden input
-      const input = el.querySelector('[data-rfr-checkbox-input]') as HTMLInputElement | null
-      if (input) input.value = String(newChecked)
+        // The look of the new state replaces that of the old one
+        const size = (el.getAttribute('data-rfr-checkbox-size') ?? 'default') as 'sm' | 'default' | 'lg'
+        const looks = (state: 'true' | 'false' | 'indeterminate') => checkboxVariants({ checked: state, size }).split(' ')
+        const before = looks(currentState === 'mixed' ? 'indeterminate' : currentState === 'true' ? 'true' : 'false')
+        const after = looks(newChecked ? 'true' : 'false')
+        el.classList.remove(...before.filter((name) => !after.includes(name)))
+        el.classList.add(...after.filter((name) => !before.includes(name)))
 
-      el.dispatchEvent(new CustomEvent('change', { detail: { checked: newChecked } }))
+        // Update hidden input
+        const input = el.querySelector('[data-rfr-checkbox-input]') as HTMLInputElement | null
+        if (input) input.value = String(newChecked)
+
+        el.dispatchEvent(new CustomEvent('change', { detail: { checked: newChecked } }))
+      })
     })
+  }
 
-    el.addEventListener('keydown', (e) => {
-      if (e.key === ' ') {
-        e.preventDefault()
-        el.click()
-      }
-    })
-  })
+  initCheckboxes()
+  document.addEventListener('astro:after-swap', initCheckboxes)
 </script>

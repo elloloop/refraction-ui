@@ -2,14 +2,17 @@
 import { tabsListVariants } from '@refraction-ui/tabs'
 import { cn } from '@refraction-ui/shared'
 
-interface Props extends astroHTML.JSX.HTMLAttributes {}
+interface Props extends astroHTML.JSX.HTMLAttributes {
+  orientation?: 'horizontal' | 'vertical'
+}
 
-const { class: className, ...props } = Astro.props
+const { orientation = 'horizontal', class: className, ...props } = Astro.props
 ---
 
 <div
   role="tablist"
-  class={cn(tabsListVariants(), className)}
+  aria-orientation={orientation}
+  class={cn(tabsListVariants({ orientation }), className)}
   {...props}
 >
   <slot />

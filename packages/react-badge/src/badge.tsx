@@ -14,7 +14,8 @@ export interface BadgeProps extends React.HTMLAttributes<HTMLDivElement> {
   /** Merge the badge's classes/props onto the single child element instead of
    * rendering a `<div>` (Radix-style `asChild`) — e.g.
    * `<Badge asChild><a href="/x">…</a></Badge>` for a linked badge. Expects
-   * exactly one React element child. */
+   * exactly one React element child, which keeps its own role: a link stays a
+   * link, also in a status variant. */
   asChild?: boolean
 }
 
@@ -34,7 +35,6 @@ export const Badge = React.forwardRef<HTMLDivElement, BadgeProps>(
         <Slot
           ref={ref as React.Ref<HTMLElement>}
           className={classes}
-          {...api.ariaProps}
           {...api.dataAttributes}
           {...props}
         >

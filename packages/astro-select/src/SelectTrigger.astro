@@ -1,27 +1,36 @@
 ---
-import { selectTriggerVariants } from '@refraction-ui/select'
+import { selectIconClass, selectTriggerVariants, selectValueClass } from '@refraction-ui/select'
 import { cn } from '@refraction-ui/shared'
+import SelectValue from './SelectValue.astro'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
   size?: 'sm' | 'default' | 'lg'
+  /** Default: the placeholder of the `Select`. A `SelectValue` in the slot has its own. */
   placeholder?: string
 }
 
-const { size = 'default', placeholder = 'Select an option', class: className, ...props } = Astro.props
+// select-parts.ts reads the trigger from its first attributes on.
+const { id, size = 'default', placeholder, class: className, ...props } = Astro.props
+const content = Astro.slots.has('default') ? (await Astro.slots.render('default')).trim() : ''
+// Plain text ends in an ellipsis; an element, like SelectValue, sees to itself.
+const isText = content !== '' && !content.includes('<')
 ---
 
 <button
+  data-rfr-select-trigger
+  id={id}
   type="button"
   role="combobox"
   aria-expanded="false"
   data-state="closed"
-  data-rfr-select-trigger
   class={cn(selectTriggerVariants({ size }), className)}
   {...props}
 >
-  <span data-rfr-select-value-text><slot>{placeholder}</slot></span>
+  {content === '' && <SelectValue placeholder={placeholder} />}
+  {isText && <span data-rfr-select-value-text class={selectValueClass} set:html={content} />}
+  {content !== '' && !isText && <Fragment set:html={content} />}
   <svg
-    class="h-4 w-4 opacity-50 shrink-0"
+    class={selectIconClass}
     xmlns="http://www.w3.org/2000/svg"
     viewBox="0 0 24 24"
     fill="none"

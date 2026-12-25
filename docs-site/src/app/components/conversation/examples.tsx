@@ -1,123 +1,129 @@
 'use client'
 
-import { useState } from 'react'
 import {
   Chat,
   useConversation,
   type ChatMessage,
   type ChatTransport,
   type ConversationConfig,
-  type ThreadingMode,
 } from '@refraction-ui/react-conversation'
+import { siteFolder } from '../site-files'
 
 interface ConversationExamplesProps {
   section: 'basic'
 }
 
 const me = { id: 'me', name: 'You' }
-const bot = { id: 'assistant', name: 'Assistant' }
+const assistant = { id: 'assistant', name: 'Assistant' }
 
-/** Mock backend: streams a markdown reply (with code + a gif) token by token. */
-const streamingTransport: ChatTransport = {
-  name: 'mock',
-  async *send({ message }) {
-    const reply = [
-      `Sure — here's an example for **"${message.content.slice(0, 40)}"**:`,
-      '',
-      '```ts',
-      "const greet = (name: string) => `hello, ${name}`",
-      "console.log(greet('world'))",
-      '```',
-      '',
-      'And a gif, because why not:',
-      '',
-      '![celebration](https://media.giphy.com/media/3o7aD2saalBwwftBIY/giphy.gif)',
-    ].join('\n')
-    for (const token of reply.split(/(\s+)/)) {
-      await new Promise((r) => setTimeout(r, 25))
-      yield { delta: token }
+const answer = [
+  'No model runs behind this page, so this answer was written beforehand. It arrives word by word, the way yours will:',
+  '',
+  '```ts',
+  'async *send() {',
+  "  yield { delta: 'One word ' }",
+  "  yield { delta: 'after another.' }",
+  '}',
+  '```',
+  '',
+  'Answer in a thread, add a reaction, or edit what you wrote.',
+].join('\n')
+
+/** Stands in for a backend: it streams the same answer to every message. */
+const transport: ChatTransport = {
+  name: 'docs',
+  async *send() {
+    for (const word of answer.split(/(\s+)/)) {
+      await new Promise((resolve) => setTimeout(resolve, 25))
+      yield { delta: word }
     }
   },
 }
 
-function seed(): ConversationConfig {
-  // Fixed timestamps — Date.now() would render different text during SSR and
-  // hydration (React hydration mismatch on the docs page).
-  const t = (min: number) => new Date(Date.UTC(2026, 0, 15, 12, 0, 0) - min * 60_000)
-  const root: ChatMessage = {
-    id: 'm1',
-    conversationId: 'c1',
-    role: 'user',
-    author: me,
-    content: 'Keyboard **🔥 ❤️‍🔥 👨‍👩‍👧‍👦 🇬🇧 1️⃣** · native 👍🏽 ✈︎ · `code 🔥`',
-    timestamp: t(8),
-    status: 'sent',
-    reactions: [{ emoji: '👍', count: 2, userReacted: false }],
-  }
-  const answer: ChatMessage = {
-    id: 'm2',
-    conversationId: 'c1',
-    role: 'assistant',
-    author: bot,
-    content: ['Messages are markdown, so you get code fences:', '', '```js', 'function add(a, b) { return a + b }', '```'].join('\n'),
-    timestamp: t(7),
-    status: 'sent',
-    reactions: [{ emoji: '🎉', count: 1, userReacted: true }],
-  }
-  const reply: ChatMessage = {
-    id: 'm3',
-    conversationId: 'c1',
-    role: 'user',
-    author: me,
-    content: 'Perfect — and this is a reply in the thread.',
-    timestamp: t(6),
-    status: 'sent',
-    parentId: 'm2',
-  }
-  return {
-    currentUser: me,
-    assistant: bot,
-    transport: streamingTransport,
-    activeConversationId: 'c1',
-    conversations: [{ id: 'c1', title: 'Rendering rich content', createdAt: t(10), updatedAt: t(6) }],
-    messages: { c1: [root, answer, reply] },
-  }
-}
+// Fixed times: the clock would write other words on the server than in the browser.
+const t = (minutes: number) => new Date(Date.UTC(2026, 0, 15, 12, 0, 0) - minutes * 60_000)
 
-function ChatDemo({ threadingMode }: { threadingMode: ThreadingMode }) {
-  const conversation = useConversation({ ...seed(), threadingMode })
-  return (
-    <div className="h-[560px]">
-      <Chat conversation={conversation} currentUserId="me" emojiArtwork twemojiBaseUrl="/emoji" />
-    </div>
-  )
+const say = (
+  conversationId: string,
+  id: string,
+  author: typeof me,
+  minutes: number,
+  content: string,
+  more?: Partial<ChatMessage>,
+): ChatMessage => ({
+  id,
+  conversationId,
+  role: author === me ? 'user' : 'assistant',
+  author,
+  content,
+  timestamp: t(minutes),
+  status: 'sent',
+  ...more,
+})
+
+const config: ConversationConfig = {
+  currentUser: me,
+  assistant,
+  transport,
+  activeConversationId: 'search',
+  conversations: [
+    { id: 'search', title: 'Email about the new search', createdAt: t(10), updatedAt: t(5) },
+    { id: 'interview', title: 'Questions for the interview', createdAt: t(152), updatedAt: t(150) },
+    { id: 'pricing', title: 'A shorter pricing page', createdAt: t(1602), updatedAt: t(1600) },
+    { id: 'chart', title: 'Which chart shows this best?', createdAt: t(4302), updatedAt: t(4300) },
+  ],
+  messages: {
+    search: [
+      say('search', 'm1', me, 8, 'We ship on **Thursday** and the new search is 🔥. Can you turn my notes into a short email?'),
+      say(
+        'search',
+        'm2',
+        assistant,
+        7,
+        [
+          '**Search finds more from Thursday**',
+          '',
+          '- Results arrive while you type',
+          '- A spelling mistake no longer matters',
+          '- `Ctrl K` opens it from everywhere',
+          '',
+          'Reply to this email if something is missing.',
+        ].join('\n'),
+        { reactions: [{ emoji: '🎉', count: 1, userReacted: true }] },
+      ),
+      say('search', 'm3', me, 5, 'Good. Please put the shortcut first.', { parentId: 'm2' }),
+    ],
+    interview: [
+      say('interview', 'm4', me, 152, 'Three questions about working in a team, please.'),
+      say(
+        'interview',
+        'm5',
+        assistant,
+        150,
+        [
+          '1. When did a colleague last change your mind?',
+          '2. What do you do when a plan no longer fits?',
+          '3. Which feedback helped you most?',
+        ].join('\n'),
+      ),
+    ],
+    pricing: [
+      say('pricing', 'm6', me, 1602, 'What can go from the pricing page?'),
+      say('pricing', 'm7', assistant, 1600, 'The second table: it repeats the first one. Keep the three plans and the questions below them.'),
+    ],
+    chart: [
+      say('chart', 'm8', me, 4302, 'Sales of five shops over a year. Which chart?'),
+      say('chart', 'm9', assistant, 4300, 'A line for each shop. Give each line its name at the end, so nobody has to look at a legend.'),
+    ],
+  },
 }
 
 export function ConversationExamples({ section }: ConversationExamplesProps) {
-  const [mode, setMode] = useState<ThreadingMode>('inline')
+  const conversation = useConversation(config)
   if (section !== 'basic') return null
   return (
-    <div className="space-y-3">
-      <div className="inline-flex rounded-md bg-muted p-0.5 text-sm" role="group" aria-label="Threading mode">
-        {(['inline', 'panel'] as const).map((m) => (
-          <button
-            key={m}
-            type="button"
-            onClick={() => setMode(m)}
-            className={`rounded px-3 py-1 ${mode === m ? 'bg-background shadow-sm' : 'text-muted-foreground'}`}
-          >
-            {m === 'inline' ? 'Inline threading' : 'Panel (Slack-style)'}
-          </button>
-        ))}
-      </div>
-      <div className="rounded-xl border border-border bg-card p-4">
-        {/* key forces a fresh store when the mode toggles */}
-        <ChatDemo key={mode} threadingMode={mode} />
-      </div>
-      <p className="text-xs text-muted-foreground">
-        Type a message to watch the mock transport stream a reply. In inline mode, replies quote their parent and open the
-        thread panel; in panel mode, only roots show with a “N replies” opener.
-      </p>
+    <div className="h-[38rem]">
+      <Chat conversation={conversation} currentUserId="me" emojiArtwork twemojiBaseUrl={siteFolder('emoji')} />
     </div>
   )
 }

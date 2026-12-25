@@ -5,19 +5,20 @@ import type { Side } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
   side?: Side
+  /** On a phone, show it as a sheet at the bottom of the screen in place of beside the trigger. */
+  sheetOnPhone?: boolean
 }
 
-const { side = 'bottom', class: className, ...props } = Astro.props
+const { side = 'bottom', sheetOnPhone = false, id, class: className, ...props } = Astro.props
+// The first attribute is read by popover-parts.ts.
 ---
 
 <div
-  data-rfr-popover-content
-  data-state="closed"
-  role="dialog"
-  tabindex="-1"
-  hidden
-  class={cn(popoverContentVariants({ side }), className)}
-  {...props}
+  data-rfr-popover-content={id ?? ''}
+  data-side={side}
+  data-rfr-popover-sheet={sheetOnPhone ? '' : undefined}
+  class={cn('absolute left-0 top-full', popoverContentVariants({ side, sheetOnPhone: sheetOnPhone ? 'true' : 'false' }), className)}
+  {...{ role: 'dialog', tabindex: '-1', hidden: true, ...props }}
 >
   <slot />
 </div>

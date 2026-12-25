@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { cn } from '@refraction-ui/shared'
-import { createSlider, clampSliderValue, roundToStep } from '@refraction-ui/slider'
+import { createSlider, clampSliderValue, roundToStep, sliderFillProperty, sliderVariants } from '@refraction-ui/slider'
 
 export interface SliderProps
   extends Omit<
@@ -35,6 +35,7 @@ export const Slider = React.forwardRef<HTMLInputElement, SliderProps>(
   function Slider(
     {
       className,
+      style,
       variant: _variant,
       value: controlledValue,
       defaultValue,
@@ -78,7 +79,8 @@ export const Slider = React.forwardRef<HTMLInputElement, SliderProps>(
         step={step}
         value={api.value}
         disabled={disabled}
-        className={cn('w-full', className)}
+        className={cn(sliderVariants(), className)}
+        style={{ [sliderFillProperty]: api.percentage / 100, ...style } as React.CSSProperties}
         {...api.ariaProps}
         {...api.dataAttributes}
         onChange={handleChange}

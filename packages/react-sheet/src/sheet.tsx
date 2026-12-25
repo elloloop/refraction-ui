@@ -1,36 +1,20 @@
 import * as React from 'react'
 import * as ReactDOM from 'react-dom'
-import { cn, cva, createKeyboardHandler, generateId, devWarn } from '@refraction-ui/shared'
+import { cn, createFocusTrap, createKeyboardHandler, devWarn, lockScroll } from '@refraction-ui/shared'
+import {
+  sheetContentVariants,
+  sheetDescriptionStyles,
+  sheetFooterStyles,
+  sheetHeaderStyles,
+  sheetOverlayStyles,
+  sheetTitleStyles,
+} from './sheet.styles.js'
 
 // ---------------------------------------------------------------------------
 // Side
 // ---------------------------------------------------------------------------
 
 export type SheetSide = 'top' | 'right' | 'bottom' | 'left'
-
-// ---------------------------------------------------------------------------
-// Styles
-// ---------------------------------------------------------------------------
-
-export const sheetOverlayStyles =
-  'fixed inset-0 z-50 bg-black/80 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0'
-
-export const sheetContentVariants = cva({
-  base: 'fixed z-50 gap-4 bg-background p-6 shadow-lg transition ease-in-out data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-300 data-[state=open]:duration-500',
-  variants: {
-    side: {
-      top: 'inset-x-0 top-0 border-b data-[state=closed]:slide-out-to-top data-[state=open]:slide-in-from-top',
-      right:
-        'inset-y-0 right-0 h-full w-3/4 border-l sm:max-w-sm data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right',
-      bottom:
-        'inset-x-0 bottom-0 border-t data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom',
-      left: 'inset-y-0 left-0 h-full w-3/4 border-r sm:max-w-sm data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left',
-    },
-  },
-  defaultVariants: {
-    side: 'right',
-  },
-})
 
 // ---------------------------------------------------------------------------
 // Context
@@ -44,6 +28,11 @@ interface SheetContextValue {
   contentId: string
   titleId: string
   descriptionId: string
+  /** Whether a SheetTitle / SheetDescription is mounted — only then is it referenced. */
+  hasTitle: boolean
+  hasDescription: boolean
+  setHasTitle: (present: boolean) => void
+  setHasDescription: (present: boolean) => void
   triggerRef: React.MutableRefObject<HTMLElement | null>
 }
 
@@ -96,18 +85,11 @@ export function Sheet({
     [isControlled, onOpenChange],
   )
 
-  // Stable IDs for aria linking — generated once per Sheet instance.
-  const idsRef = React.useRef<{ content: string; title: string; description: string } | null>(
-    null,
-  )
-  if (idsRef.current === null) {
-    idsRef.current = {
-      content: generateId('rfr-sheet'),
-      title: generateId('rfr-sheet-title'),
-      description: generateId('rfr-sheet-desc'),
-    }
-  }
+  // React's tree-derived ids are the same on the server and in the browser.
+  const id = `rfr-sheet-${React.useId()}`
 
+  const [hasTitle, setHasTitle] = React.useState(false)
+  const [hasDescription, setHasDescription] = React.useState(false)
   const triggerRef = React.useRef<HTMLElement | null>(null)
 
   const ctx = React.useMemo<SheetContextValue>(
@@ -116,12 +98,16 @@ export function Sheet({
       onOpenChange: handleOpenChange,
       modal,
       side,
-      contentId: idsRef.current!.content,
-      titleId: idsRef.current!.title,
-      descriptionId: idsRef.current!.description,
+      contentId: id,
+      titleId: `${id}-title`,
+      descriptionId: `${id}-description`,
+      hasTitle,
+      hasDescription,
+      setHasTitle,
+      setHasDescription,
       triggerRef,
     }),
-    [open, handleOpenChange, modal, side],
+    [open, handleOpenChange, modal, side, id, hasTitle, hasDescription],
   )
 
   return React.createElement(SheetContext.Provider, { value: ctx }, children)
@@ -216,12 +202,27 @@ export interface SheetContentProps extends React.HTMLAttributes<HTMLDivElement> 
   withOverlay?: boolean
 }
 
+/**
+ * Whether `type` appears in the element tree — covers the first and server
+ * render, before a mounted SheetTitle/SheetDescription has registered.
+ * Parts nested inside custom components are found once they mount.
+ */
+function containsElement(node: React.ReactNode, type: React.ElementType): boolean {
+  let found = false
+  React.Children.forEach(node, (child) => {
+    if (found || !React.isValidElement<{ children?: React.ReactNode }>(child)) return
+    found = child.type === type || containsElement(child.props.children, type)
+  })
+  return found
+}
+
 export const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
   function SheetContent(
     {
       className,
       children,
       onKeyDown,
+      onFocusCapture,
       side: sideProp,
       withOverlay = true,
       ...props
@@ -236,6 +237,8 @@ export const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
       contentId,
       titleId,
       descriptionId,
+      hasTitle,
+      hasDescription,
       triggerRef,
     } = useSheetContext()
 
@@ -254,26 +257,40 @@ export const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
       [ref],
     )
 
-    // Restore focus to trigger when sheet closes.
+    /** What had the focus in here, menus and lists drawn elsewhere on the page included. */
+    const ownedFocus = React.useRef(new WeakSet<EventTarget>())
     const wasOpenRef = React.useRef(false)
     React.useEffect(() => {
-      if (open) {
+      const content = contentRef.current
+      if (open && content) {
         wasOpenRef.current = true
-        // Move focus into the content for keyboard users / screen readers.
-        if (contentRef.current && typeof document !== 'undefined') {
-          const active = document.activeElement as HTMLElement | null
-          if (!active || !contentRef.current.contains(active)) {
-            contentRef.current.focus({ preventScroll: true })
-          }
+        // For keyboards and screen readers, unless something in it already has the focus.
+        const focusContent = () => {
+          if (!content.contains(document.activeElement)) content.focus({ preventScroll: true })
+          return document.activeElement
         }
-      } else if (wasOpenRef.current) {
-        wasOpenRef.current = false
-        const trigger = triggerRef.current
-        if (trigger && typeof trigger.focus === 'function') {
-          trigger.focus({ preventScroll: true })
+        if (!modal) {
+          focusContent()
+          return
         }
+        // The page behind a modal sheet cannot be used, so Tab stays in the sheet.
+        ownedFocus.current = new WeakSet()
+        const trap = createFocusTrap({
+          container: content,
+          initialFocus: focusContent,
+          containsFocus: (target) => target !== null && ownedFocus.current.has(target),
+        })
+        trap.activate()
+        return () => trap.deactivate()
       }
-    }, [open, triggerRef])
+      if (!open && wasOpenRef.current) {
+        wasOpenRef.current = false
+        // Safari does not focus a button on a click, so the trap may not know about it.
+        triggerRef.current?.focus({ preventScroll: true })
+      }
+    }, [open, modal, triggerRef])
+
+    React.useEffect(() => (open && modal ? lockScroll() : undefined), [open, modal])
 
     const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
       const handler = createKeyboardHandler({
@@ -294,13 +311,20 @@ export const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
         ref: setRefs,
         role: 'dialog',
         'aria-modal': modal,
-        'aria-labelledby': titleId,
-        'aria-describedby': descriptionId,
+        // Reference only parts that exist: an id pointing at nothing leaves the
+        // sheet unnamed while looking labelled.
+        'aria-labelledby': hasTitle || containsElement(children, SheetTitle) ? titleId : undefined,
+        'aria-describedby': hasDescription || containsElement(children, SheetDescription) ? descriptionId : undefined,
         id: contentId,
         'data-state': open ? 'open' : 'closed',
         'data-side': side,
         className: cn(sheetContentVariants({ side }), className),
         onKeyDown: handleKeyDown,
+        onFocusCapture: (e: React.FocusEvent<HTMLDivElement>) => {
+          // React's events follow the components, so they come from their portals too.
+          ownedFocus.current.add(e.target)
+          onFocusCapture?.(e)
+        },
         tabIndex: -1,
         ...props,
       },
@@ -343,7 +367,7 @@ export const SheetHeader = React.forwardRef<HTMLDivElement, SheetHeaderProps>(
   function SheetHeader({ className, ...props }, ref) {
     return React.createElement('div', {
       ref,
-      className: cn('flex flex-col space-y-2 text-center sm:text-left', className),
+      className: cn(sheetHeaderStyles, className),
       ...props,
     })
   },
@@ -359,10 +383,7 @@ export const SheetFooter = React.forwardRef<HTMLDivElement, SheetFooterProps>(
   function SheetFooter({ className, ...props }, ref) {
     return React.createElement('div', {
       ref,
-      className: cn(
-        'flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2',
-        className,
-      ),
+      className: cn(sheetFooterStyles, className),
       ...props,
     })
   },
@@ -376,11 +397,16 @@ export interface SheetTitleProps extends React.HTMLAttributes<HTMLHeadingElement
 
 export const SheetTitle = React.forwardRef<HTMLHeadingElement, SheetTitleProps>(
   function SheetTitle({ className, ...props }, ref) {
-    const { titleId } = useSheetContext()
+    const { titleId, setHasTitle } = useSheetContext()
+    React.useEffect(() => {
+      setHasTitle(true)
+      return () => setHasTitle(false)
+    }, [setHasTitle])
+
     return React.createElement('h2', {
       ref,
       id: titleId,
-      className: cn('text-lg font-semibold text-foreground', className),
+      className: cn(sheetTitleStyles, className),
       ...props,
     })
   },
@@ -397,11 +423,16 @@ export const SheetDescription = React.forwardRef<
   HTMLParagraphElement,
   SheetDescriptionProps
 >(function SheetDescription({ className, ...props }, ref) {
-  const { descriptionId } = useSheetContext()
+  const { descriptionId, setHasDescription } = useSheetContext()
+  React.useEffect(() => {
+    setHasDescription(true)
+    return () => setHasDescription(false)
+  }, [setHasDescription])
+
   return React.createElement('p', {
     ref,
     id: descriptionId,
-    className: cn('text-sm text-muted-foreground', className),
+    className: cn(sheetDescriptionStyles, className),
     ...props,
   })
 })

@@ -4,6 +4,7 @@ import {
   getNextTabIndex,
   editorTabsVariants,
   editorTabVariants,
+  editorTabFrameClass,
   editorTabDirtyDotClass,
   editorTabCloseButtonClass,
   editorTabIconClass,
@@ -13,15 +14,21 @@ import { cn } from '@refraction-ui/shared'
 
 export type { EditorTabData }
 
+/** A tab entry. In React its icon can be any element, such as an SVG. */
+export type EditorTabItem = Omit<EditorTabData, 'icon'> & {
+  /** Drawn in a 1rem box before the name. */
+  icon?: React.ReactNode
+}
+
 export interface EditorTabsProps
   extends Omit<React.HTMLAttributes<HTMLDivElement>, 'onSelect'> {
   /** The list of tab entries to render. */
-  tabs: EditorTabData[]
+  tabs: EditorTabItem[]
   /** The id of the currently active tab (controlled). */
   activeId: string
   /** Called when the user clicks or navigates to a tab. */
   onSelect: (id: string) => void
-  /** Called when the user clicks the close button on a tab. */
+  /** Called when the user closes a closable tab: with its close button or the Delete key. */
   onClose?: (id: string) => void
 }
 
@@ -31,20 +38,34 @@ export interface EditorTabsProps
  * Renders `role="tablist"`; each tab is `role="tab"` with `aria-selected`.
  * Supports optional icons, dirty-state dots, and close buttons. Keyboard
  * navigation uses wrapping roving tabindex (ArrowLeft/Right, Home/End) via the
- * headless `@refraction-ui/editor-tabs` core helper.
+ * headless `@refraction-ui/editor-tabs` core helper; Delete closes a closable tab.
  */
 export const EditorTabs = React.forwardRef<HTMLDivElement, EditorTabsProps>(
   function EditorTabs({ tabs, activeId, onSelect, onClose, className, ...props }, ref) {
     const tabRefs = React.useRef<(HTMLButtonElement | null)[]>([])
+    const closedByKey = React.useRef(false)
 
     const activeIndex = tabs.findIndex((t) => t.id === activeId)
     // If nothing is active, make the first tab tabbable.
     const tabbableIndex = activeIndex === -1 ? 0 : activeIndex
 
+    // The focused tab went away with its file: the keyboard goes on from the open one.
+    React.useEffect(() => {
+      if (!closedByKey.current) return
+      closedByKey.current = false
+      if (document.activeElement === document.body) tabRefs.current[tabbableIndex]?.focus()
+    }, [tabs, tabbableIndex])
+
     const handleKeyDown = (
       event: React.KeyboardEvent<HTMLButtonElement>,
       index: number,
     ) => {
+      if (event.key === 'Delete' && tabs[index].closable && onClose) {
+        event.preventDefault()
+        closedByKey.current = true
+        onClose(tabs[index].id)
+        return
+      }
       const next = getNextTabIndex(index, event.key, tabs.length)
       if (next !== index) {
         event.preventDefault()
@@ -64,58 +85,71 @@ export const EditorTabs = React.forwardRef<HTMLDivElement, EditorTabsProps>(
         {...props}
       >
         {tabs.map((tab, index) => {
-          const isActive = tab.id === activeId
+          const state = tab.id === activeId ? 'active' : 'inactive'
           return (
-            <button
+            <div
               key={tab.id}
-              ref={(node) => {
-                tabRefs.current[index] = node
-              }}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              aria-controls={`tabpanel-${tab.id}`}
-              id={`tab-${tab.id}`}
-              tabIndex={index === tabbableIndex ? 0 : -1}
-              data-state={isActive ? 'active' : 'inactive'}
-              className={editorTabVariants({ state: isActive ? 'active' : 'inactive' })}
-              onClick={() => onSelect(tab.id)}
-              onKeyDown={(e) => handleKeyDown(e, index)}
+              role="presentation"
+              data-state={state}
+              data-dirty={Boolean(tab.dirty)}
+              data-closable={Boolean(tab.closable)}
+              className={editorTabFrameClass}
             >
-              {tab.icon && (
-                <span className={editorTabIconClass} aria-hidden="true">
-                  {tab.icon}
-                </span>
-              )}
-              <span>{tab.label}</span>
-              {tab.dirty && (
-                <span
-                  className={editorTabDirtyDotClass}
-                  aria-label="unsaved changes"
-                  role="status"
-                />
-              )}
+              <button
+                ref={(node) => {
+                  tabRefs.current[index] = node
+                }}
+                type="button"
+                role="tab"
+                aria-selected={state === 'active'}
+                aria-controls={`tabpanel-${tab.id}`}
+                aria-keyshortcuts={tab.closable ? 'Delete' : undefined}
+                id={`tab-${tab.id}`}
+                tabIndex={index === tabbableIndex ? 0 : -1}
+                data-state={state}
+                className={editorTabVariants({ state })}
+                onClick={() => onSelect(tab.id)}
+                onKeyDown={(e) => handleKeyDown(e, index)}
+              >
+                {tab.icon && (
+                  <span className={editorTabIconClass} aria-hidden="true">
+                    {tab.icon}
+                  </span>
+                )}
+                <span>{tab.label}</span>
+                {tab.dirty && (
+                  <span
+                    className={editorTabDirtyDotClass}
+                    aria-label="unsaved changes"
+                    role="img"
+                  />
+                )}
+              </button>
               {tab.closable && (
-                <span
-                  role="button"
+                <button
+                  type="button"
                   aria-label={`Close ${tab.label}`}
                   tabIndex={-1}
                   className={editorTabCloseButtonClass}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    onClose?.(tab.id)
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.stopPropagation()
-                      onClose?.(tab.id)
-                    }
-                  }}
+                  // The press leaves the focus where it is, in the editor or on a tab.
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => onClose?.(tab.id)}
                 >
-                  ×
-                </span>
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M6 6l12 12M18 6 6 18" />
+                  </svg>
+                </button>
               )}
-            </button>
+            </div>
           )
         })}
       </div>

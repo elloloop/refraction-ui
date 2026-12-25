@@ -11,6 +11,7 @@ import {
   pinnedBarAuthorClass,
   pinnedBarSnippetTextClass,
   pinnedBarPositionClass,
+  pinnedBarOnlyPositionClass,
   pinnedBarSummaryClass,
   pinnedBarControlsClass,
   pinnedBarLiveRegionClass,
@@ -207,7 +208,10 @@ export const PinnedBar = React.forwardRef<HTMLDivElement, PinnedBarProps>(functi
           <div className={pinnedBarSnippetVariants({ interactive: 'false' })}>{snippetBody}</div>
         )}
 
-        <span id={positionId} className={pinnedBarPositionClass}>
+        <span
+          id={positionId}
+          className={api.canNavigate ? pinnedBarPositionClass : pinnedBarOnlyPositionClass}
+        >
           {api.positionText}
         </span>
 

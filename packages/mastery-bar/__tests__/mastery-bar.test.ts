@@ -1,5 +1,14 @@
 import { describe, it, expect } from 'vitest'
-import { clampPercent, createMasteryBar } from '../src/index.js'
+import {
+  clampPercent,
+  createMasteryBar,
+  masteryBarFillVariants,
+  masteryBarHeaderClass,
+  masteryBarLabelClass,
+  masteryBarLeadingLabelClass,
+  masteryBarTokens,
+  masteryBarVariants,
+} from '../src/index.js'
 
 describe('clampPercent', () => {
   it('clamps negative values to 0', () => {
@@ -44,5 +53,35 @@ describe('createMasteryBar', () => {
 
   it('emits data-value as a string of the clamped value', () => {
     expect(createMasteryBar({ value: 30 }).dataAttributes['data-value']).toBe('30')
+  })
+
+  it('is named by the leading label', () => {
+    expect(createMasteryBar({ value: 30, leadingLabel: 'Fractions' }).ariaProps['aria-label']).toBe('Fractions')
+    expect(createMasteryBar({ value: 30 }).ariaProps).not.toHaveProperty('aria-label')
+  })
+})
+
+describe('masteryBarTokens', () => {
+  const classes = [
+    ...(['sm', 'md', 'lg'] as const).map((size) => masteryBarVariants({ size })),
+    masteryBarFillVariants({ muted: 'true' }),
+    masteryBarFillVariants({ muted: 'false' }),
+    masteryBarHeaderClass,
+    masteryBarLabelClass,
+    masteryBarLeadingLabelClass,
+  ].join(' ')
+
+  it.each(Object.entries(masteryBarTokens.tokens))('%s is read with the fallback it declares', (_, token) => {
+    expect(token.variable).toMatch(/^--rfr-mastery-bar-/)
+    expect(token.description).toBeTruthy()
+    expect(classes).toContain(`var(${token.variable},${token.fallback.replaceAll(' ', '_')})`)
+  })
+
+  it('gives a muted bar one colour, not two that compete', () => {
+    expect(masteryBarFillVariants({ muted: 'true' }).match(/bg-\[/g)).toHaveLength(1)
+  })
+
+  it('does not move under reduced motion', () => {
+    expect(masteryBarFillVariants()).toContain('motion-reduce:transition-none')
   })
 })

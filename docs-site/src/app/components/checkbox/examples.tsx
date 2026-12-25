@@ -5,7 +5,45 @@ import { Checkbox } from '@refraction-ui/react-checkbox'
 import type { CheckedState } from '@refraction-ui/react-checkbox'
 
 interface CheckboxExamplesProps {
-  section: 'states' | 'sizes'
+  section: 'states' | 'group' | 'sizes'
+}
+
+const topics = [
+  { name: 'Comments', text: 'Someone answers on a page you follow.' },
+  { name: 'Mentions', text: 'Someone writes your name.' },
+  { name: 'Weekly summary', text: 'Every Monday, what changed in your projects.' },
+]
+
+/** One box over the others, which is mixed while some of them are ticked. */
+function Group() {
+  const [chosen, setChosen] = useState<string[]>(['Comments', 'Mentions'])
+  const all = chosen.length === topics.length
+  return (
+    <div className="rounded-xl border border-border bg-card p-8 text-sm text-foreground">
+      <label className="flex w-fit items-center gap-2.5 font-medium">
+        <Checkbox
+          checked={all || (chosen.length > 0 && 'indeterminate')}
+          onCheckedChange={() => setChosen(all ? [] : topics.map((topic) => topic.name))}
+        />
+        Email me about
+      </label>
+      <div className="ms-[1.625rem] mt-4 grid gap-4">
+        {topics.map(({ name, text }) => (
+          <label key={name} className="flex w-fit items-start gap-2.5">
+            <Checkbox
+              className="mt-0.5"
+              checked={chosen.includes(name)}
+              onCheckedChange={(on) => setChosen(on ? [...chosen, name] : chosen.filter((other) => other !== name))}
+            />
+            <span>
+              {name}
+              <span className="block text-muted-foreground">{text}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+    </div>
+  )
 }
 
 export function CheckboxExamples({ section }: CheckboxExamplesProps) {
@@ -13,30 +51,32 @@ export function CheckboxExamples({ section }: CheckboxExamplesProps) {
   const [checked2, setChecked2] = useState<CheckedState>(true)
   const [checked3, setChecked3] = useState<CheckedState>('indeterminate')
 
+  if (section === 'group') return <Group />
+
   if (section === 'states') {
     return (
       <div className="rounded-xl border border-border bg-card p-8">
-        <div className="flex flex-wrap items-center gap-8">
-          <div className="flex flex-col items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
+          <label className="flex items-center gap-2.5 text-sm text-foreground">
             <Checkbox checked={checked1} onCheckedChange={setChecked1} />
-            <span className="text-xs text-muted-foreground font-medium whitespace-nowrap">Unchecked</span>
-          </div>
-          <div className="flex flex-col items-center gap-2.5">
+            Unchecked
+          </label>
+          <label className="flex items-center gap-2.5 text-sm text-foreground">
             <Checkbox checked={checked2} onCheckedChange={setChecked2} />
-            <span className="text-xs text-muted-foreground font-medium whitespace-nowrap">Checked</span>
-          </div>
-          <div className="flex flex-col items-center gap-2.5">
+            Checked
+          </label>
+          <label className="flex items-center gap-2.5 text-sm text-foreground">
             <Checkbox checked={checked3} onCheckedChange={setChecked3} />
-            <span className="text-xs text-muted-foreground font-medium whitespace-nowrap">Indeterminate</span>
-          </div>
-          <div className="flex flex-col items-center gap-2.5">
+            Indeterminate
+          </label>
+          <label className="flex items-center gap-2.5 text-sm text-muted-foreground">
             <Checkbox disabled checked={false} />
-            <span className="text-xs text-muted-foreground font-medium whitespace-nowrap">Disabled</span>
-          </div>
-          <div className="flex flex-col items-center gap-2.5">
+            Disabled
+          </label>
+          <label className="flex items-center gap-2.5 text-sm text-muted-foreground">
             <Checkbox disabled checked={true} />
-            <span className="text-xs text-muted-foreground font-medium whitespace-nowrap">Disabled Checked</span>
-          </div>
+            Disabled, checked
+          </label>
         </div>
       </div>
     )
@@ -45,19 +85,19 @@ export function CheckboxExamples({ section }: CheckboxExamplesProps) {
   if (section === 'sizes') {
     return (
       <div className="rounded-xl border border-border bg-card p-8">
-        <div className="flex flex-wrap items-center gap-8">
-          <div className="flex flex-col items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
+          <label className="flex items-center gap-2.5 text-sm text-foreground">
             <Checkbox size="sm" checked={true} onCheckedChange={() => {}} />
-            <span className="text-xs text-muted-foreground font-medium whitespace-nowrap">Small</span>
-          </div>
-          <div className="flex flex-col items-center gap-2.5">
+            Small
+          </label>
+          <label className="flex items-center gap-2.5 text-sm text-foreground">
             <Checkbox size="default" checked={true} onCheckedChange={() => {}} />
-            <span className="text-xs text-muted-foreground font-medium whitespace-nowrap">Default</span>
-          </div>
-          <div className="flex flex-col items-center gap-2.5">
+            Default
+          </label>
+          <label className="flex items-center gap-2.5 text-sm text-foreground">
             <Checkbox size="lg" checked={true} onCheckedChange={() => {}} />
-            <span className="text-xs text-muted-foreground font-medium whitespace-nowrap">Large</span>
-          </div>
+            Large
+          </label>
         </div>
       </div>
     )

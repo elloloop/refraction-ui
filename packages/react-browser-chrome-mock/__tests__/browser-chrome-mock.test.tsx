@@ -8,32 +8,32 @@ const render = (props: Record<string, unknown>) =>
 
 describe('BrowserChromeMock (SSR)', () => {
   it('renders 3 traffic-light dots', () => {
-    const html = render({ url: 'loopwyse.com/demo' })
-    // Each dot is a <span> with bg-red/yellow/green classes
-    expect((html.match(/bg-red-400/g) ?? []).length).toBeGreaterThanOrEqual(1)
-    expect((html.match(/bg-yellow-400/g) ?? []).length).toBeGreaterThanOrEqual(1)
-    expect((html.match(/bg-green-400/g) ?? []).length).toBeGreaterThanOrEqual(1)
+    const html = render({ url: 'app.example.com/demo' })
+    // Each dot is a <span> in the theme's red, yellow or green
+    expect((html.match(/dot-close-bg/g) ?? []).length).toBeGreaterThanOrEqual(1)
+    expect((html.match(/dot-minimize-bg/g) ?? []).length).toBeGreaterThanOrEqual(1)
+    expect((html.match(/dot-zoom-bg/g) ?? []).length).toBeGreaterThanOrEqual(1)
   })
 
   it('renders the url domain bold and the path separately', () => {
-    const html = render({ url: 'loopwyse.com/r/7k2f' })
-    expect(html).toContain('loopwyse.com')
+    const html = render({ url: 'app.example.com/r/7k2f' })
+    expect(html).toContain('app.example.com')
     expect(html).toContain('/r/7k2f')
   })
 
   it('renders a status badge when status is set', () => {
-    const html = render({ url: 'loopwyse.com', status: 'live' })
+    const html = render({ url: 'app.example.com', status: 'live' })
     expect(html).toContain('data-status="live"')
     expect(html).toContain('live')
   })
 
   it('does not render a status badge when status is unset', () => {
-    const html = render({ url: 'loopwyse.com' })
+    const html = render({ url: 'app.example.com' })
     expect(html).not.toContain('data-status')
   })
 
   it('renders rec badge with a pulse dot', () => {
-    const html = render({ url: 'loopwyse.com', status: 'rec' })
+    const html = render({ url: 'app.example.com', status: 'rec' })
     expect(html).toContain('data-status="rec"')
     expect(html).toContain('animate-pulse')
     expect(html).toContain('rec')
@@ -43,7 +43,7 @@ describe('BrowserChromeMock (SSR)', () => {
     const html = renderToString(
       React.createElement(
         BrowserChromeMock,
-        { url: 'loopwyse.com' },
+        { url: 'app.example.com' },
         React.createElement('p', null, 'Hello world'),
       ),
     )
@@ -51,7 +51,7 @@ describe('BrowserChromeMock (SSR)', () => {
   })
 
   it('exposes role=group and aria-label', () => {
-    const html = render({ url: 'loopwyse.com' })
+    const html = render({ url: 'app.example.com' })
     expect(html).toContain('role="group"')
     expect(html).toContain('aria-label="Browser preview"')
   })

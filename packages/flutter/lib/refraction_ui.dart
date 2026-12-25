@@ -32,6 +32,7 @@ library;
 
 export 'src/theme/refraction_category_colors.dart';
 export 'src/theme/refraction_colors.dart';
+export 'src/theme/refraction_component_style.dart';
 export 'src/theme/refraction_theme.dart';
 export 'src/theme/refraction_theme_data.dart';
 export 'src/theme/refraction_typography.dart';
@@ -89,6 +90,7 @@ export 'src/components/bottom_nav.dart';
 export 'src/components/breadcrumbs.dart';
 export 'src/components/footer.dart';
 export 'src/components/skeleton.dart';
+export 'src/components/spinner.dart';
 export 'src/components/carousel.dart';
 export 'src/components/collapsible.dart';
 export 'src/telemetry/telemetry.dart';
@@ -150,6 +152,7 @@ export 'src/components/markup_text.dart';
 export 'src/components/instruction_list.dart';
 export 'src/components/step_card.dart';
 export 'src/components/color_chip.dart';
+export 'src/components/message_row.dart';
 export 'src/components/thread_summary.dart';
 export 'src/components/jump_to_latest.dart';
 export 'src/components/pinned_bar.dart';
@@ -195,7 +198,7 @@ export 'src/components/browser_chrome_mock.dart';
 export 'src/components/mastery_bar.dart';
 export 'src/components/audience_feature_card.dart';
 
-// Loopwyse Pipeline & IDE Chrome components
+// Pipeline & IDE Chrome components
 export 'src/components/sortable_list.dart';
 export 'src/components/split_button.dart';
 export 'src/components/kanban_board.dart';

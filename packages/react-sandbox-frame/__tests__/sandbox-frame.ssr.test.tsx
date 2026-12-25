@@ -29,7 +29,7 @@ describe('SandboxFrame (SSR)', () => {
 
   it('applies the collapsed height to the viewport', () => {
     expect(render(<SandboxFrame html="" title="t" id="f" />)).toContain(
-      `id="f-viewport" class="relative w-full transition-[height] duration-200 motion-reduce:transition-none" style="height:${SANDBOX_FRAME_DEFAULT_MAX_HEIGHT}px"`,
+      `id="f-viewport" class="relative w-full transition-[height] duration-[var(--rfr-sandbox-frame-duration,var(--transition-duration,200ms))] motion-reduce:transition-none" style="height:${SANDBOX_FRAME_DEFAULT_MAX_HEIGHT}px"`,
     )
     expect(render(<SandboxFrame html="" title="t" maxHeight={240} />)).toContain('style="height:240px"')
   })

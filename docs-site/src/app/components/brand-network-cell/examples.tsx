@@ -1,75 +1,60 @@
 'use client'
 
-import * as React from 'react'
 import { BrandNetworkCell } from '@refraction-ui/react-brand-network-cell'
+import { CardGrid } from '@refraction-ui/react-card-grid'
 
 interface BrandNetworkCellExamplesProps {
-  section: 'current' | 'neighbour' | 'pair'
+  section: 'row' | 'theme'
 }
 
 export function BrandNetworkCellExamples({ section }: BrandNetworkCellExamplesProps) {
-  if (section === 'current') {
-    return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <div className="max-w-xs">
+  return (
+    <div className="rounded-[var(--card-radius,var(--radius))] border border-border bg-background p-4 sm:p-8">
+      {section === 'row' ? (
+        <CardGrid columns={3}>
           <BrandNetworkCell
-            glyph="G"
-            glyphBg="#6366f1"
+            glyph="S"
+            glyphBg="#4f46e5"
             glyphColor="#ffffff"
-            domain="glassa.ai"
-            body="The AI-powered glass design studio for modern teams."
-            href="https://glassa.ai"
-            current
-          />
-        </div>
-      </div>
-    )
-  }
-
-  if (section === 'neighbour') {
-    return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <div className="max-w-xs">
-          <BrandNetworkCell
-            glyph="R"
-            glyphBg="#f59e0b"
-            glyphColor="#ffffff"
-            domain="refraction.dev"
-            body="Open-source UI components for the modern web."
-            href="https://refraction.dev"
-            linkLabel="Explore →"
-          />
-        </div>
-      </div>
-    )
-  }
-
-  if (section === 'pair') {
-    return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-xl">
-          <BrandNetworkCell
-            glyph="G"
-            glyphBg="#6366f1"
-            glyphColor="#ffffff"
-            domain="glassa.ai"
-            body="The AI-powered glass design studio for modern teams."
-            href="https://glassa.ai"
+            domain="Studio"
+            body="Where your team draws, comments and signs off."
             current
           />
           <BrandNetworkCell
-            glyph="R"
-            glyphBg="#f59e0b"
+            glyph="L"
+            glyphBg="#b45309"
             glyphColor="#ffffff"
-            domain="refraction.dev"
-            body="Open-source UI components for the modern web."
-            href="https://refraction.dev"
-            linkLabel="Explore →"
+            domain="Library"
+            body="Every finished picture, ready to use again."
+            href="https://library.example"
           />
-        </div>
-      </div>
-    )
-  }
-
-  return null
+          <BrandNetworkCell
+            glyph="P"
+            glyphBg="#0f766e"
+            glyphColor="#ffffff"
+            domain="Print"
+            body="From the screen to paper, delivered to your door."
+            href="https://print.example"
+          />
+        </CardGrid>
+      ) : (
+        <CardGrid columns={2} className="max-w-xl">
+          <BrandNetworkCell
+            glyph="D"
+            domain="docs.example"
+            body="Guides, and the answer to most questions."
+            href="https://docs.example"
+            linkLabel="Read the docs →"
+          />
+          <BrandNetworkCell
+            glyph="C"
+            domain="community.example"
+            body="Ask, show your work and help others."
+            href="https://community.example"
+            linkLabel="Join in →"
+          />
+        </CardGrid>
+      )}
+    </div>
+  )
 }

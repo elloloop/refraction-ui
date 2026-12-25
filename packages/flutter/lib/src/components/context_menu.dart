@@ -1,77 +1,24 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../internal/focus_ring.dart';
 import '../internal/menu_host.dart';
+import '../internal/menu_look.dart';
 import '../theme/refraction_theme.dart';
-import '../theme/refraction_theme_data.dart';
 import 'dropdown_menu.dart';
 
-Widget _menuRow(
-  BuildContext context, {
-  required String label,
-  required bool disabled,
-  required VoidCallback? onPressed,
-  Widget? leading,
-  String? shortcut,
-  Color Function(RefractionThemeData theme)? color,
-  bool? checked,
+/// Says that [child] is on or off, or one of a set.
+Widget _checkable({
+  required bool checked,
+  required Widget child,
   bool exclusive = false,
-}) {
-  final theme = context.refractionTheme;
-  final colors = theme.colors;
-  final foreground = disabled
-      ? colors.mutedForeground
-      : color?.call(theme) ?? colors.foreground;
-  final button = MenuItemButton(
-    onPressed: disabled ? null : onPressed,
-    leadingIcon: leading == null
-        ? null
-        : ExcludeSemantics(
-            child: SizedBox.square(
-              dimension: 16,
-              child: IconTheme.merge(
-                data: IconThemeData(size: 16, color: foreground),
-                child: leading,
-              ),
-            ),
-          ),
-    trailingIcon: shortcut == null
-        ? null
-        : Text(
-            shortcut,
-            style: theme.textStyle.copyWith(
-              color: colors.mutedForeground,
-              fontSize: 12,
-            ),
-          ),
-    style:
-        MenuItemButton.styleFrom(
-          foregroundColor: foreground,
-          disabledForegroundColor: colors.mutedForeground,
-          textStyle: theme.textStyle.copyWith(fontSize: 14),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        ).copyWith(
-          backgroundColor: WidgetStateProperty.resolveWith(
-            (states) =>
-                states.contains(WidgetState.hovered) ||
-                    states.contains(WidgetState.focused)
-                ? color == null
-                      ? colors.accent
-                      : foreground.withValues(alpha: 0.1)
-                : Colors.transparent,
-          ),
-        ),
-    child: Text(label),
-  );
-  if (checked == null) return button;
-  return MergeSemantics(
-    child: Semantics(
-      checked: checked,
-      inMutuallyExclusiveGroup: exclusive ? true : null,
-      child: button,
-    ),
-  );
-}
+}) => MergeSemantics(
+  child: Semantics(
+    checked: checked,
+    inMutuallyExclusiveGroup: exclusive ? true : null,
+    child: child,
+  ),
+);
 
 /// An action of a [RefractionContextMenu] with a tone or an indent, for what
 /// [RefractionDropdownItem] does not say.
@@ -119,14 +66,12 @@ class RefractionContextMenuItem extends RefractionDropdownEntry
 
   @override
   List<Widget> build(BuildContext context) => [
-    _menuRow(
-      context,
+    MenuButtonRow(
       label: label,
-      disabled: disabled,
-      onPressed: onSelected,
-      leading: icon ?? (inset ? const SizedBox.shrink() : null),
+      icon: icon ?? (inset ? const SizedBox.shrink() : null),
       shortcut: shortcut,
-      color: destructive ? (theme) => theme.colors.destructive : null,
+      destructive: destructive,
+      onPressed: disabled ? null : onSelected,
     ),
   ];
 }
@@ -168,14 +113,16 @@ class RefractionContextMenuCheckboxItem extends RefractionDropdownEntry
 
   @override
   List<Widget> build(BuildContext context) => [
-    _menuRow(
-      context,
-      label: label,
-      disabled: disabled,
-      onPressed: onChanged == null ? null : () => onChanged!(!checked),
-      leading: checked ? const Icon(Icons.check) : const SizedBox.shrink(),
-      shortcut: shortcut,
+    _checkable(
       checked: checked,
+      child: MenuButtonRow(
+        label: label,
+        icon: checked ? const Icon(Icons.check) : const SizedBox.shrink(),
+        shortcut: shortcut,
+        onPressed: disabled || onChanged == null
+            ? null
+            : () => onChanged!(!checked),
+      ),
     ),
   ];
 }
@@ -219,16 +166,18 @@ class RefractionContextMenuRadioItem<T> extends RefractionDropdownEntry
 
   @override
   List<Widget> build(BuildContext context) => [
-    _menuRow(
-      context,
-      label: label,
-      disabled: disabled,
-      onPressed: onChanged == null ? null : () => onChanged!(value),
-      leading: value == groupValue
-          ? const Icon(Icons.circle, size: 8)
-          : const SizedBox.shrink(),
+    _checkable(
       checked: value == groupValue,
       exclusive: true,
+      child: MenuButtonRow(
+        label: label,
+        icon: value == groupValue
+            ? const Icon(Icons.circle, size: 8)
+            : const SizedBox.shrink(),
+        onPressed: disabled || onChanged == null
+            ? null
+            : () => onChanged!(value),
+      ),
     ),
   ];
 }
@@ -283,6 +232,10 @@ class RefractionContextMenu extends StatefulWidget {
   /// Called when the menu opens and closes.
   final ValueChanged<bool>? onOpenChanged;
 
+  /// The look of this one menu, before the theme's own menu style. One
+  /// [RefractionComponentStyle] serves every menu.
+  final RefractionMenuStyle? style;
+
   /// Creates a menu for [child].
   const RefractionContextMenu({
     super.key,
@@ -293,6 +246,7 @@ class RefractionContextMenu extends StatefulWidget {
     this.width = 200,
     this.openMenuHint = 'Open menu',
     this.onOpenChanged,
+    this.style,
   }) : assert(width > 0, 'width must be more than 0');
 
   @override
@@ -358,6 +312,7 @@ class _RefractionContextMenuState extends State<RefractionContextMenu> {
   @override
   Widget build(BuildContext context) {
     final theme = context.refractionTheme;
+    final look = MenuLook.of(context, widget.style);
     final enabled = widget.enabled && widget.items.isNotEmpty;
 
     final target = Semantics(
@@ -384,9 +339,8 @@ class _RefractionContextMenuState extends State<RefractionContextMenu> {
       ),
     );
 
-    return _menu.themed(
-      context,
-      width: widget.width,
+    return MenuStyleScope(
+      style: widget.style,
       child: Stack(
         fit: StackFit.passthrough,
         clipBehavior: Clip.none,
@@ -404,12 +358,15 @@ class _RefractionContextMenuState extends State<RefractionContextMenu> {
                   setState(() => _showFocus = shown),
               child: DecoratedBox(
                 position: DecorationPosition.foreground,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(theme.radiusMd),
-                  border: _showFocus
-                      ? Border.all(color: theme.colors.ring, width: 2)
-                      : null,
-                ),
+                decoration:
+                    focusRing(
+                      shown: _showFocus,
+                      color: theme.colors.ring,
+                      width: theme.focusRingWidth,
+                      borderRadius: BorderRadius.circular(theme.radiusMd),
+                      gap: -theme.focusRingWidth,
+                    ) ??
+                    const BoxDecoration(),
                 child: target,
               ),
             ),
@@ -421,6 +378,9 @@ class _RefractionContextMenuState extends State<RefractionContextMenu> {
             top: _point.dy,
             child: MenuAnchor(
               controller: _menu.controller,
+              style: look.menuStyle(widget.width),
+              // The surface draws its own shadow, outside of its box.
+              clipBehavior: Clip.none,
               childFocusNode: _menuFocus,
               // Without this a menu ignores its width.
               crossAxisUnconstrained: false,

@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { callControlsIconVariants } from '@refraction-ui/call-controls'
 
 /** Names of the icons the call dock draws. Each can be replaced through `icons`. */
 export type CallControlsIconName =
@@ -21,13 +22,15 @@ export type CallControlsIconName =
 /** Replacement icons, keyed by name. Anything left out uses the built-in icon. */
 export type CallControlsIcons = Partial<Record<CallControlsIconName, React.ReactNode>>
 
+/** Where an icon stands: in a bar of either size, or in a row of "More controls". */
+export type CallControlsIconSize = 'sm' | 'md' | 'row'
+
 /** Inline stroke icons (Lucide-style, currentColor), so the dock needs no icon dependency. */
-function Icon({ size, children }: { size: number; children: React.ReactNode }) {
+function Icon({ size, children }: { size: CallControlsIconSize; children: React.ReactNode }) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      width={size}
-      height={size}
+      className={callControlsIconVariants({ size })}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -136,9 +139,9 @@ const PATHS: Record<CallControlsIconName, React.ReactNode> = {
   ),
   more: (
     <>
-      <circle cx="12" cy="12" r="1" />
-      <circle cx="19" cy="12" r="1" />
-      <circle cx="5" cy="12" r="1" />
+      <circle cx="12" cy="12" r="1.25" fill="currentColor" />
+      <circle cx="19" cy="12" r="1.25" fill="currentColor" />
+      <circle cx="5" cy="12" r="1.25" fill="currentColor" />
     </>
   ),
   check: <path d="M20 6 9 17l-5-5" />,
@@ -147,7 +150,7 @@ const PATHS: Record<CallControlsIconName, React.ReactNode> = {
 /** The icon for `name`: the caller's replacement when given, else the built-in one. */
 export function callControlsIcon(
   name: CallControlsIconName,
-  size: number,
+  size: CallControlsIconSize,
   overrides: CallControlsIcons | undefined,
 ): React.ReactNode {
   const override = overrides?.[name]

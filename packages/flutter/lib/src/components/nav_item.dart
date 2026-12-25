@@ -1,7 +1,152 @@
 import 'package:flutter/material.dart';
 import '../internal/label_tooltip.dart';
-import '../internal/pressable.dart';
+import '../internal/nav_look.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import 'badge.dart';
+
+/// The look of every navigation entry: of [RefractionNavItem], the sidebar,
+/// the navbar, and the mobile, bottom and adaptive tab nav.
+///
+/// Given to `RefractionThemeData.componentStyles` it holds for all of them;
+/// each also takes one of its own, as `entry` of its style. What a field leaves
+/// out comes from the theme's tokens.
+class RefractionNavStyle extends RefractionComponentStyle<RefractionNavStyle> {
+  /// The text and icon at rest.
+  final Color? foreground;
+
+  /// The text and icon under the pointer.
+  final Color? hoverForeground;
+
+  /// The text and icon of the current entry.
+  final Color? selectedForeground;
+
+  /// The fill under the pointer.
+  final Color? hoverBackground;
+
+  /// The fill while it is pressed.
+  final Color? pressedBackground;
+
+  /// The fill of the current entry.
+  final Color? selectedBackground;
+
+  /// The corners.
+  final BorderRadius? borderRadius;
+
+  /// The ring inside the entry that has the keyboard's focus.
+  final Color? focusRingColor;
+
+  /// The width of that ring. Zero leaves it out.
+  final double? focusRingWidth;
+
+  /// The size of an icon that has none of its own.
+  final double? iconSize;
+
+  /// The text, on top of the theme's. Its color is one of the foregrounds.
+  final TextStyle? textStyle;
+
+  /// What the current entry adds to [textStyle].
+  final TextStyle? selectedTextStyle;
+
+  /// Creates a style. Everything is optional.
+  const RefractionNavStyle({
+    this.foreground,
+    this.hoverForeground,
+    this.selectedForeground,
+    this.hoverBackground,
+    this.pressedBackground,
+    this.selectedBackground,
+    this.borderRadius,
+    this.focusRingColor,
+    this.focusRingWidth,
+    this.iconSize,
+    this.textStyle,
+    this.selectedTextStyle,
+  });
+
+  @override
+  RefractionNavStyle merge(RefractionNavStyle? other) {
+    if (other == null) return this;
+    return RefractionNavStyle(
+      foreground: foreground ?? other.foreground,
+      hoverForeground: hoverForeground ?? other.hoverForeground,
+      selectedForeground: selectedForeground ?? other.selectedForeground,
+      hoverBackground: hoverBackground ?? other.hoverBackground,
+      pressedBackground: pressedBackground ?? other.pressedBackground,
+      selectedBackground: selectedBackground ?? other.selectedBackground,
+      borderRadius: borderRadius ?? other.borderRadius,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+      focusRingWidth: focusRingWidth ?? other.focusRingWidth,
+      iconSize: iconSize ?? other.iconSize,
+      textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
+      selectedTextStyle:
+          other.selectedTextStyle?.merge(selectedTextStyle) ??
+          selectedTextStyle,
+    );
+  }
+}
+
+/// The look of a [RefractionNavItem]. What a field leaves out comes from the
+/// theme's tokens.
+class RefractionNavItemStyle
+    extends RefractionComponentStyle<RefractionNavItemStyle> {
+  /// The colours, corners and text, which every navigation entry has.
+  final RefractionNavStyle? entry;
+
+  /// The least height; also the side of a collapsed item.
+  final double? height;
+
+  /// The room around the content.
+  final EdgeInsetsGeometry? padding;
+
+  /// The room between the icon, the label and the count.
+  final double? gap;
+
+  /// The bar at the start of the current item.
+  final Color? barColor;
+
+  /// The width of the bar. Zero leaves it out.
+  final double? barWidth;
+
+  /// The count, on top of the look of every badge.
+  final RefractionBadgeStyle? badge;
+
+  /// What a collapsed item lies on: the edge that keeps its count apart from
+  /// the icon.
+  final Color? surface;
+
+  /// The opacity of an item that cannot be pressed.
+  final double? disabledOpacity;
+
+  /// Creates a style. Everything is optional.
+  const RefractionNavItemStyle({
+    this.entry,
+    this.height,
+    this.padding,
+    this.gap,
+    this.barColor,
+    this.barWidth,
+    this.badge,
+    this.surface,
+    this.disabledOpacity,
+  });
+
+  @override
+  RefractionNavItemStyle merge(RefractionNavItemStyle? other) {
+    if (other == null) return this;
+    return RefractionNavItemStyle(
+      entry: entry?.merge(other.entry) ?? other.entry,
+      height: height ?? other.height,
+      padding: padding ?? other.padding,
+      gap: gap ?? other.gap,
+      barColor: barColor ?? other.barColor,
+      barWidth: barWidth ?? other.barWidth,
+      badge: badge?.merge(other.badge) ?? other.badge,
+      surface: surface ?? other.surface,
+      disabledOpacity: disabledOpacity ?? other.disabledOpacity,
+    );
+  }
+}
 
 /// Words the count of a [RefractionNavItem] for a screen reader.
 ///
@@ -60,6 +205,10 @@ class RefractionNavItem extends StatelessWidget {
   /// Say what it means in [semanticLabel]: a screen reader does not reach it.
   final Widget? liveDot;
 
+  /// The look of this one item. What it leaves out comes from the
+  /// [RefractionNavItemStyle] of the theme, and then from its tokens.
+  final RefractionNavItemStyle? style;
+
   /// Creates one destination.
   const RefractionNavItem({
     super.key,
@@ -72,96 +221,84 @@ class RefractionNavItem extends StatelessWidget {
     this.selected = false,
     this.collapsed = false,
     this.semanticLabel,
-    this.countLabel = _unread,
+    this.countLabel = navUnread,
     this.liveDot,
+    this.style,
   }) : assert(maxCount > 0, 'maxCount must be more than 0');
-
-  static String _unread(int count, String display) => '$display unread';
-
-  /// The least width and height that a finger can hit.
-  static const double _target = 44;
-
-  static const double _iconSize = 20;
 
   @override
   Widget build(BuildContext context) {
     final theme = context.refractionTheme;
     final colors = theme.colors;
-    final display = count > maxCount ? '$maxCount+' : '$count';
-    final hasCount = count > 0;
+    final style = RefractionComponentStyle.resolve(context, this.style);
+    final look = NavLook.of(context, style?.entry);
+    final height = style?.height ?? theme.controlHeightLg;
+    final barWidth = style?.barWidth ?? theme.spacingXs;
     final name =
-        semanticLabel ??
-        (hasCount ? '$label, ${countLabel(count, display)}' : label);
+        semanticLabel ?? navCountName(label, count, countLabel, max: maxCount);
     final shownIcon = selected ? activeIcon ?? icon : icon;
 
-    final badge = !hasCount
+    final badge = count <= 0
         ? null
-        : Container(
-            constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            decoration: ShapeDecoration(
-              color: colors.primary,
-              // On the icon, a ring in the page's colour sets it apart.
-              shape: StadiumBorder(
-                side: collapsed
-                    ? BorderSide(
-                        color: colors.background,
-                        width: 2,
-                        strokeAlign: BorderSide.strokeAlignOutside,
-                      )
-                    : BorderSide.none,
-              ),
-            ),
-            child: Center(
-              widthFactor: 1,
-              heightFactor: 1,
-              child: Text(
-                display,
-                style: theme.textStyle.copyWith(
-                  color: colors.primaryForeground,
-                  fontSize: 12,
-                  height: 1,
-                  fontWeight: FontWeight.w600,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-            ),
+        : NavCount(
+            navCountText(count, max: maxCount),
+            onIcon: collapsed,
+            style: style?.badge,
           );
 
-    Widget content(Color foreground) {
+    Widget edged(Widget child, BorderRadius borderRadius) => NavMarkEdge(
+      color: selected
+          ? look.selectedBackground
+          : style?.surface ?? colors.background,
+      borderRadius: borderRadius,
+      child: child,
+    );
+    final round = BorderRadius.circular(theme.radiusPill);
+
+    Widget content(BuildContext context, TextStyle text) {
       final iconBox = shownIcon == null && !collapsed
           ? null
           : SizedBox.square(
-              dimension: _iconSize,
+              dimension: look.iconSize,
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  if (shownIcon != null)
-                    Center(
-                      child: IconTheme.merge(
-                        data: IconThemeData(size: _iconSize, color: foreground),
-                        child: shownIcon,
+                  if (shownIcon != null) Center(child: shownIcon),
+                  if (collapsed && badge != null)
+                    PositionedDirectional(
+                      top: -theme.spacingSm,
+                      start: look.iconSize / 2,
+                      child: edged(
+                        badge,
+                        NavCount.cornersOf(theme, style?.badge),
                       ),
                     ),
-                  if (collapsed && badge != null)
-                    PositionedDirectional(top: -8, start: 10, child: badge),
                   if (collapsed && liveDot != null)
-                    PositionedDirectional(bottom: -4, end: -4, child: liveDot!),
+                    PositionedDirectional(
+                      bottom: -theme.spacingXs,
+                      end: -theme.spacingXs,
+                      child: edged(liveDot!, round),
+                    ),
                 ],
               ),
             );
       if (collapsed) {
         return SizedBox.square(
-          dimension: _target,
+          dimension: height,
           child: Center(child: iconBox),
         );
       }
       return ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: _target),
+        constraints: BoxConstraints(minHeight: height),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          padding:
+              style?.padding ??
+              EdgeInsets.symmetric(
+                horizontal: theme.spacingMd,
+                vertical: theme.spacingSm,
+              ),
           child: Row(
-            spacing: 12,
+            spacing: style?.gap ?? theme.spacingMd,
             children: [
               ?iconBox,
               Expanded(
@@ -169,17 +306,13 @@ class RefractionNavItem extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textStyle.copyWith(
-                    color: foreground,
-                    fontSize: 14,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                  ),
+                  style: text,
                 ),
               ),
               if (badge != null || liveDot != null)
                 Row(
                   mainAxisSize: MainAxisSize.min,
-                  spacing: 8,
+                  spacing: theme.spacingSm,
                   children: [?badge, ?liveDot],
                 ),
             ],
@@ -192,51 +325,34 @@ class RefractionNavItem extends StatelessWidget {
       label: label,
       enabled: collapsed,
       beside: true,
-      child: Pressable(
-        onPressed: onTap,
-        builder: (context, hovered, focused) {
-          final lit = selected || hovered;
-          return Semantics(
-            label: name,
-            selected: selected,
-            excludeSemantics: true,
-            child: Opacity(
-              opacity: onTap == null ? 0.5 : 1,
-              child: Container(
-                foregroundDecoration: focused
-                    ? BoxDecoration(
-                        borderRadius: BorderRadius.circular(theme.radiusMd),
-                        border: Border.all(color: colors.ring, width: 2),
-                      )
-                    : null,
-                decoration: BoxDecoration(
-                  color: lit ? colors.accent : null,
-                  borderRadius: BorderRadius.circular(theme.radiusMd),
-                ),
-                child: Stack(
-                  children: [
-                    content(
-                      lit ? colors.accentForeground : colors.mutedForeground,
+      child: Opacity(
+        opacity: onTap == null
+            ? style?.disabledOpacity ?? theme.disabledOpacity
+            : 1,
+        child: NavEntry(
+          look: look,
+          selected: selected,
+          onPressed: onTap,
+          label: name,
+          builder: (context, text) => Stack(
+            children: [
+              content(context, text),
+              if (selected && barWidth > 0)
+                PositionedDirectional(
+                  start: 0,
+                  top: theme.spacingSm,
+                  bottom: theme.spacingSm,
+                  width: barWidth,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: style?.barColor ?? colors.primary,
+                      borderRadius: round,
                     ),
-                    if (selected)
-                      PositionedDirectional(
-                        start: 0,
-                        top: 8,
-                        bottom: 8,
-                        width: 4,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: colors.primary,
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                        ),
-                      ),
-                  ],
+                  ),
                 ),
-              ),
-            ),
-          );
-        },
+            ],
+          ),
+        ),
       ),
     );
   }

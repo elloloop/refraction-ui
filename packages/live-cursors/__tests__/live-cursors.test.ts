@@ -3,6 +3,7 @@ import {
   CURSOR_COLORS,
   assignCursorColor,
   createLiveCursors,
+  getCursorInk,
 } from '../src/index.js'
 
 describe('CURSOR_COLORS', () => {
@@ -47,6 +48,28 @@ describe('assignCursorColor', () => {
     const c0 = assignCursorColor('x', 0)
     const c1 = assignCursorColor('x', 1)
     expect(c0).not.toBe(c1)
+  })
+})
+
+describe('getCursorInk', () => {
+  const luminance = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((at) => {
+      const value = Number.parseInt(hex.slice(at, at + 2), 16) / 255
+      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+    })
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+
+  it.each(CURSOR_COLORS)('makes a name readable (4.5:1) on %s', (color) => {
+    const [ink, paper] = [getCursorInk(color) === 'white' ? 1 : 0, luminance(color)]
+    const [light, dark] = [Math.max(ink, paper), Math.min(ink, paper)]
+    expect((light + 0.05) / (dark + 0.05)).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('reads short hex and leaves other notations on white text', () => {
+    expect(getCursorInk('#fff')).toBe('black')
+    expect(getCursorInk('#000')).toBe('white')
+    expect(getCursorInk('rebeccapurple')).toBe('white')
   })
 })
 

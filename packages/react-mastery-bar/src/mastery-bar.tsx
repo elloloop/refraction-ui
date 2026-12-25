@@ -43,12 +43,15 @@ export const MasteryBar = React.forwardRef<HTMLDivElement, MasteryBarProps>(
       size = 'md',
       muted = false,
       className,
+      // The names belong to the progressbar, not to the box around it.
+      'aria-label': ariaLabel,
+      'aria-labelledby': ariaLabelledby,
       ...props
     },
     ref,
   ) {
     const clamped = clampPercent(value)
-    const { ariaProps, dataAttributes } = createMasteryBar({ value })
+    const { ariaProps, dataAttributes } = createMasteryBar({ value, leadingLabel })
     const hasHeader = leadingLabel != null || label != null
 
     return (
@@ -67,6 +70,8 @@ export const MasteryBar = React.forwardRef<HTMLDivElement, MasteryBarProps>(
           className={masteryBarVariants({ size })}
           {...ariaProps}
           {...dataAttributes}
+          {...(ariaLabel != null && { 'aria-label': ariaLabel })}
+          aria-labelledby={ariaLabelledby}
         >
           <div
             className={masteryBarFillVariants({ muted: muted ? 'true' : 'false' })}

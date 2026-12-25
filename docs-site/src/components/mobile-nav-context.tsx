@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useState, ReactNode } from 'react'
+import { createContext, useContext, useState, type ReactNode } from 'react'
 
 interface MobileNavContextType {
   isOpen: boolean
@@ -15,11 +15,7 @@ const MobileNavContext = createContext<MobileNavContextType>({
 export function MobileNavProvider({ children }: { children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false)
 
-  return (
-    <MobileNavContext.Provider value={{ isOpen, setIsOpen }}>
-      {children}
-    </MobileNavContext.Provider>
-  )
+  return <MobileNavContext.Provider value={{ isOpen, setIsOpen }}>{children}</MobileNavContext.Provider>
 }
 
 export function useMobileNav() {

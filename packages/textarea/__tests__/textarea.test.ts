@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { createTextarea } from '../src/textarea.js'
-import { textareaVariants } from '../src/textarea.styles.js'
+import { textareaTokens, textareaVariants } from '../src/textarea.styles.js'
 
 describe('createTextarea', () => {
   it('returns empty ariaProps and dataAttributes by default', () => {
@@ -48,20 +48,20 @@ describe('createTextarea', () => {
 describe('textareaVariants', () => {
   it('returns default size classes', () => {
     const classes = textareaVariants()
-    expect(classes).toContain('min-h-[60px]')
-    expect(classes).toContain('rounded-md')
+    expect(classes).toContain('min-h-[var(--rfr-textarea-height,calc(var(--input-height,2.5rem)*1.5))]')
+    expect(classes).toContain('rounded-[var(--rfr-textarea-radius,calc(var(--radius)-2px))]')
   })
 
   it('returns sm size classes', () => {
     const classes = textareaVariants({ size: 'sm' })
-    expect(classes).toContain('min-h-[40px]')
-    expect(classes).toContain('text-xs')
+    expect(classes).toContain('min-h-[var(--rfr-textarea-height-sm,var(--input-height,2.5rem))]')
+    expect(classes).toContain('text-[length:var(--rfr-textarea-font-size-sm,var(--font-size-xs,0.75rem))]')
   })
 
   it('returns lg size classes', () => {
     const classes = textareaVariants({ size: 'lg' })
-    expect(classes).toContain('min-h-[80px]')
-    expect(classes).toContain('text-base')
+    expect(classes).toContain('min-h-[var(--rfr-textarea-height-lg,calc(var(--input-height,2.5rem)*2))]')
+    expect(classes).toContain('text-[length:var(--rfr-textarea-font-size-lg,var(--font-size-base,1rem))]')
   })
 
   it('appends custom className', () => {
@@ -83,6 +83,24 @@ describe('createTextarea - rows prop', () => {
 })
 
 describe('createTextarea - maxRows prop', () => {
+  it('sets no style unless maxRows is given', () => {
+    expect(createTextarea({ rows: 3 }).style).toEqual({})
+    expect(createTextarea({ rows: 3, maxRows: 0 }).style).toEqual({})
+  })
+
+  it('grows with the text up to maxRows, with the padding and outline of the brand', () => {
+    const { style } = createTextarea({ maxRows: 6 })
+    expect(style.fieldSizing).toBe('content')
+    expect(style.maxHeight).toMatch(/^calc\(6 \* 1lh \+ 2 \* var\(--rfr-textarea-padding-y,/)
+    expect(style.maxHeight).toContain('--rfr-textarea-border-width')
+    expect(style.minHeight).toBeUndefined()
+  })
+
+  it('keeps rows as the least height, and never above maxRows', () => {
+    expect(createTextarea({ rows: 2, maxRows: 6 }).style.minHeight).toMatch(/^calc\(2 \* 1lh/)
+    expect(createTextarea({ rows: 9, maxRows: 6 }).style.minHeight).toMatch(/^calc\(6 \* 1lh/)
+  })
+
   it('maxRows prop does not affect ariaProps', () => {
     const api = createTextarea({ maxRows: 20 })
     expect(api.ariaProps).toEqual({})
@@ -142,5 +160,22 @@ describe('createTextarea - default state is clean', () => {
     const api = createTextarea({})
     expect(api.ariaProps).toEqual({})
     expect(api.dataAttributes).toEqual({})
+  })
+})
+
+describe('textareaTokens', () => {
+  const classes = (['sm', 'default', 'lg'] as const).map((size) => textareaVariants({ size })).join(' ')
+
+  it.each(Object.entries(textareaTokens.tokens))('%s is read with the fallback it declares', (_, token) => {
+    expect(classes).toContain(`var(${token.variable},${token.fallback})`)
+  })
+})
+
+describe('a read-only textarea', () => {
+  it('is filled as the theme fills what is quiet, and keeps its outline under the pointer', () => {
+    const classes = textareaVariants()
+    expect(classes).toContain('data-[readonly]:bg-[var(--rfr-textarea-bg-readonly,hsl(var(--muted)))]')
+    expect(classes).toContain('hover:[&:enabled:not([data-readonly],[aria-invalid=true])]:border-[color:var(--rfr-textarea-border-hover,')
+    expect(classes).not.toContain('enabled:hover:border-')
   })
 })

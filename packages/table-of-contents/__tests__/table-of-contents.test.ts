@@ -3,8 +3,8 @@ import { parseHeadings, observeHeadings } from '../src/index.js'
 
 // The core's parsing logic is DOM-shaped but not DOM-dependent: parseHeadings
 // only needs `querySelectorAll` plus `tagName`/`id`/`textContent` per item, so
-// minimal fakes cover it without jsdom. observeHeadings needs the real
-// IntersectionObserver + document globals — those are stubbed below.
+// minimal fakes cover it without jsdom. observeHeadings reads where things are,
+// which jsdom does not know, so a page that can be scrolled is made below.
 // The DOM seam: jsdom/happy-dom would let these run against real elements.
 
 function fakeHeading(tagName: string, id: string, text: string | null) {
@@ -75,99 +75,142 @@ describe('parseHeadings', () => {
 })
 
 describe('observeHeadings', () => {
-  interface FakeObserver {
-    callback: IntersectionObserverCallback
-    options?: IntersectionObserverInit
-    observed: unknown[]
-    disconnected: boolean
-  }
-
-  function stubDom(elements: Record<string, object | null>) {
-    const observers: FakeObserver[] = []
-
-    class FakeIntersectionObserver {
-      observed: unknown[] = []
-      disconnected = false
-      constructor(
-        public callback: IntersectionObserverCallback,
-        public options?: IntersectionObserverInit,
-      ) {
-        observers.push(this as unknown as FakeObserver)
-      }
-      observe(el: unknown) {
-        this.observed.push(el)
-      }
-      unobserve() {}
-      disconnect() {
-        this.disconnected = true
-      }
-      takeRecords() {
-        return []
-      }
-      root = null
-      rootMargin = ''
-      thresholds = []
-    }
-
-    vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver)
-    vi.stubGlobal('document', {
-      getElementById: (id: string) => elements[id] ?? null,
+  /** A window of 1000 by default, over a page with headings at these places. The line is a fifth down it. */
+  function stubPage(places: Record<string, number>, { height = 1000, pageHeight = 5000 } = {}) {
+    const listeners = new Map<string, () => void>()
+    const frames = new Map<number, () => void>()
+    const page = { clientHeight: height, scrollHeight: pageHeight, scrollTop: 0, parentElement: null }
+    const heading = (id: string) => ({ id, parentElement: page, getBoundingClientRect: () => ({ top: places[id] - page.scrollTop }) })
+    const elements = Object.fromEntries(Object.keys(places).map((id) => [id, heading(id)]))
+    let asked = 0
+    vi.stubGlobal('document', { documentElement: page, getElementById: (id: string) => elements[id] ?? null })
+    vi.stubGlobal('getComputedStyle', () => ({ overflowY: 'visible' }))
+    vi.stubGlobal('window', {
+      addEventListener: (type: string, listener: () => void) => listeners.set(type, listener),
+      removeEventListener: (type: string, listener: () => void) => listeners.get(type) === listener && listeners.delete(type),
     })
-    return observers
+    vi.stubGlobal('requestAnimationFrame', (draw: () => void) => {
+      frames.set(++asked, draw)
+      return asked
+    })
+    vi.stubGlobal('cancelAnimationFrame', (frame: number) => frames.delete(frame))
+    const tell = (type: string) => {
+      listeners.get(type)?.()
+      const due = [...frames.values()]
+      frames.clear()
+      due.forEach((draw) => draw())
+    }
+    return {
+      page,
+      elements,
+      listeners,
+      frames,
+      tell,
+      scrollTo: (top: number) => {
+        page.scrollTop = top
+        tell('scroll')
+      },
+    }
   }
 
-  it('observes every heading id that resolves to an element', () => {
-    const elA = { id: 'a' }
-    const elB = { id: 'b' }
-    const observers = stubDom({ a: elA, b: elB })
-    observeHeadings(['a', 'b'], () => {})
-    expect(observers).toHaveLength(1)
-    expect(observers[0].observed).toEqual([elA, elB])
+  const places = { a: 100, b: 1500, c: 3000, d: 4800 }
+  const ids = Object.keys(places)
+
+  it('names the section that is read when it starts in the middle of the page', () => {
+    const { page } = stubPage(places)
+    page.scrollTop = 2000
+    const onActive = vi.fn()
+    observeHeadings(ids, onActive)
+    expect(onActive.mock.calls).toEqual([['b']])
+  })
+
+  it('follows the page down and back up, and tells a section once', () => {
+    const { scrollTo } = stubPage(places)
+    const seen: string[] = []
+    observeHeadings(ids, (id) => seen.push(id))
+    // The heading of b comes to the line at 1300.
+    for (const top of [1299, 1300, 1400, 2900, 2700, 1200, 0]) scrollTo(top)
+    expect(seen).toEqual(['a', 'b', 'c', 'b', 'a'])
+  })
+
+  it('names the last section at the end, though its heading never gets to the line', () => {
+    const { scrollTo } = stubPage(places)
+    const seen: string[] = []
+    observeHeadings(ids, (id) => seen.push(id))
+    scrollTo(3998)
+    scrollTo(4000)
+    expect(seen).toEqual(['a', 'c', 'd'])
+  })
+
+  it('says nothing before the first heading, and stays on the first one above it', () => {
+    const { scrollTo } = stubPage({ a: 900, b: 1500 })
+    const onActive = vi.fn()
+    observeHeadings(['a', 'b'], onActive)
+    expect(onActive).not.toHaveBeenCalled()
+    scrollTo(1400)
+    scrollTo(0)
+    expect(onActive.mock.calls).toEqual([['b'], ['a']])
+  })
+
+  it('does not take a page that does not scroll for one at its end', () => {
+    stubPage({ a: 50, b: 600 }, { pageHeight: 1000 })
+    const onActive = vi.fn()
+    observeHeadings(['a', 'b'], onActive)
+    expect(onActive.mock.calls).toEqual([['a']])
   })
 
   it('skips ids with no matching element', () => {
-    const elA = { id: 'a' }
-    const observers = stubDom({ a: elA })
-    observeHeadings(['a', 'missing'], () => {})
-    expect(observers[0].observed).toEqual([elA])
-  })
-
-  it('applies the default rootMargin and allows overrides', () => {
-    const observers = stubDom({ a: { id: 'a' } })
-    observeHeadings(['a'], () => {})
-    expect(observers[0].options).toMatchObject({ rootMargin: '0px 0px -80% 0px' })
-    observeHeadings(['a'], () => {}, { rootMargin: '0px' })
-    expect(observers[1].options).toMatchObject({ rootMargin: '0px' })
-  })
-
-  it('calls the callback with the first intersecting entry id', () => {
-    const observers = stubDom({ a: { id: 'a' }, b: { id: 'b' } })
+    const { scrollTo } = stubPage(places)
     const onActive = vi.fn()
-    observeHeadings(['a', 'b'], onActive)
-    const entries = [
-      { isIntersecting: false, target: { id: 'a' } },
-      { isIntersecting: true, target: { id: 'b' } },
-    ] as unknown as IntersectionObserverEntry[]
-    observers[0].callback(entries, {} as IntersectionObserver)
+    observeHeadings(['a', 'missing'], onActive)
+    scrollTo(4000)
+    expect(onActive.mock.calls).toEqual([['a']])
+    observeHeadings(['missing'], onActive)
+    expect(onActive).toHaveBeenCalledTimes(1)
+  })
+
+  it('measures in the box the headings scroll in, or in the one it is given', () => {
+    const { page, elements, scrollTo } = stubPage(places)
+    const box = {
+      clientHeight: 300,
+      scrollHeight: 5000,
+      scrollTop: 0,
+      parentElement: page,
+      getBoundingClientRect: () => ({ top: 1250 }),
+    }
+    // Below the line of the window, and above that of the box, at 1310.
+    elements.e = { id: 'e', parentElement: box as never, getBoundingClientRect: () => ({ top: 1300 }) }
+    vi.stubGlobal('getComputedStyle', (el: unknown) => ({ overflowY: el === box ? 'auto' : 'visible' }))
+    const inBox = vi.fn()
+    observeHeadings(['e'], inBox)
+    expect(inBox).toHaveBeenCalledWith('e')
+    const given = vi.fn()
+    observeHeadings(['b'], given, { root: box as unknown as Element })
+    expect(given).not.toHaveBeenCalled()
+    scrollTo(200)
+    expect(given).toHaveBeenCalledWith('b')
+  })
+
+  it('moves the line with the bottom of rootMargin', () => {
+    stubPage(places)
+    const onActive = vi.fn()
+    observeHeadings(ids, onActive, { rootMargin: '0px 0px 600px' })
     expect(onActive).toHaveBeenCalledWith('b')
   })
 
-  it('does not call the callback when nothing intersects', () => {
-    const observers = stubDom({ a: { id: 'a' } })
+  it('measures again when the window changes, once a frame, and stops when told to', () => {
+    const { page, listeners, frames, tell } = stubPage(places)
     const onActive = vi.fn()
-    observeHeadings(['a'], onActive)
-    const entries = [
-      { isIntersecting: false, target: { id: 'a' } },
-    ] as unknown as IntersectionObserverEntry[]
-    observers[0].callback(entries, {} as IntersectionObserver)
-    expect(onActive).not.toHaveBeenCalled()
-  })
-
-  it('returns a cleanup function that disconnects the observer', () => {
-    const observers = stubDom({ a: { id: 'a' } })
-    const disconnect = observeHeadings(['a'], () => {})
-    expect(observers[0].disconnected).toBe(false)
-    disconnect()
-    expect(observers[0].disconnected).toBe(true)
+    const stop = observeHeadings(ids, onActive)
+    page.clientHeight = 8000
+    tell('resize')
+    // A window that tall shows b above its line too.
+    expect(onActive).toHaveBeenLastCalledWith('b')
+    listeners.get('scroll')!()
+    listeners.get('scroll')!()
+    expect(frames.size).toBe(1)
+    stop()
+    expect(frames.size).toBe(0)
+    expect(listeners.size).toBe(0)
   })
 })

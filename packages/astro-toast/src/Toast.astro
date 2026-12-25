@@ -1,6 +1,8 @@
 ---
 import {
   toastVariants,
+  toastIconPaths,
+  toastIconClass,
   toastContentClass,
   toastTitleClass,
   toastDescriptionClass,
@@ -28,6 +30,12 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
    * then dispatches a bubbling `rfr-toast-action` event from the toast.
    */
   actionLabel?: string
+  /**
+   * Whether the toast shows the icon of its variant, or what the `icon` slot
+   * holds in place of it (default: true). Without an icon, say the status in
+   * words, because color alone does not tell it to everyone.
+   */
+  icon?: boolean
   /** Accessible name of the dismiss button (default: "Dismiss"). */
   dismissLabel?: string
 }
@@ -39,10 +47,13 @@ const {
   message,
   title,
   actionLabel,
+  icon = true,
   dismissLabel = DEFAULT_TOAST_DISMISS_LABEL,
   class: className,
   ...props
 } = Astro.props
+
+const iconPath = toastIconPaths[variant]
 
 // On its own a toast is its own role="alert" live region. Inside a <Toaster>,
 // the toaster's script removes that role and announces the toast through the
@@ -53,12 +64,20 @@ const {
   data-rfr-toast
   data-rfr-toast-variant={variant}
   data-rfr-toast-duration={duration}
-  role="alert"
-  aria-live="assertive"
-  aria-atomic="true"
   class={cn(toastVariants({ variant }), className)}
-  {...props}
+  {...{ role: 'alert', 'aria-live': 'assertive', 'aria-atomic': 'true', ...props }}
 >
+  {
+    icon && (iconPath || Astro.slots.has('icon')) && (
+      <span class={toastIconClass} aria-hidden="true" data-rfr-toast-icon>
+        <slot name="icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d={iconPath} />
+          </svg>
+        </slot>
+      </span>
+    )
+  }
   {
     title ? (
       <div class={toastContentClass}>

@@ -3,10 +3,16 @@ import {
   createLanguageSelector,
   selectorVariants,
   optionVariants,
+  languageSelectorRootClass,
+  languageSelectorValueClass,
+  languageSelectorIconClass,
+  languageSelectorListClass,
+  languageSelectorGroupClass,
+  languageSelectorCheckClass,
   type LanguageSelectorAPI,
   type LanguageOption,
 } from '@refraction-ui/language-selector'
-import { cn, devWarn } from '@refraction-ui/shared'
+import { cn, devWarn, openList } from '@refraction-ui/shared'
 
 /* ------------------------------------------------------------------ */
 /*  Context                                                            */
@@ -35,6 +41,21 @@ function useLanguageSelectorContext(): LanguageSelectorContextValue {
   return ctx
 }
 
+/** Layout can only be read in a browser; on the server the effect does nothing. */
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? React.useLayoutEffect : React.useEffect
+
+/** What the chevron and the check have in common. */
+const ICON = {
+  xmlns: 'http://www.w3.org/2000/svg',
+  viewBox: '0 0 24 24',
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 2,
+  strokeLinecap: 'round',
+  strokeLinejoin: 'round',
+  'aria-hidden': 'true',
+} as const
+
 /* ------------------------------------------------------------------ */
 /*  LanguageSelector (root component)                                  */
 /* ------------------------------------------------------------------ */
@@ -46,10 +67,14 @@ export interface LanguageSelectorProps {
   multiple?: boolean
   placeholder?: string
   className?: string
+  /** Names the field and its list for assistive technology. Defaults to `Language`. */
+  'aria-label'?: string
+  /** The id of a visible label that names them instead. */
+  'aria-labelledby'?: string
 }
 
 export const LanguageSelector = React.forwardRef<HTMLDivElement, LanguageSelectorProps>(
-  function LanguageSelector({ value: controlledValue, onValueChange, options, multiple = false, placeholder = 'Select language...', className }: LanguageSelectorProps, ref) {
+  function LanguageSelector({ value: controlledValue, onValueChange, options, multiple = false, placeholder = 'Select language...', className, 'aria-label': ariaLabel = 'Language', 'aria-labelledby': labelledBy }: LanguageSelectorProps, ref) {
   const initialValues = Array.isArray(controlledValue)
     ? controlledValue
     : controlledValue
@@ -57,8 +82,20 @@ export const LanguageSelector = React.forwardRef<HTMLDivElement, LanguageSelecto
       : []
 
   const [selectedValues, setSelectedValues] = React.useState<string[]>(initialValues)
+  // A new `value` from outside replaces the choice made here.
+  const givenValue = JSON.stringify(initialValues)
+  const [lastGivenValue, setLastGivenValue] = React.useState(givenValue)
+  if (givenValue !== lastGivenValue) {
+    setLastGivenValue(givenValue)
+    setSelectedValues(initialValues)
+  }
   const [isOpen, setIsOpen] = React.useState(false)
-  const containerRef = React.useRef<HTMLDivElement>(null)
+  const containerRef = React.useRef<HTMLDivElement | null>(null)
+  const triggerRef = React.useRef<HTMLButtonElement>(null)
+  const listRef = React.useRef<HTMLUListElement>(null)
+  // The same on the server and after every render, unlike the core's counter.
+  const listId = `rfr-lang-sel-${React.useId()}`
+  const name = labelledBy ? { 'aria-labelledby': labelledBy } : { 'aria-label': ariaLabel }
   const mergedRef = React.useCallback(
     (node: HTMLDivElement | null) => {
       containerRef.current = node
@@ -101,6 +138,7 @@ export const LanguageSelector = React.forwardRef<HTMLDivElement, LanguageSelecto
         setSelectedValues([val])
         onValueChange?.(val)
         setIsOpen(false)
+        triggerRef.current?.focus()
       }
     },
     [multiple, selectedValues, onValueChange],
@@ -119,12 +157,18 @@ export const LanguageSelector = React.forwardRef<HTMLDivElement, LanguageSelecto
         setIsOpen((prev) => !prev)
       } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         if (!isOpen) {
+          e.preventDefault()
           setIsOpen(true)
         }
       }
     },
     [isOpen],
   )
+
+  useIsomorphicLayoutEffect(() => {
+    if (!isOpen || !listRef.current) return
+    return openList(listRef.current, triggerRef.current, () => setIsOpen(false))
+  }, [isOpen])
 
   // Click outside to close
   React.useEffect(() => {
@@ -166,34 +210,69 @@ export const LanguageSelector = React.forwardRef<HTMLDivElement, LanguageSelecto
     return { groups, ungrouped }
   }, [options])
 
-  const displayLabel = selectedValues.length > 0
-    ? options
-        .filter((o) => selectedValues.includes(o.value))
-        .map((o) => o.label)
-        .join(', ')
-    : placeholder
+  const selectedLabels = options.filter((o) => selectedValues.includes(o.value)).map((o) => o.label)
+
+  const renderOption = (opt: LanguageOption) => {
+    const isSelected = selectedValues.includes(opt.value)
+    return React.createElement(
+      'li',
+      {
+        key: opt.value,
+        ...api.getOptionProps(opt.value),
+        tabIndex: 0,
+        className: optionVariants({ selected: isSelected ? 'true' : 'false' }),
+        onClick: () => handleToggle(opt.value),
+        onKeyDown: (e: React.KeyboardEvent) => {
+          if (e.key !== 'Enter' && e.key !== ' ') return
+          e.preventDefault()
+          handleToggle(opt.value)
+        },
+      },
+      React.createElement('span', { className: 'min-w-0 break-words' }, opt.label),
+      isSelected &&
+        React.createElement(
+          'svg',
+          { ...ICON, className: languageSelectorCheckClass },
+          React.createElement('path', { d: 'M20 6L9 17l-5-5' }),
+        ),
+    )
+  }
 
   return React.createElement(
     LanguageSelectorContext.Provider,
     { value: ctx },
     React.createElement(
       'div',
-      { ref: mergedRef, className: cn('rfr-language-selector relative inline-block', className) },
+      { ref: mergedRef, className: cn('rfr-language-selector', languageSelectorRootClass, className) },
       // Trigger
       React.createElement(
         'button',
         {
+          ref: triggerRef,
           type: 'button',
+          'data-state': isOpen ? 'open' : 'closed',
           role: api.triggerProps.role,
+          ...name,
           'aria-expanded': isOpen,
-          'aria-controls': api.triggerProps['aria-controls'],
+          'aria-controls': listId,
           'aria-haspopup': api.triggerProps['aria-haspopup'],
           className: selectorVariants(),
           onClick: handleTriggerClick,
           onKeyDown: handleKeyDown,
         },
-        React.createElement('span', null, displayLabel),
-        React.createElement('span', { 'aria-hidden': 'true', className: 'ml-2' }, '\u25BE'),
+        React.createElement(
+          'span',
+          {
+            className: languageSelectorValueClass,
+            'data-placeholder': selectedLabels.length > 0 ? undefined : '',
+          },
+          selectedLabels.length > 0 ? selectedLabels.join(', ') : placeholder,
+        ),
+        React.createElement(
+          'svg',
+          { ...ICON, className: languageSelectorIconClass },
+          React.createElement('path', { d: 'm6 9 6 6 6-6' }),
+        ),
       ),
       // Dropdown
       isOpen &&
@@ -201,58 +280,23 @@ export const LanguageSelector = React.forwardRef<HTMLDivElement, LanguageSelecto
           'ul',
           {
             role: api.contentProps.role,
-            id: api.contentProps.id,
+            ...name,
+            ref: listRef,
+            id: listId,
             ...(multiple ? { 'aria-multiselectable': true } : {}),
-            className:
-              'absolute top-full left-0 w-full mt-1 rounded-md border bg-popover text-popover-foreground shadow-md z-50 overflow-auto max-h-60',
+            className: languageSelectorListClass,
           },
           // Render grouped options
           ...[...grouped.groups.entries()].map(([group, opts]) =>
             React.createElement(
               'li',
               { key: group, role: 'presentation' },
-              React.createElement(
-                'div',
-                { className: 'px-3 py-1 text-xs font-semibold text-muted-foreground uppercase' },
-                group,
-              ),
-              React.createElement(
-                'ul',
-                { role: 'group', 'aria-label': group },
-                ...opts.map((opt) => {
-                  const optProps = api.getOptionProps(opt.value)
-                  const isSelected = selectedValues.includes(opt.value)
-                  return React.createElement(
-                    'li',
-                    {
-                      key: opt.value,
-                      ...optProps,
-                      className: optionVariants({ selected: isSelected ? 'true' : 'false' }),
-                      onClick: () => handleToggle(opt.value),
-                    },
-                    isSelected && React.createElement('span', { 'aria-hidden': 'true' }, '\u2713'),
-                    React.createElement('span', null, opt.label),
-                  )
-                }),
-              ),
+              React.createElement('div', { className: languageSelectorGroupClass, 'aria-hidden': 'true' }, group),
+              React.createElement('ul', { role: 'group', 'aria-label': group }, ...opts.map(renderOption)),
             ),
           ),
           // Ungrouped options
-          ...grouped.ungrouped.map((opt) => {
-            const optProps = api.getOptionProps(opt.value)
-            const isSelected = selectedValues.includes(opt.value)
-            return React.createElement(
-              'li',
-              {
-                key: opt.value,
-                ...optProps,
-                className: optionVariants({ selected: isSelected ? 'true' : 'false' }),
-                onClick: () => handleToggle(opt.value),
-              },
-              isSelected && React.createElement('span', { 'aria-hidden': 'true' }, '\u2713'),
-              React.createElement('span', null, opt.label),
-            )
-          }),
+          ...grouped.ungrouped.map(renderOption),
         ),
     ),
   )

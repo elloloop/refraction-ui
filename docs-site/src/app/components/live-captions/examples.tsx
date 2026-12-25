@@ -1,34 +1,43 @@
 'use client'
 
 import * as React from 'react'
+import { Button } from '@refraction-ui/react-button'
 import { LiveCaptions } from '@refraction-ui/react-live-captions'
 import type { CaptionCue } from '@refraction-ui/react-live-captions'
+import { Scenery } from '../scenery'
 
 interface LiveCaptionsExamplesProps {
   section: 'single-line' | 'two-speakers' | 'interim'
 }
 
+const frame = 'rounded-[var(--card-radius,var(--radius))] border border-border'
+
 export function LiveCaptionsExamples({ section }: LiveCaptionsExamplesProps) {
   if (section === 'single-line') {
-    const cues: CaptionCue[] = [
-      { id: '1', text: 'the bottleneck is review capacity', final: true },
-    ]
     return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <LiveCaptions cues={cues} maxLines={1} />
-      </div>
+      <Film scene="sea">
+        <LiveCaptions
+          cues={[{ id: '1', text: 'Nobody had set foot on the island for eleven years.', final: true }]}
+          maxLines={1}
+          position="absolute"
+          className="inset-x-4 bottom-4 text-center"
+        />
+      </Film>
     )
   }
 
   if (section === 'two-speakers') {
-    const cues: CaptionCue[] = [
-      { id: '1', speaker: 'Maya', text: 'the bottleneck is review capacity', final: true },
-      { id: '2', speaker: 'Alex', text: 'agreed, let me pull up the dashboard', final: true },
-    ]
     return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <LiveCaptions cues={cues} maxLines={2} />
-      </div>
+      <Film scene="night">
+        <LiveCaptions
+          cues={[
+            { id: '1', speaker: 'Mina', text: 'Is that the lighthouse?', final: true },
+            { id: '2', speaker: 'Theo', text: 'No, that is the moon.', final: true },
+          ]}
+          position="absolute"
+          className="inset-x-4 bottom-4"
+        />
+      </Film>
     )
   }
 
@@ -39,33 +48,53 @@ export function LiveCaptionsExamples({ section }: LiveCaptionsExamplesProps) {
   return null
 }
 
-function InterimExample() {
-  const [cues, setCues] = React.useState<CaptionCue[]>([
-    { id: '1', speaker: 'Maya', text: 'the bottleneck is review capacity', final: true },
-    { id: '2', speaker: 'Alex', text: 'agreed, let me pull up', final: false },
-  ])
+function Film({ scene, children }: { scene: 'sea' | 'night'; children: React.ReactNode }) {
+  return (
+    <div className={`relative h-72 overflow-hidden ${frame}`}>
+      <Scenery wide scene={scene} className="absolute inset-0 size-full" />
+      {children}
+    </div>
+  )
+}
 
-  const finalise = () => {
-    setCues((prev) =>
-      prev.map((c) =>
-        c.id === '2' ? { ...c, text: 'agreed, let me pull up the dashboard', final: true } : c,
-      ),
-    )
-  }
+const answer = 'We could take the early ferry and be back for lunch.'.split(' ')
+
+function InterimExample() {
+  const [heard, setHeard] = React.useState(5)
+  const [speaking, setSpeaking] = React.useState(false)
+
+  React.useEffect(() => {
+    if (!speaking) return
+    if (heard === answer.length) {
+      setSpeaking(false)
+      return
+    }
+    const timer = setTimeout(() => setHeard(heard + 1), 300)
+    return () => clearTimeout(timer)
+  }, [heard, speaking])
+
+  const done = heard === answer.length
+  const cues: CaptionCue[] = [
+    { id: '1', speaker: 'Mina', text: 'What are we doing tomorrow?', final: true },
+    { id: '2', speaker: 'Theo', text: answer.slice(0, heard).join(' '), final: done },
+  ]
 
   return (
-    <div className="rounded-xl border border-border bg-card p-8 space-y-4">
-      <LiveCaptions cues={cues} maxLines={2} />
-      <p className="text-xs text-muted-foreground">
-        The second line is interim (non-final) — dimmed and italic while speech is in flight.
-      </p>
-      <button
-        type="button"
-        onClick={finalise}
-        className="text-xs underline text-primary"
-      >
-        Finalise cue
-      </button>
+    <div className={`space-y-4 bg-card p-6 sm:p-8 ${frame}`}>
+      <LiveCaptions cues={cues} />
+      <div className="flex justify-center">
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={speaking}
+          onClick={() => {
+            if (done) setHeard(1)
+            setSpeaking(true)
+          }}
+        >
+          {done ? 'Hear it again' : 'Let Theo finish'}
+        </Button>
+      </div>
     </div>
   )
 }

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import * as React from 'react'
 import { renderToString } from 'react-dom/server'
@@ -100,7 +101,7 @@ describe('ContextMenu (SSR)', () => {
   it('tags destructive items with a data-variant hook and the destructive tone', () => {
     const html = renderMenu(true)
     expect(html).toContain('data-variant="destructive"')
-    expect(html).toContain('text-destructive')
+    expect(html).toContain('--destructive-text')
   })
 
   it('links a closed sub-trigger as a collapsed menu popup', () => {

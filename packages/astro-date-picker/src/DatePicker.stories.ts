@@ -20,6 +20,13 @@ export const Default = {
   }
 }
 
+export const Native = {
+  args: {
+    value: '2026-06-15',
+    native: true,
+  },
+}
+
 export const WithPresets = {
   args: {
     presets: [...createDefaultDatePresets(), { id: 'in-two-weeks', label: 'In two weeks', days: 14 }],

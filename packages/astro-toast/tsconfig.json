@@ -6,6 +6,6 @@
     "noEmit": true,
     "rootDir": "."
   },
-  "include": ["src/**/*.ts", "__tests__", "browser_test"],
+  "include": ["src/**/*.ts", "__tests__", "browser_test", "astro-env.d.ts"],
   "exclude": ["src/**/*.stories.ts"]
 }

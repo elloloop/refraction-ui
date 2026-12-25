@@ -7,14 +7,12 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
 }
 
 const { status, class: className, ...props } = Astro.props
-const api = createStep()
+const api = createStep(status)
 ---
 
 <div
   class={cn(stepVariants({ status }), className)}
-  data-state={status ?? 'upcoming'}
-  {...api.dataAttributes}
-  {...props}
+  {...{ ...api.dataAttributes, ...props }}
 >
   <slot />
 </div>

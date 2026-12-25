@@ -44,13 +44,13 @@ test('select: open listbox', async ({ page }) => {
 
 test('popover: open', async ({ page }) => {
   await gotoComponent(page, 'popover')
-  const trigger = page.getByRole('button', { name: 'Open Popover' })
+  const trigger = page.getByRole('button', { name: 'Share', exact: true })
   const content = page.getByRole('dialog')
   await retryUntil(
     () => trigger.click(),
     async () => {
       await expect(content).toBeVisible({ timeout: 2_000 })
-      await expect(content).toContainText('Popover Title', { timeout: 2_000 })
+      await expect(content).toContainText('Share this document', { timeout: 2_000 })
     },
   )
   await page.waitForTimeout(SETTLE_MS)
@@ -73,7 +73,7 @@ test('tooltip: visible after hover', async ({ page }) => {
     },
     async () => {
       await expect(tooltip).toBeVisible({ timeout: 2_000 })
-      await expect(tooltip).toHaveText('Instant tooltip (no delay)', { timeout: 2_000 })
+      await expect(tooltip).toHaveText('Shown at once', { timeout: 2_000 })
     },
   )
   await page.waitForTimeout(SETTLE_MS)
@@ -146,7 +146,7 @@ test('tabs: second tab selected', async ({ page }) => {
     () => notificationsTab.click(),
     async () => {
       await expect(notificationsTab).toHaveAttribute('aria-selected', 'true', { timeout: 2_000 })
-      await expect(page.getByText('Notification Preferences')).toBeVisible({ timeout: 2_000 })
+      await expect(page.getByText('Choose what you want to hear about.')).toBeVisible({ timeout: 2_000 })
     },
   )
   await page.waitForTimeout(SETTLE_MS)
@@ -248,7 +248,7 @@ test('slide-viewer: on slide 2 after next', async ({ page }) => {
   const next = page.getByRole('button', { name: 'Next slide' })
   await retryUntil(
     () => next.click(),
-    () => expect(page.getByText('Key features overview')).toBeVisible({ timeout: 2_000 }),
+    () => expect(page.getByRole('heading', { name: 'Two steps, one leaf' })).toBeVisible({ timeout: 2_000 }),
   )
   await page.waitForTimeout(SETTLE_MS)
   await expect(page).toHaveScreenshot('interaction-slide-viewer-slide-2.png', {
@@ -276,14 +276,14 @@ test('reaction-bar: after reacting', async ({ page }) => {
 
 test('accordion: expanded', async ({ page }) => {
   await gotoComponent(page, 'accordion')
-  const trigger = page.getByRole('button', { name: 'Is it accessible?' })
+  const trigger = page.getByRole('button', { name: 'Where is my data kept?' })
   await expect(trigger).toHaveAttribute('aria-expanded', 'false')
   await retryUntil(
     () => trigger.click(),
     async () => {
       await expect(trigger).toHaveAttribute('aria-expanded', 'true', { timeout: 2_000 })
       await expect(
-        page.getByText('Yes. It adheres to the WAI-ARIA design pattern for an accordion component.'),
+        page.getByText('In the region you choose when you create the workspace. You can export all of it whenever you like.'),
       ).toBeVisible({ timeout: 2_000 })
     },
   )

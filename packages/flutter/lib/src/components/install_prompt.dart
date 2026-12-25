@@ -1,8 +1,74 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import '../internal/rise_in.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'button.dart';
+
+/// The look of a [RefractionInstallPrompt], down to the pixel.
+///
+/// What a field leaves out comes from the theme's tokens. Its buttons follow the
+/// theme's `RefractionButtonStyle`.
+class RefractionInstallPromptStyle
+    extends RefractionComponentStyle<RefractionInstallPromptStyle> {
+  /// The fill.
+  final Color? background;
+
+  /// The message.
+  final Color? foreground;
+
+  /// The line above the banner.
+  final Color? borderColor;
+
+  /// The width of that line.
+  final double? borderWidth;
+
+  /// The shadow.
+  final List<BoxShadow>? shadow;
+
+  /// The room around the content.
+  final EdgeInsetsGeometry? padding;
+
+  /// The room between the message and the buttons.
+  final double? gap;
+
+  /// The most its content is wide. The banner itself spans the screen.
+  final double? maxWidth;
+
+  /// The message, on top of the theme's body text. Its color is [foreground].
+  final TextStyle? textStyle;
+
+  /// Creates a style. Everything is optional.
+  const RefractionInstallPromptStyle({
+    this.background,
+    this.foreground,
+    this.borderColor,
+    this.borderWidth,
+    this.shadow,
+    this.padding,
+    this.gap,
+    this.maxWidth,
+    this.textStyle,
+  });
+
+  @override
+  RefractionInstallPromptStyle merge(RefractionInstallPromptStyle? other) {
+    if (other == null) return this;
+    return RefractionInstallPromptStyle(
+      background: background ?? other.background,
+      foreground: foreground ?? other.foreground,
+      borderColor: borderColor ?? other.borderColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      shadow: shadow ?? other.shadow,
+      padding: padding ?? other.padding,
+      gap: gap ?? other.gap,
+      maxWidth: maxWidth ?? other.maxWidth,
+      textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
+    );
+  }
+}
 
 /// A bottom banner prompting the user to install the application.
 ///
@@ -36,6 +102,9 @@ class RefractionInstallPrompt extends StatefulWidget {
   /// Typically loaded from local storage by the caller.
   final bool initialDismissed;
 
+  /// The look of this one banner, before the theme's own install prompt style.
+  final RefractionInstallPromptStyle? style;
+
   /// Creates a [RefractionInstallPrompt].
   const RefractionInstallPrompt({
     super.key,
@@ -46,6 +115,7 @@ class RefractionInstallPrompt extends StatefulWidget {
     this.onInstall,
     this.onDismiss,
     this.initialDismissed = false,
+    this.style,
   });
 
   @override
@@ -139,58 +209,70 @@ class RefractionInstallPromptState extends State<RefractionInstallPrompt> {
     if (!_isVisible) return const SizedBox.shrink();
 
     final theme = RefractionTheme.of(context).data;
+    final style = RefractionComponentStyle.resolve(context, widget.style);
+    final colors = theme.colors;
+    final body = theme.resolvedTypography.body;
+    final line = style?.borderWidth ?? theme.borderWidth;
 
     return Semantics(
       container: true,
       label: 'Install application',
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
-        decoration: BoxDecoration(
-          color: theme.colors.background,
-          border: Border(top: BorderSide(color: theme.colors.border)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.1),
-              blurRadius: 10,
-              offset: const Offset(0, -2),
-            ),
-          ],
-        ),
-        child: SafeArea(
-          top: false,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: Text(
-                  widget.message,
-                  style: theme.textStyle.copyWith(
-                    color: theme.colors.foreground,
-                    fontSize: 14,
-                  ),
+      child: RiseIn(
+        child: Container(
+          width: double.infinity,
+          padding:
+              style?.padding ??
+              EdgeInsets.symmetric(
+                horizontal: theme.spacingLg,
+                vertical: theme.spacingMd,
+              ),
+          decoration: BoxDecoration(
+            color: style?.background ?? colors.popover,
+            border: line > 0
+                ? Border(
+                    top: BorderSide(
+                      color: style?.borderColor ?? colors.border,
+                      width: line,
+                    ),
+                  )
+                : null,
+            boxShadow: style?.shadow ?? theme.elevationLg,
+          ),
+          child: SafeArea(
+            top: false,
+            child: Center(
+              heightFactor: 1,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: style?.maxWidth ?? 1024),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        widget.message,
+                        style: body
+                            .copyWith(fontWeight: FontWeight.w500)
+                            .merge(style?.textStyle)
+                            .copyWith(
+                              color:
+                                  style?.foreground ?? colors.popoverForeground,
+                            ),
+                      ),
+                    ),
+                    SizedBox(width: style?.gap ?? theme.spacingLg),
+                    RefractionButton(
+                      variant: RefractionButtonVariant.ghost,
+                      onPressed: _handleDismiss,
+                      child: Text(widget.dismissLabel),
+                    ),
+                    SizedBox(width: theme.spacingSm),
+                    RefractionButton(
+                      onPressed: _handleInstall,
+                      child: Text(widget.installLabel),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 16),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  RefractionButton(
-                    variant: RefractionButtonVariant.ghost,
-                    size: RefractionButtonSize.sm,
-                    onPressed: _handleDismiss,
-                    child: Text(widget.dismissLabel),
-                  ),
-                  const SizedBox(width: 8),
-                  RefractionButton(
-                    variant: RefractionButtonVariant.primary,
-                    size: RefractionButtonSize.sm,
-                    onPressed: _handleInstall,
-                    child: Text(widget.installLabel),
-                  ),
-                ],
-              ),
-            ],
+            ),
           ),
         ),
       ),

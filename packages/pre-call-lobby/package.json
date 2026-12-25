@@ -25,6 +25,9 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
+    "@refraction-ui/button": "workspace:*",
+    "@refraction-ui/call-controls": "workspace:*",
+    "@refraction-ui/select": "workspace:*",
     "@refraction-ui/shared": "workspace:*"
   },
   "devDependencies": {},

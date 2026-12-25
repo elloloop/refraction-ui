@@ -1,6 +1,13 @@
 ---
-import { CommandInputCore } from '@refraction-ui/command-input';
+import { commandInputFieldClass, commandInputWrapperClass } from '@refraction-ui/command-input'
+
+interface Props extends astroHTML.JSX.HTMLAttributes {
+  placeholder?: string
+}
+
+const { class: className, ...props } = Astro.props
 ---
-<div class="refraction-command-input">
-  <slot />
+
+<div class:list={[commandInputWrapperClass, className]}>
+  <div contenteditable="plaintext-only" class={commandInputFieldClass} {...{ role: 'textbox', ...props }}><slot /></div>
 </div>

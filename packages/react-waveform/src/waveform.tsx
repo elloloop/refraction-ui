@@ -6,7 +6,9 @@ import {
   isWaveformSampleInput,
   normalizeSmoothing,
   normalizeWaveformSamples,
+  onWaveformPaintChange,
   prepareWaveformCanvas,
+  readWaveformPaint,
   smoothWaveformSamples,
   toCssDimension,
   waveformCanvasVariants,
@@ -142,6 +144,8 @@ export const Waveform = React.forwardRef<HTMLDivElement, WaveformProps>(
       let size = measureWaveform(root, api.config.width, api.config.height)
       let frame: AnimationFrame | TimeoutFrame | null = null
       let disposed = false
+      const still = api.config.paused || prefersReducedMotion
+      const given = samples != null || isWaveformSampleInput(source)
 
       const cancelFrame = () => {
         if (frame == null) return
@@ -169,7 +173,8 @@ export const Waveform = React.forwardRef<HTMLDivElement, WaveformProps>(
           return readAnalyserSamples(analyser, api.config.barCount, floatBufferRef, byteBufferRef)
         }
 
-        return createIntensitySamples(api.config.intensity, api.config.barCount, phase)
+        // At full level: `drawWaveform` below scales every sample by the intensity.
+        return createIntensitySamples(undefined, api.config.barCount, phase)
       }
 
       const draw = (time = typeof performance === 'undefined' ? 0 : performance.now()) => {
@@ -181,17 +186,21 @@ export const Waveform = React.forwardRef<HTMLDivElement, WaveformProps>(
         if (!context) return
 
         const nextSamples = readSamples(time / 1000)
-        const renderedSamples = smoothWaveformSamples(
-          previousSamplesRef.current ?? undefined,
-          nextSamples,
-          api.config.smoothing,
-        )
+        // Given samples drawn once are drawn as they are: with no next frame,
+        // smoothing would leave most of the previous picture on screen.
+        const renderedSamples = still && given
+          ? nextSamples
+          : smoothWaveformSamples(
+              previousSamplesRef.current ?? undefined,
+              nextSamples,
+              api.config.smoothing,
+            )
 
         previousSamplesRef.current = renderedSamples
 
         drawWaveform(context, renderedSamples, size, {
+          ...readWaveformPaint(canvas),
           variant: api.config.variant,
-          color: resolveCanvasColor(root, api.config.color),
           intensity: api.config.intensity,
           amplitude: api.config.amplitude,
           barCount: api.config.barCount,
@@ -199,7 +208,7 @@ export const Waveform = React.forwardRef<HTMLDivElement, WaveformProps>(
       }
 
       const schedule = () => {
-        if (disposed || api.config.paused || prefersReducedMotion) return
+        if (disposed || still) return
 
         if (typeof window.requestAnimationFrame === 'function') {
           frame = window.requestAnimationFrame(tick)
@@ -225,11 +234,13 @@ export const Waveform = React.forwardRef<HTMLDivElement, WaveformProps>(
           : null
 
       observer?.observe(root)
+      const stopWatchingPaint = onWaveformPaintChange(canvas, () => draw())
 
       return () => {
         disposed = true
         cancelFrame()
         observer?.disconnect()
+        stopWatchingPaint()
       }
     }, [
       api.config.barCount,
@@ -328,18 +339,6 @@ function measureWaveform(
     width: Math.max(1, Math.round(rect.width || element.clientWidth || fallbackWidth)),
     height: Math.max(1, Math.round(rect.height || element.clientHeight || fallbackHeight)),
   }
-}
-
-function resolveCanvasColor(element: HTMLElement, color: string): string {
-  const variableMatch = color.match(/^var\((--[^),\s]+)(?:,[^)]+)?\)$/)
-
-  if (!variableMatch || typeof window.getComputedStyle !== 'function') {
-    return color
-  }
-
-  const value = window.getComputedStyle(element).getPropertyValue(variableMatch[1]).trim()
-
-  return value || color
 }
 
 function isAnalyserSource(value: WaveformSource | undefined): value is AnalyserNode {

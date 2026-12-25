@@ -1,5 +1,6 @@
 ---
 import Skeleton from './Skeleton.astro'
+import { skeletonTextClass } from '@refraction-ui/skeleton'
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
@@ -15,7 +16,7 @@ const { lines = 3, animate, class: className, ...props } = Astro.props
 const lineWidths = ['100%', '92%', '85%', '96%', '78%', '88%', '94%', '82%']
 ---
 
-<div class={cn('space-y-2', className)} {...props}>
+<div class={cn(skeletonTextClass, className)} {...props}>
   {Array.from({ length: lines }, (_, i) => (
     <Skeleton shape="text" width={lineWidths[i % lineWidths.length]} animate={animate} />
   ))}

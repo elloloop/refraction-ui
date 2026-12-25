@@ -1,0 +1,22 @@
+---
+import { accordionContentClipClass, accordionContentTextClass, accordionContentVariants } from '@refraction-ui/accordion'
+import { cn } from '@refraction-ui/shared'
+
+interface Props extends astroHTML.JSX.HTMLAttributes {}
+
+const { id = '', class: className, ...props } = Astro.props
+// The two attributes in front are read by accordion-parts.ts, in this order.
+---
+
+<div
+  data-rfr-accordion-content={id}
+  data-state="closed"
+  data-moved="false"
+  role="region"
+  class={cn(accordionContentVariants(), className)}
+  {...props}
+>
+  <div class={accordionContentClipClass}>
+    <div class={accordionContentTextClass}><slot /></div>
+  </div>
+</div>

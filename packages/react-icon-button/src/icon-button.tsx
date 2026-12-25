@@ -1,18 +1,19 @@
 import * as React from 'react'
 import {
   createIconButton,
-  computeIconButtonTooltipPosition,
   isIconButtonLabelValid,
   iconButtonVariants,
   iconButtonHitAreaClass,
-  iconButtonIconClass,
+  iconButtonIconVariants,
   iconButtonTooltipTriggerClass,
   iconButtonTooltipClass,
+  iconButtonTooltipRowClass,
+  iconButtonShortcutClass,
   ICON_BUTTON_TOOLTIP_DELAY_MS,
   type IconButtonSize,
-  type IconButtonTooltipPosition,
 } from '@refraction-ui/icon-button'
 import { Button, type ButtonVariant } from '@refraction-ui/react-button'
+import { ShortcutBadge } from '@refraction-ui/react-keyboard-shortcut'
 import { Tooltip, TooltipTrigger, TooltipContent } from '@refraction-ui/react-tooltip'
 import { cn, devWarn } from '@refraction-ui/shared'
 
@@ -31,6 +32,11 @@ export interface IconButtonProps
   label: string
   /** Show `label` as a tooltip on hover and keyboard focus. */
   showTooltip?: boolean
+  /**
+   * Keys that do the same, such as `Ctrl+K`, shown after the label in the
+   * tooltip. The app listens for them, with `useShortcut` for example.
+   */
+  shortcutHint?: string
   /** Button variant. */
   variant?: ButtonVariant
   /** Visual size (maps onto Button's square icon sizes). */
@@ -41,84 +47,6 @@ export interface IconButtonProps
   minTapTarget?: number
   /** Toggle state → `aria-pressed`. Omit for a plain (non-toggle) button. */
   pressed?: boolean
-}
-
-const ESCAPE_KEY = 'Escape'
-
-// useLayoutEffect warns during SSR on React 18; the measurement only matters
-// in the browser.
-const useIsomorphicLayoutEffect =
-  typeof window !== 'undefined' ? React.useLayoutEffect : React.useEffect
-
-function viewportSize() {
-  const root = document.documentElement
-  return {
-    width: root.clientWidth || window.innerWidth,
-    height: root.clientHeight || window.innerHeight,
-  }
-}
-
-/**
- * Open state + viewport placement for the label tooltip. Tooltip owns the
- * hover/focus delay; this hook adds the disabled gate, Escape dismissal
- * (WCAG 1.4.13) and placement next to the button.
- */
-function useIconButtonTooltip(
-  enabled: boolean,
-  buttonRef: React.RefObject<HTMLButtonElement | null>,
-) {
-  const [open, setOpen] = React.useState(false)
-  const [position, setPosition] = React.useState<IconButtonTooltipPosition | null>(null)
-  const contentRef = React.useRef<HTMLDivElement>(null)
-  // After Escape, stay closed until the pointer/focus leaves; otherwise a
-  // pending hover/focus delay would reopen it straight away.
-  const dismissedRef = React.useRef(false)
-  const isOpen = enabled && open
-
-  const onOpenChange = React.useCallback(
-    (next: boolean) => {
-      if (!next) {
-        dismissedRef.current = false
-        setOpen(false)
-        setPosition(null)
-        return
-      }
-      if (!enabled || dismissedRef.current) return
-      setOpen(true)
-    },
-    [enabled],
-  )
-
-  const dismiss = React.useCallback(() => {
-    dismissedRef.current = true
-    setOpen(false)
-    setPosition(null)
-  }, [])
-
-  React.useEffect(() => {
-    if (!enabled) setOpen(false)
-  }, [enabled])
-
-  useIsomorphicLayoutEffect(() => {
-    if (!isOpen) return
-    const trigger = buttonRef.current
-    const content = contentRef.current
-    if (!trigger || !content) return
-    setPosition(
-      computeIconButtonTooltipPosition({
-        trigger: trigger.getBoundingClientRect(),
-        tooltip: { width: content.offsetWidth, height: content.offsetHeight },
-        viewport: viewportSize(),
-      }),
-    )
-  }, [isOpen, buttonRef])
-
-  // Rendered hidden at the origin for the first (measuring) pass.
-  const contentStyle: React.CSSProperties = position
-    ? { top: position.top, left: position.left }
-    : { top: 0, left: 0, visibility: 'hidden' }
-
-  return { isOpen, onOpenChange, dismiss, contentRef, contentStyle, side: position?.side ?? 'top' }
 }
 
 /**
@@ -138,6 +66,7 @@ export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
       icon,
       label,
       showTooltip = true,
+      shortcutHint,
       variant,
       size = 'default',
       iconSize,
@@ -145,7 +74,6 @@ export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
       pressed,
       disabled = false,
       className,
-      onKeyDown,
       ...props
     },
     ref,
@@ -166,47 +94,31 @@ export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
       pressed,
       disabled,
       showTooltip,
+      shortcutHint,
     })
 
-    const buttonRef = React.useRef<HTMLButtonElement | null>(null)
-    const setRefs = React.useCallback(
-      (node: HTMLButtonElement | null) => {
-        buttonRef.current = node
-        if (typeof ref === 'function') ref(node)
-        else if (ref) ref.current = node
-      },
-      [ref],
-    )
-
-    const tooltip = useIconButtonTooltip(api.tooltipEnabled, buttonRef)
-
-    const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
-      // Dismiss even while the show-delay is pending, so the tooltip doesn't
-      // pop up right after Escape. Don't stop propagation: Escape should still
-      // reach an enclosing dialog.
-      if (event.key === ESCAPE_KEY) tooltip.dismiss()
-      onKeyDown?.(event)
-    }
+    const [open, setOpen] = React.useState(false)
+    // A button disabled under the pointer does not say when the pointer leaves.
+    if (open && !api.tooltipEnabled) setOpen(false)
 
     // The trigger wrapper is always rendered (display: contents) so toggling
     // `disabled`/`showTooltip` never remounts the button and drops focus.
     return (
       <Tooltip
-        open={tooltip.isOpen}
-        onOpenChange={tooltip.onOpenChange}
+        open={open && api.tooltipEnabled}
+        onOpenChange={setOpen}
         delayDuration={ICON_BUTTON_TOOLTIP_DELAY_MS}
       >
         <TooltipTrigger aria-describedby={undefined} className={iconButtonTooltipTriggerClass}>
           <Button
-            ref={setRefs}
+            ref={ref}
             variant={api.variant}
             size={api.buttonSize}
             disabled={disabled}
-            className={cn(iconButtonVariants({ pressedGhost: api.pressedGhost }), className)}
+            className={cn(iconButtonVariants({ size, pressedGhost: api.pressedGhost }), className)}
             {...api.ariaProps}
             {...api.dataAttributes}
             {...props}
-            onKeyDown={handleKeyDown}
           >
             <span
               aria-hidden="true"
@@ -214,21 +126,30 @@ export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
               className={iconButtonHitAreaClass}
               style={api.hitAreaStyle}
             />
-            <span aria-hidden="true" className={iconButtonIconClass} style={api.iconStyle}>
+            <span
+              aria-hidden="true"
+              className={iconButtonIconVariants({ size })}
+              // Without `iconSize` the class sets the size, so a brand can change it.
+              style={iconSize === undefined ? undefined : api.iconStyle}
+            >
               {icon}
             </span>
           </Button>
         </TooltipTrigger>
         <TooltipContent
-          ref={tooltip.contentRef}
           // The label is already the accessible name; exposing it again as a
           // tooltip/description would make screen readers say it twice.
           aria-hidden="true"
-          side={tooltip.side}
           className={iconButtonTooltipClass}
-          style={tooltip.contentStyle}
         >
-          {label}
+          {api.shortcutKeys.length > 0 ? (
+            <span className={iconButtonTooltipRowClass}>
+              {label}
+              <ShortcutBadge keys={api.shortcutKeys} className={iconButtonShortcutClass} />
+            </span>
+          ) : (
+            label
+          )}
         </TooltipContent>
       </Tooltip>
     )

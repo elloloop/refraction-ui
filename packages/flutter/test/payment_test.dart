@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+
+import 'choice_helper.dart';
+import 'theme_sweep.dart';
+import 'widget_test_helper.dart' show hover, themed;
 
 void main() {
   Widget buildPayment({
@@ -579,5 +584,162 @@ void main() {
       expect(find.text('£5.00'), findsOneWidget);
       expect(find.text('£55.00'), findsWidgets); // Total
     });
+  });
+
+  RefractionPayment checkout({
+    ValueChanged<String>? onMethod,
+    VoidCallback? onSubmit,
+    String? error,
+    bool processing = false,
+    RefractionPaymentStyle? style,
+  }) => RefractionPayment(
+    items: const [
+      RefractionPaymentItem(
+        id: 'plan',
+        name: 'Team plan',
+        description: 'Billed every month',
+        price: 12,
+        quantity: 3,
+      ),
+      RefractionPaymentItem(id: 'setup', name: 'Setup', price: 20),
+    ],
+    taxAmount: 4.5,
+    shippingAmount: 5,
+    paymentMethods: const [
+      RefractionPaymentMethod(
+        id: 'card',
+        title: 'Card',
+        description: 'Ends in 4242',
+        icon: Icon(Icons.credit_card),
+      ),
+      RefractionPaymentMethod(id: 'bank', title: 'Bank transfer'),
+      RefractionPaymentMethod(id: 'invoice', title: 'Invoice'),
+    ],
+    onPaymentMethodChanged: onMethod,
+    onSubmit: onSubmit ?? () {},
+    errorText: error,
+    isProcessing: processing,
+    style: style,
+  );
+
+  Widget page(Widget child, {RefractionThemeData? theme}) =>
+      themed(SingleChildScrollView(child: child), theme: theme);
+
+  /// The box around the method called [name].
+  AnimatedContainer method(WidgetTester tester, String name) =>
+      drawnBox(tester, find.text(name));
+
+  expectReadableInEveryTheme(
+    'a checkout, and one that failed',
+    () => Column(
+      spacing: 24,
+      children: [
+        checkout(),
+        checkout(error: 'Your card was declined.'),
+      ],
+    ),
+    size: const Size(480, 1800),
+  );
+
+  testWidgets('says how many of an item there are, and only then', (
+    tester,
+  ) async {
+    await tester.pumpWidget(page(checkout()));
+    expect(find.text(r'3 × $12.00'), findsOneWidget);
+    expect(find.textContaining('×'), findsOneWidget);
+  });
+
+  testWidgets('stops at the methods once, and the arrow keys choose', (
+    tester,
+  ) async {
+    final chosen = <String>[];
+    await tester.pumpWidget(page(checkout(onMethod: chosen.add)));
+    await press(tester, LogicalKeyboardKey.tab);
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(chosen, ['bank']);
+    await press(tester, LogicalKeyboardKey.end);
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(chosen, ['bank', 'invoice', 'card']);
+
+    // On to the button.
+    await press(tester, LogicalKeyboardKey.tab);
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(chosen, hasLength(3));
+  });
+
+  testWidgets('a chosen method takes no more room than the others', (
+    tester,
+  ) async {
+    await tester.pumpWidget(page(checkout()));
+    final before = tester.getRect(find.text('Bank transfer'));
+    await tester.tap(find.text('Bank transfer'));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.text('Bank transfer')), before);
+    final colors = RefractionThemeData.minimalLight().colors;
+    expect(ring(method(tester, 'Bank transfer'))?.color, colors.primary);
+    expect(ring(method(tester, 'Invoice')), isNull);
+  });
+
+  testWidgets('a method lights up under the pointer', (tester) async {
+    await tester.pumpWidget(page(checkout()));
+    final before = look(method(tester, 'Invoice')).color;
+    await hover(tester, find.text('Invoice'));
+    expect(look(method(tester, 'Invoice')).color, isNot(before));
+  });
+
+  testWidgets('tells a screen reader what costs how much, and which method is '
+      'chosen', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(page(checkout()));
+    expect(
+      tester.getSemantics(find.text('Setup')),
+      isSemantics(label: 'Setup\n\$20.00'),
+    );
+    expect(
+      tester.getSemantics(find.text('Order Summary')),
+      isSemantics(isHeader: true),
+    );
+    expect(
+      tester.getSemantics(find.text('Card')),
+      isSemantics(
+        label: 'Card\nEnds in 4242',
+        isInMutuallyExclusiveGroup: true,
+        hasCheckedState: true,
+        isChecked: true,
+        hasTapAction: true,
+      ),
+    );
+    expect(
+      tester.getSemantics(find.text('Invoice')),
+      isSemantics(isInMutuallyExclusiveGroup: true, isChecked: false),
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('its style comes before the theme\'s, which comes before the '
+      'tokens', (tester) async {
+    const mine = Color(0xFF102030);
+    const themes = Color(0xFF405060);
+    final data = RefractionThemeData.light().copyWith(
+      componentStyles: const [
+        RefractionPaymentStyle(
+          methodBackground: themes,
+          methodBorderColor: themes,
+          totalStyle: TextStyle(color: themes),
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      page(
+        checkout(style: const RefractionPaymentStyle(methodBackground: mine)),
+        theme: data,
+      ),
+    );
+    expect(look(method(tester, 'Invoice')).color, mine);
+    expect(outline(method(tester, 'Invoice')).color, themes);
+    expect(tester.widget<Text>(find.text('Total')).style!.color, themes);
+    // A hover color left out follows the fill that was set.
+    await hover(tester, find.text('Invoice'));
+    expect(look(method(tester, 'Invoice')).color, mine);
   });
 }

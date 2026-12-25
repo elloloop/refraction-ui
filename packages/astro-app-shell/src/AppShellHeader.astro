@@ -1,13 +1,13 @@
 ---
 /**
  * AppShellHeader — header area within the AppShell.
- * On mobile, automatically renders a hamburger toggle button.
+ * On mobile it has a button that opens the sidebar, if the shell has one.
  */
-import { appShellSidebarToggleStyles } from '@refraction-ui/app-shell'
+import { appShellHeaderStyles, appShellSidebarToggleStyles } from '@refraction-ui/app-shell'
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
-  /** Hide the hamburger menu button */
+  /** Leaves out the button that opens the sidebar on a phone. Without an `AppShellSidebar` there is none. */
   hideToggle?: boolean
 }
 
@@ -15,28 +15,23 @@ const { hideToggle, class: className, ...props } = Astro.props
 ---
 
 <header
-  role="banner"
-  class={cn(
-    'sticky top-0 z-30 flex items-center shrink-0',
-    'h-[var(--shell-header-height)]',
-    'border-b bg-background px-4',
-    className,
-  )}
+  class={cn(appShellHeaderStyles, className)}
   data-rfr-shell-header
-  {...props}
+  {...{ role: 'banner', ...props }}
 >
   {!hideToggle && (
     <button
       type="button"
       aria-label="Toggle sidebar"
       aria-expanded="false"
-      class={cn(appShellSidebarToggleStyles, 'md:hidden')}
-      data-rfr-shell-toggle
+      class={appShellSidebarToggleStyles}
+      style="display:none"
+      data-rfr-shell-toggle="mobile"
     >
       <svg
         xmlns="http://www.w3.org/2000/svg"
-        width="24"
-        height="24"
+        width="20"
+        height="20"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"

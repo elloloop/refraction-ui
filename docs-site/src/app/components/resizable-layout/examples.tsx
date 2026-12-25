@@ -1,38 +1,76 @@
 'use client'
 
-import {
-  ResizableLayout,
-  ResizablePane,
-  ResizableDivider,
-} from '@refraction-ui/react-resizable-layout'
+import { ResizableDivider, ResizableLayout, ResizablePane } from '@refraction-ui/react-resizable-layout'
+import { Glyph } from '../cast'
+import { Scenery } from '../scenery'
 
 interface ResizableLayoutExamplesProps {
   section: 'horizontal' | 'vertical' | 'persisted'
 }
 
-function PaneBody({ label }: { label: string }) {
+const box = 'rounded-xl border border-border bg-card p-4 sm:p-8'
+const frame = 'overflow-hidden rounded-lg border border-border bg-background'
+
+const notes = ['Welcome', 'The long way', 'Packing list', 'Tides', 'Where to eat']
+
+function Notes() {
   return (
-    <div className="flex h-full items-center justify-center p-6 text-sm font-medium text-muted-foreground">
-      {label}
+    <ul className="h-full space-y-0.5 bg-muted/40 p-2 text-sm">
+      {notes.map((name, index) => (
+        <li
+          key={name}
+          className={`flex items-center gap-2 rounded-md px-2 py-1.5 ${index === 1 ? 'bg-accent font-medium text-accent-foreground' : 'text-muted-foreground'}`}
+        >
+          <Glyph name="file" className="size-4 shrink-0" />
+          <span className="truncate">{name}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function Note() {
+  return (
+    <div className="p-4 sm:p-5">
+      <p className="font-semibold text-foreground">The long way</p>
+      <p className="mt-2 text-sm leading-6 text-muted-foreground">
+        Leave the road at the lighthouse and follow the wall down to the water. At low tide the sand carries you all the
+        way to the harbour.
+      </p>
     </div>
   )
 }
 
+function Picture() {
+  return (
+    <div className="h-full bg-muted/40 p-3">
+      <div className="h-28 overflow-hidden rounded-md">
+        <Scenery scene="sea" />
+      </div>
+      <p className="mt-2 truncate text-sm font-medium text-foreground">The bay at noon</p>
+      <p className="truncate text-xs text-muted-foreground">Low tide 12:40</p>
+    </div>
+  )
+}
+
+const source = `export function isPassable(tide: number) {
+  // The sand is dry below 0.8 metres.
+  return tide < 0.8
+}`
+
+const output = ['$ pnpm test', '✓ is passable at low tide', '✓ is closed at high tide', '2 tests passed in 0.4 s']
+
 export function ResizableLayoutExamples({ section }: ResizableLayoutExamplesProps) {
   if (section === 'horizontal') {
     return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <ResizableLayout
-          defaultSizes={[40, 60]}
-          minSizes={[20, 20]}
-          className="h-56 overflow-hidden rounded-lg border border-border"
-        >
-          <ResizablePane index={0} className="bg-muted/40">
-            <PaneBody label="Sidebar (40%)" />
+      <div className={box}>
+        <ResizableLayout defaultSizes={[35, 65]} minSizes={[20, 40]} className={`h-56 ${frame}`}>
+          <ResizablePane index={0}>
+            <Notes />
           </ResizablePane>
-          <ResizableDivider index={0} className="w-1.5 cursor-col-resize bg-border hover:bg-primary/50" />
+          <ResizableDivider index={0} aria-label="Width of the list" />
           <ResizablePane index={1}>
-            <PaneBody label="Content (60%)" />
+            <Note />
           </ResizablePane>
         </ResizableLayout>
       </div>
@@ -41,18 +79,18 @@ export function ResizableLayoutExamples({ section }: ResizableLayoutExamplesProp
 
   if (section === 'vertical') {
     return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <ResizableLayout
-          orientation="vertical"
-          defaultSizes={[50, 50]}
-          className="h-72 overflow-hidden rounded-lg border border-border"
-        >
-          <ResizablePane index={0} className="bg-muted/40">
-            <PaneBody label="Editor" />
+      <div className={box}>
+        <ResizableLayout orientation="vertical" defaultSizes={[52, 48]} minSizes={[25, 25]} className={`h-72 ${frame}`}>
+          <ResizablePane index={0}>
+            <pre className="p-4 font-mono text-sm leading-6 text-foreground">{source}</pre>
           </ResizablePane>
-          <ResizableDivider index={0} className="h-1.5 cursor-row-resize bg-border hover:bg-primary/50" />
-          <ResizablePane index={1}>
-            <PaneBody label="Terminal" />
+          <ResizableDivider index={0} aria-label="Height of the editor" />
+          <ResizablePane index={1} className="bg-muted/40">
+            <div className="p-4 font-mono text-xs leading-6 text-muted-foreground">
+              {output.map((line) => (
+                <p key={line}>{line}</p>
+              ))}
+            </div>
           </ResizablePane>
         </ResizableLayout>
       </div>
@@ -61,23 +99,23 @@ export function ResizableLayoutExamples({ section }: ResizableLayoutExamplesProp
 
   if (section === 'persisted') {
     return (
-      <div className="rounded-xl border border-border bg-card p-8">
+      <div className={box}>
         <ResizableLayout
           persistKey="docs-resizable-demo"
-          defaultSizes={[33, 34, 33]}
-          minSizes={[15, 15, 15]}
-          className="h-56 overflow-hidden rounded-lg border border-border"
+          defaultSizes={[28, 42, 30]}
+          minSizes={[15, 25, 15]}
+          className={`h-56 ${frame}`}
         >
-          <ResizablePane index={0} className="bg-muted/40">
-            <PaneBody label="One" />
+          <ResizablePane index={0}>
+            <Notes />
           </ResizablePane>
-          <ResizableDivider index={0} className="w-1.5 cursor-col-resize bg-border hover:bg-primary/50" />
+          <ResizableDivider index={0} aria-label="Width of the list" />
           <ResizablePane index={1}>
-            <PaneBody label="Two" />
+            <Note />
           </ResizablePane>
-          <ResizableDivider index={1} className="w-1.5 cursor-col-resize bg-border hover:bg-primary/50" />
-          <ResizablePane index={2} className="bg-muted/40">
-            <PaneBody label="Three" />
+          <ResizableDivider index={1} aria-label="Width of the note" />
+          <ResizablePane index={2}>
+            <Picture />
           </ResizablePane>
         </ResizableLayout>
       </div>

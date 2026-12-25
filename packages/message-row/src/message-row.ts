@@ -171,6 +171,15 @@ export function hasMessageRowPointerMoved(
   return Math.hypot(current.x - start.x, current.y - start.y) > tolerancePx
 }
 
+/**
+ * Whether holding this pointer down can be a long-press. A finger and a pen can;
+ * a held mouse button is a text selection about to start, and a mouse has the
+ * toolbar and the context menu.
+ */
+export function isMessageRowLongPressPointer(pointerType: string): boolean {
+  return pointerType === 'touch' || pointerType === 'pen'
+}
+
 /** Non-finite or negative delays fall back to the default. */
 export function resolveMessageRowLongPressDelay(delayMs: number | undefined): number {
   if (delayMs === undefined || !Number.isFinite(delayMs) || delayMs < 0) {

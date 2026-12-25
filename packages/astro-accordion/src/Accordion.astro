@@ -1,7 +1,34 @@
 ---
-// Placeholder for Accordion component
+import { accordionVariants, createAccordion, type AccordionType, type AccordionValue } from '@refraction-ui/accordion'
+import { cn } from '@refraction-ui/shared'
+import { connectParts } from './accordion-parts.js'
+
+interface Props extends astroHTML.JSX.HTMLAttributes {
+  /** One item open at a time (`single`, the default) or any number. */
+  type?: AccordionType
+  /** With one item at a time: whether the open one can be closed again. */
+  collapsible?: boolean
+  /** The item, or items, open from the start. */
+  defaultValue?: AccordionValue
+}
+
+const { type = 'single', collapsible = false, defaultValue, class: className, ...props } = Astro.props
+const { isOpen } = createAccordion({ type, collapsible, defaultValue })
+const parts = connectParts((await Astro.slots.render('default')) ?? '', isOpen)
 ---
 
-<div class="refraction-accordion">
-  <slot />
+<div
+  data-rfr-accordion={type}
+  data-rfr-accordion-collapsible={collapsible ? '' : undefined}
+  class={cn(accordionVariants(), className)}
+  {...props}
+>
+  <Fragment set:html={parts} />
 </div>
+
+<script>
+  import { initAccordions } from './accordion-client.js'
+
+  initAccordions()
+  document.addEventListener('astro:after-swap', initAccordions)
+</script>

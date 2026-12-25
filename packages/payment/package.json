@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.3.2",
   "dependencies": {
+    "@refraction-ui/button": "workspace:*",
     "@refraction-ui/shared": "workspace:*"
   },
   "devDependencies": {},

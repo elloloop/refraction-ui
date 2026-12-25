@@ -45,7 +45,7 @@ void main() {
         buildApp(RefractionCommandMenu(groups: groups())),
       );
 
-      expect(find.text('GENERAL'), findsOneWidget);
+      expect(find.text('General'), findsOneWidget);
       expect(find.text('Open Settings'), findsOneWidget);
       expect(find.text('View Profile'), findsOneWidget);
       expect(find.text('Type a command or search...'), findsOneWidget);

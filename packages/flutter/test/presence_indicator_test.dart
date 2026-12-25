@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'theme_sweep.dart';
+import 'widget_test_helper.dart';
+
 void main() {
   Widget buildTestApp(Widget child) {
     return MaterialApp(
@@ -42,7 +45,10 @@ void main() {
         final decoration = container.decoration as BoxDecoration;
         expect(
           decoration.color,
-          RefractionPresenceIndicator.defaultColors[status],
+          RefractionPresenceIndicator.colorFor(
+            RefractionThemeData.minimalLight().colors,
+            status,
+          ),
         );
         expect(decoration.shape, BoxShape.circle);
       });
@@ -286,5 +292,91 @@ void main() {
       }
       expect(hasGap, isTrue);
     });
+  });
+
+  expectReadableInEveryTheme(
+    'every presence',
+    () => Column(
+      children: [
+        for (final status in RefractionPresenceStatus.values)
+          for (final size in RefractionPresenceSize.values)
+            RefractionPresenceIndicator(
+              status: status,
+              size: size,
+              showLabel: true,
+            ),
+      ],
+    ),
+  );
+
+  testWidgets('a visible label is read out once', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      buildTestApp(
+        const RefractionPresenceIndicator(
+          status: RefractionPresenceStatus.away,
+          showLabel: true,
+        ),
+      ),
+    );
+    expect(find.bySemanticsLabel('Away'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('a style beats the theme style, which beats the tokens', (
+    tester,
+  ) async {
+    const own = Color(0xFF112233);
+    const brand = Color(0xFF445566);
+    final theme = RefractionThemeData.minimalLight().copyWith(
+      componentStyles: const [
+        RefractionPresenceIndicatorStyle(
+          dotColors: {RefractionPresenceStatus.online: brand},
+          dotSizes: {RefractionPresenceSize.md: 15},
+        ),
+      ],
+    );
+    final dot = find.descendant(
+      of: find.byType(RefractionPresenceIndicator),
+      matching: find.byType(Container),
+    );
+    Color? color() =>
+        (tester.widget<Container>(dot).decoration! as BoxDecoration).color;
+
+    await tester.pumpWidget(
+      themed(
+        const RefractionPresenceIndicator(
+          status: RefractionPresenceStatus.online,
+        ),
+        theme: theme,
+      ),
+    );
+    expect(color(), brand);
+    expect(tester.getSize(dot), const Size(15, 15));
+
+    await tester.pumpWidget(
+      themed(
+        const RefractionPresenceIndicator(
+          status: RefractionPresenceStatus.online,
+          style: RefractionPresenceIndicatorStyle(
+            dotColors: {RefractionPresenceStatus.online: own},
+          ),
+        ),
+        theme: theme,
+      ),
+    );
+    expect(color(), own);
+    expect(tester.getSize(dot), const Size(15, 15));
+
+    await tester.pumpWidget(
+      themed(
+        const RefractionPresenceIndicator(
+          status: RefractionPresenceStatus.online,
+          customColor: Colors.teal,
+        ),
+        theme: theme,
+      ),
+    );
+    expect(color(), Colors.teal);
   });
 }

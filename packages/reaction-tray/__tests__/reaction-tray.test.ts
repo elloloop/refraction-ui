@@ -12,6 +12,10 @@ import {
   reactionTrayOptionVariants,
   reactionTrayGlyphVariants,
   reactionTrayToggleIconVariants,
+  reactionTrayClass,
+  reactionTrayRowClass,
+  reactionTrayToggleClass,
+  reactionTrayTokens,
   REACTION_TRAY_DEFAULT_INLINE_COUNT,
   REACTION_TRAY_MIN_CELL_SIZE,
   REACTION_TRAY_DEFAULT_GLYPH_SIZE,
@@ -230,9 +234,11 @@ describe('createReactionTray', () => {
 
 describe('styles', () => {
   it('active cells get a visible border, not only a tint', () => {
-    expect(reactionTrayOptionVariants({ active: 'true' })).toContain('border-primary')
+    expect(reactionTrayOptionVariants({ active: 'true' })).toContain(
+      'border-[color:var(--rfr-reaction-tray-border-selected,hsl(var(--primary)))]',
+    )
     expect(reactionTrayOptionVariants({ active: 'false' })).toContain('border-transparent')
-    expect(reactionTrayOptionVariants()).toContain('focus-visible:ring-2')
+    expect(reactionTrayOptionVariants()).toContain('focus-visible:[outline:2px_solid_var(--rfr-menu-ring,hsl(var(--ring)))]')
   })
 
   it('the pop and chevron turn are disabled under reduced motion', () => {
@@ -241,5 +247,23 @@ describe('styles', () => {
     expect(popping).toContain('motion-reduce:scale-100')
     expect(popping).toContain('motion-reduce:transition-none')
     expect(reactionTrayToggleIconVariants({ expanded: 'true' })).toContain('motion-reduce:transition-none')
+  })
+})
+
+describe('reactionTrayTokens', () => {
+  const classes = [
+    reactionTrayClass,
+    reactionTrayRowClass,
+    reactionTrayOptionVariants({ active: 'true' }),
+    reactionTrayOptionVariants({ active: 'false' }),
+    reactionTrayToggleClass,
+    reactionTrayToggleIconVariants(),
+    reactionTrayGlyphVariants(),
+  ].join(' ')
+
+  it.each(Object.entries(reactionTrayTokens.tokens))('%s is read with the fallback it declares', (_, token) => {
+    expect(token.description).toBeTruthy()
+    // A class name has no spaces: Tailwind writes them as underscores.
+    expect(classes).toContain(`var(${token.variable},${token.fallback.replaceAll(' ', '_')})`)
   })
 })

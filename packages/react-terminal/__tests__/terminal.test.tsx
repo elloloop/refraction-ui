@@ -49,11 +49,16 @@ describe('Terminal (SSR)', () => {
     ]
     const html = render({ lines })
     // stderr must carry the destructive token class
-    expect(html).toContain('text-destructive')
-    // success must carry the emerald class
-    expect(html).toContain('text-emerald-500')
+    expect(html).toContain('text-[color:var(--rfr-terminal-stderr,hsl(var(--destructive-text')
+    // success must carry the success token class
+    expect(html).toContain('text-[color:var(--rfr-terminal-success,hsl(var(--success-text')
     // info must carry the muted-foreground token
-    expect(html).toContain('text-muted-foreground')
+    expect(html).toContain('text-[color:var(--rfr-terminal-info,hsl(var(--muted-foreground')
+  })
+
+  it('can be scrolled with the keyboard, unless told otherwise', () => {
+    expect(render({ lines: [] })).toContain('tabindex="0"')
+    expect(render({ lines: [], tabIndex: -1 })).toContain('tabindex="-1"')
   })
 
   it('uses line id as the React key when provided', () => {

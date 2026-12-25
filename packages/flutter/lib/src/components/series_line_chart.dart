@@ -1,9 +1,124 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../internal/chart_look.dart';
+import '../internal/focus_ring.dart';
 import '../internal/series_line_chart_math.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
-import '../theme/refraction_theme_data.dart';
+
+/// The look of a [RefractionSeriesLineChart]. What a field leaves out comes
+/// from the theme's tokens; a text style is laid over the one they give.
+///
+/// The colours of the lines are the theme's chart colours, or those of the
+/// series.
+class RefractionSeriesLineChartStyle
+    extends RefractionComponentStyle<RefractionSeriesLineChartStyle> {
+  /// The gridlines. Defaults to [RefractionColors.borderSubtle].
+  final Color? gridColor;
+
+  /// The line at zero.
+  final Color? baselineColor;
+
+  /// The line through the values that are shown.
+  final Color? crosshairColor;
+
+  /// The thickness of gridlines, zero line, crosshair and the outline of the
+  /// tooltip.
+  final double? borderWidth;
+
+  /// The thickness of a line that shows data. Defaults to 2.
+  final double? lineWidth;
+
+  /// How solid the area right under a line is, from 0 to 1.
+  final double? areaOpacity;
+
+  /// The ring around a point. Defaults to [RefractionColors.card]: give it the
+  /// colour of what is behind the chart.
+  final Color? pointBorderColor;
+
+  /// The thickness of the ring around a point.
+  final double? pointBorderWidth;
+
+  /// The text along the axes.
+  final TextStyle? axisStyle;
+
+  /// The names of the lines under the chart.
+  final TextStyle? legendStyle;
+
+  /// Behind the tooltip. Defaults to [RefractionColors.popover].
+  final Color? tooltipColor;
+
+  /// The outline of the tooltip. Defaults to [RefractionColors.border].
+  final Color? tooltipBorderColor;
+
+  /// The corners of the tooltip.
+  final BorderRadius? tooltipBorderRadius;
+
+  /// The shadow of the tooltip.
+  final List<BoxShadow>? tooltipShadow;
+
+  /// The room around the content of the tooltip.
+  final EdgeInsetsGeometry? tooltipPadding;
+
+  /// The category and the values in the tooltip.
+  final TextStyle? tooltipStyle;
+
+  /// The names of the lines in the tooltip.
+  final TextStyle? tooltipNameStyle;
+
+  /// The ring while the chart has the keyboard. Defaults to
+  /// [RefractionColors.ring].
+  final Color? focusRingColor;
+
+  /// Creates a style. Everything is optional.
+  const RefractionSeriesLineChartStyle({
+    this.gridColor,
+    this.baselineColor,
+    this.crosshairColor,
+    this.borderWidth,
+    this.lineWidth,
+    this.areaOpacity,
+    this.pointBorderColor,
+    this.pointBorderWidth,
+    this.axisStyle,
+    this.legendStyle,
+    this.tooltipColor,
+    this.tooltipBorderColor,
+    this.tooltipBorderRadius,
+    this.tooltipShadow,
+    this.tooltipPadding,
+    this.tooltipStyle,
+    this.tooltipNameStyle,
+    this.focusRingColor,
+  });
+
+  @override
+  RefractionSeriesLineChartStyle merge(RefractionSeriesLineChartStyle? other) {
+    if (other == null) return this;
+    return RefractionSeriesLineChartStyle(
+      gridColor: gridColor ?? other.gridColor,
+      baselineColor: baselineColor ?? other.baselineColor,
+      crosshairColor: crosshairColor ?? other.crosshairColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      lineWidth: lineWidth ?? other.lineWidth,
+      areaOpacity: areaOpacity ?? other.areaOpacity,
+      pointBorderColor: pointBorderColor ?? other.pointBorderColor,
+      pointBorderWidth: pointBorderWidth ?? other.pointBorderWidth,
+      axisStyle: other.axisStyle?.merge(axisStyle) ?? axisStyle,
+      legendStyle: other.legendStyle?.merge(legendStyle) ?? legendStyle,
+      tooltipColor: tooltipColor ?? other.tooltipColor,
+      tooltipBorderColor: tooltipBorderColor ?? other.tooltipBorderColor,
+      tooltipBorderRadius: tooltipBorderRadius ?? other.tooltipBorderRadius,
+      tooltipShadow: tooltipShadow ?? other.tooltipShadow,
+      tooltipPadding: tooltipPadding ?? other.tooltipPadding,
+      tooltipStyle: other.tooltipStyle?.merge(tooltipStyle) ?? tooltipStyle,
+      tooltipNameStyle:
+          other.tooltipNameStyle?.merge(tooltipNameStyle) ?? tooltipNameStyle,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+    );
+  }
+}
 
 /// One line of a [RefractionSeriesLineChart].
 @immutable
@@ -65,7 +180,8 @@ class RefractionSeriesLineChart extends StatefulWidget {
   /// The height of the chart without its legend.
   final double height;
 
-  /// Writes a value in the tooltip. Rounded to a whole number by default.
+  /// Writes a value in the tooltip. At most two decimals by default, and more
+  /// for a number below one.
   final String Function(double value)? formatValue;
 
   /// Writes a value on the y axis. [formatValue] by default; without either,
@@ -81,6 +197,10 @@ class RefractionSeriesLineChart extends StatefulWidget {
   /// What stands for a category that a line has no value in.
   final String noValueLabel;
 
+  /// The look of this chart. What it leaves out comes from the
+  /// [RefractionSeriesLineChartStyle] of the theme, and then from its tokens.
+  final RefractionSeriesLineChartStyle? style;
+
   /// Creates a chart.
   const RefractionSeriesLineChart({
     super.key,
@@ -93,6 +213,7 @@ class RefractionSeriesLineChart extends StatefulWidget {
     this.area,
     this.showLegend = true,
     this.noValueLabel = '—',
+    this.style,
   }) : assert(height > 0, 'height must be more than 0');
 
   @override
@@ -159,7 +280,7 @@ class _RefractionSeriesLineChartState extends State<RefractionSeriesLineChart> {
   String _value(RefractionLineSeries series, int index) {
     final value = series._at(index);
     if (value == null) return widget.noValueLabel;
-    return widget.formatValue?.call(value) ?? '${value.round()}';
+    return (widget.formatValue ?? chartValueText)(value);
   }
 
   String _column(int index) =>
@@ -171,7 +292,7 @@ class _RefractionSeriesLineChartState extends State<RefractionSeriesLineChart> {
     return value == value.roundToDouble() ? '${value.round()}' : '$value';
   }
 
-  _Geometry _geometry(Size size, TextStyle style) {
+  _Geometry _geometry(Size size, _Look look) {
     final values = [
       for (final series in widget.series)
         for (var i = 0; i < _count; i++) ?series._at(i),
@@ -185,7 +306,7 @@ class _RefractionSeriesLineChartState extends State<RefractionSeriesLineChart> {
     final direction = Directionality.of(context);
     Size measure(String text) {
       final painter = TextPainter(
-        text: TextSpan(text: text, style: style),
+        text: TextSpan(text: text, style: look.axis),
         textDirection: direction,
         textScaler: scaler,
       )..layout();
@@ -194,11 +315,15 @@ class _RefractionSeriesLineChartState extends State<RefractionSeriesLineChart> {
       return result;
     }
 
-    final tickSizes = [for (final tick in scale.ticks) measure(_tick(tick))];
+    // Without values there is nothing the numbers could be of.
+    final tickLabels = [
+      for (final tick in scale.ticks) values.isEmpty ? '' : _tick(tick),
+    ];
+    final tickSizes = [for (final label in tickLabels) measure(label)];
     final labelSizes = [for (final label in widget.labels) measure(label)];
     final lineHeight = measure('0').height;
     final gutter = math.min(
-      tickSizes.fold(0.0, (w, s) => math.max(w, s.width)) + 8,
+      tickSizes.fold(0.0, (w, s) => math.max(w, s.width)) + look.labelGap,
       size.width / 2,
     );
     final rtl = direction == TextDirection.rtl;
@@ -213,6 +338,7 @@ class _RefractionSeriesLineChartState extends State<RefractionSeriesLineChart> {
     return _Geometry(
       plot: plot,
       scale: scale,
+      tickLabels: tickLabels,
       count: _count,
       rtl: rtl,
       labelEvery: math.max(1, (widest / math.max(1, spacing)).ceil()),
@@ -226,23 +352,7 @@ class _RefractionSeriesLineChartState extends State<RefractionSeriesLineChart> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = context.refractionTheme;
-    final colors = theme.colors;
-    final palette = [
-      colors.chart1,
-      colors.chart2,
-      colors.chart3,
-      colors.chart4,
-      colors.chart5,
-    ];
-    final seriesColors = [
-      for (final (i, series) in widget.series.indexed)
-        series.color ?? palette[i % palette.length],
-    ];
-    final axisStyle = theme.textStyle.copyWith(
-      color: colors.mutedForeground,
-      fontSize: 10,
-    );
+    final look = _Look.of(context, widget.style, widget.series);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -251,31 +361,16 @@ class _RefractionSeriesLineChartState extends State<RefractionSeriesLineChart> {
         SizedBox(
           height: widget.height,
           child: LayoutBuilder(
-            builder: (context, constraints) => _plot(
-              context,
-              _geometry(constraints.biggest, axisStyle),
-              axisStyle,
-              seriesColors,
-            ),
+            builder: (context, constraints) =>
+                _plot(context, _geometry(constraints.biggest, look), look),
           ),
         ),
-        if (widget.showLegend)
-          Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: _legend(theme, seriesColors),
-          ),
+        if (widget.showLegend) _legend(look),
       ],
     );
   }
 
-  Widget _plot(
-    BuildContext context,
-    _Geometry geometry,
-    TextStyle axisStyle,
-    List<Color> seriesColors,
-  ) {
-    final theme = context.refractionTheme;
-    final colors = theme.colors;
+  Widget _plot(BuildContext context, _Geometry geometry, _Look look) {
     final active = _active;
 
     return TapRegion(
@@ -309,16 +404,10 @@ class _RefractionSeriesLineChartState extends State<RefractionSeriesLineChart> {
                       painter: _SeriesPainter(
                         geometry: geometry,
                         series: widget.series,
-                        colors: seriesColors,
                         labels: widget.labels,
-                        ticks: [
-                          for (final tick in geometry.scale.ticks) _tick(tick),
-                        ],
                         active: active,
                         area: widget.area ?? widget.series.length == 1,
-                        style: axisStyle,
-                        grid: colors.border,
-                        marker: colors.card,
+                        look: look,
                         textScaler: MediaQuery.textScalerOf(context),
                         textDirection: Directionality.of(context),
                       ),
@@ -329,23 +418,32 @@ class _RefractionSeriesLineChartState extends State<RefractionSeriesLineChart> {
                       rect: geometry.column(i),
                       child: Semantics(container: true, label: _column(i)),
                     ),
-                  if (_focusNode.hasFocus)
+                  // Outside, or it would run over the text along the axes.
+                  if (focusRing(
+                        // Not after a touch.
+                        shown:
+                            _focusNode.hasFocus &&
+                            FocusManager.instance.highlightMode ==
+                                FocusHighlightMode.traditional,
+                        color: look.focusRing,
+                        width: look.focusRingWidth,
+                        borderRadius: look.focusRingRadius,
+                      )
+                      case final ring?)
                     Positioned.fill(
                       child: IgnorePointer(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(theme.radiusSm),
-                            border: Border.all(color: colors.ring, width: 2),
-                          ),
-                        ),
+                        child: DecoratedBox(decoration: ring),
                       ),
                     ),
                   if (active != null)
                     Positioned.fill(
                       child: IgnorePointer(
                         child: CustomSingleChildLayout(
-                          delegate: _TooltipPlace(geometry.x(active)),
-                          child: _tooltip(theme, active, seriesColors),
+                          delegate: _TooltipPlace(
+                            geometry.x(active),
+                            look.tooltipGap,
+                          ),
+                          child: _tooltip(look, active),
                         ),
                       ),
                     ),
@@ -358,106 +456,214 @@ class _RefractionSeriesLineChartState extends State<RefractionSeriesLineChart> {
     );
   }
 
-  Widget _tooltip(
-    RefractionThemeData theme,
-    int index,
-    List<Color> seriesColors,
-  ) {
-    final colors = theme.colors;
-    final style = theme.textStyle.copyWith(
-      color: colors.tertiaryForeground,
-      fontSize: 11,
-    );
-    return Semantics(
-      container: true,
-      liveRegion: true,
-      label: _column(index),
-      excludeSemantics: true,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: colors.tertiary,
-          borderRadius: BorderRadius.circular(theme.radiusMd),
-          boxShadow: theme.heavyShadow,
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          // Large text in a short chart is cut off rather than overflowing.
-          child: SingleChildScrollView(
-            physics: const NeverScrollableScrollPhysics(),
-            child: IntrinsicWidth(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(widget.labels[index], style: style),
-                  const SizedBox(height: 4),
-                  for (final (i, series) in widget.series.indexed)
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      spacing: 8,
-                      children: [
-                        Flexible(
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            spacing: 4,
-                            children: [
-                              _swatch(seriesColors[i]),
-                              Flexible(child: Text(series.name, style: style)),
-                            ],
-                          ),
+  Widget _tooltip(_Look look, int index) => Semantics(
+    container: true,
+    liveRegion: true,
+    label: _column(index),
+    excludeSemantics: true,
+    child: DecoratedBox(
+      decoration: look.tooltip,
+      child: Padding(
+        padding: look.tooltipPadding,
+        // Large text in a short chart is cut off rather than overflowing.
+        child: SingleChildScrollView(
+          physics: const NeverScrollableScrollPhysics(),
+          child: IntrinsicWidth(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: look.tooltipLineGap,
+              children: [
+                Text(widget.labels[index], style: look.tooltipValue),
+                if (widget.series.isNotEmpty)
+                  Table(
+                    defaultColumnWidth: const IntrinsicColumnWidth(),
+                    children: [
+                      for (final (i, series) in widget.series.indexed)
+                        TableRow(
+                          children: [
+                            Padding(
+                              padding: EdgeInsetsDirectional.only(
+                                end: look.tooltipGap,
+                              ),
+                              child: _named(look, i, look.tooltipName),
+                            ),
+                            Text(
+                              _value(series, index),
+                              textAlign: TextAlign.end,
+                              style: look.tooltipValue,
+                            ),
+                          ],
                         ),
-                        Text(
-                          _value(series, index),
-                          style: style.copyWith(fontWeight: FontWeight.w700),
-                        ),
-                      ],
-                    ),
-                ],
-              ),
+                    ],
+                  ),
+              ],
             ),
           ),
         ),
       ),
-    );
-  }
-
-  Widget _swatch(Color color) => Container(
-    width: 10,
-    height: 3,
-    decoration: BoxDecoration(
-      color: color,
-      borderRadius: BorderRadius.circular(2),
     ),
   );
 
-  Widget _legend(RefractionThemeData theme, List<Color> seriesColors) => Wrap(
-    spacing: 14,
-    runSpacing: 6,
+  /// The name of a line, beside a piece of it.
+  Widget _named(_Look look, int index, TextStyle style) => Row(
+    mainAxisSize: MainAxisSize.min,
+    spacing: 6,
     children: [
-      for (final (i, series) in widget.series.indexed)
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 6,
-          children: [
-            _swatch(seriesColors[i]),
-            Flexible(
-              child: Text(
-                series.name,
-                style: theme.textStyle.copyWith(
-                  color: theme.colors.mutedForeground,
-                  fontSize: 11,
-                ),
-              ),
-            ),
-          ],
+      Container(
+        width: 12,
+        height: 3,
+        decoration: ShapeDecoration(
+          color: look.series[index],
+          shape: const StadiumBorder(),
         ),
+      ),
+      Flexible(child: Text(widget.series[index].name, style: style)),
     ],
   );
+
+  Widget _legend(_Look look) => Padding(
+    padding: EdgeInsets.only(top: look.legendGap),
+    child: Wrap(
+      spacing: look.legendItemGap,
+      runSpacing: 6,
+      children: [
+        for (var i = 0; i < widget.series.length; i++)
+          _named(look, i, look.legend),
+      ],
+    ),
+  );
+}
+
+/// What a chart is drawn with, once style, theme style and tokens are joined.
+class _Look {
+  final List<Color> series;
+  final Color grid;
+  final Color baseline;
+  final Color crosshair;
+  final double borderWidth;
+  final double lineWidth;
+  final double areaOpacity;
+  final Color pointBorder;
+  final double pointBorderWidth;
+  final TextStyle axis;
+  final double labelGap;
+  final TextStyle legend;
+  final double legendGap;
+  final double legendItemGap;
+  final Decoration tooltip;
+  final EdgeInsetsGeometry tooltipPadding;
+  final double tooltipGap;
+  final double tooltipLineGap;
+  final TextStyle tooltipValue;
+  final TextStyle tooltipName;
+  final Color focusRing;
+  final double focusRingWidth;
+  final BorderRadius focusRingRadius;
+
+  const _Look({
+    required this.series,
+    required this.grid,
+    required this.baseline,
+    required this.crosshair,
+    required this.borderWidth,
+    required this.lineWidth,
+    required this.areaOpacity,
+    required this.pointBorder,
+    required this.pointBorderWidth,
+    required this.axis,
+    required this.labelGap,
+    required this.legend,
+    required this.legendGap,
+    required this.legendItemGap,
+    required this.tooltip,
+    required this.tooltipPadding,
+    required this.tooltipGap,
+    required this.tooltipLineGap,
+    required this.tooltipValue,
+    required this.tooltipName,
+    required this.focusRing,
+    required this.focusRingWidth,
+    required this.focusRingRadius,
+  });
+
+  factory _Look.of(
+    BuildContext context,
+    RefractionSeriesLineChartStyle? own,
+    List<RefractionLineSeries> series,
+  ) {
+    final theme = context.refractionTheme;
+    final colors = theme.colors;
+    final style = RefractionComponentStyle.resolve(context, own);
+    final palette = chartPalette(colors);
+    final text = theme.resolvedTypography.caption;
+    final muted = text.copyWith(color: colors.mutedForeground);
+    // Numbers under one another line up.
+    const figures = [FontFeature.tabularFigures()];
+    final borderWidth = style?.borderWidth ?? chartRuleWidth(theme);
+    return _Look(
+      series: [
+        for (final (i, line) in series.indexed)
+          line.color ?? palette[i % palette.length],
+      ],
+      grid: style?.gridColor ?? colors.borderSubtle,
+      baseline: style?.baselineColor ?? chartBaselineColor(theme),
+      crosshair:
+          style?.crosshairColor ??
+          colors.mutedForeground.withValues(alpha: 0.6),
+      borderWidth: borderWidth,
+      lineWidth: style?.lineWidth ?? chartLineWidth,
+      areaOpacity: style?.areaOpacity ?? chartAreaOpacity,
+      pointBorder: style?.pointBorderColor ?? colors.card,
+      pointBorderWidth: style?.pointBorderWidth ?? chartPointBorderWidth,
+      // A painter does not take the font around it over by itself, as the text
+      // of the legend does.
+      axis: DefaultTextStyle.of(context).style
+          .merge(muted.copyWith(fontFeatures: figures))
+          .merge(style?.axisStyle),
+      labelGap: theme.spacingSm,
+      legend: muted.merge(style?.legendStyle),
+      legendGap: theme.spacingMd,
+      legendItemGap: theme.spacingLg,
+      tooltip: BoxDecoration(
+        color: style?.tooltipColor ?? colors.popover,
+        border: Border.all(
+          color: style?.tooltipBorderColor ?? colors.border,
+          width: borderWidth,
+        ),
+        borderRadius:
+            style?.tooltipBorderRadius ?? BorderRadius.circular(theme.radiusMd),
+        boxShadow: style?.tooltipShadow ?? theme.elevationMd,
+      ),
+      tooltipPadding:
+          style?.tooltipPadding ??
+          EdgeInsets.symmetric(
+            horizontal: theme.spacingMd,
+            vertical: theme.spacingSm,
+          ),
+      tooltipGap: theme.spacingMd,
+      tooltipLineGap: theme.spacingXs,
+      tooltipValue: text
+          .copyWith(
+            color: colors.popoverForeground,
+            fontWeight: FontWeight.w500,
+            fontFeatures: figures,
+          )
+          .merge(style?.tooltipStyle),
+      tooltipName: muted.merge(style?.tooltipNameStyle),
+      focusRing: style?.focusRingColor ?? colors.ring,
+      focusRingWidth: theme.focusRingWidth,
+      focusRingRadius: BorderRadius.circular(theme.radiusSm),
+    );
+  }
 }
 
 /// Where everything in the chart goes, in its own coordinates.
 class _Geometry {
   final Rect plot;
   final ChartScale scale;
+
+  /// What stands at each of the ticks of [scale].
+  final List<String> tickLabels;
   final int count;
   final bool rtl;
   final int labelEvery;
@@ -466,6 +672,7 @@ class _Geometry {
   const _Geometry({
     required this.plot,
     required this.scale,
+    required this.tickLabels,
     required this.count,
     required this.rtl,
     required this.labelEvery,
@@ -500,58 +707,55 @@ class _Geometry {
   }
 }
 
-/// Puts the tooltip at the top, over its category, inside the chart.
+/// Puts the tooltip at the top beside the crosshair, on the side with more
+/// room: over the points it would hide what it is about.
 class _TooltipPlace extends SingleChildLayoutDelegate {
   final double x;
+  final double gap;
 
-  const _TooltipPlace(this.x);
+  const _TooltipPlace(this.x, this.gap);
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
-      constraints.loosen();
+      constraints.loosen().copyWith(
+        maxWidth: math.max(0, math.max(x, constraints.maxWidth - x) - gap),
+      );
 
   @override
   Offset getPositionForChild(Size size, Size childSize) => Offset(
-    (x - childSize.width / 2).clamp(0, size.width - childSize.width),
+    x > size.width / 2 ? x - gap - childSize.width : x + gap,
     math.min(8, size.height - childSize.height),
   );
 
   @override
-  bool shouldRelayout(_TooltipPlace oldDelegate) => x != oldDelegate.x;
+  bool shouldRelayout(_TooltipPlace oldDelegate) =>
+      x != oldDelegate.x || gap != oldDelegate.gap;
 }
 
 class _SeriesPainter extends CustomPainter {
   final _Geometry geometry;
   final List<RefractionLineSeries> series;
-  final List<Color> colors;
   final List<String> labels;
-  final List<String> ticks;
   final int? active;
   final bool area;
-  final TextStyle style;
-  final Color grid;
-  final Color marker;
+  final _Look look;
   final TextScaler textScaler;
   final TextDirection textDirection;
 
   const _SeriesPainter({
     required this.geometry,
     required this.series,
-    required this.colors,
     required this.labels,
-    required this.ticks,
     required this.active,
     required this.area,
-    required this.style,
-    required this.grid,
-    required this.marker,
+    required this.look,
     required this.textScaler,
     required this.textDirection,
   });
 
   void _text(Canvas canvas, String text, Offset Function(Size) place) {
     final painter = TextPainter(
-      text: TextSpan(text: text, style: style),
+      text: TextSpan(text: text, style: look.axis),
       textDirection: textDirection,
       textScaler: textScaler,
     )..layout();
@@ -559,23 +763,41 @@ class _SeriesPainter extends CustomPainter {
     painter.dispose();
   }
 
+  void _across(Canvas canvas, double y, Color color) => canvas.drawLine(
+    Offset(geometry.plot.left, y),
+    Offset(geometry.plot.right, y),
+    chartRule(color, look.borderWidth),
+  );
+
+  void _point(Canvas canvas, Offset at, Color color) => paintChartPoint(
+    canvas,
+    at,
+    radius: chartPointRadius,
+    color: color,
+    borderColor: look.pointBorder,
+    borderWidth: look.pointBorderWidth,
+  );
+
   @override
   void paint(Canvas canvas, Size size) {
     final plot = geometry.plot;
-    final gridPaint = Paint()..color = grid;
+    final ticks = geometry.scale.ticks;
 
     for (var i = 0; i < ticks.length; i += geometry.tickEvery) {
-      final y = geometry.y(geometry.scale.ticks[i]);
-      canvas.drawLine(Offset(plot.left, y), Offset(plot.right, y), gridPaint);
+      final y = geometry.y(ticks[i]);
+      _across(canvas, y, look.grid);
       _text(
         canvas,
-        ticks[i],
+        geometry.tickLabels[i],
         (text) => Offset(
-          geometry.rtl ? plot.right + 8 : plot.left - 8 - text.width,
+          geometry.rtl
+              ? plot.right + look.labelGap
+              : plot.left - look.labelGap - text.width,
           y - text.height / 2,
         ),
       );
     }
+    _across(canvas, geometry.y(0), look.baseline);
 
     for (final i in thinnedIndices(labels.length, geometry.labelEvery)) {
       _text(
@@ -603,18 +825,12 @@ class _SeriesPainter extends CustomPainter {
           runs.last.add(Offset(geometry.x(i), geometry.y(value)));
         }
       }
-      final color = colors[index];
-      final stroke = Paint()
-        ..color = color
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.2
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round;
+      final color = look.series[index];
       for (final run in runs) {
         if (run.isEmpty) continue;
         // A value with a gap on both sides would otherwise not show.
         if (run.length == 1) {
-          canvas.drawCircle(run.single, 2.2, Paint()..color = color);
+          _point(canvas, run.single, color);
           continue;
         }
         final path = Path()..addPolygon(run, false);
@@ -624,37 +840,25 @@ class _SeriesPainter extends CustomPainter {
               ..lineTo(run.last.dx, base)
               ..lineTo(run.first.dx, base)
               ..close(),
-            Paint()
-              ..shader = LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  color.withValues(alpha: 0.22),
-                  color.withValues(alpha: 0),
-                ],
-              ).createShader(plot),
+            chartArea(color, look.areaOpacity, plot, base),
           );
         }
-        canvas.drawPath(path, stroke);
+        canvas.drawPath(path, chartStroke(color, look.lineWidth));
       }
     }
 
     final chosen = active;
     if (chosen == null) return;
     final x = geometry.x(chosen);
-    for (var y = plot.top; y < plot.bottom; y += 6) {
-      canvas.drawLine(
-        Offset(x, y),
-        Offset(x, math.min(y + 3, plot.bottom)),
-        gridPaint,
-      );
-    }
+    canvas.drawLine(
+      plot.topLeft.translate(x - plot.left, 0),
+      plot.bottomLeft.translate(x - plot.left, 0),
+      chartRule(look.crosshair, look.borderWidth),
+    );
     for (final (index, line) in series.indexed) {
       final value = line._at(chosen);
       if (value == null) continue;
-      final at = Offset(x, geometry.y(value));
-      canvas.drawCircle(at, 4.25, Paint()..color = marker);
-      canvas.drawCircle(at, 2.75, Paint()..color = colors[index]);
+      _point(canvas, Offset(x, geometry.y(value)), look.series[index]);
     }
   }
 

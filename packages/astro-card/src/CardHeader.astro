@@ -8,6 +8,6 @@ const { class: className, ...props } = Astro.props
 const api = createCardHeader()
 ---
 
-<div class={cn(cardHeaderVariants(), className)} {...api.dataAttributes} {...props}>
+<div class={cn(cardHeaderVariants(), className)} {...{ ...api.dataAttributes, ...props }}>
   <slot />
 </div>

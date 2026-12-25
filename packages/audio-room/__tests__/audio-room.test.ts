@@ -1,5 +1,13 @@
 import { describe, it, expect } from 'vitest'
-import { getInitials, orbColumns, createAudioRoom } from '../src/index.js'
+import {
+  getInitials,
+  orbColumns,
+  createAudioRoom,
+  audioRoomTokens,
+  audioRoomVariants,
+  describeOrb,
+  speakingOrbVariants,
+} from '../src/index.js'
 
 describe('getInitials', () => {
   it('returns single initial for a single-word name', () => {
@@ -17,6 +25,12 @@ describe('getInitials', () => {
 
   it('handles extra whitespace', () => {
     expect(getInitials('  Carol  ')).toBe('C')
+  })
+
+  it('takes the letters of any script', () => {
+    expect(getInitials('李雷')).toBe('李')
+    expect(getInitials('Łukasz Ångström')).toBe('ŁÅ')
+    expect(getInitials('Анна 2')).toBe('А')
   })
 
   it('returns empty string for blank input', () => {
@@ -56,5 +70,41 @@ describe('createAudioRoom', () => {
   it('returns a data-component attribute', () => {
     const { dataAttributes } = createAudioRoom()
     expect(dataAttributes['data-component']).toBe('audio-room')
+  })
+})
+
+describe('describeOrb', () => {
+  it('is the name alone when nothing else is shown', () => {
+    expect(describeOrb({ name: 'Bob Smith' })).toBe('Bob Smith')
+  })
+
+  it('adds what the ring and the badges show', () => {
+    expect(describeOrb({ name: 'Bob Smith', speaking: true, handRaised: true })).toBe(
+      'Bob Smith, Speaking, Hand raised',
+    )
+    expect(describeOrb({ name: 'Bob Smith', muted: true })).toBe('Bob Smith, Muted')
+  })
+})
+
+describe('look', () => {
+  it('declares the custom properties it reads, with the same fallback', () => {
+    expect(audioRoomTokens.tokens['orb-size']).toMatchObject({
+      variable: '--rfr-audio-room-orb-size',
+      fallback: '5rem',
+    })
+    expect(speakingOrbVariants()).toContain('size-[var(--rfr-audio-room-orb-size,5rem)]')
+  })
+
+  it('does not clip an orb, whose badges sit over its edge', () => {
+    expect(speakingOrbVariants({ muted: 'true' })).not.toContain('overflow-hidden')
+  })
+
+  it('keeps a muted person as readable as the others', () => {
+    expect(speakingOrbVariants({ muted: 'true' })).toBe(speakingOrbVariants({ muted: 'false' }))
+  })
+
+  it('lets people wrap where a full row does not fit', () => {
+    expect(audioRoomVariants()).toContain('flex-wrap')
+    expect(audioRoomVariants()).toContain('var(--audio-room-columns,4)')
   })
 })

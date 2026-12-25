@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 import 'package:refraction_ui_media/refraction_ui_media.dart';
 
+import 'on_picture.dart';
+
 const names = [
   'Ada Lovelace',
   'Alan Turing',
@@ -489,5 +491,104 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  });
+
+  expectReadableOnAnyPicture(
+    'what lies on a maximized tile',
+    () => stage(
+      people(3),
+      controller: RefractionVideoStageController(zoomedId: '1'),
+    ),
+    () => [
+      find.text('Minimize'),
+      find.byIcon(Icons.fullscreen_exit),
+      find.byIcon(Icons.more_horiz).last,
+    ],
+  );
+
+  expectReadableInEveryTheme(
+    'a stage as a grid, with a rail and maximized',
+    () => Column(
+      children: [
+        for (final controller in [
+          RefractionVideoStageController(),
+          RefractionVideoStageController(pinnedId: '1'),
+          RefractionVideoStageController(zoomedId: '1'),
+        ])
+          SizedBox(
+            height: 380,
+            child: stage(people(6), controller: controller),
+          ),
+      ],
+    ),
+    size: const Size(900, 1140),
+  );
+
+  testWidgets('a style beats the theme style, which beats the tokens', (
+    tester,
+  ) async {
+    final light = RefractionThemeData.minimalLight();
+    final themed = light.copyWith(
+      componentStyles: [
+        RefractionVideoStageStyle(
+          gap: 20,
+          railWidth: 160,
+          minimizeButton: const RefractionButtonStyle(height: 50),
+          tile: RefractionVideoTileStyle(nameBackground: light.colors.primary),
+        ),
+      ],
+    );
+    Future<void> pump(
+      RefractionThemeData data, {
+      RefractionVideoStageStyle? style,
+      String? zoomed,
+    }) async {
+      final controller = RefractionVideoStageController(
+        pinnedId: '0',
+        zoomedId: zoomed,
+      );
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RefractionTheme(
+            data: data,
+            child: Scaffold(
+              body: RefractionVideoStage(
+                participants: people(2),
+                controller: controller,
+                style: style,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    double gap() => tile(tester, names[1]).left - tile(tester, names[0]).right;
+    double minimize() => tester.getSize(find.byType(RefractionButton)).height;
+
+    await pump(light);
+    expect(gap(), 8);
+    expect(tile(tester, names[1]).width, 192);
+    await pump(light, zoomed: '0');
+    expect(minimize(), light.controlHeightMd);
+
+    await pump(themed);
+    expect(gap(), 20);
+    expect(tile(tester, names[1]).width, 160);
+    expect(fillAround(tester, find.text(names[1])), light.colors.primary);
+    await pump(themed, zoomed: '0');
+    expect(minimize(), 50);
+
+    const own = RefractionVideoStageStyle(
+      gap: 2,
+      minimizeButton: RefractionButtonStyle(height: 60),
+    );
+    await pump(themed, style: own);
+    expect(gap(), 2);
+    expect(tile(tester, names[1]).width, 160);
+    await pump(themed, style: own, zoomed: '0');
+    expect(minimize(), 60);
   });
 }

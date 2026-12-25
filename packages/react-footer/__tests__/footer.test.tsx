@@ -57,7 +57,7 @@ describe('Footer (React)', () => {
 
   it('applies base footer styles', () => {
     const html = renderToString(React.createElement(Footer))
-    expect(html).toContain('border-t')
+    expect(html).toContain('border-t-[length:var(--rfr-footer-border-width')
   })
 
   it('applies custom className', () => {
@@ -65,5 +65,31 @@ describe('Footer (React)', () => {
       React.createElement(Footer, { className: 'my-footer' }),
     )
     expect(html).toContain('my-footer')
+  })
+
+  it('takes the year of the default copyright text', () => {
+    const html = renderToString(React.createElement(Footer, { year: 2031 }))
+    expect(html).toContain('© 2031 All rights reserved.')
+  })
+
+  it('draws an icon in place of the words and keeps their name', () => {
+    const html = renderToString(
+      React.createElement(Footer, {
+        socialLinks: [{ label: 'Code', href: '/code', icon: React.createElement('svg') }],
+      }),
+    )
+    expect(html).toMatch(/aria-label="Code"><svg><\/svg><\/a>/)
+  })
+
+  it('shows the keyboard focus on every link', () => {
+    const html = renderToString(
+      React.createElement(Footer, {
+        columns: [{ title: 'Product', links: [{ label: 'Pricing', href: '/pricing' }] }],
+        socialLinks: [{ label: 'Code', href: '/code' }],
+      }),
+    )
+    const links = html.match(/<a [^>]*>/g) ?? []
+    expect(links).toHaveLength(2)
+    for (const link of links) expect(link).toContain('focus-visible:[outline:2px_solid_var(--rfr-footer-ring,')
   })
 })

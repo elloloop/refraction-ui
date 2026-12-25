@@ -3,9 +3,11 @@ import {
   createBrandNetworkCell,
   brandNetworkCellVariants,
   brandNetworkCellGlyphClass,
+  brandNetworkCellDomainRowClass,
   brandNetworkCellDomainClass,
   brandNetworkCellCurrentBadgeClass,
   brandNetworkCellBodyClass,
+  brandNetworkCellLinkRowClass,
   brandNetworkCellLinkClass,
 } from '@refraction-ui/brand-network-cell'
 import { cn } from '@refraction-ui/shared'
@@ -48,17 +50,20 @@ const glyphStyle = `${glyphBg ? `background:${glyphBg};` : ''}${glyphColor ? `co
 
 <div
   class={cn(brandNetworkCellVariants({ current: current ? 'true' : 'false' }), className)}
-  {...ariaProps}
-  {...dataAttributes}
-  {...rest}
+  {...{ 'aria-label': domain, ...ariaProps, ...dataAttributes, ...rest }}
 >
   <!-- Glyph box — brand tint via inline style -->
-  <div class={brandNetworkCellGlyphClass} style={glyphStyle} aria-hidden="true">
+  <div
+    class={brandNetworkCellGlyphClass}
+    style={glyphStyle || undefined}
+    data-brand-colour={glyphStyle ? '' : undefined}
+    aria-hidden="true"
+  >
     {glyph}
   </div>
 
   <!-- Domain row -->
-  <div class="flex items-center gap-2">
+  <div class={brandNetworkCellDomainRowClass}>
     <span class={brandNetworkCellDomainClass}>{domain}</span>
     {current && (
       <span class={brandNetworkCellCurrentBadgeClass}>You are here</span>
@@ -70,8 +75,10 @@ const glyphStyle = `${glyphBg ? `background:${glyphBg};` : ''}${glyphColor ? `co
 
   <!-- Optional link -->
   {href && (
-    <a href={href} class={brandNetworkCellLinkClass}>
-      {linkLabel ?? 'Visit →'}
-    </a>
+    <div class={brandNetworkCellLinkRowClass}>
+      <a href={href} class={brandNetworkCellLinkClass}>
+        {linkLabel ?? 'Visit →'}
+      </a>
+    </div>
   )}
 </div>

@@ -105,6 +105,11 @@ jobs:
         working-directory: packages/flutter
         # Only OS-specific visual baselines are excluded; behavior gates PRs.
         run: flutter test --exclude-tags golden
+      - name: Go through the examples with the keyboard
+        working-directory: packages/flutter/example
+        run: |
+          flutter pub get
+          flutter test
       - uses: pnpm/action-setup@v2
         with:
           version: 10.13.1
@@ -241,3 +246,5 @@ jobs:
         run: pnpm exec playwright test --config playwright.composer-toolbar.config.ts
       - name: Verify Astro toaster keyboard, focus and announcements
         run: pnpm exec playwright test --config playwright.astro-toaster.config.ts
+      - name: Verify the Astro adapters by mouse and keyboard
+        run: pnpm exec playwright test --config playwright.astro-adapters.config.ts

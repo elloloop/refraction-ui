@@ -1,8 +1,12 @@
 import { describe, it, expect } from 'vitest'
 import { createEmptyState } from '../src/empty-state.js'
 import {
-  emptyStateVariants,
+  emptyStateActionsClass,
+  emptyStateDescriptionClass,
   emptyStateIconChipVariants,
+  emptyStateTitleClass,
+  emptyStateTokens,
+  emptyStateVariants,
 } from '../src/empty-state.styles.js'
 
 describe('createEmptyState', () => {
@@ -19,10 +23,10 @@ describe('createEmptyState', () => {
 
 describe('emptyStateIconChipVariants', () => {
   it.each([
-    ['neutral', 'bg-muted'],
-    ['success', 'bg-success/10'],
-    ['warning', 'bg-warning/10'],
-    ['danger', 'bg-destructive/10'],
+    ['neutral', 'bg-[var(--rfr-empty-state-icon-bg,hsl(var(--muted)))]'],
+    ['success', 'bg-[var(--rfr-empty-state-success-icon-bg,hsl(var(--success)/0.08))]'],
+    ['warning', 'bg-[var(--rfr-empty-state-warning-icon-bg,hsl(var(--warning)/0.08))]'],
+    ['danger', 'bg-[var(--rfr-empty-state-danger-icon-bg,hsl(var(--destructive-text,var(--destructive))/0.08))]'],
   ] as const)('applies %s tone chip class', (tone, klass) => {
     expect(emptyStateIconChipVariants({ tone })).toContain(klass)
   })
@@ -31,11 +35,26 @@ describe('emptyStateIconChipVariants', () => {
 describe('emptyStateVariants', () => {
   it('adds border classes when bordered', () => {
     const classes = emptyStateVariants({ bordered: 'true' })
-    expect(classes).toContain('border-border')
-    expect(classes).toContain('rounded-xl')
+    expect(classes).toContain('border-[color:var(--rfr-empty-state-border,')
+    expect(classes).toContain('rounded-[var(--rfr-empty-state-radius,')
   })
 
   it('omits border classes by default', () => {
-    expect(emptyStateVariants()).not.toContain('border-border')
+    expect(emptyStateVariants()).not.toContain('border-[color:var(--rfr-empty-state-border,')
+  })
+})
+
+describe('emptyStateTokens', () => {
+  it('reads every custom property it declares, with the fallback it declares', () => {
+    const classes = [
+      emptyStateVariants({ bordered: 'true' }),
+      ...(['neutral', 'success', 'warning', 'danger'] as const).map((tone) => emptyStateIconChipVariants({ tone })),
+      emptyStateTitleClass,
+      emptyStateDescriptionClass,
+      emptyStateActionsClass,
+    ].join(' ')
+    for (const { variable, fallback } of Object.values(emptyStateTokens.tokens)) {
+      expect(classes).toContain(`var(${variable},${fallback})`)
+    }
   })
 })

@@ -32,7 +32,7 @@ export type { FloatingPanelCorner }
 
 export interface FloatingPanelProps
   extends Omit<React.HTMLAttributes<HTMLDivElement>, 'role' | 'aria-label'> {
-  /** Required accessible name of the panel region (e.g. "Call with Ada"). */
+  /** Required accessible name of the panel region (e.g. "Design review call"). */
   label: string
   /** Visible header content next to the drag handle (e.g. caller name, timer). */
   header?: React.ReactNode

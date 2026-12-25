@@ -286,6 +286,7 @@ describe('VoiceNote (interaction, jsdom)', () => {
     expect(speed().disabled).toBe(true)
     expect(slider().getAttribute('aria-disabled')).toBe('true')
     expect(slider().getAttribute('tabindex')).toBe('-1')
+    expect(container.querySelector('[data-voice-note-playhead]')).toBeNull()
 
     expect(press('ArrowRight').defaultPrevented).toBe(false)
     expect(media.currentTime).toBe(10)

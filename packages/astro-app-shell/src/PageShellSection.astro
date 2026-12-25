@@ -2,7 +2,7 @@
 /**
  * PageShellSection — a content section within PageShell.
  */
-import { createPageShell } from '@refraction-ui/app-shell'
+import { createPageShell, pageShellSectionStyles } from '@refraction-ui/app-shell'
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
@@ -16,7 +16,7 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   background?: 'default' | 'muted' | 'primary' | 'none'
 }
 
-const { fullWidth, maxWidth, padding, background, class: className, ...props } = Astro.props
+const { fullWidth, maxWidth, padding = true, background, class: className, ...props } = Astro.props
 
 // Use the default page shell to get section classes
 const api = createPageShell()
@@ -24,7 +24,7 @@ const sectionClasses = api.getSectionClasses({ fullWidth, maxWidth, padding, bac
 ---
 
 <section
-  class={cn('py-12', sectionClasses, className)}
+  class={cn(pageShellSectionStyles, sectionClasses, className)}
   data-rfr-page-section
   {...props}
 >

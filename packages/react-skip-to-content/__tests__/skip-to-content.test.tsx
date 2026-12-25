@@ -35,13 +35,13 @@ describe('SkipToContent (React SSR)', () => {
 
   it('is visually hidden until focused (off-screen translate, restored on focus)', () => {
     const html = renderToString(React.createElement(SkipToContent, {}))
-    expect(html).toContain('-translate-y-16')
+    expect(html).toContain('-translate-y-[calc(100%+2*var(--rfr-skip-to-content-offset,1rem))]')
     expect(html).toContain('focus:translate-y-0')
   })
 
   it('appends a custom className without dropping the variant classes', () => {
     const html = renderToString(React.createElement(SkipToContent, { className: 'my-skip' }))
     expect(html).toContain('my-skip')
-    expect(html).toContain('-translate-y-16')
+    expect(html).toContain('-translate-y-[calc(100%+2*var(--rfr-skip-to-content-offset,1rem))]')
   })
 })

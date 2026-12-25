@@ -23,23 +23,44 @@ const PLATFORMS: { platform: KeycapPlatform; title: string }[] = [
 
 const PLATFORM_KEYS = ['Mod', 'Alt', 'Ctrl', 'Shift', 'Enter', 'Escape', 'Backspace', 'Tab']
 
+const SIZES = [
+  { size: 'sm', name: 'Small' },
+  { size: 'md', name: 'Medium' },
+  { size: 'lg', name: 'Large' },
+] as const
+
+const COMBINATIONS = [
+  { does: 'Open the command menu', keys: ['Mod', 'K'] },
+  { does: 'Paste without formatting', keys: ['Mod', 'Shift', 'V'] },
+  { does: 'Play or pause', keys: ['Space'] },
+  { does: 'Leave full screen', keys: ['Escape'] },
+]
+
 /** Width that makes a space bar read as a space bar. */
 const SPACE_BAR_MIN_WIDTH = '6rem'
 
 function Panel({ children }: { children: React.ReactNode }) {
-  return <div className="rounded-xl border border-border bg-card p-8">{children}</div>
+  return (
+    <div className="rounded-[var(--card-radius,var(--radius))] border border-border bg-card p-4 sm:p-8">{children}</div>
+  )
 }
 
 export function KeycapExamples({ section }: KeycapExamplesProps) {
   if (section === 'basic') {
     return (
       <Panel>
-        <div className="flex flex-wrap items-center gap-2">
-          <Keycap legend="Mod" />
-          <Keycap legend="Shift" />
-          <Keycap legend="K" />
-          <Keycap legend="Space" minWidth={SPACE_BAR_MIN_WIDTH} />
-        </div>
+        <dl className="mx-auto max-w-sm space-y-4 text-sm text-foreground">
+          {COMBINATIONS.map(({ does, keys }) => (
+            <div key={does} className="flex items-center justify-between gap-4">
+              <dt>{does}</dt>
+              <dd className="flex gap-1.5">
+                {keys.map((key) => (
+                  <Keycap key={key} legend={key} minWidth={key === 'Space' ? SPACE_BAR_MIN_WIDTH : undefined} />
+                ))}
+              </dd>
+            </div>
+          ))}
+        </dl>
       </Panel>
     )
   }
@@ -48,11 +69,11 @@ export function KeycapExamples({ section }: KeycapExamplesProps) {
     return (
       <Panel>
         <div className="flex flex-wrap items-end gap-6">
-          {(['sm', 'md', 'lg'] as const).map((size) => (
-            <div key={size} className="flex flex-col items-center gap-2">
+          {SIZES.map(({ size, name }) => (
+            <figure key={size} className="flex flex-col items-center gap-2">
               <Keycap size={size} legend={<KeyLegend word="Option" side="right" />} />
-              <span className="text-xs text-muted-foreground">{size}</span>
-            </div>
+              <figcaption className="text-xs text-muted-foreground">{name}</figcaption>
+            </figure>
           ))}
         </div>
       </Panel>
@@ -65,19 +86,19 @@ export function KeycapExamples({ section }: KeycapExamplesProps) {
         <div className="flex flex-wrap items-end gap-6">
           <figure className="flex flex-col items-center gap-2">
             <Keycap size="lg" legend="K" />
-            <figcaption className="text-xs text-muted-foreground">resting</figcaption>
+            <figcaption className="text-xs text-muted-foreground">Resting</figcaption>
           </figure>
           <figure className="flex flex-col items-center gap-2">
             <Keycap size="lg" legend="K" pressed />
-            <figcaption className="text-xs text-muted-foreground">pressed</figcaption>
+            <figcaption className="text-xs text-muted-foreground">Pressed</figcaption>
           </figure>
           <figure className="flex flex-col items-center gap-2">
             <Keycap size="lg" legend="K" highlighted />
-            <figcaption className="text-xs text-muted-foreground">highlighted</figcaption>
+            <figcaption className="text-xs text-muted-foreground">Highlighted</figcaption>
           </figure>
           <figure className="flex flex-col items-center gap-2">
             <Keycap size="lg" legend="K" pressed highlighted />
-            <figcaption className="text-xs text-muted-foreground">both</figcaption>
+            <figcaption className="text-xs text-muted-foreground">Pressed and highlighted</figcaption>
           </figure>
         </div>
       </Panel>
@@ -120,7 +141,7 @@ export function KeycapExamples({ section }: KeycapExamplesProps) {
   if (section === 'inline') {
     return (
       <Panel>
-        <p className="text-base leading-relaxed text-foreground">
+        <p className="text-center text-base leading-loose text-foreground">
           Hold <Keycap size="sm" legend={<KeyLegend word="Option" side="right" />} /> to dictate,
           or press <Keycap size="sm" legend="Mod" /> <Keycap size="sm" legend="K" /> to open the
           command menu.
@@ -168,7 +189,7 @@ function HoldExample() {
           highlighted={!held}
         />
         <p className="text-sm text-muted-foreground" aria-live="polite">
-          {held ? 'Held — release to stop.' : 'Press and hold the key on your keyboard.'}
+          {held ? 'Listening. Let go to stop.' : 'Hold this key to talk.'}
         </p>
       </div>
     </Panel>

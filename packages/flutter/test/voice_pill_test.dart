@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'theme_sweep.dart';
+
 void main() {
   Widget buildApp(Widget child) {
     return RefractionTheme(
@@ -98,7 +100,7 @@ void main() {
         ),
       );
 
-      final button = find.byType(IconButton);
+      final button = find.byType(RefractionIconButton);
       expect(button, findsOneWidget);
       await tester.tap(button);
       await tester.pumpAndSettle();
@@ -329,7 +331,7 @@ void main() {
         ),
       );
 
-      expect(find.byType(IconButton), findsNothing);
+      expect(find.byType(RefractionIconButton), findsNothing);
     });
 
     // More tests for different label lengths and edge cases
@@ -345,6 +347,113 @@ void main() {
         expect(find.text('Edge Case $i'), findsOneWidget);
       });
     }
+  });
+
+  expectReadableInEveryTheme(
+    'a voice pill in every state',
+    () => Column(
+      spacing: 12,
+      children: [
+        for (final speaker in RefractionVoicePillSpeaker.values)
+          for (final muted in [false, true])
+            RefractionVoicePill(
+              speaker: speaker,
+              customSpeakerLabel: 'Jane Doe',
+              label: 'Listening',
+              sub: 'A line below that is too long to fit in the pill as it is',
+              intensity: 0.8,
+              muted: muted,
+              onToggleMute: _dummyToggle,
+              position: RefractionVoicePillPosition.inline,
+            ),
+      ],
+    ),
+  );
+
+  testWidgets('is as high with the mute button as without it', (tester) async {
+    Future<double> height(VoidCallback? onToggleMute) async {
+      await tester.pumpWidget(
+        buildApp(
+          Center(
+            child: RefractionVoicePill(
+              label: 'Listening',
+              onToggleMute: onToggleMute,
+              position: RefractionVoicePillPosition.inline,
+            ),
+          ),
+        ),
+      );
+      return tester.getSize(find.byType(RefractionVoicePill)).height;
+    }
+
+    expect(await height(_dummyToggle), await height(null));
+  });
+
+  testWidgets('the mute button has a name', (tester) async {
+    await tester.pumpWidget(
+      buildApp(
+        const RefractionVoicePill(
+          label: 'Listening',
+          muted: true,
+          onToggleMute: _dummyToggle,
+        ),
+      ),
+    );
+    expect(find.byTooltip('Unmute voice'), findsOneWidget);
+  });
+
+  testWidgets('the pulse stands still under reduced motion', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(
+            size: Size(800, 600),
+            disableAnimations: true,
+          ),
+          child: RefractionTheme(
+            data: RefractionThemeData.light(),
+            child: const Scaffold(
+              body: RefractionVoicePill(label: 'Listening', intensity: 0.5),
+            ),
+          ),
+        ),
+      ),
+    );
+    // One ring, and a time at which nothing moves any more.
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('pulse_ring_0.0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('pulse_ring_0.5')), findsNothing);
+  });
+
+  testWidgets('a style beats the theme style, which beats the tokens', (
+    tester,
+  ) async {
+    const own = Color(0xFF112233);
+    const themed = Color(0xFF445566);
+    final data = RefractionThemeData.light().copyWith(
+      componentStyles: const [
+        RefractionVoicePillStyle(foreground: themed, accentForeground: themed),
+      ],
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: data,
+          child: const Scaffold(
+            body: RefractionVoicePill(
+              label: 'Listening',
+              sub: 'Live',
+              style: RefractionVoicePillStyle(foreground: own),
+            ),
+          ),
+        ),
+      ),
+    );
+    Color? colorOf(String text) =>
+        tester.widget<Text>(find.text(text)).style!.color;
+    expect(colorOf('Listening'), own);
+    expect(colorOf('AI'), themed);
+    expect(colorOf('Live'), data.colors.mutedForeground);
   });
 }
 

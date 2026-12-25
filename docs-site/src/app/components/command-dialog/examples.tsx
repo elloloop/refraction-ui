@@ -1,12 +1,16 @@
 'use client'
 
 import * as React from 'react'
+import { CommandGroup, CommandList } from '@refraction-ui/react-command'
 import {
   CommandDialog,
   type CommandDialogGroupData,
   type CommandDialogItemData,
 } from '@refraction-ui/react-command-dialog'
 import { Button } from '@refraction-ui/react-button'
+import { Keycap } from '@refraction-ui/react-keycap'
+import { Face, Glyph } from '../cast'
+import { PalettePanel, PaletteResult } from './palette-panel'
 
 interface CommandDialogExamplesProps {
   section: 'basic' | 'async' | 'no-shortcut'
@@ -23,33 +27,21 @@ const FILTERS = [
 
 const GROUP_ORDER = ['people', 'messages', 'files']
 
-function Initials({ name }: { name: string }) {
-  const initials = name
-    .split(' ')
-    .map((part) => part[0])
-    .join('')
-    .slice(0, 2)
-  return (
-    <span className="inline-flex size-6 items-center justify-center rounded-full bg-muted text-xs font-medium text-foreground">
-      {initials}
-    </span>
-  )
-}
-
 const PEOPLE: CommandDialogItemData[] = [
-  { id: 'p-ada', label: 'Ada Lovelace', description: 'Engineering', icon: <Initials name="Ada Lovelace" /> },
-  { id: 'p-alan', label: 'Alan Turing', description: 'Research', icon: <Initials name="Alan Turing" /> },
-  { id: 'p-grace', label: 'Grace Hopper', description: 'Platform', icon: <Initials name="Grace Hopper" /> },
+  { id: 'p-ada', label: 'Ada Lovelace', description: 'Engineering', icon: <Face who="ada" /> },
+  { id: 'p-alan', label: 'Alan Turing', description: 'Research', icon: <Face who="alan" /> },
+  { id: 'p-grace', label: 'Grace Hopper', description: 'Platform', icon: <Face who="grace" /> },
+  { id: 'p-katherine', label: 'Katherine Johnson', description: 'Orbits', icon: <Face who="katherine" /> },
 ]
 
 const MESSAGES: CommandDialogItemData[] = [
-  { id: 'm-launch', label: 'Launch checklist is ready for review', description: '#release · Ada' },
-  { id: 'm-standup', label: 'Standup moved to 10:30', description: '#general · Grace' },
+  { id: 'm-launch', label: 'Launch checklist is ready for review', description: '#release · Ada', icon: <Face who="ada" /> },
+  { id: 'm-standup', label: 'Standup moved to 10:30', description: '#general · Grace', icon: <Face who="grace" /> },
 ]
 
 const FILES: CommandDialogItemData[] = [
-  { id: 'f-roadmap', label: 'Roadmap Q4.pdf', description: 'Shared by Alan' },
-  { id: 'f-brand', label: 'Brand guidelines.fig', description: 'Design' },
+  { id: 'f-plan', label: 'Plan for next year.pdf', description: 'Shared by Katherine', icon: <Glyph name="file" /> },
+  { id: 'f-brand', label: 'Brand guidelines.pdf', description: 'Design', icon: <Glyph name="file" /> },
 ]
 
 function matches(item: CommandDialogItemData, query: string) {
@@ -77,10 +69,19 @@ export function CommandDialogExamples({ section }: CommandDialogExamplesProps) {
 function Picked({ item }: { item: CommandDialogItemData | null }) {
   return (
     <p className="text-sm text-muted-foreground" aria-live="polite">
-      {item ? `Opened: ${item.label}` : 'Nothing opened yet.'}
+      {item ? (
+        <>
+          You opened <span className="font-medium text-foreground">{item.label}</span>.
+        </>
+      ) : (
+        'Nothing opened yet.'
+      )}
     </p>
   )
 }
+
+/** What is typed in the picture of the open dialog. */
+const PICTURE_QUERY = 'la'
 
 function BasicExample() {
   const [open, setOpen] = React.useState(false)
@@ -89,21 +90,33 @@ function BasicExample() {
   const [picked, setPicked] = React.useState<CommandDialogItemData | null>(null)
 
   return (
-    <div className="rounded-xl border border-border bg-card p-8 space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <Button variant="outline" onClick={() => setOpen(true)}>
-          Search workspace
-        </Button>
-        <span className="text-sm text-muted-foreground">
-          or press <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 text-xs">⌘K</kbd>{' '}
-          on macOS,{' '}
-          <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 text-xs">Ctrl+K</kbd>{' '}
-          elsewhere
-        </span>
+    <div className="space-y-6 rounded-xl border border-border bg-card p-4 sm:p-8">
+      {/* A picture of the open dialog: the real one lies over the page and takes the focus. */}
+      <div inert className="mx-auto max-w-lg">
+        <PalettePanel query={PICTURE_QUERY} filters={['All', ...FILTERS.map(({ label }) => label)]}>
+          <CommandList className="max-h-none">
+            {searchWorkspace(PICTURE_QUERY).map((group) => (
+              <CommandGroup key={group.id} heading={group.heading}>
+                {group.items.map(({ id, label, description, icon }) => (
+                  <PaletteResult key={id} query={PICTURE_QUERY} label={label} description={description} icon={icon} />
+                ))}
+              </CommandGroup>
+            ))}
+          </CommandList>
+        </PalettePanel>
       </div>
+      <div className="flex flex-col items-center gap-3 text-center">
+        <Button onClick={() => setOpen(true)}>Open the real one</Button>
+        <p className="text-sm text-muted-foreground">
+          Or press <Keycap legend="Mod" size="sm" /> <Keycap legend="J" size="sm" />.
+        </p>
+        <Picked item={picked} />
+      </div>
+      {/* Mod+K belongs to the search in the header of this site, and one press opens one dialog. */}
       <CommandDialog
         open={open}
         onOpenChange={setOpen}
+        shortcut="Mod+J"
         title="Search workspace"
         placeholder="Search people, messages and files…"
         filters={FILTERS}
@@ -114,13 +127,13 @@ function BasicExample() {
         onRecentItemsChange={setRecents}
         onSelect={setPicked}
       />
-      <Picked item={picked} />
     </div>
   )
 }
 
 function AsyncExample() {
   const [open, setOpen] = React.useState(false)
+  const [query, setQuery] = React.useState('')
   const [loading, setLoading] = React.useState(false)
   const [groups, setGroups] = React.useState<CommandDialogGroupData[]>([])
   const [picked, setPicked] = React.useState<CommandDialogItemData | null>(null)
@@ -128,9 +141,10 @@ function AsyncExample() {
 
   React.useEffect(() => () => clearTimeout(timer.current), [])
 
-  const handleQueryChange = (query: string) => {
+  const handleQueryChange = (next: string) => {
+    setQuery(next)
     clearTimeout(timer.current)
-    if (!query.trim()) {
+    if (!next.trim()) {
       setLoading(false)
       setGroups([])
       return
@@ -138,15 +152,15 @@ function AsyncExample() {
     setLoading(true)
     timer.current = setTimeout(() => {
       // Resolve out of display order on purpose: groupOrder keeps headings stable.
-      setGroups(searchWorkspace(query).reverse())
+      setGroups(searchWorkspace(next).reverse())
       setLoading(false)
     }, SEARCH_DELAY_MS)
   }
 
   return (
-    <div className="rounded-xl border border-border bg-card p-8 space-y-4">
+    <div className="flex flex-wrap items-center gap-4 rounded-xl border border-border bg-card p-4 sm:p-8">
       <Button variant="outline" onClick={() => setOpen(true)}>
-        Search (async)
+        Search the archive
       </Button>
       <CommandDialog
         open={open}
@@ -159,7 +173,7 @@ function AsyncExample() {
         groupOrder={GROUP_ORDER}
         loading={loading}
         onQueryChange={handleQueryChange}
-        emptyLabel="Type a name, message or file."
+        emptyLabel={query.trim() ? 'No results found.' : 'Type a name, a message or a file.'}
         onSelect={setPicked}
       />
       <Picked item={picked} />
@@ -173,7 +187,7 @@ function NoShortcutExample() {
   const [picked, setPicked] = React.useState<CommandDialogItemData | null>(null)
 
   return (
-    <div className="rounded-xl border border-border bg-card p-8 space-y-4">
+    <div className="flex flex-wrap items-center gap-4 rounded-xl border border-border bg-card p-4 sm:p-8">
       <Button variant="outline" onClick={() => setOpen(true)}>
         Jump to a person
       </Button>

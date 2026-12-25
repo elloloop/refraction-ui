@@ -1,11 +1,13 @@
 'use client'
 
 import * as React from 'react'
+import { Button } from '@refraction-ui/react-button'
 import {
   PinnedBar,
   locatePinnedBarIndex,
   type PinnedBarItem,
 } from '@refraction-ui/react-pinned-bar'
+import { cast, Face, type CastMember } from '../cast'
 
 export type PinnedBarExampleSection = 'basic' | 'unpin' | 'collapsed' | 'single' | 'labels'
 
@@ -14,7 +16,7 @@ interface PinnedBarExamplesProps {
 }
 
 const PINS: PinnedBarItem[] = [
-  { id: 'p1', author: 'Ada Lovelace', snippet: 'Standup moves to 10:30 from Monday — calendar invite updated.' },
+  { id: 'p1', author: 'Ada Lovelace', snippet: 'Standup moves to 10:30 from Monday. The invite is updated.' },
   {
     id: 'p2',
     author: 'Grace Hopper',
@@ -26,18 +28,53 @@ const PINS: PinnedBarItem[] = [
   { id: 'p5', author: 'Margaret Hamilton', snippet: 'Incident retro notes: action items assigned.' },
 ]
 
-/** A stand-in conversation so the bar sits where it would in an app. */
-function Conversation({ bar, status }: { bar: React.ReactNode; status?: string }) {
+const FRENCH_PINS: PinnedBarItem[] = [
+  { id: 'f1', author: 'Ada Lovelace', snippet: 'La réunion du lundi passe à 10 h 30.' },
+  { id: 'f2', author: 'Grace Hopper', snippet: 'La liste de contrôle est dans le wiki.' },
+  { id: 'f3', author: 'Alan Turing', snippet: 'Le plan de migration est prêt à être relu.' },
+]
+
+interface Talk {
+  channel: string
+  messages: { who: CastMember; text: string }[]
+}
+
+const ENGLISH: Talk = {
+  channel: 'engineering',
+  messages: [
+    { who: 'barbara', text: 'The new build is on the test server.' },
+    { who: 'edsger', text: 'Thanks. I will go through it after lunch.' },
+  ],
+}
+
+const FRENCH: Talk = {
+  channel: 'technique',
+  messages: [
+    { who: 'barbara', text: 'La nouvelle version est sur le serveur de test.' },
+    { who: 'edsger', text: 'Merci. Je la regarde après le déjeuner.' },
+  ],
+}
+
+/** A conversation, so that the bar stands where it does in an app. */
+function Conversation({ bar, status, talk = ENGLISH }: { bar: React.ReactNode; status?: string; talk?: Talk }) {
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-card">
+    <div className="overflow-hidden rounded-[var(--card-radius,var(--radius))] border border-border bg-background">
       <div className="border-b border-border px-4 py-2 text-sm font-semibold text-foreground">
-        # engineering
+        # {talk.channel}
       </div>
       {bar}
-      <div className="space-y-2 p-4 text-sm text-muted-foreground">
-        <p>Messages appear here…</p>
+      <div className="space-y-3 p-4 text-sm">
+        {talk.messages.map(({ who, text }) => (
+          <div key={who} className="flex items-start gap-3">
+            <Face who={who} size="sm" />
+            <div className="min-w-0">
+              <p className="font-medium text-foreground">{cast[who]}</p>
+              <p className="text-muted-foreground">{text}</p>
+            </div>
+          </div>
+        ))}
         {status && (
-          <p className="text-foreground" aria-live="polite">
+          <p className="text-muted-foreground" aria-live="polite">
             {status}
           </p>
         )}
@@ -56,9 +93,10 @@ export function PinnedBarExamples({ section }: PinnedBarExamplesProps) {
   if (section === 'labels') {
     return (
       <Conversation
+        talk={FRENCH}
         bar={
           <PinnedBar
-            items={PINS}
+            items={FRENCH_PINS}
             defaultIndex={1}
             labels={{
               region: 'Messages épinglés',
@@ -117,16 +155,16 @@ function UnpinExample() {
         }
         status={items.length === 0 ? 'No pinned messages.' : undefined}
       />
-      <button
-        type="button"
-        className="rounded-md border border-border px-3 py-1.5 text-sm text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+      <Button
+        variant="outline"
+        size="sm"
         onClick={() => {
           setItems(PINS)
           setIndex(PINS.length - 1)
         }}
       >
-        Reset pins
-      </button>
+        Pin all five again
+      </Button>
     </div>
   )
 }
@@ -134,13 +172,6 @@ function UnpinExample() {
 function CollapsedExample() {
   const [collapsed, setCollapsed] = React.useState(true)
   return (
-    <div className="space-y-3">
-      <Conversation
-        bar={<PinnedBar items={PINS} collapsed={collapsed} onCollapsedChange={setCollapsed} />}
-      />
-      <p className="text-sm text-muted-foreground">
-        Collapsed: <span className="font-medium text-foreground">{collapsed ? 'yes' : 'no'}</span>
-      </p>
-    </div>
+    <Conversation bar={<PinnedBar items={PINS} collapsed={collapsed} onCollapsedChange={setCollapsed} />} />
   )
 }

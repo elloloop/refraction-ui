@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { createOtpInput } from '../src/otp-input.js'
+import { touchTextClass } from '@refraction-ui/shared'
+import { createOtpInput, getTypedCharacter } from '../src/otp-input.js'
 import { otpInputContainerVariants, otpInputSlotVariants } from '../src/otp-input.styles.js'
 
 describe('createOtpInput', () => {
@@ -172,6 +173,7 @@ describe('createOtpInput - getSlotProps', () => {
   it('sets inputMode text for text type', () => {
     const api = createOtpInput({ type: 'text' })
     expect(api.getSlotProps(0).inputProps.inputMode).toBe('text')
+    expect(api.getSlotProps(0).ariaProps['aria-label']).toBe('Character 1 of 6')
   })
 
   it('sets pattern for number type', () => {
@@ -232,6 +234,25 @@ describe('createOtpInput - parsePaste', () => {
   })
 })
 
+describe('a code that arrives at once', () => {
+  it('leaves out the spaces of a code sent in groups', () => {
+    expect(createOtpInput({ length: 6 }).parsePaste('604 318')).toEqual(['6', '0', '4', '3', '1', '8'])
+    expect(createOtpInput({ length: 6, type: 'text' }).parsePaste(' K7Q 4XP\n')).toEqual(['K', '7', 'Q', '4', 'X', 'P'])
+  })
+
+  it('is told from a character typed beside the one that is there', () => {
+    expect(getTypedCharacter('', '1')).toBe('')
+    expect(getTypedCharacter('9', '1')).toBe('9')
+    expect(getTypedCharacter('19', '1')).toBe('9')
+    expect(getTypedCharacter('91', '1')).toBe('9')
+    expect(getTypedCharacter('11', '1')).toBe('1')
+    expect(getTypedCharacter('604318', '')).toBeUndefined()
+    expect(getTypedCharacter('604318', '6')).toBeUndefined()
+    expect(getTypedCharacter('60', '')).toBeUndefined()
+    expect(getTypedCharacter('60', '9')).toBeUndefined()
+  })
+})
+
 describe('createOtpInput - getKeyboardHandlers', () => {
   it('returns handlers when enabled', () => {
     const api = createOtpInput()
@@ -255,52 +276,70 @@ describe('otpInputContainerVariants', () => {
     const classes = otpInputContainerVariants()
     expect(classes).toContain('flex')
     expect(classes).toContain('items-center')
-    expect(classes).toContain('gap-2')
+    expect(classes).toContain('gap-[var(--rfr-otp-input-gap,0.5rem)]')
   })
 
-  it('sm size returns gap-1.5', () => {
-    expect(otpInputContainerVariants({ size: 'sm' })).toContain('gap-1.5')
+  it('sm size has a smaller gap', () => {
+    expect(otpInputContainerVariants({ size: 'sm' })).toContain('gap-[var(--rfr-otp-input-gap-sm,0.375rem)]')
   })
 
-  it('lg size returns gap-3', () => {
-    expect(otpInputContainerVariants({ size: 'lg' })).toContain('gap-3')
+  it('lg size has a larger gap', () => {
+    expect(otpInputContainerVariants({ size: 'lg' })).toContain('gap-[var(--rfr-otp-input-gap-lg,0.75rem)]')
   })
 })
 
 describe('otpInputSlotVariants', () => {
   it('returns base slot classes', () => {
     const classes = otpInputSlotVariants()
-    expect(classes).toContain('rounded-md')
-    expect(classes).toContain('border')
+    expect(classes).toContain('rounded-[var(--rfr-otp-input-radius,')
+    expect(classes).toContain('border-solid')
     expect(classes).toContain('text-center')
   })
 
-  it('default size has h-10 w-10', () => {
+  it('default size is as high as a field, and as wide', () => {
     const classes = otpInputSlotVariants({ size: 'default' })
-    expect(classes).toContain('h-10')
-    expect(classes).toContain('w-10')
+    expect(classes).toContain('h-[var(--rfr-otp-input-height,')
+    expect(classes).toContain('w-[var(--rfr-otp-input-width,var(--rfr-otp-input-height,')
   })
 
-  it('sm size has h-8 w-8', () => {
+  it('sm size is as high as a small field, and as wide', () => {
     const classes = otpInputSlotVariants({ size: 'sm' })
-    expect(classes).toContain('h-8')
-    expect(classes).toContain('w-8')
+    expect(classes).toContain('h-[var(--rfr-otp-input-height-sm,')
+    expect(classes).toContain('w-[var(--rfr-otp-input-width-sm,var(--rfr-otp-input-height-sm,')
   })
 
-  it('lg size has h-12 w-12', () => {
+  it('lg size is as high as a large field, and as wide', () => {
     const classes = otpInputSlotVariants({ size: 'lg' })
-    expect(classes).toContain('h-12')
-    expect(classes).toContain('w-12')
+    expect(classes).toContain('h-[var(--rfr-otp-input-height-lg,')
+    expect(classes).toContain('w-[var(--rfr-otp-input-width-lg,var(--rfr-otp-input-height-lg,')
   })
 
   it('focused true has ring classes', () => {
     const classes = otpInputSlotVariants({ focused: 'true' })
-    expect(classes).toContain('ring-2')
-    expect(classes).toContain('ring-ring')
+    expect(classes).toContain(' [outline:2px_solid_var(--rfr-otp-input-ring,hsl(var(--ring)))]')
+    expect(classes).toContain('[outline-offset:-1px]')
   })
 
-  it('filled true has border-primary', () => {
+  it('filled true has a firmer outline', () => {
     const classes = otpInputSlotVariants({ filled: 'true' })
-    expect(classes).toContain('border-primary')
+    expect(classes).toContain('border-[color:var(--rfr-otp-input-border-filled,')
+  })
+  it('invalid colours the outline and the ring, filled or not', () => {
+    for (const filled of ['true', 'false'] as const) {
+      const classes = otpInputSlotVariants({ invalid: 'true', focused: 'true', filled })
+      expect(classes).toContain('border-[color:var(--rfr-otp-input-border-invalid,')
+      expect(classes).toContain(' [outline:2px_solid_var(--rfr-otp-input-border-invalid,')
+      expect(classes).not.toContain('var(--rfr-otp-input-ring,')
+      expect(classes).not.toContain('enabled:hover:')
+    }
+  })
+})
+
+describe('otpInputSlotVariants on a touch screen', () => {
+  it('has the least text size there in every size, and says its own, so that a larger one stays', () => {
+    for (const size of ['sm', 'default', 'lg'] as const) expect(otpInputSlotVariants({ size }).split(' ')).toContain(touchTextClass)
+    expect(otpInputSlotVariants({ size: 'lg' }).split(' ')).toContain(
+      '[--typed-text-size:var(--rfr-otp-input-font-size-lg,var(--font-size-lg,1.125rem))]',
+    )
   })
 })

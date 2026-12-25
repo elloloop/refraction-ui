@@ -1,8 +1,14 @@
 import { describe, it, expect } from 'vitest'
+import * as exported from '../src/index.js'
 import {
   createKanbanBoard,
   cardsByColumn,
   visibleAndOverflow,
+  kanbanBoardTokens,
+  kanbanBoardVariants,
+  kanbanCardVariants,
+  kanbanColumnVariants,
+  kanbanItemVariants,
   type KanbanColumnDef,
 } from '../src/index.js'
 
@@ -94,5 +100,39 @@ describe('createKanbanBoard', () => {
   it('emits data-component attribute', () => {
     const { dataAttributes } = createKanbanBoard()
     expect(dataAttributes['data-component']).toBe('kanban-board')
+  })
+})
+
+describe('styles', () => {
+  it('a board that nobody can change looks as it always did', () => {
+    expect(kanbanBoardVariants()).toBe(
+      'flex flex-row gap-[var(--rfr-kanban-board-gap,0.75rem)] overflow-x-auto pb-2',
+    )
+    expect(kanbanColumnVariants()).not.toMatch(/max-h|kanban-over/)
+  })
+
+  it('only a clickable card answers to the pointer', () => {
+    expect(kanbanCardVariants({ clickable: 'true' })).toContain('hover:bg-')
+    expect(kanbanCardVariants({ accent: 'true' })).not.toContain('hover:bg-')
+    expect(kanbanCardVariants()).not.toContain('hover:')
+  })
+
+  it('an accented card keeps its accent under the pointer', () => {
+    expect(kanbanCardVariants({ accent: 'true', clickable: 'true' })).toContain(
+      'hover:border-t-[color:var(--kanban-accent)]',
+    )
+  })
+
+  it('reads every custom property it declares, with the fallback it declares', () => {
+    const classes = [
+      ...Object.values(exported).filter((value) => typeof value === 'string'),
+      kanbanBoardVariants(),
+      kanbanColumnVariants({ movable: 'true' }),
+      kanbanItemVariants({ movable: 'true' }),
+      kanbanCardVariants({ clickable: 'true', accent: 'true' }),
+    ].join(' ')
+    for (const { variable, fallback } of Object.values(kanbanBoardTokens.tokens)) {
+      expect(classes).toContain(`var(${variable},${fallback})`)
+    }
   })
 })

@@ -1,5 +1,8 @@
 export type EmptyStateTone = 'neutral' | 'success' | 'warning' | 'danger'
 
+/** Heading levels an EmptyState title may render as. */
+export type EmptyStateTitleLevel = 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6'
+
 export interface EmptyStateOptions {
   /** Tone that tints the icon chip. Defaults to `neutral`. */
   tone?: EmptyStateTone

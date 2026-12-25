@@ -1,5 +1,13 @@
 ---
-import { composerFieldClass, composerSurfaceVariants, composerTrayClass } from '@refraction-ui/composer'
+import {
+  composerActionsClass,
+  composerBannerVariants,
+  composerFieldClass,
+  composerNoticeVariants,
+  composerPrimaryActionVariants,
+  composerSurfaceVariants,
+  composerTrayClass,
+} from '@refraction-ui/composer'
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
@@ -19,7 +27,10 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   maxLength?: number
   maxAttachments?: number
   maxAttachmentSizeBytes?: number
-  /** Opt-in keyboard submission; false preserves Enter for newlines on mobile. */
+  /**
+   * Whether a plain Enter submits; Shift+Enter is always a new line. Left out,
+   * it does unless the pointer is a finger, whose keyboard has no other new line.
+   */
   submitOnEnter?: boolean
 }
 const {
@@ -27,33 +38,52 @@ const {
   messageLabel = 'Message', sendLabel = 'Send', removeLabel = 'Remove attachment',
   pasteFailedNotice = 'Could not paste images. Try attaching the file instead.',
   trimmedNotice = 'Pasted text was trimmed to fit the length limit',
-  disabled = false, readOnly = false, busy = false, submitOnEnter = false,
+  disabled = false, readOnly = false, busy = false, submitOnEnter,
   maxLength, maxAttachments, maxAttachmentSizeBytes, class: className, ...rest
 } = Astro.props
 ---
-<refraction-interactive-composer
-  role="form" aria-label={label} class={cn('block relative', className)}
+<refraction-interactive-composer class={cn('block relative', className)}
   native-emoji={!emojiArtwork || undefined} data-emoji-base-url={twemojiBaseUrl}
   disabled={disabled || undefined} read-only={readOnly || undefined} busy={busy || undefined}
-  submit-on-enter={submitOnEnter || undefined} max-length={maxLength}
+  submit-on-enter={submitOnEnter === undefined ? undefined : String(submitOnEnter)} max-length={maxLength}
   max-attachments={maxAttachments} max-image-bytes={maxAttachmentSizeBytes}
   data-remove-label={removeLabel} data-paste-failed-notice={pasteFailedNotice}
-  data-trimmed-notice={trimmedNotice} {...rest}
+  data-trimmed-notice={trimmedNotice} {...{ role: 'form', 'aria-label': label, ...rest }}
 >
-  <div class={composerSurfaceVariants({ disabled: disabled ? 'true' : 'false' })}>
-    <div data-notice role="status" aria-live="polite" class="px-3 text-xs text-muted-foreground"></div>
-    <div data-tray class={composerTrayClass}></div>
+  <div
+    data-surface
+    data-readonly={readOnly ? '' : undefined}
+    class={composerSurfaceVariants({ disabled: disabled ? 'true' : 'false' })}
+  >
+    <div data-error role="alert" class={cn(composerBannerVariants({ tone: 'error' }), 'empty:hidden')}></div>
+    <div data-notice role="status" aria-live="polite" class={cn(composerNoticeVariants(), 'empty:hidden')}></div>
+    <div data-tray class={cn(composerTrayClass, 'empty:hidden')}></div>
     <div class="relative">
-      <div data-emoji-mirror aria-hidden="true" class={cn(composerFieldClass, 'absolute inset-0 pointer-events-none overflow-hidden whitespace-pre-wrap break-words text-foreground [scrollbar-gutter:stable]')}></div>
-    <textarea aria-label={messageLabel} placeholder={placeholder} disabled={disabled} readonly={readOnly}
-      rows="3" class={cn(composerFieldClass, 'relative block w-full resize-y [scrollbar-gutter:stable]')}>{defaultValue}</textarea>
+      <div data-emoji-mirror aria-hidden="true" class={cn(composerFieldClass, 'absolute inset-0 pointer-events-none overflow-hidden whitespace-pre-wrap break-words [scrollbar-gutter:stable]')}></div>
+      <textarea aria-label={messageLabel} placeholder={placeholder} disabled={disabled} readonly={readOnly}
+        rows="3" class={cn(composerFieldClass, 'relative block w-full resize-y [scrollbar-gutter:stable]')}>{defaultValue}</textarea>
     </div>
-    <div class="flex items-center justify-between gap-2 px-3 pb-3">
-      <div class="flex min-w-0 items-center gap-0.5"><slot name="leading" /></div>
-      <div class="flex items-center gap-2">
-        <slot name="trailing" />
-        <button data-send type="button" disabled class="rounded-full bg-primary px-4 py-2 text-primary-foreground">{sendLabel}</button>
-      </div>
+    <div class={composerActionsClass}>
+      <slot name="leading" />
+      <div class="flex-1" />
+      <slot name="trailing" />
+      <button data-send type="button" aria-label={sendLabel} disabled class={composerPrimaryActionVariants({ enabled: 'false' })}>
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M12 19V5" />
+          <path d="m5 12 7-7 7 7" />
+        </svg>
+      </button>
     </div>
   </div>
 </refraction-interactive-composer>

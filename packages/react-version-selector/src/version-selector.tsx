@@ -4,10 +4,15 @@ import {
   versionSelectorVariants,
   optionVariants,
   latestBadgeVariants,
+  versionSelectorRootClass,
+  versionSelectorValueClass,
+  versionSelectorIconClass,
+  versionSelectorListClass,
+  versionSelectorCheckClass,
   type VersionSelectorAPI,
   type VersionOption,
 } from '@refraction-ui/version-selector'
-import { cn, devWarn } from '@refraction-ui/shared'
+import { cn, devWarn, openList } from '@refraction-ui/shared'
 
 /* ------------------------------------------------------------------ */
 /*  Context                                                            */
@@ -35,6 +40,21 @@ function useVersionSelectorContext(): VersionSelectorContextValue {
   return ctx
 }
 
+/** Layout can only be read in a browser; on the server the effect does nothing. */
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? React.useLayoutEffect : React.useEffect
+
+/** What the chevron and the check have in common. */
+const ICON = {
+  xmlns: 'http://www.w3.org/2000/svg',
+  viewBox: '0 0 24 24',
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 2,
+  strokeLinecap: 'round',
+  strokeLinejoin: 'round',
+  'aria-hidden': 'true',
+} as const
+
 /* ------------------------------------------------------------------ */
 /*  VersionSelector (root component)                                   */
 /* ------------------------------------------------------------------ */
@@ -45,13 +65,22 @@ export interface VersionSelectorProps {
   versions: VersionOption[]
   placeholder?: string
   className?: string
+  /** Names the field and its list for assistive technology. Defaults to `Version`. */
+  'aria-label'?: string
+  /** The id of a visible label that names them instead. */
+  'aria-labelledby'?: string
 }
 
 export const VersionSelector = React.forwardRef<HTMLDivElement, VersionSelectorProps>(
-  function VersionSelector({ value: controlledValue, onValueChange, versions, placeholder = 'Select version...', className }: VersionSelectorProps, ref) {
+  function VersionSelector({ value: controlledValue, onValueChange, versions, placeholder = 'Select version...', className, 'aria-label': ariaLabel = 'Version', 'aria-labelledby': labelledBy }: VersionSelectorProps, ref) {
   const [selectedVersion, setSelectedVersion] = React.useState(controlledValue ?? '')
   const [isOpen, setIsOpen] = React.useState(false)
-  const containerRef = React.useRef<HTMLDivElement>(null)
+  const containerRef = React.useRef<HTMLDivElement | null>(null)
+  const triggerRef = React.useRef<HTMLButtonElement>(null)
+  const listRef = React.useRef<HTMLUListElement>(null)
+  // The same on the server and after every render, unlike the core's counter.
+  const listId = `rfr-ver-sel-${React.useId()}`
+  const name = labelledBy ? { 'aria-labelledby': labelledBy } : { 'aria-label': ariaLabel }
   const mergedRef = React.useCallback(
     (node: HTMLDivElement | null) => {
       containerRef.current = node
@@ -84,6 +113,7 @@ export const VersionSelector = React.forwardRef<HTMLDivElement, VersionSelectorP
       setSelectedVersion(val)
       onValueChange?.(val)
       setIsOpen(false)
+      triggerRef.current?.focus()
     },
     [onValueChange],
   )
@@ -101,12 +131,18 @@ export const VersionSelector = React.forwardRef<HTMLDivElement, VersionSelectorP
         setIsOpen((prev) => !prev)
       } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         if (!isOpen) {
+          e.preventDefault()
           setIsOpen(true)
         }
       }
     },
     [isOpen],
   )
+
+  useIsomorphicLayoutEffect(() => {
+    if (!isOpen || !listRef.current) return
+    return openList(listRef.current, triggerRef.current, () => setIsOpen(false))
+  }, [isOpen])
 
   // Click outside to close
   React.useEffect(() => {
@@ -139,28 +175,39 @@ export const VersionSelector = React.forwardRef<HTMLDivElement, VersionSelectorP
     { value: ctx },
     React.createElement(
       'div',
-      { ref: mergedRef, className: cn('rfr-version-selector relative inline-block', className) },
+      { ref: mergedRef, className: cn('rfr-version-selector', versionSelectorRootClass, className) },
       // Trigger
       React.createElement(
         'button',
         {
+          ref: triggerRef,
           type: 'button',
+          'data-state': isOpen ? 'open' : 'closed',
           role: api.triggerProps.role,
+          ...name,
           'aria-expanded': isOpen,
-          'aria-controls': api.triggerProps['aria-controls'],
+          'aria-controls': listId,
           'aria-haspopup': api.triggerProps['aria-haspopup'],
           className: versionSelectorVariants(),
           onClick: handleTriggerClick,
           onKeyDown: handleKeyDown,
         },
-        React.createElement('span', null, displayLabel),
+        React.createElement(
+          'span',
+          { className: versionSelectorValueClass, 'data-placeholder': selectedOpt ? undefined : '' },
+          displayLabel,
+        ),
         selectedOpt?.isLatest &&
           React.createElement(
             'span',
-            { className: cn(latestBadgeVariants(), 'ml-2') },
+            { className: latestBadgeVariants() },
             'Latest',
           ),
-        React.createElement('span', { 'aria-hidden': 'true', className: 'ml-2' }, '\u25BE'),
+        React.createElement(
+          'svg',
+          { ...ICON, className: versionSelectorIconClass },
+          React.createElement('path', { d: 'm6 9 6 6 6-6' }),
+        ),
       ),
       // Dropdown
       isOpen &&
@@ -168,27 +215,34 @@ export const VersionSelector = React.forwardRef<HTMLDivElement, VersionSelectorP
           'ul',
           {
             role: api.contentProps.role,
-            id: api.contentProps.id,
-            className:
-              'absolute top-full left-0 w-full mt-1 rounded-md border bg-popover text-popover-foreground shadow-md z-50 overflow-auto max-h-60',
+            ...name,
+            ref: listRef,
+            id: listId,
+            className: versionSelectorListClass,
           },
           ...versions.map((ver) => {
-            const optProps = api.getOptionProps(ver.value)
             const isSelected = selectedVersion === ver.value
             return React.createElement(
               'li',
               {
                 key: ver.value,
-                ...optProps,
+                ...api.getOptionProps(ver.value),
+                tabIndex: 0,
                 className: optionVariants({ selected: isSelected ? 'true' : 'false' }),
                 onClick: () => handleSelect(ver.value),
+                onKeyDown: (e: React.KeyboardEvent) => {
+                  if (e.key !== 'Enter' && e.key !== ' ') return
+                  e.preventDefault()
+                  handleSelect(ver.value)
+                },
               },
-              React.createElement('span', null, ver.label),
-              ver.isLatest &&
+              React.createElement('span', { className: 'min-w-0 break-words' }, ver.label),
+              ver.isLatest && React.createElement('span', { className: latestBadgeVariants() }, 'Latest'),
+              isSelected &&
                 React.createElement(
-                  'span',
-                  { className: latestBadgeVariants() },
-                  'Latest',
+                  'svg',
+                  { ...ICON, className: versionSelectorCheckClass },
+                  React.createElement('path', { d: 'M20 6L9 17l-5-5' }),
                 ),
             )
           }),

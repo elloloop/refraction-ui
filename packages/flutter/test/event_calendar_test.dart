@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 import 'package:refraction_ui/src/internal/event_calendar_math.dart';
+import 'theme_sweep.dart';
+import 'widget_test_helper.dart';
 
 typedef _Event = RefractionEventCalendarEvent;
 typedef _Range = RefractionEventCalendarRange;
@@ -152,6 +154,41 @@ void main() {
       expect(dayPieces([over], 1).single.continuesBefore, isTrue);
     });
 
+    test('widens the hours for an event that has no place in them', () {
+      (int, int) widen(List<CalendarEntry<String>> entries) =>
+          widenHours(entries, 0, 7, dayStart: 9 * 60, dayEnd: 17 * 60);
+      expect(widen([]), (9 * 60, 17 * 60));
+      expect(widen([_entry('noon', 12 * 60, 13 * 60)]), (9 * 60, 17 * 60));
+      expect(widen([_entry('dawn', 6 * 60 + 20, 7 * 60)]), (6 * 60, 17 * 60));
+      expect(widen([_entry('dusk', 19 * 60, 20 * 60 + 10)]), (9 * 60, 21 * 60));
+      // Cut off, but seen.
+      expect(widen([_entry('early', 7 * 60, 10 * 60)]), (9 * 60, 17 * 60));
+      // Over midnight, and from the night before the first day.
+      expect(widen([_entry('night', 22 * 60, minutesPerDay + 120)]), (
+        9 * 60,
+        minutesPerDay,
+      ));
+      expect(widen([_entry('before', -120, 120)]), (0, 17 * 60));
+      // On another day, and over whole days.
+      final late = 7 * minutesPerDay + 60;
+      expect(widen([_entry('later', late, late + 60)]), (9 * 60, 17 * 60));
+      expect(widen([_entry('away', 0, 60, all: true)]), (9 * 60, 17 * 60));
+    });
+
+    test('gives every day blocks within its hours while it loads', () {
+      for (final (from, to) in [(9 * 60, 14 * 60), (0, minutesPerDay)]) {
+        for (var i = 0; i < 42; i++) {
+          final blocks = placeholderBlocks(i, dayStart: from, dayEnd: to);
+          expect(blocks, isNotEmpty);
+          for (final (start, end) in blocks) {
+            expect(start, greaterThanOrEqualTo(from == 0 ? 8 * 60 : from));
+            expect(end, greaterThan(start));
+            expect(end, lessThanOrEqualTo(to));
+          }
+        }
+      }
+    });
+
     test('stacks bars over several days', () {
       final bars = allDayPieces(
         [
@@ -193,6 +230,271 @@ void main() {
     });
   });
 
+  expectReadableInEveryTheme('every view and colour', () {
+    final events = [
+      for (final (i, color) in RefractionEventCalendarColor.values.indexed)
+        _event(
+          'Event $i',
+          DateTime(2026, 10, 11 + i % 7, 8 + i ~/ 7),
+          DateTime(2026, 10, 11 + i % 7, 9 + i ~/ 7),
+          category: 'Team',
+          color: color,
+        ),
+      for (var i = 0; i < 5; i++)
+        _event(
+          'Busy $i',
+          DateTime(2026, 10, 20, 9 + i),
+          DateTime(2026, 10, 20, 9 + i, 30),
+        ),
+      _event(
+        'Trip',
+        DateTime(2026, 10, 12),
+        DateTime(2026, 10, 19),
+        allDay: true,
+        color: RefractionEventCalendarColor.secondary,
+      ),
+    ];
+    return Column(
+      spacing: 16,
+      children: [
+        for (final view in RefractionEventCalendarView.values)
+          RefractionEventCalendar(
+            now: _now,
+            events: events,
+            initialView: view,
+            dayStartHour: 8,
+            dayEndHour: 12,
+            onCreate: (_) {},
+            onSelectEvent: (_) {},
+          ),
+      ],
+    );
+  }, size: const Size(1000, 1700));
+
+  group('style', () {
+    const red = Color(0xffb91c1c);
+    const green = Color(0xff15803d);
+    const blue = Color(0xff1d4ed8);
+
+    BoxDecoration surface(WidgetTester tester) =>
+        tester
+                .widget<Container>(
+                  find
+                      .descendant(
+                        of: find.byType(RefractionEventCalendar),
+                        matching: find.byType(Container),
+                      )
+                      .first,
+                )
+                .decoration!
+            as BoxDecoration;
+
+    BoxDecoration block(WidgetTester tester, String title) =>
+        tester
+                .widget<Container>(
+                  find
+                      .ancestor(
+                        of: find.text(title),
+                        matching: find.byType(Container),
+                      )
+                      .first,
+                )
+                .decoration!
+            as BoxDecoration;
+
+    Widget calendar([RefractionEventCalendarStyle? style]) =>
+        RefractionEventCalendar(
+          now: _now,
+          events: [
+            _event(
+              'Review',
+              DateTime(2026, 10, 14, 9),
+              DateTime(2026, 10, 14, 10),
+            ),
+            _event(
+              'Lunch',
+              DateTime(2026, 10, 14, 11),
+              DateTime(2026, 10, 14, 12),
+              color: RefractionEventCalendarColor.muted,
+            ),
+          ],
+          dayStartHour: 8,
+          dayEndHour: 13,
+          style: style,
+        );
+
+    testWidgets('takes its own first, then the theme\'s, then the tokens', (
+      tester,
+    ) async {
+      final plain = RefractionThemeData.minimalLight();
+      final theme = plain.copyWith(
+        componentStyles: const [
+          RefractionEventCalendarStyle(
+            background: red,
+            borderRadius: BorderRadius.zero,
+            events: {
+              RefractionEventCalendarColor.primary:
+                  RefractionEventCalendarEventStyle(background: green),
+              RefractionEventCalendarColor.muted:
+                  RefractionEventCalendarEventStyle(background: green),
+            },
+          ),
+        ],
+      );
+      await tester.pumpWidget(themed(calendar(), theme: plain));
+      expect(surface(tester).color, plain.colors.background);
+      expect(
+        surface(tester).borderRadius,
+        BorderRadius.circular(plain.radiusLg),
+      );
+      expect(block(tester, 'Review').color, plain.colors.primary);
+      expect(
+        tester.widget<Text>(find.text('Review')).style!.color,
+        plain.colors.primaryForeground,
+      );
+
+      await tester.pumpWidget(themed(calendar(), theme: theme));
+      expect(surface(tester).color, red);
+      expect(surface(tester).borderRadius, BorderRadius.zero);
+      expect(block(tester, 'Review').color, green);
+
+      await tester.pumpWidget(
+        themed(
+          calendar(
+            const RefractionEventCalendarStyle(
+              background: blue,
+              events: {
+                RefractionEventCalendarColor.primary:
+                    RefractionEventCalendarEventStyle(background: blue),
+              },
+            ),
+          ),
+          theme: theme,
+        ),
+      );
+      expect(surface(tester).color, blue);
+      expect(surface(tester).borderRadius, BorderRadius.zero);
+      expect(block(tester, 'Review').color, blue);
+      expect(block(tester, 'Lunch').color, green);
+    });
+
+    testWidgets('sets how high an hour is', (tester) async {
+      Future<double> hour(RefractionEventCalendarStyle? style) async {
+        await tester.pumpWidget(themed(calendar(style)));
+        return tester.getTopLeft(find.text('10:00 AM')).dy -
+            tester.getTopLeft(find.text('9:00 AM')).dy;
+      }
+
+      expect(await hour(null), 64);
+      expect(
+        await hour(const RefractionEventCalendarStyle(hourHeight: 80)),
+        80,
+      );
+    });
+  });
+
+  testWidgets('sets the name of an hour level with its line', (tester) async {
+    await tester.pumpWidget(
+      themed(
+        RefractionEventCalendar(
+          now: _now,
+          events: [
+            _event(
+              'Review',
+              DateTime(2026, 10, 14, 9),
+              DateTime(2026, 10, 14, 10),
+            ),
+          ],
+          dayStartHour: 8,
+          dayEndHour: 12,
+        ),
+      ),
+    );
+    final event = tester.getRect(
+      find
+          .ancestor(of: find.text('Review'), matching: find.byType(Container))
+          .first,
+    );
+    expect(tester.getCenter(find.text('9:00 AM')).dy, closeTo(event.top, 1));
+    // The first one is not cut off.
+    expect(
+      tester.getRect(find.text('8:00 AM')).top,
+      greaterThan(tester.getRect(find.text('All day')).bottom),
+    );
+  });
+
+  testWidgets('gives a short event one line and a long one two', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        RefractionEventCalendar(
+          now: _now,
+          initialView: _day,
+          events: [
+            _event(
+              'Sync',
+              DateTime(2026, 10, 14, 8),
+              DateTime(2026, 10, 14, 8, 30),
+            ),
+            _event(
+              'Review',
+              DateTime(2026, 10, 14, 9),
+              DateTime(2026, 10, 14, 10),
+            ),
+          ],
+          dayStartHour: 8,
+          dayEndHour: 12,
+        ),
+      ),
+    );
+    expect(
+      tester.getCenter(find.text('8:00 AM – 8:30 AM')).dy,
+      tester.getCenter(find.text('Sync')).dy,
+    );
+    expect(
+      tester.getRect(find.text('9:00 AM – 10:00 AM')).top,
+      greaterThanOrEqualTo(tester.getRect(find.text('Review')).bottom),
+    );
+  });
+
+  testWidgets('lights up empty time under the mouse, where it can be pressed', (
+    tester,
+  ) async {
+    final theme = RefractionThemeData.minimalLight();
+    Future<Color?> lit({required bool create}) async {
+      await tester.pumpWidget(
+        themed(
+          theme: theme,
+          RefractionEventCalendar(
+            key: ValueKey(create),
+            now: _now,
+            events: const [],
+            dayStartHour: 8,
+            dayEndHour: 12,
+            onCreate: create ? (_) {} : null,
+          ),
+        ),
+      );
+      final slot = find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            widget.properties.label == 'Thursday, October 15, 2026, 9:00 AM',
+      );
+      final mouse = await hover(tester, slot);
+      final color = tester
+          .widget<Container>(
+            find.descendant(of: slot, matching: find.byType(Container)).last,
+          )
+          .color;
+      await mouse.removePointer();
+      return color;
+    }
+
+    expect(await lit(create: true), theme.colors.muted.withValues(alpha: 0.5));
+    expect(await lit(create: false), isNull);
+  });
+
   test('ranges compare by value', () {
     final a = _Range(start: _now, end: _now);
     expect(a, _Range(start: _now, end: _now));
@@ -204,12 +506,14 @@ void main() {
   group('widget', () {
     late List<_Range> created;
     late List<String> selected;
+    late List<(String, Rect)> areas;
     late List<DateTime> dates;
     late List<RefractionEventCalendarView> views;
 
     setUp(() {
       created = [];
       selected = [];
+      areas = [];
       dates = [];
       views = [];
       // Tall enough for six weeks of a month.
@@ -233,6 +537,7 @@ void main() {
       List<_Event> events = const [],
       bool create = true,
       bool select = true,
+      bool loading = false,
       TextDirection direction = TextDirection.ltr,
       double width = 760,
       double scale = 1,
@@ -271,6 +576,10 @@ void main() {
                         onSelectEvent: select
                             ? (e) => selected.add(e.id)
                             : null,
+                        onSelectEventAt: select
+                            ? (e, area) => areas.add((e.id, area))
+                            : null,
+                        loading: loading,
                       ),
                     ),
                   ),
@@ -426,6 +735,98 @@ void main() {
       expect(selected, ['Review']);
       expect(created, isEmpty);
       semantics.dispose();
+    });
+
+    testWidgets('says where the event is that was pressed', (tester) async {
+      for (final view in [_week, _month]) {
+        await tester.pumpWidget(calendar(events: events, controlledView: view));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Review'));
+        final (id, area) = areas.removeLast();
+        expect(id, 'Review');
+        expect(
+          area,
+          rectMoreOrLessEquals(
+            tester.getRect(
+              cell(
+                'Review, 9:00 AM – 10:00 AM, Wednesday, October 14, 2026, Work',
+              ),
+            ),
+            epsilon: 0.01,
+          ),
+          reason: '$view',
+        );
+      }
+    });
+
+    testWidgets('shows the hours of an event outside those asked for', (
+      tester,
+    ) async {
+      final late = _event(
+        'Release',
+        DateTime(2026, 10, 14, 20),
+        DateTime(2026, 10, 14, 21, 30),
+      );
+      await tester.pumpWidget(calendar(events: [...events, late]));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Release'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Release'));
+      expect(selected, ['Release']);
+      expect(cell(slotName(14, '9:30 PM')), findsOneWidget);
+      expect(cell(slotName(14, '10:00 PM')), findsNothing);
+
+      // The keyboard's place comes back into the hours of a week without it.
+      await tester.tap(cell(slotName(15, '9:00 PM')));
+      await tester.pumpAndSettle();
+      await press(tester, LogicalKeyboardKey.pageDown);
+      expect(cell('Thursday, October 22, 2026, 9:00 PM'), findsNothing);
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(created.last.start, DateTime(2026, 10, 22, 13, 30));
+    });
+
+    testWidgets('has blocks in place of events while they load', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      for (final view in RefractionEventCalendarView.values) {
+        await tester.pumpWidget(calendar(controlledView: view));
+        final size = tester.getSize(find.byType(RefractionEventCalendar));
+        expect(find.byType(RefractionSkeleton), findsNothing);
+        await tester.pumpWidget(calendar(controlledView: view, loading: true));
+        await tester.pump();
+        expect(find.byType(RefractionSkeleton), findsWidgets);
+        expect(tester.getSize(find.byType(RefractionEventCalendar)), size);
+        expect(find.bySemanticsLabel('Loading…'), findsOneWidget);
+        // Those of another week do not count, those of this one do.
+        await tester.pumpWidget(
+          calendar(
+            controlledView: view,
+            loading: true,
+            events: [
+              _event('Far', DateTime(2027, 1, 4), DateTime(2027, 1, 4, 1)),
+            ],
+          ),
+        );
+        expect(find.byType(RefractionSkeleton), findsWidgets);
+        await tester.pumpWidget(
+          calendar(controlledView: view, loading: true, events: events),
+        );
+        expect(find.byType(RefractionSkeleton), findsNothing);
+        expect(find.text('Review'), findsOneWidget);
+      }
+      semantics.dispose();
+    });
+
+    testWidgets('does not say that a day has no events before it knows', (
+      tester,
+    ) async {
+      await tester.pumpWidget(calendar(view: _month, loading: true));
+      expect(cell('Friday, October 30, 2026'), findsOneWidget);
+      expect(cell(monthName('Friday, October 30, 2026')), findsNothing);
+      // An empty day can still be pressed.
+      await tester.tap(cell('Friday, October 30, 2026'));
+      expect(created.single.start, DateTime(2026, 10, 30));
     });
 
     testWidgets('marks the current time and today', (tester) async {
@@ -798,7 +1199,10 @@ void main() {
       );
       await tester.tap(cell(slotName(14, '9:00 AM')));
       await tester.pumpWidget(calendar(create: false, controlledView: _month));
-      await tester.tap(cell(monthName('Friday, October 30, 2026')));
+      // At the place, as nothing there takes a tap.
+      await tester.tapAt(
+        tester.getCenter(cell(monthName('Friday, October 30, 2026'))),
+      );
       expect(created, isEmpty);
       semantics.dispose();
     });

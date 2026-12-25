@@ -34,7 +34,10 @@
  * radius, system/Inter font stack).
  */
 
+[data-theme='light'],
+.light,
 :root {
+  color-scheme: light;
   /* ─────────────────────────────────────────────────────────────────────
      Color tokens (HSL triplets — components wrap them as hsl(var(--token)))
      ───────────────────────────────────────────────────────────────────── */
@@ -47,8 +50,9 @@
 
   --primary: 250 50% 50%;
   --primary-foreground: 0 0% 100%;
+  --primary-text: 250 50% 50%;
   --secondary: 240 5% 96%;
-  --secondary-foreground: 240 4% 44%;
+  --secondary-foreground: 240 4% 22%;
   --accent: 250 30% 95%;
   --accent-foreground: 250 50% 40%;
 
@@ -57,16 +61,21 @@
 
   --destructive: 0 84% 50%;
   --destructive-foreground: 0 0% 100%;
-  --success: 142 71% 35%;
+  --destructive-text: 0 84% 42%;
+  --success: 142 71% 31%;
   --success-foreground: 0 0% 100%;
+  --success-text: 142 71% 27%;
   --warning: 38 92% 50%;
   --warning-foreground: 240 10% 10%;
+  --warning-text: 38 92% 30%;
   /* #3B82F6 (Tailwind blue-500). The Flutter package's info token is #2196F3
      (Material blue) — a deliberate small cross-framework delta. */
-  --info: 217 91% 60%;
+  --info: 217 91% 53%;
   --info-foreground: 0 0% 100%;
+  --info-text: 217 91% 46%;
   --pending: 25 95% 53%;
-  --pending-foreground: 0 0% 100%;
+  --pending-foreground: 240 10% 10%;
+  --pending-text: 25 95% 35%;
   --neutral: 220 9% 64%;
   --neutral-foreground: 240 10% 10%;
 
@@ -90,22 +99,22 @@
   --tertiary-soft: 173 35% 92%;
   --tertiary-soft-foreground: 173 60% 26%;
   /* Ink / surface */
-  --placeholder: 240 4% 52%;
+  --placeholder: 240 4% 47%;
   --surface-subtle: 240 5% 97%;
   --border-subtle: 240 6% 95%;
   /* Extended status: resting/positive, caution, done */
-  --positive: 142 71% 35%;
+  --positive: 142 71% 31%;
   --positive-foreground: 0 0% 100%;
   --caution: 38 92% 50%;
   --caution-foreground: 240 10% 10%;
-  --done: 217 91% 60%;
+  --done: 217 91% 53%;
 
   /* Charts (colorblind-safe spread) */
   --chart-1: 250 50% 50%;
-  --chart-2: 173 80% 36%;
-  --chart-3: 38 92% 50%;
-  --chart-4: 330 65% 50%;
-  --chart-5: 201 96% 42%;
+  --chart-2: 171 88% 34%;
+  --chart-3: 33 87% 44%;
+  --chart-4: 331 65% 46%;
+  --chart-5: 202 96% 42%;
 
   /* Categorical palette: dot / wash / text-on-wash (tailwind-config themes/categories.ts) */
   --category-1: 250 55% 55%;
@@ -309,6 +318,7 @@
  */
 .dark,
 [data-theme='dark'] {
+  color-scheme: dark;
   --background: 240 10% 4%;
   --foreground: 0 0% 98%;
   --card: 240 10% 8%;
@@ -318,8 +328,9 @@
 
   --primary: 250 50% 65%;
   --primary-foreground: 240 10% 4%;
+  --primary-text: 250 50% 68%;
   --secondary: 240 5% 16%;
-  --secondary-foreground: 240 5% 65%;
+  --secondary-foreground: 240 5% 88%;
   --accent: 250 30% 20%;
   --accent-foreground: 250 60% 80%;
 
@@ -328,15 +339,20 @@
 
   --destructive: 0 63% 31%;
   --destructive-foreground: 0 0% 98%;
+  --destructive-text: 0 63% 65%;
   --success: 142 71% 45%;
-  --success-foreground: 0 0% 98%;
+  --success-foreground: 240 10% 10%;
+  --success-text: 142 71% 45%;
   --warning: 38 92% 50%;
   --warning-foreground: 240 10% 4%;
+  --warning-text: 38 92% 50%;
   /* Lightened from 60% (light) to 65% lightness for contrast on dark surfaces */
   --info: 217 91% 65%;
-  --info-foreground: 0 0% 98%;
+  --info-foreground: 240 10% 10%;
+  --info-text: 217 91% 65%;
   --pending: 25 95% 53%;
-  --pending-foreground: 0 0% 100%;
+  --pending-foreground: 240 10% 10%;
+  --pending-text: 25 95% 53%;
   --neutral: 220 9% 64%;
   --neutral-foreground: 240 10% 10%;
 
@@ -354,11 +370,11 @@
   --tertiary-foreground: 240 10% 4%;
   --tertiary-soft: 173 30% 18%;
   --tertiary-soft-foreground: 173 55% 70%;
-  --placeholder: 240 5% 48%;
+  --placeholder: 240 5% 51%;
   --surface-subtle: 240 10% 6%;
   --border-subtle: 240 5% 13%;
   --positive: 142 71% 45%;
-  --positive-foreground: 0 0% 98%;
+  --positive-foreground: 240 10% 10%;
   --caution: 38 92% 50%;
   --caution-foreground: 240 10% 4%;
   --done: 217 91% 65%;
@@ -366,8 +382,8 @@
   --chart-1: 250 50% 65%;
   --chart-2: 173 70% 50%;
   --chart-3: 38 92% 60%;
-  --chart-4: 330 60% 65%;
-  --chart-5: 201 90% 55%;
+  --chart-4: 331 60% 65%;
+  --chart-5: 201 94% 56%;
 
   /* Categorical palette: dot / wash / text-on-wash (tailwind-config themes/categories.ts) */
   --category-1: 250 70% 70%;

@@ -1,0 +1,36 @@
+---
+import { accordionChevronClass, accordionTriggerVariants } from '@refraction-ui/accordion'
+import { cn } from '@refraction-ui/shared'
+
+interface Props extends astroHTML.JSX.ButtonHTMLAttributes {}
+
+const { id = '', class: className, ...props } = Astro.props
+// The two attributes in front are read by accordion-parts.ts, in this order.
+---
+
+<h3 class="flex m-0 p-0">
+  <button
+    data-rfr-accordion-trigger={id}
+    data-state="closed"
+    type="button"
+    class={cn(accordionTriggerVariants(), className)}
+    {...props}
+  >
+    <slot />
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+      class={accordionChevronClass}
+    >
+      <path d="m6 9 6 6 6-6"></path>
+    </svg>
+  </button>
+</h3>

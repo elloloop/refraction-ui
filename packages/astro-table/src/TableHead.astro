@@ -7,7 +7,8 @@ interface Props extends Omit<astroHTML.JSX.ThHTMLAttributes, 'align'> {
   density?: TableDensity
   tone?: TableHeadTone
 }
-const { align, density, tone, scope = 'col', class: className, ...rest } = Astro.props
+// table-parts.ts reads a header without a look of its own from its first attribute on.
+const { align = 'start', density, tone, scope = 'col', class: className, ...rest } = Astro.props
 ---
 
-<th scope={scope} class={cn(tableHeadVariants({ align, density, tone }), className)} data-slot="table-head" {...rest}><slot /></th>
+<th data-rfr-table-part={density || tone ? undefined : align} class={cn(tableHeadVariants({ align, density, tone }), className)} scope={scope} {...{ 'data-slot': 'table-head', ...rest }}><slot /></th>

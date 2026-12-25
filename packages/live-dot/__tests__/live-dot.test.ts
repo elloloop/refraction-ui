@@ -13,6 +13,7 @@ import {
   liveDotCoreVariants,
   liveDotHaloVariants,
   liveDotColorClasses,
+  liveDotTokens,
 } from '../src/index.js'
 
 describe('createLiveDot', () => {
@@ -119,7 +120,7 @@ describe('type guards', () => {
 describe('styles', () => {
   it('maps every colour to a semantic bg token class', () => {
     for (const color of LIVE_DOT_COLORS) {
-      expect(liveDotColorClasses[color]).toMatch(/^bg-[a-z-]+$/)
+      expect(liveDotColorClasses[color]).toMatch(/^bg-\[var\(--rfr-live-dot-[a-z-]+,hsl\(var\(--[a-z-]+(,var\(--[a-z-]+\))?\)\)\)\]$/)
       expect(liveDotCoreVariants({ color })).toContain(liveDotColorClasses[color])
       expect(liveDotHaloVariants({ color })).toContain(liveDotColorClasses[color])
     }
@@ -130,19 +131,33 @@ describe('styles', () => {
       ...LIVE_DOT_COLORS.map((color) => liveDotHaloVariants({ color })),
       ...LIVE_DOT_COLORS.map((color) => liveDotCoreVariants({ color })),
     ].join(' ')
-    expect(all).not.toMatch(/#[0-9a-f]{3,8}|rgb|hsl/i)
+    expect(all).not.toMatch(/#[0-9a-f]{3,8}|rgb|hsl\((?!var\()/i)
   })
 
   it('animates the halo and holds it still under reduced motion', () => {
     const halo = liveDotHaloVariants()
-    expect(halo).toContain('animate-ping')
+    expect(halo).toContain('animate-[ping_')
     expect(halo).toContain('motion-reduce:animate-none')
   })
 
   it('applies a size class per named size and none for custom', () => {
-    expect(liveDotVariants({ size: 'xs' })).toContain('size-1.5')
-    expect(liveDotVariants({ size: 'lg' })).toContain('size-3')
+    expect(liveDotVariants({ size: 'xs' })).toContain('size-[var(--rfr-live-dot-size-xs,0.375rem)]')
+    expect(liveDotVariants({ size: 'lg' })).toContain('size-[var(--rfr-live-dot-size-lg,0.75rem)]')
     expect(liveDotVariants({ size: 'custom' })).not.toMatch(/\bsize-/)
-    expect(liveDotVariants()).toContain('size-2')
+    expect(liveDotVariants()).toContain('size-[var(--rfr-live-dot-size,0.5rem)]')
+  })
+
+  it('draws the destructive dot in the colour made for text, which a dark surface does not swallow', () => {
+    expect(liveDotColorClasses.destructive).toContain('hsl(var(--destructive-text,var(--destructive)))')
+  })
+
+  it('reads every custom property it declares, with the declared fallback', () => {
+    const all = [
+      ...LIVE_DOT_COLORS.map((color) => liveDotHaloVariants({ color })),
+      ...LIVE_DOT_SIZES.map((size) => liveDotVariants({ size })),
+    ].join(' ')
+    for (const { variable, fallback } of Object.values(liveDotTokens.tokens)) {
+      expect(all).toContain(`var(${variable},${fallback})`)
+    }
   })
 })

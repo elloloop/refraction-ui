@@ -1,11 +1,19 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
 
 import '../data/animated_emoji_manifest.dart';
 import '../data/emoji_data.dart';
+import '../internal/focus_ring.dart';
+import '../internal/message_bubble.dart';
+import '../internal/pressable.dart';
+import '../internal/time_text.dart';
+import '../theme/hsl_color.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import '../theme/refraction_theme_data.dart';
 
 /// Delivery state of an outgoing chat message.
 enum RefractionChatMessageStatus { sending, sent, delivered, read, failed }
@@ -54,21 +62,234 @@ class RefractionChatAttachment {
 /// placeholders). The default loads `url` via [Image.network] for http(s)
 /// and [Image.file] for local paths.
 typedef RefractionChatImageBuilder =
-    Widget Function(
-      BuildContext context,
-      RefractionChatAttachment attachment,
-    );
+    Widget Function(BuildContext context, RefractionChatAttachment attachment);
 
 /// Fired when an attachment tile/card is tapped (host opens the
 /// viewer/player/share sheet).
 typedef RefractionChatAttachmentTap =
     void Function(RefractionChatAttachment attachment);
 
+/// The look of a [RefractionChatBubble], and of the bubbles in a
+/// `RefractionConversation`.
+///
+/// It holds for both sides of the conversation; [incoming] and [outgoing]
+/// correct one of them. What a field leaves out comes from the theme's tokens.
+///
+/// ```dart
+/// RefractionChatBubbleStyle(
+///   borderRadius: BorderRadius.circular(20),
+///   outgoing: RefractionChatBubbleStyle(background: brand),
+/// )
+/// ```
+class RefractionChatBubbleStyle
+    extends RefractionComponentStyle<RefractionChatBubbleStyle> {
+  /// The fill.
+  final Color? background;
+
+  /// The text.
+  final Color? foreground;
+
+  /// The writer's name, the time and the ticks.
+  final Color? mutedForeground;
+
+  /// The corners.
+  final BorderRadius? borderRadius;
+
+  /// The lower corner on the writer's side, which says whose message it is.
+  final double? tailRadius;
+
+  /// The room between the edge and the text.
+  final EdgeInsetsGeometry? padding;
+
+  /// The text, on top of the theme's.
+  final TextStyle? textStyle;
+
+  /// The writer's name, on top of the theme's caption.
+  final TextStyle? authorStyle;
+
+  /// The time, on top of the theme's caption.
+  final TextStyle? timeStyle;
+
+  /// The size of the ticks.
+  final double? statusIconSize;
+
+  /// The ticks of a message that has been read.
+  final Color? readColor;
+
+  /// The mark of a message that was not sent.
+  final Color? failedColor;
+
+  /// The size of an emoji that is sent alone. Two or three are smaller.
+  final double? emojiSize;
+
+  /// The size of a sticker.
+  final double? stickerSize;
+
+  /// The fill behind the time of a message without a bubble: a sticker, or
+  /// emoji alone.
+  final Color? footerBackground;
+
+  /// What is different in a message that came in.
+  final RefractionChatBubbleStyle? incoming;
+
+  /// What is different in a message of the reader's own.
+  final RefractionChatBubbleStyle? outgoing;
+
+  /// Creates a style. Everything is optional.
+  const RefractionChatBubbleStyle({
+    this.background,
+    this.foreground,
+    this.mutedForeground,
+    this.borderRadius,
+    this.tailRadius,
+    this.padding,
+    this.textStyle,
+    this.authorStyle,
+    this.timeStyle,
+    this.statusIconSize,
+    this.readColor,
+    this.failedColor,
+    this.emojiSize,
+    this.stickerSize,
+    this.footerBackground,
+    this.incoming,
+    this.outgoing,
+  });
+
+  @override
+  RefractionChatBubbleStyle merge(RefractionChatBubbleStyle? other) {
+    if (other == null) return this;
+    return RefractionChatBubbleStyle(
+      background: background ?? other.background,
+      foreground: foreground ?? other.foreground,
+      mutedForeground: mutedForeground ?? other.mutedForeground,
+      borderRadius: borderRadius ?? other.borderRadius,
+      tailRadius: tailRadius ?? other.tailRadius,
+      padding: padding ?? other.padding,
+      textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
+      authorStyle: other.authorStyle?.merge(authorStyle) ?? authorStyle,
+      timeStyle: other.timeStyle?.merge(timeStyle) ?? timeStyle,
+      statusIconSize: statusIconSize ?? other.statusIconSize,
+      readColor: readColor ?? other.readColor,
+      failedColor: failedColor ?? other.failedColor,
+      emojiSize: emojiSize ?? other.emojiSize,
+      stickerSize: stickerSize ?? other.stickerSize,
+      footerBackground: footerBackground ?? other.footerBackground,
+      incoming: incoming?.merge(other.incoming) ?? other.incoming,
+      outgoing: outgoing?.merge(other.outgoing) ?? other.outgoing,
+    );
+  }
+}
+
+/// The look of a [RefractionChatAttachmentView].
+///
+/// What a field leaves out comes from the theme's tokens.
+class RefractionChatAttachmentStyle
+    extends RefractionComponentStyle<RefractionChatAttachmentStyle> {
+  /// The fill of a file.
+  final Color? background;
+
+  /// The fill of a file under the pointer.
+  final Color? hoverBackground;
+
+  /// The name of a file.
+  final Color? foreground;
+
+  /// The size of a file and its download mark.
+  final Color? mutedForeground;
+
+  /// The outline of a file.
+  final Color? borderColor;
+
+  /// The outline's width.
+  final double? borderWidth;
+
+  /// The corners of a file and of a picture.
+  final BorderRadius? borderRadius;
+
+  /// The room in a file.
+  final EdgeInsetsGeometry? padding;
+
+  /// The fill behind the icon of a file, and of the button that plays a sound.
+  final Color? iconBackground;
+
+  /// That icon.
+  final Color? iconForeground;
+
+  /// The name of a file, on top of the theme's label.
+  final TextStyle? nameStyle;
+
+  /// The size of a file, on top of the theme's caption.
+  final TextStyle? detailStyle;
+
+  /// The fill where a picture is missing or not there yet.
+  final Color? placeholderColor;
+
+  /// What lies over a picture, behind the words and icons on it.
+  final Color? scrimColor;
+
+  /// The words and icons on a picture.
+  final Color? onScrimColor;
+
+  /// The focus ring.
+  final Color? focusRingColor;
+
+  /// What is different on a filled bubble, the reader's own.
+  final RefractionChatAttachmentStyle? onFilledBubble;
+
+  /// Creates a style. Everything is optional.
+  const RefractionChatAttachmentStyle({
+    this.background,
+    this.hoverBackground,
+    this.foreground,
+    this.mutedForeground,
+    this.borderColor,
+    this.borderWidth,
+    this.borderRadius,
+    this.padding,
+    this.iconBackground,
+    this.iconForeground,
+    this.nameStyle,
+    this.detailStyle,
+    this.placeholderColor,
+    this.scrimColor,
+    this.onScrimColor,
+    this.focusRingColor,
+    this.onFilledBubble,
+  });
+
+  @override
+  RefractionChatAttachmentStyle merge(RefractionChatAttachmentStyle? other) {
+    if (other == null) return this;
+    return RefractionChatAttachmentStyle(
+      background: background ?? other.background,
+      hoverBackground: hoverBackground ?? other.hoverBackground,
+      foreground: foreground ?? other.foreground,
+      mutedForeground: mutedForeground ?? other.mutedForeground,
+      borderColor: borderColor ?? other.borderColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      borderRadius: borderRadius ?? other.borderRadius,
+      padding: padding ?? other.padding,
+      iconBackground: iconBackground ?? other.iconBackground,
+      iconForeground: iconForeground ?? other.iconForeground,
+      nameStyle: other.nameStyle?.merge(nameStyle) ?? nameStyle,
+      detailStyle: other.detailStyle?.merge(detailStyle) ?? detailStyle,
+      placeholderColor: placeholderColor ?? other.placeholderColor,
+      scrimColor: scrimColor ?? other.scrimColor,
+      onScrimColor: onScrimColor ?? other.onScrimColor,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+      onFilledBubble:
+          onFilledBubble?.merge(other.onFilledBubble) ?? other.onFilledBubble,
+    );
+  }
+}
+
 /// The glyph set backing emoji-only detection — built once from the shared
 /// dataset so a message and the picker agree on what counts as an emoji.
 Set<String>? _emojiGlyphSet;
-Set<String> _emojiGlyphs() =>
-    _emojiGlyphSet ??= {for (final entry in EmojiData.getAllEmojis()) entry.emoji};
+Set<String> _emojiGlyphs() => _emojiGlyphSet ??= {
+  for (final entry in EmojiData.getAllEmojis()) entry.emoji,
+};
 
 bool _isEmojiCluster(String cluster) {
   final glyphs = _emojiGlyphs();
@@ -77,16 +298,21 @@ bool _isEmojiCluster(String cluster) {
   return glyphs.contains(cluster.replaceAll('\uFE0F', ''));
 }
 
-/// WhatsApp jumbo rule: a message of 1–3 emoji and nothing else renders as
-/// oversized glyphs with no bubble. Returns the jumbo font size
-/// (1 → 56, 2 → 44, 3 → 36), or null when the text isn't emoji-only.
-double? _jumboEmojiSize(String text) {
+/// The jumbo rule: a message of 1–3 emoji and nothing else renders as
+/// oversized glyphs with no bubble. Returns the jumbo font size for one emoji of
+/// size [single] (56: 1 → 56, 2 → 44, 3 → 36), or null when the text isn't
+/// emoji-only.
+double? _jumboEmojiSize(String text, double single) {
   final clusters = text.characters
       .where((cluster) => cluster.trim().isNotEmpty)
       .toList(growable: false);
   if (clusters.isEmpty || clusters.length > 3) return null;
   if (!clusters.every(_isEmojiCluster)) return null;
-  return switch (clusters.length) { 1 => 56.0, 2 => 44.0, _ => 36.0 };
+  return switch (clusters.length) {
+    1 => single,
+    2 => single * 11 / 14,
+    _ => single * 9 / 14,
+  };
 }
 
 /// The bundled-asset key for [cluster] (`1f525` for 🔥), or null when
@@ -100,7 +326,7 @@ String? _animatedEmojiKey(String cluster) {
 }
 
 /// One jumbo glyph: the animated Noto Lottie when bundled, the static
-/// glyph otherwise (Telegram-style motion with a graceful fallback).
+/// glyph otherwise (motion, with a graceful fallback).
 Widget _jumboGlyph(BuildContext context, String cluster, double size) {
   final key = _animatedEmojiKey(cluster);
   if (key != null) {
@@ -110,6 +336,7 @@ Widget _jumboGlyph(BuildContext context, String cluster, double size) {
       width: size,
       height: size,
       repeat: true,
+      animate: !MediaQuery.disableAnimationsOf(context),
       errorBuilder: (context, error, stackTrace) =>
           _staticJumboGlyph(context, cluster, size),
     );
@@ -129,10 +356,148 @@ Widget _staticJumboGlyph(BuildContext context, String cluster, double size) {
   );
 }
 
+/// What an attachment is drawn with, on the surface it lies on.
+class _AttachmentLook {
+  final RefractionThemeData theme;
+  final Color background;
+  final Color hoverBackground;
+  final Color foreground;
+  final Color quiet;
+  final Color? borderColor;
+  final double borderWidth;
+  final BorderRadius borderRadius;
+  final EdgeInsetsGeometry padding;
+  final Color iconBackground;
+  final Color iconForeground;
+  final Color playBackground;
+  final Color playForeground;
+  final TextStyle nameStyle;
+  final TextStyle detailStyle;
+  final Color placeholder;
+  final Color scrim;
+  final Color onScrim;
+  final Color ring;
+
+  const _AttachmentLook._({
+    required this.theme,
+    required this.background,
+    required this.hoverBackground,
+    required this.foreground,
+    required this.quiet,
+    required this.borderColor,
+    required this.borderWidth,
+    required this.borderRadius,
+    required this.padding,
+    required this.iconBackground,
+    required this.iconForeground,
+    required this.playBackground,
+    required this.playForeground,
+    required this.nameStyle,
+    required this.detailStyle,
+    required this.placeholder,
+    required this.scrim,
+    required this.onScrim,
+    required this.ring,
+  });
+
+  factory _AttachmentLook.of(
+    BuildContext context,
+    RefractionChatAttachmentStyle? own, {
+    required bool filled,
+  }) {
+    final theme = RefractionTheme.of(context).data;
+    final RefractionThemeData(:colors, resolvedTypography: type) = theme;
+    final resolved = RefractionComponentStyle.resolve(context, own);
+    final style = filled
+        ? resolved?.onFilledBubble?.merge(resolved) ?? resolved
+        : resolved;
+
+    final bubble =
+        BubbleScope.maybeOf(context) ??
+        (filled
+            ? BubbleLook.of(
+                context,
+                RefractionComponentStyle.resolve<RefractionChatBubbleStyle>(
+                  context,
+                  null,
+                ),
+                outgoing: true,
+              )
+            : null);
+    final surface = bubble?.background ?? colors.background;
+    final ink = bubble?.foreground ?? colors.foreground;
+
+    // On a filled bubble the card steps away from the color of the text, so
+    // that its words are read better there than on the bubble itself.
+    final away = ColorMath.onColor(ink);
+    final background =
+        style?.background ??
+        (filled ? ColorMath.mix(surface, away, 0.12) : colors.card);
+    final foreground =
+        style?.foreground ?? (filled ? ink : colors.cardForeground);
+    final hoverBackground =
+        style?.hoverBackground ??
+        ColorMath.mix(background, filled ? away : ink, filled ? 0.1 : 0.04);
+    final quiet =
+        style?.mutedForeground ??
+        (filled
+            ? bubble!.quiet
+            : ColorMath.readableOn(colors.mutedForeground, [
+                background,
+                hoverBackground,
+                surface,
+              ]));
+
+    return _AttachmentLook._(
+      theme: theme,
+      background: background,
+      hoverBackground: hoverBackground,
+      foreground: foreground,
+      quiet: quiet,
+      borderColor: style?.borderColor ?? (filled ? null : colors.border),
+      borderWidth: style?.borderWidth ?? theme.borderWidth,
+      borderRadius:
+          style?.borderRadius ??
+          BorderRadius.circular(math.max(0, bubbleRadius(theme) - bubbleInset)),
+      padding: style?.padding ?? EdgeInsets.all(theme.spacingSm),
+      iconBackground:
+          style?.iconBackground ??
+          (filled ? ColorMath.mix(surface, ink, 0.16) : colors.primarySoft),
+      iconForeground:
+          style?.iconForeground ??
+          (filled ? ink : colors.primarySoftForeground),
+      // The play button lies on the bubble itself, where the soft fill of the
+      // file icon can be the color of the bubble.
+      playBackground:
+          style?.iconBackground ??
+          (filled ? ColorMath.mix(surface, ink, 0.16) : colors.primary),
+      playForeground:
+          style?.iconForeground ?? (filled ? ink : colors.primaryForeground),
+      nameStyle: type.label
+          .copyWith(color: foreground, height: type.body.height)
+          .merge(style?.nameStyle),
+      detailStyle: type.caption
+          .copyWith(
+            color: quiet,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          )
+          .merge(style?.detailStyle),
+      placeholder: style?.placeholderColor ?? ColorMath.mix(surface, ink, 0.1),
+      // token-check: allow it has to be dark over any picture, in any theme
+      scrim: style?.scrimColor ?? Colors.black.withValues(alpha: 0.6),
+      // token-check: allow the words on that dark layer
+      onScrim: style?.onScrimColor ?? Colors.white,
+      ring: style?.focusRingColor ?? colors.ring,
+    );
+  }
+}
+
 /// Renders a single chat attachment by type: image tile, video tile with a
 /// play affordance, audio row, or a file card. Used by
 /// [RefractionChatBubble]; also the shared attachment renderer for
 /// `RefractionConversation` and `RefractionThreadView`.
+///
+/// With [onTap] it is one button, for the pointer and for the keyboard.
 class RefractionChatAttachmentView extends StatelessWidget {
   /// The attachment to render.
   final RefractionChatAttachment attachment;
@@ -150,6 +515,10 @@ class RefractionChatAttachmentView extends StatelessWidget {
   /// colors so overlays stay readable.
   final bool onFilledBubble;
 
+  /// The look of this one attachment. What it leaves out comes from the
+  /// [RefractionChatAttachmentStyle] of the theme, and then from its tokens.
+  final RefractionChatAttachmentStyle? style;
+
   /// Creates an attachment view.
   const RefractionChatAttachmentView({
     super.key,
@@ -158,49 +527,36 @@ class RefractionChatAttachmentView extends StatelessWidget {
     this.onTap,
     this.maxWidth = 320,
     this.onFilledBubble = false,
+    this.style,
   });
 
   @override
   Widget build(BuildContext context) {
-    if (attachment.isImage) {
-      return _ImageTile(
+    final look = _AttachmentLook.of(context, style, filled: onFilledBubble);
+    if (attachment.isImage || attachment.isVideo) {
+      return _MediaTile(
         attachment: attachment,
         imageBuilder: imageBuilder,
         onTap: onTap,
-        maxWidth: maxWidth,
-      );
-    }
-    if (attachment.isVideo) {
-      return _VideoTile(
-        attachment: attachment,
-        imageBuilder: imageBuilder,
-        onTap: onTap,
-        maxWidth: maxWidth,
-        onFilledBubble: onFilledBubble,
+        width: maxWidth,
+        borderRadius: look.borderRadius,
+        look: look,
       );
     }
     if (attachment.isAudio) {
-      return _AudioRow(
-        attachment: attachment,
-        onTap: onTap,
-        onFilledBubble: onFilledBubble,
-      );
+      return _AudioRow(attachment: attachment, onTap: onTap, look: look);
     }
-    return _FileCard(
-      attachment: attachment,
-      onTap: onTap,
-      onFilledBubble: onFilledBubble,
-    );
+    return _FileCard(attachment: attachment, onTap: onTap, look: look);
   }
 }
 
-/// A WhatsApp-style chat message bubble: text, media (image/video grid),
+/// The bubble of a chat message: text, media (image/video grid),
 /// audio, and file attachments, with an optional author header, caption, and
 /// timestamp/status footer. One renderer per message — apps compose a
 /// transcript by listing bubbles.
 ///
 /// The message [text] doubles as the media caption when attachments are
-/// present (one caption per message, WhatsApp semantics).
+/// present (one caption per message).
 class RefractionChatBubble extends StatelessWidget {
   /// Message text; renders as the caption under media when
   /// [attachments] are present.
@@ -209,13 +565,13 @@ class RefractionChatBubble extends StatelessWidget {
   /// Attachments to render above the text.
   final List<RefractionChatAttachment> attachments;
 
-  /// A sticker message (WhatsApp-style: no bubble, oversized, animated when
+  /// A sticker message (no bubble, oversized, animated when
   /// the sticker's builder animates — e.g. the bundled Lottie pack). When
   /// set, [attachments] and [text] are ignored.
   final EmojiSticker? sticker;
 
-  /// Right-aligned outgoing message (primary bubble) when true;
-  /// left-aligned incoming (muted bubble) when false.
+  /// A message of the reader's own, in a primary bubble at the end of the line,
+  /// when true; one that came in, in a muted bubble at its start, when false.
   final bool outgoing;
 
   /// Optional author header (incoming group chats).
@@ -236,6 +592,10 @@ class RefractionChatBubble extends StatelessWidget {
   /// Maximum bubble width.
   final double maxWidth;
 
+  /// The look of this one bubble. What it leaves out comes from the
+  /// [RefractionChatBubbleStyle] of the theme, and then from its tokens.
+  final RefractionChatBubbleStyle? style;
+
   /// Creates a chat bubble.
   const RefractionChatBubble({
     super.key,
@@ -249,168 +609,187 @@ class RefractionChatBubble extends StatelessWidget {
     this.imageBuilder,
     this.onAttachmentTap,
     this.maxWidth = 320,
+    this.style,
   });
 
   @override
   Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context).data;
-    final colors = theme.colors;
-    final bubbleColor = outgoing ? colors.primary : colors.muted;
-    final textColor = outgoing ? colors.primaryForeground : colors.foreground;
-    final hintColor = outgoing
-        ? colors.primaryForeground.withValues(alpha: 0.7)
-        : colors.mutedForeground;
+    final style = RefractionComponentStyle.resolve(context, this.style);
+    final sticker = this.sticker;
 
-    final media = attachments
-        .where((a) => a.isImage || a.isVideo)
-        .toList(growable: false);
-    final files = attachments
-        .where((a) => !a.isImage && !a.isVideo)
-        .toList(growable: false);
-    final hasMedia = media.isNotEmpty;
-
-    // WhatsApp conventions: sticker messages and emoji-only messages (1–3
+    // Sticker messages and emoji-only messages (1–3
     // emoji, nothing else) render oversized with no bubble background.
     if (sticker != null) {
+      final size = style?.stickerSize ?? 96;
       return _buildUnbubbled(
         context,
-        hintColor: colors.mutedForeground,
-        textStyle: theme.textStyle,
+        style,
         child: Semantics(
-          label: sticker!.label,
+          label: sticker.label,
           child:
-              sticker!.builder?.call(context, 96) ??
+              sticker.builder?.call(context, size) ??
               Text(
-                sticker!.glyph ?? '',
-                style: const TextStyle(fontSize: 64, height: 1.1),
+                sticker.glyph ?? '',
+                style: TextStyle(fontSize: size * 2 / 3, height: 1.1),
               ),
         ),
       );
     }
-    final jumboSize = attachments.isEmpty ? _jumboEmojiSize(text) : null;
+    final jumboSize = attachments.isEmpty
+        ? _jumboEmojiSize(text, style?.emojiSize ?? 56)
+        : null;
     if (jumboSize != null) {
-      final clusters = text.characters
-          .where((cluster) => cluster.trim().isNotEmpty)
-          .toList(growable: false);
       return _buildUnbubbled(
         context,
-        hintColor: colors.mutedForeground,
-        textStyle: theme.textStyle,
+        style,
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            for (final cluster in clusters)
-              _jumboGlyph(context, cluster, jumboSize),
+            for (final cluster in text.characters)
+              if (cluster.trim().isNotEmpty)
+                _jumboGlyph(context, cluster, jumboSize),
           ],
         ),
       );
     }
 
+    final theme = RefractionTheme.of(context).data;
+    final look = BubbleLook.of(context, style, outgoing: outgoing);
+    final media = [
+      for (final a in attachments)
+        if (a.isImage || a.isVideo) a,
+    ];
+    final files = [
+      for (final a in attachments)
+        if (!a.isImage && !a.isVideo) a,
+    ];
+    final hasMedia = media.isNotEmpty;
+    // Media bubbles pad tight so tiles reach the bubble edge; their words keep
+    // the distance they have in every other bubble.
+    final words = EdgeInsets.symmetric(
+      horizontal: hasMedia ? theme.spacingMd - bubbleInset : 0,
+    );
+    final footer = _footer(look, style);
+
     return Align(
-      alignment: outgoing ? Alignment.centerRight : Alignment.centerLeft,
+      alignment: _side,
       child: Container(
-        margin: const EdgeInsets.only(bottom: 8),
+        margin: EdgeInsets.only(bottom: theme.spacingSm),
         constraints: BoxConstraints(maxWidth: maxWidth),
-        decoration: BoxDecoration(
-          color: bubbleColor,
-          borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(16),
-            topRight: const Radius.circular(16),
-            bottomLeft: Radius.circular(outgoing ? 16 : 4),
-            bottomRight: Radius.circular(outgoing ? 4 : 16),
-          ),
-        ),
-        child: Padding(
-          // Media bubbles pad tight so tiles reach the bubble edge.
-          padding: hasMedia
-              ? const EdgeInsets.all(4)
-              : const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (authorName != null)
-                Padding(
-                  padding: EdgeInsets.only(
-                    left: hasMedia ? 8 : 0,
-                    bottom: 2,
-                  ),
-                  child: Text(
-                    authorName!,
-                    style: theme.textStyle.copyWith(
-                      color: hintColor,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
+        padding: hasMedia ? const EdgeInsets.all(bubbleInset) : look.padding,
+        decoration: look.decoration,
+        child: BubbleScope(
+          look: look,
+          child: DefaultTextStyle.merge(
+            style: look.textStyle,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (authorName != null)
+                  Padding(
+                    padding: words.copyWith(
+                      top: hasMedia ? 2 : 0,
+                      bottom: hasMedia || files.isNotEmpty ? 4 : 0,
+                    ),
+                    child: Text(
+                      authorName!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: look.authorStyle,
                     ),
                   ),
-                ),
-              if (hasMedia)
-                _MediaGrid(
-                  media: media,
-                  imageBuilder: imageBuilder,
-                  onTap: onAttachmentTap,
-                  maxWidth: maxWidth - 8,
-                  onFilledBubble: outgoing,
-                ),
-              for (final attachment in files)
-                Padding(
-                  padding: EdgeInsets.only(
-                    top: 4,
-                    left: hasMedia ? 4 : 0,
-                    right: hasMedia ? 4 : 0,
-                  ),
-                  child: RefractionChatAttachmentView(
-                    attachment: attachment,
+                if (hasMedia)
+                  _MediaGrid(
+                    media: media,
                     imageBuilder: imageBuilder,
                     onTap: onAttachmentTap,
-                    maxWidth: maxWidth - 8,
-                    onFilledBubble: outgoing,
+                    maxWidth: maxWidth - 2 * bubbleInset,
+                    look: _AttachmentLook.of(context, null, filled: outgoing),
                   ),
-                ),
-              if (text.isNotEmpty)
-                Padding(
-                  padding: hasMedia
-                      ? const EdgeInsets.fromLTRB(8, 6, 8, 2)
-                      : EdgeInsets.zero,
-                  child: Text(
-                    text,
-                    style: theme.textStyle.copyWith(color: textColor),
-                  ),
-                ),
-              if (createdAt != null || (outgoing && status != null))
-                Padding(
-                  padding: hasMedia
-                      ? const EdgeInsets.fromLTRB(8, 2, 4, 2)
-                      : const EdgeInsets.only(top: 2),
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: _BubbleFooter(
-                      createdAt: createdAt,
-                      status: outgoing ? status : null,
-                      color: hintColor,
-                      textStyle: theme.textStyle,
+                for (final (index, attachment) in files.indexed)
+                  Padding(
+                    padding: EdgeInsets.only(
+                      top: index > 0 || hasMedia ? bubbleInset : 0,
+                    ),
+                    child: RefractionChatAttachmentView(
+                      attachment: attachment,
+                      imageBuilder: imageBuilder,
+                      onTap: onAttachmentTap,
+                      maxWidth: maxWidth - 2 * bubbleInset,
+                      onFilledBubble: outgoing,
                     ),
                   ),
-                ),
-            ],
+                if (attachments.isEmpty)
+                  // Beside a short message, below a long one.
+                  Wrap(
+                    alignment: WrapAlignment.end,
+                    crossAxisAlignment: WrapCrossAlignment.end,
+                    spacing: theme.spacingSm,
+                    children: [if (text.isNotEmpty) Text(text), ?footer],
+                  )
+                else ...[
+                  if (text.isNotEmpty)
+                    Padding(padding: words.copyWith(top: 6), child: Text(text)),
+                  if (footer != null)
+                    Padding(
+                      padding: words.copyWith(top: 2, bottom: hasMedia ? 2 : 0),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        heightFactor: 1,
+                        child: footer,
+                      ),
+                    )
+                  else if (hasMedia && text.isNotEmpty)
+                    const SizedBox(height: bubbleInset),
+                ],
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+
+  AlignmentGeometry get _side => outgoing
+      ? AlignmentDirectional.centerEnd
+      : AlignmentDirectional.centerStart;
+
+  Widget? _footer(BubbleLook look, RefractionChatBubbleStyle? style) {
+    final status = outgoing ? this.status : null;
+    if (createdAt == null && status == null) return null;
+    return _BubbleFooter(
+      createdAt: createdAt,
+      status: status,
+      look: look,
+      style:
+          (outgoing ? style?.outgoing : style?.incoming)?.merge(style) ?? style,
+    );
+  }
+
   /// Renders content without the bubble background (stickers, jumbo emoji),
   /// keeping alignment and putting the footer in a subtle chip so it stays
   /// readable on the page.
   Widget _buildUnbubbled(
-    BuildContext context, {
+    BuildContext context,
+    RefractionChatBubbleStyle? style, {
     required Widget child,
-    required Color hintColor,
-    required TextStyle textStyle,
   }) {
+    final theme = RefractionTheme.of(context).data;
+    final look = BubbleLook.of(
+      context,
+      RefractionChatBubbleStyle(
+        background: style?.footerBackground ?? theme.colors.muted,
+        foreground: theme.colors.foreground,
+        timeStyle: style?.timeStyle,
+      ),
+      outgoing: false,
+    );
+    final footer = _footer(look, style);
     return Align(
-      alignment: outgoing ? Alignment.centerRight : Alignment.centerLeft,
+      alignment: _side,
       child: Padding(
-        padding: const EdgeInsets.only(bottom: 8),
+        padding: EdgeInsets.only(bottom: theme.spacingSm),
         child: Column(
           crossAxisAlignment: outgoing
               ? CrossAxisAlignment.end
@@ -418,17 +797,18 @@ class RefractionChatBubble extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             child,
-            if (createdAt != null || (outgoing && status != null))
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: _FooterChip(
-                  child: _BubbleFooter(
-                    createdAt: createdAt,
-                    status: outgoing ? status : null,
-                    color: hintColor,
-                    textStyle: textStyle,
-                  ),
+            if (footer != null)
+              Container(
+                margin: const EdgeInsets.only(top: bubbleInset),
+                padding: EdgeInsets.symmetric(
+                  horizontal: theme.spacingSm,
+                  vertical: 2,
                 ),
+                decoration: BoxDecoration(
+                  color: look.background,
+                  borderRadius: BorderRadius.circular(theme.radiusPill),
+                ),
+                child: footer,
               ),
           ],
         ),
@@ -437,184 +817,189 @@ class RefractionChatBubble extends StatelessWidget {
   }
 }
 
-/// The small translucent pill behind the timestamp/ticks on bubble-less
-/// messages (stickers, jumbo emoji) — WhatsApp's floating-footer treatment.
-class _FooterChip extends StatelessWidget {
-  final Widget child;
-
-  const _FooterChip({required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = RefractionTheme.of(context).data.colors;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: colors.muted.withValues(alpha: 0.7),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: child,
-    );
-  }
-}
-
-/// Time + delivery ticks, WhatsApp-style, in a 10px hint line.
+/// Time + delivery ticks, in one quiet line.
 class _BubbleFooter extends StatelessWidget {
-  static const _readTickBlue = Color(0xFF53BDEB);
-
   final DateTime? createdAt;
   final RefractionChatMessageStatus? status;
-  final Color color;
-  final TextStyle textStyle;
+  final BubbleLook look;
+  final RefractionChatBubbleStyle? style;
 
   const _BubbleFooter({
     required this.createdAt,
     required this.status,
-    required this.color,
-    required this.textStyle,
+    required this.look,
+    required this.style,
   });
 
   @override
   Widget build(BuildContext context) {
+    final colors = RefractionTheme.of(context).data.colors;
+    // A mark, not text, so it takes less contrast to be seen.
+    Color seen(Color color) =>
+        ColorMath.readableOn(color, [look.background], minimum: 3);
+
     return Row(
       mainAxisSize: MainAxisSize.min,
+      spacing: 4,
       children: [
-        if (createdAt != null)
+        if (createdAt case final time?)
           Text(
-            '${createdAt!.hour.toString().padLeft(2, '0')}:'
-            '${createdAt!.minute.toString().padLeft(2, '0')}',
-            style: textStyle.copyWith(color: color, fontSize: 10),
+            formatTime(time.hour * 60 + time.minute, use24Hour: true),
+            style: look.timeStyle,
           ),
-        if (status != null) ...[
-          const SizedBox(width: 4),
+        if (status case final status?)
           Icon(
-            switch (status!) {
+            switch (status) {
               RefractionChatMessageStatus.sending => Icons.schedule,
               RefractionChatMessageStatus.sent => Icons.done,
               RefractionChatMessageStatus.delivered => Icons.done_all,
               RefractionChatMessageStatus.read => Icons.done_all,
               RefractionChatMessageStatus.failed => Icons.error_outline,
             },
-            size: 13,
-            color: switch (status!) {
-              RefractionChatMessageStatus.read => _readTickBlue,
+            semanticLabel: switch (status) {
+              RefractionChatMessageStatus.sending => 'Sending',
+              RefractionChatMessageStatus.sent => 'Sent',
+              RefractionChatMessageStatus.delivered => 'Delivered',
+              RefractionChatMessageStatus.read => 'Read',
+              RefractionChatMessageStatus.failed => 'Not sent',
+            },
+            size: style?.statusIconSize ?? 14,
+            color: switch (status) {
+              RefractionChatMessageStatus.read =>
+                style?.readColor ?? seen(colors.info),
               RefractionChatMessageStatus.failed =>
-                RefractionTheme.of(context).data.colors.destructive,
-              _ => color,
+                style?.failedColor ?? seen(colors.destructive),
+              _ => look.quiet,
             },
           ),
-        ],
       ],
     );
   }
 }
 
-/// WhatsApp-style media grid: 1 large tile, 2 side-by-side, 3–4 in a 2×2
-/// grid, 5+ as 2×2 with a "+N" overflow tile.
+/// The media grid: 1 large tile, 2 side-by-side, 3–4 in a 2×2
+/// grid, 5+ as 2×2 with a "+N" overflow tile. The grid has the corners, its
+/// tiles have none.
 class _MediaGrid extends StatelessWidget {
+  static const double _gap = 2;
+
   final List<RefractionChatAttachment> media;
   final RefractionChatImageBuilder? imageBuilder;
   final RefractionChatAttachmentTap? onTap;
   final double maxWidth;
-  final bool onFilledBubble;
+  final _AttachmentLook look;
 
   const _MediaGrid({
     required this.media,
     required this.imageBuilder,
     required this.onTap,
     required this.maxWidth,
-    required this.onFilledBubble,
+    required this.look,
   });
+
+  Widget _tile(
+    RefractionChatAttachment attachment, {
+    required double width,
+    int more = 0,
+    bool square = false,
+  }) => _MediaTile(
+    attachment: attachment,
+    imageBuilder: imageBuilder,
+    onTap: onTap,
+    width: width,
+    borderRadius: square ? BorderRadius.zero : look.borderRadius,
+    look: look,
+    more: more,
+  );
 
   @override
   Widget build(BuildContext context) {
     if (media.length == 1) {
       return ConstrainedBox(
         constraints: BoxConstraints(maxWidth: maxWidth, maxHeight: 260),
-        child: RefractionChatAttachmentView(
-          attachment: media.single,
-          imageBuilder: imageBuilder,
-          onTap: onTap,
-          maxWidth: maxWidth,
-          onFilledBubble: onFilledBubble,
-        ),
+        child: _tile(media.single, width: maxWidth),
       );
     }
 
     final shown = media.take(4).toList(growable: false);
     final overflow = media.length - shown.length;
-    final rows = <Widget>[];
-    for (var i = 0; i < shown.length; i += 2) {
-      final pair = shown.sublist(i, i + 2 > shown.length ? shown.length : i + 2);
-      rows.add(
-        Padding(
-          padding: EdgeInsets.only(top: i == 0 ? 0 : 2),
-          child: Row(
-            children: [
-              for (var j = 0; j < pair.length; j++) ...[
-                if (j > 0) const SizedBox(width: 2),
-                Expanded(
-                  child: AspectRatio(
-                    aspectRatio: 1,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        RefractionChatAttachmentView(
-                          attachment: pair[j],
-                          imageBuilder: imageBuilder,
-                          onTap: onTap,
-                          maxWidth: maxWidth / 2,
-                          onFilledBubble: onFilledBubble,
-                        ),
-                        if (i + j == 3 && overflow > 0)
-                          IgnorePointer(
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: Colors.black.withValues(alpha: 0.45),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              alignment: Alignment.center,
-                              child: Text(
-                                '+$overflow',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
+    return ClipRRect(
+      borderRadius: look.borderRadius,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: _gap,
+        children: [
+          for (var row = 0; row < shown.length; row += 2)
+            Row(
+              spacing: _gap,
+              children: [
+                for (var i = row; i < math.min(row + 2, shown.length); i++)
+                  Expanded(
+                    child: AspectRatio(
+                      // A third picture alone in its row is a wide one, not a
+                      // square as high as both rows together.
+                      aspectRatio: i.isEven && i == shown.length - 1 ? 2 : 1,
+                      child: _tile(
+                        shown[i],
+                        width: maxWidth / 2,
+                        more: i == 3 ? overflow : 0,
+                        square: true,
+                      ),
                     ),
                   ),
-                ),
               ],
-            ],
-          ),
-        ),
-      );
-    }
-    return Column(mainAxisSize: MainAxisSize.min, children: rows);
+            ),
+        ],
+      ),
+    );
   }
 }
+
+/// Makes [builder] one button that opens [attachment], or leaves it a picture
+/// where there is nothing to open.
+Widget _openable({
+  required RefractionChatAttachment attachment,
+  required RefractionChatAttachmentTap? onTap,
+  required PressableBuilder builder,
+}) => onTap == null
+    ? Builder(builder: (context) => builder(context, false, false))
+    : Pressable(onPressed: () => onTap(attachment), builder: builder);
 
 Widget _defaultChatImage(
   BuildContext context,
   RefractionChatAttachment attachment,
 ) {
   final url = attachment.url;
-  Widget broken(
+  Widget broken(BuildContext context, Object error, StackTrace? stackTrace) =>
+      const _MediaPlaceholder(icon: Icons.broken_image_outlined);
+  // The room is there before the picture, so the talk does not jump.
+  Widget loading(
     BuildContext context,
-    Object error,
-    StackTrace? stackTrace,
-  ) => _MediaPlaceholder(icon: Icons.broken_image_outlined);
+    Widget child,
+    int? frame,
+    bool wasSynchronous,
+  ) => frame != null || wasSynchronous
+      ? child
+      : const _MediaPlaceholder(icon: Icons.image_outlined);
   if (url.startsWith('http://') || url.startsWith('https://')) {
-    return Image.network(url, fit: BoxFit.cover, errorBuilder: broken);
+    return Image.network(
+      url,
+      fit: BoxFit.cover,
+      excludeFromSemantics: true,
+      frameBuilder: loading,
+      errorBuilder: broken,
+    );
   }
   if (url.isEmpty) {
-    return _MediaPlaceholder(icon: Icons.image_outlined);
+    return const _MediaPlaceholder(icon: Icons.image_outlined);
   }
-  return Image.file(File(url), fit: BoxFit.cover, errorBuilder: broken);
+  return Image.file(
+    File(url),
+    fit: BoxFit.cover,
+    excludeFromSemantics: true,
+    frameBuilder: loading,
+    errorBuilder: broken,
+  );
 }
 
 /// Neutral tile used when an image can't be loaded or has no source.
@@ -625,100 +1010,128 @@ class _MediaPlaceholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bubble = BubbleScope.maybeOf(context);
     final colors = RefractionTheme.of(context).data.colors;
     return Container(
-      color: colors.mutedForeground.withValues(alpha: 0.15),
+      constraints: const BoxConstraints(minHeight: _MediaTile.minHeight),
       alignment: Alignment.center,
-      child: Icon(icon, color: colors.mutedForeground, size: 32),
+      child: Icon(icon, color: bubble?.quiet ?? colors.mutedForeground),
     );
   }
 }
 
-class _ImageTile extends StatelessWidget {
+/// A picture, or a video with the button that says it can be played.
+class _MediaTile extends StatelessWidget {
+  static const double minHeight = 120;
+
   final RefractionChatAttachment attachment;
   final RefractionChatImageBuilder? imageBuilder;
   final RefractionChatAttachmentTap? onTap;
-  final double maxWidth;
+  final double width;
+  final BorderRadius borderRadius;
+  final _AttachmentLook look;
 
-  const _ImageTile({
+  /// How many more pictures there are than the grid shows.
+  final int more;
+
+  const _MediaTile({
     required this.attachment,
     required this.imageBuilder,
     required this.onTap,
-    required this.maxWidth,
+    required this.width,
+    required this.borderRadius,
+    required this.look,
+    this.more = 0,
   });
 
-  @override
-  Widget build(BuildContext context) {
-    final image =
-        (imageBuilder ?? _defaultChatImage)(context, attachment);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
-      child: GestureDetector(
-        onTap: onTap == null ? null : () => onTap!(attachment),
-        child: SizedBox(width: maxWidth, child: image),
+  Widget _video(BuildContext context, {required bool hovered}) {
+    final play = hovered
+        ? Color.alphaBlend(look.scrim, look.scrim.withValues(alpha: 0.4))
+        : look.scrim;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: minHeight),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          if (imageBuilder != null)
+            Positioned.fill(child: imageBuilder!(context, attachment)),
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(color: play, shape: BoxShape.circle),
+            child: Icon(
+              Icons.play_arrow_rounded,
+              color: look.onScrim,
+              size: 32,
+            ),
+          ),
+          PositionedDirectional(
+            start: look.theme.spacingSm,
+            bottom: look.theme.spacingSm,
+            child: _OverlayChip(
+              icon: Icons.videocam_outlined,
+              label: attachment.size != null
+                  ? _formatChatBytes(attachment.size!)
+                  : 'Video',
+              look: look,
+            ),
+          ),
+        ],
       ),
     );
   }
-}
-
-class _VideoTile extends StatelessWidget {
-  final RefractionChatAttachment attachment;
-  final RefractionChatImageBuilder? imageBuilder;
-  final RefractionChatAttachmentTap? onTap;
-  final double maxWidth;
-  final bool onFilledBubble;
-
-  const _VideoTile({
-    required this.attachment,
-    required this.imageBuilder,
-    required this.onTap,
-    required this.maxWidth,
-    required this.onFilledBubble,
-  });
 
   @override
   Widget build(BuildContext context) {
-    final colors = RefractionTheme.of(context).data.colors;
-    final thumbnail = imageBuilder?.call(context, attachment);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
-      child: GestureDetector(
-        onTap: onTap == null ? null : () => onTap!(attachment),
-        child: Container(
-          width: maxWidth,
-          constraints: const BoxConstraints(minHeight: 120),
-          color: onFilledBubble
-              ? Colors.black.withValues(alpha: 0.35)
-              : colors.mutedForeground.withValues(alpha: 0.25),
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              if (thumbnail != null)
-                Positioned.fill(child: thumbnail),
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.55),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.play_arrow_rounded,
-                  color: Colors.white,
-                  size: 32,
+    return _openable(
+      attachment: attachment,
+      onTap: onTap,
+      builder: (context, hovered, focused) => Semantics(
+        label: attachment.name,
+        image: true,
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          // Always there, if only empty: a decoration that comes and goes loads
+          // the picture anew.
+          decoration:
+              focusRing(
+                shown: focused,
+                color: look.ring,
+                width: look.theme.focusRingWidth,
+                borderRadius: borderRadius,
+                gap: -look.theme.focusRingWidth,
+              ) ??
+              const BoxDecoration(),
+          child: ClipRRect(
+            borderRadius: borderRadius,
+            child: ColoredBox(
+              color: look.placeholder,
+              child: SizedBox(
+                width: width,
+                child: Stack(
+                  fit: StackFit.passthrough,
+                  children: [
+                    if (attachment.isVideo)
+                      _video(context, hovered: hovered)
+                    else
+                      (imageBuilder ?? _defaultChatImage)(context, attachment),
+                    if (more > 0)
+                      Positioned.fill(
+                        child: ColoredBox(
+                          color: look.scrim,
+                          child: Center(
+                            child: Text(
+                              '+$more',
+                              style: look.theme.resolvedTypography.title
+                                  .copyWith(color: look.onScrim),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
-              Positioned(
-                left: 8,
-                bottom: 8,
-                child: _OverlayChip(
-                  icon: Icons.videocam_outlined,
-                  label: attachment.size != null
-                      ? _formatChatBytes(attachment.size!)
-                      : 'Video',
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -730,26 +1143,28 @@ class _VideoTile extends StatelessWidget {
 class _OverlayChip extends StatelessWidget {
   final IconData icon;
   final String label;
+  final _AttachmentLook look;
 
-  const _OverlayChip({required this.icon, required this.label});
+  const _OverlayChip({
+    required this.icon,
+    required this.label,
+    required this.look,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(8),
+        color: look.scrim,
+        borderRadius: BorderRadius.circular(look.theme.radiusPill),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
+        spacing: 4,
         children: [
-          Icon(icon, size: 12, color: Colors.white),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: const TextStyle(color: Colors.white, fontSize: 11),
-          ),
+          Icon(icon, size: 14, color: look.onScrim),
+          Text(label, style: look.detailStyle.copyWith(color: look.onScrim)),
         ],
       ),
     );
@@ -759,12 +1174,12 @@ class _OverlayChip extends StatelessWidget {
 class _FileCard extends StatelessWidget {
   final RefractionChatAttachment attachment;
   final RefractionChatAttachmentTap? onTap;
-  final bool onFilledBubble;
+  final _AttachmentLook look;
 
   const _FileCard({
     required this.attachment,
     required this.onTap,
-    required this.onFilledBubble,
+    required this.look,
   });
 
   IconData _iconFor(String name) {
@@ -791,68 +1206,71 @@ class _FileCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context).data;
-    final colors = theme.colors;
-    final foreground = onFilledBubble
-        ? colors.primaryForeground
-        : colors.foreground;
-    final hint = onFilledBubble
-        ? colors.primaryForeground.withValues(alpha: 0.7)
-        : colors.mutedForeground;
-    final accent = onFilledBubble ? colors.primaryForeground : colors.primary;
-
-    return Material(
-      color: onFilledBubble
-          ? Colors.black.withValues(alpha: 0.15)
-          : colors.mutedForeground.withValues(alpha: 0.12),
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: onTap == null ? null : () => onTap!(attachment),
-        child: Padding(
-          padding: const EdgeInsets.all(10),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(8),
+    final theme = look.theme;
+    final corner = look.borderRadius.topLeft.x;
+    final border = look.borderColor;
+    return _openable(
+      attachment: attachment,
+      onTap: onTap,
+      builder: (context, hovered, focused) => AnimatedContainer(
+        duration: motionOf(context),
+        curve: theme.motionCurve,
+        padding: look.padding,
+        decoration: BoxDecoration(
+          color: hovered ? look.hoverBackground : look.background,
+          borderRadius: look.borderRadius,
+          border: border == null || look.borderWidth <= 0
+              ? null
+              : Border.all(color: border, width: look.borderWidth),
+        ),
+        foregroundDecoration: focusRing(
+          shown: focused,
+          color: look.ring,
+          width: theme.focusRingWidth,
+          borderRadius: look.borderRadius,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: look.iconBackground,
+                borderRadius: BorderRadius.circular(
+                  math.max(0, corner - theme.spacingSm / 2),
                 ),
-                child: Icon(_iconFor(attachment.name), color: accent),
               ),
-              const SizedBox(width: 10),
-              Flexible(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
+              child: Icon(
+                _iconFor(attachment.name),
+                size: 20,
+                color: look.iconForeground,
+              ),
+            ),
+            SizedBox(width: theme.spacingSm + 2),
+            Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    attachment.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: look.nameStyle,
+                  ),
+                  if (attachment.size != null)
                     Text(
-                      attachment.name,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textStyle.copyWith(
-                        color: foreground,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                      ),
+                      _formatChatBytes(attachment.size!),
+                      style: look.detailStyle,
                     ),
-                    if (attachment.size != null)
-                      Text(
-                        _formatChatBytes(attachment.size!),
-                        style: theme.textStyle.copyWith(
-                          color: hint,
-                          fontSize: 12,
-                        ),
-                      ),
-                  ],
-                ),
+                ],
               ),
-              const SizedBox(width: 10),
-              Icon(Icons.download_outlined, color: hint, size: 20),
-            ],
-          ),
+            ),
+            SizedBox(width: theme.spacingMd),
+            Icon(Icons.download_outlined, color: look.quiet, size: 18),
+            SizedBox(width: theme.spacingXs),
+          ],
         ),
       ),
     );
@@ -862,47 +1280,54 @@ class _FileCard extends StatelessWidget {
 class _AudioRow extends StatelessWidget {
   final RefractionChatAttachment attachment;
   final RefractionChatAttachmentTap? onTap;
-  final bool onFilledBubble;
+  final _AttachmentLook look;
 
   const _AudioRow({
     required this.attachment,
     required this.onTap,
-    required this.onFilledBubble,
+    required this.look,
   });
 
   @override
   Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context).data;
-    final colors = theme.colors;
-    final hint = onFilledBubble
-        ? colors.primaryForeground.withValues(alpha: 0.7)
-        : colors.mutedForeground;
-
-    return InkWell(
-      borderRadius: BorderRadius.circular(24),
-      onTap: onTap == null ? null : () => onTap!(attachment),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+    final theme = look.theme;
+    final radius = BorderRadius.circular(theme.radiusPill);
+    return _openable(
+      attachment: attachment,
+      onTap: onTap,
+      builder: (context, hovered, focused) => Container(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        foregroundDecoration: focusRing(
+          shown: focused,
+          color: look.ring,
+          width: theme.focusRingWidth,
+          borderRadius: radius,
+        ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
+            AnimatedContainer(
+              duration: motionOf(context),
+              curve: theme.motionCurve,
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                color: onFilledBubble
-                    ? colors.primaryForeground.withValues(alpha: 0.2)
-                    : colors.primary.withValues(alpha: 0.15),
+                color: hovered
+                    ? ColorMath.mix(
+                        look.playBackground,
+                        look.playForeground,
+                        0.12,
+                      )
+                    : look.playBackground,
                 shape: BoxShape.circle,
               ),
               child: Icon(
                 Icons.play_arrow_rounded,
-                color: onFilledBubble
-                    ? colors.primaryForeground
-                    : colors.primary,
+                size: 24,
+                color: look.playForeground,
               ),
             ),
-            const SizedBox(width: 10),
+            SizedBox(width: theme.spacingSm + 2),
             Flexible(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -912,8 +1337,8 @@ class _AudioRow extends StatelessWidget {
                     height: 4,
                     constraints: const BoxConstraints(minWidth: 120),
                     decoration: BoxDecoration(
-                      color: hint.withValues(alpha: 0.4),
-                      borderRadius: BorderRadius.circular(2),
+                      color: look.quiet.withValues(alpha: 0.35),
+                      borderRadius: radius,
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -921,17 +1346,15 @@ class _AudioRow extends StatelessWidget {
                     attachment.size != null
                         ? _formatChatBytes(attachment.size!)
                         : attachment.name,
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textStyle.copyWith(
-                      color: hint,
-                      fontSize: 11,
-                    ),
+                    style: look.detailStyle,
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 8),
-            Icon(Icons.graphic_eq, color: hint, size: 18),
+            SizedBox(width: theme.spacingSm),
+            Icon(Icons.graphic_eq, color: look.quiet, size: 18),
           ],
         ),
       ),

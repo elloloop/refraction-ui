@@ -1,5 +1,6 @@
 'use client'
 
+import { siteFile } from '@/app/components/site-files'
 import Link from 'next/link'
 import { ThemeConfigPanel } from '@/components/theme-config-panel'
 import { teamspaceConfig } from '../theme-configs'
@@ -90,9 +91,9 @@ export default function TeamspaceLandingPage() {
             </div>
             <div className="flex-1 p-4 space-y-3">
               {[
-                { name: 'Sarah K.', msg: 'Just deployed the new API endpoint!', avatar: '/assets/people/eu/eu-3-portrait.jpg' },
-                { name: 'Mike R.', msg: 'Nice! The tests are all passing.', avatar: '/assets/people/af/af-4-portrait.jpg' },
-                { name: 'Lisa M.', msg: 'Can we review the PR before EOD?', avatar: '/assets/people/sa/sa-3-portrait.jpg' },
+                { name: 'Sarah K.', msg: 'Just deployed the new API endpoint!', avatar: siteFile('assets/people/eu/eu-3-portrait.jpg') },
+                { name: 'Mike R.', msg: 'Nice! The tests are all passing.', avatar: siteFile('assets/people/af/af-4-portrait.jpg') },
+                { name: 'Lisa M.', msg: 'Can we review the PR before EOD?', avatar: siteFile('assets/people/sa/sa-3-portrait.jpg') },
               ].map((m) => (
                 <div key={m.name} className="flex items-start gap-3">
                   <div className="h-8 w-8 rounded-[var(--radius)] bg-muted shrink-0 overflow-hidden">
@@ -145,7 +146,7 @@ export default function TeamspaceLandingPage() {
           </p>
           <div className="mt-10 flex items-center justify-center gap-8 flex-wrap">
             {socialProofLogos.map((co) => (
-              <span key={co} className="text-lg font-semibold text-muted-foreground/50">{co}</span>
+              <span key={co} className="text-lg font-semibold text-muted-foreground">{co}</span>
             ))}
           </div>
         </div>

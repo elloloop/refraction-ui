@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'theme_sweep.dart';
+
 void main() {
   group('RefractionForm - Comprehensive Tests', () {
     Widget buildTestWidget({
@@ -212,4 +214,241 @@ void main() {
       expect(find.byIcon(Icons.error_outline), findsNothing);
     });
   });
+
+  /// A form that has just failed with an error of two lines.
+  Widget failed({RefractionFormStyle? style}) => SizedBox(
+    width: 300,
+    child: RefractionForm(
+      style: style,
+      child: _FailsAtOnce(
+        message: 'That did not work. Check your connection and try again.',
+      ),
+    ),
+  );
+
+  Text message(WidgetTester tester) =>
+      tester.widget<Text>(find.textContaining('That did not work'));
+
+  expectReadableInEveryTheme('the error of a form', failed);
+
+  testWidgets('its own style wins over the theme\'s, and that over tokens', (
+    tester,
+  ) async {
+    final light = RefractionThemeData.light();
+    Future<Color?> colorIn(
+      RefractionThemeData data, [
+      RefractionFormStyle? style,
+    ]) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          key: UniqueKey(),
+          home: RefractionTheme(
+            data: data,
+            child: Scaffold(body: failed(style: style)),
+          ),
+        ),
+      );
+      await tester.pump();
+      return message(tester).style!.color;
+    }
+
+    expect(await colorIn(light), light.colors.destructiveText);
+
+    final themed = light.copyWith(
+      componentStyles: const [RefractionFormStyle(errorColor: Colors.teal)],
+    );
+    expect(await colorIn(themed), Colors.teal);
+    expect(
+      await colorIn(themed, const RefractionFormStyle(errorColor: Colors.pink)),
+      Colors.pink,
+    );
+  });
+
+  testWidgets('a screen reader is told of an error as it comes', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.light(),
+          child: Scaffold(body: failed()),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(
+      tester.getSemantics(find.textContaining('That did not work')),
+      isSemantics(isLiveRegion: true),
+    );
+  });
+
+  group('the fields of a form', () {
+    const plans = [
+      DropdownMenuItem(value: 'free', child: Text('Free')),
+      DropdownMenuItem(value: 'team', child: Text('Team')),
+    ];
+    final form = GlobalKey<FormState>();
+    final saved = <String, Object?>{};
+    setUp(saved.clear);
+
+    Widget page(List<Widget> fields, {bool announces = false}) => MaterialApp(
+      builder: (context, app) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(supportsAnnounce: announces),
+        child: RefractionTheme(data: RefractionThemeData.light(), child: app!),
+      ),
+      home: Scaffold(
+        body: RefractionForm(
+          formKey: form,
+          child: Column(children: fields),
+        ),
+      ),
+    );
+
+    Widget plan() => RefractionFormField<String>(
+      label: 'Plan',
+      hint: 'You can change it later.',
+      required: true,
+      validator: (plan) => plan == null ? 'Choose a plan.' : null,
+      onSaved: (plan) => saved['plan'] = plan,
+      builder: (field) => RefractionSelect<String>(
+        items: plans,
+        value: field.value,
+        placeholder: 'Choose',
+        onChanged: field.didChange,
+      ),
+    );
+
+    Widget terms() => RefractionFormField<bool>(
+      label: 'I agree to the terms',
+      layout: RefractionFieldLayout.inline,
+      initialValue: false,
+      validator: (agreed) => agreed! ? null : 'Agree to the terms to go on.',
+      onSaved: (agreed) => saved['agreed'] = agreed,
+      builder: (field) =>
+          RefractionCheckbox(value: field.value!, onChanged: field.didChange),
+    );
+
+    testWidgets('a choice is checked, saved and reset with the form', (
+      tester,
+    ) async {
+      await tester.pumpWidget(page([plan(), terms()]));
+      expect(find.text('You can change it later.'), findsOneWidget);
+
+      expect(form.currentState!.validate(), isFalse);
+      await tester.pump();
+      // An error takes the place of the hint.
+      expect(find.text('Choose a plan.'), findsOneWidget);
+      expect(find.text('You can change it later.'), findsNothing);
+      expect(find.text('Agree to the terms to go on.'), findsOneWidget);
+
+      await tester.tap(find.text('Choose'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Team'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(RefractionCheckbox));
+      await tester.pumpAndSettle();
+      expect(form.currentState!.validate(), isTrue);
+      form.currentState!.save();
+      expect(saved, {'plan': 'team', 'agreed': true});
+      await tester.pump();
+      expect(find.text('Choose a plan.'), findsNothing);
+
+      form.currentState!.reset();
+      await tester.pump();
+      expect(find.text('Choose'), findsOneWidget);
+      expect(
+        tester
+            .widget<RefractionCheckbox>(find.byType(RefractionCheckbox))
+            .value,
+        isFalse,
+      );
+    });
+
+    testWidgets('text is checked, saved and reset with the form', (
+      tester,
+    ) async {
+      final email = TextEditingController(text: 'ada');
+      addTearDown(email.dispose);
+      await tester.pumpWidget(
+        page([
+          RefractionTextFormField(
+            label: 'Email',
+            controller: email,
+            validator: (text) =>
+                text!.contains('@') ? null : 'Enter a whole address.',
+            onSaved: (text) => saved['email'] = text,
+            builder: (context, controller) =>
+                RefractionInput(controller: controller),
+          ),
+          RefractionTextFormField(
+            label: 'About you',
+            initialValue: 'Hello.',
+            optional: true,
+            onSaved: (text) => saved['about'] = text,
+            builder: (context, controller) =>
+                RefractionTextarea(controller: controller),
+          ),
+        ]),
+      );
+      expect(form.currentState!.validate(), isFalse);
+      await tester.pump();
+      expect(find.text('Enter a whole address.'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField).first, 'ada@example.com');
+      await tester.enterText(find.byType(TextField).last, 'I count.');
+      expect(form.currentState!.validate(), isTrue);
+      form.currentState!.save();
+      expect(saved, {'email': 'ada@example.com', 'about': 'I count.'});
+
+      // A change from outside counts like one that is typed.
+      email.text = 'nobody';
+      expect(form.currentState!.validate(), isFalse);
+
+      form.currentState!.reset();
+      await tester.pump();
+      expect(email.text, 'ada');
+      expect(find.text('Hello.'), findsOneWidget);
+      expect(find.text('Enter a whole address.'), findsNothing);
+    });
+
+    testWidgets('a screen reader hears the first error, once', (tester) async {
+      await tester.pumpWidget(page([plan(), terms()], announces: true));
+      form.currentState!.validate();
+      await tester.pump();
+      expect(
+        [for (final said in tester.takeAnnouncements()) said.message],
+        ['Choose a plan.'],
+      );
+    });
+
+    expectReadableInEveryTheme(
+      'a form with errors',
+      () => Form(
+        autovalidateMode: AutovalidateMode.always,
+        child: Column(children: [plan(), terms()]),
+      ),
+    );
+  });
+}
+
+class _FailsAtOnce extends StatefulWidget {
+  final String message;
+
+  const _FailsAtOnce({required this.message});
+
+  @override
+  State<_FailsAtOnce> createState() => _FailsAtOnceState();
+}
+
+class _FailsAtOnceState extends State<_FailsAtOnce> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => RefractionForm.of(context)!.setErrorMessage(widget.message),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => const Text('A form');
 }

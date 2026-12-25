@@ -6,3 +6,4 @@ export {
   type VideoGridTileContext,
   type VideoTileData,
 } from './video-grid.js'
+export { videoGridTokens, videoGridVariants } from '@refraction-ui/video-grid'

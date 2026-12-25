@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'theme_sweep.dart';
+
 void main() {
   Widget buildTestWidget(Widget child) {
     return MaterialApp(
@@ -322,7 +324,9 @@ void main() {
       );
 
       await tester.tap(find.byIcon(Icons.copy));
-      await tester.pumpAndSettle();
+      // Settling would wait until the snackbar has closed again.
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
 
       expect(clipboardContent.isNotEmpty, isTrue);
       expect(clipboardContent.first, contains('App initialized'));
@@ -417,6 +421,132 @@ void main() {
       },
     );
   });
+
+  group('RefractionLogger look', () {
+    Future<void> pumpThemed(
+      WidgetTester tester, {
+      RefractionLoggerStyle? themed,
+      RefractionLoggerStyle? own,
+    }) => tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.light().copyWith(
+            componentStyles: [?themed],
+          ),
+          child: Scaffold(
+            body: RefractionLogger(logs: defaultLogs, style: own),
+          ),
+        ),
+      ),
+    );
+    Color? levelColor(WidgetTester tester, String level) =>
+        tester.widget<Text>(find.text(level)).style!.color;
+
+    testWidgets('own style beats theme style beats tokens', (tester) async {
+      const own = Color(0xFF112233);
+      const themed = Color(0xFF445566);
+      await pumpThemed(tester);
+      final tokens = RefractionThemeData.light().colors;
+      expect(levelColor(tester, 'ERROR'), tokens.destructiveText);
+
+      const themeStyle = RefractionLoggerStyle(
+        levelColors: {
+          RefractionLogLevel.error: themed,
+          RefractionLogLevel.info: themed,
+        },
+      );
+      await pumpThemed(tester, themed: themeStyle);
+      expect(levelColor(tester, 'ERROR'), themed);
+
+      await pumpThemed(
+        tester,
+        themed: themeStyle,
+        own: const RefractionLoggerStyle(
+          levelColors: {RefractionLogLevel.error: own},
+        ),
+      );
+      expect(levelColor(tester, 'ERROR'), own);
+      expect(levelColor(tester, 'INFO'), themed);
+    });
+
+    testWidgets('keeps every level on one line, in columns', (tester) async {
+      await tester.pumpWidget(
+        buildTestWidget(RefractionLogger(logs: defaultLogs)),
+      );
+      final height = tester.getSize(find.text('INFO')).height;
+      expect(tester.getSize(find.text('WARNING')).height, height);
+      expect(
+        tester.getTopLeft(find.text('App initialized')).dx,
+        tester.getTopLeft(find.text('API rate limit approaching')).dx,
+      );
+    });
+
+    testWidgets('puts the message below on a phone with large text', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildTestWidget(
+          MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+            child: Center(
+              child: SizedBox(
+                width: 320,
+                child: RefractionLogger(logs: defaultLogs),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getTopLeft(find.text('App initialized')).dy,
+        greaterThan(tester.getTopLeft(find.text('DEBUG')).dy),
+      );
+    });
+
+    testWidgets('has a height of its own inside a scroll view', (tester) async {
+      await tester.pumpWidget(
+        buildTestWidget(
+          SingleChildScrollView(child: RefractionLogger(logs: defaultLogs)),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(RefractionLogger)).height, 320);
+    });
+
+    testWidgets('filters work with the keyboard and say whether they are on', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        buildTestWidget(RefractionLogger(logs: defaultLogs)),
+      );
+      expect(
+        tester.getSemantics(find.text('Debug')),
+        isSemantics(label: 'Debug', isButton: true, isToggled: true),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.text('App initialized'), findsNothing);
+      expect(
+        tester.getSemantics(find.text('Debug')),
+        isSemantics(label: 'Debug', isButton: true, isToggled: false),
+      );
+      handle.dispose();
+    });
+  });
+
+  expectReadableInEveryTheme(
+    'logger',
+    () => Column(
+      children: [
+        RefractionLogger(logs: defaultLogs, height: 260),
+        RefractionLogger(logs: defaultLogs, height: 120, showFilters: false),
+        const RefractionLogger(logs: [], height: 120, showCopy: false),
+      ],
+    ),
+  );
 
   // Adding more test cases to reach >50 test cases as requested. We can do parameterized testing of different UI states.
   for (final level in RefractionLogLevel.values) {

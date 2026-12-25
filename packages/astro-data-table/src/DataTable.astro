@@ -1,4 +1,6 @@
 ---
+import { Checkbox } from '@refraction-ui/astro-checkbox'
+import { Pagination } from '@refraction-ui/astro-pagination'
 import {
   createDataTable,
   tableVariants,
@@ -6,54 +8,183 @@ import {
   cellVariants,
   rowVariants,
   getColumnValue,
+  getRowPlaces,
+  getSelectAllState,
+  getSelectRowLabel,
+  getTablePage,
+  rankRows,
   resolveColumnAlign,
   dataTableAlignClass,
-  dataTableNumericClass,
+  dataTableBusyBodyClass,
+  dataTableCaptionClass,
+  dataTableContainerClass,
+  dataTableEmptyClass,
+  dataTableFilterCellClass,
+  dataTableFilterClass,
+  dataTablePagerClass,
+  dataTableSelectBoxClass,
+  dataTableSelectCellClass,
+  dataTableSelectHeadClass,
+  dataTableSkeletonClass,
+  dataTableSkeletonRowClass,
+  dataTableStatusClass,
+  dataTableSortButtonClass,
+  dataTableSortButtonEndClass,
+  dataTableSortIconClass,
+  dataTableSortIconPath,
   type ColumnDef,
+  type DataTableRowId,
   type SortDirection,
 } from '@refraction-ui/data-table'
 import { cn } from '@refraction-ui/shared'
+import Rows from './DataTableRows.astro'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
+  /**
+   * The columns. `cell` draws the cells of one: it gives the text, or an Astro
+   * component, which gets the `row` and its `index`. Sorting and filtering
+   * still go by what the `accessor` gives.
+   */
   columns: ColumnDef[]
   data: Record<string, unknown>[]
+  /** Attributes for one row, such as `aria-selected` or a `class` */
+  getRowProps?: (row: Record<string, unknown>, index: number) => astroHTML.JSX.HTMLAttributes
   sortBy?: string
   sortDir?: SortDirection
   emptyMessage?: string
+  /**
+   * Rows are on their way. The header and the filters stay. Rows that are
+   * there already stay too, faded; without any, `loadingRows` rows of bars
+   * take their place.
+   */
+  loading?: boolean
+  /** How many rows of bars stand in while there is no row yet */
+  loadingRows?: number
+  /** What a screen reader hears while rows load */
+  loadingLabel?: string
+  /** What a row is known by in `selectedIds`. Left out it is its place in `data`. */
+  getRowKey?: (row: Record<string, unknown>, index: number) => DataTableRowId
+  /**
+   * Puts a box before each row to select it, and one in the header for all rows
+   * that are shown. Each change sends `rfr-data-table-select` with the
+   * `selectedIds`.
+   */
+  selectable?: boolean
+  /** Rows that are selected at first */
+  selectedIds?: readonly DataTableRowId[]
+  /** Name of the box of a row. Defaults to "Select" and the first value of the row */
+  selectRowLabel?: (row: Record<string, unknown>, index: number) => string
+  /** Name of the box in the header */
+  selectAllLabel?: string
+  /**
+   * How many rows a page has. The pages are then under the table, once there
+   * is more than one, and each press there sends `rfr-page-change`.
+   */
+  pageSize?: number
+  /** The page to start on, from 1 */
+  page?: number
+  /** A line of text under the table that names it */
+  caption?: string
+  /** Extra classes for the wrapper that scrolls; `class` and any other attribute go to the table */
+  wrapperClass?: string
 }
 
 const {
   columns,
   data,
+  getRowProps,
   sortBy,
   sortDir = 'asc',
   emptyMessage = 'No data available',
+  loading = false,
+  loadingRows = 5,
+  loadingLabel = 'Loading…',
+  getRowKey,
+  selectable = false,
+  selectedIds = [],
+  selectRowLabel,
+  pageSize,
+  selectAllLabel = pageSize === undefined ? 'Select all rows' : 'Select all rows on this page',
+  page = 1,
+  caption,
+  wrapperClass,
   class: className,
   ...props
 } = Astro.props
 
 const api = createDataTable({ columns, data, sortBy, sortDir })
-const sortedData = api.state.sortedData
+const sorted = api.state.sortedData
+// Where each row stands in the data, for the script to know it again.
+const places = getRowPlaces(data, sorted)
+const ids: DataTableRowId[] = []
+const rows = sorted.map((row, index) => {
+  const { class: rowClass, ...attributes } = getRowProps?.(row, index) ?? {}
+  const place = places[index]
+  const id = (ids[place] = getRowKey?.(row, index) ?? place)
+  const selected = selectable && selectedIds.includes(id)
+  return {
+    row,
+    index,
+    place,
+    class: cn(rowVariants({ selected: selected ? 'true' : 'false' }), rowClass),
+    attributes: { ...api.getRowProps(row, index), 'aria-selected': selectable ? String(selected) : undefined, ...attributes },
+    selectLabel: selectable ? (selectRowLabel?.(row, index) ?? getSelectRowLabel(columns, row)) : undefined,
+    selected,
+  }
+})
+const { page: shownPage, totalPages, start, end } = getTablePage(rows.length, page, pageSize)
+const shownRows = rows.slice(start, end)
+// Rows of the other pages are there too, as only the server can draw them.
+const otherRows = [...rows.slice(0, start), ...rows.slice(end)]
+const Frame = pageSize === undefined ? Fragment : 'div'
+// An accessor or a `compare` is code, which the page does not get: it gets the text to filter by and the order to sort in.
+const values = data.map((row) => Object.fromEntries(columns.map((col: ColumnDef) => [col.id, String(getColumnValue(col, row) ?? '')])))
+const ranks = Object.fromEntries(columns.filter((col: ColumnDef) => col.sortable).map((col: ColumnDef) => [col.id, rankRows(col, data)]))
+const sortable = columns.map(({ id, header, sortable, filterable }: ColumnDef) => ({ id, header, sortable, filterable }))
 const hasFilterable = columns.some((c: ColumnDef) => c.filterable)
 ---
 
-<div class="relative w-full overflow-auto" data-rfr-data-table data-rfr-data-table-columns={JSON.stringify(columns)} data-rfr-data-table-data={JSON.stringify(data)} {...props}>
-  <table class={cn(tableVariants(), className)} role="table">
+<Frame>
+<div class={cn(dataTableContainerClass, wrapperClass)} data-rfr-data-table data-rfr-data-table-ids={selectable ? JSON.stringify(ids) : undefined} data-rfr-data-table-selected={selectable ? JSON.stringify(selectedIds) : undefined} data-rfr-data-table-page-size={pageSize} data-rfr-data-table-columns={JSON.stringify(sortable)} data-rfr-data-table-data={JSON.stringify(values)} data-rfr-data-table-ranks={JSON.stringify(ranks)}>
+  <span aria-live="polite" class={dataTableStatusClass}>{loading ? loadingLabel : null}</span>
+  <table class={cn(tableVariants(), className)} {...{ role: 'table', 'aria-busy': loading ? 'true' : undefined, ...props }}>
+    {caption && <caption class={dataTableCaptionClass}>{caption}</caption>}
     <thead>
       <tr role="row">
+        {selectable && (
+          <th role="columnheader" class={cn(headerVariants({ filtered: hasFilterable ? 'true' : 'false' }), dataTableSelectHeadClass)}>
+            <Checkbox
+              class={dataTableSelectBoxClass}
+              aria-label={selectAllLabel}
+              checked={getSelectAllState(selectedIds, shownRows.map(({ place }) => ids[place]))}
+              disabled={shownRows.length === 0}
+              data-rfr-data-table-select-all
+            />
+          </th>
+        )}
         {columns.map((col: ColumnDef) => {
           const hProps = api.getHeaderProps(col)
           return (
             <th
-              class={cn(headerVariants({ sortable: col.sortable ? 'true' : 'false' }), dataTableAlignClass[resolveColumnAlign(col)], col.headerClassName)}
+              class={cn(
+                headerVariants({ sortable: col.sortable ? 'true' : 'false', filtered: hasFilterable ? 'true' : 'false' }),
+                dataTableAlignClass[resolveColumnAlign(col)],
+                col.headerClassName,
+              )}
               role={hProps.role as string}
               aria-sort={hProps['aria-sort'] as any}
               data-rfr-data-table-header={col.id}
               data-sortable={col.sortable ? 'true' : undefined}
             >
-              {col.header}
-              {col.sortable && sortBy === col.id && (
-                <span aria-hidden="true">{sortDir === 'asc' ? ' \u2191' : ' \u2193'}</span>
+              {col.sortable ? (
+                <button type="button" class={cn(dataTableSortButtonClass, resolveColumnAlign(col) === 'end' && dataTableSortButtonEndClass)}>
+                  {col.header}
+                  <svg class={dataTableSortIconClass} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d={dataTableSortIconPath} />
+                  </svg>
+                </button>
+              ) : (
+                col.header
               )}
             </th>
           )
@@ -61,15 +192,16 @@ const hasFilterable = columns.some((c: ColumnDef) => c.filterable)
       </tr>
       {hasFilterable && (
         <tr role="row" data-filter-row="true">
+          {selectable && <th class={dataTableFilterCellClass} />}
           {columns.map((col: ColumnDef) => (
-            <th>
+            <th class={dataTableFilterCellClass}>
               {col.filterable ? (
                 <input
                   type="text"
                   aria-label={`Filter ${col.header}`}
                   placeholder="Filter..."
                   data-rfr-data-table-filter={col.id}
-                  class="w-full px-2 py-1 text-sm border rounded"
+                  class={cn(dataTableFilterClass, dataTableAlignClass[resolveColumnAlign(col)])}
                 />
               ) : null}
             </th>
@@ -77,130 +209,187 @@ const hasFilterable = columns.some((c: ColumnDef) => c.filterable)
         </tr>
       )}
     </thead>
-    <tbody data-rfr-data-table-body>
-      {sortedData.length === 0 ? (
+    <tbody data-rfr-data-table-body class={loading && rows.length > 0 ? dataTableBusyBodyClass : undefined}>
+      {loading && rows.length === 0 ? (
+        Array.from({ length: loadingRows }, () => (
+          <tr aria-hidden="true" class={cn(rowVariants(), dataTableSkeletonRowClass)}>
+            {selectable && <td class={cn(cellVariants(), dataTableSelectCellClass)} />}
+            {columns.map((col: ColumnDef) => (
+              <td class={cn(cellVariants(), dataTableAlignClass[resolveColumnAlign(col)], col.className)}>
+                <span class={dataTableSkeletonClass} />
+              </td>
+            ))}
+          </tr>
+        ))
+      ) : rows.length === 0 ? (
         <tr role="row">
           <td
-            colspan={columns.length}
-            class="text-center p-4 text-muted-foreground"
+            colspan={columns.length + (selectable ? 1 : 0)}
+            class={dataTableEmptyClass}
             role="cell"
           >
             {emptyMessage}
           </td>
         </tr>
       ) : (
-        sortedData.map((row, rowIndex) => (
-          <tr
-            role="row"
-            class={rowVariants()}
-            data-row-index={rowIndex}
-          >
-            {columns.map((col: ColumnDef) => (
-              <td
-                role="cell"
-                class={cn(cellVariants(), dataTableAlignClass[resolveColumnAlign(col)], col.numeric && dataTableNumericClass, col.className)}
-                data-column={col.id}
-              >
-                {String(getColumnValue(col, row) ?? '')}
-              </td>
-            ))}
-          </tr>
-        ))
+        <Rows columns={columns} rows={shownRows} />
       )}
     </tbody>
+    {otherRows.length > 0 && (
+      <tbody hidden data-rfr-data-table-rest>
+        <Rows columns={columns} rows={otherRows} />
+      </tbody>
+    )}
   </table>
+  <!-- What the script shows when a filter leaves no row. -->
+  <template data-rfr-data-table-empty>
+    <tr role="row">
+      <td colspan={columns.length + (selectable ? 1 : 0)} class={dataTableEmptyClass} role="cell">{emptyMessage}</td>
+    </tr>
+  </template>
 </div>
+{totalPages > 1 && (
+  <div class={dataTablePagerClass} data-rfr-data-table-pager>
+    <Pagination defaultPage={shownPage} totalPages={totalPages} />
+  </div>
+)}
+</Frame>
 
 <script>
+  import { checkboxVariants, checkIconPath, createCheckbox, indeterminateIconPath, type CheckedState } from '@refraction-ui/checkbox'
+  import {
+    compareRanks,
+    dataTableSelectBoxClass,
+    getSelectAllState,
+    getTablePage,
+    rowVariants,
+    selectRows,
+    type DataTableRowId,
+  } from '@refraction-ui/data-table'
+  import { cn } from '@refraction-ui/shared'
+
+  const rowLook = (selected: boolean) => rowVariants({ selected: selected ? 'true' : 'false' }).split(' ').filter(Boolean)
+
+  /** Draws a box as Checkbox draws it. That one changes by a press only, and never to the dash. */
+  function setBox(box: HTMLElement, checked: CheckedState) {
+    const { ariaProps, dataAttributes } = createCheckbox({ checked })
+    box.setAttribute('aria-checked', String(ariaProps['aria-checked']))
+    box.setAttribute('data-state', dataAttributes['data-state'])
+    box.className = cn(checkboxVariants({ checked: checked === 'indeterminate' ? checked : checked ? 'true' : 'false' }), dataTableSelectBoxClass)
+    const path = checked === 'indeterminate' ? indeterminateIconPath : checkIconPath
+    box.innerHTML = checked
+      ? `<svg class="h-full w-full" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"></path></svg>`
+      : ''
+  }
+
   function initDataTables() {
     document.querySelectorAll<HTMLElement>('[data-rfr-data-table]').forEach((root) => {
       if (root.hasAttribute('data-rfr-data-table-init')) return
       root.setAttribute('data-rfr-data-table-init', '')
 
-      let columns: Array<{ id: string; header: string; sortable?: boolean; filterable?: boolean }>
-      let data: Array<Record<string, unknown>>
+      let data: Array<Record<string, string>>
+      let ranks: Record<string, Array<number | null> | null>
+      let ids: DataTableRowId[]
+      let selectedIds: DataTableRowId[]
 
       try {
-        columns = JSON.parse(root.getAttribute('data-rfr-data-table-columns') || '[]')
         data = JSON.parse(root.getAttribute('data-rfr-data-table-data') || '[]')
+        ranks = JSON.parse(root.getAttribute('data-rfr-data-table-ranks') || '{}')
+        ids = JSON.parse(root.getAttribute('data-rfr-data-table-ids') || '[]')
+        selectedIds = JSON.parse(root.getAttribute('data-rfr-data-table-selected') || '[]')
       } catch {
         return
       }
 
-      let sortBy: string | null = null
-      let sortDir: 'asc' | 'desc' = 'asc'
+      const headers = root.querySelectorAll<HTMLElement>('[data-rfr-data-table-header]')
+      const first = [...headers].find((h) => /^(as|des)cending$/.test(h.getAttribute('aria-sort') ?? ''))
+      let sortBy: string | null = first?.getAttribute('data-rfr-data-table-header') ?? null
+      let sortDir: 'asc' | 'desc' = first?.getAttribute('aria-sort') === 'descending' ? 'desc' : 'asc'
       const filters: Record<string, string> = {}
 
       const tbody = root.querySelector<HTMLElement>('[data-rfr-data-table-body]')
-      if (!tbody) return
+      const emptyTemplate = root.querySelector<HTMLTemplateElement>('template[data-rfr-data-table-empty]')
+      if (!tbody || !emptyTemplate) return
+      const rest = root.querySelector<HTMLElement>('[data-rfr-data-table-rest]')
+      const rowsIn = (body: HTMLElement | null) => [...(body?.querySelectorAll<HTMLElement>(':scope > [data-rfr-data-table-row]') ?? [])]
+      const placeOf = (tr: HTMLElement) => Number(tr.dataset.rfrDataTableRow)
+      // Rows are moved and never drawn again, as only the server can draw a cell. Each is known by its place in the data.
+      const rows = new Map([...rowsIn(tbody), ...rowsIn(rest)].map((tr) => [placeOf(tr), tr]))
 
-      // Build accessor functions from column IDs
-      function getCellValue(row: Record<string, unknown>, colId: string): unknown {
-        return row[colId]
+      const pageSize = Number(root.getAttribute('data-rfr-data-table-page-size') ?? 0)
+      const pager = root.parentElement!.querySelector<HTMLElement>(':scope > [data-rfr-data-table-pager]')
+      const allBox = root.querySelector<HTMLButtonElement>('[data-rfr-data-table-select-all]')
+      const shownIds = () => rowsIn(tbody).map((tr) => ids[placeOf(tr)])
+      const boxOf = (tr: HTMLElement) => tr.querySelector<HTMLElement>('[data-rfr-data-table-select]')!
+
+      function showAllBox() {
+        if (!allBox) return
+        const shown = shownIds()
+        setBox(allBox, getSelectAllState(selectedIds, shown))
+        allBox.disabled = shown.length === 0
       }
 
-      function getFilteredSortedData(): Array<Record<string, unknown>> {
-        let result = [...data]
+      function select(changed: DataTableRowId[], on: boolean) {
+        selectedIds = selectRows(selectedIds, changed, on)
+        const drawn = new Set(changed)
+        rows.forEach((tr, place) => {
+          if (!drawn.has(ids[place])) return
+          setBox(boxOf(tr), on)
+          tr.setAttribute('aria-selected', String(on))
+          tr.classList.remove(...rowLook(!on))
+          tr.classList.add(...rowLook(on))
+        })
+        showAllBox()
+        root.dispatchEvent(new CustomEvent('rfr-data-table-select', { detail: { selectedIds: [...selectedIds] }, bubbles: true }))
+      }
 
-        // Apply filters
+      const isTicked = (box: HTMLElement) => box.getAttribute('aria-checked') === 'true'
+      if (allBox) {
+        allBox.addEventListener('change', () => select(shownIds(), isTicked(allBox)))
+        rows.forEach((tr, place) => boxOf(tr).addEventListener('change', () => select([ids[place]], isTicked(boxOf(tr)))))
+      }
+
+      function getFilteredSortedPlaces(): number[] {
+        let places = data.map((_, place) => place)
+
         for (const [colId, filterValue] of Object.entries(filters)) {
           if (!filterValue) continue
           const lowerFilter = filterValue.toLowerCase()
-          result = result.filter((row) => {
-            const cellValue = getCellValue(row, colId)
-            return String(cellValue ?? '').toLowerCase().includes(lowerFilter)
-          })
+          places = places.filter((place) => data[place][colId].toLowerCase().includes(lowerFilter))
         }
 
-        // Apply sort
-        if (sortBy) {
-          const sBy = sortBy
-          result.sort((a, b) => {
-            const aStr = String(getCellValue(a, sBy) ?? '')
-            const bStr = String(getCellValue(b, sBy) ?? '')
-            const cmp = aStr.localeCompare(bStr, undefined, { numeric: true })
-            return sortDir === 'asc' ? cmp : -cmp
-          })
-        }
+        const order = sortBy === null ? null : ranks[sortBy]
+        if (order) places.sort((a, b) => compareRanks(order[a], order[b], sortDir))
 
-        return result
+        return places
       }
 
-      function renderRows() {
-        const sorted = getFilteredSortedData()
-        tbody!.innerHTML = ''
-
-        if (sorted.length === 0) {
-          const tr = document.createElement('tr')
-          tr.setAttribute('role', 'row')
-          const td = document.createElement('td')
-          td.setAttribute('colspan', String(columns.length))
-          td.setAttribute('role', 'cell')
-          td.className = 'text-center p-4 text-muted-foreground'
-          td.textContent = root.querySelector('td[role="cell"]')?.textContent || 'No data available'
-          tr.appendChild(td)
-          tbody!.appendChild(tr)
-          return
+      function showPage(wanted: number) {
+        const places = getFilteredSortedPlaces()
+        const { page, totalPages, start, end } = getTablePage(places.length, wanted, pageSize)
+        // Without rows the body stays as the server drew it: empty, or loading.
+        if (rows.size > 0) {
+          places.forEach((place, i) => rows.get(place)!.setAttribute('data-row-index', String(i)))
+          tbody!.replaceChildren(
+            ...(places.length === 0
+              ? [emptyTemplate!.content.cloneNode(true)]
+              : places.slice(start, end).map((place) => rows.get(place)!)),
+          )
+          rest?.append(...[...rows.values()].filter((tr) => tr.parentElement !== tbody))
+          showAllBox()
         }
+        return { page, totalPages }
+      }
 
-        for (let i = 0; i < sorted.length; i++) {
-          const row = sorted[i]
-          const tr = document.createElement('tr')
-          tr.setAttribute('role', 'row')
-          tr.setAttribute('data-row-index', String(i))
-          // Apply row hover styles
-          tr.className = 'border-b transition-colors hover:bg-muted/50'
+      pager?.addEventListener('rfr-page-change', (event) => {
+        showPage((event as CustomEvent<{ page: number }>).detail.page)
+      })
 
-          for (const col of columns) {
-            const td = document.createElement('td')
-            td.setAttribute('role', 'cell')
-            td.setAttribute('data-column', col.id)
-            td.className = 'p-2 align-middle border-b'
-            td.textContent = String(getCellValue(row, col.id) ?? '')
-            tr.appendChild(td)
-          }
-
-          tbody!.appendChild(tr)
+      function renderRows() {
+        const shown = showPage(1)
+        if (pager) {
+          pager.hidden = shown.totalPages === 1
+          pager.querySelector('[data-rfr-pagination]')!.dispatchEvent(new CustomEvent('rfr-pagination-update', { detail: shown }))
         }
 
         root.dispatchEvent(
@@ -212,7 +401,6 @@ const hasFilterable = columns.some((c: ColumnDef) => c.filterable)
       }
 
       // Sort click handlers
-      const headers = root.querySelectorAll<HTMLElement>('[data-rfr-data-table-header]')
       headers.forEach((th) => {
         const colId = th.getAttribute('data-rfr-data-table-header')!
         const isSortable = th.getAttribute('data-sortable') === 'true'
@@ -226,24 +414,11 @@ const hasFilterable = columns.some((c: ColumnDef) => c.filterable)
             sortDir = 'asc'
           }
 
-          // Update sort indicators on all headers
+          // The arrow in each header follows its aria-sort.
           headers.forEach((h) => {
-            const hColId = h.getAttribute('data-rfr-data-table-header')
-            const indicator = h.querySelector('span[aria-hidden]')
-            if (hColId === sortBy) {
-              h.setAttribute('aria-sort', sortDir === 'asc' ? 'ascending' : 'descending')
-              if (indicator) {
-                indicator.textContent = sortDir === 'asc' ? ' \u2191' : ' \u2193'
-              } else {
-                const span = document.createElement('span')
-                span.setAttribute('aria-hidden', 'true')
-                span.textContent = sortDir === 'asc' ? ' \u2191' : ' \u2193'
-                h.appendChild(span)
-              }
-            } else {
-              h.setAttribute('aria-sort', 'none')
-              if (indicator) indicator.remove()
-            }
+            const sorted = h.getAttribute('data-rfr-data-table-header') === sortBy
+            if (sorted) h.setAttribute('aria-sort', sortDir === 'asc' ? 'ascending' : 'descending')
+            else if (h.hasAttribute('aria-sort')) h.setAttribute('aria-sort', 'none')
           })
 
           renderRows()

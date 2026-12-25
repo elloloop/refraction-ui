@@ -5,12 +5,12 @@ import { cn } from '@refraction-ui/shared'
 interface Props extends astroHTML.JSX.AnchorHTMLAttributes {}
 
 const { class: className, ...props } = Astro.props
+const current = props['aria-current']
 ---
 
 <a
-  role="menuitem"
-  class={cn(mobileNavLinkVariants(), className)}
-  {...props}
+  class={cn(mobileNavLinkVariants({ current: current && current !== 'false' ? 'true' : 'false' }), className)}
+  {...{ role: 'menuitem', ...props }}
 >
   <slot />
 </a>

@@ -1,5 +1,5 @@
 ---
-import { commandGroupVariants } from '@refraction-ui/command'
+import { commandGroupVariants, commandHeadingClass } from '@refraction-ui/command'
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
@@ -11,13 +11,11 @@ const { heading, class: className, ...props } = Astro.props
 
 <div
   data-rfr-command-group
-  role="group"
-  aria-label={heading}
   class={cn(commandGroupVariants(), className)}
-  {...props}
+  {...{ role: 'group', 'aria-label': heading, ...props }}
 >
   {heading && (
-    <div class="px-2 py-1.5 text-xs font-medium text-muted-foreground">
+    <div data-slot="command-heading" class={commandHeadingClass}>
       {heading}
     </div>
   )}

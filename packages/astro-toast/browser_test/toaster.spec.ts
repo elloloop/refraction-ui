@@ -40,7 +40,7 @@ const announcements = (page: Page) => page.evaluate(() => window.__announcements
 
 async function hasFocusRing(page: Page, name: string): Promise<boolean> {
   const control = page.getByRole('button', { name, exact: true })
-  return control.evaluate((el) => el.matches(':focus-visible') && getComputedStyle(el).boxShadow !== 'none')
+  return control.evaluate((el) => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle !== 'none')
 }
 
 /**

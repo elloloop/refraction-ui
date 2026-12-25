@@ -3,7 +3,7 @@ import { PropsTable } from '@/components/props-table'
 import { CodeBlock } from '@/components/code-block'
 import { InstallCommand } from '@/components/install-command'
 
-const code = 'text-xs bg-muted px-1 rounded'
+const code = 'text-xs bg-muted px-1 rounded-sm'
 
 const fileCardProps = [
   {
@@ -129,14 +129,25 @@ const fileCardProps = [
 
 const usageCode = `import { FileCard } from '@refraction-ui/react'
 
-export function Attachment({ upload }) {
+interface Upload {
+  id: string
+  file: File
+  status: 'uploading' | 'failed' | 'done'
+  progress: number // 0 to 100
+  error?: string
+  cancel: () => void
+  retry: () => void
+}
+
+// openPreview() and download() are your own.
+export function Attachment({ upload }: { upload: Upload }) {
   return (
     <FileCard
       name={upload.file.name}
       mimeType={upload.file.type}
       size={upload.file.size}
-      status={upload.status}        // 'uploading' | 'failed' | 'done'
-      progress={upload.progress}    // 0–100
+      status={upload.status}
+      progress={upload.progress}
       error={upload.error}
       onCancel={upload.cancel}
       onRetry={upload.retry}
@@ -160,20 +171,25 @@ resolveFileCardKind({ mimeType: 'application/octet-stream', name: 'a.zip' }) // 
 truncateFileCardName('quarterly-financial-report-final.pdf', 24)
 // 'quarterly-…ort-final.pdf'`
 
+const brandCode = `:root {
+  --rfr-file-card-radius: 1.25rem;
+  --rfr-file-card-icon-bg: hsl(var(--primary));
+  --rfr-file-card-icon-fg: hsl(var(--primary-foreground));
+}`
+
 export default function FileCardPage() {
   return (
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">File Card</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          One attachment card for every shared file and upload in a conversation: a kind icon, the
-          name truncated in the middle so the extension stays visible, size and media details, and
-          uploading, failed and done states.
+          A file in a conversation, from the moment it uploads: what kind it is, its name with the extension always
+          in sight, its size, and how the upload is going.
         </p>
       </div>
 
@@ -189,10 +205,9 @@ export default function FileCardPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Upload states</h2>
         <p className="text-sm text-muted-foreground">
-          <code className={code}>status=&quot;uploading&quot;</code> shows a progress bar (indeterminate
-          without <code className={code}>progress</code>) and a cancel button;{' '}
-          <code className={code}>&quot;failed&quot;</code> shows the error and retry;{' '}
-          <code className={code}>&quot;done&quot;</code> shows the download action.
+          While it uploads, the card shows how far it is and a button to cancel. Leave out{' '}
+          <code className={code}>progress</code> when you do not know. A failed upload says why and can be tried
+          again; a finished one can be downloaded.
         </p>
         <FileCardExamples section="states" />
       </section>
@@ -200,7 +215,7 @@ export default function FileCardPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Live upload</h2>
         <p className="text-sm text-muted-foreground">
-          A simulated upload. Cancel moves it to the failed state; retry starts again.
+          Watch one from start to finish, or cancel it and try again.
         </p>
         <FileCardExamples section="upload" />
       </section>
@@ -209,8 +224,7 @@ export default function FileCardPage() {
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Links and long names</h2>
         <p className="text-sm text-muted-foreground">
           With <code className={code}>href</code> the card is a link. Long names are cut in the
-          middle, keeping the extension; an extension too long to keep is cut like any other name.
-          Hover a card to see the full name. Use <code className={code}>actions</code> for your own
+          middle and keep their extension. Hover a card to see the full name. Use <code className={code}>actions</code> for your own
           controls, such as an <code className={code}>&lt;a download&gt;</code>.
         </p>
         <FileCardExamples section="link" />
@@ -226,12 +240,11 @@ export default function FileCardPage() {
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Localised</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Another language</h2>
         <p className="text-sm text-muted-foreground">
           <code className={code}>locale</code> (or <code className={code}>formatNumber</code>)
           formats sizes and percentages; <code className={code}>labels</code> translates every
-          string. The default locale is fixed to <code className={code}>en-US</code> so server and
-          client render the same text.
+          word.
         </p>
         <FileCardExamples section="localised" />
       </section>
@@ -245,47 +258,38 @@ export default function FileCardPage() {
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
         <CodeBlock frameworks={{ react: usageCode }} />
         <p className="text-sm text-muted-foreground">
-          The pure helpers behind the card are exported too:
+          The functions the card uses are there for you too:
         </p>
         <CodeBlock frameworks={{ react: helpersCode }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          Set these on any element around the card; a property that is not set follows the theme.{' '}
+          <code className={code}>fileCardTokens</code> lists them all.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Accessibility</h2>
         <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
           <li>
-            The card holds one interactive element — a native{' '}
-            <code className={code}>&lt;button&gt;</code> or <code className={code}>&lt;a&gt;</code>{' '}
-            around the name — whose overlay stretches over the whole card, so a click anywhere opens
-            it. Enter and Space open it (Space is added for links, without scrolling the page).
+            The whole card opens the file, by a press or with Enter or Space. To a screen reader it is one button, or
+            one link, with the name of the file.
           </li>
           <li>
-            Cancel, retry and download are siblings of that element, never nested inside it:
-            controls inside a button or link are invalid HTML and get read as part of its name.
-            They come after it in tab order, have a 44 × 44 px hit area, and are described by the
-            file name so &quot;Download&quot; is unambiguous in a list.
+            Cancel, retry and download come after it with Tab. Each has at least 44 × 44 pixels to press, and a screen
+            reader says which file it belongs to.
           </li>
+          <li>A name that is cut is still read out in full, and shows in full under the pointer.</li>
+          <li>The kind, the size and the state are read with the name, and a new state is announced.</li>
           <li>
-            When the name is truncated the visible text is hidden from screen readers and the full
-            name is read instead; it is also the element&apos;s <code className={code}>title</code>{' '}
-            tooltip.
+            The progress bar has the name of the file and says the percentage. It does not move for people who ask for
+            less motion.
           </li>
-          <li>
-            The open control is described by the kind, size and status. Status changes
-            (uploading, failure message) are announced through a polite{' '}
-            <code className={code}>role=&quot;status&quot;</code> region.
-          </li>
-          <li>
-            The progress bar is a <code className={code}>role=&quot;progressbar&quot;</code> named
-            after the file, with <code className={code}>aria-valuenow</code> and a percentage{' '}
-            <code className={code}>aria-valuetext</code> (omitted while indeterminate). Its width
-            transition and the indeterminate pulse stop under{' '}
-            <code className={code}>prefers-reduced-motion</code>.
-          </li>
-          <li>
-            Nothing relies on colour: the kind and the state are written out, and a failure also
-            shows an icon. The focus ring outlines the whole card.
-          </li>
+          <li>The kind and the state are always words too, never only a colour.</li>
         </ul>
       </section>
 

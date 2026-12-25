@@ -2,9 +2,14 @@ import { describe, it, expect } from 'vitest'
 import {
   createGraphView,
   graphEdgePath,
+  graphArrowPath,
+  resolveGraphViewLabels,
   graphBounds,
   summarizeStates,
   nodeById,
+  graphViewTokens,
+  graphNodeVariants,
+  graphLegendChipVariants,
   type GraphNode,
 } from '../src/index.js'
 
@@ -50,6 +55,24 @@ describe('graphEdgePath', () => {
   it('produces a cubic bezier (C) path', () => {
     const d = graphEdgePath(nodes[0], nodes[2])
     expect(d).toContain('C ')
+  })
+})
+
+describe('graphArrowPath', () => {
+  it('ends in an arrowhead above the target, where its chip does not hide it', () => {
+    const d = graphArrowPath(nodes[0], nodes[1])
+    expect(d).toMatch(/^M 0 0 C /)
+    const [curve, head] = d.split(' M ')
+    expect(curve).toMatch(/, 100 183$/)
+    expect(head).toBe('95 176 L 100 183 L 105 176')
+  })
+})
+
+describe('resolveGraphViewLabels', () => {
+  it('keeps the English word for what is not given', () => {
+    const labels = resolveGraphViewLabels({ mastered: 'Gelernt', legend: 'Legende' })
+    expect(labels).toMatchObject({ mastered: 'Gelernt', legend: 'Legende', 'in-progress': 'In Progress' })
+    expect(resolveGraphViewLabels().legend).toBe('Graph legend')
   })
 })
 
@@ -99,5 +122,28 @@ describe('nodeById', () => {
 
   it('returns undefined for unknown id', () => {
     expect(nodeById(nodes, 'z')).toBeUndefined()
+  })
+})
+
+describe('look', () => {
+  const states = ['mastered', 'in-progress', 'not-started', 'highlight'] as const
+
+  it('gives every state its own fill, and the legend the same one', () => {
+    for (const state of states) {
+      const fill = `bg-[var(--rfr-graph-view-node-${state}-bg,`
+      expect(graphNodeVariants({ state })).toContain(fill)
+      expect(graphLegendChipVariants({ state })).toContain(`before:${fill}`)
+    }
+  })
+
+  it('shows hover and focus only on a node that can be clicked', () => {
+    expect(graphNodeVariants({ interactive: 'true' })).toMatch(/hover:.*focus-visible:/)
+    expect(graphNodeVariants()).not.toMatch(/hover:|focus-visible:/)
+  })
+
+  it('names every property after the component', () => {
+    for (const { variable } of Object.values(graphViewTokens.tokens)) {
+      expect(variable).toMatch(/^--rfr-graph-view-/)
+    }
   })
 })

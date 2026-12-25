@@ -1,6 +1,7 @@
 import * as React from 'react'
 import {
   getNextTabIndex,
+  tabsContentVariants,
   tabsListVariants,
   tabsTriggerVariants,
   type TabsProps as CoreTabsProps,
@@ -168,7 +169,7 @@ export const TabsList = React.forwardRef<HTMLDivElement, TabsListProps>(
       ref,
       role: 'tablist',
       'aria-orientation': orientation,
-      className: cn(tabsListVariants(), className),
+      className: cn(tabsListVariants({ orientation }), className),
       onKeyDown: handleKeyDown,
       ...props,
     })
@@ -197,8 +198,8 @@ export const TabsTrigger = React.forwardRef<HTMLButtonElement, TabsTriggerProps>
     const panelId = `${idPrefix}-panel-${value}`
 
     const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
-      onValueChange(value)
       onClick?.(e)
+      if (!e.defaultPrevented) onValueChange(value)
     }
 
     // Arrow / Home / End navigation is handled by TabsList (roving focus);
@@ -257,7 +258,7 @@ export const TabsContent = React.forwardRef<HTMLDivElement, TabsContentProps>(
         id: panelId,
         tabIndex: 0,
         'data-state': 'active',
-        className,
+        className: cn(tabsContentVariants(), className),
         ...props,
       },
       children,

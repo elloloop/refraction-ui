@@ -3,6 +3,8 @@
 import * as React from 'react'
 import { ActionList, ActionListItem } from '@refraction-ui/react-action-list'
 
+const card = 'rounded-[var(--card-radius,var(--radius))] border border-border bg-card'
+
 interface ActionListExamplesProps {
   section: 'basic' | 'compact' | 'disabled'
 }
@@ -14,7 +16,11 @@ const reports = [
 ]
 
 function Selected({ value }: { value: string | null }) {
-  return <p className="px-4 py-2 text-sm text-muted-foreground">Opened: {value ?? 'nothing yet'}</p>
+  return (
+    <p aria-live="polite" className="border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
+      {value ? `Opened ${value}` : 'Nothing opened yet'}
+    </p>
+  )
 }
 
 export function ActionListExamples({ section }: ActionListExamplesProps) {
@@ -22,7 +28,7 @@ export function ActionListExamples({ section }: ActionListExamplesProps) {
 
   if (section === 'basic') {
     return (
-      <div className="rounded-xl border border-border bg-card">
+      <div className={card}>
         <ActionList aria-label="Reports">
           {reports.map((r) => (
             <ActionListItem
@@ -42,7 +48,7 @@ export function ActionListExamples({ section }: ActionListExamplesProps) {
 
   if (section === 'compact') {
     return (
-      <div className="rounded-xl border border-border bg-card">
+      <div className={card}>
         <ActionList aria-label="Recent files">
           {reports.map((r) => (
             <ActionListItem key={r.id} density="compact" title={r.title} trailing={r.trailing} />
@@ -54,7 +60,7 @@ export function ActionListExamples({ section }: ActionListExamplesProps) {
 
   if (section === 'disabled') {
     return (
-      <div className="rounded-xl border border-border bg-card">
+      <div className={card}>
         <ActionList aria-label="Exports">
           <ActionListItem title="Export as CSV" description="All rows, all columns" />
           <ActionListItem title="Export as PDF" description="Available on paid plans" disabled />

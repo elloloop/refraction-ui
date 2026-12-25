@@ -1,0 +1,266 @@
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:refraction_ui/refraction_ui.dart';
+
+import 'theme_sweep.dart';
+
+final _light = RefractionThemeData.light();
+
+Future<void> _pump(
+  WidgetTester tester,
+  Widget child, [
+  RefractionThemeData? data,
+]) => tester.pumpWidget(
+  MaterialApp(
+    home: RefractionTheme(
+      data: data ?? _light,
+      child: Scaffold(
+        body: Center(child: SizedBox(width: 320, child: child)),
+      ),
+    ),
+  ),
+);
+
+AnimatedContainer _frame(WidgetTester tester) => tester.widget(
+  find.descendant(
+    of: find.byType(RefractionInput),
+    matching: find.byType(AnimatedContainer),
+  ),
+);
+
+BoxDecoration _box(WidgetTester tester) =>
+    _frame(tester).decoration! as BoxDecoration;
+
+Color _outline(WidgetTester tester) =>
+    (_box(tester).border! as Border).top.color;
+
+Color? _ring(WidgetTester tester) {
+  final ring = _frame(tester).foregroundDecoration as BoxDecoration?;
+  return (ring?.border as Border?)?.top.color;
+}
+
+void main() {
+  expectReadableInEveryTheme(
+    'an input in every state',
+    () => const Column(
+      spacing: 8,
+      children: [
+        RefractionInput(placeholder: 'Placeholder'),
+        RefractionInput(
+          placeholder: 'With icons',
+          leadingIcon: Icon(Icons.mail_outline),
+          prefix: Text('https://'),
+          suffix: Text('.com'),
+        ),
+        RefractionInput(
+          placeholder: 'Valid',
+          validationState: RefractionInputValidationState.valid,
+        ),
+        RefractionInput(
+          placeholder: 'Invalid',
+          validationState: RefractionInputValidationState.invalid,
+        ),
+        RefractionInput(placeholder: 'Several lines', maxLines: 3),
+        RefractionInput(placeholder: 'Only read', readOnly: true),
+      ],
+    ),
+  );
+
+  testWidgets('is as high as the controls beside it', (tester) async {
+    await _pump(tester, const RefractionInput(placeholder: 'Name'));
+    expect(
+      tester.getSize(find.byType(RefractionInput)).height,
+      _light.controlHeightMd,
+    );
+  });
+
+  testWidgets('getting the focus draws a ring and moves nothing', (
+    tester,
+  ) async {
+    await _pump(tester, const RefractionInput(placeholder: 'Name'));
+    final size = tester.getSize(find.byType(RefractionInput));
+    final text = tester.getTopLeft(find.byType(EditableText));
+    expect(_ring(tester), isNull);
+
+    await tester.tap(find.byType(TextField));
+    await tester.pumpAndSettle();
+    expect(_ring(tester), _light.colors.ring);
+    expect(tester.getSize(find.byType(RefractionInput)), size);
+    expect(tester.getTopLeft(find.byType(EditableText)), text);
+  });
+
+  testWidgets('a press beside the text gives it the focus and keeps it', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const RefractionInput(leadingIcon: Icon(Icons.mail_outline)),
+    );
+    for (var press = 0; press < 2; press++) {
+      await tester.tap(find.byIcon(Icons.mail_outline));
+      await tester.pumpAndSettle();
+      expect(_ring(tester), _light.colors.ring);
+    }
+  });
+
+  testWidgets('typing starts with the press that gives it the focus', (
+    tester,
+  ) async {
+    var typed = '';
+    await _pump(tester, RefractionInput(onChanged: (value) => typed = value));
+    await tester.tap(find.byType(RefractionInput));
+    await tester.pumpAndSettle();
+    tester.testTextInput.enterText('Ada');
+    await tester.pump();
+    expect(typed, 'Ada');
+  });
+
+  testWidgets('a disabled input takes no focus', (tester) async {
+    await _pump(
+      tester,
+      const RefractionInput(
+        disabled: true,
+        leadingIcon: Icon(Icons.mail_outline),
+      ),
+    );
+    await tester.tap(find.byIcon(Icons.mail_outline));
+    await tester.pumpAndSettle();
+    expect(_ring(tester), isNull);
+    expect(
+      tester
+          .widget<Opacity>(
+            find
+                .descendant(
+                  of: find.byType(RefractionInput),
+                  matching: find.byType(Opacity),
+                )
+                .first,
+          )
+          .opacity,
+      _light.disabledOpacity,
+    );
+  });
+
+  testWidgets('the outline answers to the pointer', (tester) async {
+    await _pump(tester, const RefractionInput(placeholder: 'Name'));
+    expect(_outline(tester), _light.colors.input);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(find.byType(RefractionInput)));
+    await tester.pumpAndSettle();
+    expect(_outline(tester), isNot(_light.colors.input));
+  });
+
+  testWidgets('a state colors the outline and the ring', (tester) async {
+    for (final (state, color) in [
+      (RefractionInputValidationState.valid, _light.colors.successText),
+      (RefractionInputValidationState.invalid, _light.colors.destructiveText),
+    ]) {
+      await _pump(
+        tester,
+        RefractionInput(key: ValueKey(state), validationState: state),
+      );
+      await tester.tap(find.byType(TextField));
+      await tester.pumpAndSettle();
+      expect(_outline(tester), color);
+      expect(_ring(tester), color);
+    }
+  });
+
+  testWidgets('its own style wins over the theme style, which wins over the '
+      'tokens', (tester) async {
+    const own = Color(0xFF112233);
+    const themed = Color(0xFF445566);
+    await _pump(tester, const RefractionInput());
+    expect(_box(tester).color, _light.colors.background);
+
+    final data = _light.copyWith(
+      componentStyles: const [
+        RefractionInputStyle(
+          background: themed,
+          borderRadius: BorderRadius.zero,
+          height: 51,
+        ),
+      ],
+    );
+    await _pump(tester, const RefractionInput(), data);
+    await tester.pumpAndSettle();
+    expect(_box(tester).color, themed);
+    expect(tester.getSize(find.byType(RefractionInput)).height, 51);
+
+    await _pump(
+      tester,
+      const RefractionInput(style: RefractionInputStyle(background: own)),
+      data,
+    );
+    await tester.pumpAndSettle();
+    expect(_box(tester).color, own);
+    expect(_box(tester).borderRadius, BorderRadius.zero);
+  });
+
+  testWidgets('says to the keyboard what the text is', (tester) async {
+    await _pump(
+      tester,
+      RefractionInput(
+        keyboardType: TextInputType.emailAddress,
+        textInputAction: TextInputAction.next,
+        textCapitalization: TextCapitalization.words,
+        autofillHints: const [AutofillHints.email],
+        autocorrect: false,
+        inputFormatters: [FilteringTextInputFormatter.deny(' ')],
+      ),
+    );
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.keyboardType, TextInputType.emailAddress);
+    expect(field.textInputAction, TextInputAction.next);
+    expect(field.textCapitalization, TextCapitalization.words);
+    expect(field.autofillHints, [AutofillHints.email]);
+    expect(field.autocorrect, isFalse);
+
+    await tester.enterText(find.byType(TextField), 'ada @example.com');
+    expect(field.controller!.text, 'ada@example.com');
+  });
+
+  testWidgets('one that is only read is told from the others', (tester) async {
+    final text = TextEditingController(text: 'ada@example.com');
+    addTearDown(text.dispose);
+    await _pump(tester, RefractionInput(controller: text, readOnly: true));
+    expect(_box(tester).color, _light.colors.muted);
+    expect(_box(tester).color, isNot(_light.colors.background));
+    // Not dimmed, as a disabled one is.
+    expect(
+      tester
+          .widget<Opacity>(
+            find
+                .descendant(
+                  of: find.byType(RefractionInput),
+                  matching: find.byType(Opacity),
+                )
+                .first,
+          )
+          .opacity,
+      1,
+    );
+    expect(tester.widget<TextField>(find.byType(TextField)).readOnly, isTrue);
+
+    // Its text can be selected with the keyboard.
+    await tester.tap(find.byType(TextField));
+    await tester.pumpAndSettle();
+    expect(_ring(tester), _light.colors.ring);
+
+    const own = Color(0xFF112233);
+    await _pump(
+      tester,
+      RefractionInput(
+        controller: text,
+        readOnly: true,
+        style: const RefractionInputStyle(readOnlyBackground: own),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(_box(tester).color, own);
+  });
+}

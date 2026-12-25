@@ -1,5 +1,13 @@
 import * as React from 'react'
-import { chosenSwatch, swatchPickerVariants, swatchVariants, type SwatchOption } from '@refraction-ui/swatch-picker'
+import {
+  chosenSwatch,
+  swatchPickerVariants,
+  swatchTickClass,
+  swatchTickEdgeClass,
+  swatchTickMarkClass,
+  swatchVariants,
+  type SwatchOption,
+} from '@refraction-ui/swatch-picker'
 import { cn } from '@refraction-ui/shared'
 
 export interface SwatchPickerProps<V extends string = string> extends Omit<React.HTMLAttributes<HTMLDivElement>, 'onChange'> {
@@ -45,8 +53,9 @@ export function SwatchPicker<V extends string = string>({ label, options, value,
             />
             <span className={cn(swatchVariants({ chosen: isChosen ? 'true' : 'false' }), option.swatchClassName)} aria-hidden="true">
               {isChosen && (
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="text-background">
-                  <path d="M20 6 9 17l-5-5" />
+                <svg viewBox="0 0 24 24" fill="none" strokeLinecap="round" strokeLinejoin="round" className={swatchTickClass}>
+                  <path d="M20 6 9 17l-5-5" strokeWidth="5.5" className={swatchTickEdgeClass} />
+                  <path d="M20 6 9 17l-5-5" strokeWidth="3" className={swatchTickMarkClass} />
                 </svg>
               )}
             </span>

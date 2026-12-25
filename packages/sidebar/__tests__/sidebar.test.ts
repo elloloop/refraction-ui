@@ -194,38 +194,73 @@ describe('createSidebar - path matching edge cases', () => {
 describe('sidebarVariants', () => {
   it('collapsed true produces narrow width', () => {
     const classes = sidebarVariants({ collapsed: 'true' })
-    expect(classes).toContain('w-16')
+    expect(classes).toContain('w-[var(--rfr-sidebar-width-collapsed,4rem)]')
   })
 
   it('collapsed false produces wide width', () => {
     const classes = sidebarVariants({ collapsed: 'false' })
-    expect(classes).toContain('w-64')
+    expect(classes).toContain('w-[var(--rfr-sidebar-width,16rem)]')
   })
 
-  it('default is expanded (w-64)', () => {
+  it('default is expanded', () => {
     const classes = sidebarVariants()
-    expect(classes).toContain('w-64')
+    expect(classes).toContain('w-[var(--rfr-sidebar-width,16rem)]')
   })
 
-  it('includes border-r base class', () => {
-    expect(sidebarVariants()).toContain('border-r')
+  it('includes border-e base class', () => {
+    expect(sidebarVariants()).toContain('border-e')
   })
 })
 
 describe('sidebarItemVariants', () => {
-  it('active item has bg-accent', () => {
-    expect(sidebarItemVariants({ active: 'true' })).toContain('bg-accent')
+  it('active item has the current fill', () => {
+    expect(sidebarItemVariants({ active: 'true' })).toContain('bg-[var(--rfr-nav-bg-current,hsl(var(--sidebar-accent,var(--accent))))]')
   })
 
-  it('inactive item has hover:bg-muted', () => {
-    expect(sidebarItemVariants({ active: 'false' })).toContain('hover:bg-muted')
+  it('inactive item has a fill under the pointer', () => {
+    expect(sidebarItemVariants({ active: 'false' })).toContain('hover:bg-[var(--rfr-nav-bg-hover')
   })
 
   it('default is inactive', () => {
-    expect(sidebarItemVariants()).toContain('text-muted-foreground')
+    expect(sidebarItemVariants()).toContain('text-[color:var(--rfr-nav-fg,')
   })
 
-  it('base includes rounded-md', () => {
-    expect(sidebarItemVariants()).toContain('rounded-md')
+  it('base includes the corners of every navigation entry', () => {
+    expect(sidebarItemVariants()).toContain('rounded-[var(--rfr-nav-radius,calc(var(--radius)-2px))]')
+  })
+})
+
+describe('createSidebar - the children of an item', () => {
+  const projects = {
+    label: 'Projects',
+    href: '/projects',
+    children: [
+      { label: 'All projects', href: '/projects' },
+      { label: 'Archive', href: '/projects/archive' },
+      { label: 'Costs', href: '/projects/costs', roles: ['admin'] },
+    ],
+  }
+
+  it('hides a child whose role the reader does not have', () => {
+    const labels = (userRoles: string[]) =>
+      createSidebar({ sections: [{ items: [projects] }], userRoles }).visibleSections[0].items[0].children!.map((child) => child.label)
+    expect(labels([])).toEqual(['All projects', 'Archive'])
+    expect(labels(['admin'])).toEqual(['All projects', 'Archive', 'Costs'])
+  })
+
+  it('names the child closest to the page', () => {
+    const at = (currentPath: string) => createSidebar({ currentPath }).currentChild(projects)?.label
+    expect(at('/projects')).toBe('All projects')
+    expect(at('/projects/archive/2024')).toBe('Archive')
+    expect(at('/people')).toBeUndefined()
+    expect(createSidebar().currentChild({ label: 'Home', href: '/' })).toBeUndefined()
+  })
+})
+
+describe('sidebarVariants - where a narrow window shows it', () => {
+  it('shows in the drawer of an app shell, in a sheet and in a dialog', () => {
+    const classes = sidebarVariants().split(' ')
+    for (const around of ['[data-shell-sidebar]', '[data-rfr-shell-sidebar]', '[role=dialog]'])
+      expect(classes).toContain(`[${around}_&]:flex`)
   })
 })

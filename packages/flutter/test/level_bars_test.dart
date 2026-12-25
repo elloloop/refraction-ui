@@ -163,4 +163,41 @@ void main() {
       );
     });
   });
+
+  testWidgets('a parameter beats the style, then the theme, then the tokens', (
+    tester,
+  ) async {
+    const own = Color(0xFF112233);
+    const themed = Color(0xFF445566);
+    final data = theme.copyWith(
+      componentStyles: const [
+        RefractionLevelBarsStyle(color: themed, height: 40, barWidth: 6),
+      ],
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: data,
+          child: const Center(
+            child: RefractionLevelBars(
+              levels: [1, 1],
+              barWidth: 8,
+              style: RefractionLevelBarsStyle(color: own, barWidth: 7),
+            ),
+          ),
+        ),
+      ),
+    );
+    // Two bars of 8 and a gap of 2.
+    expect(
+      tester.getSize(find.byType(RefractionLevelBars)),
+      const Size(18, 40),
+    );
+    expect(
+      (tester.widget<AnimatedContainer>(bars.first).decoration!
+              as BoxDecoration)
+          .color,
+      own,
+    );
+  });
 }

@@ -82,6 +82,9 @@ test('presence dots are painted whole, over the edge and over the next avatar', 
   const example = page.getByTestId('avatar-group-presence-example')
   await expect(example.getByRole('img', { name: 'Ada Lovelace (online)' })).toHaveCount(2)
 
+  // A deeper overlap than the usual one, so that the dots of the small stack
+  // reach into the next avatar.
+  await page.addStyleTag({ content: ':root { --rfr-avatar-group-overlap-sm: 0.75rem }' })
   const dots = example.locator('[class*="bottom-0"][class*="end-0"]')
   await expect(dots).toHaveCount(8)
   let overNeighbour = 0
@@ -116,11 +119,10 @@ test('the "+N" button is reached by keyboard and opens the list of everyone', as
   const more = example.getByRole('button', { name: '2 more users' }).first()
 
   // The basic example has no handler: its badge is a label, not a button.
-  await expect(page.getByRole('img', { name: '1 more users' })).toBeVisible()
-  await expect(page.getByRole('button', { name: '1 more users' })).toHaveCount(0)
+  await expect(page.getByRole('img', { name: '1 more user' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '1 more user' })).toHaveCount(0)
 
-  const shadow = () => more.evaluate((el) => getComputedStyle(el).boxShadow)
-  const resting = await shadow()
+  await expect(more).toHaveCSS('outline-style', 'none')
 
   // Reach the button from the element before it, as a keyboard user would.
   // WebKit on a phone does not Tab to buttons (Safari's default), so there it
@@ -132,8 +134,7 @@ test('the "+N" button is reached by keyboard and opens the list of everyone', as
     await page.keyboard.press('Tab')
   }
   await expect(more).toBeFocused()
-  // Every avatar wears a background-coloured ring; focus paints it in the
-  // focus-ring colour instead.
+  // The gap to the next avatar stays; focus draws an outline around it.
   const ringColour = await more.evaluate((el) => {
     const probe = document.createElement('span')
     probe.style.color = 'hsl(var(--ring))'
@@ -142,9 +143,8 @@ test('the "+N" button is reached by keyboard and opens the list of everyone', as
     probe.remove()
     return colour
   })
-  expect(resting).not.toContain(ringColour)
-  expect(await shadow(), 'a focus ring is drawn').toContain(ringColour)
-  await expect(more).toHaveCSS('outline-style', 'none')
+  await expect(more).toHaveCSS('outline-style', 'solid')
+  await expect(more).toHaveCSS('outline-color', ringColour)
 
   await page.keyboard.press('Enter')
   const dialog = page.getByRole('dialog', { name: 'Everyone here (6)' })

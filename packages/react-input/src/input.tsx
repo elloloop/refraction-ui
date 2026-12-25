@@ -1,6 +1,9 @@
 import * as React from 'react'
 import {
   createInput,
+  inputIconVariants,
+  inputLeadingIconPadding,
+  inputTrailingIconPadding,
   inputVariants,
   type InputValidationState,
 } from '@refraction-ui/input'
@@ -29,13 +32,14 @@ export interface InputProps extends Omit<React.InputHTMLAttributes<HTMLInputElem
    * - `'valid'` → green border, trailing check icon, `aria-invalid={false}`
    * - `'invalid'` → destructive border, `aria-invalid={true}`
    *
-   * When omitted the input is rendered without a wrapper (identical to the
-   * legacy bare `<input>` markup), unless `leadingIcon` is set.
+   * When the prop is not given, the input is rendered without a wrapper, unless `leadingIcon` is
+   * given. `validationState={undefined}` keeps the wrapper, so that a field can become invalid
+   * while somebody types in it.
    */
   validationState?: InputValidationState
   /**
-   * Optional icon rendered inside the input's left padding. When provided
-   * (or when `validationState` is set) the input is wrapped in a relative
+   * Optional icon rendered inside the input's left padding. When this prop
+   * (or `validationState`) is given, the input is wrapped in a relative
    * `<div>` and gains left padding to make room for the icon.
    */
   leadingIcon?: React.ReactNode
@@ -43,14 +47,13 @@ export interface InputProps extends Omit<React.InputHTMLAttributes<HTMLInputElem
 
 const CheckIcon = (
   <svg
-    aria-hidden="true"
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
     strokeWidth="2"
     strokeLinecap="round"
     strokeLinejoin="round"
-    className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-success"
+    className="size-4"
   >
     <polyline points="20 6 9 17 4 12" />
   </svg>
@@ -63,8 +66,8 @@ const CheckIcon = (
  * Styling via Tailwind utility classes (no external CSS-in-JS).
  */
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  function Input(
-    {
+  function Input(allProps, ref) {
+    const {
       type = 'text',
       size,
       className,
@@ -75,9 +78,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
       leadingIcon,
       'aria-invalid': ariaInvalid,
       ...props
-    },
-    ref,
-  ) {
+    } = allProps
     // The core owns the `aria-invalid` derivation and the validation border
     // tokens; the React layer only does DOM composition (wrapper + icons).
     const api = createInput({
@@ -89,12 +90,18 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
       validationState,
     })
 
-    const hasWrapper = leadingIcon != null || validationState != null
+    // Decided by which props are given, not by their values: a field that gained its wrapper when
+    // `validationState` went from undefined to 'invalid' would be a new element, without the focus
+    // and the text of the old one.
+    const hasWrapper = 'leadingIcon' in allProps || 'validationState' in allProps
+    // An explicit `aria-invalid` wins over `validationState`, so no check on an invalid input.
+    const showsCheck = validationState === 'valid' && api.ariaProps['aria-invalid'] !== true
+    const iconDisabled = disabled ? 'true' : 'false'
 
     const classes = cn(
       inputVariants({ size, validationState }),
-      leadingIcon != null && 'pl-9',
-      validationState === 'valid' && 'pr-9',
+      leadingIcon != null && inputLeadingIconPadding,
+      showsCheck && inputTrailingIconPadding,
       className,
     )
 
@@ -121,13 +128,22 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
         {leadingIcon != null && (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute left-3 top-1/2 flex size-4 -translate-y-1/2 items-center justify-center text-muted-foreground"
+            data-slot="input-leading-icon"
+            className={inputIconVariants({ side: 'leading', disabled: iconDisabled })}
           >
             {leadingIcon}
           </span>
         )}
         {inputEl}
-        {validationState === 'valid' && CheckIcon}
+        {showsCheck && (
+          <span
+            aria-hidden="true"
+            data-slot="input-valid-icon"
+            className={inputIconVariants({ side: 'trailing', disabled: iconDisabled })}
+          >
+            {CheckIcon}
+          </span>
+        )}
       </div>
     )
   },

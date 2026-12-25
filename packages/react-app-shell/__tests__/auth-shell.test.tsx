@@ -29,6 +29,19 @@ describe('AuthShell (React SSR)', () => {
     expect(html).toContain('aria-label="Authentication"')
   })
 
+  it('can be named', () => {
+    const named = renderToString(
+      React.createElement(AuthShell, { 'aria-label': 'Anmelden' }, 'test'),
+    )
+    expect(named).toContain('aria-label="Anmelden"')
+    expect(named).not.toContain('Authentication')
+
+    const byHeading = renderToString(
+      React.createElement(AuthShell, { 'aria-labelledby': 'sign-in' }, 'test'),
+    )
+    expect(byHeading).toContain('aria-labelledby="sign-in"')
+  })
+
   it('has centered layout by default', () => {
     const html = renderToString(
       React.createElement(AuthShell, null, 'test'),
@@ -42,7 +55,7 @@ describe('AuthShell (React SSR)', () => {
     const html = renderToString(
       React.createElement(AuthShell, null, 'test'),
     )
-    expect(html).toContain('bg-muted')
+    expect(html).toContain('--rfr-app-shell-auth-bg')
   })
 
   it('applies custom className', () => {
@@ -72,7 +85,7 @@ describe('AuthShell (React SSR)', () => {
         'test',
       ),
     )
-    expect(html).not.toContain('bg-muted')
+    expect(html).not.toContain('--rfr-app-shell-auth-bg')
   })
 })
 
@@ -134,10 +147,10 @@ describe('AuthShell.Card (React SSR)', () => {
         React.createElement(AuthShell.Card, null, 'card'),
       ),
     )
-    expect(html).toContain('rounded-lg')
-    expect(html).toContain('border')
-    expect(html).toContain('bg-card')
-    expect(html).toContain('shadow-sm')
+    expect(html).toContain('rounded-[var(--rfr-app-shell-auth-card-radius')
+    expect(html).toContain('border-[length:var(--rfr-app-shell-border-width')
+    expect(html).toContain('bg-[var(--rfr-app-shell-auth-card-bg')
+    expect(html).toContain('[box-shadow:var(--rfr-app-shell-auth-card-shadow')
   })
 
   it('applies custom className', () => {

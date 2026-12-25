@@ -1,9 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { lineChartClasses } from '../src/line-chart.styles.js'
+import { lineChartClasses, lineChartTokens } from '../src/line-chart.styles.js'
 
 // Text sized in rem follows the reader's browser text-size setting; a pixel
-// size would stay fixed. Each rem value equals the former pixel size at the
-// default 16px root, so nothing moves for readers who never change it.
+// size would stay fixed.
 const PIXEL_TEXT = /\btext-\[\d+(?:\.\d+)?px\]/
 
 describe('LineChart text size', () => {
@@ -12,7 +11,22 @@ describe('LineChart text size', () => {
   })
 
   it('keeps the axis and legend sizes', () => {
-    expect(lineChartClasses.axis).toContain('text-[0.5625rem]')
-    expect(lineChartClasses.legendItem).toContain('text-[0.6875rem]')
+    expect(lineChartClasses.axis).toContain('text-[length:var(--rfr-line-chart-axis-font-size,var(--font-size-xs,0.75rem))]')
+    expect(lineChartClasses.legendItem).toContain(
+      'text-[length:var(--rfr-line-chart-legend-font-size,var(--font-size-xs,0.75rem))]',
+    )
+  })
+})
+
+describe('lineChartTokens', () => {
+  const classes = Object.values(lineChartClasses).join(' ')
+
+  it.each(Object.entries(lineChartTokens.tokens))('%s is read with the fallback it declares', (_, token) => {
+    expect(classes).toContain(`var(${token.variable},${token.fallback})`)
+  })
+
+  it('declares every custom property that a class reads', () => {
+    const declared = Object.values(lineChartTokens.tokens).map((token) => token.variable)
+    for (const [read] of classes.matchAll(/--rfr-[\w-]+/g)) expect(declared).toContain(read)
   })
 })

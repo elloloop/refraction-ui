@@ -6,7 +6,7 @@ const meta = {
   argTypes: {
     value: { control: 'number' },
     max: { control: 'number' },
-    size: { control: 'select', options: ['sm', 'default', 'lg', 'icon'] },
+    size: { control: 'select', options: ['sm', 'md', 'lg'] },
   },
 }
 
@@ -14,8 +14,9 @@ export default meta
 
 export const Default = {
   args: {
-    value: 0,
-    max: 0,
-    size: 'default',
+    value: 60,
+    max: 100,
+    size: 'md',
+    'aria-label': 'Upload',
   },
 }

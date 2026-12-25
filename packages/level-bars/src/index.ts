@@ -39,6 +39,7 @@ export {
 
 export {
   levelBarsColorClasses,
+  levelBarsTokens,
   levelBarsVariants,
   levelBarsBarVariants,
 } from './level-bars.styles.js'

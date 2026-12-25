@@ -111,41 +111,38 @@ describe('icon paths', () => {
 describe('checkboxVariants', () => {
   it('returns base classes', () => {
     const classes = checkboxVariants()
-    expect(classes).toContain('rounded-sm')
-    expect(classes).toContain('border')
+    expect(classes).toContain('rounded-[var(--rfr-checkbox-radius,')
+    expect(classes).toContain('border-[length:var(--rfr-checkbox-border-width,')
   })
 
-  it('checked true returns bg-primary', () => {
+  it('checked true returns the primary fill', () => {
     const classes = checkboxVariants({ checked: 'true' })
-    expect(classes).toContain('bg-primary')
+    expect(classes).toContain('bg-[var(--rfr-checkbox-bg-checked,hsl(var(--primary)))]')
   })
 
-  it('checked false returns bg-background', () => {
+  it('checked false returns the background fill', () => {
     const classes = checkboxVariants({ checked: 'false' })
-    expect(classes).toContain('bg-background')
+    expect(classes).toContain('bg-[var(--rfr-checkbox-bg,hsl(var(--background)))]')
   })
 
-  it('indeterminate returns bg-primary', () => {
+  it('indeterminate returns the primary fill', () => {
     const classes = checkboxVariants({ checked: 'indeterminate' })
-    expect(classes).toContain('bg-primary')
+    expect(classes).toContain('bg-[var(--rfr-checkbox-bg-checked,hsl(var(--primary)))]')
   })
 
-  it('default size returns h-4 w-4', () => {
+  it('default size is 1rem', () => {
     const classes = checkboxVariants({ size: 'default' })
-    expect(classes).toContain('h-4')
-    expect(classes).toContain('w-4')
+    expect(classes).toContain('size-[var(--rfr-checkbox-size,1rem)]')
   })
 
-  it('sm size returns h-3.5 w-3.5', () => {
+  it('sm size is 0.875rem', () => {
     const classes = checkboxVariants({ size: 'sm' })
-    expect(classes).toContain('h-3.5')
-    expect(classes).toContain('w-3.5')
+    expect(classes).toContain('size-[var(--rfr-checkbox-size-sm,0.875rem)]')
   })
 
-  it('lg size returns h-5 w-5', () => {
+  it('lg size is 1.25rem', () => {
     const classes = checkboxVariants({ size: 'lg' })
-    expect(classes).toContain('h-5')
-    expect(classes).toContain('w-5')
+    expect(classes).toContain('size-[var(--rfr-checkbox-size-lg,1.25rem)]')
   })
 
   it('appends custom className', () => {
@@ -159,10 +156,10 @@ describe('checkboxVariants', () => {
     expect(checked).not.toBe(unchecked)
   })
 
-  it('checked true and indeterminate both contain bg-primary', () => {
+  it('checked true and indeterminate both contain the primary fill', () => {
     const checked = checkboxVariants({ checked: 'true' })
     const indeterminate = checkboxVariants({ checked: 'indeterminate' })
-    expect(checked).toContain('bg-primary')
-    expect(indeterminate).toContain('bg-primary')
+    expect(checked).toContain('bg-[var(--rfr-checkbox-bg-checked,hsl(var(--primary)))]')
+    expect(indeterminate).toContain('bg-[var(--rfr-checkbox-bg-checked,hsl(var(--primary)))]')
   })
 })

@@ -8,10 +8,12 @@ export {
 export {
   type ColumnDef,
   type SortDirection,
+  type DataTableRowId,
   type DataTableAlign,
   type DataTableProps as CoreDataTableProps,
   type DataTableAPI,
   type DataTableState,
+  dataTableTokens,
   tableVariants,
   headerVariants,
   cellVariants,

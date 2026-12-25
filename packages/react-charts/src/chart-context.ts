@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react'
 import { devWarn } from '@refraction-ui/shared'
-import type { Dimensions, Margin } from '@refraction-ui/charts'
+import { NO_STRETCH, partTransform } from '@refraction-ui/charts'
+import type { Dimensions, Margin, Stretch } from '@refraction-ui/charts'
 
 export interface ChartContextValue {
   dimensions: Dimensions
@@ -29,6 +30,12 @@ export const ChartContext = createContext<ChartContextValue>({
 })
 
 /**
+ * How much longer the plot of the chart around a part is drawn than its
+ * dimensions say. Those stay what the page gave the chart, as its scales count on them.
+ */
+export const StretchContext = createContext<Stretch>(NO_STRETCH)
+
+/**
  * Read the chart context for a sub-chart (`Bars`, `Line`, `Circles`, …).
  *
  * Footgun seam (epic #254 / #256, policy: `silent-default-context`): when a
@@ -51,4 +58,11 @@ export function useChartContext(): ChartContextValue {
     )
   }
   return ctx
+}
+
+/** The size at which a part of a chart is drawn, and the `transform` that keeps the size of what it draws. */
+export function usePlot(): { width: number; height: number; transform: string | undefined } {
+  const { boundedWidth, boundedHeight } = useChartContext().dimensions
+  const stretch = useContext(StretchContext)
+  return { width: boundedWidth * stretch.x, height: boundedHeight * stretch.y, transform: partTransform(stretch) }
 }

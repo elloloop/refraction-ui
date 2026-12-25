@@ -17,6 +17,7 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   shareLabel?: (share: string) => string
   conversionLabel?: (percent: string) => string
   droppedLabel?: (count: string) => string
+  gainedLabel?: (count: string) => string
 }
 
 const {
@@ -27,21 +28,21 @@ const {
   shareLabel = funnelChartDefaults.shareLabel,
   conversionLabel = funnelChartDefaults.conversionLabel,
   droppedLabel = funnelChartDefaults.droppedLabel,
+  gainedLabel = funnelChartDefaults.gainedLabel,
   class: className,
   ...rest
 } = Astro.props
 const rows = computeFunnel(steps, minBarPercent)
 ---
 
-<ol class={cn(c.root, className)} data-slot="funnel-chart" {...rest}>
+<ol role="list" class={cn(c.root, className)} {...{ 'data-slot': 'funnel-chart', ...rest }}>
   {
-    rows.map((row) => (
+    rows.map((row, index) => (
       <li>
         <div class={c.bar}>
           <div class={c.fill} style={`width:${row.barPercent}%`} aria-hidden="true" />
-          <svg class={c.chevron} width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="m9 18 6-6-6-6" />
-          </svg>
+          {/* The list says the number to screen readers. */}
+          <span class={c.number} aria-hidden="true">{index + 1}</span>
           <div class={c.text}>
             <b class={c.label}>{row.step.label}</b>
             {row.step.description && <span class={c.description}>{row.step.description}</span>}
@@ -53,9 +54,15 @@ const rows = computeFunnel(steps, minBarPercent)
         </div>
         {row.next && (
           <div class={c.transition}>
-            <span class={c.conversion}>{conversionLabel(formatPercent(row.next.conversion))}</span>
-            <span aria-hidden="true">·</span>
-            <span class={c.dropped}>{droppedLabel(formatValue(row.next.dropped))}</span>
+            <div class={c.figures}>
+              <span class={c.conversion}>{conversionLabel(formatPercent(row.next.conversion))}</span>
+              <span class={row.next.dropped > 0 ? c.dropped : c.gained}>
+                <span class={c.separator} aria-hidden="true">·</span>
+                {row.next.dropped < 0
+                  ? gainedLabel(formatValue(-row.next.dropped))
+                  : droppedLabel(formatValue(row.next.dropped))}
+              </span>
+            </div>
           </div>
         )}
       </li>

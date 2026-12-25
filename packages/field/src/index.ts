@@ -1,6 +1,7 @@
 export {
   createField,
   fieldHintId,
+  fieldErrorId,
   mergeDescribedBy,
   type FieldLayout,
   type FieldLabelTone,
@@ -9,7 +10,13 @@ export {
 } from './field.js'
 
 export {
+  fieldTokens,
   fieldVariants,
   fieldLabelVariants,
   fieldHintVariants,
+  fieldErrorVariants,
+  fieldWordsClass,
+  fieldControlClass,
+  fieldRequiredClass,
+  fieldOptionalClass,
 } from './field.styles.js'

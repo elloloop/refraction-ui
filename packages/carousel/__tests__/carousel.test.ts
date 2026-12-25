@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
-import { createCarousel, isItemOpen } from '../src/index.js'
+import * as styles from '../src/carousel.styles.js'
+import { carouselTokens, createCarousel, isItemOpen } from '../src/index.js'
 
 // The carousel core shares the accordion disclosure state machine (see the
 // package's honest note), so these tests pin the shipped behavior: single /
@@ -62,5 +63,16 @@ describe('isItemOpen (re-export)', () => {
     expect(
       isItemOpen({ type: 'multiple', collapsible: false, value: ['x', 'y'] }, 'z'),
     ).toBe(false)
+  })
+})
+
+describe('carouselTokens', () => {
+  it('lists exactly the custom properties the classes read', () => {
+    const classes = Object.values(styles)
+      .filter((value) => typeof value === 'string')
+      .join(' ')
+    const read = new Set(classes.match(/--rfr-carousel-[\w-]+/g))
+    const listed = Object.values(carouselTokens.tokens).map((token) => token.variable)
+    expect([...read].sort()).toEqual([...listed].sort())
   })
 })

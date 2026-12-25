@@ -3,13 +3,17 @@ import {
   createSeparator,
   separatorVariants,
   separatorLineClass,
+  separatorSubtleLineClass,
   separatorLabelClass,
   type SeparatorOrientation,
+  type SeparatorTone,
 } from '@refraction-ui/separator'
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
   orientation?: SeparatorOrientation
+  /** `'subtle'` draws a lighter line. */
+  tone?: SeparatorTone
   /**
    * Optional centered label (horizontal only). Renders a flanking line on
    * each side — the "labeled divider" variant. May also be supplied via the
@@ -21,6 +25,7 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
 
 const {
   orientation = 'horizontal',
+  tone = 'default',
   label,
   decorative = true,
   class: className,
@@ -28,22 +33,24 @@ const {
 } = Astro.props
 
 const hasLabel = orientation === 'horizontal' && (label != null || Astro.slots.has('default'))
+const lineClass = tone === 'subtle' ? separatorSubtleLineClass : separatorLineClass
 const { ariaProps, dataAttributes } = createSeparator({ orientation, decorative })
 ---
 
 {
   hasLabel ? (
-    <div role="none" class={cn(separatorVariants({ labeled: 'true' }), className)} {...props}>
-      <span class={separatorLineClass} />
+    <div
+      class={cn(separatorVariants({ labeled: 'true', tone }), className)}
+      {...{ ...ariaProps, 'aria-label': decorative ? undefined : label, ...props }}
+    >
+      <span class={lineClass} />
       <span class={separatorLabelClass}>{label}<slot /></span>
-      <span class={separatorLineClass} />
+      <span class={lineClass} />
     </div>
   ) : (
     <div
-      class={cn(separatorVariants({ orientation }), className)}
-      {...ariaProps}
-      {...dataAttributes}
-      {...props}
+      class={cn(separatorVariants({ orientation, tone }), className)}
+      {...{ ...ariaProps, ...dataAttributes, ...props }}
     />
   )
 }

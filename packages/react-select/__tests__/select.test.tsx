@@ -83,7 +83,7 @@ describe('SelectTrigger (React)', () => {
     expect(html).toContain('m6 9 6 6 6-6')
   })
 
-  it('applies default size h-9', () => {
+  it('applies default size height', () => {
     const html = renderToString(
       React.createElement(
         Select,
@@ -91,10 +91,10 @@ describe('SelectTrigger (React)', () => {
         React.createElement(SelectTrigger, { size: 'default' }),
       ),
     )
-    expect(html).toContain('h-9')
+    expect(html).toContain('h-[var(--rfr-select-height,var(--input-height,2.5rem))]')
   })
 
-  it('applies sm size h-8', () => {
+  it('applies sm size height', () => {
     const html = renderToString(
       React.createElement(
         Select,
@@ -102,10 +102,10 @@ describe('SelectTrigger (React)', () => {
         React.createElement(SelectTrigger, { size: 'sm' }),
       ),
     )
-    expect(html).toContain('h-8')
+    expect(html).toContain('h-[var(--rfr-select-height-sm,calc(var(--input-height,2.5rem)-0.5rem))]')
   })
 
-  it('applies lg size h-10', () => {
+  it('applies lg size height', () => {
     const html = renderToString(
       React.createElement(
         Select,
@@ -113,7 +113,7 @@ describe('SelectTrigger (React)', () => {
         React.createElement(SelectTrigger, { size: 'lg' }),
       ),
     )
-    expect(html).toContain('h-10')
+    expect(html).toContain('h-[var(--rfr-select-height-lg,calc(var(--input-height,2.5rem)+0.25rem))]')
   })
 
   it('applies custom className', () => {
@@ -127,7 +127,7 @@ describe('SelectTrigger (React)', () => {
     expect(html).toContain('my-trigger')
   })
 
-  it('base classes include rounded-md and border', () => {
+  it('base classes include the corners and the border', () => {
     const html = renderToString(
       React.createElement(
         Select,
@@ -135,8 +135,8 @@ describe('SelectTrigger (React)', () => {
         React.createElement(SelectTrigger),
       ),
     )
-    expect(html).toContain('rounded-md')
-    expect(html).toContain('border')
+    expect(html).toContain('rounded-[var(--rfr-select-radius,calc(var(--radius)-2px))]')
+    expect(html).toContain('border-[color:var(--rfr-select-border,hsl(var(--input)))]')
   })
 })
 

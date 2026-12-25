@@ -97,7 +97,9 @@ describe('dock toggles', () => {
     const before = bar('camera').querySelector('svg')!.innerHTML
     click(bar('camera'))
     expect(bar('camera').querySelector('svg')!.innerHTML).not.toBe(before)
-    expect(bar('camera').className).toContain('bg-destructive')
+    expect(bar('camera').className).toContain(
+      'bg-[var(--rfr-call-controls-button-destructive-bg,hsl(var(--destructive)))]',
+    )
   })
 
   it('ignores presses on a pending control', () => {

@@ -2,28 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../theme/refraction_colors.dart';
 import '../theme/refraction_theme.dart';
-
-/// The box every tooltip of the package is drawn in.
-BoxDecoration tooltipDecoration(RefractionColors colors) => BoxDecoration(
-  color: colors.popover,
-  borderRadius: BorderRadius.circular(6),
-  border: Border.all(color: colors.border),
-  boxShadow: [
-    BoxShadow(
-      color: Colors.black.withValues(alpha: 0.1),
-      blurRadius: 8,
-      offset: const Offset(0, 4),
-    ),
-  ],
-);
-
-/// The space around a tooltip's text.
-const EdgeInsets tooltipPadding = EdgeInsets.symmetric(
-  horizontal: 12,
-  vertical: 8,
-);
+import 'tooltip_look.dart';
 
 /// Shows the name of a control that has no visible text: under a mouse, on a
 /// long press, and while the keyboard's focus is on it. Escape hides it.
@@ -108,7 +88,7 @@ class _LabelTooltipState extends State<LabelTooltip> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = context.refractionTheme;
+    final look = TooltipLook.of(context);
     final direction = Directionality.of(context);
     return Focus(
       canRequestFocus: false,
@@ -123,15 +103,12 @@ class _LabelTooltipState extends State<LabelTooltip> {
           message: widget.label,
           excludeFromSemantics: true,
           waitDuration: const Duration(milliseconds: 300),
-          textStyle: theme.textStyle.copyWith(
-            color: theme.colors.popoverForeground,
-            fontSize: 12,
-            fontWeight: FontWeight.w500,
-          ),
-          decoration: tooltipDecoration(theme.colors),
-          padding: tooltipPadding,
+          textStyle: context.refractionTheme.textStyle.merge(look.textStyle),
+          constraints: look.constraints,
+          decoration: look.decoration,
+          padding: look.padding,
           preferBelow: false,
-          verticalOffset: 24,
+          verticalOffset: look.verticalOffset,
           positionDelegate: widget.beside
               ? (position) => _beside(position, direction)
               : null,

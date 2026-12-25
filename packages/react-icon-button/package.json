@@ -27,6 +27,7 @@
   "dependencies": {
     "@refraction-ui/icon-button": "workspace:*",
     "@refraction-ui/react-button": "workspace:*",
+    "@refraction-ui/react-keyboard-shortcut": "workspace:*",
     "@refraction-ui/react-tooltip": "workspace:*",
     "@refraction-ui/shared": "workspace:*"
   },

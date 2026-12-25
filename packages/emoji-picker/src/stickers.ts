@@ -47,6 +47,10 @@ export interface StickerSet {
 const svg = (inner: string): string =>
   `<svg viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">${inner}</svg>`
 
+// A sticker is a picture: its colours are its own in every theme.
+// token-check: allow the colours of the artwork
+const ink = { red: '#ff5a7a', gold: '#ffc93c', blue: '#4c9aff', orange: '#ff8a3d', green: '#5ad19a', yellow: '#ffd23f', brown: '#3a2d00', flame: '#ff6b35', white: '#fff' }
+
 /**
  * Refraction starter sticker pack — a tasteful, consistent flat set. The
  * `pulse-heart` sticker self-animates via SMIL to demonstrate the animated
@@ -64,7 +68,7 @@ export const STARTER_STICKER_SET: StickerSet = {
       animated: true,
       keywords: ['heart', 'love', 'like'],
       source: svg(
-        `<g fill="#ff5a7a"><path d="M64 112C34 90 16 72 16 50a26 26 0 0 1 48-14 26 26 0 0 1 48 14c0 22-18 40-48 62Z">` +
+        `<g fill="${ink.red}"><path d="M64 112C34 90 16 72 16 50a26 26 0 0 1 48-14 26 26 0 0 1 48 14c0 22-18 40-48 62Z">` +
           `<animateTransform attributeName="transform" type="scale" additive="sum" values="1;1.08;1" dur="1s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.2 1;0.4 0 0.2 1" keyTimes="0;0.5;1"/>` +
           `</path></g>`,
       ),
@@ -75,7 +79,7 @@ export const STARTER_STICKER_SET: StickerSet = {
       kind: 'svg',
       keywords: ['star', 'favorite', 'award'],
       source: svg(
-        `<path fill="#ffc93c" d="M64 14l14 30 33 4-24 23 6 33-29-16-29 16 6-33-24-23 33-4z"/>`,
+        `<path fill="${ink.gold}" d="M64 14l14 30 33 4-24 23 6 33-29-16-29 16 6-33-24-23 33-4z"/>`,
       ),
     },
     {
@@ -84,7 +88,7 @@ export const STARTER_STICKER_SET: StickerSet = {
       kind: 'svg',
       keywords: ['thumbsup', 'like', 'yes', 'approve'],
       source: svg(
-        `<g fill="#4c9aff"><rect x="20" y="56" width="20" height="50" rx="5"/>` +
+        `<g fill="${ink.blue}"><rect x="20" y="56" width="20" height="50" rx="5"/>` +
           `<path d="M48 56l16-34c9 0 14 7 12 18l-3 14h26c8 0 13 8 10 16l-9 26c-2 6-8 10-14 10H48Z"/></g>`,
       ),
     },
@@ -94,9 +98,9 @@ export const STARTER_STICKER_SET: StickerSet = {
       kind: 'svg',
       keywords: ['party', 'celebrate', 'tada', 'confetti'],
       source: svg(
-        `<path fill="#ff8a3d" d="M18 110L52 44l32 32z"/>` +
-          `<circle cx="92" cy="30" r="6" fill="#ff5a7a"/><circle cx="110" cy="52" r="5" fill="#ffc93c"/>` +
-          `<circle cx="70" cy="20" r="5" fill="#4c9aff"/><circle cx="104" cy="82" r="6" fill="#5ad19a"/>`,
+        `<path fill="${ink.orange}" d="M18 110L52 44l32 32z"/>` +
+          `<circle cx="92" cy="30" r="6" fill="${ink.red}"/><circle cx="110" cy="52" r="5" fill="${ink.gold}"/>` +
+          `<circle cx="70" cy="20" r="5" fill="${ink.blue}"/><circle cx="104" cy="82" r="6" fill="${ink.green}"/>`,
       ),
     },
     {
@@ -105,9 +109,9 @@ export const STARTER_STICKER_SET: StickerSet = {
       kind: 'svg',
       keywords: ['happy', 'smile', 'face'],
       source: svg(
-        `<circle cx="64" cy="64" r="46" fill="#ffd23f"/>` +
-          `<circle cx="48" cy="56" r="6" fill="#3a2d00"/><circle cx="80" cy="56" r="6" fill="#3a2d00"/>` +
-          `<path d="M44 78a24 24 0 0 0 40 0" stroke="#3a2d00" stroke-width="6" fill="none" stroke-linecap="round"/>`,
+        `<circle cx="64" cy="64" r="46" fill="${ink.yellow}"/>` +
+          `<circle cx="48" cy="56" r="6" fill="${ink.brown}"/><circle cx="80" cy="56" r="6" fill="${ink.brown}"/>` +
+          `<path d="M44 78a24 24 0 0 0 40 0" stroke="${ink.brown}" stroke-width="6" fill="none" stroke-linecap="round"/>`,
       ),
     },
     {
@@ -116,8 +120,8 @@ export const STARTER_STICKER_SET: StickerSet = {
       kind: 'svg',
       keywords: ['fire', 'hot', 'lit'],
       source: svg(
-        `<path fill="#ff6b35" d="M64 12c8 22-14 26-14 46a14 14 0 0 0 28 0c0-6-2-10-2-14 10 6 16 18 16 30a28 28 0 0 1-56 0c0-30 20-40 28-62Z"/>` +
-          `<path fill="#ffd23f" d="M64 62c4 8-6 10-6 20a10 10 0 0 0 20 0c0-8-8-12-14-20Z"/>`,
+        `<path fill="${ink.flame}" d="M64 12c8 22-14 26-14 46a14 14 0 0 0 28 0c0-6-2-10-2-14 10 6 16 18 16 30a28 28 0 0 1-56 0c0-30 20-40 28-62Z"/>` +
+          `<path fill="${ink.yellow}" d="M64 62c4 8-6 10-6 20a10 10 0 0 0 20 0c0-8-8-12-14-20Z"/>`,
       ),
     },
     {
@@ -126,8 +130,8 @@ export const STARTER_STICKER_SET: StickerSet = {
       kind: 'svg',
       keywords: ['check', 'done', 'ok', 'yes'],
       source: svg(
-        `<circle cx="64" cy="64" r="46" fill="#5ad19a"/>` +
-          `<path d="M42 66l14 14 30-32" stroke="#fff" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+        `<circle cx="64" cy="64" r="46" fill="${ink.green}"/>` +
+          `<path d="M42 66l14 14 30-32" stroke="${ink.white}" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
       ),
     },
     {
@@ -136,10 +140,10 @@ export const STARTER_STICKER_SET: StickerSet = {
       kind: 'svg',
       keywords: ['love', 'heart', 'adore'],
       source: svg(
-        `<circle cx="64" cy="64" r="46" fill="#ffd23f"/>` +
-          `<path fill="#ff5a7a" d="M40 50c5-6 13-2 13 4 0 5-6 9-13 14-7-5-13-9-13-14 0-6 8-10 13-4Z"/>` +
-          `<path fill="#ff5a7a" d="M88 50c5-6 13-2 13 4 0 5-6 9-13 14-7-5-13-9-13-14 0-6 8-10 13-4Z"/>` +
-          `<path d="M44 84a24 24 0 0 0 40 0" stroke="#3a2d00" stroke-width="6" fill="none" stroke-linecap="round"/>`,
+        `<circle cx="64" cy="64" r="46" fill="${ink.yellow}"/>` +
+          `<path fill="${ink.red}" d="M40 50c5-6 13-2 13 4 0 5-6 9-13 14-7-5-13-9-13-14 0-6 8-10 13-4Z"/>` +
+          `<path fill="${ink.red}" d="M88 50c5-6 13-2 13 4 0 5-6 9-13 14-7-5-13-9-13-14 0-6 8-10 13-4Z"/>` +
+          `<path d="M44 84a24 24 0 0 0 40 0" stroke="${ink.brown}" stroke-width="6" fill="none" stroke-linecap="round"/>`,
       ),
     },
   ],

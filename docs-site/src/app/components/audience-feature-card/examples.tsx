@@ -1,73 +1,84 @@
 'use client'
 
-import * as React from 'react'
 import { AudienceFeatureCard } from '@refraction-ui/react-audience-feature-card'
+import { Badge } from '@refraction-ui/react-badge'
+import { Button } from '@refraction-ui/react-button'
+import { CardGrid } from '@refraction-ui/react-card-grid'
 
 interface AudienceFeatureCardExamplesProps {
-  section: 'basic' | 'footer' | 'row'
+  section: 'row' | 'footer'
 }
 
-export function AudienceFeatureCardExamples({
-  section,
-}: AudienceFeatureCardExamplesProps) {
-  if (section === 'basic') {
+const card = 'rounded-[var(--card-radius,var(--radius))] border border-border bg-background p-4 sm:p-8'
+
+const link =
+  'rounded-sm font-medium text-primary-text underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+
+export function AudienceFeatureCardExamples({ section }: AudienceFeatureCardExamplesProps) {
+  if (section === 'row') {
     return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <AudienceFeatureCard
-          kicker="For individuals"
-          title="Ship ideas faster"
-          body="Everything you need to go from concept to production — in a single, cohesive toolkit."
-        />
+      <div className={card}>
+        <CardGrid columns={3}>
+          <AudienceFeatureCard
+            kicker="For you"
+            title="Move fast"
+            body="Write down an idea and share it the same day."
+            footer={
+              <a href="#free" className={link}>
+                Start for free →
+              </a>
+            }
+          />
+          <AudienceFeatureCard
+            kicker="For teams"
+            title="Plan together"
+            body="One board for everybody, from the first sketch to the last check, with every decision beside the work it is about."
+            footer={
+              <a href="#teams" className={link}>
+                See team plans →
+              </a>
+            }
+          />
+          <AudienceFeatureCard
+            kicker="For companies"
+            title="Stay in control"
+            body="Single sign-on, an audit log and a person who answers when you call."
+            footer={
+              <a href="#sales" className={link}>
+                Contact sales →
+              </a>
+            }
+          />
+        </CardGrid>
       </div>
     )
   }
 
   if (section === 'footer') {
     return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <AudienceFeatureCard
-          kicker="For startups"
-          title="Scale without limits"
-          body="Built-in auth, analytics, and theming so your team can focus on the product, not the plumbing."
-          footer={
-            <span className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
-              Free during beta
-            </span>
-          }
-        />
-      </div>
-    )
-  }
-
-  if (section === 'row') {
-    return (
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <AudienceFeatureCard
-          kicker="Individuals"
-          title="Move fast"
-          body="Prototype, iterate, and ship with a toolkit designed for solo builders."
-          footer={<span className="text-muted-foreground">Free forever</span>}
-        />
-        <AudienceFeatureCard
-          kicker="Teams"
-          title="Collaborate"
-          body="Share components and design tokens across your whole engineering org."
-          footer={
-            <a href="#" className="text-primary underline underline-offset-4">
-              See team plans →
-            </a>
-          }
-        />
-        <AudienceFeatureCard
-          kicker="Enterprise"
-          title="Scale with confidence"
-          body="SSO, audit logs, SLAs, and dedicated support for mission-critical apps."
-          footer={
-            <a href="#" className="text-primary underline underline-offset-4">
-              Contact sales →
-            </a>
-          }
-        />
+      <div className={card}>
+        <CardGrid columns={3}>
+          <AudienceFeatureCard
+            kicker="For schools"
+            title="Teach with it"
+            body="A room for every class, and nothing to install."
+            footer={<Badge variant="success">Free for teachers</Badge>}
+          />
+          <AudienceFeatureCard
+            kicker="For studios"
+            title="Show the work"
+            body="Send a client one link instead of ten files."
+            footer={
+              <Button size="sm" variant="outline">
+                Try a demo
+              </Button>
+            }
+          />
+          <AudienceFeatureCard
+            title="Only a title and a body"
+            body="Leave out the words above the title and the footer, and the card closes up."
+          />
+        </CardGrid>
       </div>
     )
   }

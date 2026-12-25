@@ -75,7 +75,7 @@ const actionProps = [
     name: '...props',
     type: 'ButtonProps',
     description:
-      "Every Button prop (`onClick`, `loading`, `type`, `aria-*`, …) except `variant`, `size` and `asChild`, which come from the group. `ref` is forwarded to the <button>.",
+      "Every Button prop (`onClick`, `loading`, `type`, `aria-*`, …) except `variant`, `size` and `asChild`, which come from the group. `ref` is forwarded to the `<button>`.",
   },
 ]
 
@@ -102,7 +102,7 @@ const triggerProps = [
     name: '...props',
     type: 'ButtonHTMLAttributes',
     description:
-      'Every native button attribute except `aria-label` and `type` (the caret never submits). `ref` is forwarded to the <button>.',
+      'Every native button attribute except `aria-label` and `type` (the caret never submits). `ref` is forwarded to the `<button>`.',
   },
 ]
 
@@ -142,19 +142,29 @@ const usageCode = `import {
   DropdownMenuSeparator,
 } from '@refraction-ui/react'
 
-export function SaveButton({ onSave, onSaveDraft, onSaveCopy, onSaveTemplate }: SaveButtonProps) {
+type SaveAs = 'document' | 'draft' | 'copy' | 'template'
+
+export function SaveButton({ onSave }: { onSave: (as: SaveAs) => void }) {
   return (
     <SplitButton aria-label="Save document">
-      <SplitButtonAction onClick={onSave}>Save</SplitButtonAction>
+      <SplitButtonAction onClick={() => onSave('document')}>Save</SplitButtonAction>
       <SplitButtonTrigger label="More save options" />
       <SplitButtonMenu>
-        <DropdownMenuItem onSelect={onSaveDraft}>Save as draft</DropdownMenuItem>
-        <DropdownMenuItem onSelect={onSaveCopy}>Save a copy</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => onSave('draft')}>Save as draft</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => onSave('copy')}>Save a copy</DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={onSaveTemplate}>Save as template</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => onSave('template')}>Save as template</DropdownMenuItem>
       </SplitButtonMenu>
     </SplitButton>
   )
+}`
+
+const brandCode = `/* Once for the whole app, or on any element around some split buttons. */
+:root {
+  --rfr-split-button-radius: 9999px;
+  --rfr-split-button-divider-bg: hsl(var(--background));
+  --rfr-split-button-divider-width: 2px;
+  --rfr-split-button-caret-width: 3rem;
 }`
 
 export default function SplitButtonPage() {
@@ -162,7 +172,7 @@ export default function SplitButtonPage() {
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
@@ -184,12 +194,24 @@ export default function SplitButtonPage() {
         <SplitButtonExamples section="basic" />
       </section>
 
+      <section className="space-y-3">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
+        <InstallCommand frameworkPackages={{ react: '@refraction-ui/react' }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
+        <CodeBlock frameworks={{ react: usageCode }} />
+      </section>
+
+      <div className="h-px bg-border" />
+
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Variants</h2>
         <p className="text-sm text-muted-foreground">
-          Every Button variant is available through <code className={code}>variant</code>.
+          <code className={code}>variant</code> takes Button&apos;s variants.
           Bordered variants share one border between the parts; the others are divided by a
-          hairline in a tint of their own text colour.
+          hairline in a tint of their own text colour, a short one where there is no fill.
         </p>
         <SplitButtonExamples section="variants" />
       </section>
@@ -232,14 +254,15 @@ export default function SplitButtonPage() {
         <SplitButtonExamples section="disabled" />
       </section>
 
-      <section className="space-y-3">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
-        <InstallCommand frameworkPackages={{ react: '@refraction-ui/react' }} />
-      </section>
-
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
-        <CodeBlock frameworks={{ react: usageCode }} />
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          Corners, the divider, the caret and the focus ring are custom properties. Each one left
+          out follows the theme; <code className={code}>splitButtonTokens</code> lists them all.
+          Fills, heights and type are Button&apos;s (
+          <code className={code}>--rfr-button-*</code>), so a brand sets them once for both.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <section className="space-y-4">

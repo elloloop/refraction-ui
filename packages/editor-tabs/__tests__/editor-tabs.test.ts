@@ -1,5 +1,15 @@
 import { describe, it, expect } from 'vitest'
-import { createEditorTabs, getNextTabIndex } from '../src/index.js'
+import {
+  createEditorTabs,
+  editorTabCloseButtonClass,
+  editorTabDirtyDotClass,
+  editorTabFrameClass,
+  editorTabIconClass,
+  editorTabsTokens,
+  editorTabsVariants,
+  editorTabVariants,
+  getNextTabIndex,
+} from '../src/index.js'
 
 describe('createEditorTabs', () => {
   it('exposes tablist role', () => {
@@ -43,5 +53,23 @@ describe('getNextTabIndex', () => {
 
   it('returns current for empty tab list', () => {
     expect(getNextTabIndex(0, 'ArrowRight', 0)).toBe(0)
+  })
+})
+
+describe('editor tabs look', () => {
+  it('reads every custom property it declares, with the fallback it declares', () => {
+    const classes = [
+      editorTabsVariants(),
+      editorTabFrameClass,
+      editorTabVariants({ state: 'active' }),
+      editorTabVariants({ state: 'inactive' }),
+      editorTabDirtyDotClass,
+      editorTabCloseButtonClass,
+      editorTabIconClass,
+    ].join(' ')
+    for (const { variable, fallback } of Object.values(editorTabsTokens.tokens)) {
+      // A class writes a space of the value as an underscore.
+      expect(classes).toContain(`var(${variable},${fallback.replaceAll(' ', '_')})`)
+    }
   })
 })

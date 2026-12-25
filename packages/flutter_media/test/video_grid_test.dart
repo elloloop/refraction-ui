@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 import 'package:refraction_ui_media/refraction_ui_media.dart';
 
+import 'on_picture.dart';
+
 void main() {
   Widget buildTestApp(Widget child) {
     return MaterialApp(
@@ -125,5 +127,128 @@ void main() {
           grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
       expect(delegate.crossAxisCount, columns);
     }
+  });
+
+  Rect tile(WidgetTester tester, String name) => tester.getRect(
+    find.ancestor(
+      of: find.text(name),
+      matching: find.byType(RefractionVideoTile),
+    ),
+  );
+
+  testWidgets('stands a short last row in the middle, either way round', (
+    tester,
+  ) async {
+    for (final direction in TextDirection.values) {
+      await tester.pumpWidget(
+        buildTestApp(
+          Directionality(
+            textDirection: direction,
+            child: RefractionVideoGrid(participants: demoParticipants),
+          ),
+        ),
+      );
+      final first = tile(tester, 'Alice Smith');
+      final second = tile(tester, 'Bob Johnson');
+      final last = tile(tester, 'Charlie Brown');
+      expect(first.left < second.left, direction == TextDirection.ltr);
+      expect(last.center.dx, closeTo(400, 0.1));
+      expect(last.size, first.size);
+    }
+  });
+
+  testWidgets('is as high as its tiles where nothing sets a height', (
+    tester,
+  ) async {
+    for (final layout in const [
+      RefractionVideoGridLayout.grid,
+      RefractionVideoGridLayout.speaker,
+    ]) {
+      await tester.pumpWidget(
+        buildTestApp(
+          SingleChildScrollView(
+            child: RefractionVideoGrid(
+              participants: demoParticipants,
+              layout: layout,
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+    }
+    // The large tile keeps the shape of a video.
+    expect(tile(tester, 'Alice Smith').size, const Size(800, 450));
+  });
+
+  expectReadableInEveryTheme(
+    'a video grid',
+    () => Column(
+      children: [
+        for (final layout in RefractionVideoGridLayout.values)
+          SizedBox(
+            height: 400,
+            child: RefractionVideoGrid(
+              participants: demoParticipants,
+              layout: layout,
+            ),
+          ),
+      ],
+    ),
+    size: const Size(900, 1200),
+  );
+
+  testWidgets('a style beats the theme style, which beats the tokens', (
+    tester,
+  ) async {
+    final light = RefractionThemeData.minimalLight();
+    final themed = light.copyWith(
+      componentStyles: [
+        const RefractionVideoTileStyle(badgeSize: 20),
+        RefractionVideoGridStyle(
+          gap: 20,
+          filmstripWidth: 160,
+          tile: RefractionVideoTileStyle(nameBackground: light.colors.primary),
+        ),
+      ],
+    );
+    Future<void> pump(
+      RefractionThemeData data, [
+      RefractionVideoGridStyle? style,
+    ]) => tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: data,
+          child: Scaffold(
+            body: RefractionVideoGrid(
+              participants: demoParticipants,
+              layout: RefractionVideoGridLayout.speaker,
+              style: style,
+            ),
+          ),
+        ),
+      ),
+    );
+    double gap() =>
+        tile(tester, 'Charlie Brown').left - tile(tester, 'Bob Johnson').right;
+
+    await pump(light);
+    expect(gap(), light.spacingSm);
+    expect(tile(tester, 'Bob Johnson').size, const Size(144, 81));
+
+    await pump(themed);
+    expect(gap(), 20);
+    expect(tile(tester, 'Bob Johnson').size, const Size(160, 90));
+    expect(fillAround(tester, find.text('Bob Johnson')), light.colors.primary);
+
+    await pump(
+      themed,
+      RefractionVideoGridStyle(
+        gap: 2,
+        tile: RefractionVideoTileStyle(nameBackground: light.colors.muted),
+      ),
+    );
+    expect(gap(), 2);
+    expect(tile(tester, 'Bob Johnson').size, const Size(160, 90));
+    expect(fillAround(tester, find.text('Bob Johnson')), light.colors.muted);
   });
 }

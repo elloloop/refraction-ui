@@ -10,24 +10,28 @@ interface LiveTranscriptExamplesProps {
 }
 
 const basicEntries: TranscriptEntry[] = [
-  { id: '1', speaker: 'Alice', text: 'Good morning everyone, let\'s get started.', timestamp: '0:00' },
-  { id: '2', speaker: 'Bob', text: 'Morning! Ready when you are.', timestamp: '0:04' },
-  { id: '3', speaker: 'Carol', text: 'Same here.', timestamp: '0:06' },
+  { id: '1', speaker: 'Imani Okafor', text: 'Morning, all. The library reopens on the ninth, so let us walk through what is left.', timestamp: '0:00' },
+  { id: '2', speaker: 'Tomás Rivera', text: 'Shelving is done on both floors. The lift inspection is on Thursday.', timestamp: '0:07' },
+  { id: '3', speaker: 'Priya Nair', text: 'Then I can move the returns desk in on Friday.', timestamp: '0:13' },
 ]
 
+// Colours from the theme, so the names read in light and dark.
+const IMANI = 'hsl(var(--category-5-foreground))'
+const TOMAS = 'hsl(var(--category-6-foreground))'
+
 const groupedEntries: TranscriptEntry[] = [
-  { id: '1', speaker: 'Alice', text: 'So to summarise the agenda:', timestamp: '0:10', speakerColor: '#3b82f6' },
-  { id: '2', speaker: 'Alice', text: 'First we\'ll cover last week\'s highlights.', speakerColor: '#3b82f6' },
-  { id: '3', speaker: 'Alice', text: 'Then we\'ll open the floor for questions.', speakerColor: '#3b82f6' },
-  { id: '4', speaker: 'Bob', text: 'Sounds great. I have a few items for the Q&A.', timestamp: '0:22', speakerColor: '#10b981' },
-  { id: '5', speaker: 'Bob', text: 'Specifically around the launch timeline.', speakerColor: '#10b981' },
+  { id: '1', speaker: 'Imani Okafor', text: 'Two things before the doors open.', timestamp: '1:10', speakerColor: IMANI },
+  { id: '2', speaker: 'Imani Okafor', text: 'The new signs arrive on Monday.', speakerColor: IMANI },
+  { id: '3', speaker: 'Imani Okafor', text: 'And we still need someone for the front desk.', speakerColor: IMANI },
+  { id: '4', speaker: 'Tomás Rivera', text: 'I can take the desk in the morning.', timestamp: '1:22', speakerColor: TOMAS },
+  { id: '5', speaker: 'Tomás Rivera', text: 'After two I am at the other branch.', speakerColor: TOMAS },
 ]
 
 const compactEntries: TranscriptEntry[] = [
-  { id: '1', speaker: 'Alice', text: 'Can everyone hear me?', timestamp: '0:00' },
-  { id: '2', speaker: 'Bob', text: 'Yes, loud and clear.', timestamp: '0:02' },
-  { id: '3', speaker: 'Carol', text: 'Same.', timestamp: '0:03' },
-  { id: '4', speaker: 'Alice', text: 'Great. Let\'s begin.', timestamp: '0:04' },
+  { id: '1', speaker: 'Priya Nair', text: 'How many boxes are still in the basement?', timestamp: '2:04' },
+  { id: '2', speaker: 'Tomás Rivera', text: 'Forty. Two trips with the van.', timestamp: '2:08' },
+  { id: '3', speaker: 'Imani Okafor', text: 'Take the maps first, they are the heaviest.', timestamp: '2:11' },
+  { id: '4', speaker: 'Priya Nair', text: 'Will do.', timestamp: '2:15' },
 ]
 
 const sidesEntries: TranscriptEntry[] = [
@@ -38,8 +42,8 @@ const sidesEntries: TranscriptEntry[] = [
 ]
 
 const interimEntries: TranscriptEntry[] = [
-  { id: '1', speaker: 'Alice', text: 'The venue is booked for the twelfth.', timestamp: '0:31' },
-  { id: '2', speaker: 'Alice', text: 'and catering is still', interim: true },
+  { id: '1', speaker: 'Imani Okafor', text: 'The hall is booked for the twelfth.', timestamp: '3:31' },
+  { id: '2', speaker: 'Imani Okafor', text: 'and the caterer is still', interim: true },
 ]
 
 // A recorded call, replayed one recogniser result at a time.
@@ -110,7 +114,7 @@ export function LiveTranscriptExamples({ section }: LiveTranscriptExamplesProps)
   if (section === 'basic') {
     return (
       <div className="rounded-xl border border-border bg-card overflow-hidden">
-        <LiveTranscript entries={basicEntries} className="max-h-48" />
+        <LiveTranscript entries={basicEntries} className="max-h-56" />
       </div>
     )
   }
@@ -126,7 +130,7 @@ export function LiveTranscriptExamples({ section }: LiveTranscriptExamplesProps)
   if (section === 'compact') {
     return (
       <div className="rounded-xl border border-border bg-card overflow-hidden">
-        <LiveTranscript entries={compactEntries} compact className="max-h-40" />
+        <LiveTranscript entries={compactEntries} compact className="max-h-64" />
       </div>
     )
   }

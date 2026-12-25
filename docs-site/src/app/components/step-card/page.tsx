@@ -10,7 +10,7 @@ const stepCardProps = [
   {
     name: 'title',
     type: 'string',
-    description: 'Step name. Names the card (an h3) and leads each status announcement. Required.',
+    description: 'Name of the step. It is the heading of the card (an `h3`), names the card and starts each announcement. Required.',
   },
   {
     name: 'icon',
@@ -49,7 +49,7 @@ const stepCardProps = [
     name: 'instructions',
     type: 'readonly string[]',
     description:
-      'Numbered steps, rendered by InstructionList through MarkupText (`**bold**`, `{token}`). Blank steps are dropped.',
+      'What to do, as a numbered list. `**words**` are bold and `{token}` is replaced by a node of `inline`. Blank ones are left out.',
   },
   {
     name: 'instructionsTitle',
@@ -60,13 +60,13 @@ const stepCardProps = [
     name: 'troubleshooting',
     type: 'string | readonly string[]',
     description:
-      'Tips behind a disclosure, rendered through MarkupText. One string is one tip; several render as a list.',
+      'Tips that open below the action, written like `instructions`. One string is a paragraph, several are a list.',
   },
   {
     name: 'troubleshootingTitle',
     type: 'string',
     default: "'Having trouble?'",
-    description: 'Label of the troubleshooting disclosure button.',
+    description: 'Words of the button that opens the tips.',
   },
   {
     name: 'liveHint',
@@ -78,7 +78,7 @@ const stepCardProps = [
     type: 'boolean',
     default: 'true',
     description:
-      'Shows instructions, action and troubleshooting. When false only the icon, title, reason, status and live hint show.',
+      'Shows the instructions, the action and the tips. With `false` the card is its icon, title, reason, status and hint.',
   },
   {
     name: 'inline',
@@ -97,7 +97,7 @@ const instructionListProps = [
     name: 'steps',
     type: 'readonly string[]',
     description:
-      'Steps in order, rendered through MarkupText. Blank steps are dropped; with none left nothing renders. Required.',
+      'The steps in order. `**words**` are bold and `{token}` is replaced by a node of `inline`. Blank ones are left out, and with none left nothing is shown. Required.',
   },
   {
     name: 'title',
@@ -116,64 +116,93 @@ const instructionListProps = [
   },
 ]
 
-const usageCode = `import { StepCard } from '@refraction-ui/react'
+const usageCode = `import { StepCard, type StepStatus } from '@refraction-ui/react'
+import { MicIcon } from './icons'
 
-export function MicrophoneStep({ status, openSettings }) {
+interface MicrophoneStepProps {
+  status: StepStatus // 'notDetermined' | 'needed' | 'checking' | 'granted' | 'failed'
+  openSettings: () => void
+}
+
+export function MicrophoneStep({ status, openSettings }: MicrophoneStepProps) {
   return (
     <StepCard
       icon={<MicIcon />}
       title="Microphone"
       reason="So people in your calls can hear you."
-      status={status} // 'notDetermined' | 'needed' | 'checking' | 'granted' | 'failed'
+      status={status}
       actionLabel="Open System Settings"
       onAction={openSettings}
+      instructionsTitle="How to allow it"
       instructions={[
-        'Open **System Settings** with {key}.',
+        'Open **System Settings** with {settingsKey}.',
         'Go to **Privacy & Security → Microphone**.',
         'Turn on **Refraction**.',
       ]}
-      inline={{ key: <kbd>⌘ ,</kbd> }}
+      inline={{ settingsKey: <kbd>⌘ ,</kbd> }}
       liveHint="Waiting for you to turn on Refraction…"
       troubleshooting="If Refraction is not listed, quit and reopen the app."
     />
   )
 }`
 
-const code = (value: string) => <code className="text-xs bg-muted px-1 rounded">{value}</code>
+const brandCode = `/* Once for the whole app, or on any element around some of them. */
+:root {
+  --rfr-step-card-radius: 1rem;
+  --rfr-step-card-shadow: none;
+  --rfr-step-card-icon-radius: 9999px;
+  --rfr-step-card-icon-bg: hsl(var(--primary));
+  --rfr-step-card-icon-fg: hsl(var(--primary-foreground));
+  --rfr-instruction-list-bg: hsl(var(--accent));
+  --rfr-instruction-list-fg: hsl(var(--accent-foreground));
+}`
+
+const code = (value: string) => <code className="text-xs bg-muted px-1 rounded-sm">{value}</code>
 
 export default function StepCardPage() {
   return (
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Step Card</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          A guided setup step whose status updates live — granting the microphone, screen
-          recording or accessibility permission. Each card has an icon, a title, the reason it is
-          needed, a status, one action, numbered instructions and collapsible troubleshooting.
-          {' '}{code('InstructionList')} is the numbered list on its own.
+          One step of a setup, such as giving an app the microphone. The card says why the step is
+          needed, how to do it and where it stands, and its status changes in place as the person
+          goes along. {code('InstructionList')} is its numbered list on its own.
         </p>
       </div>
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Basic</h2>
         <p className="text-sm text-muted-foreground">
-          Instructions bold the words the user sees on screen ({code('**Privacy & Security**')})
-          and place inline nodes such as a keycap ({code('{settingsKey}')} with {code('inline')}).
+          The instructions are plain strings. {code('**Privacy & Security**')} is bold, as the words
+          to look for on the screen should be, and {code('inline')} puts a node such as a key in the
+          place of {code('{settingsKey}')}.
         </p>
         <StepCardExamples section="basic" />
       </section>
 
+      <section className="space-y-3">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
+        <InstallCommand frameworkPackages={{ react: '@refraction-ui/react' }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
+        <CodeBlock frameworks={{ react: usageCode }} />
+      </section>
+
+      <div className="h-px bg-border" />
+
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Statuses</h2>
         <p className="text-sm text-muted-foreground">
-          Five statuses, each with its own icon and text so none relies on colour. The checking
-          spinner stands still under {code('prefers-reduced-motion')}. Pass{' '}
-          {code('statusLabel')} to change the text.
+          There are five, each with its own icon and words, so that none is told by its colour
+          alone. {code('statusLabel')} changes the words.
         </p>
         <StepCardExamples section="statuses" />
       </section>
@@ -181,9 +210,9 @@ export default function StepCardPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Live status</h2>
         <p className="text-sm text-muted-foreground">
-          Press the action: the card moves to {code("'checking'")}, shows the{' '}
-          {code('liveHint')}, then {code("'granted'")}. Each change is announced to screen readers
-          through a polite live region — never on first render.
+          Press the button: the card goes to {code('checking')} and shows its{' '}
+          {code('liveHint')}, and two seconds later to {code('granted')}. Each change is read out
+          by a screen reader.
         </p>
         <StepCardExamples section="live" />
       </section>
@@ -191,8 +220,8 @@ export default function StepCardPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Setup guide</h2>
         <p className="text-sm text-muted-foreground">
-          Use {code('expanded')} to open only the current step; the rest show their title and
-          status.
+          Several cards make a guide. {code('expanded')} opens only the step the person is at; the
+          others show their name, reason and status.
         </p>
         <StepCardExamples section="guide" />
       </section>
@@ -205,15 +234,14 @@ export default function StepCardPage() {
         <StepCardExamples section="instruction-list" />
       </section>
 
-      <section className="space-y-3">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Flutter mapping</h2>
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
         <p className="text-sm text-muted-foreground">
-          Props keep the names of Flutter&apos;s {code('RefractionStepCard')} and{' '}
-          {code('RefractionInstructionList')}. {code('RefractionStepStatus')} maps to the string
-          union {code('StepStatus')}: {code('notDetermined')} (not read yet), {code('needed')},{' '}
-          {code('checking')}, {code('granted')}, {code('failed')}. Flutter&apos;s {code('IconData')}{' '}
-          {code('icon')} is any React node.
+          The card, its icon, the hint and the instructions are custom properties. Each one left
+          out follows the theme; {code('stepCardTokens')} and {code('instructionListTokens')} list
+          them all. The action follows the properties of Button, the status those of Badge.
         </p>
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <section className="space-y-3">
@@ -237,7 +265,7 @@ export default function StepCardPage() {
           <li>
             The action and the troubleshooting disclosure are native buttons with the focus-visible
             ring; the disclosure exposes {code('aria-expanded')} and {code('aria-controls')}, and
-            the troubleshooting button is at least 44 px tall.
+            the troubleshooting button takes a press over a height of 44 px.
           </li>
           <li>
             The spinner and the disclosure animation stop under {code('prefers-reduced-motion')}.
@@ -246,13 +274,13 @@ export default function StepCardPage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
-        <InstallCommand frameworkPackages={{ react: '@refraction-ui/react' }} />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
-        <CodeBlock frameworks={{ react: usageCode }} />
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">In Flutter</h2>
+        <p className="text-sm text-muted-foreground">
+          The Flutter package has the same two as {code('RefractionStepCard')} and{' '}
+          {code('RefractionInstructionList')}. Their properties have the names used here, and{' '}
+          {code('RefractionStepStatus')} has the same five statuses. {code('troubleshooting')} is
+          always a list there.
+        </p>
       </section>
 
       <div className="h-px bg-border" />

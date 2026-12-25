@@ -478,4 +478,80 @@ describe('MultiCombobox (interaction, jsdom)', () => {
       expect(onValueChange).not.toHaveBeenCalled()
     })
   })
+
+  describe('the field and its popup', () => {
+    it('is marked invalid on the input, which is what assistive technology reads', () => {
+      renderPicker({ 'aria-invalid': true })
+      expect(input().getAttribute('aria-invalid')).toBe('true')
+      expect(container.firstElementChild!.hasAttribute('aria-invalid')).toBe(false)
+    })
+
+    describe('where the popup goes', () => {
+      let height: number
+      let field: DOMRect
+
+      beforeEach(() => {
+        vi.stubGlobal('innerHeight', 600)
+        vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(() => height)
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => field)
+      })
+
+      afterEach(() => {
+        vi.restoreAllMocks()
+        vi.unstubAllGlobals()
+      })
+
+      const popup = () => listbox().parentElement!
+      const heldTo = () => popup().style.getPropertyValue('--multi-combobox-available-height')
+      const openAt = (top: number, bottom: number, wanted: number) => {
+        height = wanted
+        field = new DOMRect(0, top, 200, bottom - top)
+        renderPicker()
+        press('ArrowDown')
+      }
+
+      it('is under the field while it fits there', () => {
+        openAt(100, 140, 300)
+        expect(popup().dataset.side).toBe('bottom')
+        expect(heldTo()).toBe('')
+      })
+
+      it('is above when it does not fit below and there is more room above', () => {
+        openAt(500, 540, 300)
+        expect(popup().dataset.side).toBe('top')
+        expect(heldTo()).toBe('')
+      })
+
+      it('stays above while typing shortens it', () => {
+        openAt(500, 540, 300)
+        height = 5
+        type('ada')
+        expect(popup().dataset.side).toBe('top')
+      })
+
+      it('is held to the larger side, and scrolls, when neither has room for all of it', () => {
+        openAt(200, 240, 900)
+        expect(popup().dataset.side).toBe('bottom')
+        expect(heldTo()).toBe('348px')
+      })
+
+      it('never gets less than no room', () => {
+        openAt(0, 700, 900)
+        expect(heldTo()).toBe('0px')
+      })
+
+      it('is let go when the window has room for it again', () => {
+        openAt(200, 240, 900)
+        vi.stubGlobal('innerHeight', 1200)
+        act(() => void window.dispatchEvent(new Event('resize')))
+        expect(heldTo()).toBe('')
+      })
+
+      it('is let go when it closes', () => {
+        openAt(200, 240, 900)
+        press('Escape')
+        expect(heldTo()).toBe('')
+      })
+    })
+  })
 })

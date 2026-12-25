@@ -2,28 +2,34 @@
 /**
  * AppShellContent — scrollable content area within AppShellMain.
  */
+import {
+  appShellContentInnerStyles,
+  appShellContentScrollStyles,
+  appShellContentStyles,
+  getMaxWidthClass,
+} from '@refraction-ui/app-shell'
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
   /** Tailwind max-width class suffix, e.g. '6xl' -> max-w-6xl */
   maxWidth?: string
+  /** With a `maxWidth` it goes to the narrowed content, and not to the `<main>` around it, which scrolls. */
+  class?: string
 }
 
 const { maxWidth, class: className, ...props } = Astro.props
-
-const mwClass = maxWidth ? `max-w-${maxWidth} mx-auto w-full` : ''
 ---
 
 <main
-  role="main"
-  class={cn(
-    'flex-1 overflow-y-auto',
-    mwClass,
-    'px-4 sm:px-6 lg:px-8 py-6',
-    className,
-  )}
+  class={maxWidth ? appShellContentScrollStyles : cn(appShellContentStyles, className)}
   data-rfr-shell-content
-  {...props}
+  {...{ role: 'main', ...props }}
 >
-  <slot />
+  {maxWidth ? (
+    <div class={cn(appShellContentInnerStyles, getMaxWidthClass(maxWidth), className)}>
+      <slot />
+    </div>
+  ) : (
+    <slot />
+  )}
 </main>

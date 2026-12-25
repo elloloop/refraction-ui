@@ -7,6 +7,7 @@ import {
   interimLineAriaProps,
   isAtLiveEdge,
   LIVE_EDGE_TOLERANCE_PX,
+  liveTranscriptTokens,
   transcriptBlockVariants,
   transcriptTextLineVariants,
   type TranscriptEntry,
@@ -320,6 +321,12 @@ describe('transcriptBlockVariants', () => {
   it('places me at the end edge and them at the start edge', () => {
     expect(transcriptBlockVariants({ side: 'me' })).toContain('self-end')
     expect(transcriptBlockVariants({ side: 'them' })).toContain('self-start')
+  })
+
+  it('fills your own bubble with the soft primary, which shows on a dark surface too', () => {
+    const fallback = liveTranscriptTokens.tokens['me-bg'].fallback
+    expect(fallback).toContain('--primary-soft')
+    expect(transcriptBlockVariants({ side: 'me' })).toContain(`var(--rfr-live-transcript-me-bg,${fallback})`)
   })
 
   it('adds no side styling to a single-sided transcript', () => {

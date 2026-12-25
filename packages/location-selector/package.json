@@ -27,7 +27,8 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@refraction-ui/shared": "workspace:*",
-    "@refraction-ui/i18n": "workspace:*"
+    "@refraction-ui/i18n": "workspace:*",
+    "@refraction-ui/native-select": "workspace:*",
+    "@refraction-ui/shared": "workspace:*"
   }
 }

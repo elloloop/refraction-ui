@@ -32,6 +32,7 @@ export interface NormalizedWaveformConfig {
 
 export interface WaveformAPI {
   config: NormalizedWaveformConfig
+  /** At full level: `drawWaveform` scales them by `intensity`, given or generated. */
   samples: Float32Array
   ariaProps: Partial<AccessibilityProps>
   dataAttributes: Record<'data-variant' | 'data-paused', string>
@@ -39,7 +40,7 @@ export interface WaveformAPI {
 }
 
 export const DEFAULT_WAVEFORM_BAR_COUNT = 48
-export const DEFAULT_WAVEFORM_COLOR = 'var(--accent-2)'
+export const DEFAULT_WAVEFORM_COLOR = 'var(--rfr-waveform-fg,var(--accent-2,hsl(var(--primary))))'
 export const DEFAULT_WAVEFORM_HEIGHT = 80
 export const DEFAULT_WAVEFORM_INTENSITY = 1
 export const DEFAULT_WAVEFORM_AMPLITUDE = 1
@@ -235,7 +236,7 @@ export function createWaveform(props: WaveformProps = {}): WaveformAPI {
   const config = normalizeWaveformConfig(props)
   const inputSamples = props.samples ?? (isWaveformSampleInput(props.source) ? props.source : undefined)
   const samples = inputSamples == null
-    ? createIntensitySamples(config.intensity, config.barCount)
+    ? createIntensitySamples(DEFAULT_WAVEFORM_INTENSITY, config.barCount)
     : normalizeWaveformSamples(inputSamples, config.barCount)
 
   return {
@@ -251,7 +252,7 @@ export function createWaveform(props: WaveformProps = {}): WaveformAPI {
     },
     getSamples(barCount = config.barCount) {
       return inputSamples == null
-        ? createIntensitySamples(config.intensity, barCount)
+        ? createIntensitySamples(DEFAULT_WAVEFORM_INTENSITY, barCount)
         : normalizeWaveformSamples(inputSamples, barCount)
     },
   }

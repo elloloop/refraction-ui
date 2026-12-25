@@ -2,7 +2,10 @@ export {
   computeLineChart,
   niceScale,
   tooltipLeftPercent,
+  tooltipRoom,
   nextLineChartIndex,
+  describeLineChart,
+  formatLineChartValue,
   lineChartColor,
   DEFAULT_LINE_CHART_PADDING,
   DEFAULT_LINE_CHART_WIDTH,
@@ -17,4 +20,4 @@ export {
   type LineChartGeometry,
 } from './line-chart.js'
 
-export { lineChartClasses } from './line-chart.styles.js'
+export { lineChartClasses, lineChartTokens } from './line-chart.styles.js'

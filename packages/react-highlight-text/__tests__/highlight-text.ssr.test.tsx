@@ -21,9 +21,9 @@ describe('HighlightText (SSR)', () => {
   it('wraps matches in <mark> with the token classes', () => {
     const html = render({ text: 'Open file', query: 'file' })
     expect(marks(html)).toEqual(['file'])
-    expect(html).toContain('bg-warning')
-    expect(html).toContain('text-warning-foreground')
-    expect(html).toContain('font-semibold')
+    expect(html).toContain('bg-[var(--rfr-highlight-text-bg,')
+    expect(html).toContain('text-[color:var(--rfr-highlight-text-fg,')
+    expect(html).toContain('[font-weight:var(--rfr-highlight-text-font-weight,600)]')
   })
 
   it('keeps the full text intact so assistive tech reads it continuously', () => {

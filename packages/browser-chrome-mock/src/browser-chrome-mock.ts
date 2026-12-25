@@ -15,16 +15,13 @@ export interface BrowserChromeMockAPI {
   dataAttributes: Record<string, string>
 }
 
+/** What comes before the path, the query or the fragment, with its scheme if it has one. */
+const ORIGIN = /^(?:[a-z][a-z\d+.-]*:\/\/)?[^/?#]*/i
+
 /** Split a URL into bold domain and normal path segments. */
 export function splitUrl(url: string): { domain: string; path: string } {
-  const slashIndex = url.indexOf('/')
-  if (slashIndex === -1) {
-    return { domain: url, path: '' }
-  }
-  return {
-    domain: url.slice(0, slashIndex),
-    path: url.slice(slashIndex),
-  }
+  const domain = ORIGIN.exec(url)?.[0] ?? ''
+  return { domain, path: url.slice(domain.length) }
 }
 
 /**

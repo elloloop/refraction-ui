@@ -276,6 +276,45 @@ describe('OtpInput (React) interaction - paste distribution', () => {
   })
 })
 
+describe('OtpInput (React) interaction - a code filled in at once', () => {
+  /** What the browser does with a code from a message: it sets the whole value. */
+  function fillIn(el: HTMLInputElement, code: string) {
+    act(() => {
+      nativeValueSetter.call(el, code)
+      el.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  }
+
+  it('goes from the first box into every box, as one change', () => {
+    const onChange = vi.fn()
+    render(<OtpInput length={6} onChange={onChange} />)
+    fillIn(inputs()[0], '604318')
+    expect(cellValues()).toEqual(['6', '0', '4', '3', '1', '8'])
+    expect(onChange.mock.calls).toEqual([['604318']])
+    expect(document.activeElement).toBe(inputs()[5])
+  })
+
+  it('takes the place of what was there', () => {
+    render(<OtpInput length={4} value="12" />)
+    fillIn(inputs()[0], '6043')
+    expect(cellValues()).toEqual(['6', '0', '4', '3'])
+    fillIn(inputs()[0], '60 41')
+    expect(cellValues()).toEqual(['6', '0', '4', '1'])
+  })
+
+  it('finds room in the first box only, which is the one the browser fills', () => {
+    render(<OtpInput length={3} />)
+    expect(inputs().map((input) => input.maxLength)).toEqual([-1, 1, 1])
+    expect(inputs().map((input) => input.autocomplete)).toEqual(['one-time-code', 'off', 'off'])
+  })
+
+  it('is not one character typed beside another', () => {
+    render(<OtpInput length={2} value="12" />)
+    fillIn(inputs()[0], '91')
+    expect(cellValues()).toEqual(['9', '2'])
+  })
+})
+
 describe('OtpInput (React) interaction - controlled value contract', () => {
   it('external value changes replace the cell values', () => {
     render(<OtpInput length={4} value="12" />)
@@ -340,5 +379,103 @@ describe('OtpInput (React) interaction - focus and disabled', () => {
     render(<OtpInput ref={ref} length={2} />)
     expect(ref.current).toBeInstanceOf(HTMLDivElement)
     expect(ref.current!.getAttribute('role')).toBe('group')
+  })
+})
+
+describe('OtpInput (React) interaction - a box that holds a character', () => {
+  it('selects the character on focus and on a press, to be typed over', () => {
+    render(<OtpInput length={2} value="12" />)
+    const box = inputs()[1]
+    focus(box)
+    expect([box.selectionStart, box.selectionEnd]).toEqual([0, 1])
+    box.setSelectionRange(1, 1)
+    act(() => {
+      box.click()
+    })
+    expect([box.selectionStart, box.selectionEnd]).toEqual([0, 1])
+  })
+
+  it('moves on when the same character is typed over itself', () => {
+    render(<OtpInput length={2} value="12" />)
+    focus(inputs()[0])
+    keyDown(inputs()[0], '1')
+    expect(cellValues()).toEqual(['1', '2'])
+    expect(document.activeElement).toBe(inputs()[1])
+  })
+
+  it('keeps its digit when a letter is typed over it', () => {
+    const onChange = vi.fn()
+    render(<OtpInput length={2} value="12" onChange={onChange} />)
+    focus(inputs()[0])
+    typeInto(inputs()[0], 'a')
+    expect(cellValues()).toEqual(['1', '2'])
+    expect(onChange).not.toHaveBeenCalled()
+  })
+})
+
+describe('OtpInput (React) interaction - a value the parent hands back', () => {
+  it('leaves every character in its box when one before it is empty', () => {
+    function Controlled() {
+      const [code, setCode] = React.useState('123')
+      return <OtpInput length={3} value={code} onChange={setCode} />
+    }
+    render(<Controlled />)
+    focus(inputs()[1])
+    keyDown(inputs()[1], 'Backspace')
+    expect(cellValues()).toEqual(['1', '', '3'])
+    typeInto(inputs()[1], '9')
+    expect(cellValues()).toEqual(['1', '9', '3'])
+  })
+})
+
+describe('OtpInput (React) interaction - a code that is not accepted', () => {
+  it('marks every box, and not the group', () => {
+    render(<OtpInput length={3} value="123" aria-invalid />)
+    for (const box of inputs()) {
+      expect(box.getAttribute('aria-invalid')).toBe('true')
+      expect(box.className).toContain('border-[color:var(--rfr-otp-input-border-invalid,')
+    }
+    expect(inputs()[0].parentElement!.hasAttribute('aria-invalid')).toBe(false)
+  })
+
+  it('looks as usual with aria-invalid="false"', () => {
+    render(<OtpInput length={1} aria-invalid="false" />)
+    expect(inputs()[0].className).not.toContain('border-[color:var(--rfr-otp-input-border-invalid,')
+  })
+})
+
+describe('OtpInput (React) interaction - focus from outside', () => {
+  it('goes to the first empty box, or to the last when every one is full', () => {
+    const ref = React.createRef<HTMLDivElement>()
+    render(<OtpInput ref={ref} length={4} />)
+    act(() => ref.current!.focus())
+    expect(document.activeElement).toBe(inputs()[0])
+
+    render(<OtpInput ref={ref} length={4} value="12" />)
+    act(() => ref.current!.focus())
+    expect(document.activeElement).toBe(inputs()[2])
+
+    render(<OtpInput ref={ref} length={4} value="1234" />)
+    act(() => ref.current!.focus())
+    expect(document.activeElement).toBe(inputs()[3])
+  })
+
+  it('goes to the first box when the code is cleared with it', () => {
+    const ref = React.createRef<HTMLDivElement>()
+    let clear = () => {}
+    function Controlled() {
+      const [code, setCode] = React.useState('1234')
+      clear = () => {
+        setCode('')
+        ref.current!.focus()
+      }
+      return <OtpInput ref={ref} length={4} value={code} onChange={setCode} />
+    }
+    render(<Controlled />)
+    act(() => clear())
+    expect(document.activeElement).toBe(inputs()[0])
+    // Typing goes on from there as ever.
+    typeInto(inputs()[0], '7')
+    expect(document.activeElement).toBe(inputs()[1])
   })
 })

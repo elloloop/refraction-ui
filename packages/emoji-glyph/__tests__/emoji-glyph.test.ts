@@ -10,7 +10,10 @@ import {
   emojiGlyphAnimatedUrl,
   emojiGlyphCssSize,
   emojiGlyphKey,
+  emojiGlyphClass,
   emojiGlyphLayerVariants,
+  emojiGlyphNativeClass,
+  emojiGlyphTokens,
   getVisibleEmojiGlyphSource,
   hasEmojiGlyphTwemojiArt,
   resolveEmojiGlyphSources,
@@ -210,5 +213,22 @@ describe('EMOJI_GLYPH_ANIMATED_KEYS (shared with Flutter)', () => {
       expect(key).toMatch(/^[0-9a-f]+(_[0-9a-f]+)*$/)
       expect(key).not.toContain('fe0f')
     }
+  })
+})
+
+describe('emojiGlyphTokens', () => {
+  const classes = [emojiGlyphClass, emojiGlyphLayerVariants(), emojiGlyphNativeClass].join(' ')
+
+  it.each(Object.entries(emojiGlyphTokens.tokens))('%s is read with the fallback it declares', (_, token) => {
+    expect(token.description).toBeTruthy()
+    expect(classes).toContain(`var(${token.variable},${token.fallback})`)
+  })
+
+  it('stands on a line by its foot, whatever font draws the native glyph', () => {
+    expect(emojiGlyphClass).toContain('[contain:layout]')
+  })
+
+  it('never cuts a glyph that is wider than its box', () => {
+    expect(emojiGlyphClass).not.toContain('overflow-hidden')
   })
 })

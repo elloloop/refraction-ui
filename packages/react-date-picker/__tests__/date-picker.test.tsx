@@ -1,19 +1,20 @@
 import { describe, it, expect } from 'vitest'
 import * as React from 'react'
 import { renderToString } from 'react-dom/server'
-import { DatePicker } from '../src/date-picker.js'
+import { DatePicker as AnyDatePicker, type DatePickerProps } from '../src/date-picker.js'
 import { createDefaultDatePresets } from '../src/index.js'
 
-// SSR suite — structure and attributes only. This adapter is a styled native
-// `<input type="date">`; `onChange` wiring is client interaction not covered
-// here.
+// SSR suite — structure and attributes only, of `native`: a styled
+// `<input type="date">`. `onChange` wiring is client interaction not covered
+// here. The field with our own calendar is in date-field.test.tsx.
+const DatePicker = (props: DatePickerProps) => React.createElement(AnyDatePicker, { ...props, native: true })
 
 describe('DatePicker (React)', () => {
   it('renders a date input with base classes', () => {
     const html = renderToString(React.createElement(DatePicker, null))
     expect(html).toContain('<input')
     expect(html).toContain('type="date"')
-    expect(html).toContain('rounded-md border border-input')
+    expect(html).toContain('border-[color:var(--rfr-date-picker-border,hsl(var(--input)))]')
   })
 
   it('renders a datetime-local input when showTime is set', () => {
@@ -90,7 +91,16 @@ describe('DatePicker (React)', () => {
   it('appends a custom className', () => {
     const html = renderToString(React.createElement(DatePicker, { className: 'my-picker' }))
     expect(html).toContain('my-picker')
-    expect(html).toContain('border-input')
+    expect(html).toContain('--rfr-date-picker-border')
+  })
+
+  it('marks an empty date and a read-only one', () => {
+    const empty = renderToString(React.createElement(DatePicker, null))
+    expect(empty).toContain('data-empty=""')
+    expect(empty).not.toContain('data-readonly="')
+    const filled = renderToString(React.createElement(DatePicker, { value: new Date(2024, 2, 15), readOnly: true }))
+    expect(filled).not.toContain('data-empty="')
+    expect(filled).toContain('data-readonly=""')
   })
 
   it('spreads additional input attributes', () => {
@@ -138,7 +148,7 @@ describe('DatePicker (React)', () => {
         expect(rendered[index]).toContain('type="button"')
         expect(rendered[index]).toContain(`data-rfr-datepicker-preset="${id}"`)
         expect(rendered[index]).toContain(`aria-controls="${inputId}"`)
-        expect(rendered[index]).toContain('focus-visible:ring-2')
+        expect(rendered[index]).toContain('focus-visible:[outline:2px_solid_var(--rfr-button-ring,hsl(var(--ring)))]')
         expect(rendered[index]).not.toContain('disabled=""')
       }
     })

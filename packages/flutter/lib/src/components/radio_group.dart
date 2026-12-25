@@ -1,5 +1,67 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
+import '../internal/choice_keys.dart';
+import '../internal/choice_mark.dart';
+import '../internal/press_look.dart';
+import '../internal/touch_area.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import 'radio.dart';
+
+/// The look of a [RefractionRadioGroup], down to the pixel. What a field
+/// leaves out comes from the theme's tokens.
+class RefractionRadioGroupStyle
+    extends RefractionComponentStyle<RefractionRadioGroupStyle> {
+  /// The circles, on top of the theme's own [RefractionRadioStyle].
+  final RefractionRadioStyle? radio;
+
+  /// The labels.
+  final Color? foreground;
+
+  /// The descriptions.
+  final Color? descriptionColor;
+
+  /// The labels, on top of the theme's body text. Their color is [foreground].
+  final TextStyle? textStyle;
+
+  /// The descriptions, on top of the theme's body text. Their color is
+  /// [descriptionColor].
+  final TextStyle? descriptionStyle;
+
+  /// The room between a circle and its label.
+  final double? gap;
+
+  /// The room between two options.
+  final double? itemGap;
+
+  /// Creates a style. Everything is optional.
+  const RefractionRadioGroupStyle({
+    this.radio,
+    this.foreground,
+    this.descriptionColor,
+    this.textStyle,
+    this.descriptionStyle,
+    this.gap,
+    this.itemGap,
+  });
+
+  @override
+  RefractionRadioGroupStyle merge(RefractionRadioGroupStyle? other) {
+    if (other == null) return this;
+    return RefractionRadioGroupStyle(
+      radio: radio?.merge(other.radio) ?? other.radio,
+      foreground: foreground ?? other.foreground,
+      descriptionColor: descriptionColor ?? other.descriptionColor,
+      textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
+      descriptionStyle:
+          other.descriptionStyle?.merge(descriptionStyle) ?? descriptionStyle,
+      gap: gap ?? other.gap,
+      itemGap: itemGap ?? other.itemGap,
+    );
+  }
+}
 
 /// A single option offered by a [RefractionRadioGroup].
 ///
@@ -50,6 +112,10 @@ class RefractionRadioItem<T> {
 /// driven by [groupValue] — the item whose [RefractionRadioItem.value]
 /// equals this is rendered as selected.
 ///
+/// Tab stops at the group once, at the selected option; the arrow keys, Home
+/// and End select another. A finger between two options presses the nearer one,
+/// and one just above the first or below the last presses that.
+///
 /// The widget is generic in `T`, allowing strongly typed values such as
 /// enums or domain models to flow through unchanged.
 ///
@@ -74,7 +140,7 @@ class RefractionRadioItem<T> {
 /// See also:
 ///
 ///  * [RefractionRadioItem], the data type accepted by [items].
-class RefractionRadioGroup<T> extends StatelessWidget {
+class RefractionRadioGroup<T> extends StatefulWidget {
   /// The options to render, in order.
   final List<RefractionRadioItem<T>> items;
 
@@ -88,110 +154,134 @@ class RefractionRadioGroup<T> extends StatelessWidget {
   /// Set to `null` to render the entire group as read-only.
   final ValueChanged<T?>? onChanged;
 
+  /// The look of this one group, before the theme's own radio group style.
+  final RefractionRadioGroupStyle? style;
+
   /// Creates a radio group with the supplied [items].
   const RefractionRadioGroup({
     super.key,
     required this.items,
     required this.groupValue,
     required this.onChanged,
+    this.style,
   });
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: items.map((item) {
-        return _RadioItemView<T>(
-          item: item,
-          isSelected: item.value == groupValue,
-          onChanged: onChanged,
-        );
-      }).toList(),
-    );
-  }
+  State<RefractionRadioGroup<T>> createState() =>
+      _RefractionRadioGroupState<T>();
 }
 
-class _RadioItemView<T> extends StatelessWidget {
-  final RefractionRadioItem<T> item;
-  final bool isSelected;
-  final ValueChanged<T?>? onChanged;
+class _RefractionRadioGroupState<T> extends State<RefractionRadioGroup<T>> {
+  final _keys = ChoiceKeys();
 
-  const _RadioItemView({
-    required this.item,
-    required this.isSelected,
-    required this.onChanged,
-  });
+  @override
+  void dispose() {
+    _keys.dispose();
+    super.dispose();
+  }
+
+  bool _isEnabled(int index) =>
+      widget.onChanged != null && !widget.items[index].disabled;
+
+  void _choose(int index) => widget.onChanged?.call(widget.items[index].value);
 
   @override
   Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context).data;
-    final isDisabled = item.disabled || onChanged == null;
+    final data = RefractionTheme.of(context).data;
+    final colors = data.colors;
+    final type = data.resolvedTypography;
+    final style = RefractionComponentStyle.resolve(context, widget.style);
+    final radio = RefractionComponentStyle.resolve(context, style?.radio);
+    final items = widget.items;
+    _keys.update(
+      count: items.length,
+      chosen: items.indexWhere((item) => item.value == widget.groupValue),
+      enabled: _isEnabled,
+    );
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8.0),
-      child: GestureDetector(
-        onTap: isDisabled ? null : () => onChanged!(item.value),
-        behavior: HitTestBehavior.opaque,
-        child: Opacity(
-          opacity: isDisabled ? 0.5 : 1.0,
-          child: Row(
+    final labelStyle = type.body
+        .copyWith(fontWeight: type.label.fontWeight)
+        .merge(style?.textStyle)
+        .copyWith(color: style?.foreground ?? colors.foreground);
+    final descriptionStyle = type.body
+        .merge(style?.descriptionStyle)
+        .copyWith(color: style?.descriptionColor ?? colors.mutedForeground);
+
+    final line =
+        MediaQuery.textScalerOf(context).scale(labelStyle.fontSize!) *
+        (labelStyle.height ?? 1);
+
+    return TouchArea(
+      least: 0,
+      reach: math.max(0, (_touchHeight - line) / 2),
+      child: Semantics(
+        container: true,
+        explicitChildNodes: true,
+        role: SemanticsRole.radioGroup,
+        child: ChoiceKeyListener(
+          onKeyEvent: (_, event) => _keys.onKey(
+            event,
+            direction: Directionality.of(context),
+            onMove: _choose,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: style?.itemGap ?? data.spacingMd,
             children: [
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
-                margin: const EdgeInsets.only(top: 2.0),
-                width: 16,
-                height: 16,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: isSelected ? theme.colors.primary : Colors.transparent,
-                  border: Border.all(
-                    color: isSelected
-                        ? theme.colors.primary
-                        : theme.colors.border,
-                    width: 1.5,
-                  ),
-                ),
-                child: isSelected
-                    ? Center(
-                        child: Container(
-                          width: 6,
-                          height: 6,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: theme.colors.primaryForeground,
-                          ),
-                        ),
-                      )
-                    : null,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.label,
-                      style: theme.textStyle.copyWith(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: theme.colors.foreground,
+              for (final (index, item) in items.indexed)
+                TouchArea(
+                  least: _touchHeight,
+                  child: MergeSemantics(
+                    child: Semantics(
+                      inMutuallyExclusiveGroup: true,
+                      checked: item.value == widget.groupValue,
+                      enabled: _isEnabled(index),
+                      child: ChoiceLook(
+                        disabled: !_isEnabled(index),
+                        focusNode: _keys[index],
+                        onPressed: () => _choose(index),
+                        builder: (context, hovered, focused, pressed) =>
+                            Opacity(
+                              opacity: _isEnabled(index)
+                                  ? 1
+                                  : data.disabledOpacity,
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                spacing: style?.gap ?? data.spacingMd,
+                                children: [
+                                  OnFirstLine(
+                                    style: labelStyle,
+                                    child: RadioMark(
+                                      chosen: item.value == widget.groupValue,
+                                      hovered: hovered,
+                                      focused: focused,
+                                      pressed: pressed,
+                                      style: radio,
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(item.label, style: labelStyle),
+                                        if (item.description
+                                            case final description?)
+                                          Text(
+                                            description,
+                                            style: descriptionStyle,
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                       ),
                     ),
-                    if (item.description != null) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        item.description!,
-                        style: theme.textStyle.copyWith(
-                          fontSize: 14,
-                          color: theme.colors.mutedForeground,
-                        ),
-                      ),
-                    ],
-                  ],
+                  ),
                 ),
-              ),
             ],
           ),
         ),
@@ -199,3 +289,6 @@ class _RadioItemView<T> extends StatelessWidget {
     );
   }
 }
+
+/// How high an option is to a finger, where another one is not nearer.
+const double _touchHeight = 44;

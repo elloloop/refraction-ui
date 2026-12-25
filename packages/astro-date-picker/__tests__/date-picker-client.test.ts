@@ -79,6 +79,18 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
+describe('the empty mark', () => {
+  it('comes and goes with the value', () => {
+    mount(picker('due', { attrs: 'data-empty' }))
+    expect(input().hasAttribute('data-empty')).toBe(true)
+    preset('today').click()
+    expect(input().hasAttribute('data-empty')).toBe(false)
+    input().value = ''
+    input().dispatchEvent(new Event('input', { bubbles: true }))
+    expect(input().hasAttribute('data-empty')).toBe(true)
+  })
+})
+
 describe('choosing a preset', () => {
   it('fills the input with that day and reports the change once', () => {
     mount(picker('due'))

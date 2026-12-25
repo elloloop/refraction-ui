@@ -12,7 +12,7 @@ export interface FunnelChartStep {
 export interface FunnelChartTransition {
   /** Percent (0–100) of this step that reached the next one. */
   conversion: number
-  /** Absolute count lost between this step and the next. */
+  /** Count lost between this step and the next; negative where the next step is larger. */
   dropped: number
 }
 
@@ -64,5 +64,6 @@ export const funnelChartDefaults = {
   formatPercent: (percent: number) => `${percent.toFixed(1)}%`,
   shareLabel: (share: string) => `${share} of top`,
   conversionLabel: (percent: string) => `${percent} continue`,
-  droppedLabel: (count: string) => `−${count} dropped`,
+  droppedLabel: (count: string) => (count === '0' ? '0 dropped' : `−${count} dropped`),
+  gainedLabel: (count: string) => `+${count} added`,
 }

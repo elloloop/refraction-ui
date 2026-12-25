@@ -11,6 +11,7 @@ import { cn } from '@refraction-ui/shared'
 interface Props extends astroHTML.JSX.HTMLAttributes {
   variant?: ButtonVariant
   size?: ButtonSize
+  /** Shows a spinner. The button keeps the focus meanwhile; a press does nothing and sends no form. */
   loading?: boolean
   disabled?: boolean
   /**
@@ -23,20 +24,22 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
 
 const { variant, size, loading, disabled, touchTarget = false, class: className, ...props } = Astro.props
 const api = createButton({ variant, size, disabled, loading, type: props.type as string, touchTarget })
-const classes = cn(buttonVariants({ variant, size, touchTarget: touchTarget ? 'true' : 'false' }), className)
+const classes = cn(buttonVariants({ variant, size, touchTarget: touchTarget ? 'true' : 'false' }), className, 'relative')
 ---
 
 <button
-  type={getButtonType({ type: props.type as string }) as any}
   class={classes}
-  disabled={disabled || loading}
-  {...api.ariaProps}
-  {...api.dataAttributes}
-  {...props}
+  disabled={disabled}
+  {...{
+    type: getButtonType({ type: props.type as string }) as any,
+    ...api.ariaProps,
+    ...api.dataAttributes,
+    ...props,
+  }}
 >
   {loading && (
     <svg
-      class="animate-spin h-4 w-4"
+      class="animate-spin motion-reduce:animate-none h-4 w-4"
       xmlns="http://www.w3.org/2000/svg"
       fill="none"
       viewBox="0 0 24 24"
@@ -59,3 +62,16 @@ const classes = cn(buttonVariants({ variant, size, touchTarget: touchTarget ? 't
   )}
   <slot />
 </button>
+
+<script>
+  // The document outlives a view transition, so once does for every page. First in line, as a disabled button sends no click at all.
+  document.addEventListener(
+    'click',
+    (event) => {
+      if (!(event.target instanceof Element) || !event.target.closest('button[data-loading]')) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+    },
+    true,
+  )
+</script>

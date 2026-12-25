@@ -16,7 +16,7 @@ for (const layout of ['wide', 'mobile', 'narrow panel'] as const) {
       const geometry = await header.evaluate((element) => {
         const text = element.firstElementChild!
         const actions = element.lastElementChild!
-        const heading = text.querySelector('h1')!
+        const heading = text.querySelector('h1, h2, h3')!
         const textRect = text.getBoundingClientRect()
         const actionsRect = actions.getBoundingClientRect()
         const headingRect = heading.getBoundingClientRect()

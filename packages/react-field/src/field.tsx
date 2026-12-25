@@ -1,7 +1,12 @@
 import * as React from 'react'
 import {
   createField,
+  fieldControlClass,
+  fieldErrorId,
   fieldHintId,
+  fieldOptionalClass,
+  fieldRequiredClass,
+  fieldWordsClass,
   mergeDescribedBy,
   type FieldLayout,
   type FieldLabelTone,
@@ -14,6 +19,8 @@ export type { FieldLayout, FieldLabelTone }
 export interface FieldControlProps {
   id: string
   'aria-describedby'?: string
+  'aria-invalid'?: true
+  'aria-required'?: true
 }
 
 export interface FieldProps
@@ -22,19 +29,35 @@ export interface FieldProps
   label: React.ReactNode
   /**
    * The control. A single element is given an id (its own, or a generated
-   * one) that the label points at, and is described by the hint. For a
-   * control nested inside a wrapper, pass a function: it receives the
-   * `id` and `aria-describedby` to spread onto the control.
+   * one) that the label points at, and is described by the hint or the
+   * error. For a control nested inside a wrapper, pass a function: it
+   * receives the `id` and the ARIA attributes to spread onto the control.
    */
   children: React.ReactNode | ((control: FieldControlProps) => React.ReactNode)
   /** Helper copy under the control. Its id is `<control id>-hint`. */
   hint?: React.ReactNode
   /**
+   * What is wrong with the value. Takes the place of the hint, marks the
+   * control as invalid and is read out when it appears. Its id is
+   * `<control id>-error`.
+   */
+  error?: React.ReactNode
+  /** Marks the label with an asterisk, and the control as required for a screen reader. */
+  required?: boolean
+  /** Says after the label that the field may stay empty. A required field never says so. */
+  optional?: boolean
+  /** The words `optional` shows. */
+  optionalLabel?: string
+  /**
    * The id of the control the label names. Use it when the control is not
    * the direct child; the child is then left untouched.
    */
   htmlFor?: string
-  /** `stacked` (default) puts the label above; `inline` beside a checkbox or switch. */
+  /**
+   * `stacked` (default) puts the label above; `inline` beside a checkbox or
+   * switch; `horizontal` at the start of a row that ends in the control, as in
+   * a list of settings. A control that finds no room there goes below.
+   */
   layout?: FieldLayout
   /** Grow to fill spare room in a wrapping row. */
   grow?: boolean
@@ -42,15 +65,22 @@ export interface FieldProps
   labelTone?: FieldLabelTone
 }
 
-type ControlElement = React.ReactElement<{ id?: string; 'aria-describedby'?: string }>
+type ControlElement = React.ReactElement<
+  { id?: string } & Pick<React.AriaAttributes, 'aria-describedby' | 'aria-invalid' | 'aria-required'>
+>
+
+/** Whether there is anything to read: `error={touched && message}` gives false or '' while all is well. */
+function hasWords(node: React.ReactNode): boolean {
+  return node != null && typeof node !== 'boolean' && node !== ''
+}
 
 function isControlElement(node: React.ReactNode): node is ControlElement {
   return React.isValidElement(node) && node.type !== React.Fragment
 }
 
 /**
- * Field — a labelled form control with an optional hint. Works with any
- * control and any (or no) form library. The label points at the control by
+ * Field — a labelled form control with an optional hint or error. Works with
+ * any control and any (or no) form library. The label points at the control by
  * id rather than wrapping it, so a control with its own buttons (a password
  * reveal, a clear button) keeps a clean accessible name.
  */
@@ -59,6 +89,10 @@ export const Field = React.forwardRef<HTMLDivElement, FieldProps>(function Field
     label,
     children,
     hint,
+    error,
+    required = false,
+    optional = false,
+    optionalLabel = '(optional)',
     htmlFor,
     layout = 'stacked',
     grow = false,
@@ -68,10 +102,15 @@ export const Field = React.forwardRef<HTMLDivElement, FieldProps>(function Field
   },
   ref,
 ) {
-  const api = createField({ layout, grow, labelTone })
+  const invalid = hasWords(error)
+  const api = createField({ layout, grow, labelTone, invalid })
   const autoId = React.useId()
   const generatedId = `${autoId}control`
-  const hasHint = hint != null && hint !== false
+  const hasHint = !invalid && hint != null && hint !== false
+
+  /** The words under a control with this id. */
+  const wordsId = (id: string) =>
+    invalid ? fieldErrorId(id) : hasHint ? fieldHintId(id) : undefined
 
   let controlId: string | undefined
   let control: React.ReactNode
@@ -80,7 +119,9 @@ export const Field = React.forwardRef<HTMLDivElement, FieldProps>(function Field
     controlId = htmlFor ?? generatedId
     control = children({
       id: controlId,
-      'aria-describedby': hasHint ? fieldHintId(controlId) : undefined,
+      'aria-describedby': wordsId(controlId),
+      'aria-invalid': invalid || undefined,
+      'aria-required': required || undefined,
     })
   } else if (
     isControlElement(children) &&
@@ -91,8 +132,11 @@ export const Field = React.forwardRef<HTMLDivElement, FieldProps>(function Field
       id: controlId,
       'aria-describedby': mergeDescribedBy(
         children.props['aria-describedby'],
-        hasHint && fieldHintId(controlId),
+        wordsId(controlId),
       ),
+      // Only what the field knows: a control may bring its own.
+      ...(invalid ? { 'aria-invalid': children.props['aria-invalid'] ?? true } : {}),
+      ...(required ? { 'aria-required': children.props['aria-required'] ?? true } : {}),
     })
   } else {
     controlId = htmlFor
@@ -109,8 +153,38 @@ export const Field = React.forwardRef<HTMLDivElement, FieldProps>(function Field
   const labelNode = (
     <label data-slot="field-label" htmlFor={controlId} className={api.labelClass}>
       {label}
+      {required && (
+        <span aria-hidden="true" data-slot="field-required" className={fieldRequiredClass}>
+          *
+        </span>
+      )}
+      {optional && !required && (
+        <span data-slot="field-optional" className={fieldOptionalClass}>{` ${optionalLabel}`}</span>
+      )}
     </label>
   )
+
+  // Keyed, so that an error is a new element, which a screen reader reads out.
+  const words = invalid ? (
+    <p
+      key="error"
+      role="alert"
+      data-slot="field-error"
+      id={fieldErrorId(controlId ?? generatedId)}
+      className={api.errorClass}
+    >
+      {error}
+    </p>
+  ) : hasHint ? (
+    <p
+      key="hint"
+      data-slot="field-hint"
+      id={fieldHintId(controlId ?? generatedId)}
+      className={api.hintClass}
+    >
+      {hint}
+    </p>
+  ) : null
 
   return (
     <div
@@ -119,25 +193,28 @@ export const Field = React.forwardRef<HTMLDivElement, FieldProps>(function Field
       {...api.dataAttributes}
       {...props}
     >
-      {layout === 'inline' ? (
+      {layout === 'horizontal' ? (
+        <>
+          <div data-slot="field-words" className={fieldWordsClass}>
+            {labelNode}
+            {words}
+          </div>
+          <div data-slot="field-control" className={fieldControlClass}>
+            {control}
+          </div>
+        </>
+      ) : layout === 'inline' ? (
         <>
           {control}
           {labelNode}
+          {words}
         </>
       ) : (
         <>
           {labelNode}
           {control}
+          {words}
         </>
-      )}
-      {hasHint && (
-        <p
-          data-slot="field-hint"
-          id={fieldHintId(controlId ?? generatedId)}
-          className={api.hintClass}
-        >
-          {hint}
-        </p>
       )}
     </div>
   )

@@ -64,6 +64,7 @@ export const SANDBOX_FRAME_THEME_TOKENS = [
   'muted-foreground',
   'primary',
   'primary-foreground',
+  'primary-text',
   'accent',
   'accent-foreground',
   'border',
@@ -71,6 +72,13 @@ export const SANDBOX_FRAME_THEME_TOKENS = [
   'radius',
   'font-sans',
   'font-mono',
+  'font-size-base',
+  'rfr-sandbox-frame-bg',
+  'rfr-sandbox-frame-fg',
+  'rfr-sandbox-frame-link-fg',
+  'rfr-sandbox-frame-font-size',
+  'rfr-sandbox-frame-padding',
+  'rfr-sandbox-frame-border',
 ] as const
 
 /** Default sources per CSP fetch directive. An empty list omits the directive, so it falls back to `default-src 'none'`. */
@@ -425,21 +433,23 @@ export function areSandboxThemeTokensEqual(a: SandboxThemeTokens, b: SandboxThem
   return keys.length === Object.keys(b).length && keys.every((key) => a[key] === b[key])
 }
 
-/** Body padding inside the frame, so content does not touch the border. */
-const FRAME_BODY_PADDING = '0.75rem'
-
 /**
  * Base stylesheet for the frame. Missing tokens make `hsl(var(--x))` invalid
  * at computed-value time, which degrades to the browser default instead of
- * hardcoding a colour. Animations stop under `prefers-reduced-motion`, which
- * the frame inherits from the user's system.
+ * hardcoding a colour. The content's outer margins are dropped, so the body's
+ * padding alone sets the room around it. Animations stop under
+ * `prefers-reduced-motion`, which the frame inherits from the user's system.
  */
 const FRAME_BASE_CSS = [
-  `body{margin:0;padding:${FRAME_BODY_PADDING};background-color:hsl(var(--background));color:hsl(var(--foreground));font-family:var(--font-sans,system-ui,sans-serif);line-height:1.5;overflow-wrap:anywhere}`,
-  'a{color:hsl(var(--primary))}',
-  'hr{border:0;border-top:1px solid hsl(var(--border))}',
+  'html{scrollbar-color:hsl(var(--muted-foreground)/0.5) transparent}',
+  'body{margin:0;padding:var(--rfr-sandbox-frame-padding,1rem);background-color:var(--rfr-sandbox-frame-bg,hsl(var(--background)));color:var(--rfr-sandbox-frame-fg,hsl(var(--foreground)));font-family:var(--font-sans,system-ui,sans-serif);font-size:var(--rfr-sandbox-frame-font-size,var(--font-size-base,1rem));line-height:1.5;overflow-wrap:anywhere}',
+  'body>:first-child,body>:is(meta,title,link,style,script):first-child+*{margin-top:0}',
+  'body>:last-child{margin-bottom:0}',
+  'a{color:var(--rfr-sandbox-frame-link-fg,hsl(var(--primary-text,var(--primary))))}',
+  'hr{border:0;border-top:1px solid var(--rfr-sandbox-frame-border,hsl(var(--border)))}',
   'img,video,svg{max-width:100%;height:auto}',
   'pre,code,kbd{font-family:var(--font-mono,ui-monospace,monospace)}',
+  'pre{overflow-x:auto}',
   '@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:0.01ms!important;animation-iteration-count:1!important;transition-duration:0.01ms!important;scroll-behavior:auto!important}}',
 ].join('')
 

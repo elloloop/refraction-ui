@@ -1,7 +1,14 @@
 import * as React from 'react'
 // @ts-expect-error - Radix is not installed since pnpm install is forbidden
 import * as RadixDialog from '@radix-ui/react-dialog'
-import { overlayStyles, dialogContentVariants } from '@refraction-ui/dialog'
+import {
+  overlayStyles,
+  dialogContentVariants,
+  dialogHeaderStyles,
+  dialogFooterStyles,
+  dialogTitleStyles,
+  dialogDescriptionStyles,
+} from '@refraction-ui/dialog'
 import { cn } from '@refraction-ui/shared'
 
 export interface DialogProps {
@@ -30,11 +37,15 @@ export interface DialogOverlayProps extends React.HTMLAttributes<HTMLDivElement>
 
 export const DialogOverlay = React.forwardRef<HTMLDivElement, DialogOverlayProps>(
   function DialogOverlay({ className, ...props }, ref) {
-    return React.createElement(RadixDialog.Overlay, {
-      className: cn(overlayStyles, className),
-      ...props,
-      ref,
-    })
+    return React.createElement(
+      RadixDialog.Portal,
+      null,
+      React.createElement(RadixDialog.Overlay, {
+        className: cn(overlayStyles, className),
+        ...props,
+        ref,
+      })
+    )
   }
 )
 
@@ -63,7 +74,7 @@ export interface DialogHeaderProps extends React.HTMLAttributes<HTMLDivElement> 
 export const DialogHeader = React.forwardRef<HTMLDivElement, DialogHeaderProps>(
   function DialogHeader({ className, ...props }, ref) {
     return React.createElement('div', {
-      className: cn('flex flex-col space-y-1.5 text-center sm:text-left', className),
+      className: cn(dialogHeaderStyles, className),
       ...props,
       ref,
     })
@@ -75,10 +86,7 @@ export interface DialogFooterProps extends React.HTMLAttributes<HTMLDivElement> 
 export const DialogFooter = React.forwardRef<HTMLDivElement, DialogFooterProps>(
   function DialogFooter({ className, ...props }, ref) {
     return React.createElement('div', {
-      className: cn(
-        'flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2',
-        className
-      ),
+      className: cn(dialogFooterStyles, className),
       ...props,
       ref,
     })
@@ -90,7 +98,7 @@ export interface DialogTitleProps extends React.HTMLAttributes<HTMLHeadingElemen
 export const DialogTitle = React.forwardRef<HTMLHeadingElement, DialogTitleProps>(
   function DialogTitle({ className, ...props }, ref) {
     return React.createElement(RadixDialog.Title, {
-      className: cn('text-lg font-semibold leading-none tracking-tight', className),
+      className: cn(dialogTitleStyles, className),
       ...props,
       ref,
     })
@@ -102,7 +110,7 @@ export interface DialogDescriptionProps extends React.HTMLAttributes<HTMLParagra
 export const DialogDescription = React.forwardRef<HTMLParagraphElement, DialogDescriptionProps>(
   function DialogDescription({ className, ...props }, ref) {
     return React.createElement(RadixDialog.Description, {
-      className: cn('text-sm text-muted-foreground', className),
+      className: cn(dialogDescriptionStyles, className),
       ...props,
       ref,
     })

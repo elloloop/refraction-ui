@@ -1,0 +1,85 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as React from 'react'
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import type { TokenContract } from '@refraction-ui/shared'
+import { CookieConsent, cookieConsentTokens, useCookieConsent, type CookieConsentConfig, type UseCookieConsentResult } from '../src/index.js'
+
+// React 19 expects this flag when running outside a browser bundler.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
+
+let container: HTMLDivElement
+let root: Root
+let consent: UseCookieConsentResult
+
+beforeEach(() => {
+  container = document.createElement('div')
+  document.body.appendChild(container)
+  root = createRoot(container)
+})
+
+afterEach(() => {
+  act(() => root.unmount())
+  container.remove()
+})
+
+function Page({ config }: { config?: CookieConsentConfig }) {
+  consent = useCookieConsent({ storage: undefined, ...config })
+  return <CookieConsent consent={consent} />
+}
+
+const draw = (config?: CookieConsentConfig) => act(() => root.render(<Page config={config} />))
+const banner = () => container.querySelector<HTMLDivElement>('[role="dialog"]')
+const button = (name: string) => [...container.querySelectorAll('button')].find((candidate) => (candidate.getAttribute('aria-label') ?? candidate.textContent) === name)!
+const press = (name: string) => act(() => button(name).click())
+
+describe('CookieConsent in a browser', () => {
+  it('goes away with everything allowed, or with only what is required', () => {
+    const onChange = vi.fn()
+    draw({ onChange })
+    press('Accept all')
+    expect(banner()).toBeNull()
+    expect(onChange).toHaveBeenLastCalledWith({ necessary: true, preferences: true, analytics: true, marketing: true })
+    act(() => consent.reset())
+    press('Reject all')
+    expect(banner()).toBeNull()
+    expect(onChange).toHaveBeenLastCalledWith({ necessary: true, preferences: false, analytics: false, marketing: false })
+  })
+
+  it('has a switch for each category but the required one, and saves what they say', () => {
+    const onChange = vi.fn()
+    draw({ onChange })
+    press('Customize')
+    expect(banner()!.textContent).toContain('Cookie preferences')
+    expect(banner()!.textContent).toContain('Always on')
+    expect(banner()!.querySelectorAll('[role="switch"]')).toHaveLength(3)
+
+    const analytics = button('Analytics')
+    expect(analytics.getAttribute('aria-checked')).toBe('false')
+    expect(document.getElementById(analytics.getAttribute('aria-describedby')!)!.textContent).toBe('Helps us understand how the site is used.')
+    expect(analytics.className).toContain('bg-[var(--rfr-switch-bg,')
+    press('Analytics')
+    expect(button('Analytics').getAttribute('aria-checked')).toBe('true')
+    expect(button('Analytics').className).toContain('bg-[var(--rfr-switch-bg-checked,')
+
+    press('Save preferences')
+    expect(banner()).toBeNull()
+    expect(onChange).toHaveBeenLastCalledWith({ necessary: true, preferences: false, analytics: true, marketing: false })
+  })
+
+  it('takes the focus along between its two views, and none when it appears', () => {
+    draw()
+    expect(document.activeElement).toBe(document.body)
+    press('Customize')
+    expect(document.activeElement!.textContent).toBe('Cookie preferences')
+    press('← Back')
+    expect(document.activeElement).toBe(button('Customize'))
+  })
+
+  it('hands out its custom properties like every other component', () => {
+    const contract: TokenContract = cookieConsentTokens
+    expect(contract.name).toBe('cookie-consent')
+  })
+})

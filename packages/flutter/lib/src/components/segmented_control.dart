@@ -1,6 +1,119 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter/semantics.dart';
+import '../internal/choice_area.dart';
+import '../internal/choice_keys.dart';
+import '../internal/focus_ring.dart';
+import '../internal/inner_corners.dart';
+import '../internal/pointer_focus.dart';
+import '../internal/segment_row.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+
+/// The look of a [RefractionSegmentedControl], down to the pixel. What a field
+/// leaves out comes from the theme's tokens.
+class RefractionSegmentedControlStyle
+    extends RefractionComponentStyle<RefractionSegmentedControlStyle> {
+  /// The track the segments lie on.
+  final Color? background;
+
+  /// The labels and icons.
+  final Color? foreground;
+
+  /// The label and icon under the pointer. Defaults to [foreground].
+  final Color? hoverForeground;
+
+  /// The fill of the segment under the pointer.
+  final Color? hoverBackground;
+
+  /// The fill of the selected segment.
+  final Color? selectedBackground;
+
+  /// The label and icon of the selected segment.
+  final Color? selectedForeground;
+
+  /// The outline of the selected segment.
+  final Color? selectedBorderColor;
+
+  /// The shadows under the selected segment.
+  final List<BoxShadow>? selectedShadow;
+
+  /// The ring around the segment that has the keyboard's focus.
+  final Color? focusRingColor;
+
+  /// The outline's width.
+  final double? borderWidth;
+
+  /// The corners of the track. Those of the segments follow them.
+  final BorderRadius? borderRadius;
+
+  /// The room between the track's edge and the segments.
+  final double? padding;
+
+  /// The least height of a segment. Text that is scaled up may need more.
+  final double? segmentHeight;
+
+  /// The room left and right in a segment.
+  final double? segmentPadding;
+
+  /// The room between an icon and its label.
+  final double? gap;
+
+  /// The width and height of an icon.
+  final double? iconSize;
+
+  /// The labels, on top of the theme's. Their colors are [foreground] and
+  /// [selectedForeground].
+  final TextStyle? textStyle;
+
+  /// Creates a style. Everything is optional.
+  const RefractionSegmentedControlStyle({
+    this.background,
+    this.foreground,
+    this.hoverForeground,
+    this.hoverBackground,
+    this.selectedBackground,
+    this.selectedForeground,
+    this.selectedBorderColor,
+    this.selectedShadow,
+    this.focusRingColor,
+    this.borderWidth,
+    this.borderRadius,
+    this.padding,
+    this.segmentHeight,
+    this.segmentPadding,
+    this.gap,
+    this.iconSize,
+    this.textStyle,
+  });
+
+  @override
+  RefractionSegmentedControlStyle merge(
+    RefractionSegmentedControlStyle? other,
+  ) {
+    if (other == null) return this;
+    return RefractionSegmentedControlStyle(
+      background: background ?? other.background,
+      foreground: foreground ?? other.foreground,
+      hoverForeground: hoverForeground ?? foreground ?? other.hoverForeground,
+      hoverBackground: hoverBackground ?? other.hoverBackground,
+      selectedBackground: selectedBackground ?? other.selectedBackground,
+      selectedForeground: selectedForeground ?? other.selectedForeground,
+      selectedBorderColor: selectedBorderColor ?? other.selectedBorderColor,
+      selectedShadow: selectedShadow ?? other.selectedShadow,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      borderRadius: borderRadius ?? other.borderRadius,
+      padding: padding ?? other.padding,
+      segmentHeight: segmentHeight ?? other.segmentHeight,
+      segmentPadding: segmentPadding ?? other.segmentPadding,
+      gap: gap ?? other.gap,
+      iconSize: iconSize ?? other.iconSize,
+      textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
+    );
+  }
+}
 
 /// Visual size of a [RefractionSegmentedControl].
 enum RefractionSegmentedControlSize {
@@ -30,12 +143,15 @@ class RefractionSegmentedControlItem<T> {
   });
 }
 
-/// A pill-shaped single-select control with radio semantics.
+/// A few choices side by side of which one is selected, with radio semantics.
 ///
 /// Mirrors the React/Astro `SegmentedControl`: an animated active segment,
 /// `sm`/`md` sizes, controlled ([value]) and uncontrolled ([initialValue])
-/// usage, and roving keyboard navigation — arrow keys wrap, Home/End jump to
-/// the ends.
+/// usage, and roving keyboard navigation — Tab stops at it once, arrow keys
+/// wrap, Home/End jump to the ends.
+///
+/// It is as wide as its labels. Given more room the segments share it, and in
+/// less room the longest labels are cut short.
 ///
 /// ```dart
 /// RefractionSegmentedControl<String>(
@@ -65,6 +181,10 @@ class RefractionSegmentedControl<T> extends StatefulWidget {
   /// Visual size of the control.
   final RefractionSegmentedControlSize size;
 
+  /// The look of this one control, before the theme's own segmented control
+  /// style.
+  final RefractionSegmentedControlStyle? style;
+
   /// Creates a [RefractionSegmentedControl].
   const RefractionSegmentedControl({
     super.key,
@@ -73,6 +193,7 @@ class RefractionSegmentedControl<T> extends StatefulWidget {
     this.initialValue,
     this.onValueChange,
     this.size = RefractionSegmentedControlSize.md,
+    this.style,
   });
 
   @override
@@ -83,7 +204,7 @@ class RefractionSegmentedControl<T> extends StatefulWidget {
 class _RefractionSegmentedControlState<T>
     extends State<RefractionSegmentedControl<T>> {
   late T? _internalValue;
-  late List<FocusNode> _focusNodes;
+  final _keys = ChoiceKeys();
 
   bool get _isControlled => widget.value != null;
   T? get _selected => _isControlled ? widget.value : _internalValue;
@@ -91,197 +212,190 @@ class _RefractionSegmentedControlState<T>
   @override
   void initState() {
     super.initState();
-    _internalValue = widget.initialValue ??
+    _internalValue =
+        widget.initialValue ??
         (widget.items.isNotEmpty ? widget.items.first.value : null);
-    _focusNodes = List.generate(widget.items.length, (_) => FocusNode());
-  }
-
-  @override
-  void didUpdateWidget(RefractionSegmentedControl<T> oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.items.length != oldWidget.items.length) {
-      for (final node in _focusNodes) {
-        node.dispose();
-      }
-      _focusNodes = List.generate(widget.items.length, (_) => FocusNode());
-    }
   }
 
   @override
   void dispose() {
-    for (final node in _focusNodes) {
-      node.dispose();
-    }
+    _keys.dispose();
     super.dispose();
   }
 
-  void _select(T value) {
+  void _select(int index) {
+    final value = widget.items[index].value;
     if (!_isControlled) setState(() => _internalValue = value);
     widget.onValueChange?.call(value);
   }
 
-  /// Pure roving-navigation rule shared with the React core: arrows wrap,
-  /// Home/End jump to the ends.
-  int _nextIndex(int current, LogicalKeyboardKey key) {
-    final count = widget.items.length;
-    if (count <= 0) return current;
-    if (key == LogicalKeyboardKey.arrowRight ||
-        key == LogicalKeyboardKey.arrowDown) {
-      return (current + 1) % count;
-    }
-    if (key == LogicalKeyboardKey.arrowLeft ||
-        key == LogicalKeyboardKey.arrowUp) {
-      return (current - 1 + count) % count;
-    }
-    if (key == LogicalKeyboardKey.home) return 0;
-    if (key == LogicalKeyboardKey.end) return count - 1;
-    return current;
-  }
-
-  KeyEventResult _handleKey(int index, KeyEvent event) {
-    if (event is! KeyDownEvent) return KeyEventResult.ignored;
-    final key = event.logicalKey;
-    final target = _nextIndex(index, key);
-    if (target != index) {
-      _select(widget.items[target].value);
-      _focusNodes[target].requestFocus();
-      return KeyEventResult.handled;
-    }
-    if (key == LogicalKeyboardKey.space || key == LogicalKeyboardKey.enter) {
-      _select(widget.items[index].value);
-      return KeyEventResult.handled;
-    }
-    return KeyEventResult.ignored;
-  }
-
   @override
   Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context);
-    final colors = theme.colors;
-    final isSm = widget.size == RefractionSegmentedControlSize.sm;
+    final data = RefractionTheme.of(context).data;
+    final style = RefractionComponentStyle.resolve(context, widget.style);
+    final radius = style?.borderRadius ?? BorderRadius.circular(data.radiusMd);
+    final padding = style?.padding ?? data.spacingXs;
+    final items = widget.items;
+    _keys.update(
+      count: items.length,
+      chosen: items.indexWhere((item) => item.value == _selected),
+    );
 
     return Semantics(
       container: true,
       explicitChildNodes: true,
-      child: Container(
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          color: colors.muted,
-          borderRadius: BorderRadius.circular(theme.borderRadius),
+      role: SemanticsRole.radioGroup,
+      child: ChoiceKeyListener(
+        onKeyEvent: (_, event) => _keys.onKey(
+          event,
+          direction: Directionality.of(context),
+          onMove: _select,
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (var i = 0; i < widget.items.length; i++)
-              Padding(
-                padding: EdgeInsets.only(left: i == 0 ? 0 : 4),
-                child: _Segment<T>(
-                  item: widget.items[i],
-                  selected: widget.items[i].value == _selected,
-                  size: widget.size,
-                  isSm: isSm,
-                  focusNode: _focusNodes[i],
-                  onTap: () => _select(widget.items[i].value),
-                  onKey: (event) => _handleKey(i, event),
-                ),
-              ),
-          ],
+        child: PointerFocus(
+          builder: (context, pressed) => Container(
+            padding: EdgeInsets.all(padding),
+            decoration: BoxDecoration(
+              color: style?.background ?? data.colors.muted,
+              borderRadius: radius,
+            ),
+            child: SegmentRow(
+              children: [
+                for (final (index, item) in items.indexed)
+                  MergeSemantics(
+                    child: Semantics(
+                      inMutuallyExclusiveGroup: true,
+                      checked: item.value == _selected,
+                      label: item.label,
+                      child: ChoiceArea(
+                        focusNode: _keys[index],
+                        onPressed: () => _select(index),
+                        builder: (context, hovered, focused) => _Segment(
+                          label: item.label,
+                          icon: item.icon,
+                          selected: item.value == _selected,
+                          hovered: hovered,
+                          focused: focused && !pressed,
+                          isSm:
+                              widget.size == RefractionSegmentedControlSize.sm,
+                          radius: innerCorners(radius, padding),
+                          style: style,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-class _Segment<T> extends StatefulWidget {
-  final RefractionSegmentedControlItem<T> item;
+/// How one segment looks.
+class _Segment extends StatelessWidget {
+  final String label;
+  final Widget? icon;
   final bool selected;
-  final RefractionSegmentedControlSize size;
+  final bool hovered;
+  final bool focused;
   final bool isSm;
-  final FocusNode focusNode;
-  final VoidCallback onTap;
-  final KeyEventResult Function(KeyEvent) onKey;
+  final BorderRadius radius;
+  final RefractionSegmentedControlStyle? style;
 
   const _Segment({
-    super.key,
-    required this.item,
+    required this.label,
+    required this.icon,
     required this.selected,
-    required this.size,
+    required this.hovered,
+    required this.focused,
     required this.isSm,
-    required this.focusNode,
-    required this.onTap,
-    required this.onKey,
+    required this.radius,
+    required this.style,
   });
 
   @override
-  State<_Segment<T>> createState() => _SegmentState<T>();
-}
-
-class _SegmentState<T> extends State<_Segment<T>> {
-  bool _hovered = false;
-
-  @override
   Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context);
-    final colors = theme.colors;
-    final selected = widget.selected;
+    final data = RefractionTheme.of(context).data;
+    final colors = data.colors;
+    final type = data.resolvedTypography;
+    final borderWidth = style?.borderWidth ?? data.borderWidth;
 
     final foreground = selected
-        ? colors.foreground
-        : (_hovered ? colors.foreground : colors.mutedForeground);
+        ? style?.selectedForeground ?? colors.foreground
+        : hovered
+        ? style?.hoverForeground ?? style?.foreground ?? colors.foreground
+        : style?.foreground ?? colors.mutedForeground;
+    final fill = selected
+        ? style?.selectedBackground ?? colors.background
+        : hovered
+        ? style?.hoverBackground ?? colors.background.withValues(alpha: 0.5)
+        : Colors.transparent;
 
-    return Semantics(
-      inMutuallyExclusiveGroup: true,
-      checked: selected,
-      label: widget.item.label,
-      child: Focus(
-        focusNode: widget.focusNode,
-        onKeyEvent: (_, event) => widget.onKey(event),
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          onEnter: (_) => setState(() => _hovered = true),
-          onExit: (_) => setState(() => _hovered = false),
-          child: GestureDetector(
-            onTap: () {
-              widget.focusNode.requestFocus();
-              widget.onTap();
-            },
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 150),
-              padding: EdgeInsets.symmetric(
-                horizontal: widget.isSm ? 10 : 12,
-                vertical: widget.isSm ? 4 : 6,
+    return AnimatedContainer(
+      duration: motionOf(context),
+      curve: data.motionCurve,
+      constraints: BoxConstraints(
+        minHeight: style?.segmentHeight ?? (isSm ? 24 : data.controlHeightSm),
+      ),
+      padding: EdgeInsets.symmetric(
+        horizontal: math.max(
+          0,
+          (style?.segmentPadding ?? (isSm ? 10 : data.spacingMd)) - borderWidth,
+        ),
+      ),
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: radius,
+        // Every segment has the outline, so none moves when it is selected.
+        // Without a width it would still be drawn, as thin as the screen can.
+        border: borderWidth > 0
+            ? Border.all(
+                color: selected
+                    ? style?.selectedBorderColor ?? colors.border
+                    : Colors.transparent,
+                width: borderWidth,
+              )
+            : null,
+        boxShadow: selected ? style?.selectedShadow ?? data.elevationSm : null,
+      ),
+      foregroundDecoration: focusRing(
+        shown: focused,
+        color: style?.focusRingColor ?? colors.ring,
+        width: data.focusRingWidth,
+        borderRadius: radius,
+        // On the segment's own edge: the next one is right beside it.
+        gap: -data.focusRingWidth,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        spacing: style?.gap ?? 6,
+        children: [
+          if (icon case final icon?)
+            IconTheme.merge(
+              data: IconThemeData(
+                color: foreground,
+                size: style?.iconSize ?? (isSm ? 14 : 16),
               ),
-              decoration: BoxDecoration(
-                color: selected ? colors.background : Colors.transparent,
-                borderRadius: BorderRadius.circular(theme.borderRadius * 0.75),
-                boxShadow: selected ? theme.data.softShadow : null,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (widget.item.icon != null) ...[
-                    IconTheme.merge(
-                      data: IconThemeData(
-                        color: foreground,
-                        size: widget.isSm ? 14 : 16,
-                      ),
-                      child: widget.item.icon!,
-                    ),
-                    const SizedBox(width: 6),
-                  ],
-                  Text(
-                    widget.item.label,
-                    style: TextStyle(
-                      color: foreground,
-                      fontSize: widget.isSm ? 12 : 14,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
+              child: icon,
+            ),
+          Flexible(
+            // The segment has said it already.
+            child: ExcludeSemantics(
+              child: Text(
+                label,
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
+                style: (isSm ? type.caption : type.body)
+                    .copyWith(fontWeight: type.label.fontWeight)
+                    .merge(style?.textStyle)
+                    .copyWith(color: foreground),
               ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }

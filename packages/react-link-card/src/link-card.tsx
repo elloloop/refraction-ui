@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { createLinkCard } from '@refraction-ui/link-card'
+import { createLinkCard, linkCardVariants } from '@refraction-ui/link-card'
 import { cn } from '@refraction-ui/shared'
 import { Slot } from '@refraction-ui/react-slot'
 
@@ -18,7 +18,7 @@ export const LinkCard = React.forwardRef<HTMLAnchorElement, LinkCardProps>(
       return (
         <Slot
           ref={ref as React.Ref<HTMLElement>}
-          className={cn(className)}
+          className={cn(linkCardVariants(), className)}
           {...api.dataAttributes}
           {...props}
         />
@@ -28,7 +28,7 @@ export const LinkCard = React.forwardRef<HTMLAnchorElement, LinkCardProps>(
     return (
       <a
         ref={ref}
-        className={cn(className)}
+        className={cn(linkCardVariants(), className)}
         {...api.dataAttributes}
         {...props}
       />

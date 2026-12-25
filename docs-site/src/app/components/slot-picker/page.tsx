@@ -7,75 +7,125 @@ const slotPickerProps = [
   {
     name: 'days',
     type: 'SlotDay[]',
-    description:
-      'Array of day chips to render. Each item has `id`, `weekday` (short label), and `dayNum`.',
+    description: 'The days to choose from: `{ id, weekday, dayNum }`, with a short name for the weekday.',
   },
   {
     name: 'slotsByDay',
     type: 'Record<string, string[]>',
-    description: 'Map of dayId → available time-slot strings for that day.',
+    description: 'The times of each day, under its `id`. They show as you write them.',
   },
   {
     name: 'value',
     type: 'SlotSelection',
-    description: 'Controlled selection (`{ dayId, slot }`).',
+    description: 'The chosen day and time, `{ dayId, slot }`, when your page holds it. In Astro, what is chosen at first.',
   },
   {
     name: 'defaultValue',
     type: 'SlotSelection',
-    description: 'Initial selection for uncontrolled usage.',
+    description: 'What is chosen at first, when the picker holds it. React only.',
   },
   {
     name: 'onChange',
     type: '(selection: SlotSelection) => void',
-    description: 'Called when the user picks a day + slot pair.',
+    description:
+      'Called once there is a day and a time. In Astro, listen for `rfr-slot-change`: `event.detail` has the `dayId` and the `slot`.',
+  },
+  {
+    name: 'selectedDayId',
+    type: 'string',
+    description: 'The day whose times show at first, when no time is chosen yet. Astro only.',
   },
   {
     name: 'timezoneLabel',
     type: 'string',
-    description:
-      'Optional timezone string shown beside the "Pick a time" heading (e.g. "Eastern Time").',
+    description: 'The time zone, beside the heading of the times.',
   },
   {
     name: 'disabledSlots',
     type: 'string[]',
     default: '[]',
-    description:
-      'Slot strings that are rendered as disabled (e.g. already-booked slots).',
+    description: 'Times that show and cannot be chosen, on every day that has them.',
+  },
+  {
+    name: 'aria-label',
+    type: 'string',
+    default: "'Pick a time'",
+    description: 'The name of the whole picker for a screen reader.',
   },
   {
     name: 'className',
     type: 'string',
-    description: 'Additional CSS classes to apply to the root element.',
+    description: 'Additional CSS classes, such as a width. In Astro, `class`.',
   },
 ]
 
-const usageCode = `import { SlotPicker } from '@refraction-ui/react'
-import type { SlotDay, SlotSelection } from '@refraction-ui/react'
+const usageCode = `import { useState } from 'react'
+import { SlotPicker, type SlotDay, type SlotSelection } from '@refraction-ui/react'
 
 const days: SlotDay[] = [
-  { id: '2024-06-10', weekday: 'Mon', dayNum: '10' },
-  { id: '2024-06-11', weekday: 'Tue', dayNum: '11' },
+  { id: '2026-06-15', weekday: 'Mon', dayNum: 15 },
+  { id: '2026-06-16', weekday: 'Tue', dayNum: 16 },
 ]
 
 const slotsByDay = {
-  '2024-06-10': ['9:00 AM', '10:00 AM', '2:00 PM'],
-  '2024-06-11': ['11:00 AM', '3:00 PM'],
+  '2026-06-15': ['9:00 AM', '10:00 AM', '2:00 PM'],
+  '2026-06-16': ['11:00 AM', '3:00 PM'],
 }
 
-export function BookingPicker() {
-  const [selection, setSelection] = React.useState<SlotSelection>()
+export function VisitTime() {
+  const [visit, setVisit] = useState<SlotSelection>()
 
   return (
     <SlotPicker
+      aria-label="Choose a time for your visit"
       days={days}
       slotsByDay={slotsByDay}
-      value={selection}
-      onChange={setSelection}
+      value={visit}
+      onChange={setVisit}
       timezoneLabel="Eastern Time"
-      aria-label="Book a time slot"
     />
   )
+}`
+
+const astroCode = `---
+import { SlotPicker } from '@refraction-ui/astro'
+
+const days = [
+  { id: '2026-06-15', weekday: 'Mon', dayNum: 15 },
+  { id: '2026-06-16', weekday: 'Tue', dayNum: 16 },
+]
+
+const slotsByDay = {
+  '2026-06-15': ['9:00 AM', '10:00 AM', '2:00 PM'],
+  '2026-06-16': ['11:00 AM', '3:00 PM'],
+}
+---
+
+<form>
+  <SlotPicker
+    aria-label="Choose a time for your visit"
+    days={days}
+    slotsByDay={slotsByDay}
+    selectedDayId="2026-06-15"
+    timezoneLabel="Eastern Time"
+  />
+  <input type="hidden" name="visit" />
+</form>
+
+<script>
+  document.addEventListener('rfr-slot-change', (event) => {
+    const { dayId, slot } = (event as CustomEvent).detail
+    const visit = document.querySelector<HTMLInputElement>('[name=visit]')
+    if (visit) visit.value = dayId + ' ' + slot
+  })
+</script>`
+
+const brandCode = `:root {
+  --rfr-slot-picker-day-radius: 999px;
+  --rfr-slot-picker-slot-radius: 999px;
+  --rfr-slot-picker-slot-height: 2.25rem;
+  --rfr-slot-picker-border: transparent;
+  --rfr-slot-picker-bg: hsl(var(--muted));
 }`
 
 export default function SlotPickerPage() {
@@ -83,45 +133,23 @@ export default function SlotPickerPage() {
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Slot Picker</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          A Calendly-style booking picker: a row of day chips and a grid of
-          time slots for the chosen day. Distinct from Calendar/DatePicker —
-          this selects an availability slot, not a calendar date.
+          For booking: a row of days, and under it the times that are free on the chosen one. To pick any date at all, use a
+          Calendar or a Date Picker.
         </p>
       </div>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Basic</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Example</h2>
         <p className="text-sm text-muted-foreground">
-          Pick a day, then pick a time slot. The slot grid updates when you
-          switch days.
+          Pick a day, then a time. The times change with the day, and a day without any, such as Wednesday here, says so.
         </p>
         <SlotPickerExamples section="basic" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">With timezone label</h2>
-        <p className="text-sm text-muted-foreground">
-          Pass{' '}
-          <code className="text-xs bg-muted px-1 rounded">timezoneLabel</code>{' '}
-          to show the user's timezone beside the "Pick a time" heading.
-        </p>
-        <SlotPickerExamples section="timezone" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Some slots disabled</h2>
-        <p className="text-sm text-muted-foreground">
-          Pass{' '}
-          <code className="text-xs bg-muted px-1 rounded">disabledSlots</code>{' '}
-          to mark already-booked or unavailable slots as non-interactive.
-        </p>
-        <SlotPickerExamples section="disabled-slots" />
       </section>
 
       <section className="space-y-3">
@@ -131,7 +159,38 @@ export default function SlotPickerPage() {
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
-        <CodeBlock frameworks={{ react: usageCode, astro: '<!-- Astro implementation pending -->' }} />
+        <CodeBlock frameworks={{ react: usageCode, astro: astroCode }} />
+      </section>
+
+      <div className="h-px bg-border" />
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">With a time zone</h2>
+        <p className="text-sm text-muted-foreground">
+          <code className="text-xs bg-muted px-1 rounded">timezoneLabel</code> stands beside the heading of the times. It is
+          only a label: give the times in that zone.
+        </p>
+        <SlotPickerExamples section="timezone" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Times that are taken</h2>
+        <p className="text-sm text-muted-foreground">
+          <code className="text-xs bg-muted px-1 rounded">disabledSlots</code> keeps a time in view that nobody can choose,
+          here 10:00 AM and 2:00 PM. To take a time away from one day alone, leave it out of that day.
+        </p>
+        <SlotPickerExamples section="disabled-slots" />
+      </section>
+
+      <div className="h-px bg-border" />
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          Every colour and size is a custom property. Each one left out follows the theme;{' '}
+          <code className="text-xs bg-muted px-1 rounded">slotPickerTokens</code> lists them all.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <div className="h-px bg-border" />

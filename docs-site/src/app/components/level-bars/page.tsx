@@ -10,7 +10,7 @@ const colorProp = {
   name: 'color',
   type: colorType,
   default: "'primary'",
-  description: 'Semantic colour token for the bars — a token name, not a CSS colour.',
+  description: 'The name of a color of the theme.',
 }
 const heightProp = {
   name: 'height',
@@ -34,19 +34,19 @@ const labelProp = {
   name: 'label',
   type: 'string',
   description:
-    'Accessible name, e.g. "Microphone level". Turns the decorative meter into a `role="meter"`.',
+    'Names it for screen readers, which then read the level as a percentage.',
 }
 const classNameProp = {
   name: 'className',
   type: 'string',
-  description: 'Additional CSS classes to apply.',
+  description: 'Classes for the box around the bars.',
 }
 
 const levelBarsProps = [
   {
     name: 'levels',
     type: 'number[] | Float32Array',
-    description: 'Levels to draw, one bar each, left to right. Clamped to 0–1.',
+    description: 'Levels from 0 to 1, one bar each, from left to right.',
   },
   colorProp,
   heightProp,
@@ -56,7 +56,7 @@ const levelBarsProps = [
     name: 'taper',
     type: 'boolean',
     default: 'false',
-    description: 'Ease the bars down towards both ends of the row (35% at the ends).',
+    description: 'Makes the bars shorter towards both ends, down to 35% of their height.',
   },
   labelProp,
   classNameProp,
@@ -66,14 +66,14 @@ const liveLevelBarsProps = [
   {
     name: 'level',
     type: 'number',
-    description: 'The current 0–1 input level. Clamped; NaN counts as silence.',
+    description: 'The level now, from 0 to 1. `NaN` counts as silence.',
   },
   colorProp,
   {
     name: 'bars',
     type: 'number',
     default: '16',
-    description: 'How many readings the scrolling history keeps.',
+    description: 'How many levels it keeps.',
   },
   heightProp,
   barWidthProp,
@@ -83,7 +83,7 @@ const liveLevelBarsProps = [
     type: 'number',
     default: '100',
     description:
-      'How often `level` is sampled into the history, in ms (at least 16). A steady level still scrolls.',
+      'Milliseconds between two bars, 16 at the least.',
   },
   labelProp,
   classNameProp,
@@ -91,78 +91,47 @@ const liveLevelBarsProps = [
 
 const usageCode = `import { LevelBars, LiveLevelBars } from '@refraction-ui/react'
 
-// A fixed snapshot, drawn exactly.
-<LevelBars levels={[0.2, 0.6, 0.9, 0.4]} taper />
+// The level of a microphone now, from 0 to 1.
+export function MicrophoneCheck({ level }: { level: number }) {
+  return <LiveLevelBars level={level} bars={28} height={56} barWidth={5} gap={5} label="Sound level" />
+}
 
-// A live input: pass the latest 0–1 level, e.g. the RMS of an AnalyserNode.
-export function MicCheck({ level }: { level: number }) {
-  return <LiveLevelBars level={level} bars={20} label="Microphone level" />
+// The levels of a recording, one bar each.
+export function VoiceMessage({ levels }: { levels: number[] }) {
+  return <LevelBars levels={levels} height={28} gap={3} />
 }`
 
-const code = 'text-xs bg-muted px-1 rounded'
+const code = 'rounded-sm bg-muted px-1 font-mono text-xs'
+
+const brandCode = `/* Once for the whole app, or on any element around some meters. */
+:root {
+  --rfr-level-bars-bg: hsl(var(--category-2));
+  --rfr-level-bars-radius: 0px;
+  --rfr-level-bars-duration: 60ms;
+}`
 
 export default function LevelBarsPage() {
   return (
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Level Bars</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          Audio level meters for recording and microphone checks.{' '}
-          <code className={code}>LevelBars</code> draws the 0–1 levels you give it, exactly;{' '}
-          <code className={code}>LiveLevelBars</code> takes one live level and keeps a fixed
-          number of bars as a scrolling history.
+          Shows how loud a sound is, while someone speaks or after it is recorded.
         </p>
       </div>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Basic</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">While someone speaks</h2>
         <p className="text-sm text-muted-foreground">
-          One bar per level, centred vertically. The same levels always render the same
-          boxes, so snapshots and tests stay stable.
-        </p>
-        <LevelBarsExamples section="basic" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Taper</h2>
-        <p className="text-sm text-muted-foreground">
-          <code className={code}>taper</code> eases the bars down towards both ends along a
-          half sine — the middle keeps full height, the ends keep 35%.
-        </p>
-        <LevelBarsExamples section="taper" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Colours</h2>
-        <p className="text-sm text-muted-foreground">
-          <code className={code}>color</code> takes a semantic token name, so the bars follow
-          light, dark and system themes. Say what a colour means in text beside it.
-        </p>
-        <LevelBarsExamples section="colors" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Live history</h2>
-        <p className="text-sm text-muted-foreground">
-          Every <code className={code}>interval</code> ms the current{' '}
-          <code className={code}>level</code> is pushed on the right and the oldest reading
-          scrolls off the left. A steady or silent input keeps scrolling, so old sound clears.
+          <code className={code}>LiveLevelBars</code> adds the current level on the right, ten times a second, and the
+          oldest leaves on the left. In silence it is a row of dots. The voice here is made up.
         </p>
         <LevelBarsExamples section="live" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Microphone check</h2>
-        <p className="text-sm text-muted-foreground">
-          A labelled meter fed by the microphone: the level is the RMS of an{' '}
-          <code className={code}>AnalyserNode</code>&apos;s samples, read every frame.
-        </p>
-        <LevelBarsExamples section="microphone" />
       </section>
 
       <section className="space-y-3">
@@ -176,32 +145,57 @@ export default function LevelBarsPage() {
       </section>
 
       <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">A finished recording</h2>
+        <p className="text-sm text-muted-foreground">
+          <code className={code}>LevelBars</code> draws the levels it is given, one bar each, and never moves by itself.
+        </p>
+        <LevelBarsExamples section="basic" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Taper</h2>
+        <p className="text-sm text-muted-foreground">
+          <code className={code}>taper</code> makes the bars shorter towards both ends. The middle keeps its height.
+        </p>
+        <LevelBarsExamples section="taper" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Colors</h2>
+        <p className="text-sm text-muted-foreground">
+          <code className={code}>color</code> takes the name of a color of the theme. Say what it means in words beside it.
+        </p>
+        <LevelBarsExamples section="colors" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Your own microphone</h2>
+        <p className="text-sm text-muted-foreground">
+          The level comes from an <code className={code}>AnalyserNode</code> of the browser, read on every frame.
+          Nothing is recorded.
+        </p>
+        <LevelBarsExamples section="microphone" />
+      </section>
+
+      <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Accessibility</h2>
         <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
+          <li>Without a label it is hidden from screen readers, so put it beside text that says what it shows.</li>
           <li>
-            Decorative by default (<code className={code}>aria-hidden</code>): put it beside
-            text that says what it shows.
+            With a <code className={code}>label</code> it is a <code className={code}>meter</code> and reads as a
+            percentage: the current level, or the loudest bar of a recording.
           </li>
-          <li>
-            With a <code className={code}>label</code> it is a{' '}
-            <code className={code}>role=&quot;meter&quot;</code> from 0 to 100 with{' '}
-            <code className={code}>aria-valuenow</code> and{' '}
-            <code className={code}>aria-valuetext</code> as a percent.{' '}
-            <code className={code}>LevelBars</code> reports its loudest bar;{' '}
-            <code className={code}>LiveLevelBars</code> reports the current level.
-          </li>
-          <li>
-            Steady under <code className={code}>prefers-reduced-motion</code>:{' '}
-            <code className={code}>LevelBars</code> never animates. In{' '}
-            <code className={code}>LiveLevelBars</code> the easing between samples is removed,
-            so each bar snaps to its new height; the history still samples at the same
-            cadence so it keeps telling the truth about the input.
-          </li>
-          <li>
-            Height carries the level, not colour. It is a readout, not a control, so it
-            takes no focus — pair it with a focusable control to start or stop the input.
-          </li>
+          <li>For people who ask for less motion, a bar goes straight to its new height.</li>
         </ul>
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          The color of each tone, the ends of the bars and the time they ease are custom properties. Each one left out
+          follows the theme; <code className={code}>levelBarsTokens</code> lists them all.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <div className="h-px bg-border" />

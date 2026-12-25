@@ -1,0 +1,135 @@
+// @vitest-environment jsdom
+import * as React from 'react'
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { EMOJI_DATA, EmojiPicker } from '../src/index.js'
+
+;(globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true
+
+let host: HTMLElement
+let root: Root
+
+beforeEach(() => {
+  host = document.body.appendChild(document.createElement('div'))
+  root = createRoot(host)
+})
+
+afterEach(() => {
+  act(() => root.unmount())
+  host.remove()
+  vi.restoreAllMocks()
+})
+
+const press = (key: string, init: KeyboardEventInit = {}) => {
+  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init })
+  act(() => void document.activeElement!.dispatchEvent(event))
+  return event.defaultPrevented
+}
+
+const tabs = () => [...host.querySelectorAll<HTMLElement>('[role="tab"]')]
+const chosen = () => tabs().filter((tab) => tab.getAttribute('aria-selected') === 'true')
+const names = (list: HTMLElement[]) => list.map((tab) => tab.getAttribute('aria-label'))
+
+describe('the tabs of EmojiPicker', () => {
+  it('are one stop of the Tab key and are walked with the arrow keys', () => {
+    act(() => root.render(<EmojiPicker />))
+    const all = names(tabs())
+    const stops = () => tabs().filter((tab) => tab.tabIndex === 0)
+    expect(stops()).toEqual([tabs()[0]])
+
+    tabs()[0].focus()
+    expect(press('ArrowRight')).toBe(true)
+    expect(document.activeElement).toBe(tabs()[1])
+    expect(names(chosen())).toEqual([all[1]])
+    expect(stops()).toEqual([tabs()[1]])
+
+    press('Home')
+    press('ArrowLeft')
+    expect(names(chosen())).toEqual(['Stickers'])
+    expect(host.querySelector('[role="grid"]')).toBeNull()
+    press('ArrowRight')
+    expect(names(chosen())).toEqual([all[0]])
+    press('End')
+    expect(document.activeElement).toBe(tabs().at(-1))
+    expect(press('ArrowDown')).toBe(false)
+    // Each tab draws hundreds of emoji, which takes a while on a busy machine.
+  }, 20_000)
+})
+
+describe('the emoji of EmojiPicker', () => {
+  const cells = () => [...host.querySelectorAll<HTMLElement>('[role="button"]')]
+  const stops = () => cells().filter((cell) => cell.tabIndex === 0)
+  const label = () => document.activeElement!.getAttribute('aria-label')
+  const focus = (cell: HTMLElement) => act(() => cell.focus())
+  const pick = () => act(() => (document.activeElement as HTMLElement).click())
+  const recent = EMOJI_DATA.activities.slice(0, 3)
+
+  beforeEach(() => {
+    // jsdom lays nothing out: six stand in a row, the ones used last in a row of their own.
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const row = [...this.parentElement!.children].indexOf(this)
+      const top = this.closest('[role="grid"]') ? 100 : 0
+      return { top: top + Math.floor(row / 6) * 36, left: (row % 6) * 36 } as DOMRect
+    })
+  })
+
+  it('are one stop of the Tab key and are walked with the arrow keys', () => {
+    act(() => root.render(<EmojiPicker recentEmojis={recent} />))
+    expect(stops()).toEqual([cells()[0]])
+
+    focus(cells()[0])
+    expect(press('ArrowRight')).toBe(true)
+    expect(document.activeElement).toBe(cells()[1])
+    press('ArrowDown')
+    expect(document.activeElement).toBe(cells()[4])
+    press('ArrowDown')
+    expect(document.activeElement).toBe(cells()[10])
+    expect(stops()).toEqual([cells()[10]])
+    press('End')
+    expect(document.activeElement).toBe(cells()[14])
+    press('Home')
+    expect(document.activeElement).toBe(cells()[9])
+    press('End', { ctrlKey: true })
+    expect(document.activeElement).toBe(cells().at(-1))
+    press('Home', { ctrlKey: true })
+    expect(document.activeElement).toBe(cells()[0])
+    expect(press('ArrowUp')).toBe(true)
+    expect(document.activeElement).toBe(cells()[0])
+    expect(press('a')).toBe(false)
+  }, 20_000)
+
+  it('keep the focus and the stop as one is picked and moves', () => {
+    act(() => root.render(<EmojiPicker recentEmojis={recent} />))
+    focus(cells()[8])
+    const picked = label()
+    pick()
+    expect(cells()[0].getAttribute('aria-label')).toBe(picked)
+    expect(document.activeElement).toBe(cells()[9])
+    expect(stops()).toEqual([cells()[9]])
+
+    // One of those used last goes to the front, and the focus with it.
+    focus(cells()[3])
+    const again = label()
+    pick()
+    expect(document.activeElement).toBe(cells()[0])
+    expect(label()).toBe(again)
+    expect(stops()).toEqual([cells()[0]])
+  }, 20_000)
+
+  it('start from the first again on another tab, stickers too', () => {
+    act(() => root.render(<EmojiPicker />))
+    focus(cells()[5])
+    act(() => tabs()[1].click())
+    expect(stops()).toEqual([cells()[0]])
+
+    act(() => tabs().at(-1)!.click())
+    const stickers = () => [...host.querySelectorAll<HTMLElement>('button:not([role])')]
+    const stickerStops = () => stickers().filter((sticker) => sticker.tabIndex === 0)
+    expect(stickerStops()).toEqual([stickers()[0]])
+    focus(stickers()[0])
+    press('ArrowRight')
+    expect(document.activeElement).toBe(stickers()[1])
+    expect(stickerStops()).toEqual([stickers()[1]])
+  }, 20_000)
+})

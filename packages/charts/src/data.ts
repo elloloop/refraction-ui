@@ -5,6 +5,7 @@ export interface HistogramBin {
 }
 
 export function computeExtent(data: number[]): [number, number] {
+  if (data.length === 0) return [0, 0]
   let min = data[0]
   let max = data[0]
   for (let i = 1; i < data.length; i++) {
@@ -26,7 +27,7 @@ export function computeHistogramBins(
   data: number[],
   binCount?: number,
 ): HistogramBin[] {
-  const count = binCount ?? Math.ceil(Math.sqrt(data.length))
+  const count = Math.max(1, Math.floor(binCount ?? Math.ceil(Math.sqrt(data.length))))
   const [min, max] = computeExtent(data)
   const span = max - min
 

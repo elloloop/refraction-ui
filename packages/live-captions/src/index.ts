@@ -10,4 +10,5 @@ export {
   liveCaptionsVariants,
   liveCaptionsCueVariants,
   liveCaptionsSpeakerClass,
+  liveCaptionsTokens,
 } from './live-captions.styles.js'

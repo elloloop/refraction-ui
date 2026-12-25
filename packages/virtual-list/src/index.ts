@@ -48,6 +48,7 @@ export {
 } from './virtual-list.js'
 
 export {
+  virtualListTokens,
   virtualListScrollerClass,
   virtualListSizerClass,
   virtualListItemClass,

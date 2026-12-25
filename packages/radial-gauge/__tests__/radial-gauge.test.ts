@@ -1,14 +1,54 @@
 import { describe, it, expect } from 'vitest'
 import {
+  radialGaugeTokens,
+  radialGaugeRootVariants,
+  gaugeTrackClass,
+  gaugeArcClass,
+  gaugeArcToneVariants,
+  gaugeLabelClass,
+  gaugeLabelSizeVariants,
+  gaugeSublabelClass,
+  gaugeSublabelSizeVariants,
   clampValue,
   valueToFraction,
   polarToCartesian,
   describeArc,
   gaugeStrokeDashoffset,
+  formatGaugeValue,
+  gaugeValueText,
+  GAUGE_SUBLABEL_FONT_SIZE,
+  gaugeTextScale,
+  gaugeTextTransform,
   resolveZoneTone,
   createRadialGauge,
   type GaugeZone,
 } from '../src/index.js'
+
+describe('gaugeValueText', () => {
+  it('says the number with the text around it', () => {
+    expect(gaugeValueText(64, 'Good', 'of 100')).toBe('64, Good, of 100')
+    expect(gaugeValueText(10, undefined, 'of 100')).toBe('10, of 100')
+  })
+
+  it('says a number that is in the label once', () => {
+    expect(gaugeValueText(72, '72%', 'Uptime')).toBe('72%, Uptime')
+    expect(gaugeValueText(7, '7 / 10')).toBe('7 / 10')
+    expect(gaugeValueText(1, 'Level 10')).toBe('1, Level 10')
+  })
+
+  it('is nothing without a text', () => {
+    expect(gaugeValueText(72)).toBeUndefined()
+    expect(gaugeValueText(72, { type: 'tspan' })).toBeUndefined()
+  })
+})
+
+describe('the text in the ring', () => {
+  it('is never smaller than 11px', () => {
+    expect(Math.min(...Object.values(GAUGE_SUBLABEL_FONT_SIZE))).toBe(11)
+    for (const [size, px] of Object.entries(GAUGE_SUBLABEL_FONT_SIZE))
+      expect(gaugeSublabelSizeVariants({ size: size as 'sm' })).toContain(`${px}px`)
+  })
+})
 
 describe('clampValue', () => {
   it('clamps below minimum', () => {
@@ -89,6 +129,43 @@ describe('gaugeStrokeDashoffset', () => {
   it('returns half circumference at 0.5 fraction', () => {
     expect(gaugeStrokeDashoffset(0.5, 100)).toBeCloseTo(50)
   })
+
+  it('keeps the ring open below the full value, for all that round ends reach over', () => {
+    expect(gaugeStrokeDashoffset(0.99, 100, 4)).toBe(5)
+    expect(gaugeStrokeDashoffset(0.5, 100, 4)).toBeCloseTo(50)
+    expect(gaugeStrokeDashoffset(1, 100, 4)).toBe(0)
+    expect(gaugeStrokeDashoffset(0, 100, 4)).toBe(100)
+  })
+})
+
+describe('formatGaugeValue', () => {
+  it('shows one decimal at most', () => {
+    expect(formatGaugeValue(42)).toBe('42')
+    expect(formatGaugeValue(42.5)).toBe('42.5')
+    expect(formatGaugeValue(100 / 3)).toBe('33.3')
+    expect(formatGaugeValue(-0.04)).toBe('0')
+  })
+})
+
+describe('text in the ring', () => {
+  it('keeps its size while it fits, and shrinks when it does not', () => {
+    expect(gaugeTextScale('75', 20, 48)).toBe(1)
+    expect(gaugeTextScale('', 20, 48)).toBe(1)
+    const long = gaugeTextScale('A label that is long', 20, 48)
+    expect(long).toBeGreaterThan(0)
+    expect(long).toBeLessThan(0.5)
+  })
+
+  it('has less room away from the middle, and for a wide script', () => {
+    const middle = gaugeTextScale('Strong Hire', 20, 48)
+    expect(gaugeTextScale('Strong Hire', 20, 48, 20)).toBeLessThan(middle)
+    expect(gaugeTextScale('採用を強く推薦', 20, 48)).toBeLessThan(gaugeTextScale('recomme', 20, 48))
+  })
+
+  it('shrinks around its own middle, and needs no transform while it fits', () => {
+    expect(gaugeTextTransform(60, 50, 1)).toBeUndefined()
+    expect(gaugeTextTransform(60, 50, 0.5)).toBe('translate(30 25) scale(0.5)')
+  })
 })
 
 describe('resolveZoneTone', () => {
@@ -147,5 +224,31 @@ describe('createRadialGauge', () => {
   it('emits data-size from the size prop', () => {
     const { dataAttributes } = createRadialGauge({ value: 50, size: 'lg' })
     expect(dataAttributes['data-size']).toBe('lg')
+  })
+})
+
+describe('radialGaugeTokens', () => {
+  const sizes = ['sm', 'md', 'lg'] as const
+  const classes = [
+    ...sizes.flatMap((size) => [radialGaugeRootVariants({ size }), gaugeLabelSizeVariants({ size }), gaugeSublabelSizeVariants({ size })]),
+    ...(['default', 'success', 'warning', 'danger'] as const).map((tone) => gaugeArcToneVariants({ tone })),
+    gaugeTrackClass,
+    gaugeArcClass,
+    gaugeLabelClass,
+    gaugeSublabelClass,
+  ].join(' ')
+
+  it.each(Object.entries(radialGaugeTokens.tokens))('%s is read with the fallback it declares', (_, token) => {
+    expect(token.variable).toMatch(/^--rfr-radial-gauge-/)
+    expect(token.description).toBeTruthy()
+    expect(classes).toContain(`var(${token.variable},${token.fallback.replaceAll(' ', '_')})`)
+  })
+
+  it('gives way to the size a caller asks for', () => {
+    for (const size of sizes) expect(radialGaugeRootVariants({ size })).toContain('[:where(&:not([width],[height]))]:size-')
+  })
+
+  it('does not move under reduced motion', () => {
+    expect(gaugeArcClass).toContain('motion-reduce:transition-none')
   })
 })

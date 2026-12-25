@@ -1,4 +1,5 @@
 ---
-// Astro component
+interface Props extends astroHTML.JSX.HTMLAttributes {}
 ---
-<div></div>
+
+<div {...Astro.props}></div>

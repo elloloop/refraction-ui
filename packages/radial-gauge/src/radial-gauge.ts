@@ -120,9 +120,61 @@ export function describeArc(
  *
  * With `stroke-dasharray="circumference circumference"` and this offset, the
  * visible portion of the stroke equals `fraction × circumference`.
+ *
+ * `cap` is the stroke width of an arc with round ends. They reach over half of
+ * it each, so without room for them 98% would look like a full ring.
  */
-export function gaugeStrokeDashoffset(fraction: number, circumference: number): number {
-  return circumference * (1 - fraction)
+export function gaugeStrokeDashoffset(fraction: number, circumference: number, cap = 0): number {
+  const offset = circumference * (1 - fraction)
+  return fraction < 1 && cap > 0 ? Math.min(circumference, Math.max(offset, cap * 1.25)) : offset
+}
+
+// ---------------------------------------------------------------------------
+// Centre text
+// ---------------------------------------------------------------------------
+
+/** The value as the gauge shows it: whole, or with one decimal. */
+export function formatGaugeValue(value: number): string {
+  return String(Math.round(value * 10) / 10)
+}
+
+/** A label as text. An element is the caller's own, and nothing is known of it. */
+const labelText = (label: unknown) => (typeof label === 'string' || typeof label === 'number' ? String(label) : '')
+
+/**
+ * What the ring says, for a screen reader, which hears the number and nothing of
+ * the text inside a meter: "64, Good, of 100". Nothing where the number is all
+ * there is.
+ */
+export function gaugeValueText(value: number, label?: unknown, sublabel?: unknown): string | undefined {
+  const texts = [labelText(label), labelText(sublabel)]
+  if (texts.every((text) => text === '')) return undefined
+  const number = formatGaugeValue(value)
+  const saysNumber = texts[0].match(/-?\d+(\.\d+)?/g)?.includes(number)
+  return [saysNumber ? '' : number, ...texts].filter(Boolean).join(', ')
+}
+
+/** What a character takes of the text size: a wide script a full square, others about this. */
+const CHARACTER_WIDTH = 0.6
+
+/**
+ * How much a text in the ring shrinks, from 0 to 1, so that it does not run
+ * into it. `radius` is the inner edge of the ring and `dy` how far the text
+ * sits from the middle, where the ring leaves less room.
+ */
+export function gaugeTextScale(text: string, fontSize: number, radius: number, dy = 0): number {
+  const width = [...text].reduce((sum, character) => sum + (character > '\u2e7f' ? 1 : CHARACTER_WIDTH), 0) * fontSize
+  if (width === 0) return 1
+  const farthest = Math.min(radius, Math.abs(dy) + fontSize / 2)
+  const room = 2 * Math.sqrt(radius * radius - farthest * farthest)
+  return Math.min(1, Math.round((room / width) * 100) / 100)
+}
+
+/** The `transform` that shrinks a text by `scale` around its own middle. */
+export function gaugeTextTransform(x: number, y: number, scale: number): string | undefined {
+  if (scale >= 1) return undefined
+  const kept = (n: number) => Math.round(n * (1 - scale) * 100) / 100
+  return `translate(${kept(x)} ${kept(y)}) scale(${scale})`
 }
 
 // ---------------------------------------------------------------------------

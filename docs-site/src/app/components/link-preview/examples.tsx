@@ -1,7 +1,9 @@
 'use client'
 
 import * as React from 'react'
+import { Button } from '@refraction-ui/react-button'
 import { LinkPreview, type LinkPreviewImage } from '@refraction-ui/react-link-preview'
+import { cast, Face } from '../cast'
 
 interface LinkPreviewExamplesProps {
   section: 'full' | 'compact' | 'dismissible' | 'fallbacks' | 'message'
@@ -10,12 +12,9 @@ interface LinkPreviewExamplesProps {
 const OG_WIDTH = 1200
 const OG_HEIGHT = 630
 
-/**
- * Self-contained Open Graph-style artwork so the examples load offline. The
- * colours are demo *content* (like a photo), not component theming.
- */
-function demoImage(label: string, from: string, to: string): LinkPreviewImage {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${OG_WIDTH} ${OG_HEIGHT}"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><text x="80" y="${OG_HEIGHT - 90}" font-family="system-ui, sans-serif" font-size="88" font-weight="700" fill="white">${label}</text></svg>`
+/** A small landscape, so that the examples need no picture from the network. Its colors are those of a photo, not of the theme. */
+function picture(sky: [string, string], sun: string, hills: [string, string, string]): LinkPreviewImage {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${OG_WIDTH} ${OG_HEIGHT}" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky[0]}"/><stop offset="1" stop-color="${sky[1]}"/></linearGradient></defs><rect width="1200" height="630" fill="url(#g)"/><circle cx="700" cy="230" r="70" fill="${sun}"/><path d="M0 400C160 300 300 300 440 380S760 470 900 350 1120 280 1200 330V630H0Z" fill="${hills[0]}"/><path d="M0 480C180 410 320 440 480 500S800 560 960 470 1140 410 1200 430V630H0Z" fill="${hills[1]}"/><path d="M0 560C240 500 420 520 640 570S1000 600 1200 530V630H0Z" fill="${hills[2]}"/></svg>`
   return {
     src: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,
     width: OG_WIDTH,
@@ -28,26 +27,26 @@ function demoIcon(letter: string, color: string): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
 }
 
-const release = {
-  url: 'https://www.example.dev/blog/v2-release',
-  siteName: 'Example Dev Blog',
-  siteIcon: demoIcon('E', '#4f46e5'),
-  title: 'Version 2.0: faster builds and a new plugin API',
+export const release = {
+  url: 'https://walks.example.com/lake-path',
+  siteName: 'Example Walks',
+  siteIcon: demoIcon('W', '#0f766e'),
+  title: 'The lake path in autumn',
   description:
-    'Incremental compilation cuts cold builds by 60%, plugins get a typed lifecycle, and the CLI learns to explain its own errors.',
-  image: demoImage('v2.0 is here', '#4f46e5', '#0ea5e9'),
+    'Eleven kilometers through the old forest, level nearly all the way. Start early: by noon the light has left the water.',
+  image: picture(['#fcd9a8', '#fdf1dc'], '#fb923c', ['#5eaaa0', '#2f7f78', '#134e4a']),
 }
 
-const article = {
-  url: 'https://news.example.org/2026/10/standups',
+export const article = {
+  url: 'https://news.example.org/2026/10/night-trains',
   siteName: 'Example News',
   siteIcon: demoIcon('N', '#b91c1c'),
-  title: 'Why the best teams are quietly dropping daily stand-ups',
-  description: 'Async check-ins, fewer meetings and what the data says.',
-  image: demoImage('Async wins', '#b91c1c', '#f59e0b'),
+  title: 'Night trains are back, and full',
+  description: 'Four new lines open this winter.',
+  image: picture(['#1e1b4b', '#6d5bb0'], '#fef3c7', ['#4c3f91', '#312a6b', '#1b1740']),
 }
 
-const frame = 'rounded-xl border border-border bg-card p-6 sm:p-8'
+const frame = 'rounded-[var(--card-radius,var(--radius))] border border-border bg-background p-6 sm:p-8'
 
 export function LinkPreviewExamples({ section }: LinkPreviewExamplesProps) {
   if (section === 'full') {
@@ -72,17 +71,13 @@ export function LinkPreviewExamples({ section }: LinkPreviewExamplesProps) {
   if (section === 'fallbacks') {
     return (
       <div className={`${frame} space-y-3`}>
-        {/* No image: text only. */}
         <LinkPreview
-          url="https://docs.example.com/guides/auth"
-          siteName="Example Docs"
-          title="Authentication guide"
-          description="Sessions, tokens and refresh flows."
+          url="https://help.example.com/tickets"
+          siteName="Example Help"
+          title="Change or return a ticket"
+          description="Until one hour before the train leaves."
         />
-        {/* No metadata at all: the host stands in for the title. */}
-        <LinkPreview url="https://example.com/some/page" variant="compact" />
-        {/* Rejected: not http(s), so nothing renders. */}
-        <LinkPreview url="javascript:alert(1)" title="You will not see this" />
+        <LinkPreview url="https://example.com/timetable" variant="compact" />
       </div>
     )
   }
@@ -93,71 +88,60 @@ export function LinkPreviewExamples({ section }: LinkPreviewExamplesProps) {
 }
 
 function DismissibleExample() {
-  const [shown, setShown] = React.useState({ full: true, compact: true })
-  const allHidden = !shown.full && !shown.compact
+  const [shown, setShown] = React.useState(true)
   return (
-    <div className={`${frame} space-y-3`}>
-      {shown.full ? (
-        <LinkPreview {...release} onDismiss={() => setShown((s) => ({ ...s, full: false }))} />
-      ) : null}
-      {shown.compact ? (
-        <LinkPreview
-          {...article}
-          variant="compact"
-          onDismiss={() => setShown((s) => ({ ...s, compact: false }))}
-        />
-      ) : null}
-      {allHidden ? (
-        <button
-          type="button"
-          className="rounded-md border border-border bg-background px-3 py-1.5 text-sm text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-          onClick={() => setShown({ full: true, compact: true })}
-        >
-          Restore previews
-        </button>
-      ) : null}
+    <div className={`${frame} flex min-h-[9.625rem] items-center`}>
+      {shown ? (
+        <LinkPreview {...article} variant="compact" className="flex-1" onDismiss={() => setShown(false)} />
+      ) : (
+        <Button variant="outline" size="sm" onClick={() => setShown(true)}>
+          Show it again
+        </Button>
+      )}
     </div>
   )
 }
 
 function MessageExample() {
   const [shown, setShown] = React.useState(true)
-  const messageLinkRef = React.useRef<HTMLAnchorElement>(null)
-  // The dismiss button unmounts with the preview, so hand focus to the
-  // message's own link instead of letting it fall back to <body>.
-  const dismiss = () => {
+  const linkRef = React.useRef<HTMLAnchorElement>(null)
+  // The button leaves with the preview, so the focus goes to the link in the message.
+  const remove = () => {
     setShown(false)
-    messageLinkRef.current?.focus()
+    linkRef.current?.focus()
   }
   return (
-    <div className={frame}>
+    <div className={`${frame} space-y-6`}>
       <div className="flex max-w-lg gap-3">
-        <div
-          aria-hidden="true"
-          className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground"
-        >
-          AK
-        </div>
+        <Face who="ada" size="sm" />
         <div className="min-w-0 flex-1 space-y-2">
           <p className="text-sm text-foreground">
-            <span className="font-semibold">Ana Kim</span>{' '}
+            <span className="font-semibold">{cast.ada}</span>{' '}
             <span className="text-xs text-muted-foreground">10:42</span>
           </p>
           <p className="text-sm text-foreground">
-            The release post is up 🎉{' '}
+            Shall we do this one on Saturday?{' '}
             <a
-              ref={messageLinkRef}
+              ref={linkRef}
               href={release.url}
               target="_blank"
               rel="noopener noreferrer nofollow"
-              className="text-primary underline underline-offset-2"
+              className="break-words text-primary-text underline underline-offset-2"
             >
-              {release.url}
+              walks.example.com/lake-path
             </a>
           </p>
-          {shown ? (
-            <LinkPreview {...release} onDismiss={dismiss} dismissLabel="Remove preview from message" />
-          ) : null}
+          {shown ? <LinkPreview {...release} onDismiss={remove} /> : null}
+        </div>
+      </div>
+      <div className="flex max-w-lg gap-3">
+        <Face who="alan" size="sm" />
+        <div className="min-w-0 flex-1 space-y-2">
+          <p className="text-sm text-foreground">
+            <span className="font-semibold">{cast.alan}</span>{' '}
+            <span className="text-xs text-muted-foreground">10:45</span>
+          </p>
+          <p className="text-sm text-foreground">Yes! There is a train at 8:10.</p>
         </div>
       </div>
     </div>

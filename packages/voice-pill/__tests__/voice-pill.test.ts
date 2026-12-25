@@ -14,6 +14,7 @@ import {
   voicePillPositionVariants,
   voicePillPulseRingStyles,
   voicePillRootStyles,
+  voicePillSpeakerStyles,
 } from '../src/voice-pill.styles.js'
 
 describe('voice pill helpers', () => {
@@ -58,6 +59,12 @@ describe('voice pill helpers', () => {
     expect(muted['--rfr-voice-pill-visual-intensity']).toBe('0')
     expect(muted['--rfr-voice-pill-ring-opacity']).toBe('0')
   })
+
+  it('keeps the length of a pulse while the voice changes, so the rings do not jump', () => {
+    const [soft, loud] = [getVoicePillPulseStyle(0.2), getVoicePillPulseStyle(0.9)]
+    for (const property of ['--rfr-voice-pill-pulse-duration', '--rfr-voice-pill-pulse-delay'] as const)
+      expect(loud[property]).toBe(soft[property])
+  })
 })
 
 describe('createVoicePill', () => {
@@ -93,9 +100,15 @@ describe('createVoicePill', () => {
 
 describe('voice pill styles', () => {
   it('exposes fixed position and pulse classes', () => {
-    expect(voicePillRootStyles).toContain('rounded-full')
+    expect(voicePillRootStyles).toContain('rounded-[var(--rfr-voice-pill-radius,var(--radius-pill,9999px))]')
     expect(voicePillPulseRingStyles).toContain('motion-reduce:animate-none')
     expect(voicePillPositionVariants({ position: 'bottom-center' })).toContain('fixed')
     expect(voicePillPositionVariants({ position: 'inline' })).toContain('relative')
+  })
+
+  it('lets a brand set the accent from outside', () => {
+    // Setting the public property here would override the brand's value.
+    expect(voicePillSpeakerStyles).not.toContain('[--rfr-')
+    expect(voicePillSpeakerStyles).toContain('[--voice-pill-accent:var(--rfr-voice-pill-accent,hsl(var(--primary)))]')
   })
 })

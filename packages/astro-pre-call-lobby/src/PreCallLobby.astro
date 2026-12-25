@@ -5,19 +5,26 @@ import {
   preCallLobbyVariants,
   preCallCameraVariants,
   preCallCameraPlaceholderClass,
+  preCallCameraPlaceholderIconClass,
   preCallDeviceRowClass,
   preCallDeviceLabelClass,
+  preCallDeviceFieldClass,
   preCallDeviceSelectClass,
+  preCallDeviceIconClass,
+  preCallMicRowClass,
   preCallMicMeterClass,
   preCallMicBarVariants,
+  preCallMicBarHeights,
   preCallControlsRowClass,
+  preCallTogglesClass,
   preCallToggleVariants,
+  preCallToggleIconClass,
   preCallJoinButtonClass,
   type MediaDeviceOption,
 } from '@refraction-ui/pre-call-lobby'
 import { cn } from '@refraction-ui/shared'
 
-const MIC_BAR_COUNT = 8
+const MIC_BAR_COUNT = preCallMicBarHeights.length
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
   /** Whether the camera is on. */
@@ -58,24 +65,68 @@ const {
 } = Astro.props
 
 const { ariaProps, dataAttributes } = createPreCallLobby({ cameraOn, micOn })
+// What the caller passes is merged into one spread: of two attributes with one name the browser keeps the first.
+const attributes = { ...ariaProps, ...dataAttributes, ...rest }
 const litBars = micLevelToBars(micLevel, MIC_BAR_COUNT)
+
+const pickers = [
+  { label: 'Camera', devices: cameras, selected: selectedCamera },
+  { label: 'Microphone', devices: microphones, selected: selectedMicrophone },
+  { label: 'Speaker', devices: speakers, selected: selectedSpeaker },
+].filter((picker) => picker.devices.length > 0)
+
+// Lines of each icon, on a 24-unit square.
+const icons = {
+  camera: [
+    'm16 13 5.22 3.48a.5.5 0 0 0 .78-.42V7.87a.5.5 0 0 0-.75-.43L16 10.5',
+    'M4 6h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z',
+  ],
+  cameraOff: [
+    'M10.66 6H14a2 2 0 0 1 2 2v2.5l5.25-3.06a.5.5 0 0 1 .75.43v8.2',
+    'M16 16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2',
+    'm2 2 20 20',
+  ],
+  mic: ['M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z', 'M19 10v2a7 7 0 0 1-14 0v-2', 'M12 19v3'],
+  micOff: [
+    'm2 2 20 20',
+    'M18.89 13.23A7.12 7.12 0 0 0 19 12v-2',
+    'M5 10v2a7 7 0 0 0 12 5',
+    'M15 9.34V5a3 3 0 0 0-5.68-1.33',
+    'M9 9v3a3 3 0 0 0 5.12 2.12',
+    'M12 19v3',
+  ],
+}
+const cameraIcon = cameraOn ? icons.camera : icons.cameraOff
+const micIcon = micOn ? icons.mic : icons.micOff
 ---
 
-<div class={cn(preCallLobbyVariants(), className)} {...ariaProps} {...dataAttributes} {...rest}>
+<div class={cn(preCallLobbyVariants(), className)} {...attributes}>
   <!-- Camera preview -->
   <div class={preCallCameraVariants({ camera: cameraOn ? 'on' : 'off' })}>
     {cameraOn ? (
-      <slot name="preview">
-        <div class={preCallCameraPlaceholderClass}>
-          <span class="text-xs">No preview</span>
-        </div>
+      <slot name="previewSlot">
+        <slot name="preview">
+          <div class={preCallCameraPlaceholderClass}>
+            <svg
+              class={preCallCameraPlaceholderIconClass}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              {cameraIcon.map((d) => <path d={d} />)}
+            </svg>
+            <span>No preview</span>
+          </div>
+        </slot>
       </slot>
     ) : (
       <div class={preCallCameraPlaceholderClass}>
         <svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="40"
-          height="40"
+          class={preCallCameraPlaceholderIconClass}
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
@@ -84,116 +135,95 @@ const litBars = micLevelToBars(micLevel, MIC_BAR_COUNT)
           stroke-linejoin="round"
           aria-hidden="true"
         >
-          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-          <circle cx="9" cy="7" r="4" />
-          <line x1="2" y1="2" x2="22" y2="22" />
+          {cameraIcon.map((d) => <path d={d} />)}
         </svg>
-        <span class="text-xs">Camera is off</span>
+        <span>Camera is off</span>
       </div>
     )}
   </div>
 
-  <!-- Mic level meter -->
-  <div class="flex items-center gap-2">
-    <span class="text-xs text-muted-foreground">Mic</span>
-    <div class={preCallMicMeterClass} aria-label={`Mic level: ${litBars} of ${MIC_BAR_COUNT}`}>
-      {Array.from({ length: MIC_BAR_COUNT }, (_, i) => {
-        const isLit = i < litBars
-        const heightClass = i < 2 ? 'h-2' : i < 4 ? 'h-3' : i < 6 ? 'h-4' : 'h-5'
-        return (
-          <div
-            class={`${preCallMicBarVariants({ lit: isLit ? 'true' : 'false' })} ${heightClass}`}
-            data-lit={isLit ? 'true' : 'false'}
-          />
-        )
-      })}
-    </div>
-  </div>
-
-  <!-- Device selectors -->
-  {cameras.length > 0 && (
-    <div class={preCallDeviceRowClass}>
-      <label for="pcl-camera-select" class={preCallDeviceLabelClass}>Camera</label>
-      <select id="pcl-camera-select" class={preCallDeviceSelectClass} value={selectedCamera}>
-        {cameras.map((d) => (
-          <option value={d.id}>{d.label}</option>
-        ))}
-      </select>
-    </div>
-  )}
-
-  {microphones.length > 0 && (
-    <div class={preCallDeviceRowClass}>
-      <label for="pcl-mic-select" class={preCallDeviceLabelClass}>Microphone</label>
-      <select id="pcl-mic-select" class={preCallDeviceSelectClass} value={selectedMicrophone}>
-        {microphones.map((d) => (
-          <option value={d.id}>{d.label}</option>
-        ))}
-      </select>
-    </div>
-  )}
-
-  {speakers.length > 0 && (
-    <div class={preCallDeviceRowClass}>
-      <label for="pcl-speaker-select" class={preCallDeviceLabelClass}>Speaker</label>
-      <select id="pcl-speaker-select" class={preCallDeviceSelectClass} value={selectedSpeaker}>
-        {speakers.map((d) => (
-          <option value={d.id}>{d.label}</option>
-        ))}
-      </select>
-    </div>
-  )}
-
-  <!-- Controls row -->
+  <!-- Camera and microphone toggles, and the microphone level -->
   <div class={preCallControlsRowClass}>
-    <button
-      type="button"
-      aria-label={cameraOn ? 'Turn camera off' : 'Turn camera on'}
-      aria-pressed={cameraOn}
-      class={preCallToggleVariants({ active: cameraOn ? 'true' : 'false' })}
-    >
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        width="18"
-        height="18"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
+    <div class={preCallTogglesClass}>
+      <button
+        type="button"
+        aria-label={cameraOn ? 'Turn camera off' : 'Turn camera on'}
+        aria-pressed={cameraOn ? 'true' : 'false'}
+        class={preCallToggleVariants({ active: cameraOn ? 'true' : 'false' })}
       >
-        <path d="M23 7l-7 5 7 5V7z" />
-        <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
-      </svg>
-    </button>
+        <svg
+          class={preCallToggleIconClass}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          {cameraIcon.map((d) => <path d={d} />)}
+        </svg>
+      </button>
 
-    <button
-      type="button"
-      aria-label={micOn ? 'Mute microphone' : 'Unmute microphone'}
-      aria-pressed={micOn}
-      class={preCallToggleVariants({ active: micOn ? 'true' : 'false' })}
-    >
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        width="18"
-        height="18"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
+      <button
+        type="button"
+        aria-label={micOn ? 'Mute microphone' : 'Unmute microphone'}
+        aria-pressed={micOn ? 'true' : 'false'}
+        class={preCallToggleVariants({ active: micOn ? 'true' : 'false' })}
       >
-        <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
-        <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
-        <line x1="12" y1="19" x2="12" y2="23" />
-        <line x1="8" y1="23" x2="16" y2="23" />
-      </svg>
-    </button>
+        <svg
+          class={preCallToggleIconClass}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          {micIcon.map((d) => <path d={d} />)}
+        </svg>
+      </button>
+    </div>
+
+    <div class={preCallMicRowClass}>
+      <span class={preCallDeviceLabelClass} aria-hidden="true">Mic</span>
+      <div role="img" class={preCallMicMeterClass} aria-label={`Mic level: ${litBars} of ${MIC_BAR_COUNT}`}>
+        {preCallMicBarHeights.map((height, i) => (
+          <div
+            class={`${preCallMicBarVariants({ lit: i < litBars ? 'true' : 'false' })} ${height}`}
+            data-lit={i < litBars ? 'true' : 'false'}
+          />
+        ))}
+      </div>
+    </div>
   </div>
+
+  <!-- Device pickers -->
+  {pickers.map(({ label, devices, selected }) => (
+    <label class={preCallDeviceRowClass}>
+      <span class={preCallDeviceLabelClass}>{label}</span>
+      <span class={preCallDeviceFieldClass}>
+        <select class={preCallDeviceSelectClass}>
+          {devices.map((d) => (
+            <option value={d.id} selected={d.id === selected}>{d.label}</option>
+          ))}
+        </select>
+        <svg
+          class={preCallDeviceIconClass}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </span>
+    </label>
+  ))}
 
   <!-- Join button -->
   <button type="button" class={preCallJoinButtonClass}>

@@ -6,6 +6,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'opened.dart';
+import 'theme_sweep.dart';
+
 const _ada = RefractionCommandDialogItem(
   id: 'ada',
   label: 'Ada Lovelace',
@@ -38,6 +41,16 @@ List<RefractionCommandDialogGroup> _find(String query) {
       items: [_notes].where(has).toList(),
     ),
   ];
+}
+
+/// The style of the part of [span] that is exactly [text].
+TextStyle? _styleOf(InlineSpan span, String text) {
+  TextStyle? style;
+  span.visitChildren((child) {
+    if (child is TextSpan && child.text == text) style = child.style;
+    return style == null;
+  });
+  return style;
 }
 
 void main() {
@@ -227,6 +240,72 @@ void main() {
     expect(chosen, ['notes']);
   });
 
+  Widget opened(
+    RefractionCommandSearch onSearch, {
+    RefractionCommandStyle? style,
+  }) => Opened(
+    (context) => RefractionCommandDialog.show(
+      context,
+      onSearch: onSearch,
+      onSelected: (_) {},
+      style: style,
+      filters: const [
+        RefractionCommandDialogFilter(id: 'people', label: 'People'),
+      ],
+    ),
+  );
+
+  testWidgets('the letters that match are heavier, in the colour of the row', (
+    tester,
+  ) async {
+    Future<List<TextStyle>> marks([RefractionMenuStyle? style]) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          key: UniqueKey(),
+          home: RefractionTheme(
+            data: RefractionThemeData.minimalLight().copyWith(
+              componentStyles: [
+                // Of marks in running text, which a menu does not take over.
+                const RefractionHighlightTextStyle(
+                  markStyle: TextStyle(backgroundColor: Color(0xFFFFEE00)),
+                ),
+                ?style,
+              ],
+            ),
+            child: Scaffold(body: opened((_) => _find(''))),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await type(tester, 'ma');
+      await type(tester, 'a');
+      return [
+        for (final label in ['Ada Lovelace', 'Mathematician', 'Alan Turing'])
+          for (final text in tester.widgetList<RichText>(
+            find.descendant(of: result(label), matching: find.byType(RichText)),
+          ))
+            _styleOf(text.text, 'a') ?? _styleOf(text.text, 'A')!,
+      ];
+    }
+
+    final colors = RefractionThemeData.minimalLight().colors;
+    final [active, second, other] = await marks();
+    expect(active.color, colors.accentForeground);
+    expect(second.color, colors.accentForeground);
+    expect(other.color, colors.popoverForeground);
+    for (final mark in [active, second, other]) {
+      expect(mark.backgroundColor, Colors.transparent);
+      expect(mark.fontWeight, FontWeight.w600);
+    }
+
+    const brand = Color(0xFF112233);
+    final branded = await marks(
+      const RefractionMenuStyle(matchStyle: TextStyle(color: brand)),
+    );
+    expect({for (final mark in branded) mark.color}, {brand});
+    expect(branded.first.fontWeight, FontWeight.w600);
+  });
+
   testWidgets('a tap chooses, a disabled one does not; hover marks', (
     tester,
   ) async {
@@ -391,5 +470,108 @@ void main() {
     await key(tester, LogicalKeyboardKey.arrowDown);
     expectActive(tester, 'Item 0');
     expect(find.text('Many'), findsOneWidget);
+  });
+
+  expectReadableInEveryTheme(
+    'a palette with results',
+    () => opened(
+      (query) => const [
+        RefractionCommandDialogGroup(heading: 'People', items: [_ada, _alan]),
+        RefractionCommandDialogGroup(heading: 'Pages', items: [_notes]),
+      ],
+    ),
+  );
+  expectReadableInEveryTheme(
+    'a palette without results',
+    () => opened((query) => const []),
+  );
+  expectReadableInEveryTheme(
+    'a palette that waits',
+    () => opened(
+      (query) => Completer<List<RefractionCommandDialogGroup>>().future,
+    ),
+  );
+
+  testWidgets('a style beats the theme style, which beats the tokens', (
+    tester,
+  ) async {
+    Future<Rect> panel(
+      RefractionCommandStyle? theme,
+      RefractionCommandStyle? own,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          key: UniqueKey(),
+          home: RefractionTheme(
+            data: RefractionThemeData.minimalLight().copyWith(
+              componentStyles: [?theme],
+            ),
+            child: Scaffold(body: opened(_find, style: own)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return tester.getRect(
+        find
+            .ancestor(
+              of: find.byType(TextField),
+              matching: find.byType(ClipRRect),
+            )
+            .last,
+      );
+    }
+
+    const themed = RefractionCommandStyle(dialogWidth: 500, dialogTop: 40);
+    final plain = await panel(null, null);
+    expect(plain.width, moreOrLessEquals(576, epsilon: 2));
+    final branded = await panel(themed, null);
+    expect(branded.width, moreOrLessEquals(500, epsilon: 2));
+    expect(branded.top, moreOrLessEquals(40, epsilon: 1));
+    final own = await panel(
+      themed,
+      const RefractionCommandStyle(dialogWidth: 450),
+    );
+    expect(own.width, moreOrLessEquals(450, epsilon: 2));
+    expect(own.top, branded.top);
+  });
+
+  testWidgets('the search field stays where it is as results come and go', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(opened(_find)));
+    await tester.pumpAndSettle();
+    final field = find.byType(TextField);
+    final top = tester.getTopLeft(field).dy;
+    await tester.enterText(field, 'zzz');
+    await tester.pumpAndSettle();
+    expect(find.text('No results found.'), findsOneWidget);
+    expect(tester.getTopLeft(field).dy, top);
+  });
+
+  testWidgets('old results stay while new ones load, but cannot be chosen', (
+    tester,
+  ) async {
+    final next = Completer<List<RefractionCommandDialogGroup>>();
+    await tester.pumpWidget(
+      app(
+        screen(onSearch: (query) => query.isEmpty ? _find(query) : next.future),
+        still: true,
+      ),
+    );
+    await tester.pump();
+    await key(tester, LogicalKeyboardKey.keyK, LogicalKeyboardKey.controlLeft);
+    await tester.enterText(find.byType(TextField), 'ada');
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Searching…'), findsOneWidget);
+    expect(find.text('Alan Turing'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(chosen, isEmpty);
+    next.complete(_find('ada'));
+    await tester.pumpAndSettle();
+    expect(find.text('Alan Turing'), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(chosen, ['ada']);
   });
 }

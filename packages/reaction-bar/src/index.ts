@@ -16,9 +16,11 @@ export {
 } from './reaction-bar.js'
 
 export {
+  reactionBarTokens,
   reactionBarStyles,
   reactionPillVariants,
   reactionAddButtonStyles,
+  reactionAddIconStyles,
   reactionOverflowButtonStyles,
   reactionChipStyles,
   reactionTooltipStyles,

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { experimental_AstroContainer as AstroContainer } from 'astro/container'
+import { JSDOM } from 'jsdom'
 import TabsComposition from './compositions/tabs.astro'
 import SelectComposition from './compositions/select.astro'
 import DialogComposition from './compositions/dialog.astro'
@@ -17,7 +18,9 @@ import InteractiveComposer from '../dist/astro-composer/InteractiveComposer.astr
 import SkipToContent from '../dist/astro-skip-to-content/SkipToContent.astro'
 import Toaster from '../dist/astro-toast/Toaster.astro'
 import Toast from '../dist/astro-toast/Toast.astro'
+import Callout from '../dist/astro-callout/Callout.astro'
 import VideoTile from '../dist/astro-video-tile/VideoTile.astro'
+import { openTag, textIn } from './tags'
 
 /**
  * Deep render tests for the stateful / ARIA-heavy adapters. Multi-part
@@ -53,7 +56,6 @@ describe('astro-tabs (composed)', () => {
     expect(html).toContain('data-rfr-tabs')
     expect(html).toContain('data-rfr-tabs-value="account"')
     expect(html).toContain('data-orientation="horizontal"')
-    expect(html).toContain('data-rfr-tabs-id-prefix')
 
     // Structure + roles.
     expect(html).toContain('role="tablist"')
@@ -61,12 +63,18 @@ describe('astro-tabs (composed)', () => {
     expect(count(html, 'role="tabpanel"')).toBe(2)
 
     // Selected vs unselected trigger.
-    expect(html).toMatch(
-      /<button[^>]*aria-selected="true"[^>]*tabindex="0"[^>]*data-rfr-tab-value="account"[^>]*>\s*Account\s*<\/button>/
-    )
-    expect(html).toMatch(
-      /<button[^>]*aria-selected="false"[^>]*tabindex="-1"[^>]*data-rfr-tab-value="profile"[^>]*>\s*Profile\s*<\/button>/
-    )
+    const account = openTag(html, 'button', 'aria-selected="true"', 'tabindex="0"', 'data-rfr-tab-value="account"')
+    expect(textIn(html, account)).toBe('Account')
+    const profile = openTag(html, 'button', 'aria-selected="false"', 'tabindex="-1"', 'data-rfr-tab-value="profile"')
+    expect(textIn(html, profile)).toBe('Profile')
+
+    // Each tab names its panel, and the panel its tab.
+    for (const value of ['account', 'profile']) {
+      const tab = openTag(html, 'button', `data-rfr-tab-value="${value}"`)
+      const panel = openTag(html, 'div', `data-rfr-tab-panel="${value}"`)
+      expect(tab).toContain(`aria-controls="${panel.match(/ id="([^"]+)"/)?.[1]}"`)
+      expect(panel).toContain(`aria-labelledby="${tab.match(/ id="([^"]+)"/)?.[1]}"`)
+    }
 
     // Active panel visible, inactive panel hidden; slot content rendered.
     expect(html).toMatch(/<div[^>]*data-rfr-tab-panel="account"[^>]*>\s*Account panel content\s*<\/div>/)
@@ -87,15 +95,15 @@ describe('astro-select (composed)', () => {
     // Trigger: collapsed combobox showing the selected value.
     expect(html).toContain('role="combobox"')
     expect(html).toContain('aria-expanded="false"')
-    expect(html).toMatch(/data-rfr-select-value-text>\s*Apple\s*<\/span>/)
+    expect(textIn(html, openTag(html, 'span', 'data-rfr-select-value-text'))).toBe('Apple')
 
     // Listbox starts hidden.
     expect(html).toMatch(/<div[^>]*role="listbox"[^>]*hidden/)
 
     // Options: selected and disabled states.
     expect(count(html, 'role="option"')).toBe(2)
-    expect(html).toMatch(/<div[^>]*role="option"[^>]*aria-selected="true"[^>]*data-rfr-select-item-value="apple"/)
-    expect(html).toMatch(/<div[^>]*role="option"[^>]*aria-disabled="true"[^>]*data-rfr-select-item-value="banana"/)
+    openTag(html, 'div', 'role="option"', 'aria-selected="true"', 'data-rfr-select-item="apple"')
+    openTag(html, 'div', 'role="option"', 'aria-disabled="true"', 'data-rfr-select-item="banana"')
   })
 })
 
@@ -105,7 +113,6 @@ describe('astro-dialog (composed)', () => {
 
     // Root reflects defaultOpen in its state machine attributes.
     expect(html).toContain('data-rfr-dialog')
-    expect(html).toContain('data-rfr-dialog-modal="true"')
     expect(html).toContain('data-state="open"')
 
     // Trigger advertises the popup.
@@ -113,8 +120,10 @@ describe('astro-dialog (composed)', () => {
     expect(html).toContain('Open settings')
 
     // Content carries the dialog role + modality (client script unhides it).
-    expect(html).toMatch(/<div[^>]*role="dialog"[^>]*aria-modal="true"/)
-    expect(html).toContain('data-rfr-dialog-content')
+    const content = openTag(html, 'div', 'data-rfr-dialog-content', 'role="dialog"', 'aria-modal="true"')
+    const id = content.match(/ id="([^"]+)"/)?.[1]
+    expect(id).toBeTruthy()
+    openTag(html, 'button', 'data-rfr-dialog-trigger', `aria-controls="${id}"`)
 
     // Title/description slots.
     expect(html).toMatch(/<h2[^>]*data-rfr-dialog-title[^>]*>\s*Settings\s*<\/h2>/)
@@ -164,7 +173,8 @@ describe('astro-dropdown-menu (composed)', () => {
     const html = await render(DropdownMenuComposition)
 
     expect(html).toContain('data-rfr-dropdown-menu')
-    expect(html).toMatch(/<button[^>]*data-rfr-dropdown-trigger[^>]*aria-haspopup="menu"[^>]*aria-expanded="false"[^>]*>\s*Actions\s*<\/button>/)
+    const trigger = openTag(html, 'button', 'data-rfr-dropdown-trigger', 'aria-haspopup="menu"', 'aria-expanded="false"')
+    expect(textIn(html, trigger)).toBe('Actions')
 
     // Menu starts hidden.
     expect(html).toMatch(/<div[^>]*role="menu"[^>]*hidden/)
@@ -193,7 +203,7 @@ describe('astro-toast (Toaster + Toast composed)', () => {
   it('renders the toaster as a labelled region with a polite and an assertive live region', async () => {
     const html = await render(ToasterComposition)
 
-    expect(html).toMatch(/<div[^>]*data-rfr-toaster[^>]*role="region"[^>]*aria-label="Notifications"/)
+    openTag(html, 'div', 'data-rfr-toaster', 'role="region"', 'aria-label="Notifications"')
     expect(html).toContain('data-rfr-toast-dismiss-label="Dismiss"')
     for (const politeness of ['polite', 'assertive']) {
       expect(html).toMatch(
@@ -207,17 +217,19 @@ describe('astro-toast (Toaster + Toast composed)', () => {
   it('renders a title above the message, an action button and a labelled dismiss button', async () => {
     const html = await render(ToasterComposition)
 
-    expect(html).toMatch(/<div[^>]*class="text-sm font-semibold"[^>]*data-rfr-toast-title[^>]*>\s*Draft deleted\s*<\/div>/)
+    expect(html).toMatch(/<div[^>]*class="\[font-weight:var\(--rfr-toast-title-font-weight,600\)\]"[^>]*data-rfr-toast-title[^>]*>\s*Draft deleted\s*<\/div>/)
     expect(html).toMatch(
-      /<div[^>]*class="text-sm opacity-90"[^>]*data-rfr-toast-message[^>]*>\s*It is no longer in your drafts.\s*<\/div>/
+      /<div[^>]*class="mt-0\.5 text-\[color:var\(--rfr-toast-description-fg,hsl\(var\(--popover-foreground\)\/0\.8\)\)\]"[^>]*data-rfr-toast-message[^>]*>\s*It is no longer in your drafts.\s*<\/div>/
     )
     // A toast without a title keeps its message unstyled.
     expect(html).toMatch(/<div[^>]*class="min-w-0 flex-1 break-words"[^>]*data-rfr-toast-message[^>]*>\s*Saved successfully\s*<\/div>/)
-    expect(html).toMatch(/<button[^>]*type="button"[^>]*class="[^"]*focus-visible:ring-2[^"]*"[^>]*data-rfr-toast-action[^>]*>\s*Undo\s*<\/button>/)
+    // The focus outline is Button's, in the toast's colour.
+    const ring = ['focus-visible:[outline:2px_solid_var(--rfr-button-ring,', '[--rfr-button-ring:var(--rfr-toast-ring,']
+    const action = openTag(html, 'button', 'data-rfr-toast-action', 'type="button"', ...ring)
+    expect(textIn(html, action)).toBe('Undo')
     expect(count(html, 'data-rfr-toast-action')).toBe(1)
-    expect(html).toMatch(
-      /<button[^>]*data-rfr-toast-dismiss[^>]*class="[^"]*focus-visible:ring-2[^"]*"[^>]*aria-label="Dismiss"[^>]*>\s*<span aria-hidden="true">&times;<\/span>/
-    )
+    const dismiss = openTag(html, 'button', 'data-rfr-toast-dismiss', 'aria-label="Dismiss"', ...ring)
+    expect(html.slice(html.indexOf(dismiss) + dismiss.length)).toMatch(/^\s*<span aria-hidden="true">&times;<\/span>/)
   })
 
   it('lets the toaster name and the dismiss label be translated', async () => {
@@ -246,9 +258,27 @@ describe('astro-toast (Toaster + Toast composed)', () => {
     const html = await render(ToasterComposition)
     const toast = html.match(/<div[^>]*data-rfr-toast-variant="success"[^>]*>/)?.[0] ?? ''
 
-    expect(toast).toMatch(/\bbg-background\b/)
-    expect(toast).toMatch(/\bfrom-success\/10\b/)
+    expect(toast).toContain('bg-[color:var(--rfr-toast-bg,hsl(var(--popover)))]')
+    expect(toast).toContain('bg-[image:linear-gradient(var(--rfr-toast-success-bg,hsl(var(--success)/0.08)),')
     expect(toast).not.toMatch(/\bbg-success\/10\b/)
+  })
+
+  it('draws an icon for each status, which the caller can replace or drop', async () => {
+    const icon = /aria-hidden="true"[^>]*data-rfr-toast-icon[^>]*>\s*<svg[\s\S]*?<path d="([^"]+)"/
+    const shapes = new Set<string>()
+    for (const variant of ['success', 'error', 'warning']) {
+      shapes.add((await render(Toast, { props: { variant, message: 'Saved' } })).match(icon)?.[1] ?? '')
+    }
+    expect(shapes.size).toBe(3)
+    expect(shapes).not.toContain('')
+
+    const replaced = await render(Toast, { props: { variant: 'error', message: 'Saved' }, slots: { icon: '<b>!</b>' } })
+    expect(replaced).toMatch(/data-rfr-toast-icon[^>]*>\s*<b>!<\/b>\s*<\/span>/)
+    expect(replaced).not.toContain('<svg')
+
+    for (const props of [{ message: 'Saved' }, { variant: 'error', message: 'Saved', icon: false }]) {
+      expect(await render(Toast, { props })).not.toContain('data-rfr-toast-icon')
+    }
   })
 
   it('wraps the message in a column that shrinks and breaks long words', async () => {
@@ -258,20 +288,40 @@ describe('astro-toast (Toaster + Toast composed)', () => {
   })
 })
 
+describe('astro-callout', () => {
+  it('draws an icon for each status, which the caller can replace or drop', async () => {
+    const icon = /aria-hidden="true"[^>]*data-slot="callout-icon"[^>]*>\s*<svg[\s\S]*?<path d="([^"]+)"/
+    const shapes = new Set<string>()
+    for (const variant of ['success', 'warning', 'destructive', 'info']) {
+      shapes.add((await render(Callout, { props: { variant }, slots: { default: 'Text' } })).match(icon)?.[1] ?? '')
+    }
+    expect(shapes.size).toBe(4)
+    expect(shapes).not.toContain('')
+
+    const replaced = await render(Callout, { props: { variant: 'info' }, slots: { default: 'Text', icon: '<b>!</b>' } })
+    expect(replaced).toMatch(/data-slot="callout-icon"[^>]*>\s*<b>!<\/b>\s*<\/span>/)
+    expect(replaced).not.toContain('<svg')
+
+    for (const props of [{}, { variant: 'info', icon: false }]) {
+      expect(await render(Callout, { props, slots: { default: 'Text' } })).not.toContain('callout-icon')
+    }
+  })
+})
+
 describe('astro-switch', () => {
   it('renders switch role with checked ARIA and form input', async () => {
     const html = await render(Switch, {
       props: { checked: true, name: 'notifications' },
     })
 
-    expect(html).toMatch(/<button[^>]*role="switch"[^>]*aria-checked="true"[^>]*data-state="checked"/)
+    openTag(html, 'button', 'role="switch"', 'aria-checked="true"', 'data-state="checked"')
     expect(html).toMatch(/<input[^>]*type="hidden"[^>]*name="notifications"[^>]*value="true"/)
   })
 
   it('renders unchecked state by default', async () => {
     const html = await render(Switch)
 
-    expect(html).toMatch(/<button[^>]*role="switch"[^>]*aria-checked="false"[^>]*data-state="unchecked"/)
+    openTag(html, 'button', 'role="switch"', 'aria-checked="false"', 'data-state="unchecked"')
   })
 })
 
@@ -380,7 +430,10 @@ describe('astro-file-tree', () => {
   })
 
   it('collapses parents by default (only root rows visible)', async () => {
-    const html = await render(FileTree, { props: { nodes: NODES } })
+    const { body } = new JSDOM(await render(FileTree, { props: { nodes: NODES } })).window.document
+    // The rows of a closed folder wait in the page, hidden, until the script opens it.
+    body.querySelectorAll('[role="group"][hidden]').forEach((list) => list.remove())
+    const html = body.innerHTML
 
     expect(count(html, 'role="treeitem"')).toBe(2)
     expect(count(html, 'role="group"')).toBe(0)
@@ -396,7 +449,7 @@ describe('astro-slider', () => {
     })
 
     // 43 rounds to the nearest step (45) via the headless core.
-    expect(html).toMatch(/<input[^>]*type="range"[^>]*data-rfr-slider[^>]*role="slider"/)
+    openTag(html, 'input', 'type="range"', 'data-rfr-slider', 'role="slider"')
     expect(html).toContain('aria-valuemin="0"')
     expect(html).toContain('aria-valuemax="100"')
     expect(html).toContain('aria-valuenow="45"')
@@ -420,7 +473,7 @@ describe('astro-skip-to-content', () => {
 
     expect(html).toMatch(/<a[^>]*href="#content"[^>]*data-slot="skip-to-content"/)
     // Off-screen until focused (the core's variant classes carry the behavior).
-    expect(html).toContain('-translate-y-16')
+    expect(html).toContain('-translate-y-[calc(100%+2*var(--rfr-skip-to-content-offset,1rem))]')
     expect(html).toContain('focus:translate-y-0')
     expect(html).toContain('Skip to content')
   })
@@ -468,7 +521,7 @@ describe('astro-date-picker presets', () => {
     for (const { tag } of buttons) {
       expect(tag).toContain('type="button"')
       expect(tag).toContain(`aria-controls="${inputId}"`)
-      expect(tag).toContain('focus-visible:ring-2')
+      expect(tag).toContain('focus-visible:[outline:2px_solid_var(--rfr-button-ring,')
       expect(tag).not.toMatch(DISABLED)
     }
   })
@@ -486,7 +539,7 @@ describe('astro-date-picker presets', () => {
         ],
       },
     })
-    expect(html).toContain('<input id="due-date"')
+    openTag(html, 'input', ' id="due-date"')
     expect(html).toContain('aria-label="Atajos de fecha"')
     const buttons = presetButtons(html)
     expect(buttons.map(({ label }) => label)).toEqual(['Hoy', 'Mañana', 'Next week', 'En dos semanas'])

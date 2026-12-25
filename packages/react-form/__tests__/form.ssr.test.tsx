@@ -12,8 +12,11 @@ import {
   useForm,
 } from '../src/index.js'
 
-function EmailForm({ message }: { message?: string }) {
-  const form = useForm({ defaultValues: { email: '' } })
+function EmailForm({ message, described = true, error }: { message?: string; described?: boolean; error?: string }) {
+  const form = useForm({
+    defaultValues: { email: '' },
+    errors: error ? { email: { type: 'required', message: error } } : undefined,
+  })
   return (
     <Form {...form}>
       <form>
@@ -26,7 +29,7 @@ function EmailForm({ message }: { message?: string }) {
               <FormControl>
                 <input {...field} />
               </FormControl>
-              <FormDescription>We never share your email.</FormDescription>
+              {described && <FormDescription>We never share your email.</FormDescription>}
               <FormMessage>{message}</FormMessage>
             </FormItem>
           )}
@@ -40,7 +43,7 @@ describe('Form primitives (SSR)', () => {
   it('renders the FormItem/FormLabel/FormControl/FormDescription structure with ARIA wiring', () => {
     const html = renderToString(<EmailForm />)
     // FormItem wrapper div
-    expect(html).toContain('class="space-y-2"')
+    expect(html).toMatch(/<div class="flex min-w-0 flex-col /)
     // Label and control share the generated -form-item id
     expect(html).toMatch(/<label[^>]*for="[^"]+-form-item"/)
     expect(html).toMatch(/<input[^>]*id="[^"]+-form-item"/)
@@ -49,6 +52,13 @@ describe('Form primitives (SSR)', () => {
     expect(html).not.toContain('aria-invalid')
     // Description text rendered
     expect(html).toContain('We never share your email.')
+  })
+
+  it('describes the control only by words that are there', () => {
+    expect(renderToString(<EmailForm described={false} />)).not.toContain('aria-describedby')
+    expect(renderToString(<EmailForm described={false} error="Enter your email." />)).toMatch(
+      /aria-describedby="[^" ]+-form-item-message"/,
+    )
   })
 
   it('binds the label htmlFor and control id to the same field id', () => {

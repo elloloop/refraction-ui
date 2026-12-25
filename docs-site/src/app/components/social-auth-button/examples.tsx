@@ -27,6 +27,7 @@ export function SocialAuthButtonExamples({ section }: SocialAuthButtonExamplesPr
     return (
       <div className="rounded-xl border border-border bg-card p-8">
         <div className="grid max-w-sm gap-3">
+          <SocialAuthButton provider="google" />
           <SocialAuthButton provider="google" loading />
           <SocialAuthButton provider="github" disabled />
         </div>
@@ -36,9 +37,10 @@ export function SocialAuthButtonExamples({ section }: SocialAuthButtonExamplesPr
 
   if (section === 'last-used') {
     return (
-      <div className="rounded-xl border border-border bg-card p-8 pt-10">
-        <div className="grid max-w-sm gap-4">
+      <div className="rounded-xl border border-border bg-card p-8">
+        <div className="grid max-w-sm gap-3">
           <SocialAuthButton provider="google" lastUsed />
+          <SocialAuthButton provider="github" />
         </div>
       </div>
     )

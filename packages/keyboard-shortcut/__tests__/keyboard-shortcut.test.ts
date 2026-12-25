@@ -1,7 +1,9 @@
 import { describe, it, expect, vi } from 'vitest'
 import { createKeyboardShortcut, formatShortcut } from '../src/keyboard-shortcut.js'
 import {
+  keyboardShortcutTokens,
   shortcutBadgeStyles,
+  shortcutComboStyles,
   shortcutKeyStyles,
   shortcutSeparatorStyles,
 } from '../src/keyboard-shortcut.styles.js'
@@ -127,6 +129,38 @@ describe('handler', () => {
     const result = api.handler(event)
     expect(result).toBe(true)
   })
+
+  it('hears Option with a letter on a Mac, which types another character', () => {
+    const api = createKeyboardShortcut({ keys: ['Alt', 'N'], onTrigger: vi.fn() })
+    expect(api.handler(createKeyEvent({ key: 'Dead', code: 'KeyN', altKey: true }))).toBe(true)
+    expect(api.handler(createKeyEvent({ key: 'Dead', code: 'KeyE', altKey: true }))).toBe(false)
+  })
+
+  it('hears a sign that needs Shift to be typed, whichever keys the layout asks for', () => {
+    const api = createKeyboardShortcut({ keys: ['?'], onTrigger: vi.fn() })
+    expect(api.handler(createKeyEvent({ key: '?', shiftKey: true }))).toBe(true)
+    expect(api.handler(createKeyEvent({ key: '?' }))).toBe(true)
+    expect(api.handler(createKeyEvent({ key: '?', shiftKey: true, ctrlKey: true }))).toBe(false)
+  })
+
+  it('still tells a letter from the same letter with Shift', () => {
+    const api = createKeyboardShortcut({ keys: ['K'], onTrigger: vi.fn() })
+    expect(api.handler(createKeyEvent({ key: 'k' }))).toBe(true)
+    expect(api.handler(createKeyEvent({ key: 'K', shiftKey: true }))).toBe(false)
+  })
+
+  it('leaves a character on its own to the field it is typed into', () => {
+    const field = { tagName: 'TEXTAREA' } as unknown as EventTarget
+    const box = { tagName: 'INPUT', type: 'checkbox' } as unknown as EventTarget
+    const onTrigger = vi.fn()
+    const help = createKeyboardShortcut({ keys: ['?'], onTrigger })
+    const typed = createKeyEvent({ key: '?', shiftKey: true, target: field })
+    expect(help.handler(typed)).toBe(false)
+    expect(typed.preventDefault).not.toHaveBeenCalled()
+    expect(help.handler(createKeyEvent({ key: '?', shiftKey: true, target: box }))).toBe(true)
+    expect(createKeyboardShortcut({ keys: ['Ctrl', 'K'], onTrigger }).handler(createKeyEvent({ ctrlKey: true, target: field }))).toBe(true)
+    expect(createKeyboardShortcut({ keys: ['Escape'], onTrigger }).handler(createKeyEvent({ key: 'Escape', target: field }))).toBe(true)
+  })
 })
 
 describe('normalizeKey', () => {
@@ -221,6 +255,13 @@ describe('styles', () => {
   })
 
   it('exports separator styles', () => {
-    expect(shortcutSeparatorStyles).toContain('text-muted-foreground')
+    expect(shortcutSeparatorStyles).toContain('hsl(var(--muted-foreground))')
+  })
+
+  it('reads every custom property it declares, with the fallback it declares', () => {
+    const everyClass = [shortcutBadgeStyles, shortcutComboStyles, shortcutKeyStyles, shortcutSeparatorStyles].join(' ')
+    for (const { variable, fallback } of Object.values(keyboardShortcutTokens.tokens)) {
+      expect(everyClass).toContain(`var(${variable},${fallback.replaceAll(' ', '_')})`)
+    }
   })
 })

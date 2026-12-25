@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'theme_sweep.dart';
+
 Widget app(
   Widget child, {
   TextDirection direction = TextDirection.ltr,
@@ -217,6 +219,18 @@ void main() {
     expect(seeks, isEmpty);
   });
 
+  testWidgets('marks no place in a note that cannot be played', (tester) async {
+    Finder playhead() => find.descendant(
+      of: find.ancestor(of: wave().first, matching: find.byType(Stack)).first,
+      matching: find.byType(Align),
+    );
+    await tester.pumpWidget(app(note()));
+    expect(playhead(), findsOneWidget);
+
+    await tester.pumpWidget(app(note(status: RefractionVoiceNoteStatus.error)));
+    expect(playhead(), findsNothing);
+  });
+
   testWidgets('fits large text in a narrow space', (tester) async {
     await tester.pumpWidget(
       app(
@@ -227,5 +241,93 @@ void main() {
       ),
     );
     expect(tester.takeException(), isNull);
+  });
+
+  expectReadableInEveryTheme(
+    'a voice note in every status',
+    () => Column(
+      spacing: 12,
+      children: [
+        for (final status in RefractionVoiceNoteStatus.values)
+          note(status: status),
+      ],
+    ),
+  );
+
+  testWidgets('draws a silent moment as a dot', (tester) async {
+    await tester.pumpWidget(
+      app(
+        RefractionVoiceNote(
+          samples: const [0, double.nan, -0.5, 2],
+          onPlay: () {},
+          onPause: () {},
+          onSeek: (_) {},
+        ),
+      ),
+    );
+    expect(tester.widget<RefractionWaveform>(wave()).samples, [
+      0.2,
+      0.2,
+      0.5,
+      2,
+    ]);
+  });
+
+  testWidgets('draws a row of dots when there are no samples', (tester) async {
+    await tester.pumpWidget(
+      app(
+        RefractionVoiceNote(
+          samples: const [],
+          onPlay: () {},
+          onPause: () {},
+          onSeek: (_) {},
+        ),
+      ),
+    );
+    expect(tester.widget<RefractionWaveform>(wave()).samples, [0.1]);
+  });
+
+  testWidgets('a style beats the theme style, which beats the tokens', (
+    tester,
+  ) async {
+    const own = Color(0xFF112233);
+    const themed = Color(0xFF445566);
+    final data = RefractionThemeData.minimalLight().copyWith(
+      componentStyles: const [
+        RefractionVoiceNoteStyle(playedColor: themed, unplayedColor: themed),
+      ],
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: data,
+          child: Scaffold(
+            body: RefractionVoiceNote(
+              samples: const [1],
+              duration: const Duration(seconds: 4),
+              onPlay: () {},
+              onPause: () {},
+              onSeek: (_) {},
+              style: const RefractionVoiceNoteStyle(
+                playedColor: own,
+                speedColor: own,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final waves = tester.widgetList<RefractionWaveform>(
+      find.byType(RefractionWaveform),
+    );
+    expect([for (final wave in waves) wave.color], [themed, own]);
+    expect(
+      tester.widget<Text>(find.text('0:00 / 0:04')).style!.color,
+      data.colors.mutedForeground,
+    );
+    expect(
+      DefaultTextStyle.of(tester.element(find.text('1×'))).style.color,
+      own,
+    );
   });
 }

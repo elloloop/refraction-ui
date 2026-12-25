@@ -42,10 +42,8 @@ const { ariaProps, dataAttributes } = createLiveTranscript()
 
 <div
   class={cn(liveTranscriptVariants({ compact: compactVariant }), className)}
-  {...ariaProps}
-  {...dataAttributes}
   tabindex={tabindex}
-  {...rest}
+  {...{ ...ariaProps, ...dataAttributes, ...rest }}
 >
   {
     blocks.map((block) => (

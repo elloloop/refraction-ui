@@ -1,6 +1,88 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../internal/field_frame.dart';
+import '../internal/field_text.dart';
+import '../internal/message_bubble.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import '../theme/refraction_theme_data.dart';
+
+/// The look of a [RefractionRichChatInput].
+///
+/// What a field leaves out comes from the theme's tokens.
+class RefractionRichChatInputStyle
+    extends RefractionComponentStyle<RefractionRichChatInputStyle> {
+  /// The fill.
+  final Color? background;
+
+  /// The text.
+  final Color? foreground;
+
+  /// The words of the empty field.
+  final Color? placeholderColor;
+
+  /// The icons beside the text, unless they have a color of their own.
+  final Color? iconColor;
+
+  /// The outline.
+  final Color? borderColor;
+
+  /// The outline under the pointer.
+  final Color? hoverBorderColor;
+
+  /// The outline's width.
+  final double? borderWidth;
+
+  /// The focus ring.
+  final Color? focusRingColor;
+
+  /// The corners.
+  final BorderRadius? borderRadius;
+
+  /// The shadow.
+  final List<BoxShadow>? shadow;
+
+  /// The room between the outline and the text or icons.
+  final EdgeInsetsGeometry? padding;
+
+  /// The text, on top of the theme's. Its color is [foreground].
+  final TextStyle? textStyle;
+
+  /// Creates a style. Everything is optional.
+  const RefractionRichChatInputStyle({
+    this.background,
+    this.foreground,
+    this.placeholderColor,
+    this.iconColor,
+    this.borderColor,
+    this.hoverBorderColor,
+    this.borderWidth,
+    this.focusRingColor,
+    this.borderRadius,
+    this.shadow,
+    this.padding,
+    this.textStyle,
+  });
+
+  @override
+  RefractionRichChatInputStyle merge(RefractionRichChatInputStyle? other) {
+    if (other == null) return this;
+    return RefractionRichChatInputStyle(
+      background: background ?? other.background,
+      foreground: foreground ?? other.foreground,
+      placeholderColor: placeholderColor ?? other.placeholderColor,
+      iconColor: iconColor ?? other.iconColor,
+      borderColor: borderColor ?? other.borderColor,
+      hoverBorderColor: hoverBorderColor ?? other.hoverBorderColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+      borderRadius: borderRadius ?? other.borderRadius,
+      shadow: shadow ?? other.shadow,
+      padding: padding ?? other.padding,
+      textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
+    );
+  }
+}
 
 /// A multi-line text input tailored for chat composition.
 ///
@@ -50,8 +132,12 @@ class RefractionRichChatInput extends StatefulWidget {
   /// Defaults to `5`.
   final int maxLines;
 
-  /// When true, the field is read-only and rendered with the muted palette.
+  /// When true, the field is read-only and dimmed.
   final bool disabled;
+
+  /// The look of this one field. What it leaves out comes from the
+  /// [RefractionRichChatInputStyle] of the theme, and then from its tokens.
+  final RefractionRichChatInputStyle? style;
 
   /// Creates a [RefractionRichChatInput].
   const RefractionRichChatInput({
@@ -65,6 +151,7 @@ class RefractionRichChatInput extends StatefulWidget {
     this.minLines = 1,
     this.maxLines = 5,
     this.disabled = false,
+    this.style,
   });
 
   @override
@@ -81,16 +168,18 @@ class _RefractionRichChatInputState extends State<RefractionRichChatInput> {
     super.initState();
     _controller = widget.controller ?? TextEditingController();
     _controller.addListener(_handleTextChange);
+    _focusNode.addListener(_handleFocusChange);
   }
 
   @override
   void didUpdateWidget(RefractionRichChatInput oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.controller != null && widget.controller != _controller) {
-      _controller.removeListener(_handleTextChange);
-      _controller = widget.controller!;
-      _controller.addListener(_handleTextChange);
-    }
+    if (widget.controller == oldWidget.controller) return;
+    _controller.removeListener(_handleTextChange);
+    // Only the field's own controller is the field's to dispose of.
+    if (oldWidget.controller == null) _controller.dispose();
+    _controller = widget.controller ?? TextEditingController();
+    _controller.addListener(_handleTextChange);
   }
 
   @override
@@ -103,6 +192,8 @@ class _RefractionRichChatInputState extends State<RefractionRichChatInput> {
     _focusNode.dispose();
     super.dispose();
   }
+
+  void _handleFocusChange() => setState(() {});
 
   void _handleTextChange() {
     if (widget.onChanged != null) {
@@ -120,10 +211,25 @@ class _RefractionRichChatInputState extends State<RefractionRichChatInput> {
     }
   }
 
+  /// An icon or button beside the text. It lies level with the last line, as
+  /// high as that line when it is smaller.
+  Widget _slot(Widget child, double lineHeight) => ConstrainedBox(
+    constraints: BoxConstraints(minHeight: lineHeight),
+    child: Center(widthFactor: 1, heightFactor: 1, child: child),
+  );
+
   @override
   Widget build(BuildContext context) {
     final theme = RefractionTheme.of(context).data;
-    final colors = theme.colors;
+    final RefractionThemeData(:colors) = theme;
+    final style = RefractionComponentStyle.resolve(context, widget.style);
+    final text = fieldText(
+      theme.resolvedTypography.body.merge(style?.textStyle),
+    );
+    final lineHeight =
+        MediaQuery.textScalerOf(context).scale(text.fontSize!) *
+            (text.height ?? 1.5) +
+        2 * theme.spacingSm;
 
     return Focus(
       onKeyEvent: (node, event) {
@@ -136,65 +242,72 @@ class _RefractionRichChatInputState extends State<RefractionRichChatInput> {
         }
         return KeyEventResult.ignored;
       },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOutCubic,
-        decoration: BoxDecoration(
-          color: widget.disabled ? colors.muted : colors.background,
-          border: Border.all(color: colors.border),
-          borderRadius: BorderRadius.circular(theme.borderRadius),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 4,
-              offset: const Offset(0, 2),
+      child: FieldFrame(
+        focused: _focusNode.hasFocus,
+        disabled: widget.disabled,
+        onTap: _focusNode.requestFocus,
+        background: style?.background,
+        borderColor: style?.borderColor,
+        hoverBorderColor: style?.hoverBorderColor,
+        focusRingColor: style?.focusRingColor,
+        borderWidth: style?.borderWidth,
+        borderRadius:
+            style?.borderRadius ?? BorderRadius.circular(bubbleRadius(theme)),
+        padding:
+            style?.padding ??
+            EdgeInsets.symmetric(
+              horizontal: theme.spacingMd,
+              vertical: theme.spacingXs,
             ),
-          ],
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            if (widget.prefixIcon != null) ...[
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4, right: 8),
-                child: widget.prefixIcon!,
-              ),
-            ],
-            Expanded(
-              child: TextField(
-                controller: _controller,
-                focusNode: _focusNode,
-                minLines: widget.minLines,
-                maxLines: widget.maxLines,
-                enabled: !widget.disabled,
-                textInputAction: TextInputAction.newline,
-                style: theme.textStyle.copyWith(
-                  fontSize: 15,
-                  color: widget.disabled
-                      ? colors.mutedForeground
-                      : colors.foreground,
-                ),
-                decoration: InputDecoration(
-                  hintText: widget.placeholder,
-                  hintStyle: theme.textStyle.copyWith(
-                    color: colors.mutedForeground,
+        shadow: style?.shadow ?? theme.elevationSm,
+        child: IconTheme.merge(
+          data: IconThemeData(
+            size: 20,
+            color: style?.iconColor ?? colors.mutedForeground,
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            spacing: theme.spacingSm,
+            children: [
+              if (widget.prefixIcon case final icon?) _slot(icon, lineHeight),
+              Expanded(
+                child: TextSelectionTheme(
+                  data: TextSelectionThemeData(
+                    cursorColor: colors.primary,
+                    selectionColor: colors.primary.withValues(alpha: 0.2),
+                    selectionHandleColor: colors.primary,
                   ),
-                  isDense: true,
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                  child: TextField(
+                    controller: _controller,
+                    focusNode: _focusNode,
+                    minLines: widget.minLines,
+                    maxLines: widget.maxLines,
+                    enabled: !widget.disabled,
+                    textInputAction: TextInputAction.newline,
+                    cursorColor: colors.primary,
+                    style: text.copyWith(
+                      color: style?.foreground ?? colors.foreground,
+                    ),
+                    decoration: InputDecoration(
+                      hintText: widget.placeholder,
+                      hintStyle: text.copyWith(
+                        color: style?.placeholderColor ?? colors.placeholder,
+                      ),
+                      isDense: true,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      disabledBorder: InputBorder.none,
+                      contentPadding: EdgeInsets.symmetric(
+                        vertical: theme.spacingSm,
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ),
-            if (widget.suffixIcon != null) ...[
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4, left: 8),
-                child: widget.suffixIcon!,
-              ),
+              if (widget.suffixIcon case final icon?) _slot(icon, lineHeight),
             ],
-          ],
+          ),
         ),
       ),
     );

@@ -10,7 +10,7 @@ export interface EditorTabData {
   icon?: string
   /** Whether the tab has unsaved changes (shows a dirty dot). */
   dirty?: boolean
-  /** Whether the tab shows a close button. */
+  /** Whether the tab can be closed: with its close button, or with the Delete key. */
   closable?: boolean
 }
 

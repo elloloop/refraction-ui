@@ -1,0 +1,76 @@
+---
+"@refraction-ui/react": minor
+"@refraction-ui/astro": minor
+---
+
+Gaps found while building screens
+
+- The chosen one of `Tabs`, `SegmentedControl` and the segments of `ThemeToggle` and `Conversation` is lighter than its track in dark mode too, where it looked pressed in. `--rfr-tabs-trigger-bg-active` and `--rfr-segmented-control-item-bg-checked` still set it.
+- `NumberedSteps` keeps its rows even where its columns do not fit: four steps go from four columns to two, never to three and one.
+- `getInitials` keeps an emoji or an accented letter whole, and leaves two capitals such as "JD" as they are. `Avatar`, `AvatarGroup`, `ThreadSummary` and `IncomingCallCard` use it.
+- `AuthShell` in React takes `aria-label` and `aria-labelledby`, as it does in Astro.
+- `SocialAuthRow` has two columns where two buttons fit in the row itself, not by the width of the window. `--rfr-social-auth-button-row-min-width` is the least a button needs.
+- `MessageRow` calls `onLongPress` for a held finger or pen only. A held mouse button, which is about to select text, no longer opens what a long press opens.
+- `useJumpToLatest` with `stickToEnd` also follows a last message that grows while it is being written, and a list that changes its height. A reader who scrolls up is never pulled back, and without `stickToEnd` the pill shows as soon as the end is out of view.
+- `AppShell.Header` has the button for the drawer only when the shell has a sidebar, and `hideToggle` leaves it out. The `sidebarCollapsedOnTablet` setting narrows the sidebar to its icons between the two breakpoints.
+- `AppShell.Content` with a `maxWidth` narrows what is inside, so the scrollbar stays at the edge. `className` then goes to the narrowed content.
+- `BottomNav` inside `AppShell.MobileNav` makes one landmark, fixed once. Elsewhere `position="static"` keeps it where it stands.
+- `BottomNav` and `AdaptiveTabNav` show a `count` on an item, said to a screen reader in the words of `formatCountLabel`.
+- `Navbar` keeps its links behind a menu button on a phone, where they were out of reach. `hideMenu` leaves the button out and `menuLabel` names it.
+- `Sidebar` shows inside the drawer of `AppShell`, a `Sheet` and a `Dialog` on a phone, and draws the `children` of an item, which open and close below it.
+- `Sidebar`, `Navbar` and `BottomNav` in React take `renderLink`, for the link of your router.
+- `Snackbar` stands above a `BottomNav` or `AdaptiveTabNav` at the bottom of the window.
+- `PageHeader` has `fullWidthActions`: on a phone the actions fill the width.
+- `TableOfContents` marks the right section after scrolling back up, at the end of the page, and when it appears in the middle of an article.
+- `MarkdownRenderer` gives headings ids to link to with `headingIds`, the ones `TableOfContents` uses.
+- `CalloutTitle`, `NumberedSteps` and `PricingCard` take `as`, the heading level of the title.
+- `Spinner` is new: a turning ring with a `label` for screen readers, which stands still for a reader who wants less motion.
+- `PricingCard` without `cta` has no button.
+- `IconButton` in React takes `shortcutHint`, such as `Ctrl+K`: its tooltip shows the keys after the label.
+- `AvatarGroup` in React takes `aria-label` and `aria-labelledby`, as it does in Astro. It is still "5 users" without them.
+- Two fingers zoom an `InfiniteCanvas`, where they zoomed the page. In React a controlled one with `onTransformChange` is also moved by dragging and the arrow keys; `pan={false}` keeps it still.
+- `FlowEditor` takes `zoom`, `x` and `y`, and in React tells of a change with `onTransformChange`.
+- `DropdownMenuItem` takes `variant="destructive"`, as `ContextMenuItem` does.
+- The page behind an open React `Dialog` or `Sheet` no longer scrolls, and does not jump sideways. It scrolls again when the last of several is closed.
+- A React `Sheet` without a title or a description no longer points a screen reader at ids that are not there.
+- A `Dialog` stays above the on-screen keyboard of a phone, and scrolls inside what is left.
+- `EmojiPicker` is one Tab stop. The arrow keys, Home and End move between the emoji, and with Ctrl or ⌘ Home and End go to the first and the last of all.
+- `FeedbackDialog` takes `labels` for all its words. Where sending fails it says so and keeps the text: in React when `onSubmit` rejects, in Astro when the promise given to `event.waitUntil` does.
+- `useCookieConsent` starts from what the server drew, so React no longer reports a mismatch for a visitor who has answered.
+- An Astro `Popover` focuses its first control when it opens, as the React one does.
+- `PopoverContent` has `sheetOnPhone`: on a phone it is a sheet at the bottom of the screen.
+- `PopoverTrigger` in React takes `asChild`, for a button of your own.
+- `CalloutAction` is new: a button or a link at the end of a `Callout`, which goes below the text where both do not fit.
+- `Field` takes an `error`, which stands in the place of the hint, is read out with the control and marks it invalid. `required` and `optional` mark the label, and `optionalLabel` is the word for it.
+- `Field` takes `layout="horizontal"`, the usual row of a settings page: label and hint at the start, the control at the end, one below the other where both do not fit.
+- `FormControl` names a description or an error only while there is one.
+- Text a person types is at least 16px on touch screens in every field, so iPhone Safari no longer zooms into it. The height of a field stays. `--input-touch-font-size` sets another size.
+- A read-only field has a fill of its own and no outline under the pointer, so it can be told from an editable and a disabled one.
+- `Switch` takes a touch 44px high and wide on touch screens; its drawing is the same.
+- The ref of a React `OtpInput` has `focus()`.
+- `SearchBar` lists `recentSearches` while it is empty and has the focus.
+- `SearchBar` is a `combobox` for a screen reader only when it has a list, and a `searchbox` without one.
+- `TimePicker` and `DatePicker` tell of a text that is no time or date: React calls `onInvalidChange`, the Astro `DatePicker` sends `rfr-date-invalid`. A form no longer gets the old value then, and the time below the calendar keeps the text and says what is wrong, where it went back to the old time without a word.
+- A `Button` with `loading` keeps the keyboard focus. It is `aria-disabled` and `aria-busy` in place of `disabled`, and a press neither calls `onClick` nor sends a form.
+- `RadioGroup` with `aria-invalid` outlines its circles. `--rfr-radio-border-invalid` sets the colour.
+- `KanbanBoard` lets people move cards with `onCardMove`: by dragging with a mouse or a finger, with the button on each card, and with Shift and the arrow keys. The app owns the cards, `canMoveCard` refuses a move, and a screen reader hears where a card went. `applyKanbanMove` changes a list by a move. In Astro it is `movable` and the event `rfr-kanban-move`.
+- `KanbanBoard` calls `onCardClick`, which did nothing. Each card is a real button then, and a link on it still works. In Astro it is `clickable` and the event `rfr-kanban-card-click`.
+- A column of `KanbanBoard` can have a `limit`: the count is shown against it and warns when there are more. `onAddCard` puts a button below the cards, and `columnFooter` a form of your own.
+- The title of a `KanbanBoard` column is a heading, of the level `headingLevel`. With `scrollCards` the cards scroll under it.
+- `Bars` draws the name of each bar under it, which it was given as `x` (`labels` in Astro) and left out. As many are drawn as fit, an `XAxis` in the chart takes their place, and `showLabels={false}` leaves them out.
+- **Changed:** `Chart`, `Histogram`, `ScatterPlot` and `PieChart` keep the size of their text in a narrow container. The plot is drawn again at the width it has, with fewer names and numbers, where the whole drawing was made smaller.
+- The charts show the value of a bar, a point or a slice under the pointer, and the arrow keys go through them. A chart with a name is described by its values to a screen reader. `name`, `label` (`labels` in Astro) and `formatValue` say what a value is.
+- `LineChart` shows the decimals of a value, so 0.4 no longer reads as 0, and gives a screen reader all of its values.
+- `RadialGauge` tells a screen reader what `label` and `sublabel` say, and the second label of a small one is 11px.
+- **Changed:** `FunnelChart` numbers its steps in place of the chevrons, which looked like buttons and did nothing.
+- The lines of `FlowEditor` and `GraphView` have an arrowhead in their own colour, so that their direction can be seen.
+- `GraphView` takes `labels` for the words of its states.
+- `DataTable` sorts numbers by amount, dates by time and text as in the reader's language. It sorted all of them as text. Rows without a value come last in both directions, equal rows stay as the data has them, and `compare` gives a column an order of its own.
+- `DataTable` in React follows `sortBy`, `sortDir` and `filters` when they change, where it only started with them, and tells of a filter with `onFilter`.
+- `DataTable` takes `loading`: the header stays, and so do rows that are there. Without any, `loadingRows` rows of bars take their place, as high as rows of text.
+- `DataTable` has rows to select with `selectable`: a box before each row, and one in the header for the rows that are shown. In React `selectedIds` and `onSelectedIdsChange` hold the selection, in Astro the event `rfr-data-table-select` tells of it.
+- `DataTable` has pages with `pageSize`. In React `page` and `onPageChange` hold the page. An Astro `Pagination` that keeps its own page can be changed with the event `rfr-pagination-update`.
+- `EmptyState` takes `as`, the heading level of its title. It is still an `h3` without it.
+- `SearchBar` shows its spinner while a person types only when there is a search to wait for: `onSearch` in React, a list in Astro. `loading` still shows it.
+- `EventCalendar` in React shows events before `dayStartHour` and after `dayEndHour`: the day grows by whole hours to hold them. They were left out without a word.
+- `EventCalendar` in React takes `loading`, and `onSelectEvent` gets the button that was pressed as well, to put a popover beside it.

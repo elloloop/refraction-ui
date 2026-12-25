@@ -1,0 +1,55 @@
+---
+import { Checkbox } from '@refraction-ui/astro-checkbox'
+import {
+  cellVariants,
+  dataTableAlignClass,
+  dataTableNumericClass,
+  dataTableSelectBoxClass,
+  dataTableSelectCellClass,
+  getColumnValue,
+  resolveColumnAlign,
+  type ColumnDef,
+} from '@refraction-ui/data-table'
+import { cn } from '@refraction-ui/shared'
+
+/** The rows of one body of a DataTable. It is a part of that component, and not for use alone. */
+interface Props {
+  columns: ColumnDef[]
+  rows: {
+    row: Record<string, unknown>
+    /** Where it stands in the order of the table */
+    index: number
+    /** Where it stands in the data, by which the script knows it */
+    place: number
+    class: string
+    attributes: Record<string, unknown>
+    /** Name of the box that selects it, for a table that has them */
+    selectLabel?: string
+    selected?: boolean
+  }[]
+}
+
+const { columns, rows } = Astro.props
+---
+
+{rows.map(({ row, index, place, class: rowClass, attributes, selectLabel, selected }) => (
+  <tr class={rowClass} data-rfr-data-table-row={place} {...attributes}>
+    {selectLabel !== undefined && (
+      <td role="cell" class={cn(cellVariants(), dataTableSelectCellClass)}>
+        <Checkbox class={dataTableSelectBoxClass} aria-label={selectLabel} checked={selected} data-rfr-data-table-select />
+      </td>
+    )}
+    {columns.map((col: ColumnDef) => {
+      const Cell = (col.cell ? col.cell(row, index) : String(getColumnValue(col, row) ?? '')) as any
+      return (
+        <td
+          role="cell"
+          class={cn(cellVariants(), dataTableAlignClass[resolveColumnAlign(col)], col.numeric && dataTableNumericClass, col.className)}
+          data-column={col.id}
+        >
+          {typeof Cell === 'function' ? <Cell row={row} index={index} /> : Cell}
+        </td>
+      )
+    })}
+  </tr>
+))}

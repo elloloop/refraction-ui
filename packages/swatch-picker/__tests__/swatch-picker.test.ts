@@ -19,9 +19,9 @@ describe('chosenSwatch', () => {
 
 describe('swatch classes', () => {
   it('rings the chosen swatch alone', () => {
-    expect(swatchVariants({ chosen: 'true' })).toContain('ring-foreground')
-    expect(swatchVariants({ chosen: 'false' })).not.toContain('ring-foreground')
-    expect(swatchVariants()).toContain('rounded-full')
+    expect(swatchVariants({ chosen: 'true' })).toContain('[outline:2px_solid_var(--rfr-swatch-picker-border-checked,hsl(var(--foreground)))]')
+    expect(swatchVariants({ chosen: 'false' })).not.toContain('[outline:2px_solid_var(--rfr-swatch-picker-border-checked,hsl(var(--foreground)))]')
+    expect(swatchVariants()).toContain('rounded-[var(--rfr-swatch-picker-radius,var(--radius-pill,9999px))]')
   })
 
   it('lays the swatches out in a row that wraps', () => {

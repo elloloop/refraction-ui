@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { createSkeleton } from '../src/skeleton.js'
-import { skeletonVariants } from '../src/skeleton.styles.js'
+import { skeletonTextClass, skeletonTokens, skeletonVariants } from '../src/skeleton.styles.js'
 
 describe('createSkeleton', () => {
   it('returns aria-hidden true by default', () => {
@@ -47,15 +47,15 @@ describe('createSkeleton', () => {
 describe('skeletonVariants', () => {
   it('returns base classes by default', () => {
     const classes = skeletonVariants()
-    expect(classes).toContain('animate-pulse')
-    expect(classes).toContain('bg-muted')
+    expect(classes).toContain('animate-[pulse_var(--rfr-skeleton-duration,2s)')
+    expect(classes).toContain('bg-[var(--rfr-skeleton-bg,')
   })
 
   it('returns text shape classes by default', () => {
     const classes = skeletonVariants()
-    expect(classes).toContain('h-4')
+    expect(classes).toContain('h-[var(--rfr-skeleton-text-height,1rem)]')
     expect(classes).toContain('w-full')
-    expect(classes).toContain('rounded')
+    expect(classes).toContain('rounded-[var(--rfr-skeleton-text-radius,calc(var(--radius)/2))]')
   })
 
   it('returns circular shape classes', () => {
@@ -70,7 +70,7 @@ describe('skeletonVariants', () => {
 
   it('returns rounded shape classes', () => {
     const classes = skeletonVariants({ shape: 'rounded' })
-    expect(classes).toContain('rounded-md')
+    expect(classes).toContain('rounded-[var(--rfr-skeleton-radius,calc(var(--radius)-2px))]')
   })
 
   it('appends custom className', () => {
@@ -129,12 +129,26 @@ describe('skeletonVariants extended', () => {
     expect(skeletonVariants({ shape: 'rectangular' })).toContain('rounded-none')
   })
 
-  it('rounded shape has rounded-md', () => {
-    expect(skeletonVariants({ shape: 'rounded' })).toContain('rounded-md')
+  it('rounded shape has the control corners', () => {
+    expect(skeletonVariants({ shape: 'rounded' })).toContain('rounded-[var(--rfr-skeleton-radius,calc(var(--radius)-2px))]')
   })
 
-  it('text shape has base rounded class', () => {
+  it('text shape has small corners', () => {
     const classes = skeletonVariants({ shape: 'text' })
-    expect(classes).toContain('rounded')
+    expect(classes).toContain('rounded-[var(--rfr-skeleton-text-radius,calc(var(--radius)/2))]')
+  })
+})
+
+describe('skeleton looks', () => {
+  it('stands still when animate is false and under reduced motion', () => {
+    expect(skeletonVariants({ animate: 'false' })).not.toContain('animate-')
+    expect(skeletonVariants()).toContain('motion-reduce:animate-none')
+  })
+
+  it('every custom property is read, with the declared fallback', () => {
+    const all = [skeletonTextClass, skeletonVariants(), skeletonVariants({ shape: 'rounded' })].join(' ')
+    for (const { variable, fallback } of Object.values(skeletonTokens.tokens)) {
+      expect(all).toContain(`var(${variable},${fallback})`)
+    }
   })
 })

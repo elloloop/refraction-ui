@@ -7,6 +7,7 @@ import {
   createAdaptiveTabNav,
   duplicateTabNavIds,
 } from '../src/index.js'
+import * as exported from '../src/index.js'
 
 const ITEMS = [
   { id: 'home', label: 'Home' },
@@ -16,6 +17,8 @@ const ITEMS = [
 
 const classes = (value: string) => value.split(/\s+/).filter(Boolean)
 const DOCKED = '[@media(max-width:767px)]:'
+const FILL_CURRENT = 'bg-[var(--rfr-nav-bg-current,hsl(var(--accent)))]'
+const FONT_DOCKED = 'text-[length:var(--rfr-adaptive-tab-nav-font-size-docked,var(--font-size-xs,0.75rem))]'
 
 describe('activeTabNavIndex', () => {
   it('finds the active tab by id', () => {
@@ -91,7 +94,7 @@ describe('adaptiveTabNavVariants', () => {
 
   it('pins the nav to the bottom only when docked', () => {
     const nav = classes(adaptiveTabNavVariants())
-    for (const rule of ['fixed', 'inset-x-0', 'bottom-0', 'z-40', 'border-t', 'bg-card']) {
+    for (const rule of ['fixed', 'inset-x-0', 'bottom-0', 'z-40', 'border-t', 'bg-[var(--rfr-adaptive-tab-nav-bg,hsl(var(--card)))]']) {
       expect(nav).toContain(`${DOCKED}${rule}`)
       expect(nav).not.toContain(rule)
     }
@@ -124,25 +127,72 @@ describe('adaptiveTabNavItemVariants', () => {
 
   it('shares the docked bar’s width and stacks icon over label when docked', () => {
     const item = classes(adaptiveTabNavItemVariants())
-    for (const rule of ['flex-1', 'flex-col', 'text-xs']) expect(item).toContain(`${DOCKED}${rule}`)
+    for (const rule of ['flex-1', 'flex-col', FONT_DOCKED]) expect(item).toContain(`${DOCKED}${rule}`)
   })
 
   it('lights only the active tab, from theme tokens', () => {
     const active = classes(adaptiveTabNavItemVariants({ active: 'true' }))
     const idle = classes(adaptiveTabNavItemVariants({ active: 'false' }))
-    expect(active).toEqual(expect.arrayContaining(['bg-primary-soft', 'text-primary-soft-foreground']))
-    expect(idle).not.toContain('bg-primary-soft')
-    expect(idle).toEqual(expect.arrayContaining(['text-foreground', 'hover:bg-muted']))
+    expect(active).toEqual(expect.arrayContaining([FILL_CURRENT, 'text-[color:var(--rfr-nav-fg-current,hsl(var(--accent-foreground)))]']))
+    expect(idle).not.toContain(FILL_CURRENT)
+    expect(idle).toEqual(expect.arrayContaining(['text-[color:var(--rfr-nav-fg,hsl(var(--muted-foreground)))]', 'hover:bg-[var(--rfr-nav-bg-hover,hsl(var(--muted)))]']))
     expect(classes(adaptiveTabNavItemVariants())).toEqual(idle)
-    // Colours come from tokens and sizes are in rem; the only px is the breakpoint.
+    // Colours come from tokens and sizes are in rem; px is left to lines, rings, corners and the breakpoint.
     const styling = `${active.join(' ')} ${adaptiveTabNavVariants()}`.replaceAll(DOCKED, '')
-    expect(styling).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(|hsl\(|\d+px/i)
+    expect(styling).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(|hsl\((?!var\()/i)
+    const sizes = styling.split(/\s+/).filter((c) => !/^(rounded-|border-|focus-visible:\[outline)/.test(c))
+    expect(sizes.join(' ')).not.toMatch(/\d+px/)
   })
 
   it('draws a focus ring for keyboard focus and respects reduced motion', () => {
     const item = classes(adaptiveTabNavItemVariants())
     expect(item).toEqual(
-      expect.arrayContaining(['focus-visible:ring-2', 'focus-visible:ring-ring', 'motion-reduce:transition-none']),
+      expect.arrayContaining([
+        'focus-visible:[outline:2px_solid_var(--rfr-nav-ring,hsl(var(--ring)))]',
+        'motion-reduce:transition-none',
+      ]),
     )
+  })
+})
+
+describe('adaptiveTabNavTokens', () => {
+  it('reads every custom property it declares, with the fallback it declares', () => {
+    const classes = [
+      ...Object.values(exported).filter((value) => typeof value === 'string'),
+      adaptiveTabNavVariants(),
+      ...(['true', 'false'] as const).map((active) => adaptiveTabNavItemVariants({ active })),
+    ].join(' ')
+    for (const { variable, fallback } of Object.values(exported.adaptiveTabNavTokens.tokens)) {
+      // A class writes a space of the value as an underscore.
+      expect(classes).toContain(`var(${variable},${fallback.replaceAll(' ', '_')})`)
+    }
+  })
+})
+
+describe('the count of a tab', () => {
+  const items = [
+    { id: 'home', label: 'Home' },
+    { id: 'inbox', label: 'Inbox', count: 120 },
+    { id: 'files', label: 'Files', count: 0 },
+  ]
+
+  it('is part of the name of its tab, and of no other', () => {
+    const api = createAdaptiveTabNav(items, 'home')
+    expect([0, 1, 2].map(api.countText)).toEqual([null, '99+', null])
+    expect(api.itemAttributes(1)['aria-label']).toBe('Inbox, 99+ unread')
+    expect(api.itemAttributes(0)).not.toHaveProperty('aria-label')
+    expect(api.itemAttributes(2)).not.toHaveProperty('aria-label')
+  })
+
+  it('can be said in other words', () => {
+    const api = createAdaptiveTabNav([{ ...items[1], formatCountLabel: (count) => `${count} neue` }], null)
+    expect(api.itemAttributes(0)['aria-label']).toBe('Inbox, 120 neue')
+  })
+
+  it('shows once: after the name in a top bar, on the icon when docked', () => {
+    const slot = exported.adaptiveTabNavCountSlotVariants
+    expect(classes(slot({ placement: 'corner' }))).toEqual(['hidden', `${DOCKED}contents`])
+    expect(classes(slot({ placement: 'inline' }))).toContain(`${DOCKED}hidden`)
+    expect(classes(slot({ placement: 'inline', icon: 'false' }))).not.toContain(`${DOCKED}hidden`)
   })
 })

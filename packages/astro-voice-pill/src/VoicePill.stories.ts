@@ -8,11 +8,10 @@ const meta = {
     label: { control: 'text' },
     sub: { control: 'text' },
     subtitle: { control: 'text' },
-    intensity: { control: 'number' },
+    intensity: { control: { type: 'range', min: 0, max: 1, step: 0.05 } },
     muted: { control: 'boolean' },
     position: { control: 'text' },
     showMuteButton: { control: 'boolean' },
-    avatar: { control: 'text' },
   },
 }
 
@@ -20,14 +19,12 @@ export default meta
 
 export const Default = {
   args: {
-    speaker: '',
-    label: '',
-    sub: '',
-    subtitle: '',
-    intensity: 0,
+    speaker: 'ai',
+    label: 'Alex',
+    sub: 'Listening',
+    intensity: 0.6,
     muted: false,
-    position: '',
-    showMuteButton: false,
-    avatar: '<span>avatar content</span>',
-  }
+    position: 'inline',
+    showMuteButton: true,
+  },
 }

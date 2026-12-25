@@ -28,3 +28,13 @@ it('keeps private messages native by default and restores canonical text when ar
   expect(container.querySelector('img')).toBeNull()
   expect(container.textContent).toBe('Private 🔥 · code 🔥')
 })
+it('keeps the artwork when it is drawn again with the same content', async () => {
+  container = document.createElement('div'); document.body.append(container)
+  root = createRoot(container)
+  const props = { content: 'Hello 🔥', emojiArtwork: true, twemojiBaseUrl: '/private-emoji' }
+  await act(async () => root!.render(createElement(MarkdownRenderer, props)))
+  const image = container.querySelector('img')
+  expect(image).not.toBeNull()
+  await act(async () => root!.render(createElement(MarkdownRenderer, { ...props })))
+  expect(container.querySelector('img')).toBe(image)
+})

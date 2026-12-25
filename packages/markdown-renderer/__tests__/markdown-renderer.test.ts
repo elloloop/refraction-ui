@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { createMarkdownRenderer } from '../src/markdown-renderer.js'
+import { createMarkdownRenderer, sanitizeMarkdownHtml } from '../src/markdown-renderer.js'
 import { proseVariants } from '../src/markdown-renderer.styles.js'
 
 describe('createMarkdownRenderer', () => {
@@ -20,6 +20,22 @@ describe('createMarkdownRenderer', () => {
       expect(api.html).toContain('<h4>H4</h4>')
       expect(api.html).toContain('<h5>H5</h5>')
       expect(api.html).toContain('<h6>H6</h6>')
+    })
+
+    it('gives them ids of their text when asked, that links can lead to', () => {
+      const content = '# Before you *go*\n## Bread & `cheese`\n## Before you go\n### Before you go'
+      const { html } = createMarkdownRenderer({ content, headingIds: true })
+      expect(html).toContain('<h1 id="before-you-go">')
+      expect(html).toContain('<h2 id="bread-&amp;-cheese">')
+      expect(html).toContain('<h2 id="before-you-go-1">')
+      expect(html).toContain('<h3 id="before-you-go-2">')
+      expect(sanitizeMarkdownHtml(html)).toBe(html)
+      expect(createMarkdownRenderer({ content }).html).not.toContain('id=')
+    })
+
+    it('keeps an id inside its quotes', () => {
+      const { html } = createMarkdownRenderer({ content: '# "><img src=x onerror=a()>', headingIds: true })
+      expect(html).toContain('id="&quot;&gt;&lt;img-src=x-onerror=a()&gt;"')
     })
   })
 
@@ -171,12 +187,12 @@ describe('proseVariants', () => {
   it('returns default classes', () => {
     const classes = proseVariants()
     expect(classes).toContain('prose')
-    expect(classes).toContain('text-base')
+    expect(classes).toContain('prose-base text-[length:var(--rfr-markdown-renderer-font-size,')
   })
 
   it('returns size variants', () => {
-    expect(proseVariants({ size: 'sm' })).toContain('text-sm')
-    expect(proseVariants({ size: 'lg' })).toContain('text-lg')
+    expect(proseVariants({ size: 'sm' })).toContain('prose-sm text-[length:var(--rfr-markdown-renderer-font-size-sm,')
+    expect(proseVariants({ size: 'lg' })).toContain('prose-lg text-[length:var(--rfr-markdown-renderer-font-size-lg,')
   })
 
   it('appends custom className', () => {
@@ -207,5 +223,25 @@ describe('linear block parsing of uncontrolled whitespace', () => {
     const interruptedRule = createMarkdownRenderer({ content: ' * ' + tabs + ' * ' + tabs + ' * !' }).html
     expect(interruptedRule.includes('<hr />')).toBe(false)
     expect(performance.now() - start).toBeLessThan(2_000)
+  })
+})
+
+describe('sanitizeMarkdownHtml', () => {
+  it('drops scripts, with or without their other half', () => {
+    expect(sanitizeMarkdownHtml('a<script src="x">alert(1)</script>b')).toBe('ab')
+    expect(sanitizeMarkdownHtml('a</script>b<script>')).toBe('ab')
+  })
+
+  it('drops event handlers however they are quoted', () => {
+    expect(sanitizeMarkdownHtml(`<img src="x" onerror="a()" onload='b()' onclick=c()>`)).toBe('<img src="x">')
+  })
+
+  it('empties javascript: links', () => {
+    expect(sanitizeMarkdownHtml('<a href="javascript:alert(1)">x</a>')).not.toContain('javascript')
+  })
+
+  it('leaves the rest as it is', () => {
+    const html = '<p><a href="https://example.com">x</a></p>'
+    expect(sanitizeMarkdownHtml(html)).toBe(html)
   })
 })

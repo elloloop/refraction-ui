@@ -9,8 +9,9 @@
     "src"
   ],
   "dependencies": {
-    "@refraction-ui/social-auth-button": "workspace:*",
-    "@refraction-ui/shared": "workspace:*"
+    "@refraction-ui/astro-button": "workspace:*",
+    "@refraction-ui/shared": "workspace:*",
+    "@refraction-ui/social-auth-button": "workspace:*"
   },
   "peerDependencies": {
     "astro": ">=4.0.0"

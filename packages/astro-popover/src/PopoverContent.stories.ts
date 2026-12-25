@@ -5,6 +5,7 @@ const meta = {
   component: Component,
   argTypes: {
     side: { control: 'text' },
+    sheetOnPhone: { control: 'boolean' },
     default: { control: 'text' },
   },
 }

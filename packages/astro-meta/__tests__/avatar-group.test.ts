@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach, beforeAll, vi } from 'vitest'
 import { builtinEnvironments } from 'vitest/environments'
 import { experimental_AstroContainer as AstroContainer } from 'astro/container'
 import AvatarGroup from '../dist/astro-avatar-group/AvatarGroup.astro'
+import { openTag } from './tags'
 
 /**
  * The Astro AvatarGroup as consumers install it (the meta's dist copy):
@@ -99,7 +100,7 @@ describe('astro-avatar-group (public meta)', () => {
 describe('astro-avatar-group (SSR)', () => {
   it('renders named avatars, each photo over its initials as decoration', async () => {
     const html = await render({ users: TEAM, max: 2 })
-    expect(html).toMatch(/<div[^>]*role="group"[^>]*aria-label="4 users"/)
+    openTag(html, 'div', 'role="group"', 'aria-label="4 users"')
     expect(html).toContain('aria-label="Ada Lovelace (online)"')
     expect(html).toMatch(/data-rfr-avatar-group-initials[^>]*>\s*AL\s*<\/span>\s*<img src="\/ada.png" alt=""/)
   })
@@ -108,7 +109,8 @@ describe('astro-avatar-group (SSR)', () => {
     const html = await render({ users: [ADA] })
     const avatarClass = html.match(/<div class="([^"]*)" role="img"/)?.[1]
     expect(avatarClass?.split(' ')).not.toContain('overflow-hidden')
-    expect(html).toMatch(/<span class="[^"]*absolute bottom-0 end-0 z-10[^"]*bg-success/)
+    const dot = openTag(html, 'span', 'bg-[var(--rfr-presence-indicator-online-bg,hsl(var(--success)))]')
+    for (const name of ['absolute', 'bottom-0', 'end-0']) expect(dot).toMatch(new RegExp(`[" ]${name}[" ]`))
   })
 
   it('the "+N" badge is a label by default, never an inert button', async () => {
@@ -125,7 +127,7 @@ describe('astro-avatar-group (SSR)', () => {
     expect(button).toContain('data-rfr-avatar-group-overflow')
     expect(button).toContain('type="button"')
     expect(button).toContain('aria-label="2 more users"')
-    expect(button).toContain('focus-visible:ring-ring')
+    expect(button).toContain('focus-visible:[outline:2px_solid_var(--rfr-avatar-group-ring,hsl(var(--ring)))]')
   })
 })
 

@@ -90,4 +90,10 @@ describe('Wizard (SSR)', () => {
     const html = render({ steps, defaultStep: 0 })
     expect(html).toContain('role="group"')
   })
+
+  it('draws a line after every step but the last', () => {
+    const lines = (props: Record<string, unknown>) => (render(props).match(/class="absolute /g) ?? []).length
+    expect(lines({ steps, defaultStep: 2 })).toBe(steps.length - 1)
+    expect(lines({ steps: steps.slice(0, 1) })).toBe(0)
+  })
 })

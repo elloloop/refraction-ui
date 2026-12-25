@@ -3,18 +3,22 @@ import { collapsibleContentVariants } from '@refraction-ui/collapsible'
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
+  /** Not needed inside `Collapsible`, which knows whether it is open. */
   open?: boolean
 }
 
-const { open = false, class: className, ...props } = Astro.props
+// The attributes in front are read by collapsible-parts.ts, in this order.
+const { open = false, id, class: className, ...props } = Astro.props
+// `hidden` alone closes it, so that the script has no class to change.
 ---
 
 <div
-  role="region"
-  data-state={open ? 'open' : 'closed'}
   data-rfr-collapsible-content
+  data-state={open ? 'open' : 'closed'}
   hidden={!open}
-  class={cn(collapsibleContentVariants({ state: open ? 'open' : 'closed' }), className)}
+  id={id}
+  role="region"
+  class={cn(collapsibleContentVariants({ state: 'open' }), className)}
   {...props}
 >
   <slot />

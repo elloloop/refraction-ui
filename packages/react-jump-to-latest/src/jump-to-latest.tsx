@@ -2,6 +2,7 @@ import * as React from 'react'
 import type { VirtualListHandle } from '@refraction-ui/react-virtual-list'
 import {
   createJumpToLatestAnnouncer,
+  createJumpToLatestFollowState,
   createJumpToLatestState,
   getJumpToLatestButtonProps,
   getJumpToLatestFirstUnreadIndex,
@@ -15,6 +16,7 @@ import {
   jumpToLatestReducer,
   jumpToLatestVariants,
   resolveJumpToLatestScrollBehavior,
+  updateJumpToLatestFollow,
   JUMP_TO_LATEST_DEFAULT_ANNOUNCE_DELAY,
   JUMP_TO_LATEST_DEFAULT_THRESHOLD,
   type JumpToLatestAction,
@@ -40,6 +42,30 @@ const useIsomorphicLayoutEffect =
 function prefersReducedMotion(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
   return window.matchMedia(REDUCED_MOTION_QUERY).matches
+}
+
+function isElement(node: Node): node is Element {
+  return node.nodeType === 1
+}
+
+/** Calls `onChange` whenever a scroller, or something that lies in it, changes its size. */
+function observeContentSize(scroller: HTMLElement, onChange: () => void): () => void {
+  if (typeof ResizeObserver === 'undefined') return () => {}
+  const sizes = new ResizeObserver(onChange)
+  sizes.observe(scroller)
+  for (const child of Array.from(scroller.children)) sizes.observe(child)
+  const children = new MutationObserver((records) => {
+    for (const { removedNodes, addedNodes } of records) {
+      for (const node of Array.from(removedNodes)) if (isElement(node)) sizes.unobserve(node)
+      for (const node of Array.from(addedNodes)) if (isElement(node)) sizes.observe(node)
+    }
+    onChange()
+  })
+  children.observe(scroller, { childList: true })
+  return () => {
+    sizes.disconnect()
+    children.disconnect()
+  }
 }
 
 /** Options for {@link JumpToLatestController.jump} / `jumpToFirstUnread`. */
@@ -73,8 +99,10 @@ export interface UseJumpToLatestOptions {
   /** Distance in px from the end that still counts as at the end. */
   threshold?: number
   /**
-   * Plain scrollers only: when items arrive while the reader is at the end,
-   * keep them at the end (a VirtualList with `anchor="end"` already does).
+   * Plain scrollers only: keep a reader who is at the end there, when items
+   * arrive and when what is there grows, such as an answer that is still being
+   * written. A reader who scrolls up is left alone. (A VirtualList with
+   * `anchor="end"` already does all this.)
    */
   stickToEnd?: boolean
   /**
@@ -130,16 +158,39 @@ export function useJumpToLatest(options: UseJumpToLatestOptions = {}): JumpToLat
     return scrollRef?.current ?? listRef?.current?.getScrollElement() ?? null
   }, [])
 
+  // Not state: a size change has to know at once whether the reader has moved.
+  const followRef = React.useRef(createJumpToLatestFollowState())
+
+  /** Notes where the reader is. False while the scroller is not laid out. */
+  const track = React.useCallback((el: HTMLElement): boolean => {
+    followRef.current = updateJumpToLatestFollow(followRef.current, el, thresholdRef.current)
+    return followRef.current.metrics !== null
+  }, [])
+
   const measure = React.useCallback(() => {
     const el = getScrollElement()
-    if (!el) return
+    if (!el || !track(el)) return
     dispatch({ type: 'atEnd', atEnd: isJumpToLatestAtEnd(el, thresholdRef.current) })
-  }, [getScrollElement])
+  }, [getScrollElement, track])
+
+  const stickToEndIfFollowing = React.useCallback((el: HTMLElement) => {
+    const { stickToEnd, listRef } = optionsRef.current
+    if (stickToEnd && !listRef && followRef.current.following) el.scrollTop = el.scrollHeight
+  }, [])
+
+  // The end moved without a scroll event: take a reader who follows it along.
+  const handleSizeChange = React.useCallback(() => {
+    const el = getScrollElement()
+    if (!el) return
+    track(el)
+    stickToEndIfFollowing(el)
+    measure()
+  }, [getScrollElement, track, stickToEndIfFollowing, measure])
 
   React.useEffect(() => {
-    window.addEventListener('resize', measure)
-    return () => window.removeEventListener('resize', measure)
-  }, [measure])
+    window.addEventListener('resize', handleSizeChange)
+    return () => window.removeEventListener('resize', handleSizeChange)
+  }, [handleSizeChange])
 
   // A new threshold can change the answer without any scrolling.
   const isFirstThresholdRun = React.useRef(true)
@@ -169,33 +220,42 @@ export function useJumpToLatest(options: UseJumpToLatestOptions = {}): JumpToLat
     if (jumpToLatestReducer(previous, action) === previous) return
     dispatch(action)
     const el = getScrollElement()
-    if (previous.atEnd && el && optionsRef.current.stickToEnd && !optionsRef.current.listRef) {
-      el.scrollTop = el.scrollHeight
-    }
+    if (previous.atEnd) followRef.current = { ...followRef.current, following: true }
+    if (el) stickToEndIfFollowing(el)
     measure()
-  }, [keys, itemCount, getScrollElement, measure])
+  }, [keys, itemCount, getScrollElement, stickToEndIfFollowing, measure])
 
   // The scroller can mount after the hook (`loading ? <Spinner /> : <div ref={scrollRef}>`),
   // be swapped for another, or come from a VirtualList whose element changes.
   // Refs don't trigger renders, so check after every render (no deps) and
-  // move the listener when the element differs. Declared after the items
+  // move the listeners when the element differs. Declared after the items
   // effect so arrivals in the same render are counted before re-measuring.
-  const subscribedRef = React.useRef<HTMLElement | null>(null)
+  const subscriptionRef = React.useRef<{ el: HTMLElement; stop: () => void } | null>(null)
   useIsomorphicLayoutEffect(() => {
     const el = getScrollElement()
-    if (el === subscribedRef.current) return
-    subscribedRef.current?.removeEventListener('scroll', measure)
-    subscribedRef.current = el
+    if (el === (subscriptionRef.current?.el ?? null)) return
+    subscriptionRef.current?.stop()
+    subscriptionRef.current = null
     if (!el) return
     el.addEventListener('scroll', measure, { passive: true })
+    // A VirtualList watches the sizes of its items itself.
+    const stopObserving = optionsRef.current.listRef ? null : observeContentSize(el, handleSizeChange)
+    subscriptionRef.current = {
+      el,
+      stop: () => {
+        el.removeEventListener('scroll', measure)
+        stopObserving?.()
+      },
+    }
+    followRef.current = createJumpToLatestFollowState()
     measure()
   })
   React.useEffect(
     () => () => {
-      subscribedRef.current?.removeEventListener('scroll', measure)
-      subscribedRef.current = null
+      subscriptionRef.current?.stop()
+      subscriptionRef.current = null
     },
-    [measure],
+    [],
   )
 
   const jump = React.useCallback(
@@ -207,6 +267,8 @@ export function useJumpToLatest(options: UseJumpToLatestOptions = {}): JumpToLat
       } else {
         const el = getScrollElement()
         if (!el) return
+        // A smooth jump takes a while; what grows meanwhile must not leave it short.
+        followRef.current = { ...followRef.current, following: true }
         if (typeof el.scrollTo === 'function') el.scrollTo({ top: el.scrollHeight, behavior })
         else el.scrollTop = el.scrollHeight
       }

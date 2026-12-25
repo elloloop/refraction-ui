@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import '../internal/first_line.dart';
+import '../internal/focus_ring.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
 /// Layout orientation of the timeline.
@@ -52,6 +55,142 @@ class RefractionTimelineItemData {
   });
 }
 
+/// The look of a [RefractionTimeline], down to the pixel. What a field leaves
+/// out comes from the theme's tokens.
+class RefractionTimelineStyle
+    extends RefractionComponentStyle<RefractionTimelineStyle> {
+  /// The width and height of a marker.
+  final double? markerSize;
+
+  /// The corners of a marker. Without them it is a circle.
+  final BorderRadius? markerRadius;
+
+  /// The outline's width of a marker.
+  final double? markerBorderWidth;
+
+  /// The fill of a marker.
+  final Color? markerBackground;
+
+  /// The outline of a marker.
+  final Color? markerBorderColor;
+
+  /// The soft ring around a marker. Only the current one has it, unless this
+  /// is set. It takes no room.
+  final Color? haloColor;
+
+  /// How wide the soft ring is. `0` draws none.
+  final double? haloWidth;
+
+  /// The line from an event to the next one.
+  final Color? connectorColor;
+
+  /// How thick that line is. `0` draws none.
+  final double? connectorWidth;
+
+  /// The room between the line and a marker.
+  final double? connectorGap;
+
+  /// The time of an event.
+  final Color? timeColor;
+
+  /// The times, on top of the theme's caption. Their color is [timeColor].
+  final TextStyle? timeStyle;
+
+  /// The title of an event.
+  final Color? titleColor;
+
+  /// The titles, on top of the theme's body text. Their color is [titleColor].
+  final TextStyle? titleStyle;
+
+  /// The description of an event.
+  final Color? descriptionColor;
+
+  /// The descriptions, on top of the theme's caption. Their color is
+  /// [descriptionColor].
+  final TextStyle? descriptionStyle;
+
+  /// The room between a marker and its text.
+  final double? gap;
+
+  /// The room between two events, one below the other.
+  final double? itemGap;
+
+  /// The width of an event, side by side with the others.
+  final double? itemWidth;
+
+  /// Corrections for the events of one status.
+  final Map<RefractionTimelineItemStatus, RefractionTimelineStyle> statuses;
+
+  /// Creates a style. Everything is optional.
+  const RefractionTimelineStyle({
+    this.markerSize,
+    this.markerRadius,
+    this.markerBorderWidth,
+    this.markerBackground,
+    this.markerBorderColor,
+    this.haloColor,
+    this.haloWidth,
+    this.connectorColor,
+    this.connectorWidth,
+    this.connectorGap,
+    this.timeColor,
+    this.timeStyle,
+    this.titleColor,
+    this.titleStyle,
+    this.descriptionColor,
+    this.descriptionStyle,
+    this.gap,
+    this.itemGap,
+    this.itemWidth,
+    this.statuses = const {},
+  });
+
+  @override
+  RefractionTimelineStyle merge(RefractionTimelineStyle? other) {
+    if (other == null) return this;
+    return RefractionTimelineStyle(
+      markerSize: markerSize ?? other.markerSize,
+      markerRadius: markerRadius ?? other.markerRadius,
+      markerBorderWidth: markerBorderWidth ?? other.markerBorderWidth,
+      markerBackground: markerBackground ?? other.markerBackground,
+      markerBorderColor: markerBorderColor ?? other.markerBorderColor,
+      haloColor: haloColor ?? other.haloColor,
+      haloWidth: haloWidth ?? other.haloWidth,
+      connectorColor: connectorColor ?? other.connectorColor,
+      connectorWidth: connectorWidth ?? other.connectorWidth,
+      connectorGap: connectorGap ?? other.connectorGap,
+      timeColor: timeColor ?? other.timeColor,
+      timeStyle: other.timeStyle?.merge(timeStyle) ?? timeStyle,
+      titleColor: titleColor ?? other.titleColor,
+      titleStyle: other.titleStyle?.merge(titleStyle) ?? titleStyle,
+      descriptionColor: descriptionColor ?? other.descriptionColor,
+      descriptionStyle:
+          other.descriptionStyle?.merge(descriptionStyle) ?? descriptionStyle,
+      gap: gap ?? other.gap,
+      itemGap: itemGap ?? other.itemGap,
+      itemWidth: itemWidth ?? other.itemWidth,
+      statuses: statuses.isEmpty ? other.statuses : statuses,
+    );
+  }
+
+  /// The style of an event with [status]: the corrections for that status, then
+  /// the fields that hold for every event.
+  RefractionTimelineStyle of(RefractionTimelineItemStatus status) =>
+      statuses[status]?.merge(this) ?? this;
+
+  /// The style of an event in [context], with [own] before the theme's.
+  static RefractionTimelineStyle? resolve(
+    BuildContext context,
+    RefractionTimelineStyle? own,
+    RefractionTimelineItemStatus status,
+  ) {
+    final themed = RefractionTheme.of(
+      context,
+    ).data.componentStyle<RefractionTimelineStyle>()?.of(status);
+    return own?.of(status).merge(themed) ?? themed;
+  }
+}
+
 /// A time-ordered list of events with a marker rail.
 ///
 /// Mirrors the React/Astro `Timeline` component. Supports vertical (default)
@@ -94,7 +233,11 @@ class RefractionTimeline extends StatelessWidget {
     RefractionTimelineItemData item,
     int index,
     bool isLast,
-  )? renderItem;
+  )?
+  renderItem;
+
+  /// The look of this one timeline, before the theme's own timeline style.
+  final RefractionTimelineStyle? style;
 
   /// Creates a [RefractionTimeline].
   const RefractionTimeline({
@@ -102,277 +245,304 @@ class RefractionTimeline extends StatelessWidget {
     required this.items,
     this.orientation = RefractionTimelineOrientation.vertical,
     this.renderItem,
+    this.style,
   });
 
   @override
   Widget build(BuildContext context) {
     final isVertical = orientation == RefractionTimelineOrientation.vertical;
-
-    final List<Widget> children = [];
-    for (var i = 0; i < items.length; i++) {
-      final isLast = i == items.length - 1;
-      if (renderItem != null) {
-        children.add(renderItem!(context, items[i], i, isLast));
-      } else {
-        children.add(
-          _TimelineItem(
-            item: items[i],
-            orientation: orientation,
-            isLast: isLast,
-          ),
-        );
-      }
-    }
-
-    if (isVertical) {
-      return Semantics(
-        container: true,
-        label: 'Timeline',
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: children,
+    final children = [
+      for (final (index, item) in items.indexed)
+        Semantics(
+          container: true,
+          selected: item.status == RefractionTimelineItemStatus.current
+              ? true
+              : null,
+          child:
+              renderItem?.call(
+                context,
+                item,
+                index,
+                index == items.length - 1,
+              ) ??
+              _TimelineItem(
+                item: item,
+                previous: index == 0 ? null : items[index - 1],
+                isLast: index == items.length - 1,
+                isVertical: isVertical,
+                style: style,
+              ),
         ),
-      );
-    } else {
-      return Semantics(
-        container: true,
-        label: 'Timeline',
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: children,
-          ),
-        ),
-      );
-    }
+    ];
+
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      label: 'Timeline',
+      child: isVertical
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: children,
+            )
+          : SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              // The room that the ring around the current marker needs.
+              padding: EdgeInsets.only(
+                top: RefractionTheme.of(context).data.spacingXs,
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: children,
+              ),
+            ),
+    );
   }
 }
 
 class _TimelineItem extends StatelessWidget {
   final RefractionTimelineItemData item;
-  final RefractionTimelineOrientation orientation;
+
+  /// The event before this one, whose line ends at this marker.
+  final RefractionTimelineItemData? previous;
   final bool isLast;
+  final bool isVertical;
+  final RefractionTimelineStyle? style;
 
   const _TimelineItem({
     required this.item,
-    required this.orientation,
+    required this.previous,
     required this.isLast,
+    required this.isVertical,
+    required this.style,
   });
 
-  Widget _buildMarker(BuildContext context, RefractionTheme theme) {
-    final colors = theme.colors;
+  @override
+  Widget build(BuildContext context) =>
+      isVertical ? _buildVertical(context) : _buildHorizontal(context);
 
-    switch (item.status) {
-      case RefractionTimelineItemStatus.done:
-        return Container(
-          width: 12.0,
-          height: 12.0,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: colors.primary,
-            border: Border.all(color: colors.primary, width: 2.0),
+  Widget _buildVertical(BuildContext context) {
+    final data = RefractionTheme.of(context).data;
+    final shared = RefractionComponentStyle.resolve(context, style);
+    final connectorGap = shared?.connectorGap ?? _connectorGap;
+    final insets = firstLineInsets(
+      context,
+      markSize: shared?.markerSize ?? _markerSize,
+      style: _hasTime ? _timeStyle(context) : _titleStyle(context),
+    );
+
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: shared?.gap ?? 14,
+        children: [
+          Column(
+            children: [
+              SizedBox(height: insets.mark),
+              _marker(context),
+              if (!isLast)
+                Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      top: connectorGap,
+                      // The next marker stands as far down as this one.
+                      bottom: (connectorGap - insets.mark).clamp(
+                        0,
+                        double.infinity,
+                      ),
+                    ),
+                    child: _connector(context, item),
+                  ),
+                ),
+            ],
           ),
-        );
-      case RefractionTimelineItemStatus.current:
-        // Double-ring indicator
-        return Container(
-          width: 20.0,
-          height: 20.0,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: colors.primary, width: 2.0),
-          ),
-          padding: const EdgeInsets.all(2.0),
-          alignment: Alignment.center,
-          child: Container(
-            width: 12.0,
-            height: 12.0,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: colors.background,
-              border: Border.all(color: colors.primary, width: 2.0),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(
+                top: insets.text,
+                bottom: isLast ? 0 : shared?.itemGap ?? data.spacingXl,
+              ),
+              child: _text(context),
             ),
           ),
-        );
-      case RefractionTimelineItemStatus.upcoming:
-        return Container(
-          width: 12.0,
-          height: 12.0,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: colors.muted,
-            border: Border.all(
-              color: colors.mutedForeground.withValues(alpha: 0.3),
-              width: 2.0,
-            ),
-          ),
-        );
-      case RefractionTimelineItemStatus.defaultStatus:
-        return Container(
-          width: 12.0,
-          height: 12.0,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: colors.background,
-            border: Border.all(color: colors.border, width: 2.0),
-          ),
-        );
-    }
+        ],
+      ),
+    );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context);
-    final colors = theme.colors;
-    final isVertical = orientation == RefractionTimelineOrientation.vertical;
+  Widget _buildHorizontal(BuildContext context) {
+    final data = RefractionTheme.of(context).data;
+    final shared = RefractionComponentStyle.resolve(context, style);
 
-    final marker = _buildMarker(context, theme);
+    return SizedBox(
+      width: shared?.itemWidth ?? 150,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Each event draws half of the line on either side of its marker.
+          Row(
+            spacing: shared?.connectorGap ?? _connectorGap,
+            children: [
+              Expanded(child: _connector(context, previous)),
+              _marker(context),
+              Expanded(child: _connector(context, isLast ? null : item)),
+            ],
+          ),
+          SizedBox(height: shared?.gap ?? data.spacingMd),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: data.spacingSm),
+            child: _text(context),
+          ),
+        ],
+      ),
+    );
+  }
 
-    if (isVertical) {
-      return IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Left gutter containing marker and vertical line
-            SizedBox(
-              width: 24.0,
-              child: Stack(
-                alignment: Alignment.topCenter,
-                children: [
-                  if (!isLast)
-                    Positioned(
-                      top: 12.0,
-                      bottom: 0.0,
-                      child: Container(
-                        width: 2.0,
-                        color: colors.border,
-                      ),
-                    ),
-                  // Render marker at the top of the gutter
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2.0),
-                    child: marker,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 16.0),
-            // Content next to gutter
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(bottom: isLast ? 0.0 : 32.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (item.time != null && item.time!.isNotEmpty)
-                      Text(
-                        item.time!,
-                        style: theme.data.textStyle.copyWith(
-                          fontSize: 12.0,
-                          color: colors.mutedForeground,
-                        ),
-                      ),
-                    Text(
-                      item.title,
-                      style: theme.data.textStyle.copyWith(
-                        fontSize: 14.0,
-                        fontWeight: FontWeight.w500,
-                        color: colors.foreground,
-                      ),
-                    ),
-                    if (item.description != null && item.description!.isNotEmpty) ...[
-                      const SizedBox(height: 2.0),
-                      Text(
-                        item.description!,
-                        style: theme.data.textStyle.copyWith(
-                          fontSize: 12.0,
-                          color: colors.mutedForeground,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-          ],
+  static const double _markerSize = 12;
+  static const double _connectorGap = 6;
+
+  bool get _hasTime => item.time?.isNotEmpty ?? false;
+
+  Widget _marker(BuildContext context) {
+    final data = RefractionTheme.of(context).data;
+    final colors = data.colors;
+    final style = RefractionTimelineStyle.resolve(
+      context,
+      this.style,
+      item.status,
+    );
+    final (fill, line) = switch (item.status) {
+      RefractionTimelineItemStatus.done => (colors.primary, colors.primary),
+      RefractionTimelineItemStatus.current => (
+        Colors.transparent,
+        colors.primary,
+      ),
+      RefractionTimelineItemStatus.upcoming => (
+        colors.muted,
+        colors.mutedForeground.withValues(alpha: 0.35),
+      ),
+      RefractionTimelineItemStatus.defaultStatus => (
+        Colors.transparent,
+        colors.mutedForeground.withValues(alpha: 0.6),
+      ),
+    };
+    final halo =
+        style?.haloColor ??
+        (item.status == RefractionTimelineItemStatus.current
+            ? colors.primary.withValues(alpha: 0.2)
+            : null);
+    final haloWidth = style?.haloWidth ?? 3;
+    final radius = style?.markerRadius;
+    final shape = radius == null ? BoxShape.circle : BoxShape.rectangle;
+    final size = style?.markerSize ?? _markerSize;
+
+    return AnimatedContainer(
+      duration: motionOf(context),
+      curve: data.motionCurve,
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: shape,
+        borderRadius: radius,
+        color: style?.markerBackground ?? fill,
+        border: Border.all(
+          color: style?.markerBorderColor ?? line,
+          width: style?.markerBorderWidth ?? 2,
         ),
-      );
-    } else {
-      // Horizontal orientation layout
-      return SizedBox(
-        width: 150.0,
-        child: Stack(
-          children: [
-            // Connector line behind marker
-            if (!isLast)
-              Positioned(
-                top: 11.0, // center of a 12px marker (or close to 20px current marker)
-                left: 75.0, // center of item
-                right: 0.0,
-                child: Container(
-                  height: 2.0,
-                  color: colors.border,
-                ),
+      ),
+      foregroundDecoration: halo == null || haloWidth <= 0
+          ? null
+          : BoxDecoration(
+              shape: shape,
+              borderRadius: radius,
+              border: Border.all(
+                color: halo,
+                width: haloWidth,
+                strokeAlign: BorderSide.strokeAlignOutside,
               ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Marker at the top
-                Container(
-                  height: 24.0,
-                  alignment: Alignment.center,
-                  child: marker,
-                ),
-                const SizedBox(height: 12.0),
-                // Content block below marker
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (item.time != null && item.time!.isNotEmpty)
-                        Text(
-                          item.time!,
-                          style: theme.data.textStyle.copyWith(
-                            fontSize: 12.0,
-                            color: colors.mutedForeground,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                      Text(
-                        item.title,
-                        style: theme.data.textStyle.copyWith(
-                          fontSize: 14.0,
-                          fontWeight: FontWeight.w500,
-                          color: colors.foreground,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      if (item.description != null && item.description!.isNotEmpty) ...[
-                        const SizedBox(height: 2.0),
-                        Text(
-                          item.description!,
-                          style: theme.data.textStyle.copyWith(
-                            fontSize: 12.0,
-                            color: colors.mutedForeground,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
             ),
-          ],
-        ),
-      );
-    }
+    );
+  }
+
+  /// The line from [from] to the next event; only its room without one.
+  Widget _connector(BuildContext context, RefractionTimelineItemData? from) {
+    if (from == null) return const SizedBox.shrink();
+    final data = RefractionTheme.of(context).data;
+    final style = RefractionTimelineStyle.resolve(
+      context,
+      this.style,
+      from.status,
+    );
+    final width = style?.connectorWidth ?? 2;
+    return AnimatedContainer(
+      duration: motionOf(context),
+      curve: data.motionCurve,
+      width: isVertical ? width : null,
+      height: isVertical ? null : width,
+      color:
+          style?.connectorColor ??
+          (from.status == RefractionTimelineItemStatus.done
+              ? data.colors.primary
+              : data.colors.border),
+    );
+  }
+
+  TextStyle _timeStyle(BuildContext context) {
+    final data = RefractionTheme.of(context).data;
+    final style = RefractionTimelineStyle.resolve(
+      context,
+      this.style,
+      item.status,
+    );
+    return data.resolvedTypography.caption
+        .merge(style?.timeStyle)
+        .copyWith(color: style?.timeColor ?? data.colors.mutedForeground);
+  }
+
+  TextStyle _titleStyle(BuildContext context) {
+    final data = RefractionTheme.of(context).data;
+    final type = data.resolvedTypography;
+    final style = RefractionTimelineStyle.resolve(
+      context,
+      this.style,
+      item.status,
+    );
+    return type.body
+        .copyWith(fontWeight: type.label.fontWeight)
+        .merge(style?.titleStyle)
+        .copyWith(color: style?.titleColor ?? data.colors.foreground);
+  }
+
+  Widget _text(BuildContext context) {
+    final data = RefractionTheme.of(context).data;
+    final style = RefractionTimelineStyle.resolve(
+      context,
+      this.style,
+      item.status,
+    );
+    final align = isVertical ? TextAlign.start : TextAlign.center;
+    return Column(
+      crossAxisAlignment: isVertical
+          ? CrossAxisAlignment.start
+          : CrossAxisAlignment.center,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (_hasTime)
+          Text(item.time!, style: _timeStyle(context), textAlign: align),
+        Text(item.title, style: _titleStyle(context), textAlign: align),
+        if (item.description case final description?
+            when description.isNotEmpty)
+          Text(
+            description,
+            style: data.resolvedTypography.caption
+                .merge(style?.descriptionStyle)
+                .copyWith(
+                  color: style?.descriptionColor ?? data.colors.mutedForeground,
+                ),
+            textAlign: align,
+          ),
+      ],
+    );
   }
 }

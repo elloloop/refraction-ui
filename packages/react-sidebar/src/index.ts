@@ -4,6 +4,8 @@ export { Sidebar, type SidebarProps } from './sidebar.js'
 export {
   type SidebarItem,
   type SidebarSection,
+  sidebarTokens,
   sidebarVariants,
   sidebarItemVariants,
+  sidebarToggleVariants,
 } from '@refraction-ui/sidebar'

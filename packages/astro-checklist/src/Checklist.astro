@@ -13,9 +13,14 @@ import {
   type ChecklistItemData,
 } from '@refraction-ui/checklist'
 import { cn } from '@refraction-ui/shared'
+import { tickIcon } from './checklist-client.js'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
-  /** List of checklist items. */
+  /**
+   * List of checklist items. Each one is ticked by itself, and tells of it with
+   * an `rfr-checklist-change` event whose detail has `id`, `checked`,
+   * `completed` and `total`.
+   */
   items: ChecklistItemData[]
   /** Show a "{completed}/{total}" progress summary below the list. */
   showProgress?: boolean
@@ -27,7 +32,7 @@ const { ariaProps, dataAttributes } = createChecklist()
 const progress = showProgress ? checklistProgress(items) : null
 ---
 
-<div class={cn(checklistContainerClass, className)} {...dataAttributes} {...rest}>
+<div data-rfr-checklist class={cn(checklistContainerClass, className)} {...{ ...dataAttributes, ...rest }}>
   <ul class={checklistListClass} {...ariaProps}>
     {
       items.map((item) => {
@@ -37,25 +42,20 @@ const progress = showProgress ? checklistProgress(items) : null
             <button
               type="button"
               role="checkbox"
+              data-rfr-checklist-item={item.id}
               aria-checked={checked}
               data-state={checked ? 'checked' : 'unchecked'}
               class={checklistItemVariants({ checked: checked ? 'true' : 'false' })}
             >
-              <span aria-hidden="true" class={checklistBoxVariants({ checked: checked ? 'true' : 'false' })}>
-                {checked && (
-                  <svg viewBox="0 0 12 12" fill="none" class="h-3 w-3" aria-hidden="true">
-                    <path
-                      d="M2 6l3 3 5-5"
-                      stroke="currentColor"
-                      stroke-width="1.5"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    />
-                  </svg>
-                )}
+              <span
+                aria-hidden="true"
+                data-rfr-checklist-box
+                class={checklistBoxVariants({ checked: checked ? 'true' : 'false' })}
+              >
+                {checked && <Fragment set:html={tickIcon} />}
               </span>
               <span class={checklistLabelWrapClass}>
-                <span class={checklistLabelVariants({ checked: checked ? 'true' : 'false' })}>{item.label}</span>
+                <span data-rfr-checklist-label class={checklistLabelVariants({ checked: checked ? 'true' : 'false' })}>{item.label}</span>
                 {item.description && (
                   <span class={checklistDescriptionClass}>{item.description}</span>
                 )}
@@ -68,9 +68,16 @@ const progress = showProgress ? checklistProgress(items) : null
   </ul>
   {
     progress !== null && (
-      <p class={checklistProgressClass}>
+      <p data-rfr-checklist-progress class={checklistProgressClass}>
         {progress.completed}/{progress.total} completed
       </p>
     )
   }
 </div>
+
+<script>
+  import { initChecklists } from './checklist-client.js'
+
+  initChecklists()
+  document.addEventListener('astro:after-swap', initChecklists)
+</script>

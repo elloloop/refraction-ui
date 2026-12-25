@@ -22,6 +22,7 @@ export {
 } from './keycap.js'
 
 export {
+  keycapTokens,
   keycapVariants,
   keyLegendClass,
   keyLegendSideClass,

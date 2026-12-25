@@ -25,25 +25,8 @@ export interface FunnelChartProps extends Omit<React.HTMLAttributes<HTMLOListEle
   conversionLabel?: (percent: string) => string
   /** Copy — count lost between two steps. */
   droppedLabel?: (count: string) => string
-}
-
-function Chevron() {
-  return (
-    <svg
-      className={c.chevron}
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="m9 18 6-6-6-6" />
-    </svg>
-  )
+  /** Copy — count the next step has more, where it is larger. */
+  gainedLabel?: (count: string) => string
 }
 
 /**
@@ -60,6 +43,7 @@ export const FunnelChart = React.forwardRef<HTMLOListElement, FunnelChartProps>(
     shareLabel = funnelChartDefaults.shareLabel,
     conversionLabel = funnelChartDefaults.conversionLabel,
     droppedLabel = funnelChartDefaults.droppedLabel,
+    gainedLabel = funnelChartDefaults.gainedLabel,
     className,
     ...rest
   },
@@ -67,12 +51,16 @@ export const FunnelChart = React.forwardRef<HTMLOListElement, FunnelChartProps>(
 ) {
   const rows = React.useMemo(() => computeFunnel(steps, minBarPercent), [steps, minBarPercent])
   return (
-    <ol ref={ref} className={cn(c.root, className)} data-slot="funnel-chart" {...rest}>
-      {rows.map((row) => (
+    // The role is for Safari, to which a list without markers is none.
+    <ol ref={ref} role="list" className={cn(c.root, className)} data-slot="funnel-chart" {...rest}>
+      {rows.map((row, index) => (
         <li key={row.step.id}>
           <div className={c.bar}>
             <div className={c.fill} style={{ width: `${row.barPercent}%` }} aria-hidden="true" />
-            <Chevron />
+            {/* The list says the number to screen readers. */}
+            <span className={c.number} aria-hidden="true">
+              {index + 1}
+            </span>
             <div className={c.text}>
               <b className={c.label}>{row.step.label}</b>
               {row.step.description && <span className={c.description}>{row.step.description}</span>}
@@ -84,9 +72,17 @@ export const FunnelChart = React.forwardRef<HTMLOListElement, FunnelChartProps>(
           </div>
           {row.next && (
             <div className={c.transition}>
-              <span className={c.conversion}>{conversionLabel(formatPercent(row.next.conversion))}</span>
-              <span aria-hidden="true">·</span>
-              <span className={c.dropped}>{droppedLabel(formatValue(row.next.dropped))}</span>
+              <div className={c.figures}>
+                <span className={c.conversion}>{conversionLabel(formatPercent(row.next.conversion))}</span>
+                <span className={row.next.dropped > 0 ? c.dropped : c.gained}>
+                  <span className={c.separator} aria-hidden="true">
+                    ·
+                  </span>
+                  {row.next.dropped < 0
+                    ? gainedLabel(formatValue(-row.next.dropped))
+                    : droppedLabel(formatValue(row.next.dropped))}
+                </span>
+              </div>
             </div>
           )}
         </li>

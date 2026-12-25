@@ -1,7 +1,10 @@
 'use client';
 import { forwardRef, useEffect, useMemo, useRef, type HTMLAttributes, type ReactNode } from 'react';
 import {
+  hierarchyCanvasClass,
   hierarchyLayout,
+  hierarchyLineClass,
+  hierarchyLinesClass,
   type HierarchyGeometry,
   type HierarchyItem,
   type HierarchyOrientation,
@@ -10,10 +13,17 @@ import {
 export interface HierarchyCanvasProps extends Omit<HTMLAttributes<HTMLDivElement>, 'children'> {
   items: HierarchyItem[];
   orientation: HierarchyOrientation;
+  /** Magnifies the whole tree. */
   scale?: number;
   geometry?: Partial<HierarchyGeometry>;
   renderItem: (id: string) => ReactNode;
 }
+
+/**
+ * Cards arranged as a tree, joined by lines, in a view that scrolls both ways.
+ * It is a tab stop, so that the arrow keys scroll it; give it a `role` and an
+ * `aria-label`, or `tabIndex={-1}` when something inside moves the focus.
+ */
 export const HierarchyCanvas = forwardRef<HTMLDivElement, HierarchyCanvasProps>(
   function HierarchyCanvas(
     { items, orientation, scale = 1, geometry, renderItem, className = '', ...props },
@@ -52,14 +62,14 @@ export const HierarchyCanvas = forwardRef<HTMLDivElement, HierarchyCanvasProps>(
     const { width, height } = layout.geometry;
     return (
       <div
+        tabIndex={0}
         {...props}
         ref={(element) => {
           viewport.current = element;
           if (typeof forwardedRef === 'function') forwardedRef(element);
           else if (forwardedRef) forwardedRef.current = element;
         }}
-        className={`relative w-full overflow-auto overscroll-contain ${className}`}
-        style={{ height: 'min(68vh, 680px)', minHeight: 360, ...props.style }}
+        className={`${hierarchyCanvasClass} ${className}`.trimEnd()}
       >
         <div
           style={{
@@ -76,6 +86,10 @@ export const HierarchyCanvas = forwardRef<HTMLDivElement, HierarchyCanvasProps>(
               width: layout.width,
               height: layout.height,
               left: `max(0px, calc((100% - ${layout.width * scale}px) / 2))`,
+              top:
+                orientation === 'horizontal'
+                  ? `max(0px, calc((100% - ${layout.height * scale}px) / 2))`
+                  : 0,
               transform: `scale(${scale})`,
               transformOrigin: 'top left',
             }}
@@ -84,16 +98,10 @@ export const HierarchyCanvas = forwardRef<HTMLDivElement, HierarchyCanvasProps>(
               aria-hidden="true"
               width={layout.width}
               height={layout.height}
-              className="pointer-events-none absolute inset-0 text-muted-foreground/50"
+              className={hierarchyLinesClass}
             >
               {layout.edges.map((edge) => (
-                <path
-                  key={edge.to}
-                  d={edge.path}
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                />
+                <path key={edge.to} d={edge.path} className={hierarchyLineClass} />
               ))}
             </svg>
             {items.map(({ id }) => {

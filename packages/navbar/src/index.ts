@@ -6,4 +6,16 @@ export {
   type NavbarAPI,
 } from './navbar.js'
 
-export { navbarVariants, navLinkVariants } from './navbar.styles.js'
+export {
+  navbarTokens,
+  navbarVariants,
+  navbarInnerClass,
+  navbarLogoClass,
+  navbarLinksClass,
+  navbarLinksOpenClass,
+  navbarMenuButtonClass,
+  navbarActionsClass,
+  navLinkVariants,
+  navLinkIconClass,
+  navLinkLabelClass,
+} from './navbar.styles.js'

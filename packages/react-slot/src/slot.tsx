@@ -9,7 +9,7 @@ import * as React from 'react'
  *   - Forwards a single React child
  *   - Merges incoming props onto that child (event handlers are chained,
  *     className is concatenated, style is shallow-merged)
- *   - Merges refs (callback refs and ref objects)
+ *   - Merges refs (callback refs, their cleanup functions, and ref objects)
  *
  * It is intentionally simpler than Radix Slot — no <Slottable/>, no asChild
  * recursion. `asChild` components render exactly one child element, which is
@@ -24,35 +24,33 @@ export const Slot = React.forwardRef<HTMLElement, SlotProps>(function Slot(
   forwardedRef,
 ) {
   const { children, ...slotProps } = props
-
-  if (!React.isValidElement(children)) {
-    return null
-  }
-
-  // The child element's existing props
-  const childProps = (children.props ?? {}) as Record<string, unknown>
-
-  const mergedProps = mergeProps(slotProps as Record<string, unknown>, childProps)
-
-  // Forward + merge refs. In React 19 `ref` is a regular prop on `props`; in
-  // React 18 it's hoisted onto the element. Prefer the prop and only fall back
-  // to the element field if `props.ref` truly wasn't there — that fallback path
-  // is React 18 only.
-  let childRef: React.Ref<unknown> | undefined = childProps.ref as
-    | React.Ref<unknown>
-    | undefined
-  if (childRef === undefined && !('ref' in (childProps as object))) {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    childRef = (children as any).ref as React.Ref<unknown> | undefined
-  }
-  const mergedRef = composeRefs(forwardedRef as React.Ref<unknown>, childRef)
-
-  return React.cloneElement(
-    children as React.ReactElement,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    { ...mergedProps, ref: mergedRef } as any,
+  const child = React.isValidElement(children)
+    ? (children as React.ReactElement<Record<string, unknown>>)
+    : null
+  const childRef = child ? refOf(child) : undefined
+  // A new callback on every render would detach and attach both refs each time.
+  const ref = React.useMemo(
+    () => composeRefs(forwardedRef as React.Ref<unknown>, childRef),
+    [forwardedRef, childRef],
   )
+
+  if (!child) return null
+
+  return React.cloneElement(child, {
+    ...mergeProps(slotProps as Record<string, unknown>, child.props),
+    ref,
+  })
 })
+
+/**
+ * In React 19 `ref` is a regular prop; in React 18 it's hoisted onto the
+ * element. The element's own field is read only when the prop isn't there,
+ * because React 19 warns about reading it.
+ */
+function refOf(child: React.ReactElement<Record<string, unknown>>): React.Ref<unknown> | undefined {
+  if ('ref' in child.props) return child.props.ref as React.Ref<unknown> | undefined
+  return (child as { ref?: React.Ref<unknown> }).ref
+}
 
 function mergeProps(
   slotProps: Record<string, unknown>,
@@ -64,7 +62,7 @@ function mergeProps(
     const slotValue = slotProps[key]
     const childValue = childProps[key]
 
-    // Chain event handlers: child's handler runs after slot's
+    // Chain event handlers: the child's own runs first, then the slot's.
     if (/^on[A-Z]/.test(key) && typeof slotValue === 'function' && typeof childValue === 'function') {
       merged[key] = (...args: unknown[]) => {
         const child = childValue as (...a: unknown[]) => unknown
@@ -85,17 +83,34 @@ function mergeProps(
   return merged
 }
 
-type PossibleRef<T> = React.Ref<T> | undefined
+type PossibleRef = React.Ref<unknown> | undefined
 
-function composeRefs<T>(...refs: Array<PossibleRef<T>>): React.RefCallback<T> {
-  return (node: T) => {
-    for (const ref of refs) {
-      if (typeof ref === 'function') {
-        ref(node)
-      } else if (ref != null) {
-        const objectRef = ref as React.MutableRefObject<T | null>
-        objectRef.current = node
-      }
-    }
+/** What a callback ref gives back: in React 19, a function that undoes it. */
+type RefCleanup = void | (() => void)
+
+function attach(ref: NonNullable<PossibleRef>, node: unknown): RefCleanup {
+  if (typeof ref === 'function') return (ref as (node: unknown) => RefCleanup)(node)
+  ;(ref as React.MutableRefObject<unknown>).current = node
+}
+
+/**
+ * One ref that fills all of them, or none when there is none to fill, since a
+ * child that takes no ref would warn about being given one. React 19 calls the
+ * function a callback ref returns instead of calling the ref with `null`, so
+ * once one of them returns such a function, the others are cleared with it.
+ */
+function composeRefs(...refs: PossibleRef[]): PossibleRef {
+  const given = refs.filter((ref): ref is NonNullable<PossibleRef> => ref != null)
+  if (given.length < 2) return given[0]
+
+  return (node: unknown) => {
+    const cleanups = given.map((ref) => attach(ref, node))
+    if (!cleanups.some((cleanup) => typeof cleanup === 'function')) return undefined
+    return () =>
+      given.forEach((ref, i) => {
+        const cleanup = cleanups[i]
+        if (typeof cleanup === 'function') cleanup()
+        else attach(ref, null)
+      })
   }
 }

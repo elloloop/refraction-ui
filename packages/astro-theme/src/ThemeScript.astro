@@ -1,7 +1,7 @@
 ---
 import { getThemeScript, type ThemeMode } from '@refraction-ui/theme'
 
-interface Props {
+interface Props extends astroHTML.JSX.ScriptHTMLAttributes {
   storageKey?: string
   attribute?: 'class' | 'data-theme'
   /**
@@ -18,9 +18,11 @@ const {
   attribute = 'class',
   defaultMode = 'system',
   enableSystem = true,
+  ...props
 } = Astro.props
 
-const scriptContent = getThemeScript({ storageKey, attribute, defaultMode, enableSystem })
+// A view transition puts the attributes of the new page on <html>, where the theme is written.
+const scriptContent = `(function(){var a=function(){${getThemeScript({ storageKey, attribute, defaultMode, enableSystem })}};a();document.addEventListener('astro:after-swap',a)})()`
 ---
 
-<script set:html={scriptContent} />
+<script {...props} set:html={scriptContent} />

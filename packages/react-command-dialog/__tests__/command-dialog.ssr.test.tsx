@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import * as React from 'react'
 import { renderToString } from 'react-dom/server'
@@ -94,7 +95,9 @@ describe('CommandDialog (SSR)', () => {
     expect(radios[0]).toContain('tabindex="0"')
     expect(radios[1]).toContain('aria-checked="false"')
     expect(radios[1]).toContain('tabindex="-1"')
-    expect(radios[0]).toContain('focus-visible:ring-2')
+    expect(radios[0]).toContain(
+      'focus-visible:[outline:2px_solid_var(--rfr-command-dialog-chip-ring,hsl(var(--ring)))]',
+    )
   })
 
   it('omits the chip group when there are no filters', () => {

@@ -100,44 +100,44 @@ describe('OtpInput (React)', () => {
     expect(html).toContain('items-center')
   })
 
-  it('sm size applies gap-1.5', () => {
+  it('sm size applies its gap', () => {
     const html = renderToString(React.createElement(OtpInput, { size: 'sm' }))
-    expect(html).toContain('gap-1.5')
+    expect(html).toContain('gap-[var(--rfr-otp-input-gap-sm,')
   })
 
-  it('default size applies gap-2', () => {
+  it('default size applies its gap', () => {
     const html = renderToString(React.createElement(OtpInput, { size: 'default' }))
-    expect(html).toContain('gap-2')
+    expect(html).toContain('gap-[var(--rfr-otp-input-gap,')
   })
 
-  it('lg size applies gap-3', () => {
+  it('lg size applies its gap', () => {
     const html = renderToString(React.createElement(OtpInput, { size: 'lg' }))
-    expect(html).toContain('gap-3')
+    expect(html).toContain('gap-[var(--rfr-otp-input-gap-lg,')
   })
 
-  it('slots have rounded-md and border classes', () => {
+  it('slots have radius and border classes', () => {
     const html = renderToString(React.createElement(OtpInput, { length: 1 }))
-    expect(html).toContain('rounded-md')
-    expect(html).toContain('border')
+    expect(html).toContain('rounded-[var(--rfr-otp-input-radius,')
+    expect(html).toContain('border-[length:var(--rfr-otp-input-border-width,')
     expect(html).toContain('text-center')
   })
 
-  it('default slot size has h-10 w-10', () => {
+  it('default slot size has its height and width', () => {
     const html = renderToString(React.createElement(OtpInput, { length: 1, size: 'default' }))
-    expect(html).toContain('h-10')
-    expect(html).toContain('w-10')
+    expect(html).toContain('h-[var(--rfr-otp-input-height,')
+    expect(html).toContain('w-[var(--rfr-otp-input-width,')
   })
 
-  it('sm slot size has h-8 w-8', () => {
+  it('sm slot size has its height and width', () => {
     const html = renderToString(React.createElement(OtpInput, { length: 1, size: 'sm' }))
-    expect(html).toContain('h-8')
-    expect(html).toContain('w-8')
+    expect(html).toContain('h-[var(--rfr-otp-input-height-sm,')
+    expect(html).toContain('w-[var(--rfr-otp-input-width-sm,')
   })
 
-  it('lg slot size has h-12 w-12', () => {
+  it('lg slot size has its height and width', () => {
     const html = renderToString(React.createElement(OtpInput, { length: 1, size: 'lg' }))
-    expect(html).toContain('h-12')
-    expect(html).toContain('w-12')
+    expect(html).toContain('h-[var(--rfr-otp-input-height-lg,')
+    expect(html).toContain('w-[var(--rfr-otp-input-width-lg,')
   })
 
   it('empty inputs do not have data-filled', () => {
@@ -178,7 +178,7 @@ describe('OtpInput (React) - additional SSR coverage', () => {
   it('autoFocus marks the first slot as focused', () => {
     const html = renderToString(React.createElement(OtpInput, { length: 3, autoFocus: true }))
     expect(html).toContain('data-focused=""')
-    expect(html).toContain('ring-2')
+    expect(html).toContain(' [outline:2px_solid_var(--rfr-otp-input-ring,')
   })
 
   it('no slot is focused without autoFocus', () => {
@@ -201,6 +201,6 @@ describe('OtpInput (React) - additional SSR coverage', () => {
 
   it('filled slots get the filled border class', () => {
     const html = renderToString(React.createElement(OtpInput, { length: 2, value: '5' }))
-    expect(html).toContain('border-primary')
+    expect(html).toContain('border-[color:var(--rfr-otp-input-border-filled,')
   })
 })

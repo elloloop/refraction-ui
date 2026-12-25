@@ -10,4 +10,4 @@ export {
   type MediaFrameAPI,
 } from './media-frame.js'
 
-export { mediaFrameVariants, mediaFrameLabelVariants } from './media-frame.styles.js'
+export { mediaFrameTokens, mediaFrameVariants, mediaFrameLabelVariants } from './media-frame.styles.js'

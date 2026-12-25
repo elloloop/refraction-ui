@@ -1,9 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { funnelChartClasses } from '../src/funnel-chart.styles.js'
 
-// Text sized in rem follows the reader's browser text-size setting; a pixel
-// size would stay fixed. Each rem value equals the former pixel size at the
-// default 16px root, so nothing moves for readers who never change it.
+// Text sized in rem, or by a token that is, follows the reader's browser
+// text-size setting; a pixel size would stay fixed.
 const PIXEL_TEXT = /\btext-\[\d+(?:\.\d+)?px\]/
 
 describe('FunnelChart text size', () => {
@@ -11,9 +10,9 @@ describe('FunnelChart text size', () => {
     expect(classes).not.toMatch(PIXEL_TEXT)
   })
 
-  it('keeps the label, value and share sizes', () => {
-    expect(funnelChartClasses.label).toContain('text-[0.8125rem]')
-    expect(funnelChartClasses.value).toContain('text-[0.9375rem]')
-    expect(funnelChartClasses.share).toContain('text-[0.65625rem]')
+  it('sizes the label, value and share from the type scale', () => {
+    expect(funnelChartClasses.label).toContain('var(--font-size-sm,0.875rem)')
+    expect(funnelChartClasses.value).toContain('var(--font-size-base,1rem)')
+    expect(funnelChartClasses.share).toContain('var(--font-size-xs,0.75rem)')
   })
 })

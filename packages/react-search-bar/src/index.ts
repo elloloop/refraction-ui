@@ -11,4 +11,10 @@ export {
 export {
   searchBarVariants,
   searchResultVariants,
+  searchBarClearVariants,
+  searchBarIconVariants,
+  searchBarInputVariants,
+  searchBarRecentLabelClass,
+  searchBarTokens,
+  searchResultItemVariants,
 } from '@refraction-ui/search-bar'

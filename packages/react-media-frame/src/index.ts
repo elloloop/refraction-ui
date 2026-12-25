@@ -9,6 +9,7 @@ export {
 export {
   createMediaFrame,
   parseMediaRatio,
+  mediaFrameTokens,
   mediaFrameVariants,
   mediaFrameLabelVariants,
   type MediaFrameOrientation,

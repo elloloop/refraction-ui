@@ -195,6 +195,18 @@ describe('B. State machine & submit', () => {
     expect(c.getState().mode).toBe('compose')
   })
 
+  it('cancelEdit restores the draft from before the first edit when another message was edited meanwhile', () => {
+    const c = makeComposer()
+    c.setValue('half-typed draft')
+    c.beginEdit({ value: 'first message', messageId: 'msg-1' })
+    c.beginEdit({ value: 'second message', messageId: 'msg-2' })
+    expect(c.getState().editingMessageId).toBe('msg-2')
+
+    c.cancelEdit()
+    expect(c.getState().mode).toBe('compose')
+    expect(c.getState().value).toBe('half-typed draft')
+  })
+
   it('B14: typing signal throttled leading-edge; not fired for programmatic setValue or while disabled', () => {
     let time = 0
     const events: string[] = []

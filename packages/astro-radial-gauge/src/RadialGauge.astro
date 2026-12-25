@@ -3,6 +3,10 @@ import {
   clampValue,
   valueToFraction,
   gaugeStrokeDashoffset,
+  formatGaugeValue,
+  gaugeValueText,
+  gaugeTextScale,
+  gaugeTextTransform,
   resolveZoneTone,
   createRadialGauge,
   radialGaugeRootVariants,
@@ -10,7 +14,9 @@ import {
   gaugeArcClass,
   gaugeArcToneVariants,
   gaugeLabelClass,
+  gaugeLabelSizeVariants,
   gaugeSublabelClass,
+  gaugeSublabelSizeVariants,
   GAUGE_SIZE_PX,
   GAUGE_LABEL_FONT_SIZE,
   GAUGE_SUBLABEL_FONT_SIZE,
@@ -66,29 +72,36 @@ const clamped = clampValue(value, min, max)
 const fraction = valueToFraction(clamped, min, max)
 
 const circumference = 2 * Math.PI * r
-const dashoffset = gaugeStrokeDashoffset(fraction, circumference)
+const dashoffset = gaugeStrokeDashoffset(fraction, circumference, thickness)
 
 const tone = zones && zones.length > 0 ? resolveZoneTone(clamped, zones, max) : 'default'
 
 const { ariaProps, dataAttributes } = createRadialGauge({ value, min, max, size })
 
-const centerLabel = label ?? (showValue ? String(clamped) : null)
+const centerLabel = label ?? (showValue ? formatGaugeValue(clamped) : null)
 const labelFontSize = GAUGE_LABEL_FONT_SIZE[size]
 const sublabelFontSize = GAUGE_SUBLABEL_FONT_SIZE[size]
 const labelDy = sublabel ? -sublabelFontSize * 0.8 : 0
+const sublabelDy = labelDy + labelFontSize * 1.1
+
+// A text too long for the ring shrinks to fit.
+const inner = r - thickness
+const fit = (text: string, fontSize: number, dy: number) =>
+  gaugeTextTransform(cx, cy + dy, gaugeTextScale(String(text), fontSize, inner, dy))
 ---
 
 <svg
-  width={diameter}
-  height={diameter}
   viewBox={`0 0 ${diameter} ${diameter}`}
-  role="meter"
-  aria-valuenow={ariaProps['aria-valuenow']}
-  aria-valuemin={ariaProps['aria-valuemin']}
-  aria-valuemax={ariaProps['aria-valuemax']}
   class={cn(radialGaugeRootVariants({ size }), className)}
-  {...dataAttributes}
-  {...rest}
+  {...{
+    role: 'meter',
+    'aria-valuenow': ariaProps['aria-valuenow'],
+    'aria-valuemin': ariaProps['aria-valuemin'],
+    'aria-valuemax': ariaProps['aria-valuemax'],
+    'aria-valuetext': gaugeValueText(clamped, label, sublabel),
+    ...dataAttributes,
+    ...rest,
+  }}
 >
   {/* Background track */}
   <circle
@@ -107,7 +120,7 @@ const labelDy = sublabel ? -sublabelFontSize * 0.8 : 0
     stroke-width={thickness}
     stroke-dasharray={`${circumference} ${circumference}`}
     stroke-dashoffset={dashoffset}
-    stroke-linecap="round"
+    stroke-linecap={fraction > 0 ? 'round' : 'butt'}
     transform={`rotate(-90 ${cx} ${cy})`}
     class={cn(gaugeArcClass, gaugeArcToneVariants({ tone }))}
   />
@@ -119,9 +132,9 @@ const labelDy = sublabel ? -sublabelFontSize * 0.8 : 0
       y={cy}
       text-anchor="middle"
       dominant-baseline="central"
-      font-size={labelFontSize}
       dy={labelDy}
-      class={gaugeLabelClass}
+      transform={fit(centerLabel, labelFontSize, labelDy)}
+      class={cn(gaugeLabelClass, gaugeLabelSizeVariants({ size }))}
     >
       {centerLabel}
     </text>
@@ -134,9 +147,9 @@ const labelDy = sublabel ? -sublabelFontSize * 0.8 : 0
       y={cy}
       text-anchor="middle"
       dominant-baseline="central"
-      font-size={sublabelFontSize}
-      dy={labelDy + labelFontSize * 1.1}
-      class={gaugeSublabelClass}
+      dy={sublabelDy}
+      transform={fit(sublabel, sublabelFontSize, sublabelDy)}
+      class={cn(gaugeSublabelClass, gaugeSublabelSizeVariants({ size }))}
     >
       {sublabel}
     </text>

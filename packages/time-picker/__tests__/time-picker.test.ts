@@ -388,12 +388,23 @@ describe('createTimePicker', () => {
 
 describe('styles', () => {
   it('switches the input border on the string invalid variant', () => {
-    expect(timePickerInputVariants({ invalid: 'true' })).toContain('border-destructive')
-    expect(timePickerInputVariants()).toContain('border-input')
-    expect(timePickerInputVariants()).toContain('focus-visible:ring-2')
+    const invalidBorder = 'border-[color:var(--rfr-time-picker-border-invalid,hsl(var(--destructive-text,var(--destructive))))]'
+    expect(timePickerInputVariants({ invalid: 'true' }).split(' ')).toContain(invalidBorder)
+    expect(timePickerInputVariants().split(' ')).not.toContain(invalidBorder)
+    expect(timePickerInputVariants()).toContain('border-[color:var(--rfr-time-picker-border,hsl(var(--input)))]')
+    expect(timePickerInputVariants()).toContain('focus-visible:[outline:2px_solid_var(--rfr-time-picker-ring,hsl(var(--ring)))]')
   })
 
   it('weights the selected option', () => {
     expect(timePickerOptionVariants({ selected: 'true' })).toContain('font-medium')
+  })
+})
+
+describe('a read-only time field', () => {
+  it('is filled as the theme fills what is quiet, and keeps its outline under the pointer', () => {
+    const classes = timePickerInputVariants()
+    expect(classes).toContain('read-only:enabled:bg-[var(--rfr-time-picker-bg-readonly,hsl(var(--muted)))]')
+    expect(classes).toContain('hover:[&:enabled:not(:read-only,[aria-invalid=true])]:border-[color:var(--rfr-time-picker-border-hover,')
+    expect(classes).not.toContain('enabled:hover:border-')
   })
 })

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { resetIdCounter } from '@refraction-ui/shared'
 import { createCollapsible } from '../src/collapsible.js'
-import { collapsibleContentVariants } from '../src/collapsible.styles.js'
+import { collapsibleContentVariants, collapsibleTokens, collapsibleTriggerVariants } from '../src/collapsible.styles.js'
 
 beforeEach(() => {
   resetIdCounter()
@@ -156,17 +156,17 @@ describe('collapsibleContentVariants', () => {
   it('returns base classes', () => {
     const classes = collapsibleContentVariants()
     expect(classes).toContain('overflow-hidden')
-    expect(classes).toContain('transition-all')
+    expect(classes).toContain('transition-[height,opacity,display]')
   })
 
   it('returns open state classes', () => {
     const classes = collapsibleContentVariants({ state: 'open' })
-    expect(classes).toContain('animate-accordion-down')
+    expect(classes).toContain('[@starting-style]:h-0')
   })
 
   it('returns closed state classes', () => {
     const classes = collapsibleContentVariants({ state: 'closed' })
-    expect(classes).toContain('animate-accordion-up')
+    expect(classes).toContain('h-0 opacity-0')
   })
 
   it('appends custom className', () => {
@@ -247,5 +247,19 @@ describe('unique IDs', () => {
   it('triggerProps aria-controls matches contentProps id', () => {
     const api = createCollapsible()
     expect(api.triggerProps['aria-controls']).toBe(api.contentProps.id)
+  })
+})
+
+describe('collapsible look', () => {
+  it('reads every custom property it declares, with the fallback it declares', () => {
+    const classes = [collapsibleTriggerVariants(), collapsibleContentVariants()].join(' ')
+    for (const { variable, fallback } of Object.values(collapsibleTokens.tokens)) {
+      // A class writes a space of the value as an underscore.
+      expect(classes).toContain(`var(${variable},${fallback.replaceAll(' ', '_')})`)
+    }
+  })
+
+  it('gives the trigger only what any class on it can replace', () => {
+    for (const name of collapsibleTriggerVariants().split(' ')) expect(name).toMatch(/^\[:where\(&/)
   })
 })

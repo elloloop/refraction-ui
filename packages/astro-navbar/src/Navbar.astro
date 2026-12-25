@@ -1,33 +1,87 @@
 ---
 import {
   createNavbar,
+  navbarActionsClass,
+  navbarInnerClass,
+  navbarLinksClass,
+  navbarLogoClass,
+  navbarMenuButtonClass,
   navbarVariants,
+  navLinkIconClass,
+  navLinkLabelClass,
   navLinkVariants,
   type NavLink,
   type NavbarVariant,
 } from '@refraction-ui/navbar'
-import { cn } from '@refraction-ui/shared'
+import { cn, generateId } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
   links?: NavLink[]
   currentPath?: string
   variant?: NavbarVariant
+  /** Leaves out the menu that holds the links on a phone, for a page with a MobileNav of its own */
+  hideMenu?: boolean
+  /** Name of the button that opens that menu */
+  menuLabel?: string
 }
 
-const { links = [], currentPath, variant, class: className, ...props } = Astro.props
+const { links = [], currentPath, variant, hideMenu = false, menuLabel = 'Menu', class: className, ...props } = Astro.props
 const api = createNavbar({ links, currentPath, variant })
 const classes = cn(navbarVariants({ variant }), className)
+const linksId = links.length > 0 && !hideMenu ? generateId('rfr-navbar-links') : undefined
 ---
 
-<header class={classes} {...props}>
-  <nav
-    class="mx-auto flex h-14 max-w-7xl items-center justify-between px-4"
-    {...api.ariaProps}
-  >
-    <div class="flex-shrink-0">
-      <slot name="logo" />
-    </div>
-    <ul class="hidden items-center gap-6 md:flex">
+<header data-rfr-navbar class={classes} {...props}>
+  <nav class={navbarInnerClass} {...api.ariaProps}>
+    {Astro.slots.has('logo') && (
+      <div class={navbarLogoClass}>
+        <slot name="logo" />
+      </div>
+    )}
+    {linksId && (
+      <button
+        data-rfr-navbar-menu
+        type="button"
+        class={navbarMenuButtonClass}
+        aria-label={menuLabel}
+        aria-expanded="false"
+        aria-controls={linksId}
+      >
+        <svg
+          data-rfr-navbar-icon="closed"
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <line x1="4" y1="6" x2="20" y2="6" />
+          <line x1="4" y1="12" x2="20" y2="12" />
+          <line x1="4" y1="18" x2="20" y2="18" />
+        </svg>
+        <svg
+          data-rfr-navbar-icon="open"
+          hidden
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+    )}
+    <ul id={linksId} class={navbarLinksClass}>
       {links.map((link) => (
         <li>
           <a
@@ -37,13 +91,56 @@ const classes = cn(navbarVariants({ variant }), className)
             })}
             {...api.linkAriaProps(link.href)}
           >
-            {link.label}
+            {link.icon && <span aria-hidden="true" class={navLinkIconClass}>{link.icon}</span>}
+            <span class={navLinkLabelClass} data-label={link.label}>{link.label}</span>
           </a>
         </li>
       ))}
     </ul>
-    <div class="flex items-center gap-2">
-      <slot name="actions" />
-    </div>
+    {Astro.slots.has('actions') && (
+      <div class={navbarActionsClass}>
+        <slot name="actions" />
+      </div>
+    )}
   </nav>
 </header>
+
+<script>
+  import { navbarLinksOpenClass } from '@refraction-ui/navbar'
+
+  function initNavbars() {
+    document.querySelectorAll<HTMLElement>('[data-rfr-navbar]').forEach((root) => {
+      const button = root.querySelector<HTMLElement>('[data-rfr-navbar-menu]')
+      const links = button?.nextElementSibling
+      if (!button || !links || root.hasAttribute('data-rfr-navbar-init')) return
+      root.setAttribute('data-rfr-navbar-init', '')
+
+      const isOpen = () => button.getAttribute('aria-expanded') === 'true'
+      const setOpen = (open: boolean) => {
+        button.setAttribute('aria-expanded', String(open))
+        button.querySelectorAll('[data-rfr-navbar-icon]').forEach((icon) =>
+          icon.toggleAttribute('hidden', (icon.getAttribute('data-rfr-navbar-icon') === 'open') !== open),
+        )
+        for (const name of navbarLinksOpenClass.split(' ')) links.classList.toggle(name, open)
+      }
+
+      button.addEventListener('click', () => setOpen(!isOpen()))
+      // A router stays on the page, so a chosen link has to close the menu.
+      links.addEventListener('click', (event) => {
+        if (isOpen() && (event.target as Element).closest('a')) setOpen(false)
+      })
+      button.parentElement!.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape' || !isOpen()) return
+        event.preventDefault()
+        setOpen(false)
+        button.focus()
+      })
+      document.addEventListener('pointerdown', (event) => {
+        if (isOpen() && !button.parentElement!.contains(event.target as Node)) setOpen(false)
+      })
+    })
+  }
+
+  initNavbars()
+  document.addEventListener('astro:after-swap', initNavbars)
+</script>

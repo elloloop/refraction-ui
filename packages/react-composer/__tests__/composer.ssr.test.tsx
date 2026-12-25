@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import * as React from 'react'
 import { renderToString } from 'react-dom/server'
@@ -71,6 +72,12 @@ describe('RefractionComposer (SSR)', () => {
     })
     expect(html).toContain('report.pdf')
     expect(html).toContain('aria-label="Remove attachment report.pdf"')
+  })
+
+  it.each(['text', 'image', 'video', 'audio', 'file'] as const)('starts the chip of a %s with the icon of its kind', (kind) => {
+    const html = render({ initialAttachments: [{ kind, name: 'an attachment' }] })
+    const chip = html.slice(0, html.indexOf('an attachment'))
+    expect(chip.slice(chip.lastIndexOf('<svg'))).toMatch(/<path|<rect/)
   })
 
   it('draws no chips of its own when the host draws them (attachmentTray false)', () => {

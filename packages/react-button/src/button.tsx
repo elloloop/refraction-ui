@@ -13,6 +13,7 @@ import { cn } from '@refraction-ui/shared'
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant
   size?: ButtonSize
+  /** Shows a spinner. The button keeps the focus meanwhile; a press does nothing and sends no form. */
   loading?: boolean
   asChild?: boolean
   shortcut?: string
@@ -23,6 +24,12 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
    * WCAG 2.5.5 target size.
    */
   touchTarget?: boolean
+}
+
+/** A press that does nothing, as on a disabled button. */
+function ignoreClick(event: React.MouseEvent) {
+  event.preventDefault()
+  event.stopPropagation()
 }
 
 /**
@@ -62,6 +69,8 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       },
     })
 
+    const blocked = loading ? { onClick: ignoreClick } : undefined
+
     // When asChild, render the child element directly with button props merged in.
     // This allows <Button asChild><a href="/">Link</a></Button>
     if (asChild && React.isValidElement(children)) {
@@ -74,6 +83,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         ...api.ariaProps,
         ...api.dataAttributes,
         ...props,
+        ...blocked,
         children: (
           <>
             {(shortcut || action) && <ShortcutHint shortcut={shortcut} action={action} className="right-4" />}
@@ -88,15 +98,16 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         ref={mergedRef}
         type={getButtonType({ type: props.type }) as 'button' | 'submit' | 'reset'}
         className={cn(classes, 'relative')}
-        disabled={disabled || loading}
+        disabled={disabled}
         {...api.ariaProps}
         {...api.dataAttributes}
         {...props}
+        {...blocked}
       >
         {(shortcut || action) && <ShortcutHint shortcut={shortcut} action={action} className="right-4" />}
         {loading && (
           <svg
-            className="animate-spin h-4 w-4"
+            className="animate-spin motion-reduce:animate-none h-4 w-4"
             xmlns="http://www.w3.org/2000/svg"
             fill="none"
             viewBox="0 0 24 24"

@@ -8,6 +8,7 @@ export {
 } from './pagination.js'
 
 export {
+  paginationTokens,
   paginationVariants,
   paginationItemVariants,
   paginationEllipsisClass,

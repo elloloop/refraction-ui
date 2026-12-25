@@ -1,5 +1,15 @@
 import { cva } from '@refraction-ui/shared'
+import type { TokenContract } from '@refraction-ui/shared'
 import { FLOATING_REACTION_ITEM_ATTRIBUTE, REACTION_LIFETIME_MS } from './floating-reactions.js'
+
+/** Every custom property floating reactions read. */
+export const floatingReactionsTokens: TokenContract = {
+  name: 'floating-reactions',
+  tokens: {
+    size: { variable: '--rfr-floating-reactions-size', fallback: '2rem', description: 'Size of an emoji' },
+    offset: { variable: '--rfr-floating-reactions-offset', fallback: '1rem', description: 'How far above the bottom edge an emoji appears' },
+  },
+}
 
 /**
  * Overlay container — fills the parent with absolute positioning so reactions
@@ -25,15 +35,18 @@ export const floatingReactionsVariants = cva({
 })
 
 /**
- * A single floating reaction item: where it sits and how it looks. Its motion
+ * A single floating reaction item: where it sits and how it looks. It is
+ * centred on its lane and as high as the overlay, with the emoji at its foot,
+ * so a rise given as a share of its height is one of the overlay's. Its motion
  * comes from {@link floatingReactionsStyles}, which animates any element that
  * carries `FLOATING_REACTION_ITEM_ATTRIBUTE`.
  */
-export const floatingReactionItemClass = 'absolute bottom-4 text-3xl leading-none select-none'
+export const floatingReactionItemClass =
+  'pointer-events-none absolute inset-y-0 flex -translate-x-1/2 select-none items-end pb-[var(--rfr-floating-reactions-offset,1rem)] text-[length:var(--rfr-floating-reactions-size,2rem)] leading-none'
 
 /** Keyframe names, namespaced so they cannot collide with an app's own. */
 export const FLOATING_REACTION_KEYFRAMES = {
-  /** Rises by most of the item's height, fading over the last fifth. */
+  /** Rises by most of the overlay's height, fading over the last fifth. */
   rise: 'rfr-floating-reaction-rise',
   /** Reduced motion: stays in place, fading over the last fifth. */
   fade: 'rfr-floating-reaction-fade',
@@ -57,7 +70,8 @@ export const floatingReactionsStyles = [
 ].join('\n')
 
 /**
- * Accessible label node for the reaction — visually hidden so screen readers
- * read the emoji description once and don't repeat the decorative glyph.
+ * What a screen reader says for a reaction — visually hidden, and beside the
+ * item rather than in it: the item is hidden from screen readers, so the emoji
+ * is read once.
  */
 export const floatingReactionLabelClass = 'sr-only'

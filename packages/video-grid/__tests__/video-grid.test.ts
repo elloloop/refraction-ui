@@ -4,6 +4,9 @@ import {
   bucketByCount,
   createVideoGrid,
   videoGridVariants,
+  videoGridRest,
+  videoGridSpotlightClass,
+  videoGridTokens,
 } from '../src/index.js'
 
 describe('computeGridColumns', () => {
@@ -88,5 +91,39 @@ describe('videoGridVariants', () => {
 
   it('stacks the spotlight over the filmstrip in speaker view', () => {
     expect(videoGridVariants({ layout: 'speaker' })).toContain('flex-col')
+  })
+
+  it('gives the spotlight a height of its own under a parent that sets none', () => {
+    expect(videoGridSpotlightClass).toContain('aspect-video')
+    expect(videoGridSpotlightClass).toContain('flex-1')
+  })
+})
+
+describe('videoGridRest', () => {
+  it('leaves full rows where they are', () => {
+    for (const count of [0, 1, 2, 4, 6, 9, 12, 25, 30]) {
+      expect(videoGridRest(count)).toEqual({ rest: '0', shift: 0 })
+    }
+  })
+
+  it('moves a short last row to the middle', () => {
+    expect(videoGridRest(3)).toEqual({ rest: '1', shift: 0.5 })
+    expect(videoGridRest(5)).toEqual({ rest: '2', shift: 0.5 })
+    expect(videoGridRest(7)).toEqual({ rest: '1', shift: 1 })
+    expect(videoGridRest(11)).toEqual({ rest: '3', shift: 0.5 })
+    expect(videoGridRest(31)).toEqual({ rest: '1', shift: 2.5 })
+  })
+
+  it('has a class for every number of tiles left over', () => {
+    for (const rest of ['1', '2', '3', '4', '5'] as const) {
+      expect(videoGridVariants({ rest })).toContain(`[&>:nth-last-child(-n+${rest})]`)
+    }
+  })
+})
+
+describe('videoGridTokens', () => {
+  it('lists what a brand can set', () => {
+    expect(videoGridTokens.name).toBe('video-grid')
+    expect(videoGridTokens.tokens.gap.variable).toBe('--rfr-video-grid-gap')
   })
 })

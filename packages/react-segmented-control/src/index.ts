@@ -12,5 +12,6 @@ export {
   getNextSegmentIndex,
   segmentedControlVariants,
   segmentedControlItemVariants,
+  segmentedControlTokens,
   type SegmentedControlValue,
 } from '@refraction-ui/segmented-control'

@@ -27,7 +27,7 @@ test('the dock shows every group on a wide dock and moves by arrow keys', async 
   await expect(dock.getByRole('button', { name: 'Chat (3)' })).toBeVisible()
 
   await mic.focus()
-  await expect(mic).toHaveCSS('box-shadow', /rgb/)
+  await expect(mic).toHaveCSS('outline-style', 'solid')
   await page.keyboard.press('ArrowRight')
   await expect(camera).toBeFocused()
   await page.keyboard.press('Space')
@@ -111,7 +111,7 @@ test('a device menu in the mic slot opens and picks a device', async ({ page }) 
   await expect(options).toHaveAttribute('aria-expanded', 'true')
   await page.getByRole('menuitemradio', { name: 'USB headset' }).click()
   await expect(options).toHaveAttribute('aria-expanded', 'false')
-  await expect(page.getByText('USB headset · FaceTime HD camera')).toBeVisible()
+  await expect(page.getByText('USB headset · Built-in camera')).toBeVisible()
   // The slot is its own control: the mic toggle did not change.
   await expect(dock.getByRole('button', { name: 'Microphone', exact: true })).toHaveAttribute('aria-pressed', 'true')
 })

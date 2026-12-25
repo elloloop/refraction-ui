@@ -1,5 +1,7 @@
 import * as React from 'react'
 import {
+  EVENT_CALENDAR_DAYS_PER_WEEK,
+  eventCalendarChipPlaceholderClass,
   eventCalendarDayNumberVariants,
   eventCalendarMonthCellVariants,
   eventCalendarMonthColumnHeaderClass,
@@ -90,6 +92,7 @@ export function EventCalendarMonthGrid({
       role="grid"
       aria-labelledby={titleId}
       aria-readonly="true"
+      aria-busy={model.loading || undefined}
       data-month-grid=""
       className={eventCalendarMonthGridClass}
       onKeyDown={onGridKeyDown}
@@ -106,10 +109,11 @@ export function EventCalendarMonthGrid({
         </div>
       </div>
       <div role="rowgroup">
-        {model.weeks.map((week) => (
+        {model.weeks.map((week, weekIndex) => (
           <div key={week[0].day.date} role="row" className={eventCalendarRowClass}>
-            {week.map((cell) => {
+            {week.map((cell, dayIndex) => {
               const { day } = cell
+              const placeholders = model.placeholders[weekIndex * EVENT_CALENDAR_DAYS_PER_WEEK + dayIndex]
               const isCursor = cursor.date === day.date
               const showMonth = day.date.endsWith(`-${FIRST_OF_MONTH}`)
               return (
@@ -120,7 +124,8 @@ export function EventCalendarMonthGrid({
                   data-cursor={isCursor ? '' : undefined}
                   data-date={day.date}
                   data-outside={day.isOutsideMonth ? '' : undefined}
-                  aria-label={`${day.label}, ${model.labels.eventCount(cell.items.length)}`}
+                  // How many events there are is not known before they are here.
+                  aria-label={placeholders ? day.label : `${day.label}, ${model.labels.eventCount(cell.items.length)}`}
                   aria-current={day.isToday ? 'date' : undefined}
                   className={eventCalendarMonthCellVariants({
                     outside: day.isOutsideMonth ? 'true' : 'false',
@@ -142,6 +147,14 @@ export function EventCalendarMonthGrid({
                   >
                     {showMonth ? day.monthDay : day.dayOfMonth}
                   </span>
+                  {placeholders?.map(({ startMinutes }) => (
+                    <div
+                      key={startMinutes}
+                      aria-hidden="true"
+                      data-placeholder=""
+                      className={eventCalendarChipPlaceholderClass}
+                    />
+                  ))}
                   {cell.visible.map((item) => (
                     <EventCalendarEventButton
                       key={item.event.id}

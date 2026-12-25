@@ -1,4 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
+import '../internal/code_text.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
 /// The surface of a [RefractionMediaFrame], seen while the media loads and
@@ -9,6 +13,68 @@ enum RefractionMediaFrameTone {
 
   /// The theme's [RefractionColors.tertiary] accent.
   tertiary,
+}
+
+/// The look of a [RefractionMediaFrame].
+///
+/// What a field leaves out comes from the theme's tokens.
+class RefractionMediaFrameStyle
+    extends RefractionComponentStyle<RefractionMediaFrameStyle> {
+  /// The surface behind the media.
+  final Color? background;
+
+  /// The edge.
+  final Color? borderColor;
+
+  /// The width of the edge.
+  final double? borderWidth;
+
+  /// The corners. The media's follow from them.
+  final double? radius;
+
+  /// The surface of the caption.
+  final Color? labelBackground;
+
+  /// The text of the caption. What it leaves out comes from the theme.
+  final TextStyle? labelStyle;
+
+  /// The corners of the caption.
+  final double? labelRadius;
+
+  /// The room around the text of the caption.
+  final EdgeInsetsGeometry? labelPadding;
+
+  /// The room between the caption and the edge of the frame.
+  final double? labelInset;
+
+  /// Creates a style. Everything is optional.
+  const RefractionMediaFrameStyle({
+    this.background,
+    this.borderColor,
+    this.borderWidth,
+    this.radius,
+    this.labelBackground,
+    this.labelStyle,
+    this.labelRadius,
+    this.labelPadding,
+    this.labelInset,
+  });
+
+  @override
+  RefractionMediaFrameStyle merge(RefractionMediaFrameStyle? other) {
+    if (other == null) return this;
+    return RefractionMediaFrameStyle(
+      background: background ?? other.background,
+      borderColor: borderColor ?? other.borderColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      radius: radius ?? other.radius,
+      labelBackground: labelBackground ?? other.labelBackground,
+      labelStyle: other.labelStyle?.merge(labelStyle) ?? labelStyle,
+      labelRadius: labelRadius ?? other.labelRadius,
+      labelPadding: labelPadding ?? other.labelPadding,
+      labelInset: labelInset ?? other.labelInset,
+    );
+  }
 }
 
 /// A box of a fixed shape for an image, a video or a live preview, with an
@@ -40,6 +106,10 @@ class RefractionMediaFrame extends StatelessWidget {
   /// The surface behind the media.
   final RefractionMediaFrameTone tone;
 
+  /// The look of this one frame. What it leaves out comes from the
+  /// [RefractionMediaFrameStyle] of the theme, and then from its tokens.
+  final RefractionMediaFrameStyle? style;
+
   /// Creates a frame of a fixed shape around [child].
   const RefractionMediaFrame({
     super.key,
@@ -48,56 +118,80 @@ class RefractionMediaFrame extends StatelessWidget {
     this.label,
     this.labelAlignment = AlignmentDirectional.topStart,
     this.tone = RefractionMediaFrameTone.neutral,
+    this.style,
   }) : assert(aspectRatio > 0, 'aspectRatio must be more than 0');
 
   @override
   Widget build(BuildContext context) {
     final theme = context.refractionTheme;
     final colors = theme.colors;
+    final type = theme.resolvedTypography;
+    final look = RefractionComponentStyle.resolve<RefractionMediaFrameStyle>(
+      context,
+      style,
+    );
     final tertiary = tone == RefractionMediaFrameTone.tertiary;
+    final radius = look?.radius ?? theme.radiusMd;
+    final edge = look?.borderWidth ?? theme.borderWidth;
+    final labelStyle = codeText(theme, type.kicker)
+        .copyWith(
+          fontWeight: FontWeight.w500,
+          color: tertiary ? colors.tertiaryForeground : colors.foreground,
+        )
+        .merge(look?.labelStyle);
 
     return AspectRatio(
       aspectRatio: aspectRatio,
       child: Container(
-        clipBehavior: Clip.hardEdge,
         decoration: BoxDecoration(
-          color: tertiary ? colors.tertiary : colors.muted,
-          border: Border.all(color: colors.borderSubtle),
+          color:
+              look?.background ?? (tertiary ? colors.tertiary : colors.muted),
+          border: edge > 0
+              ? Border.all(
+                  color: look?.borderColor ?? colors.borderSubtle,
+                  width: edge,
+                )
+              : null,
+          borderRadius: BorderRadius.circular(radius),
         ),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            ?child,
-            if (label != null)
-              IgnorePointer(
-                child: Align(
-                  alignment: labelAlignment,
-                  child: Container(
-                    margin: const EdgeInsets.all(6),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 1,
-                    ),
-                    decoration: BoxDecoration(
-                      color: (tertiary ? colors.tertiary : colors.background)
-                          .withValues(alpha: 0.8),
-                      borderRadius: BorderRadius.circular(theme.radiusSm / 2),
-                    ),
-                    child: DefaultTextStyle(
-                      style: TextStyle(
-                        fontFamily: theme.resolvedTypography.fontMono,
-                        fontSize: 10,
-                        letterSpacing: 0.5,
-                        color: tertiary
-                            ? colors.tertiaryForeground
-                            : colors.foreground,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(math.max(0, radius - edge)),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              ?child,
+              if (label != null)
+                IgnorePointer(
+                  child: Align(
+                    alignment: labelAlignment,
+                    child: Container(
+                      margin: EdgeInsets.all(look?.labelInset ?? 6),
+                      padding:
+                          look?.labelPadding ??
+                          const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 1,
+                          ),
+                      decoration: BoxDecoration(
+                        color:
+                            look?.labelBackground ??
+                            (tertiary ? colors.tertiary : colors.background)
+                                .withValues(alpha: 0.85),
+                        borderRadius: BorderRadius.circular(
+                          look?.labelRadius ?? theme.radiusSm / 2,
+                        ),
                       ),
-                      child: label!,
+                      child: DefaultTextStyle(
+                        style: labelStyle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        child: label!,
+                      ),
                     ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );

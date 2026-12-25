@@ -128,8 +128,8 @@ describe('createVersionSelector', () => {
 describe('versionSelectorVariants', () => {
   it('returns base classes', () => {
     const classes = versionSelectorVariants()
-    expect(classes).toContain('relative')
-    expect(classes).toContain('inline-flex')
+    expect(classes).toContain('flex')
+    expect(classes).toContain('items-center')
   })
 
   it('appends custom className', () => {
@@ -155,12 +155,12 @@ describe('latestBadgeVariants', () => {
   it('returns base classes', () => {
     const classes = latestBadgeVariants()
     expect(classes).toContain('inline-flex')
-    expect(classes).toContain('rounded-full')
+    expect(classes).toContain('[--rfr-badge-radius:var(--rfr-version-selector-badge-radius,var(--badge-radius,9999px))]')
   })
 
   it('applies default variant', () => {
     const classes = latestBadgeVariants()
-    expect(classes).toContain('bg-primary/10')
+    expect(classes).toContain('[--rfr-badge-secondary-bg:var(--rfr-version-selector-badge-bg,hsl(var(--primary)/0.08))]')
   })
 
   it('appends custom className', () => {

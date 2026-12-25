@@ -1,8 +1,13 @@
 ---
 import {
   createBottomNav,
-  bottomNavVariants,
+  bottomNavCountVariants,
+  bottomNavIconClass,
+  bottomNavLabelClass,
+  bottomNavTabsClass,
   bottomNavTabVariants,
+  bottomNavVariants,
+  type BottomNavPosition,
   type NavTab,
 } from '@refraction-ui/bottom-nav'
 import { cn } from '@refraction-ui/shared'
@@ -10,29 +15,42 @@ import { cn } from '@refraction-ui/shared'
 interface Props extends astroHTML.JSX.HTMLAttributes {
   tabs?: NavTab[]
   currentPath?: string
+  /**
+   * `fixed` to the end of the screen, or `static`, in its place on the page: for a layout that
+   * gives the bar a row of its own. In `AppShellMobileNav` the shell places it. Default: `fixed`.
+   */
+  position?: BottomNavPosition
 }
 
-const { tabs = [], currentPath, class: className, ...props } = Astro.props
+const { tabs = [], currentPath, position = 'fixed', class: className, ...props } = Astro.props
 const api = createBottomNav({ tabs, currentPath })
-const classes = cn(bottomNavVariants(), className)
+const classes = cn(bottomNavVariants({ position }), className)
 ---
 
-<nav class={classes} {...api.ariaProps} {...props}>
-  <div class="flex">
+<nav data-slot="bottom-nav" data-position={position} class={classes} {...{ ...api.ariaProps, ...props }}>
+  <div class={bottomNavTabsClass}>
     {tabs.map((tab) => {
       const active = api.isActive(tab.href)
+      const countText = api.countText(tab)
+      const Icon = (active && tab.activeIcon ? tab.activeIcon : tab.icon) as any
       return (
         <a
           href={tab.href}
           class={bottomNavTabVariants({ active: active ? 'true' : 'false' })}
-          {...api.tabAriaProps(tab.href)}
+          {...api.tabAttributes(tab)}
         >
-          {tab.icon && (
-            <span aria-hidden="true">
-              {active && tab.activeIcon ? tab.activeIcon : tab.icon}
+          {Icon && (
+            <span aria-hidden="true" class={bottomNavIconClass}>
+              {typeof Icon === 'function' ? <Icon /> : Icon}
+              {countText !== null && (
+                <span aria-hidden="true" class={bottomNavCountVariants({ icon: 'true' })}>{countText}</span>
+              )}
             </span>
           )}
-          <span>{tab.label}</span>
+          {!Icon && countText !== null && (
+            <span aria-hidden="true" class={bottomNavCountVariants({ icon: 'false' })}>{countText}</span>
+          )}
+          <span class={bottomNavLabelClass}>{tab.label}</span>
         </a>
       )
     })}

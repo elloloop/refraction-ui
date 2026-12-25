@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, it, expect } from 'vitest'
 import * as React from 'react'
 import { renderToString } from 'react-dom/server'
@@ -42,6 +43,26 @@ describe('SortableList (SSR)', () => {
     )
   })
 
+  it('names each grip after its item', () => {
+    const page = new DOMParser().parseFromString(render(), 'text/html')
+    const names = [...page.querySelectorAll('button')].map((grip) =>
+      grip.getAttribute('aria-labelledby')!.split(' ').map((id) => {
+        const part = page.getElementById(id)!
+        return part.getAttribute('aria-label') ?? part.textContent
+      }).join(' '),
+    )
+    expect(names).toEqual(['Reorder item Alpha', 'Reorder item Beta', 'Reorder item Gamma'])
+  })
+
+  it('gives the name to a grip of the caller too', () => {
+    const labels: string[] = []
+    render({ renderItem: (item, { dragHandleProps }) => {
+      labels.push(dragHandleProps['aria-labelledby'])
+      return item.label
+    } })
+    expect(new Set(labels).size).toBe(items.length)
+  })
+
   it('renders item content via renderItem', () => {
     const html = render()
     expect(html).toContain('Alpha')
@@ -57,5 +78,11 @@ describe('SortableList (SSR)', () => {
   it('applies data-component attribute', () => {
     const html = render()
     expect(html).toContain('data-component="sortable-list"')
+  })
+
+  it('only the grip starts a drag, and not in a disabled list', () => {
+    const draggable = (html: string) => (html.match(/<(\w+)[^>]*draggable="true"/g) ?? []).map((tag) => tag.slice(1, 7))
+    expect(draggable(render())).toEqual(['button', 'button', 'button'])
+    expect(draggable(render({ disabled: true }))).toEqual([])
   })
 })

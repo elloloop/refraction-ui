@@ -7,6 +7,7 @@ import {
   pageHeaderTitleClass,
   pageHeaderDescriptionClass,
   pageHeaderActionsClass,
+  pageHeaderFullWidthActionsClass,
   type PageHeaderTitleLevel,
 } from '@refraction-ui/page-header'
 import { cn } from '@refraction-ui/shared'
@@ -24,6 +25,8 @@ export interface PageHeaderProps extends Omit<React.HTMLAttributes<HTMLElement>,
   actions?: React.ReactNode
   /** Heading element for the title. Defaults to `h1`. */
   as?: PageHeaderTitleLevel
+  /** On a phone the actions stand below the text and fill its width. */
+  fullWidthActions?: boolean
 }
 
 /**
@@ -31,7 +34,7 @@ export interface PageHeaderProps extends Omit<React.HTMLAttributes<HTMLElement>,
  * title, description and a trailing actions row. Renders a `<header>`.
  */
 export const PageHeader = React.forwardRef<HTMLElement, PageHeaderProps>(function PageHeader(
-  { kicker, title, description, actions, as: Title = 'h1', className, ...props },
+  { kicker, title, description, actions, as: Title = 'h1', fullWidthActions = false, className, ...props },
   ref,
 ) {
   const { dataAttributes } = createPageHeader({ hasActions: actions != null })
@@ -42,7 +45,9 @@ export const PageHeader = React.forwardRef<HTMLElement, PageHeaderProps>(functio
         <Title className={pageHeaderTitleClass}>{title}</Title>
         {description != null && <div className={pageHeaderDescriptionClass}>{description}</div>}
       </div>
-      {actions != null && <div className={pageHeaderActionsClass}>{actions}</div>}
+      {actions != null && (
+        <div className={cn(pageHeaderActionsClass, fullWidthActions && pageHeaderFullWidthActionsClass)}>{actions}</div>
+      )}
     </header>
   )
 })

@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+import 'package:refraction_ui/src/internal/menu_look.dart';
+import 'choice_helper.dart';
+import 'open_sweep.dart';
+import 'theme_sweep.dart';
+import 'widget_test_helper.dart';
 
 void main() {
   Widget buildTestWidget({
@@ -79,8 +85,8 @@ void main() {
     await tester.tap(find.byType(RefractionLanguageSelector));
     await tester.pumpAndSettle();
 
-    expect(find.text('POPULAR'), findsOneWidget);
-    expect(find.text('OTHER'), findsOneWidget);
+    expect(find.text('Popular'), findsOneWidget);
+    expect(find.text('Other'), findsOneWidget);
     expect(find.text('English'), findsOneWidget);
     expect(find.text('Spanish'), findsOneWidget);
   });
@@ -104,7 +110,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(selectedValue, ['es']);
-    expect(find.text('POPULAR'), findsNothing); // Dropdown closed
+    expect(find.text('Popular'), findsNothing); // Dropdown closed
   });
 
   testWidgets('selects multiple values without closing dropdown', (
@@ -141,6 +147,151 @@ void main() {
     await tester.pumpAndSettle(const Duration(milliseconds: 300));
 
     expect(selectedValues, ['en', 'fr']);
-    expect(find.text('POPULAR'), findsOneWidget); // Dropdown remains open
+    expect(find.text('Popular'), findsOneWidget); // Dropdown remains open
   });
+
+  const languages = [
+    LanguageOption(value: 'cy', label: 'Welsh'),
+    LanguageOption(value: 'en', label: 'English', group: 'Popular'),
+    LanguageOption(value: 'fr', label: 'French', group: 'Other'),
+    LanguageOption(value: 'es', label: 'Spanish', group: 'Popular'),
+  ];
+
+  testWidgets('keeps each group together, and those without one at the end', (
+    tester,
+  ) async {
+    await tester.pumpWidget(buildTestWidget(options: languages));
+    await tester.tap(find.byType(RefractionLanguageSelector));
+    await tester.pumpAndSettle();
+    final tops = [
+      for (final text in [
+        'Popular',
+        'English',
+        'Spanish',
+        'Other',
+        'French',
+        'Welsh',
+      ])
+        tester.getTopLeft(find.text(text)).dy,
+    ];
+    expect(tops, [...tops]..sort());
+  });
+
+  testWidgets('chooses by keyboard and gives the focus back', (tester) async {
+    List<String>? chosen;
+    await tester.pumpWidget(
+      buildTestWidget(value: ['en'], onChanged: (value) => chosen = value),
+    );
+    await press(tester, LogicalKeyboardKey.tab);
+    final from = FocusManager.instance.primaryFocus;
+    await press(tester, LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    await press(tester, LogicalKeyboardKey.end);
+    await press(tester, LogicalKeyboardKey.space);
+    await tester.pumpAndSettle();
+    expect(chosen, ['zh']);
+    expect(find.byType(MenuRow), findsNothing);
+    expect(FocusManager.instance.primaryFocus, from);
+  });
+
+  testWidgets('with several, a key drops one and the list stays', (
+    tester,
+  ) async {
+    List<String>? chosen;
+    await tester.pumpWidget(
+      buildTestWidget(
+        value: ['en', 'fr'],
+        multiple: true,
+        onChanged: (value) => chosen = value,
+      ),
+    );
+    await press(tester, LogicalKeyboardKey.tab);
+    await press(tester, LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    await press(tester, LogicalKeyboardKey.enter);
+    expect(chosen, ['fr']);
+    await press(tester, LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(MenuRow), findsNothing);
+  });
+
+  testWidgets('long text ends in the field, which is as high as an input', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        const RefractionLanguageSelector(
+          options: languages,
+          value: ['cy', 'en', 'fr', 'es'],
+          multiple: true,
+        ),
+        width: 140,
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.getSize(find.byType(RefractionLanguageSelector)),
+      Size(140, RefractionThemeData.minimalLight().controlHeightMd),
+    );
+  });
+
+  testWidgets("its style goes before the theme's, which goes before tokens", (
+    tester,
+  ) async {
+    final tokens = RefractionThemeData.minimalLight();
+    const own = Color(0xFF123456);
+    const branded = Color(0xFF654321);
+    Future<BoxDecoration> drawn({bool inTheme = false, bool ownOne = false}) {
+      return tester
+          .pumpWidget(
+            themed(
+              RefractionLanguageSelector(
+                options: languages,
+                value: const ['en'],
+                style: ownOne
+                    ? const RefractionLanguageSelectorStyle(borderColor: own)
+                    : null,
+              ),
+              theme: inTheme
+                  ? tokens.copyWith(
+                      componentStyles: const [
+                        RefractionLanguageSelectorStyle(
+                          borderColor: branded,
+                          background: branded,
+                        ),
+                      ],
+                    )
+                  : tokens,
+            ),
+          )
+          .then((_) => tester.pumpAndSettle())
+          .then((_) => look(drawnBox(tester, find.text('English'))));
+    }
+
+    expect((await drawn()).border!.top.color, tokens.colors.input);
+    expect((await drawn(inTheme: true)).border!.top.color, branded);
+    final both = await drawn(inTheme: true, ownOne: true);
+    expect(both.border!.top.color, own);
+    expect(both.color, branded);
+  });
+
+  expectReadableInEveryTheme(
+    'a language selector, empty and chosen',
+    () => const Column(
+      children: [
+        RefractionLanguageSelector(options: languages),
+        RefractionLanguageSelector(options: languages, value: ['en']),
+      ],
+    ),
+  );
+
+  expectReadableWhenOpen(
+    'an open language selector',
+    () => const RefractionLanguageSelector(
+      options: languages,
+      value: ['en', 'fr'],
+      multiple: true,
+    ),
+    (tester) => tester.tap(find.byType(RefractionLanguageSelector)),
+  );
 }

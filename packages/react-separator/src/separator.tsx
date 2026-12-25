@@ -15,7 +15,7 @@ export interface SeparatorProps extends React.HTMLAttributes<HTMLDivElement> {
   orientation?: SeparatorOrientation
   /**
    * Line tone. `'default'` uses the standard border token; `'subtle'` uses the
-   * hairline `border-subtle` token for a lighter rule (issue #485).
+   * hairline `border-subtle` token for a lighter rule.
    */
   tone?: SeparatorTone
   /**
@@ -51,14 +51,20 @@ export const Separator = React.forwardRef<HTMLDivElement, SeparatorProps>(
     },
     ref,
   ) {
-    // Labeled divider — decorative chrome wrapping a centered label.
+    const { ariaProps, dataAttributes } = createSeparator({
+      orientation,
+      decorative,
+    })
+
     if (orientation === 'horizontal' && label != null) {
       const lineClass = tone === 'subtle' ? separatorSubtleLineClass : separatorLineClass
       return (
         <div
           ref={ref}
-          role="none"
           className={cn(separatorVariants({ labeled: 'true', tone }), className)}
+          {...ariaProps}
+          // A separator's content is not read out, so its label is its name.
+          aria-label={!decorative && typeof label === 'string' ? label : undefined}
           {...props}
         >
           <span className={lineClass} />
@@ -67,11 +73,6 @@ export const Separator = React.forwardRef<HTMLDivElement, SeparatorProps>(
         </div>
       )
     }
-
-    const { ariaProps, dataAttributes } = createSeparator({
-      orientation,
-      decorative,
-    })
 
     return (
       <div

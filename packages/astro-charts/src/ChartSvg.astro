@@ -1,0 +1,52 @@
+---
+/**
+ * ChartSvg — the drawing: at its own size, and in a narrower container drawn
+ * again at the width it has. The pointer and the arrow keys show the value of
+ * a mark. Once it has a name it is one image to a screen reader, with the
+ * values as its description.
+ */
+import { chartsClasses, describeMarks, plotTransform, AXIS_LABEL_ROOM, type Dimensions } from '@refraction-ui/charts'
+import { cn, generateId } from '@refraction-ui/shared'
+import { marksIn } from './charts-svg.js'
+
+interface Props extends astroHTML.JSX.HTMLAttributes {
+  /** The size the chart was given. */
+  dimensions: Dimensions
+  minPlotHeight?: number
+}
+
+const { dimensions, minPlotHeight, class: className, role, 'aria-describedby': describedBy, ...props } = Astro.props
+const { width, height, margin } = dimensions
+const plot = (await Astro.slots.render('default')) ?? ''
+
+const named = Boolean(props['aria-label'] ?? props['aria-labelledby'])
+const seen = named && String(props['aria-hidden']) !== 'true'
+const description = seen ? describeMarks(marksIn(plot), (mark) => mark) : ''
+const descriptionId = description ? generateId('rfr-chart') : undefined
+---
+
+<svg
+  width={width}
+  height={height}
+  viewBox={`0 0 ${width} ${height}`}
+  class={cn(chartsClasses.svg, className as string | undefined)}
+  role={role ?? (named ? 'img' : undefined)}
+  aria-describedby={[describedBy, descriptionId].filter(Boolean).join(' ') || undefined}
+  tabindex={description ? 0 : undefined}
+  data-rfr-chart-dimensions={JSON.stringify(dimensions)}
+  data-rfr-chart-min-plot-height={minPlotHeight}
+  data-rfr-chart-tight={margin.bottom < AXIS_LABEL_ROOM ? '' : undefined}
+  {...props}
+>
+  {description && <desc id={descriptionId}>{description}</desc>}
+  <g transform={plotTransform(margin)} data-rfr-chart-plot>
+    <Fragment set:html={plot} />
+  </g>
+</svg>
+
+<script>
+  import { initCharts } from './charts-client.js'
+
+  initCharts()
+  document.addEventListener('astro:after-swap', initCharts)
+</script>

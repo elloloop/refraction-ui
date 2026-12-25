@@ -10,8 +10,7 @@ const api = createStepTitle()
 
 <h4
   class={cn(stepTitleVariants(), className)}
-  {...api.dataAttributes}
-  {...props}
+  {...{ ...api.dataAttributes, ...props }}
 >
   <slot />
 </h4>

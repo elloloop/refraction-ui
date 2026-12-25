@@ -1,6 +1,18 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
+import '../internal/code_text.dart';
+import '../internal/focus_ring.dart';
+import '../internal/keyboard_scroll_region.dart';
+import '../internal/pressable.dart';
+import '../theme/refraction_colors.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import 'button.dart';
+import 'icon_button.dart';
+import 'snackbar.dart';
 
 /// The severity level of a log entry.
 enum RefractionLogLevel { debug, info, warning, error }
@@ -20,6 +32,145 @@ class RefractionLogEntry {
   });
 }
 
+/// The look of a [RefractionLogger]. What a field leaves out comes from the
+/// theme's tokens.
+///
+/// ```dart
+/// RefractionLogger(
+///   logs: logs,
+///   style: const RefractionLoggerStyle(
+///     levelColors: {RefractionLogLevel.info: Color(0xFF7C3AED)},
+///   ),
+/// )
+/// ```
+class RefractionLoggerStyle
+    extends RefractionComponentStyle<RefractionLoggerStyle> {
+  /// The fill.
+  final Color? background;
+
+  /// The outline, and the line below the toolbar.
+  final Color? borderColor;
+
+  /// The width of both.
+  final double? borderWidth;
+
+  /// The corners.
+  final BorderRadius? borderRadius;
+
+  /// The shadow. There is none by default.
+  final List<BoxShadow>? shadow;
+
+  /// The room around the entries. It scrolls with them.
+  final EdgeInsetsGeometry? padding;
+
+  /// The room between two entries.
+  final double? rowSpacing;
+
+  /// Every entry, on top of the theme's caption in its font for code.
+  final TextStyle? textStyle;
+
+  /// The time of an entry, on top of [textStyle].
+  final TextStyle? timeStyle;
+
+  /// The level of an entry, on top of [textStyle] in the level's color.
+  final TextStyle? levelStyle;
+
+  /// The data of an entry, on top of [textStyle].
+  final TextStyle? dataStyle;
+
+  /// The colors of the levels, as words on [background]. The dots of the
+  /// filters have them too.
+  final Map<RefractionLogLevel, Color> levelColors;
+
+  /// The words shown when there is nothing to list.
+  final TextStyle? emptyStyle;
+
+  /// The room around the filters and the copy button.
+  final EdgeInsetsGeometry? toolbarPadding;
+
+  /// A filter that is on. One that is off has no fill.
+  final Color? filterBackground;
+
+  /// The outline of every filter.
+  final Color? filterBorderColor;
+
+  /// The corners of a filter.
+  final BorderRadius? filterBorderRadius;
+
+  /// The height of a filter. It grows with larger text.
+  final double? filterHeight;
+
+  /// The words of a filter that is on.
+  final TextStyle? filterStyle;
+
+  /// The words of a filter that is off, on top of [filterStyle].
+  final TextStyle? filterOffStyle;
+
+  /// The ring around a filter that has the keyboard's focus.
+  final Color? focusRingColor;
+
+  /// The button that copies the entries.
+  final RefractionIconButtonStyle? copyButtonStyle;
+
+  /// Creates a style. Everything is optional.
+  const RefractionLoggerStyle({
+    this.background,
+    this.borderColor,
+    this.borderWidth,
+    this.borderRadius,
+    this.shadow,
+    this.padding,
+    this.rowSpacing,
+    this.textStyle,
+    this.timeStyle,
+    this.levelStyle,
+    this.dataStyle,
+    this.levelColors = const {},
+    this.emptyStyle,
+    this.toolbarPadding,
+    this.filterBackground,
+    this.filterBorderColor,
+    this.filterBorderRadius,
+    this.filterHeight,
+    this.filterStyle,
+    this.filterOffStyle,
+    this.focusRingColor,
+    this.copyButtonStyle,
+  });
+
+  @override
+  RefractionLoggerStyle merge(RefractionLoggerStyle? other) {
+    if (other == null) return this;
+    return RefractionLoggerStyle(
+      background: background ?? other.background,
+      borderColor: borderColor ?? other.borderColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      borderRadius: borderRadius ?? other.borderRadius,
+      shadow: shadow ?? other.shadow,
+      padding: padding ?? other.padding,
+      rowSpacing: rowSpacing ?? other.rowSpacing,
+      textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
+      timeStyle: other.timeStyle?.merge(timeStyle) ?? timeStyle,
+      levelStyle: other.levelStyle?.merge(levelStyle) ?? levelStyle,
+      dataStyle: other.dataStyle?.merge(dataStyle) ?? dataStyle,
+      levelColors: {...other.levelColors, ...levelColors},
+      emptyStyle: other.emptyStyle?.merge(emptyStyle) ?? emptyStyle,
+      toolbarPadding: toolbarPadding ?? other.toolbarPadding,
+      filterBackground: filterBackground ?? other.filterBackground,
+      filterBorderColor: filterBorderColor ?? other.filterBorderColor,
+      filterBorderRadius: filterBorderRadius ?? other.filterBorderRadius,
+      filterHeight: filterHeight ?? other.filterHeight,
+      filterStyle: other.filterStyle?.merge(filterStyle) ?? filterStyle,
+      filterOffStyle:
+          other.filterOffStyle?.merge(filterOffStyle) ?? filterOffStyle,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+      copyButtonStyle:
+          copyButtonStyle?.merge(other.copyButtonStyle) ??
+          other.copyButtonStyle,
+    );
+  }
+}
+
 /// A developer-oriented log viewer component.
 ///
 /// Displays a list of [RefractionLogEntry] items in a monospace,
@@ -35,13 +186,21 @@ class RefractionLogger extends StatefulWidget {
   /// Whether to show the copy-to-clipboard button. Defaults to `true`.
   final bool showCopy;
 
-  /// The maximum height of the logger. If null, it will size itself to
-  /// its parent (e.g., if placed in an Expanded).
+  /// The height of the logger. If null, it is as tall as its parent allows
+  /// (e.g., if placed in an Expanded), and 320 where that is without end.
   final double? height;
 
   /// A custom builder for individual log items.
   final Widget Function(BuildContext context, RefractionLogEntry entry)?
   itemBuilder;
+
+  /// What a screen reader calls the entries, said when it takes the focus to be
+  /// scrolled with the arrow keys. "Log" by default.
+  final String semanticLabel;
+
+  /// The look of this logger. It comes before the theme's
+  /// [RefractionLoggerStyle].
+  final RefractionLoggerStyle? style;
 
   const RefractionLogger({
     super.key,
@@ -50,6 +209,8 @@ class RefractionLogger extends StatefulWidget {
     this.showCopy = true,
     this.height,
     this.itemBuilder,
+    this.semanticLabel = 'Log',
+    this.style,
   });
 
   @override
@@ -57,12 +218,7 @@ class RefractionLogger extends StatefulWidget {
 }
 
 class _RefractionLoggerState extends State<RefractionLogger> {
-  final Set<RefractionLogLevel> _activeFilters = {
-    RefractionLogLevel.debug,
-    RefractionLogLevel.info,
-    RefractionLogLevel.warning,
-    RefractionLogLevel.error,
-  };
+  final Set<RefractionLogLevel> _shownLevels = {...RefractionLogLevel.values};
 
   final ScrollController _scrollController = ScrollController();
 
@@ -74,220 +230,309 @@ class _RefractionLoggerState extends State<RefractionLogger> {
 
   void _toggleFilter(RefractionLogLevel level) {
     setState(() {
-      if (_activeFilters.contains(level)) {
-        _activeFilters.remove(level);
-      } else {
-        _activeFilters.add(level);
-      }
+      if (!_shownLevels.remove(level)) _shownLevels.add(level);
     });
   }
 
-  void _copyLogs() {
-    final filteredLogs = widget.logs
-        .where((l) => _activeFilters.contains(l.level))
-        .toList();
-    final buffer = StringBuffer();
-    for (final log in filteredLogs) {
-      final timeString =
-          '${log.timestamp.hour.toString().padLeft(2, '0')}:${log.timestamp.minute.toString().padLeft(2, '0')}:${log.timestamp.second.toString().padLeft(2, '0')}';
-      buffer.writeln(
-        '[$timeString] [${log.level.name.toUpperCase()}] ${log.message}',
-      );
-      if (log.data != null) {
-        buffer.writeln('  Data: ${log.data}');
-      }
+  Future<void> _copy(List<RefractionLogEntry> logs) async {
+    final text = StringBuffer();
+    for (final log in logs) {
+      text.writeln('${_time(log)} [${_name(log.level)}] ${log.message}');
+      if (log.data != null) text.writeln('  Data: ${log.data}');
     }
-    Clipboard.setData(ClipboardData(text: buffer.toString()));
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Logs copied to clipboard')));
-  }
-
-  Color _getColorForLevel(RefractionLogLevel level, BuildContext context) {
-    final colors = RefractionTheme.of(context).colors;
-    switch (level) {
-      case RefractionLogLevel.debug:
-        return colors.foreground.withValues(alpha: 0.5);
-      case RefractionLogLevel.info:
-        return colors.primary;
-      case RefractionLogLevel.warning:
-        return colors.warning;
-      case RefractionLogLevel.error:
-        return colors.destructive;
-    }
+    await Clipboard.setData(ClipboardData(text: text.toString()));
+    if (!mounted) return;
+    RefractionSnackbar.show(
+      context: context,
+      message: 'Logs copied to clipboard',
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context);
-    final colors = theme.colors;
+    final data = RefractionTheme.of(context).data;
+    final colors = data.colors;
+    final style = RefractionComponentStyle.resolve(context, widget.style);
+    final logs = [
+      for (final log in widget.logs)
+        if (_shownLevels.contains(log.level)) log,
+    ];
 
-    final filteredLogs = widget.logs
-        .where((l) => _activeFilters.contains(l.level))
-        .toList();
+    final radius = style?.borderRadius ?? BorderRadius.circular(data.radiusMd);
+    final line = BorderSide(
+      color: style?.borderColor ?? colors.border,
+      width: style?.borderWidth ?? data.borderWidth,
+    );
 
-    Widget content = Container(
-      decoration: BoxDecoration(
-        color: colors.background,
-        borderRadius: BorderRadius.circular(theme.borderRadius),
-        border: Border.all(color: colors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (widget.showFilters || widget.showCopy)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                border: Border(bottom: BorderSide(color: colors.border)),
+    return LimitedBox(
+      maxHeight: 320,
+      child: Container(
+        height: widget.height,
+        decoration: BoxDecoration(
+          color: style?.background ?? colors.card,
+          borderRadius: radius,
+          border: Border.fromBorderSide(line),
+          boxShadow: style?.shadow,
+        ),
+        child: ClipRRect(
+          // Inside the outline, so that entries scroll away under its edge.
+          borderRadius: radius - BorderRadius.circular(line.width),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (widget.showFilters || widget.showCopy)
+                _toolbar(context, style, line, logs),
+              Expanded(
+                child: logs.isEmpty
+                    ? Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(data.spacingLg),
+                          child: Text(
+                            'No logs to display',
+                            textAlign: TextAlign.center,
+                            style: data.resolvedTypography.body
+                                .copyWith(color: colors.mutedForeground)
+                                .merge(style?.emptyStyle),
+                          ),
+                        ),
+                      )
+                    : _list(context, style, logs),
               ),
-              child: Row(
-                children: [
-                  if (widget.showFilters) ...[
-                    _FilterChip(
-                      label: 'Debug',
-                      isActive: _activeFilters.contains(
-                        RefractionLogLevel.debug,
-                      ),
-                      onTap: () => _toggleFilter(RefractionLogLevel.debug),
-                      activeColor: _getColorForLevel(
-                        RefractionLogLevel.debug,
-                        context,
-                      ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _toolbar(
+    BuildContext context,
+    RefractionLoggerStyle? style,
+    BorderSide line,
+    List<RefractionLogEntry> logs,
+  ) {
+    final data = RefractionTheme.of(context).data;
+    const quiet = RefractionIconButtonStyle();
+    return Container(
+      padding:
+          style?.toolbarPadding ??
+          EdgeInsets.symmetric(
+            horizontal: data.spacingMd,
+            vertical: data.spacingSm,
+          ),
+      decoration: BoxDecoration(border: Border(bottom: line)),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: data.spacingSm,
+        children: [
+          Expanded(
+            child: Wrap(
+              spacing: data.spacingSm,
+              runSpacing: data.spacingSm,
+              children: [
+                if (widget.showFilters)
+                  for (final level in RefractionLogLevel.values)
+                    _LevelFilter(
+                      level: level,
+                      shown: _shownLevels.contains(level),
+                      onPressed: () => _toggleFilter(level),
+                      style: style,
                     ),
-                    const SizedBox(width: 8),
-                    _FilterChip(
-                      label: 'Info',
-                      isActive: _activeFilters.contains(
-                        RefractionLogLevel.info,
-                      ),
-                      onTap: () => _toggleFilter(RefractionLogLevel.info),
-                      activeColor: _getColorForLevel(
-                        RefractionLogLevel.info,
-                        context,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    _FilterChip(
-                      label: 'Warn',
-                      isActive: _activeFilters.contains(
-                        RefractionLogLevel.warning,
-                      ),
-                      onTap: () => _toggleFilter(RefractionLogLevel.warning),
-                      activeColor: _getColorForLevel(
-                        RefractionLogLevel.warning,
-                        context,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    _FilterChip(
-                      label: 'Error',
-                      isActive: _activeFilters.contains(
-                        RefractionLogLevel.error,
-                      ),
-                      onTap: () => _toggleFilter(RefractionLogLevel.error),
-                      activeColor: _getColorForLevel(
-                        RefractionLogLevel.error,
-                        context,
-                      ),
-                    ),
-                  ],
-                  const Spacer(),
-                  if (widget.showCopy)
-                    IconButton(
-                      icon: Icon(
-                        Icons.copy,
-                        size: 16,
-                        color: colors.foreground.withValues(alpha: 0.7),
-                      ),
-                      onPressed: _copyLogs,
-                      tooltip: 'Copy Logs',
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 32,
-                        minHeight: 32,
-                      ),
-                      splashRadius: 16,
-                    ),
-                ],
+              ],
+            ),
+          ),
+          if (widget.showCopy)
+            RefractionIconButton(
+              icon: const Icon(Icons.copy),
+              label: 'Copy logs',
+              size: RefractionIconButtonSize.sm,
+              // As tall as the filters beside it.
+              minTapTarget: 0,
+              onPressed: logs.isEmpty ? null : () => _copy(logs),
+              style: (style?.copyButtonStyle ?? quiet).merge(
+                RefractionIconButtonStyle(
+                  button: RefractionButtonStyle(
+                    foreground: data.colors.mutedForeground,
+                    hoverForeground: data.colors.accentForeground,
+                  ),
+                ),
               ),
             ),
-          Expanded(
-            child: filteredLogs.isEmpty
-                ? Center(
-                    child: Text(
-                      'No logs to display',
-                      style: theme.data.textStyle.copyWith(
-                        color: colors.foreground.withValues(alpha: 0.5),
-                      ),
-                    ),
-                  )
-                : ListView.builder(
-                    controller: _scrollController,
-                    padding: const EdgeInsets.all(12),
-                    itemCount: filteredLogs.length,
-                    itemBuilder: (context, index) {
-                      final log = filteredLogs[index];
-                      if (widget.itemBuilder != null) {
-                        return widget.itemBuilder!(context, log);
-                      }
-                      return _LogItem(log: log);
-                    },
-                  ),
-          ),
         ],
       ),
     );
+  }
 
-    if (widget.height != null) {
-      return SizedBox(height: widget.height, child: content);
+  Widget _list(
+    BuildContext context,
+    RefractionLoggerStyle? style,
+    List<RefractionLogEntry> logs,
+  ) {
+    final data = RefractionTheme.of(context).data;
+    final colors = data.colors;
+    final text = codeText(
+      data,
+      data.resolvedTypography.caption,
+    ).copyWith(color: colors.foreground).merge(style?.textStyle);
+    final time = text
+        .copyWith(color: colors.mutedForeground)
+        .merge(style?.timeStyle);
+    final level = text
+        .copyWith(fontWeight: FontWeight.w600)
+        .merge(style?.levelStyle);
+    final look = _EntryLook(
+      text: text,
+      time: time,
+      levels: {
+        for (final value in RefractionLogLevel.values)
+          value: level.copyWith(color: _levelColor(value, colors, style)),
+      },
+      data: text
+          .copyWith(color: colors.mutedForeground)
+          .merge(style?.dataStyle),
+      timeWidth: _widest(context, ['[00:00:00]'], time),
+      levelWidth: _widest(context, RefractionLogLevel.values.map(_name), level),
+    );
+    final padding = style?.padding ?? EdgeInsets.all(data.spacingMd);
+
+    return KeyboardScrollRegion(
+      vertical: _scrollController,
+      semanticLabel: widget.semanticLabel,
+      child: ListView.separated(
+        controller: _scrollController,
+        padding: padding,
+        itemCount: logs.length,
+        separatorBuilder: (context, _) =>
+            SizedBox(height: style?.rowSpacing ?? data.spacingXs),
+        itemBuilder: (context, index) =>
+            widget.itemBuilder?.call(context, logs[index]) ??
+            _Entry(log: logs[index], look: look),
+      ),
+    );
+  }
+
+  /// The width of the widest of [texts], as large as a person has scaled them,
+  /// so that the columns of the entries line up.
+  static double _widest(
+    BuildContext context,
+    Iterable<String> texts,
+    TextStyle style,
+  ) {
+    var widest = 0.0;
+    for (final text in texts) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout();
+      widest = math.max(widest, painter.width);
+      painter.dispose();
     }
-
-    return content;
+    return widest.ceilToDouble();
   }
 }
 
-class _FilterChip extends StatelessWidget {
-  final String label;
-  final bool isActive;
-  final VoidCallback onTap;
-  final Color activeColor;
+String _name(RefractionLogLevel level) => level.name.toUpperCase();
 
-  const _FilterChip({
-    required this.label,
-    required this.isActive,
-    required this.onTap,
-    required this.activeColor,
+String _time(RefractionLogEntry log) {
+  String two(int number) => number.toString().padLeft(2, '0');
+  final time = log.timestamp;
+  return '[${two(time.hour)}:${two(time.minute)}:${two(time.second)}]';
+}
+
+Color _levelColor(
+  RefractionLogLevel level,
+  RefractionColors colors,
+  RefractionLoggerStyle? style,
+) =>
+    style?.levelColors[level] ??
+    switch (level) {
+      RefractionLogLevel.debug => colors.mutedForeground,
+      RefractionLogLevel.info => colors.infoText,
+      RefractionLogLevel.warning => colors.warningText,
+      RefractionLogLevel.error => colors.destructiveText,
+    };
+
+/// A button that shows or hides the entries of one level.
+class _LevelFilter extends StatelessWidget {
+  final RefractionLogLevel level;
+  final bool shown;
+  final VoidCallback onPressed;
+  final RefractionLoggerStyle? style;
+
+  const _LevelFilter({
+    required this.level,
+    required this.shown,
+    required this.onPressed,
+    required this.style,
   });
 
   @override
   Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context);
-    final colors = theme.colors;
+    final data = RefractionTheme.of(context).data;
+    final colors = data.colors;
+    final radius =
+        style?.filterBorderRadius ?? BorderRadius.circular(data.radiusSm);
+    final on = data.resolvedTypography.caption
+        .copyWith(color: colors.accentForeground, fontWeight: FontWeight.w500)
+        .merge(style?.filterStyle);
+    final off = on
+        .copyWith(color: colors.mutedForeground)
+        .merge(style?.filterOffStyle);
+    final fill = style?.filterBackground ?? colors.accent;
+    final color = _levelColor(level, colors, style);
 
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-          color: isActive
-              ? activeColor.withValues(alpha: 0.1)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(theme.borderRadius / 2),
-          border: Border.all(
-            color: isActive
-                ? activeColor.withValues(alpha: 0.5)
-                : colors.border,
+    return Pressable(
+      onPressed: onPressed,
+      builder: (context, hovered, focused) => Semantics(
+        toggled: shown,
+        child: AnimatedContainer(
+          duration: motionOf(context),
+          curve: data.motionCurve,
+          constraints: BoxConstraints(
+            minHeight: style?.filterHeight ?? data.controlHeightSm,
           ),
-        ),
-        child: Text(
-          label,
-          style: theme.data.textStyle.copyWith(
-            fontSize: 12,
-            fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
-            color: isActive
-                ? activeColor
-                : colors.foreground.withValues(alpha: 0.7),
+          padding: EdgeInsets.symmetric(
+            horizontal: data.spacingSm + 2,
+            vertical: data.spacingXs,
+          ),
+          decoration: BoxDecoration(
+            color: shown
+                ? fill
+                : fill.withValues(alpha: hovered ? fill.a / 2 : 0),
+            borderRadius: radius,
+            border: Border.all(
+              color: style?.filterBorderColor ?? colors.border,
+              width: style?.borderWidth ?? data.borderWidth,
+            ),
+          ),
+          foregroundDecoration: focusRing(
+            shown: focused,
+            color: style?.focusRingColor ?? colors.ring,
+            width: data.focusRingWidth,
+            borderRadius: radius,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 6,
+            children: [
+              // Filled or hollow: on and off are told apart without color too.
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: shown ? color : null,
+                  border: Border.all(color: color, width: 1.5),
+                ),
+              ),
+              Text(switch (level) {
+                RefractionLogLevel.debug => 'Debug',
+                RefractionLogLevel.info => 'Info',
+                RefractionLogLevel.warning => 'Warn',
+                RefractionLogLevel.error => 'Error',
+              }, style: shown ? on : off),
+            ],
           ),
         ),
       ),
@@ -295,91 +540,79 @@ class _FilterChip extends StatelessWidget {
   }
 }
 
-class _LogItem extends StatelessWidget {
-  final RefractionLogEntry log;
+/// The text styles and column widths that all entries share.
+class _EntryLook {
+  final TextStyle text;
+  final TextStyle time;
+  final Map<RefractionLogLevel, TextStyle> levels;
+  final TextStyle data;
+  final double timeWidth;
+  final double levelWidth;
 
-  const _LogItem({required this.log});
+  const _EntryLook({
+    required this.text,
+    required this.time,
+    required this.levels,
+    required this.data,
+    required this.timeWidth,
+    required this.levelWidth,
+  });
+}
+
+class _Entry extends StatelessWidget {
+  final RefractionLogEntry log;
+  final _EntryLook look;
+
+  const _Entry({required this.log, required this.look});
 
   @override
   Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context);
-    final colors = theme.colors;
+    final data = RefractionTheme.of(context).data;
+    final gap = data.spacingSm;
+    final columns = look.timeWidth + look.levelWidth + 2 * gap;
 
-    Color levelColor;
-    switch (log.level) {
-      case RefractionLogLevel.debug:
-        levelColor = colors.foreground.withValues(alpha: 0.5);
-        break;
-      case RefractionLogLevel.info:
-        levelColor = colors.primary;
-        break;
-      case RefractionLogLevel.warning:
-        levelColor = colors.warning;
-        break;
-      case RefractionLogLevel.error:
-        levelColor = colors.destructive;
-        break;
-    }
+    final origin = [
+      SizedBox(
+        width: look.timeWidth,
+        child: Text(_time(log), style: look.time, softWrap: false),
+      ),
+      SizedBox(
+        width: look.levelWidth,
+        child: Text(
+          _name(log.level),
+          style: look.levels[log.level],
+          softWrap: false,
+        ),
+      ),
+    ];
+    final message = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 2,
+      children: [
+        Text(log.message, style: look.text),
+        if (log.data != null) Text(log.data.toString(), style: look.data),
+      ],
+    );
 
-    final timeString =
-        '${log.timestamp.hour.toString().padLeft(2, '0')}:${log.timestamp.minute.toString().padLeft(2, '0')}:${log.timestamp.second.toString().padLeft(2, '0')}';
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '[$timeString]',
-            style: TextStyle(
-              fontFamily: 'monospace',
-              fontSize: 12,
-              color: colors.foreground.withValues(alpha: 0.5),
-            ),
-          ),
-          const SizedBox(width: 8),
-          SizedBox(
-            width: 48,
-            child: Text(
-              log.level.name.toUpperCase(),
-              style: TextStyle(
-                fontFamily: 'monospace',
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: levelColor,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
+    return LayoutBuilder(
+      // Beside its time and level a message needs as much room as they take;
+      // on a phone, or with large text, it goes below them.
+      builder: (context, constraints) => constraints.maxWidth >= 2.5 * columns
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: gap,
+              children: [
+                ...origin,
+                Expanded(child: message),
+              ],
+            )
+          : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  log.message,
-                  style: TextStyle(
-                    fontFamily: 'monospace',
-                    fontSize: 12,
-                    color: colors.foreground,
-                  ),
-                ),
-                if (log.data != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(
-                      log.data.toString(),
-                      style: TextStyle(
-                        fontFamily: 'monospace',
-                        fontSize: 12,
-                        color: colors.foreground.withValues(alpha: 0.7),
-                      ),
-                    ),
-                  ),
+                Wrap(spacing: gap, children: origin),
+                message,
               ],
             ),
-          ),
-        ],
-      ),
     );
   }
 }

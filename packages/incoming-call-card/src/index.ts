@@ -17,9 +17,11 @@ export {
 } from './incoming-call-card.js'
 
 export {
+  incomingCallCardTokens,
   incomingCallCardVariants,
   incomingCallCardAvatarRingVariants,
   incomingCallCardRingPulseClass,
+  incomingCallCardCallerClass,
   incomingCallCardTitleVariants,
   incomingCallCardDescriptionClass,
   incomingCallCardKindClass,

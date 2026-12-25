@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect, beforeEach } from 'vitest'
 import * as React from 'react'
 import { renderToString } from 'react-dom/server'
@@ -161,7 +162,7 @@ describe('DropdownMenu (React SSR)', () => {
       ),
     )
     expect(html).toContain('My Label')
-    expect(html).toContain('font-semibold')
+    expect(html).toContain('font-weight:var(--rfr-menu-label-font-weight,500)')
   })
 
   it('applies custom className to content', () => {
@@ -253,7 +254,7 @@ describe('DropdownMenu (React SSR)', () => {
       ),
     )
     expect(html).toContain('File Actions')
-    expect(html).toContain('font-semibold')
+    expect(html).toContain('font-weight:var(--rfr-menu-label-font-weight,500)')
   })
 
   it('DropdownMenuSeparator renders as div with separator role', () => {
@@ -306,6 +307,22 @@ describe('DropdownMenu (React SSR)', () => {
     expect(html).toContain('z-50')
   })
 
+  it('a destructive item has its tone, and the others say they are plain', () => {
+    const html = renderToString(
+      <DropdownMenu open>
+        <DropdownMenuContent>
+          <DropdownMenuItem>Rename</DropdownMenuItem>
+          <DropdownMenuItem variant="destructive">Delete</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>,
+    )
+    const items = html.match(/<div role="menuitem"[^>]*>/g)!
+    expect(items[0]).toContain('data-variant="default"')
+    expect(items[0]).not.toContain('--rfr-dropdown-menu-destructive-fg')
+    expect(items[1]).toContain('data-variant="destructive"')
+    expect(items[1]).toContain('--rfr-dropdown-menu-destructive-fg')
+  })
+
   it('custom className on items is merged with defaults', () => {
     const html = renderToString(
       React.createElement(
@@ -320,6 +337,6 @@ describe('DropdownMenu (React SSR)', () => {
     )
     expect(html).toContain('custom-item-cls')
     // Should still have default item styles
-    expect(html).toContain('text-sm')
+    expect(html).toContain('--rfr-menu-item-font-size')
   })
 })

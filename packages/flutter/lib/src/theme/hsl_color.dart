@@ -52,7 +52,7 @@ class ColorMath {
   ///
   /// Used for soft brand/second-hue tints (e.g. `primarySoft` = the brand at
   /// ~12% over the background) and the hairline `borderSubtle` (the border
-  /// pulled ~50% toward the background).
+  /// pulled toward the surface behind it).
   static Color mix(Color base, Color overlay, double amount) {
     return Color.lerp(base, overlay, amount)!;
   }
@@ -66,6 +66,48 @@ class ColorMath {
     final hsl = HSLColor.fromColor(color);
     final hue = (hsl.hue + degrees) % 360.0;
     return hsl.withHue(hue < 0 ? hue + 360.0 : hue).toColor();
+  }
+
+  /// The WCAG contrast ratio between two opaque colors, from 1 to 21.
+  static double contrast(Color a, Color b) {
+    final first = a.computeLuminance();
+    final second = b.computeLuminance();
+    return (math.max(first, second) + 0.05) / (math.min(first, second) + 0.05);
+  }
+
+  /// The WCAG AA minimum for body text.
+  static const double textContrast = 4.5;
+
+  /// White or near-black, whichever is easier to read on [background].
+  static Color onColor(Color background) {
+    const ink = Color(0xFF17171C);
+    const white = Color(0xFFFFFFFF);
+    return contrast(white, background) >= textContrast ||
+            contrast(white, background) >= contrast(ink, background)
+        ? white
+        : ink;
+  }
+
+  /// [color], made only as much darker or lighter as it takes to be read on
+  /// every one of [surfaces]. A color that can be read already is unchanged.
+  static Color readableOn(
+    Color color,
+    Iterable<Color> surfaces, {
+    double minimum = textContrast,
+  }) {
+    double worst(Color candidate) =>
+        surfaces.map((surface) => contrast(candidate, surface)).reduce(math.min);
+    if (worst(color) >= minimum) return color;
+    final hsl = HSLColor.fromColor(color);
+    // Away from the surfaces: lighter on a dark theme, darker on a light one.
+    final lighter = surfaces.first.computeLuminance() < 0.18;
+    for (var step = 1; step <= 100; step++) {
+      final lightness = hsl.lightness + (lighter ? step : -step) / 100;
+      if (lightness <= 0 || lightness >= 1) break;
+      final candidate = hsl.withLightness(lightness).toColor();
+      if (worst(candidate) >= minimum) return candidate;
+    }
+    return lighter ? const Color(0xFFFFFFFF) : const Color(0xFF000000);
   }
 
   /// How much color [color] has: 0.0 for black, white and every gray, 1.0 for

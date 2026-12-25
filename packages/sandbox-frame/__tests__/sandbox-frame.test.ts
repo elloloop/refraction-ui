@@ -5,6 +5,7 @@ import {
   SANDBOX_FRAME_UNMEASURED_EXPANDED_HEIGHT,
   SANDBOX_FRAME_DEFAULT_LABELS,
   SANDBOX_FRAME_NONCE_BYTES,
+  SANDBOX_FRAME_THEME_TOKENS,
   SandboxFrameConfigError,
   buildSandboxTokens,
   assertSandboxNonce,
@@ -24,6 +25,9 @@ import {
   resolveSandboxFrameLabels,
   sandboxFrameIframeVariants,
   sandboxFrameActionClass,
+  sandboxFrameClass,
+  sandboxFrameReloadClass,
+  sandboxFrameTokens,
   type SandboxFramePermission,
 } from '../src/index.js'
 
@@ -265,8 +269,24 @@ describe('theme tokens', () => {
   it('emits tokens as :root custom properties before the base styles', () => {
     const css = buildSandboxThemeCss({ background: '0 0% 100%', radius: '0.5rem' })
     expect(css.startsWith(':root{--background:0 0% 100%;--radius:0.5rem}')).toBe(true)
-    expect(css).toContain('background-color:hsl(var(--background))')
+    expect(css).toContain('background-color:var(--rfr-sandbox-frame-bg,hsl(var(--background)))')
     expect(css).toContain('prefers-reduced-motion:reduce')
+  })
+
+  it('forwards every custom property its stylesheet reads', () => {
+    const read = [...buildSandboxThemeCss().matchAll(/var\(--([a-z0-9-]+)/g)].map((match) => match[1])
+    expect(read).toContain('rfr-sandbox-frame-bg')
+    for (const name of new Set(read)) expect(SANDBOX_FRAME_THEME_TOKENS).toContain(name)
+    const own = Object.values(sandboxFrameTokens.tokens).map((token) => token.variable)
+    for (const name of SANDBOX_FRAME_THEME_TOKENS.filter((token) => token.startsWith('rfr-'))) {
+      expect(own).toContain(`--${name}`)
+    }
+  })
+
+  it('leaves the room around the content to the padding of the body', () => {
+    const css = buildSandboxThemeCss()
+    expect(css).toMatch(/body>:first-child,[^{]*\{margin-top:0\}/)
+    expect(css).toContain('body>:last-child{margin-bottom:0}')
   })
 
   it('throws for an explicit token that cannot be forwarded', () => {
@@ -467,14 +487,18 @@ describe('labels and styles', () => {
     expect(resolveSandboxFrameLabels({ expand: 'Mehr' })).toEqual({ ...SANDBOX_FRAME_DEFAULT_LABELS, expand: 'Mehr' })
   })
 
-  it('iframe variants carry a focus ring and hide while loading', () => {
-    expect(sandboxFrameIframeVariants()).toContain('focus-visible:ring-ring')
+  it('the container carries the focus ring of the iframe, which hides while loading', () => {
+    expect(sandboxFrameClass).toContain(
+      '[&:has(iframe:focus-visible)]:[outline:2px_solid_var(--rfr-sandbox-frame-ring,hsl(var(--ring)))]',
+    )
     expect(sandboxFrameIframeVariants({ state: 'loading' })).toContain('opacity-0')
     expect(sandboxFrameIframeVariants({ state: 'ready' })).toContain('opacity-100')
   })
 
   it('actions reuse Button styles with a 44px minimum target', () => {
-    expect(sandboxFrameActionClass).toContain('min-h-11')
-    expect(sandboxFrameActionClass).toContain('focus-visible:ring-2')
+    for (const action of [sandboxFrameActionClass, sandboxFrameReloadClass]) {
+      expect(action).toContain('min-h-11')
+      expect(action).toContain('focus-visible:[outline:2px_solid_var(--rfr-button-ring,hsl(var(--ring)))]')
+    }
   })
 })

@@ -155,7 +155,86 @@ describe('mute toggle', () => {
   })
 })
 
+describe('the media element', () => {
+  it('plays and pauses with the button', () => {
+    render(React.createElement(VideoPlayer, { src: 'video.mp4' }))
+    click(button('Play')!)
+    expect(window.HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1)
+    click(button('Pause')!)
+    expect(window.HTMLMediaElement.prototype.pause).toHaveBeenCalledTimes(1)
+  })
+
+  it('pauses when the picture is pressed while it plays', () => {
+    render(React.createElement(VideoPlayer, { src: 'video.mp4' }))
+    click(button('Play')!)
+    click(video())
+    expect(window.HTMLMediaElement.prototype.pause).toHaveBeenCalledTimes(1)
+    expect(region().getAttribute('data-state')).toBe('paused')
+  })
+
+  it('goes back to paused when the browser refuses to play', async () => {
+    vi.mocked(window.HTMLMediaElement.prototype.play).mockRejectedValue(new Error('NotAllowedError'))
+    render(React.createElement(VideoPlayer, { src: 'video.mp4' }))
+    await act(async () => {
+      button('Play')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+    })
+    expect(region().getAttribute('data-state')).toBe('paused')
+    expect(button('Play')).not.toBeNull()
+  })
+
+  it('is muted and unmuted with the button', () => {
+    render(React.createElement(VideoPlayer, { src: 'video.mp4' }))
+    click(button('Mute')!)
+    expect(video().muted).toBe(true)
+    click(button('Unmute')!)
+    expect(video().muted).toBe(false)
+  })
+})
+
+describe('controls over a playing video', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  function pointer(type: 'pointermove' | 'pointerout') {
+    act(() => {
+      region().dispatchEvent(new MouseEvent(type, { bubbles: true, relatedTarget: document.body }))
+    })
+  }
+
+  it('come back when the pointer moves, and go again once it rests', () => {
+    render(React.createElement(VideoPlayer, { src: 'video.mp4' }))
+    click(button('Play')!)
+    pointer('pointermove')
+    expect(overlay()!.className).toContain('opacity-100')
+    act(() => {
+      vi.advanceTimersByTime(3000)
+    })
+    expect(overlay()!.className).toContain('opacity-0')
+  })
+
+  it('go when the pointer leaves', () => {
+    render(React.createElement(VideoPlayer, { src: 'video.mp4' }))
+    click(button('Play')!)
+    pointer('pointermove')
+    pointer('pointerout')
+    expect(overlay()!.className).toContain('opacity-0')
+  })
+
+  it('leave the page its own pointer handlers', () => {
+    const onPointerMove = vi.fn()
+    render(React.createElement(VideoPlayer, { src: 'video.mp4', onPointerMove }))
+    pointer('pointermove')
+    expect(onPointerMove).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('controls=false', () => {
+  it('leaves a press on the picture to the page', () => {
+    render(React.createElement(VideoPlayer, { src: 'video.mp4', controls: false }))
+    click(video())
+    expect(window.HTMLMediaElement.prototype.play).not.toHaveBeenCalled()
+  })
+
   it('renders no control buttons', () => {
     render(React.createElement(VideoPlayer, { src: 'video.mp4', controls: false }))
     expect(container.querySelector('button')).toBeNull()

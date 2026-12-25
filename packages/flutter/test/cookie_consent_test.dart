@@ -1,6 +1,11 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+
+import 'theme_sweep.dart';
 
 void main() {
   group('CookieConsentController', () {
@@ -436,4 +441,209 @@ void main() {
       });
     }
   });
+
+  BoxDecoration boxOf(WidgetTester tester) =>
+      tester
+              .widget<Container>(
+                find
+                    .descendant(
+                      of: find.byType(RefractionCookieConsent),
+                      matching: find.byType(Container),
+                    )
+                    .first,
+              )
+              .decoration!
+          as BoxDecoration;
+
+  testWidgets('fits a narrow phone with large text, in both views', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: const TextScaler.linear(1.6)),
+          child: child!,
+        ),
+        home: RefractionTheme(
+          data: RefractionThemeData.light(),
+          child: Scaffold(
+            body: RefractionCookieConsent(
+              controller: CookieConsentController(),
+              policyUrl: 'https://example.com/cookies',
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Customize'));
+    await tester.tap(find.text('Customize'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cookie preferences'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a screen reader hears a category with its switch', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      wrap(RefractionCookieConsent(controller: CookieConsentController())),
+    );
+    await tester.tap(find.text('Customize'));
+    await tester.pumpAndSettle();
+    final analytics = tester.getSemantics(find.text('Analytics'));
+    expect(analytics.label, contains('Helps us understand'));
+    expect(analytics.flagsCollection.isToggled, Tristate.isFalse);
+    handle.dispose();
+  });
+
+  testWidgets('the keyboard stays inside when the view changes', (
+    tester,
+  ) async {
+    final controller = CookieConsentController();
+    await tester.pumpWidget(
+      wrap(
+        Stack(
+          children: [
+            TextButton(onPressed: () {}, child: const Text('Page')),
+            RefractionCookieConsent(controller: controller),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // The page's button, then Customize or, on a narrow page, what is before
+    // it.
+    while (!Focus.of(tester.element(find.text('Customize'))).hasPrimaryFocus) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+    }
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text('Cookie preferences'), findsOneWidget);
+
+    // The next stop is the first switch, not the page.
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pump();
+    expect(controller.value.preferences['preferences'], isTrue);
+  });
+
+  testWidgets('the link to the policy follows the text', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      wrap(
+        RefractionCookieConsent(
+          controller: CookieConsentController(),
+          description: 'Cookies.',
+          policyLabel: 'Policy',
+          onPolicyTap: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final text = tester.getRect(find.textContaining('Cookies.'));
+    final link = tester.getRect(find.text('Policy'));
+    expect(link.center.dy, closeTo(text.top + 10.5, 2));
+    expect(link.left, greaterThan(text.left + 50));
+  });
+
+  testWidgets('a style beats the theme style, which beats the tokens', (
+    tester,
+  ) async {
+    const own = Color(0xFF112233);
+    const themed = Color(0xFF445566);
+    final data = RefractionThemeData.light().copyWith(
+      componentStyles: const [
+        RefractionCookieConsentStyle(
+          background: themed,
+          borderRadius: BorderRadius.zero,
+          borderWidth: 0,
+          foreground: themed,
+        ),
+      ],
+    );
+    for (final (style, color) in [
+      (null, themed),
+      (const RefractionCookieConsentStyle(background: own), own),
+    ]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RefractionTheme(
+            data: data,
+            child: RefractionCookieConsent(
+              controller: CookieConsentController(),
+              style: style,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(boxOf(tester).color, color);
+      expect(boxOf(tester).borderRadius, BorderRadius.zero);
+      expect(boxOf(tester).border, isNull);
+      expect(
+        tester.widget<Text>(find.text('We use cookies')).style!.color,
+        themed,
+      );
+    }
+  });
+
+  for (final settings in [false, true]) {
+    expectReadableInEveryTheme(
+      settings ? 'the settings' : 'the first view',
+      () => _Banner(settings: settings),
+    );
+  }
+}
+
+/// The banner in one of its views.
+class _Banner extends StatefulWidget {
+  const _Banner({required this.settings});
+
+  final bool settings;
+
+  @override
+  State<_Banner> createState() => _BannerState();
+}
+
+class _BannerState extends State<_Banner> {
+  final _controller = CookieConsentController();
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.settings) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      void visit(Element element) {
+        final button = element.widget;
+        if (button is RefractionButton &&
+            (button.child as Text).data == 'Customize') {
+          button.onPressed!();
+        } else {
+          element.visitChildren(visit);
+        }
+      }
+
+      context.visitChildElements(visit);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 600,
+    child: RefractionCookieConsent(
+      controller: _controller,
+      policyUrl: 'https://example.com/cookies',
+      onPolicyTap: () {},
+    ),
+  );
 }

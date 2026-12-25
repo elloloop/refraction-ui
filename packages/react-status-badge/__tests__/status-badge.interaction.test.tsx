@@ -115,7 +115,7 @@ describe('StatusBadge (interaction)', () => {
     // browser applies under `prefers-reduced-motion: reduce`.
     render(<StatusBadge label="Checking…" pulsing />)
     const halo = container.querySelector('[data-live-dot-halo]')!
-    expect(halo.className).toContain('animate-ping')
+    expect(halo.className).toContain('animate-[ping_')
     expect(halo.className).toContain('motion-reduce:animate-none')
   })
 

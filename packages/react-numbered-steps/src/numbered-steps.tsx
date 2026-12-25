@@ -3,24 +3,29 @@ import {
   createNumberedSteps,
   padOrdinal,
   stepColumns,
+  fewerStepColumns,
   numberedStepsVariants,
   numberedStepsItemClass,
   numberedStepsOrdinalClass,
   numberedStepsTitleClass,
   numberedStepsBodyClass,
   type NumberedStepItem,
+  type NumberedStepsTitleLevel,
 } from '@refraction-ui/numbered-steps'
 import { cn } from '@refraction-ui/shared'
 
-export type { NumberedStepItem }
+export type { NumberedStepItem, NumberedStepsTitleLevel }
 
 export interface NumberedStepsProps
   extends Omit<React.HTMLAttributes<HTMLDivElement>, 'color' | 'content'> {
   /** The step items to display (3–5 recommended). */
   items: NumberedStepItem[]
+  /** Heading element of the titles, the level that fits the page outline. Left out, they are paragraphs. */
+  as?: NumberedStepsTitleLevel
   /**
    * Override the number of grid columns. Defaults to clamping item count to
-   * 2–5 via `stepColumns`.
+   * 2–5 via `stepColumns`. A narrow container gets fewer, and as even rows as
+   * the items allow.
    */
   columns?: number
 }
@@ -36,7 +41,8 @@ export interface NumberedStepsProps
 export const NumberedSteps = React.forwardRef<
   HTMLDivElement,
   NumberedStepsProps
->(function NumberedSteps({ items, columns, className, ...props }, ref) {
+>(function NumberedSteps({ items, as, columns, className, style, ...props }, ref) {
+  const Title = as ?? 'p'
   const cols = columns ?? stepColumns(items.length)
   const { ariaProps, dataAttributes } = createNumberedSteps()
 
@@ -44,7 +50,13 @@ export const NumberedSteps = React.forwardRef<
     <div
       ref={ref}
       className={cn(numberedStepsVariants(), className)}
-      style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
+      style={
+        {
+          '--numbered-steps-columns': cols,
+          '--numbered-steps-fewer-columns': fewerStepColumns(items.length, cols),
+          ...style,
+        } as React.CSSProperties
+      }
       {...ariaProps}
       {...dataAttributes}
       {...props}
@@ -54,7 +66,7 @@ export const NumberedSteps = React.forwardRef<
           <span className={numberedStepsOrdinalClass}>
             {padOrdinal(index + 1)}
           </span>
-          <p className={numberedStepsTitleClass}>{item.title}</p>
+          <Title className={numberedStepsTitleClass}>{item.title}</Title>
           <p className={numberedStepsBodyClass}>{item.body}</p>
         </div>
       ))}

@@ -7,4 +7,10 @@ export {
 } from './live-cursors.js'
 
 // Re-export headless helpers so consumers don't reach into the private core.
-export { CURSOR_COLORS, assignCursorColor } from '@refraction-ui/live-cursors'
+export {
+  CURSOR_COLORS,
+  assignCursorColor,
+  getCursorInk,
+  liveCursorsTokens,
+  liveCursorsVariants,
+} from '@refraction-ui/live-cursors'

@@ -2,7 +2,9 @@ import * as React from 'react'
 import {
   createKeyboardShortcut,
   formatShortcut,
+  isMacPlatform,
   shortcutBadgeStyles,
+  shortcutComboStyles,
   shortcutKeyStyles,
   shortcutSeparatorStyles,
   altHintState,
@@ -73,7 +75,10 @@ export function useShortcut({
     createKeyboardShortcut({ keys, onTrigger, enabled, preventDefault })
   );
 
+  const onTriggerRef = React.useRef(onTrigger);
+
   React.useEffect(() => {
+    onTriggerRef.current = onTrigger;
     apiRef.current = createKeyboardShortcut({ keys, onTrigger, enabled, preventDefault });
   }, [keys, onTrigger, enabled, preventDefault]);
 
@@ -95,7 +100,8 @@ export function useShortcut({
   React.useEffect(() => {
     if (!enabled || keys.length === 0) return;
 
-    const handler = () => { apiRef.current.handler(new KeyboardEvent('keydown')); };
+    // What is asked for by name was not typed, so there are no keys to compare.
+    const handler = () => onTriggerRef.current();
     globalShortcutRegistry.register(keys, handler, {
       description: listedDescription,
       group: listedGroup,
@@ -193,19 +199,26 @@ export interface ShortcutBadgeProps {
   className?: string
 }
 
+/** The platform never changes while the page is open. */
+const subscribeToNothing = () => () => {}
+
+/**
+ * Written for no Mac on the server and while React takes over its markup, so the
+ * two agree; a Mac gets its own signs right after.
+ */
 export function ShortcutBadge({ keys, platform = true, className }: ShortcutBadgeProps) {
-  const api = createKeyboardShortcut({ keys, onTrigger: () => {}, enabled: false })
+  const mac = React.useSyncExternalStore(subscribeToNothing, isMacPlatform, () => false)
+  const { badgeAriaProps } = createKeyboardShortcut({ keys, onTrigger: () => {}, enabled: false })
 
-  const displayKeys = platform ? api.platformDisplay : api.display
-
-  // Split display into individual keys for styling
-  const isMacDisplay = platform && displayKeys !== api.display
+  // A Mac writes a shortcut as one word; elsewhere each key has its own badge.
+  const macDisplay = formatShortcut(keys, true)
+  const isMacDisplay = platform && mac && macDisplay !== formatShortcut(keys, false)
 
   return React.createElement(
     'kbd',
-    { ...api.badgeAriaProps, className: cn(shortcutBadgeStyles, className) },
+    { ...badgeAriaProps, className: cn(isMacDisplay ? shortcutBadgeStyles : shortcutComboStyles, className) },
     isMacDisplay
-      ? React.createElement('span', null, displayKeys)
+      ? React.createElement('span', null, macDisplay)
       : keys.map((key, i) =>
           React.createElement(
             React.Fragment,

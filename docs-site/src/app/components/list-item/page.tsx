@@ -3,144 +3,83 @@ import { PropsTable } from '@/components/props-table'
 import { CodeBlock } from '@/components/code-block'
 import { InstallCommand } from '@/components/install-command'
 
-const code = 'text-xs bg-muted px-1 rounded'
+const code = 'rounded-sm bg-muted px-1 font-mono text-xs'
 
 const listItemProps = [
-  {
-    name: 'title',
-    type: 'React.ReactNode',
-    description: 'Primary line (a name). Required. Truncates to one line with an ellipsis.',
-  },
-  {
-    name: 'subtitle',
-    type: 'React.ReactNode',
-    description: 'Second line (a message preview). Truncates to one line with an ellipsis.',
-  },
-  {
-    name: 'meta',
-    type: 'React.ReactNode',
-    description: 'Shown at the end of the title line (a time). Never truncated.',
-  },
-  {
-    name: 'leading',
-    type: 'React.ReactNode',
-    description: 'Leading slot (an avatar or icon).',
-  },
-  {
-    name: 'trailing',
-    type: 'React.ReactNode',
-    description:
-      'Trailing slot (a count, a check indicator). Rendered inside the row control, so it must be non-interactive.',
-  },
+  { name: 'title', type: 'React.ReactNode', description: 'The first line, such as a name. It stays on one line.' },
+  { name: 'subtitle', type: 'React.ReactNode', description: 'The second line, such as the last message. It stays on one line too.' },
+  { name: 'meta', type: 'React.ReactNode', description: 'At the end of the first line, such as a time. Never cut short.' },
+  { name: 'leading', type: 'React.ReactNode', description: 'In front of the text: an avatar or an icon.' },
+  { name: 'trailing', type: 'React.ReactNode', description: 'Behind the text: a count or a check mark. Nothing to press.' },
   {
     name: 'action',
     type: 'React.ReactNode',
-    description:
-      'A separate control (e.g. `ListItemAction`) rendered as a sibling of the row button. Navigation context only; not rendered in a listbox.',
+    description: 'A button of its own at the end of the row, such as `ListItemAction`. Not in a `listbox`.',
   },
-  {
-    name: 'selected',
-    type: 'boolean',
-    default: 'false',
-    description: 'Selected / current row: `aria-selected` in a listbox, `aria-current="true"` in navigation.',
-  },
-  {
-    name: 'emphasized',
-    type: 'boolean',
-    default: 'false',
-    description: 'Unread emphasis: bold title, subtitle and meta in full colour.',
-  },
+  { name: 'selected', type: 'boolean', default: 'false', description: 'The row that is open, or an option that is chosen.' },
+  { name: 'emphasized', type: 'boolean', default: 'false', description: 'Makes the row stand out, for example while it is unread.' },
   {
     name: 'onTap',
     type: '() => void',
-    description:
-      'Activates the row (click, Enter, Space). In navigation, a row without it renders no button and is static.',
+    description: 'Called on a click, Enter or Space. In `navigation` a row without it is only text.',
   },
-  {
-    name: 'semanticLabel',
-    type: 'string',
-    description: "Accessible name for the row's control, replacing its text content.",
-  },
+  { name: 'semanticLabel', type: 'string', description: 'What a screen reader says instead of the text of the row.' },
   {
     name: 'density',
-    type: "'compact' | 'comfortable'",
+    type: "'comfortable' | 'compact'",
     default: "'comfortable'",
-    description: 'Row padding. Compact rows still keep a 44px minimum height.',
+    description: 'Room above and below. A row is never less than 44 pixels high.',
   },
   {
     name: 'context',
-    type: "'listbox' | 'navigation'",
-    default: "inherited, else 'navigation'",
-    description: 'Overrides the context inherited from `ListItemGroup`.',
+    type: "'navigation' | 'listbox'",
+    default: 'from the group',
+    description: 'For a row that is not in a `ListItemGroup`.',
   },
-  {
-    name: 'className',
-    type: 'string',
-    description: 'Additional CSS classes for the `<li>`. Other `<li>` attributes and the ref go there too.',
-  },
+  { name: 'className', type: 'string', description: 'Classes for the `<li>`, which takes its other attributes too.' },
 ]
 
 const groupProps = [
   {
     name: 'context',
-    type: "'listbox' | 'navigation'",
-    description:
-      'Required. `listbox`: `role="listbox"`, one tab stop, roving focus. `navigation`: `role="list"`, normal Tab order.',
+    type: "'navigation' | 'listbox'",
+    description: 'Required. `navigation` for rows that open something, `listbox` for options to choose from.',
   },
-  {
-    name: 'multiselectable',
-    type: 'boolean',
-    default: 'false',
-    description: 'Listbox only: sets `aria-multiselectable` for multi-select pickers.',
-  },
-  {
-    name: 'aria-label / aria-labelledby',
-    type: 'string',
-    description: 'Accessible name for the listbox. Required for a listbox.',
-  },
-  {
-    name: 'className',
-    type: 'string',
-    description: 'Additional CSS classes for the `<ul>`.',
-  },
+  { name: 'multiselectable', type: 'boolean', default: 'false', description: 'Tells screen readers that more than one option may be chosen.' },
+  { name: 'aria-label', type: 'string', description: 'Name of the list. A `listbox` needs one, here or by `aria-labelledby`.' },
+  { name: 'className', type: 'string', description: 'Classes for the `<ul>`.' },
 ]
 
 const actionProps = [
-  {
-    name: 'aria-label',
-    type: 'string',
-    description: 'Required. The action is icon-only, so it needs an accessible name.',
-  },
-  {
-    name: 'className',
-    type: 'string',
-    description: 'Additional CSS classes. All other `<button>` attributes are forwarded.',
-  },
+  { name: 'aria-label', type: 'string', description: 'Required, as the button shows only an icon.' },
+  { name: 'className', type: 'string', description: 'Classes for the `<button>`, which takes its other attributes too.' },
 ]
 
-const navigationCode = `import { ListItem, ListItemGroup, ListItemAction } from '@refraction-ui/react'
+const navigationCode = `import { useState } from 'react'
+import { Avatar, AvatarFallback, Badge, ListItem, ListItemGroup } from '@refraction-ui/react'
 
-export function Conversations({ items, currentId, onOpen, onMarkRead }) {
+const conversations = [
+  { id: 'ada', name: 'Ada Lovelace', initials: 'AL', text: 'The notes are ready to read', time: '09:41', unread: 3 },
+  { id: 'grace', name: 'Grace Hopper', initials: 'GH', text: 'Found the bug, it was a moth', time: '08:15', unread: 0 },
+]
+
+export function Conversations() {
+  const [open, setOpen] = useState('ada')
+
   return (
     <nav aria-label="Conversations">
       <ListItemGroup context="navigation">
-        {items.map((c) => (
+        {conversations.map(({ id, name, initials, text, time, unread }) => (
           <ListItem
-            key={c.id}
-            leading={<Avatar><AvatarFallback>{c.initials}</AvatarFallback></Avatar>}
-            title={c.name}
-            meta={c.time}
-            subtitle={c.preview}
-            trailing={c.unread > 0 ? <Badge aria-hidden="true">{c.unread}</Badge> : undefined}
-            emphasized={c.unread > 0}
-            selected={c.id === currentId}       // aria-current="true"
-            onTap={() => onOpen(c.id)}
-            semanticLabel={\`\${c.name}, \${c.unread} unread\`}
-            action={
-              <ListItemAction aria-label={\`Mark \${c.name} as read\`} onClick={() => onMarkRead(c.id)}>
-                <CheckIcon aria-hidden="true" />
-              </ListItemAction>
-            }
+            key={id}
+            leading={<Avatar size="md"><AvatarFallback>{initials}</AvatarFallback></Avatar>}
+            title={name}
+            subtitle={text}
+            meta={time}
+            trailing={unread > 0 ? <Badge>{unread}</Badge> : undefined}
+            emphasized={unread > 0}
+            selected={open === id}
+            onTap={() => setOpen(id)}
           />
         ))}
       </ListItemGroup>
@@ -148,25 +87,27 @@ export function Conversations({ items, currentId, onOpen, onMarkRead }) {
   )
 }`
 
-const listboxCode = `import { ListItem, ListItemGroup } from '@refraction-ui/react'
+const listboxCode = `<ListItemGroup context="listbox" aria-label="Who should review this?">
+  {people.map(({ id, name, email }) => (
+    <ListItem
+      key={id}
+      title={name}
+      subtitle={email}
+      selected={reviewer === id}
+      onTap={() => setReviewer(id)}
+    />
+  ))}
+</ListItemGroup>`
 
-export function ReviewerPicker() {
-  const [value, setValue] = React.useState('grace')
-
-  return (
-    <ListItemGroup context="listbox" aria-label="Assign reviewer">
-      {people.map((p) => (
-        <ListItem
-          key={p.id}
-          leading={<Avatar><AvatarFallback>{p.initials}</AvatarFallback></Avatar>}
-          title={p.name}
-          subtitle={p.email}
-          selected={value === p.id}            // aria-selected
-          onTap={() => setValue(p.id)}
-        />
-      ))}
-    </ListItemGroup>
-  )
+const brandCode = `/* Once for the whole app, or on any element around some rows. */
+:root {
+  --rfr-list-item-radius: 1.25rem;
+  --rfr-list-item-height: 4rem;
+  --rfr-list-item-bg-selected: hsl(var(--primary));
+  --rfr-list-item-fg-selected: hsl(var(--primary-foreground));
+  --rfr-list-item-subtitle-fg-selected: hsl(var(--primary-foreground));
+  --rfr-list-item-meta-fg-selected: hsl(var(--primary-foreground));
+  --rfr-list-item-bar-width: 0px;
 }`
 
 export default function ListItemPage() {
@@ -174,67 +115,24 @@ export default function ListItemPage() {
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">List Item</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          A selectable row for conversation lists, people pickers and search results: a leading avatar, a
-          title with a trailing time, a preview line, a trailing count or check, an optional separate action,
-          and unread emphasis. Works as navigation (<code className={code}>aria-current</code>) or as a
-          roving-focus listbox (<code className={code}>aria-selected</code>).
+          One row of a list: a conversation, a person, a search result. It holds a picture, two lines of text, a time, a
+          count, and a button of its own at the end if you need one.
         </p>
       </div>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Conversation list (navigation)</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Conversations</h2>
         <p className="text-sm text-muted-foreground">
-          Wrap a <code className={code}>ListItemGroup context=&quot;navigation&quot;</code> in a{' '}
-          <code className={code}>&lt;nav&gt;</code>. Each row is a native button and the current one carries{' '}
-          <code className={code}>aria-current=&quot;true&quot;</code>. Unread rows use{' '}
-          <code className={code}>emphasized</code>. The mark-as-read action is its own button beside the row,
-          not inside it, so Tab reaches it separately.
+          Unread rows stand out, and the open one is marked. The button at the end marks a conversation as read without
+          opening it.
         </p>
         <ListItemExamples section="conversations" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">People picker (listbox)</h2>
-        <p className="text-sm text-muted-foreground">
-          In <code className={code}>context=&quot;listbox&quot;</code> the group has one tab stop. Arrow Up /
-          Down move focus (stopping at the ends), Home / End jump to the first / last option, and Enter, Space
-          or a click calls <code className={code}>onTap</code>. Focus enters on the selected option.
-        </p>
-        <ListItemExamples section="picker" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Multi-select</h2>
-        <p className="text-sm text-muted-foreground">
-          Set <code className={code}>multiselectable</code> and put a visual check indicator in{' '}
-          <code className={code}>trailing</code>. Mark it <code className={code}>aria-hidden</code>: selection
-          is announced by <code className={code}>aria-selected</code>, and a real checkbox inside an option would
-          be a control inside a control.
-        </p>
-        <ListItemExamples section="multiselect" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Density</h2>
-        <p className="text-sm text-muted-foreground">
-          <code className={code}>comfortable</code> (default) and <code className={code}>compact</code>.
-        </p>
-        <ListItemExamples section="density" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Truncation</h2>
-        <p className="text-sm text-muted-foreground">
-          Title and subtitle each truncate to one line with an ellipsis; the meta and trailing slots never
-          shrink, so the time and count stay visible in a narrow sidebar.
-        </p>
-        <ListItemExamples section="truncation" />
       </section>
 
       <section className="space-y-3">
@@ -243,49 +141,70 @@ export default function ListItemPage() {
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage — navigation</h2>
-        <CodeBlock code={navigationCode} frameworks={{ react: navigationCode }} />
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
+        <CodeBlock frameworks={{ react: navigationCode }} />
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage — listbox</h2>
-        <CodeBlock code={listboxCode} frameworks={{ react: listboxCode }} />
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Choosing one</h2>
+        <p className="text-sm text-muted-foreground">
+          With <code className={code}>context=&quot;listbox&quot;</code> the rows are options. Tab reaches the list once, the arrow keys, Home
+          and End move through it, and Enter or Space chooses.
+        </p>
+        <ListItemExamples section="picker" />
+        <CodeBlock code={listboxCode} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Choosing several</h2>
+        <p className="text-sm text-muted-foreground">
+          Add <code className={code}>multiselectable</code> to the group and draw a check mark in <code className={code}>trailing</code>.
+        </p>
+        <ListItemExamples section="multiselect" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Density</h2>
+        <p className="text-sm text-muted-foreground">
+          <code className={code}>compact</code> takes away room above and below, for long lists.
+        </p>
+        <ListItemExamples section="density" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Long text</h2>
+        <p className="text-sm text-muted-foreground">
+          Names and messages are cut short. The time and the count always stay whole.
+        </p>
+        <ListItemExamples section="truncation" />
       </section>
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Accessibility</h2>
         <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
           <li>
-            <strong className="text-foreground">The context is always explicit.</strong> In a listbox the{' '}
-            <code className={code}>&lt;li&gt;</code> is a <code className={code}>role=&quot;option&quot;</code> and{' '}
-            <code className={code}>selected</code> sets <code className={code}>aria-selected</code>. In navigation
-            the <code className={code}>&lt;li&gt;</code> holds a native <code className={code}>&lt;button&gt;</code>{' '}
-            and <code className={code}>selected</code> sets <code className={code}>aria-current=&quot;true&quot;</code>.
+            In <code className={code}>navigation</code> each row is a button and the open one is the current one. Put the
+            group in a <code className={code}>&lt;nav&gt;</code> with a name.
           </li>
           <li>
-            No control is nested inside another. Options have presentational children, so a listbox row has no{' '}
-            <code className={code}>action</code> (passing one logs a warning and it is not rendered). In
-            navigation the action is a sibling button with its own Tab stop.
+            In a <code className={code}>listbox</code> each row is an option, chosen or not. An option can hold no button,
+            so <code className={code}>action</code> is not drawn there.
           </li>
           <li>
-            Listbox keyboard: one Tab stop for the whole list; Arrow Up / Down (clamped), Home and End move focus
-            without changing the selection; Enter and Space activate. Name the listbox with{' '}
-            <code className={code}>aria-label</code> or <code className={code}>aria-labelledby</code>.
+            Unread rows are bold and the chosen one has a bar in front, so neither rests on color alone. Say the number of
+            unread messages in <code className={code}>semanticLabel</code>.
           </li>
-          <li>
-            Unread state is shown by weight (bold title) as well as colour, and selection by a leading bar as well
-            as a background. Include the unread count in <code className={code}>semanticLabel</code> so screen
-            readers hear it too.
-          </li>
-          <li>
-            Every row and the action show a <code className={code}>focus-visible</code> ring. Rows are at least
-            44px tall, even when compact, and <code className={code}>ListItemAction</code> is a 44px target.
-          </li>
-          <li>
-            Colour transitions stop under <code className={code}>prefers-reduced-motion</code>. Text sizes are
-            rem-based and colours are theme tokens, so light, dark and system themes all work.
-          </li>
+          <li>Rows and the button at the end are at least 44 pixels high.</li>
         </ul>
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          The colors, corners, sizes, type and bar of a row are custom properties. Each one left out follows the theme;{' '}
+          <code className={code}>listItemTokens</code> lists them all.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <div className="h-px bg-border" />

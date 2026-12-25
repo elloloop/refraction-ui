@@ -3,6 +3,10 @@ import {
   clampValue,
   valueToFraction,
   gaugeStrokeDashoffset,
+  formatGaugeValue,
+  gaugeValueText,
+  gaugeTextScale,
+  gaugeTextTransform,
   resolveZoneTone,
   createRadialGauge,
   radialGaugeRootVariants,
@@ -10,7 +14,9 @@ import {
   gaugeArcClass,
   gaugeArcToneVariants,
   gaugeLabelClass,
+  gaugeLabelSizeVariants,
   gaugeSublabelClass,
+  gaugeSublabelSizeVariants,
   GAUGE_SIZE_PX,
   GAUGE_LABEL_FONT_SIZE,
   GAUGE_SUBLABEL_FONT_SIZE,
@@ -86,30 +92,37 @@ export const RadialGauge = React.forwardRef<SVGSVGElement, RadialGaugeProps>(
     const fraction = valueToFraction(clamped, min, max)
 
     const circumference = 2 * Math.PI * r
-    const dashoffset = gaugeStrokeDashoffset(fraction, circumference)
+    const dashoffset = gaugeStrokeDashoffset(fraction, circumference, thickness)
 
     const tone = zones && zones.length > 0 ? resolveZoneTone(clamped, zones, max) : 'default'
 
     const api = createRadialGauge({ value, min, max, size })
 
     // Primary center content: explicit label wins; else show numeric value if requested.
-    const centerLabel = label ?? (showValue ? String(clamped) : null)
+    const centerLabel = label ?? (showValue ? formatGaugeValue(clamped) : null)
     const labelFontSize = GAUGE_LABEL_FONT_SIZE[size]
     const sublabelFontSize = GAUGE_SUBLABEL_FONT_SIZE[size]
 
     // Vertical offset for the label. When a sublabel is present, nudge up slightly.
     const labelDy = sublabel ? -sublabelFontSize * 0.8 : 0
+    const sublabelDy = labelDy + labelFontSize * 1.1
+
+    // A text too long for the ring shrinks to fit; an element is the caller's own.
+    const inner = r - thickness
+    const fit = (text: React.ReactNode, fontSize: number, dy: number) =>
+      typeof text === 'string' || typeof text === 'number'
+        ? gaugeTextTransform(cx, cy + dy, gaugeTextScale(String(text), fontSize, inner, dy))
+        : undefined
 
     return (
       <svg
         ref={ref}
-        width={diameter}
-        height={diameter}
         viewBox={`0 0 ${diameter} ${diameter}`}
         role="meter"
         aria-valuenow={Number(api.ariaProps['aria-valuenow'])}
         aria-valuemin={Number(api.ariaProps['aria-valuemin'])}
         aria-valuemax={Number(api.ariaProps['aria-valuemax'])}
+        aria-valuetext={gaugeValueText(clamped, label, sublabel)}
         className={cn(radialGaugeRootVariants({ size }), className)}
         {...api.dataAttributes}
         {...props}
@@ -131,7 +144,8 @@ export const RadialGauge = React.forwardRef<SVGSVGElement, RadialGaugeProps>(
           strokeWidth={thickness}
           strokeDasharray={`${circumference} ${circumference}`}
           strokeDashoffset={dashoffset}
-          strokeLinecap="round"
+          // Without a value there is no arc, and a round end would still leave a dot.
+          strokeLinecap={fraction > 0 ? 'round' : 'butt'}
           transform={`rotate(-90 ${cx} ${cy})`}
           className={cn(gaugeArcClass, gaugeArcToneVariants({ tone }))}
         />
@@ -143,9 +157,9 @@ export const RadialGauge = React.forwardRef<SVGSVGElement, RadialGaugeProps>(
             y={cy}
             textAnchor="middle"
             dominantBaseline="central"
-            fontSize={labelFontSize}
             dy={labelDy}
-            className={gaugeLabelClass}
+            transform={fit(centerLabel, labelFontSize, labelDy)}
+            className={cn(gaugeLabelClass, gaugeLabelSizeVariants({ size }))}
           >
             {centerLabel}
           </text>
@@ -158,9 +172,9 @@ export const RadialGauge = React.forwardRef<SVGSVGElement, RadialGaugeProps>(
             y={cy}
             textAnchor="middle"
             dominantBaseline="central"
-            fontSize={sublabelFontSize}
-            dy={labelDy + labelFontSize * 1.1}
-            className={gaugeSublabelClass}
+            dy={sublabelDy}
+            transform={fit(sublabel, sublabelFontSize, sublabelDy)}
+            className={cn(gaugeSublabelClass, gaugeSublabelSizeVariants({ size }))}
           >
             {sublabel}
           </text>

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { resetIdCounter } from '@refraction-ui/shared'
-import { createEmojiPicker } from '../src/emoji-picker.js'
+import { createEmojiPicker, getNextEmojiIndex, getNextEmojiTabIndex } from '../src/emoji-picker.js'
 import {
   EMOJI_DATA,
   EMOJI_CATEGORIES,
@@ -10,17 +10,85 @@ import {
   type EmojiCategory,
 } from '../src/emoji-data.js'
 import {
+  emojiPickerTokens,
   emojiPickerContainerStyles,
+  emojiPickerSearchRowStyles,
+  emojiPickerSearchIconStyles,
   emojiPickerSearchStyles,
   emojiPickerCategoryBarStyles,
   emojiPickerCategoryTabVariants,
+  emojiPickerPanelStyles,
   emojiPickerGridStyles,
   emojiPickerEmojiButtonStyles,
   emojiPickerSectionLabelStyles,
+  emojiPickerStickerGridStyles,
+  emojiPickerStickerButtonStyles,
+  emojiPickerEmptyStyles,
 } from '../src/emoji-picker.styles.js'
 
 beforeEach(() => {
   resetIdCounter()
+})
+
+describe('getNextEmojiTabIndex', () => {
+  it('walks the tabs in the direction of the writing and wraps around', () => {
+    expect(getNextEmojiTabIndex(0, 'ArrowRight', 3)).toBe(1)
+    expect(getNextEmojiTabIndex(2, 'ArrowRight', 3)).toBe(0)
+    expect(getNextEmojiTabIndex(0, 'ArrowLeft', 3)).toBe(2)
+    expect(getNextEmojiTabIndex(0, 'ArrowLeft', 3, true)).toBe(1)
+    expect(getNextEmojiTabIndex(1, 'ArrowRight', 3, true)).toBe(0)
+    expect(getNextEmojiTabIndex(1, 'Home', 3)).toBe(0)
+    expect(getNextEmojiTabIndex(1, 'End', 3)).toBe(2)
+  })
+
+  it('leaves every other key alone', () => {
+    expect(getNextEmojiTabIndex(1, 'ArrowDown', 3)).toBeNull()
+    expect(getNextEmojiTabIndex(0, 'Home', 0)).toBeNull()
+  })
+})
+
+describe('getNextEmojiIndex', () => {
+  // Two used last; then two full rows and one more, all under a heading of their own.
+  const row = (top: number, count: number) => Array.from({ length: count }, (_, column) => ({ top, left: column * 36 }))
+  const cells = [...row(28, 2), ...row(92, 4), ...row(128, 4), ...row(164, 1)]
+  const next = (current: number, key: string, options = {}) => getNextEmojiIndex(current, key, cells, options)
+
+  it('walks on from row to row, and stops at both ends', () => {
+    expect(next(0, 'ArrowRight')).toBe(1)
+    expect(next(1, 'ArrowRight')).toBe(2)
+    expect(next(6, 'ArrowLeft')).toBe(5)
+    expect(next(0, 'ArrowLeft')).toBe(0)
+    expect(next(10, 'ArrowRight')).toBe(10)
+  })
+
+  it('keeps to the column, or to the nearest one a shorter row has', () => {
+    expect(next(1, 'ArrowDown')).toBe(3)
+    expect(next(5, 'ArrowDown')).toBe(9)
+    expect(next(9, 'ArrowDown')).toBe(10)
+    expect(next(10, 'ArrowDown')).toBe(10)
+    expect(next(8, 'ArrowUp')).toBe(4)
+    expect(next(4, 'ArrowUp')).toBe(1)
+    expect(next(1, 'ArrowUp')).toBe(1)
+  })
+
+  it('goes to the ends of the row, and with Ctrl or ⌘ to those of everything', () => {
+    expect(next(4, 'Home')).toBe(2)
+    expect(next(4, 'End')).toBe(5)
+    expect(next(4, 'Home', { ctrlKey: true })).toBe(0)
+    expect(next(4, 'End', { metaKey: true })).toBe(10)
+  })
+
+  it('follows the writing from right to left', () => {
+    expect(next(2, 'ArrowLeft', { rtl: true })).toBe(3)
+    expect(next(3, 'ArrowRight', { rtl: true })).toBe(2)
+  })
+
+  it('leaves every other key alone', () => {
+    expect(next(2, 'Enter')).toBeNull()
+    expect(next(2, 'ArrowLeft', { metaKey: true })).toBeNull()
+    expect(next(-1, 'ArrowRight')).toBeNull()
+    expect(getNextEmojiIndex(0, 'Home', [])).toBeNull()
+  })
 })
 
 describe('EMOJI_DATA', () => {
@@ -286,7 +354,7 @@ describe('styles', () => {
 
   it('exports category tab variants', () => {
     const active = emojiPickerCategoryTabVariants({ state: 'active' })
-    expect(active).toContain('bg-accent')
+    expect(active).toContain('bg-[var(--rfr-menu-item-bg-active,hsl(var(--accent)))]')
   })
 
   it('exports grid styles', () => {
@@ -298,7 +366,38 @@ describe('styles', () => {
   })
 
   it('exports section label styles', () => {
-    expect(emojiPickerSectionLabelStyles).toContain('text-xs')
+    expect(emojiPickerSectionLabelStyles).toContain('var(--font-size-xs,0.75rem)')
+  })
+})
+
+describe('emojiPickerTokens', () => {
+  const classes = [
+    emojiPickerContainerStyles,
+    emojiPickerSearchRowStyles,
+    emojiPickerSearchIconStyles,
+    emojiPickerSearchStyles,
+    emojiPickerCategoryBarStyles,
+    emojiPickerCategoryTabVariants({ state: 'active' }),
+    emojiPickerCategoryTabVariants({ state: 'inactive' }),
+    emojiPickerPanelStyles,
+    emojiPickerGridStyles,
+    emojiPickerEmojiButtonStyles,
+    emojiPickerSectionLabelStyles,
+    emojiPickerStickerGridStyles,
+    emojiPickerStickerButtonStyles,
+    emojiPickerEmptyStyles,
+  ].join(' ')
+
+  it.each(Object.entries(emojiPickerTokens.tokens))('%s is read with the fallback it declares', (_, token) => {
+    expect(token.description).toBeTruthy()
+    // A class name has no spaces: Tailwind writes them as underscores.
+    expect(classes).toContain(`var(${token.variable},${token.fallback.replaceAll(' ', '_')})`)
+  })
+
+  it('scrolls in one place and grows only the emoji, so that nothing is cut off at the edge', () => {
+    expect(emojiPickerPanelStyles).toContain('overflow-y-auto')
+    expect(emojiPickerGridStyles).not.toContain('overflow')
+    expect(emojiPickerEmojiButtonStyles).toContain('motion-safe:hover:[&>*]:[scale:1.15]')
   })
 })
 

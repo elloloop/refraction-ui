@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'theme_sweep.dart';
+
 void main() {
   Widget buildTestWidget({
     required FocusNode targetNode,
@@ -1537,5 +1539,123 @@ void main() {
 
     expect(onSkipCalled, isTrue);
     expect(targetNode.hasFocus, isTrue);
+  });
+
+  /// [child] in a theme that has [themed] as its own style.
+  Widget styled(Widget child, [RefractionComponentStyle<dynamic>? themed]) =>
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.minimalLight().copyWith(
+            componentStyles: [?themed],
+          ),
+          child: Scaffold(
+            body: Align(alignment: Alignment.topLeft, child: child),
+          ),
+        ),
+      );
+
+  BoxDecoration box(WidgetTester tester) =>
+      tester
+              .widget<Container>(
+                find
+                    .ancestor(
+                      of: find.text('Skip to main content'),
+                      matching: find.byType(Container),
+                    )
+                    .first,
+              )
+              .decoration!
+          as BoxDecoration;
+
+  testWidgets('it is readable in every theme', (tester) async {
+    final target = FocusNode();
+    addTearDown(target.dispose);
+    final semantics = tester.ensureSemantics();
+    for (final MapEntry(key: name, value: data) in themeSweep.entries) {
+      await tester.pumpWidget(
+        KeyedSubtree(
+          key: ValueKey(name),
+          child: buildTestWidget(targetNode: target, themeData: data),
+        ),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(find.text('Skip to main content'), findsOneWidget, reason: name);
+      final result = await textContrastGuideline.evaluate(tester);
+      expect(result.passed, isTrue, reason: '$name: ${result.reason}');
+    }
+    semantics.dispose();
+  });
+
+  testWidgets('its style goes before the theme, and the theme before tokens', (
+    tester,
+  ) async {
+    const red = Color(0xFFB00020);
+    const blue = Color(0xFF0040C0);
+    final target = FocusNode();
+    addTearDown(target.dispose);
+
+    Future<BoxDecoration> shown({
+      RefractionSkipToContentStyle? style,
+      RefractionSkipToContentStyle? themed,
+    }) async {
+      await tester.pumpWidget(
+        KeyedSubtree(
+          key: UniqueKey(),
+          child: styled(
+            RefractionSkipToContent(targetNode: target, style: style),
+            themed,
+          ),
+        ),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      return box(tester);
+    }
+
+    const themed = RefractionSkipToContentStyle(
+      background: red,
+      borderColor: red,
+    );
+    expect((await shown()).color, RefractionColors.minimalLight.popover);
+    expect((await shown(themed: themed)).color, red);
+    final own = await shown(
+      style: const RefractionSkipToContentStyle(background: blue),
+      themed: themed,
+    );
+    expect(own.color, blue);
+    expect(own.border!.top.color, red);
+  });
+
+  testWidgets('a long label stays on the screen', (tester) async {
+    tester.view.physicalSize = const Size(240, 400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final target = FocusNode();
+    addTearDown(target.dispose);
+    const label = 'Skip the navigation and go to the main content';
+    await tester.pumpWidget(buildTestWidget(targetNode: target, label: label));
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(tester.getRect(find.text(label)).right, lessThan(240 - 16));
+  });
+
+  testWidgets('it does not slide for a person who wants less motion', (
+    tester,
+  ) async {
+    final target = FocusNode();
+    addTearDown(target.dispose);
+    await tester.pumpWidget(
+      styled(
+        MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: RefractionSkipToContent(targetNode: target),
+        ),
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(tester.getTopLeft(find.text('Skip to main content')).dy, 29);
   });
 }

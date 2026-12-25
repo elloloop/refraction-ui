@@ -26,7 +26,7 @@ void main() {
       ),
       surfaceSize: size,
     );
-    await screenMatchesGolden(tester, '${name}_light', customPump: (t) => t.pump());
+    await screenMatchesGolden(tester, '${name}_light', customPump: (t) => t.pump(const Duration(seconds: 1)));
 
     await tester.pumpWidgetBuilder(
       builder.build(),
@@ -37,7 +37,7 @@ void main() {
       ),
       surfaceSize: size,
     );
-    await screenMatchesGolden(tester, '${name}_dark', customPump: (t) => t.pump());
+    await screenMatchesGolden(tester, '${name}_dark', customPump: (t) => t.pump(const Duration(seconds: 1)));
   }
 
   testGoldens('SegmentedControl', tags: ['golden'], (tester) async {

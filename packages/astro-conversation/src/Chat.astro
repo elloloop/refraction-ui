@@ -3,19 +3,89 @@ import {
   createConversation,
   selectMainTimeline,
   getReplyCount,
+  getQuoteSnippet,
   findMessage,
+  rootIdOf,
+  conversationActionVariants,
+  conversationActionsVariants,
+  conversationAttachmentLinkStyles,
+  conversationAttachmentsStyles,
+  conversationBubbleStyles,
+  conversationButtonVariants,
+  conversationComposerBarStyles,
+  conversationComposerCardStyles,
+  conversationComposerFieldStyles,
+  conversationChipsStyles,
+  conversationComposerStyles,
+  conversationEmptyStyles,
+  conversationEntryButtonVariants,
+  conversationEntryDateStyles,
+  conversationEntryDeleteStyles,
+  conversationEntryStyles,
+  conversationErrorStyles,
+  conversationHeaderStyles,
+  conversationIconButtonVariants,
+  conversationIconPaths,
+  conversationImageStyles,
+  conversationListStyles,
+  conversationMainStyles,
+  conversationMarkdownStyles,
+  conversationMessageHeaderVariants,
+  conversationMessageVariants,
+  conversationMessagesStyles,
+  conversationMessageListStyles,
+  conversationModeOptionVariants,
+  conversationModeStyles,
+  conversationOwnColumnVariants,
+  conversationQuoteStyles,
+  conversationRepliesStyles,
+  conversationSendStyles,
+  conversationStyles,
+  conversationTitleStyles,
+  conversationToolGroupStyles,
+  conversationToolsRowStyles,
+  conversationToolsStyles,
+  conversationTypingDotStyles,
+  conversationTypingStyles,
   type ConversationConfig,
   type ChatMessage,
 } from '@refraction-ui/conversation'
-import { createMarkdownRenderer } from '@refraction-ui/markdown-renderer'
-import { formatTimestamp } from '@refraction-ui/thread-view'
+import { createMarkdownRenderer, proseVariants } from '@refraction-ui/markdown-renderer'
+import {
+  formatRelativeTime,
+  formatTimestamp,
+  threadAttachmentStyles,
+  threadAuthorStyles,
+  threadAvatarImageStyles,
+  threadAvatarInitialStyles,
+  threadAvatarStyles,
+  threadContentStyles,
+  threadEditedStyles,
+  threadIconPaths,
+  threadIconStyles,
+  threadReactionVariants,
+  threadReactionsStyles,
+  threadTimestampStyles,
+} from '@refraction-ui/thread-view'
 import { cn } from '@refraction-ui/shared'
+import { attachIcon, formatTools } from './chat-icons.js'
 
+/**
+ * A chat drawn from its messages. The page hears what a reader wants done from
+ * events that bubble: `rfr:send`, `rfr:react`, `rfr:reply`, `rfr:open-thread`,
+ * `rfr:edit-message`, `rfr:delete-message`, `rfr:threading-mode`,
+ * `rfr:new-conversation`, `rfr:select-conversation` and
+ * `rfr:delete-conversation`.
+ */
 interface Props extends astroHTML.JSX.HTMLAttributes {
   /** Seed: conversations, messages, threadingMode, currentUser, … */
   config?: ConversationConfig
   showConversationList?: boolean
+  showModeToggle?: boolean
+  placeholder?: string
   currentUserId?: string
+  /** The buttons that write markdown (default true). */
+  composerToolbar?: boolean
   emojiArtwork?: boolean
   twemojiBaseUrl?: string
 }
@@ -23,7 +93,10 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
 const {
   config = {},
   showConversationList = true,
+  showModeToggle = true,
+  placeholder = 'Send a message…',
   currentUserId,
+  composerToolbar = true,
   emojiArtwork = false,
   twemojiBaseUrl,
   class: className,
@@ -33,7 +106,7 @@ const {
 const store = createConversation(config)
 const state = store.getState()
 const timeline = selectMainTimeline(state.messages, state.threadingMode)
-const activeConv = (state.conversations || []).find((c) => c.id === state.activeConversationId)
+const activeConv = state.conversations.find((c) => c.id === state.activeConversationId)
 
 /** Render markdown to sanitized HTML (mirrors react-markdown-renderer). */
 function renderMarkdown(content: string): string {
@@ -42,177 +115,243 @@ function renderMarkdown(content: string): string {
     .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
     .replace(/\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
     .replace(/(href|src)\s*=\s*["']?\s*javascript\s*:[^"'>]*/gi, '$1=""')
+    // A block of code scrolls sideways, so the keyboard has to reach it.
+    .replaceAll('<pre>', '<pre tabindex="0">')
 }
 
-function isOwn(m: ChatMessage): boolean {
-  return currentUserId ? m.author.id === currentUserId : m.role === 'user'
-}
+const rows = timeline.map((message: ChatMessage) => ({
+  message,
+  isOwn: currentUserId ? message.author.id === currentUserId : message.role === 'user',
+  replies: getReplyCount(state.messages, message.id),
+  // Inline, a reply shows the message it answers.
+  parent:
+    state.threadingMode === 'inline' && message.parentId
+      ? findMessage(state.messages, message.replyToId ?? message.parentId)
+      : undefined,
+}))
+const modes = [
+  { mode: 'inline', label: 'Inline' },
+  { mode: 'panel', label: 'Threads' },
+]
+
+const icon = {
+  viewBox: '0 0 24 24',
+  fill: 'none',
+  stroke: 'currentColor',
+  'stroke-width': '2',
+  'stroke-linecap': 'round',
+  'stroke-linejoin': 'round',
+  'aria-hidden': 'true',
+} as const
 ---
 
 <div
-  class={cn('flex h-full min-h-0 overflow-hidden rounded-lg border border-border bg-background', className)}
+  class={cn(conversationStyles, className)}
   data-rfr-chat
-  data-rfr-chat-emoji-artwork={emojiArtwork ? "true" : undefined}
+  data-rfr-chat-emoji-artwork={emojiArtwork ? 'true' : undefined}
   data-rfr-chat-emoji-base-url={twemojiBaseUrl}
   data-threading-mode={state.threadingMode}
   {...rest}
 >
   {showConversationList && (
-    <aside class="flex w-56 flex-col gap-1 overflow-y-auto border-r border-border p-2" aria-label="Conversations">
-      <button type="button" class="mb-1 w-full rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground" data-rfr-new-conversation>
-        + New chat
-      </button>
+    <aside class={conversationListStyles} aria-label="Conversations">
+      <button type="button" class={cn('mb-1.5 w-full', conversationButtonVariants())} data-rfr-new-conversation>+ New chat</button>
       {state.conversations.map((conv) => (
-        <div
-          role="button"
-          aria-current={conv.id === state.activeConversationId}
-          data-rfr-conversation
-          data-conversation-id={conv.id}
-          class={cn(
-            'group flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent/50',
-            conv.id === state.activeConversationId && 'bg-accent font-medium',
-          )}
-        >
-          <span class="truncate">{conv.title}</span>
-          <button type="button" class="text-xs text-muted-foreground hover:text-destructive" aria-label={`Delete ${conv.title}`} data-rfr-delete-conversation data-conversation-id={conv.id}>✕</button>
+        <div class={conversationEntryStyles}>
+          <button
+            type="button"
+            aria-current={conv.id === state.activeConversationId ? 'true' : undefined}
+            data-rfr-conversation
+            data-conversation-id={conv.id}
+            class={conversationEntryButtonVariants({ current: conv.id === state.activeConversationId ? 'true' : 'false' })}
+          >
+            <span class="w-full truncate">{conv.title}</span>
+            <span class={conversationEntryDateStyles}>{formatRelativeTime(conv.updatedAt)}</span>
+          </button>
+          <button
+            type="button"
+            class={cn(conversationIconButtonVariants({ size: 'xs' }), conversationEntryDeleteStyles)}
+            aria-label={`Delete ${conv.title}`}
+            data-rfr-delete-conversation
+            data-conversation-id={conv.id}
+          >
+            <svg {...icon}><path d={conversationIconPaths.close} /></svg>
+          </button>
         </div>
       ))}
     </aside>
   )}
 
-  <div class="flex min-w-0 flex-1 flex-col">
-    <div class="flex items-center justify-between border-b border-border px-3 py-2">
-      <span class="truncate text-sm font-semibold">{activeConv?.title ?? 'Chat'}</span>
-      <span class="text-xs text-muted-foreground">{state.threadingMode === 'panel' ? 'Threads' : 'Inline'}</span>
-    </div>
-
-    <div class="flex-1 overflow-y-auto p-2" role="log" aria-live="polite">
-      {timeline.length === 0 ? (
-        <div class="flex h-full items-center justify-center p-6 text-sm text-muted-foreground">
-          No messages yet. Say hello 👋
+  <div class={conversationMainStyles}>
+    <div class={conversationHeaderStyles}>
+      <span class={conversationTitleStyles}>{activeConv?.title ?? 'Chat'}</span>
+      {showModeToggle && (
+        <div class={conversationModeStyles} role="group" aria-label="Threading mode">
+          {modes.map(({ mode, label }) => (
+            <button
+              type="button"
+              aria-pressed={state.threadingMode === mode ? 'true' : 'false'}
+              data-rfr-threading-mode={mode}
+              class={conversationModeOptionVariants({ chosen: state.threadingMode === mode ? 'true' : 'false' })}
+            >{label}</button>
+          ))}
         </div>
-      ) : (
-        timeline.map((message) => {
-          const parent = state.threadingMode === 'inline' && message.parentId
-            ? findMessage(state.messages, message.replyToId ?? message.parentId)
-            : undefined
-          const replyCount = getReplyCount(state.messages, message.id)
-          return (
-            <div class="group flex gap-3 rounded-md px-3 py-2 hover:bg-accent/40" role="article" data-rfr-message data-message-id={message.id}>
-              <div class="h-8 w-8 flex-shrink-0 overflow-hidden rounded-full bg-muted flex items-center justify-center text-xs font-medium">
-                {message.author.avatarUrl
-                  ? <img src={message.author.avatarUrl} alt={message.author.name} class="h-full w-full object-cover" />
-                  : (message.author.name.charAt(0) || '?').toUpperCase()}
-              </div>
-              <div class="min-w-0 flex-1">
-                <div class="flex items-baseline gap-2">
-                  <span class="text-sm font-semibold">{message.author.name}</span>
-                  <span class="text-xs text-muted-foreground">{formatTimestamp(message.timestamp)}</span>
-                  {message.edited && <span class="text-xs text-muted-foreground">(edited)</span>}
-                </div>
-
-                {parent && (
-                  <button type="button" class="mb-1 flex w-full items-start gap-2 rounded-md border-l-2 border-primary/50 bg-muted/40 px-2 py-1 text-left text-xs text-muted-foreground hover:bg-muted" data-rfr-open-thread data-root-id={parent.id}>
-                    <span class="font-medium">{parent.author.name}</span>
-                    <span class="truncate">{parent.content.slice(0, 80)}</span>
-                  </button>
-                )}
-
-                <div data-rfr-chat-message-body class="prose-sm text-sm" set:html={renderMarkdown(message.content)} />
-
-                {message.attachments && message.attachments.map((a) => (
-                  a.type.startsWith('image/')
-                    ? <img src={a.url} alt={a.name} class="mt-2 max-h-60 rounded-md border border-border object-contain" />
-                    : <a href={a.url} class="mt-2 inline-flex items-center gap-2 rounded-md border border-border bg-muted/50 px-2 py-1 text-xs">📎 {a.name}</a>
-                ))}
-
-                {message.reactions && message.reactions.length > 0 && (
-                  <div class="mt-1 flex flex-wrap gap-1">
-                    {message.reactions.map((r) => (
-                      <button
-                        type="button"
-                        data-rfr-react
-                        data-message-id={message.id}
-                        data-emoji={r.emoji}
-                        class={cn(
-                          'inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-xs',
-                          r.userReacted ? 'border-primary bg-primary/10' : 'border-border',
-                        )}
-                      >{r.emoji} {r.count}</button>
-                    ))}
-                  </div>
-                )}
-
-                {replyCount > 0 && (
-                  <button type="button" class="mt-1 text-xs font-medium text-primary hover:underline" data-rfr-open-thread data-root-id={message.id}>
-                    💬 {replyCount} {replyCount === 1 ? 'reply' : 'replies'}
-                  </button>
-                )}
-
-                <div class="mt-1 flex items-center gap-3 text-xs text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100">
-                  <button type="button" class="hover:text-foreground" data-rfr-reply data-message-id={message.id}>Reply</button>
-                  {isOwn(message) && <button type="button" class="hover:text-destructive" data-rfr-delete-message data-message-id={message.id}>Delete</button>}
-                </div>
-              </div>
-            </div>
-          )
-        })
       )}
     </div>
 
-    <form class="flex items-end gap-2 border-t border-border p-3" data-rfr-composer>
-      <textarea
-        class="flex-1 resize-none rounded-md border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-        rows="1"
-        name="message"
-        placeholder="Type a message…"
-        aria-label="Message"
-      ></textarea>
-      <button type="submit" class="rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground">Send</button>
-    </form>
+    {rows.length === 0 ? (
+      <div class={conversationEmptyStyles}><slot name="empty">No messages yet. Say hello 👋</slot></div>
+    ) : (
+      <div class={conversationMessagesStyles}>
+        <div class={conversationMessageListStyles}>
+          {rows.map(({ message, isOwn, replies, parent }) => {
+            const own = isOwn ? 'true' : 'false'
+            const Column = isOwn ? 'div' : Fragment
+            const column = isOwn ? { class: conversationOwnColumnVariants(), 'data-rfr-chat-own-column': '' } : {}
+            const Bubble = isOwn ? 'div' : Fragment
+            const bubble = isOwn ? { class: conversationBubbleStyles, 'data-rfr-chat-bubble': '' } : {}
+            const Content = isOwn ? Fragment : 'div'
+            const content = isOwn ? {} : { class: threadContentStyles }
+            return (
+              <div
+                class={conversationMessageVariants({ own })}
+                role="article"
+                aria-label={`Message from ${message.author.name}`}
+                data-rfr-message
+                data-rfr-message-content={isOwn ? message.content : undefined}
+                data-message-id={message.id}
+              >
+                {!isOwn && (
+                  <div class={threadAvatarStyles}>
+                    {message.author.avatarUrl
+                      ? <img src={message.author.avatarUrl} alt={message.author.name} class={threadAvatarImageStyles} />
+                      : <span class={threadAvatarInitialStyles}>{(message.author.name.charAt(0) || '?').toUpperCase()}</span>}
+                  </div>
+                )}
+                <Content {...content}>
+                  <div class={conversationMessageHeaderVariants({ own })}>
+                    <span class={threadAuthorStyles}>{message.author.name}</span>
+                    <span class={threadTimestampStyles} title={message.timestamp.toISOString()}>{formatTimestamp(message.timestamp)}</span>
+                    {message.edited && <span class={threadEditedStyles}>(edited)</span>}
+                    <div class={conversationActionsVariants({ own })}>
+                      <button type="button" class={conversationActionVariants()} data-rfr-reply data-message-id={message.id}>Reply</button>
+                      <button type="button" class={conversationActionVariants()} aria-expanded="false" data-rfr-pick-reaction data-own={own} data-message-id={message.id}>React</button>
+                      {isOwn && <button type="button" class={conversationActionVariants()} data-rfr-edit>Edit</button>}
+                      {isOwn && <button type="button" class={conversationActionVariants({ tone: 'destructive' })} data-rfr-delete-message data-message-id={message.id}>Delete</button>}
+                    </div>
+                  </div>
+
+                  <Column {...column}>
+                    {parent && (
+                      <button type="button" class={conversationQuoteStyles} data-rfr-open-thread data-root-id={rootIdOf(state.messages, parent.id)}>
+                        <span class="shrink-0 font-medium">{parent.author.name}</span>
+                        <span class="min-w-0 truncate">{getQuoteSnippet(parent.content)}</span>
+                      </button>
+                    )}
+
+                    <Bubble {...bubble}>
+                      {message.status === 'streaming' && message.content === '' ? (
+                        <div class={conversationTypingStyles} role="status" aria-label="Assistant is typing">
+                          {[0, 150, 300].map((delay) => <span class={conversationTypingDotStyles} style={{ 'animation-delay': `${delay}ms` }} />)}
+                        </div>
+                      ) : (
+                        <Fragment>
+                          {message.content && (
+                            <div
+                              {...createMarkdownRenderer({ content: message.content }).ariaProps}
+                              data-rfr-chat-message-body
+                              class={cn(proseVariants({ size: 'sm' }), conversationMarkdownStyles)}
+                              set:html={renderMarkdown(message.content)}
+                            />
+                          )}
+                          {message.attachments && message.attachments.length > 0 && (
+                            <div class={conversationAttachmentsStyles}>
+                              {message.attachments.map((a) =>
+                                a.type.startsWith('image/') ? (
+                                  <img src={a.url} alt={a.name} class={conversationImageStyles} />
+                                ) : (
+                                  <a href={a.url} target="_blank" rel="noreferrer" class={cn(threadAttachmentStyles, conversationAttachmentLinkStyles)}>
+                                    <svg {...icon} class={threadIconStyles}><path d={threadIconPaths.attachment} /></svg>
+                                    <span class="min-w-0 truncate">{a.name}</span>
+                                  </a>
+                                ),
+                              )}
+                            </div>
+                          )}
+                        </Fragment>
+                      )}
+                    </Bubble>
+
+                    {message.status === 'error' && <div class={conversationErrorStyles} role="alert">{message.error ?? 'Failed to send.'}</div>}
+
+                    {message.reactions && message.reactions.length > 0 && (
+                      <div class={cn(threadReactionsStyles, isOwn && 'justify-end')}>
+                        {message.reactions.map((r) => (
+                          <button
+                            type="button"
+                            aria-pressed={r.userReacted ? 'true' : 'false'}
+                            data-rfr-react
+                            data-message-id={message.id}
+                            data-emoji={r.emoji}
+                            class={threadReactionVariants({ reacted: r.userReacted ? 'true' : 'false' })}
+                          >{r.emoji} {r.count}</button>
+                        ))}
+                      </div>
+                    )}
+
+                    {replies > 0 && (
+                      <button type="button" class={conversationRepliesStyles} data-rfr-open-thread data-root-id={message.id}>
+                        <svg {...icon} class={threadIconStyles}><path d={threadIconPaths.reply} /></svg>
+                        {replies} {replies === 1 ? 'reply' : 'replies'}
+                      </button>
+                    )}
+                  </Column>
+                </Content>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+    )}
+
+    <div class={conversationComposerStyles} data-rfr-composer>
+      <div class="relative">
+        <div class={conversationComposerCardStyles}>
+          <div class={conversationChipsStyles} data-rfr-attachments hidden></div>
+          <textarea class={conversationComposerFieldStyles} rows="1" placeholder={placeholder} aria-label="Message"></textarea>
+          <div class={conversationComposerBarStyles}>
+            <div class={conversationToolsStyles}>
+              <div class={conversationToolsRowStyles}>
+                <div class={conversationToolGroupStyles}>
+                  <input type="file" accept="image/*" multiple class="hidden" />
+                  <button type="button" class={conversationIconButtonVariants()} aria-label="Attach image or GIF" data-rfr-attach>
+                    <svg {...icon} width="16" height="16" set:html={attachIcon} />
+                  </button>
+                </div>
+                {composerToolbar && formatTools.map((group) => (
+                  <div class={conversationToolGroupStyles}>
+                    {group.map((tool) => (
+                      <button type="button" title={tool.title} class={conversationIconButtonVariants()} aria-label={tool.title} data-rfr-format={tool.kind}>
+                        <svg {...icon} width="16" height="16" set:html={tool.icon} />
+                      </button>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </div>
+            <button type="button" class={conversationSendStyles} aria-label="Send" data-rfr-send disabled>
+              <svg {...icon} width="18" height="18"><path d={conversationIconPaths.send} /></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 
 <script>
-  import { enhanceUnicodeEmojiDisplay } from '@refraction-ui/emoji-picker'
-  // Astro renders the initial view from the headless store; interactivity is
-  // surfaced as semantic CustomEvents the host app wires to its own backend.
-  document.querySelectorAll<HTMLElement>('[data-rfr-chat]').forEach((root) => {
-    if (root.dataset.rfrChatEmojiArtwork === 'true') {
-      root.querySelectorAll<HTMLElement>('[data-rfr-chat-message-body]').forEach(body => enhanceUnicodeEmojiDisplay(body, root.dataset.rfrChatEmojiBaseUrl))
-    }
-    const fire = (name: string, detail: Record<string, unknown>) =>
-      root.dispatchEvent(new CustomEvent(`rfr:${name}`, { detail, bubbles: true }))
+  import { initChats } from './chat-client.js'
 
-    root.addEventListener('click', (e) => {
-      const t = e.target as HTMLElement
-      const react = t.closest<HTMLElement>('[data-rfr-react]')
-      if (react) return fire('react', { messageId: react.dataset.messageId, emoji: react.dataset.emoji })
-      const openThread = t.closest<HTMLElement>('[data-rfr-open-thread]')
-      if (openThread) return fire('open-thread', { rootId: openThread.dataset.rootId })
-      const reply = t.closest<HTMLElement>('[data-rfr-reply]')
-      if (reply) return fire('reply', { messageId: reply.dataset.messageId })
-      const del = t.closest<HTMLElement>('[data-rfr-delete-message]')
-      if (del) return fire('delete-message', { messageId: del.dataset.messageId })
-      const newConv = t.closest<HTMLElement>('[data-rfr-new-conversation]')
-      if (newConv) return fire('new-conversation', {})
-      const delConv = t.closest<HTMLElement>('[data-rfr-delete-conversation]')
-      if (delConv) {
-        e.stopPropagation()
-        return fire('delete-conversation', { conversationId: delConv.dataset.conversationId })
-      }
-      const conv = t.closest<HTMLElement>('[data-rfr-conversation]')
-      if (conv) return fire('select-conversation', { conversationId: conv.dataset.conversationId })
-    })
-
-    const form = root.querySelector<HTMLFormElement>('[data-rfr-composer]')
-    form?.addEventListener('submit', (e) => {
-      e.preventDefault()
-      const textarea = form.querySelector<HTMLTextAreaElement>('textarea')
-      const content = textarea?.value.trim()
-      if (!content) return
-      fire('send', { content })
-      if (textarea) textarea.value = ''
-    })
-  })
+  initChats()
+  document.addEventListener('astro:after-swap', initChats)
 </script>

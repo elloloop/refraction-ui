@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+import 'choice_helper.dart';
+import 'theme_sweep.dart';
+import 'widget_test_helper.dart';
 
 void main() {
   Widget buildTestApp(Widget child) {
@@ -129,4 +132,88 @@ void main() {
     expect(find.text('Zeta'), findsOneWidget);
     expect(find.text('Zetanese'), findsOneWidget);
   });
+
+  testWidgets('without any choices it shows empty fields', (tester) async {
+    await tester.pumpWidget(
+      buildTestApp(const RefractionLocationSelector(countries: [])),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('Country'), findsOneWidget);
+    expect(find.text('English'), findsOneWidget);
+  });
+
+  testWidgets('a screen reader hears the label with each field', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(buildTestApp(const RefractionLocationSelector()));
+    expect(
+      tester.getSemantics(find.text('United States')),
+      isSemantics(label: 'Country\nUnited States', isButton: true),
+    );
+    expect(
+      tester.getSemantics(find.text('English')),
+      isSemantics(label: 'Language\nEnglish', isButton: true),
+    );
+    handle.dispose();
+  });
+
+  testWidgets("its style goes before the theme's, which goes before tokens", (
+    tester,
+  ) async {
+    final tokens = RefractionThemeData.minimalLight();
+    const own = Color(0xFF123456);
+    const branded = Color(0xFF654321);
+    Future<BoxDecoration> drawn({bool inTheme = false, bool ownOne = false}) {
+      return tester
+          .pumpWidget(
+            themed(
+              RefractionLocationSelector(
+                style: ownOne
+                    ? const RefractionLocationSelectorStyle(
+                        select: RefractionSelectStyle(borderColor: own),
+                      )
+                    : null,
+              ),
+              width: 600,
+              theme: inTheme
+                  ? tokens.copyWith(
+                      componentStyles: const [
+                        RefractionLocationSelectorStyle(
+                          gap: 40,
+                          select: RefractionSelectStyle(
+                            borderColor: branded,
+                            background: branded,
+                          ),
+                        ),
+                      ],
+                    )
+                  : tokens,
+            ),
+          )
+          .then((_) => tester.pumpAndSettle())
+          .then((_) => look(drawnBox(tester, find.text('English'))));
+    }
+
+    double gap() {
+      final [first, second] = [
+        for (final select in find.byType(RefractionSelect<String>).evaluate())
+          tester.getRect(find.byWidget(select.widget)),
+      ];
+      return second.left - first.right;
+    }
+
+    expect((await drawn()).border!.top.color, tokens.colors.input);
+    expect(gap(), tokens.spacingLg);
+    expect((await drawn(inTheme: true)).border!.top.color, branded);
+    expect(gap(), 40);
+    final both = await drawn(inTheme: true, ownOne: true);
+    expect(both.border!.top.color, own);
+    expect(both.color, branded);
+  });
+
+  expectReadableInEveryTheme(
+    'a location selector',
+    () => const RefractionLocationSelector(),
+  );
 }

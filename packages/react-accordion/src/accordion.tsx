@@ -3,6 +3,13 @@ import { cn, devWarn } from '@refraction-ui/shared'
 import {
   createAccordion,
   isItemOpen,
+  accordionVariants,
+  accordionItemVariants,
+  accordionTriggerVariants,
+  accordionChevronClass,
+  accordionContentVariants,
+  accordionContentClipClass,
+  accordionContentTextClass,
   type AccordionAPI,
   type AccordionState,
 } from '@refraction-ui/accordion'
@@ -41,13 +48,20 @@ export const Accordion = React.forwardRef<HTMLDivElement, AccordionProps>(
 
     return (
       <AccordionContext.Provider value={{ state, toggleItem: api.toggleItem }}>
-        <div ref={ref} className={cn("flex flex-col w-full", className)} {...props} />
+        <div ref={ref} className={cn(accordionVariants(), className)} {...props} />
       </AccordionContext.Provider>
     )
   }
 )
 
-const AccordionItemContext = React.createContext<{ value: string; isOpen: boolean } | null>(null)
+const AccordionItemContext = React.createContext<{
+  value: string
+  isOpen: boolean
+  /** Whether the item has opened or closed since it came on the page. */
+  moved: boolean
+  triggerId: string
+  contentId: string
+} | null>(null)
 
 export interface AccordionItemProps extends React.HTMLAttributes<HTMLDivElement> {
   value: string
@@ -56,6 +70,7 @@ export interface AccordionItemProps extends React.HTMLAttributes<HTMLDivElement>
 export const AccordionItem = React.forwardRef<HTMLDivElement, AccordionItemProps>(
   function AccordionItem({ className, value, ...props }, ref) {
     const context = React.useContext(AccordionContext)
+    const id = React.useId()
     if (!context) {
       devWarn(
         'react-accordion/item-outside-accordion',
@@ -65,10 +80,13 @@ export const AccordionItem = React.forwardRef<HTMLDivElement, AccordionItemProps
     }
 
     const isOpen = isItemOpen(context.state, value)
+    const [initiallyOpen] = React.useState(isOpen)
+    const [moved, setMoved] = React.useState(false)
+    if (!moved && isOpen !== initiallyOpen) setMoved(true)
 
     return (
-      <AccordionItemContext.Provider value={{ value, isOpen }}>
-        <div ref={ref} className={cn("border-b border-border", className)} data-state={isOpen ? 'open' : 'closed'} {...props} />
+      <AccordionItemContext.Provider value={{ value, isOpen, moved, triggerId: `${id}-trigger`, contentId: `${id}-content` }}>
+        <div ref={ref} className={cn(accordionItemVariants(), className)} data-state={isOpen ? 'open' : 'closed'} {...props} />
       </AccordionItemContext.Provider>
     )
   }
@@ -77,7 +95,7 @@ export const AccordionItem = React.forwardRef<HTMLDivElement, AccordionItemProps
 export interface AccordionTriggerProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {}
 
 export const AccordionTrigger = React.forwardRef<HTMLButtonElement, AccordionTriggerProps>(
-  function AccordionTrigger({ className, children, ...props }, ref) {
+  function AccordionTrigger({ className, children, onClick, ...props }, ref) {
     const accordionContext = React.useContext(AccordionContext)
     const itemContext = React.useContext(AccordionItemContext)
 
@@ -94,13 +112,15 @@ export const AccordionTrigger = React.forwardRef<HTMLButtonElement, AccordionTri
         <button
           ref={ref}
           type="button"
+          id={itemContext.triggerId}
           aria-expanded={itemContext.isOpen}
-          className={cn(
-            "flex flex-1 items-center justify-between py-4 text-sm font-medium transition-all hover:underline [&[data-state=open]>svg]:rotate-180",
-            className
-          )}
+          aria-controls={itemContext.contentId}
+          className={cn(accordionTriggerVariants(), className)}
           data-state={itemContext.isOpen ? 'open' : 'closed'}
-          onClick={() => accordionContext.toggleItem(itemContext.value)}
+          onClick={(event) => {
+            onClick?.(event)
+            if (!event.defaultPrevented) accordionContext.toggleItem(itemContext.value)
+          }}
           {...props}
         >
           {children}
@@ -114,7 +134,8 @@ export const AccordionTrigger = React.forwardRef<HTMLButtonElement, AccordionTri
             strokeWidth="2"
             strokeLinecap="round"
             strokeLinejoin="round"
-            className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200"
+            aria-hidden="true"
+            className={accordionChevronClass}
           >
             <path d="m6 9 6 6 6-6"/>
           </svg>
@@ -140,15 +161,18 @@ export const AccordionContent = React.forwardRef<HTMLDivElement, AccordionConten
     return (
       <div
         ref={ref}
-        className={cn(
-          "overflow-hidden text-sm",
-          className
-        )}
+        id={itemContext.contentId}
+        role="region"
+        aria-labelledby={itemContext.triggerId}
+        className={cn(accordionContentVariants(), className)}
+        data-moved={itemContext.moved}
         data-state={itemContext.isOpen ? 'open' : 'closed'}
         hidden={!itemContext.isOpen}
         {...props}
       >
-        <div className="pb-4 pt-0 text-muted-foreground leading-relaxed">{children}</div>
+        <div className={accordionContentClipClass}>
+          <div className={accordionContentTextClass}>{children}</div>
+        </div>
       </div>
     )
   }

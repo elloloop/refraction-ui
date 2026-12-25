@@ -1,5 +1,14 @@
 import { describe, it, expect } from 'vitest'
-import { computeLineChart, nextLineChartIndex, tooltipLeftPercent, lineChartColor, niceScale } from '../src/index.js'
+import {
+  computeLineChart,
+  describeLineChart,
+  formatLineChartValue,
+  nextLineChartIndex,
+  tooltipLeftPercent,
+  tooltipRoom,
+  lineChartColor,
+  niceScale,
+} from '../src/index.js'
 
 const labels = ['Jan', 'Feb', 'Mar', 'Apr', 'May']
 const series = [
@@ -96,5 +105,96 @@ describe('niceScale', () => {
   it('covers the raw max and handles zero', () => {
     for (const raw of [1, 9, 11, 99, 101, 5401]) expect(niceScale(raw, 4).max).toBeGreaterThanOrEqual(raw)
     expect(niceScale(0, 4).max).toBe(1)
+  })
+})
+
+describe('values below zero', () => {
+  it('stay inside the plot, around a tick at zero', () => {
+    const g = computeLineChart({ series: [{ id: 'a', name: 'A', data: [-12, 30] }], labels: ['x', 'y'], width: 300, height: 200 })
+    expect(g.ticks.map((t) => t.value)).toEqual([-20, 0, 20, 40])
+    expect(g.min).toBe(-20)
+    expect(g.y(-12)).toBeLessThan(g.plotBottom)
+    expect(g.y(g.min)).toBe(g.plotBottom)
+    // The area closes on zero, not on the bottom.
+    expect(g.paths[0].area).toContain(g.y(0).toFixed(1))
+  })
+
+  it('may be all there is', () => {
+    const g = computeLineChart({ series: [{ id: 'a', name: 'A', data: [-3, -7] }], labels: ['x', 'y'], width: 300, height: 200 })
+    expect(g.max).toBe(0)
+    expect(g.y(0)).toBe(g.plotTop)
+  })
+})
+
+describe('text along the axes', () => {
+  const at = (data: number[], options = {}) =>
+    computeLineChart({ series: [{ id: 'a', name: 'A', data }], labels: data.map(String), width: 400, height: 200, ...options })
+
+  it('makes room for long tick labels, unless the room is given', () => {
+    const formatTick = (value: number) => `$${value.toLocaleString('en-US')}.00`
+    expect(at([1, 2]).padding.left).toBe(40)
+    expect(at([2000000], { formatTick }).padding.left).toBeGreaterThan(80)
+    expect(at([2000000], { formatTick, padding: { left: 10 } }).padding.left).toBe(10)
+  })
+
+  it('never says the same number twice', () => {
+    for (const data of [[0, 0], [1, 1], [0.4, 0.2]]) {
+      const labels = at(data).ticks.map((t) => t.label)
+      expect(new Set(labels).size).toBe(labels.length)
+    }
+  })
+
+  it('has no numbers without values', () => {
+    expect(at([]).ticks.every((t) => t.label === '')).toBe(true)
+  })
+
+  it('spaces thinned labels evenly up to the last one', () => {
+    const labels = Array.from({ length: 30 }, (_, i) => `Week ${i + 1}`)
+    const indexes = computeLineChart({ series, labels, width: 400, height: 200 }).xLabels.map((l) => l.index)
+    const steps = indexes.slice(1).map((index, i) => index - indexes[i])
+    expect(new Set(steps).size).toBe(1)
+    expect(indexes[indexes.length - 1]).toBe(29)
+  })
+
+  it('keeps long first and last labels on the chart', () => {
+    const { xLabels } = computeLineChart({ series, labels: ['The very first one', 'The very last one'], width: 400, height: 200 })
+    expect(xLabels.map((l) => [l.x, l.anchor])).toEqual([[0, 'start'], [400, 'end']])
+  })
+})
+
+describe('a single value', () => {
+  it('is a dot, since one point draws no line', () => {
+    const g = computeLineChart({ series: [{ id: 'a', name: 'A', data: [5] }], labels: ['x'], width: 300, height: 200 })
+    expect(g.paths[0].dot).toEqual({ x: g.x(0), y: g.y(5) })
+    expect(geo().paths[0].dot).toBeUndefined()
+  })
+})
+
+describe('formatLineChartValue', () => {
+  it('keeps the decimals that a value has', () => {
+    expect([0, 0.4, 0.004, -0.25, 12.346, 1200, NaN].map(formatLineChartValue)).toEqual(['0', '0.4', '0.004', '-0.25', '12.35', '1200', '—'])
+  })
+})
+
+describe('describeLineChart', () => {
+  const costs = { id: 'c', name: 'Costs', data: [5] }
+
+  it('says the values of each label, and the name of a series where there are more', () => {
+    const revenue = { id: 'r', name: 'Revenue', data: [10, 0.5] }
+    expect(describeLineChart([revenue], ['Jan', 'Feb'])).toBe('Jan: 10; Feb: 0.5')
+    expect(describeLineChart([revenue, costs], ['Jan', 'Feb'], (v) => `$${v}`)).toBe('Jan: Revenue $10, Costs $5; Feb: Revenue $0.5, Costs —')
+  })
+
+  it('has an end', () => {
+    const days = Array.from({ length: 400 }, (_, i) => `Day ${i + 1}`)
+    const text = describeLineChart([{ ...costs, data: days.map((_, i) => i) }], days)
+    expect(text.endsWith('Day 50: 49; …')).toBe(true)
+  })
+})
+
+describe('tooltipRoom', () => {
+  it('is on the side with more room, beside the crosshair', () => {
+    expect(tooltipRoom(geo(), 0)).toEqual({ left: 'calc(8% + 12px)', right: 0, justifyContent: 'flex-start' })
+    expect(tooltipRoom(geo(), 4)).toEqual({ left: 0, right: 'calc(2% + 12px)', justifyContent: 'flex-end' })
   })
 })

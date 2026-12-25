@@ -50,7 +50,7 @@ function AccessibilityIcon() {
 
 function Keycap({ children }: { children: React.ReactNode }) {
   return (
-    <kbd className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-xs text-foreground">
+    <kbd className="rounded-sm border border-border bg-background px-1.5 py-0.5 font-sans text-xs font-medium text-foreground">
       {children}
     </kbd>
   )
@@ -74,7 +74,7 @@ const LIVE_HINT = 'Waiting for you to turn on Refraction in System Settings…'
 export function StepCardExamples({ section }: StepCardExamplesProps) {
   if (section === 'basic') {
     return (
-      <div className="rounded-xl border border-border bg-background p-6">
+      <div className="rounded-lg border border-border bg-background p-6">
         <StepCard
           icon={<MicIcon />}
           title="Microphone"
@@ -97,7 +97,7 @@ export function StepCardExamples({ section }: StepCardExamplesProps) {
 
   if (section === 'instruction-list') {
     return (
-      <div className="rounded-xl border border-border bg-background p-6">
+      <div className="rounded-lg border border-border bg-background p-6">
         <InstructionList
           title="Turn on screen recording"
           steps={[
@@ -116,7 +116,7 @@ export function StepCardExamples({ section }: StepCardExamplesProps) {
 
 function StatusesExample() {
   return (
-    <div className="grid gap-4 rounded-xl border border-border bg-background p-6 md:grid-cols-2">
+    <div className="grid gap-4 rounded-lg border border-border bg-background p-6 md:grid-cols-2">
       {STEP_STATUSES.map((status) => (
         <StepCard
           key={status}
@@ -143,7 +143,7 @@ function LiveExample() {
 
   const done = status === 'granted'
   return (
-    <div className="space-y-3 rounded-xl border border-border bg-background p-6">
+    <div className="space-y-3 rounded-lg border border-border bg-background p-6">
       <StepCard
         icon={<ScreenIcon />}
         title="Screen recording"
@@ -160,7 +160,7 @@ function LiveExample() {
       />
       <button
         type="button"
-        className="text-sm text-muted-foreground underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        className="rounded-sm text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground focus-visible:[outline:2px_solid_hsl(var(--ring))] focus-visible:[outline-offset:2px]"
         onClick={() => setStatus('needed')}
       >
         Reset demo
@@ -198,7 +198,7 @@ function GuideExample() {
   }
 
   return (
-    <div className="space-y-3 rounded-xl border border-border bg-background p-6">
+    <div className="space-y-3 rounded-lg border border-border bg-background p-6">
       {GUIDE_STEPS.map((step, index) => (
         <StepCard
           key={step.id}
@@ -218,7 +218,7 @@ function GuideExample() {
       {current >= GUIDE_STEPS.length && (
         <button
           type="button"
-          className="text-sm text-muted-foreground underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          className="rounded-sm text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground focus-visible:[outline:2px_solid_hsl(var(--ring))] focus-visible:[outline-offset:2px]"
           onClick={() => setCurrent(0)}
         >
           Start over

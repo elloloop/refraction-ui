@@ -147,6 +147,17 @@ describe('Switch (React) interaction - keyboard toggling', () => {
     expect(button().getAttribute('aria-checked')).toBe('true')
   })
 
+  it('turns once while Space is held down, and still keeps the page from scrolling', () => {
+    render(<ControlledSwitch />)
+    keyDown(button(), ' ')
+    const repeated = new KeyboardEvent('keydown', { key: ' ', repeat: true, bubbles: true, cancelable: true })
+    act(() => {
+      button().dispatchEvent(repeated)
+    })
+    expect(button().getAttribute('aria-checked')).toBe('true')
+    expect(repeated.defaultPrevented).toBe(true)
+  })
+
   it('Enter is left to native button behavior (not handled, not prevented)', () => {
     const onCheckedChange = vi.fn()
     render(<Switch checked={false} onCheckedChange={onCheckedChange} />)

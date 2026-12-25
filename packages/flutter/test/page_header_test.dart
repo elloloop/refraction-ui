@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'theme_sweep.dart';
+
 void main() {
   Widget app(Widget child, {double width = 800}) => MaterialApp(
     home: RefractionTheme(
@@ -90,6 +92,87 @@ void main() {
     expect(
       tester.getTopLeft(buttons.last).dx - tester.getTopRight(buttons.first).dx,
       8,
+    );
+  });
+
+  /// [child] in a theme that has [themed] as its own style.
+  Widget styled(Widget child, [RefractionComponentStyle<dynamic>? themed]) =>
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.minimalLight().copyWith(
+            componentStyles: [?themed],
+          ),
+          child: Scaffold(
+            body: Align(alignment: Alignment.topLeft, child: child),
+          ),
+        ),
+      );
+
+  TextStyle styleOf(WidgetTester tester, String text) => tester
+      .widget<RichText>(
+        find.descendant(of: find.text(text), matching: find.byType(RichText)),
+      )
+      .text
+      .style!;
+
+  expectReadableInEveryTheme(
+    'a page header',
+    () => Column(
+      spacing: 24,
+      children: [
+        const RefractionPageHeader(title: Text('Members')),
+        RefractionPageHeader(
+          kicker: const Text('Settings'),
+          title: const Text('Members'),
+          description: const Text('Who may open this workspace, and as what.'),
+          actions: [
+            RefractionButton(onPressed: () {}, child: const Text('Invite')),
+          ],
+        ),
+      ],
+    ),
+  );
+
+  testWidgets('its style goes before the theme, and the theme before tokens', (
+    tester,
+  ) async {
+    const header = Text('Members');
+    await tester.pumpWidget(styled(const RefractionPageHeader(title: header)));
+    expect(styleOf(tester, 'Members').fontSize, 20);
+
+    const themed = RefractionPageHeaderStyle(
+      titleStyle: TextStyle(fontSize: 24, letterSpacing: 1),
+    );
+    await tester.pumpWidget(
+      styled(const RefractionPageHeader(title: header), themed),
+    );
+    expect(styleOf(tester, 'Members').fontSize, 24);
+
+    await tester.pumpWidget(
+      styled(
+        const RefractionPageHeader(
+          title: header,
+          style: RefractionPageHeaderStyle(titleStyle: TextStyle(fontSize: 28)),
+        ),
+        themed,
+      ),
+    );
+    expect(styleOf(tester, 'Members').fontSize, 28);
+    expect(styleOf(tester, 'Members').letterSpacing, 1);
+  });
+
+  testWidgets('a title alone stands level with its actions', (tester) async {
+    await tester.pumpWidget(
+      styled(
+        const RefractionPageHeader(
+          title: Text('Members'),
+          actions: [SizedBox(key: Key('action'), width: 80, height: 40)],
+        ),
+      ),
+    );
+    expect(
+      tester.getCenter(find.text('Members')).dy,
+      tester.getCenter(find.byKey(const Key('action'))).dy,
     );
   });
 }

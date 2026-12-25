@@ -17,6 +17,7 @@ import {
   getMessageRowLabelledBy,
   getNextMessageRowToolbarIndex,
   hasMessageRowPointerMoved,
+  isMessageRowLongPressPointer,
   isMessageRowToolbarVisible,
   partitionMessageRowActions,
   resolveMessageRowLongPressDelay,
@@ -127,6 +128,13 @@ describe('roving toolbar index', () => {
 })
 
 describe('long-press helpers', () => {
+  it('counts a held finger or pen, never a held mouse button', () => {
+    expect(isMessageRowLongPressPointer('touch')).toBe(true)
+    expect(isMessageRowLongPressPointer('pen')).toBe(true)
+    expect(isMessageRowLongPressPointer('mouse')).toBe(false)
+    expect(isMessageRowLongPressPointer('')).toBe(false)
+  })
+
   it('counts movement only past the tolerance (Euclidean)', () => {
     const start = { x: 0, y: 0 }
     expect(hasMessageRowPointerMoved(start, { x: MESSAGE_ROW_LONG_PRESS_MOVE_TOLERANCE_PX, y: 0 })).toBe(false)
@@ -277,8 +285,8 @@ describe('selectors', () => {
 
 describe('styles', () => {
   it('row carries the focus-visible ring and an active background', () => {
-    expect(messageRowVariants()).toContain('focus-visible:ring-2')
-    expect(messageRowVariants({ active: 'true' })).toContain('bg-muted/50')
+    expect(messageRowVariants()).toContain('focus-visible:[outline:2px_solid_var(--rfr-message-row-ring,hsl(var(--ring)))]')
+    expect(messageRowVariants({ active: 'true' })).toContain('bg-[var(--rfr-message-row-bg-active,hsl(var(--muted)/0.5))]')
   })
 
   it('highlight only transitions while fading, and stops under reduced motion', () => {
@@ -302,7 +310,7 @@ describe('styles', () => {
   })
 
   it('destructive menu items are styled', () => {
-    expect(messageRowMenuItemVariants({ destructive: 'true' })).toContain('text-destructive')
-    expect(messageRowMenuItemVariants()).not.toContain('text-destructive')
+    expect(messageRowMenuItemVariants({ destructive: 'true' })).toContain('text-[color:var(--rfr-message-row-destructive-fg,hsl(var(--destructive-text,var(--destructive))))]')
+    expect(messageRowMenuItemVariants()).not.toContain('destructive')
   })
 })

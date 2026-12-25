@@ -46,7 +46,7 @@ describe('astro-avatar presence (SSR)', () => {
     expect(root).toContain('data-presence="away"')
     const dot = presenceDot(html)
     expect(dot).toContain('aria-hidden="true"')
-    expect(dot).toContain('bg-warning')
+    expect(dot).toContain('bg-[var(--rfr-presence-indicator-away-bg,hsl(var(--warning)))]')
     expect(dot).toContain('data-status="away"')
   })
 
@@ -65,12 +65,12 @@ describe('astro-avatar presence (SSR)', () => {
 
   it('sizes and places the dot for the avatar size and shape, after the slot', async () => {
     const circle = await render({ size: 'xl', presence: 'online' })
-    expect(presenceDot(circle)).toContain('h-4 w-4')
+    expect(presenceDot(circle)).toContain('size-[var(--rfr-avatar-presence-size-xl,1rem)]')
     expect(presenceDot(circle)).toContain('bottom-0 end-0')
     expect(circle.indexOf('data-slot="avatar-presence"')).toBeGreaterThan(circle.indexOf('initials'))
 
     const square = await render({ size: 'xs', shape: 'square', presence: 'online' })
-    expect(presenceDot(square)).toContain('h-2 w-2')
+    expect(presenceDot(square)).toContain('size-[var(--rfr-avatar-presence-size-xs,0.4375rem)]')
     expect(presenceDot(square)).toContain('-bottom-0.5 -end-0.5')
   })
 })

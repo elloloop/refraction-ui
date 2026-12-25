@@ -6,6 +6,7 @@ import {
   eventCalendarNavClass,
   eventCalendarNavIconClass,
   eventCalendarSnapToSlot,
+  eventCalendarSrOnlyClass,
   eventCalendarTitleClass,
   eventCalendarVariants,
   getEventCalendarDayRange,
@@ -66,15 +67,15 @@ export interface EventCalendarProps extends React.HTMLAttributes<HTMLDivElement>
   onDateChange?: (date: EventCalendarDate) => void
   /** Called with the snapped range when an empty slot or day is clicked, dragged, or activated with Enter / Space. */
   onCreate?: (range: EventCalendarCreateRange) => void
-  /** Called when an event is clicked or activated. */
-  onSelectEvent?: (event: EventCalendarEvent) => void
+  /** Called when an event is clicked or activated, with the button that was pressed, to open something next to it. */
+  onSelectEvent?: (event: EventCalendarEvent, element: HTMLButtonElement) => void
   /** First day of the week, `0` = Sunday. */
   weekStartsOn?: EventCalendarWeekday
   /** BCP 47 locale for all dates and times. */
   locale?: string
-  /** First visible hour of the time grid. */
+  /** First visible hour of the time grid. It starts earlier for an event that would not be seen. */
   dayStartHour?: number
-  /** End of the time grid (exclusive hour). */
+  /** End of the time grid (exclusive hour). It ends later for an event that would not be seen. */
   dayEndHour?: number
   /** Slot length in minutes — grid spacing and the snapping step for create. */
   slotMinutes?: number
@@ -82,6 +83,8 @@ export interface EventCalendarProps extends React.HTMLAttributes<HTMLDivElement>
   maxEventsPerCell?: number
   /** Overrides for visible and announced strings. */
   labels?: Partial<EventCalendarLabels>
+  /** The events are on their way. Blocks stand for them where there are none yet; those there are stay. */
+  loading?: boolean
 }
 
 function useControllable<T>(
@@ -163,6 +166,7 @@ export const EventCalendar = React.forwardRef<HTMLDivElement, EventCalendarProps
       slotMinutes,
       maxEventsPerCell,
       labels,
+      loading = false,
       className,
       ...props
     },
@@ -187,8 +191,9 @@ export const EventCalendar = React.forwardRef<HTMLDivElement, EventCalendarProps
           slotMinutes,
           maxEventsPerCell,
           labels,
+          loading,
         }),
-      [view, date, now, events, weekStartsOn, locale, dayStartHour, dayEndHour, slotMinutes, maxEventsPerCell, labels],
+      [view, date, now, events, weekStartsOn, locale, dayStartHour, dayEndHour, slotMinutes, maxEventsPerCell, labels, loading],
     )
     const { grid } = model
 
@@ -247,7 +252,7 @@ export const EventCalendar = React.forwardRef<HTMLDivElement, EventCalendarProps
           if (node) eventRefs.current.set(key, node)
           else eventRefs.current.delete(key)
         },
-        onSelect: (event) => latest.current.onSelectEvent?.(event),
+        onSelect: (event, element) => latest.current.onSelectEvent?.(event, element),
         onKeyDown: (keyEvent, key, eventDate) => {
           const { order, moveCursor: move, cursor: current } = latest.current
           if (keyEvent.key === 'Escape') {
@@ -306,18 +311,14 @@ export const EventCalendar = React.forwardRef<HTMLDivElement, EventCalendarProps
       >
         <div className={eventCalendarHeaderClass}>
           <div className={eventCalendarNavClass}>
-            <Button
-              variant="outline"
-              className="focus-visible:ring-ring focus-visible:ring-offset-background"
-              onClick={goToToday}
-            >
+            <Button variant="outline" onClick={goToToday}>
               {model.labels.today}
             </Button>
             <Button
               variant="ghost"
               size="icon"
               aria-label={model.labels.previous(view)}
-              className={cn(eventCalendarNavIconClass, 'focus-visible:ring-ring focus-visible:ring-offset-background')}
+              className={eventCalendarNavIconClass}
               onClick={() => step(-1)}
             >
               <ChevronIcon direction="left" />
@@ -326,7 +327,7 @@ export const EventCalendar = React.forwardRef<HTMLDivElement, EventCalendarProps
               variant="ghost"
               size="icon"
               aria-label={model.labels.next(view)}
-              className={cn(eventCalendarNavIconClass, 'focus-visible:ring-ring focus-visible:ring-offset-background')}
+              className={eventCalendarNavIconClass}
               onClick={() => step(1)}
             >
               <ChevronIcon direction="right" />
@@ -347,6 +348,9 @@ export const EventCalendar = React.forwardRef<HTMLDivElement, EventCalendarProps
             ))}
           </SegmentedControl>
         </div>
+        <span aria-live="polite" className={eventCalendarSrOnlyClass}>
+          {loading ? model.labels.loading : ''}
+        </span>
         {view === 'month' ? (
           <EventCalendarMonthGrid {...gridProps} onShowMore={showDay} />
         ) : (

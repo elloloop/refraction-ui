@@ -25,7 +25,7 @@ describe('SlideViewer (React)', () => {
       React.createElement(SlideViewer, { slides: testSlides }),
     )
     // Progress bar track
-    expect(html).toContain('bg-primary')
+    expect(html).toContain('bg-[var(--rfr-slide-viewer-progress-bg,hsl(var(--primary)))]')
   })
 
   it('renders slide type badge', () => {
@@ -196,16 +196,17 @@ describe('SlideViewer – navigation button labels (React)', () => {
 
 describe('SlideViewer – type badge variants (React)', () => {
   it.each([
-    [0, 'bg-gray-100 text-gray-800'],
-    [1, 'bg-blue-100 text-blue-800'],
-    [2, 'bg-purple-100 text-purple-800'],
-    [3, 'bg-green-100 text-green-800'],
-    [4, 'bg-orange-100 text-orange-800'],
-  ] as const)('slide %i badge uses %s', (index, classes) => {
+    [0, 'intro'],
+    [1, 'lesson'],
+    [2, 'quiz'],
+    [3, 'exercise'],
+    [4, 'summary'],
+  ] as const)('slide %i badge uses the fill and the text of %s', (index, type) => {
     const html = renderToString(
       React.createElement(SlideViewer, { slides: testSlides, initialSlide: index }),
     )
-    expect(html).toContain(classes)
+    expect(html).toContain(`[--rfr-badge-secondary-bg:var(--rfr-slide-viewer-badge-${type}-bg,`)
+    expect(html).toContain(`[--rfr-badge-secondary-fg:var(--rfr-slide-viewer-badge-${type}-fg,`)
   })
 })
 
@@ -237,5 +238,27 @@ describe('SlideViewer – sizes and clamping (React)', () => {
       React.createElement(SlideViewer, { slides: [testSlides[0]] }),
     )
     expect(html).toContain('Complete')
+  })
+})
+
+describe('SlideViewer – an empty deck (React)', () => {
+  it('says so and offers nothing to press', () => {
+    const html = renderToString(React.createElement(SlideViewer, { slides: [] }))
+    expect(html).toContain('No slides')
+    expect(html).toContain('aria-label="No slides"')
+    expect(html).toContain('width:0%')
+    expect(html.match(/<button[^>]*disabled=""/g)).toHaveLength(3)
+  })
+})
+
+describe('SlideViewer – keyboard focus (React)', () => {
+  it('draws a ring on the viewer and on every button', () => {
+    const html = renderToString(React.createElement(SlideViewer, { slides: testSlides }))
+    const viewer = html.match(/^<div[^>]*>/)![0]
+    const buttons = html.match(/<button[^>]*>/g)!
+    expect(buttons).toHaveLength(3)
+    for (const tag of [viewer, ...buttons]) {
+      expect(tag).toContain('focus-visible:[outline:2px_solid')
+    }
   })
 })

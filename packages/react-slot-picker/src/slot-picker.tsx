@@ -6,10 +6,13 @@ import {
   slotPickerVariants,
   slotPickerDayRowClass,
   slotPickerDayVariants,
+  slotPickerWeekdayVariants,
+  slotPickerDayNumberClass,
   slotPickerGridClass,
   slotPickerSlotVariants,
   slotPickerSectionLabelClass,
   slotPickerTimezoneClass,
+  slotPickerEmptyClass,
   type SlotDay,
   type SlotSelection,
 } from '@refraction-ui/slot-picker'
@@ -35,13 +38,27 @@ export interface SlotPickerProps
   disabledSlots?: string[]
 }
 
+/** Arrow keys choose the next or the one before, as in every group of radios. */
+function chooseWithArrows(event: React.KeyboardEvent<HTMLElement>) {
+  const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key]
+  if (!step) return
+  const radios = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]:enabled')]
+  const from = radios.indexOf(event.target as HTMLButtonElement)
+  if (from === -1) return
+  event.preventDefault()
+  const next = radios[(from + step + radios.length) % radios.length]
+  next?.focus()
+  next?.click()
+}
+
 /**
- * SlotPicker — a Calendly-style day + time-slot booking picker.
+ * SlotPicker — for booking: a day, then one of the times that are free on it.
  *
  * Renders a row of day chips (radiogroup) and a grid of time-slot buttons
  * (radiogroup) for the currently-selected day. Supports controlled (`value`)
- * and uncontrolled (`defaultValue`) usage. Selecting a day clears the slot
- * when the previously-chosen slot is not available on the new day.
+ * and uncontrolled (`defaultValue`) usage. Picking a day shows its times;
+ * `onChange` is called once there is a time as well, which is at once when the
+ * chosen time is free on the new day too.
  */
 export const SlotPicker = React.forwardRef<HTMLDivElement, SlotPickerProps>(
   function SlotPicker(
@@ -64,36 +81,35 @@ export const SlotPicker = React.forwardRef<HTMLDivElement, SlotPickerProps>(
     )
     const value = isControlled ? valueProp : internal
 
-    const selectedDayId = value?.dayId
+    // The day whose times are shown. Without a time it is no selection yet, so
+    // it is held here until the selection changes.
+    const selection = value && `${value.dayId} ${value.slot}`
+    const [opened, setOpened] = React.useState<{ dayId: string; selection?: string }>()
+    const selectedDayId =
+      opened && opened.selection === selection ? opened.dayId : value?.dayId
 
-    const handleDaySelect = React.useCallback(
-      (dayId: string) => {
-        const slots = slotsForDay(slotsByDay, dayId)
-        // Keep the slot only if it's still available on the new day.
-        const keepSlot =
-          value?.slot && slots.includes(value.slot) ? value.slot : undefined
-        const next: SlotSelection | undefined = keepSlot
-          ? { dayId, slot: keepSlot }
-          : undefined
+    const select = (next: SlotSelection) => {
+      if (!isControlled) setInternal(next)
+      onChange?.(next)
+    }
 
-        if (!isControlled) setInternal(next)
-        if (next) onChange?.(next)
-      },
-      [isControlled, onChange, slotsByDay, value],
-    )
-
-    const handleSlotSelect = React.useCallback(
-      (slot: string) => {
-        if (!selectedDayId) return
-        const next: SlotSelection = { dayId: selectedDayId, slot }
-        if (!isControlled) setInternal(next)
-        onChange?.(next)
-      },
-      [isControlled, onChange, selectedDayId],
-    )
+    const handleDaySelect = (dayId: string) => {
+      setOpened({ dayId, selection })
+      // Keep the slot only if it's still available on the new day.
+      const slot = value?.slot
+      if (slot && slotsForDay(slotsByDay, dayId).includes(slot) && !disabledSlots.includes(slot)) {
+        select({ dayId, slot })
+      }
+    }
 
     const api = createSlotPicker()
     const currentSlots = selectedDayId ? slotsForDay(slotsByDay, selectedDayId) : []
+    const freeSlots = currentSlots.filter((slot) => !disabledSlots.includes(slot))
+
+    // Tab reaches the chosen one of a group, or its first when none is chosen.
+    const dayStop = days.some((day) => day.id === selectedDayId) ? selectedDayId : days[0]?.id
+    const slotStop =
+      freeSlots.find((slot) => selectedDayId && isSlotSelected(value, selectedDayId, slot)) ?? freeSlots[0]
 
     return (
       <div
@@ -106,23 +122,23 @@ export const SlotPicker = React.forwardRef<HTMLDivElement, SlotPickerProps>(
         {/* Day row */}
         <div>
           <p className={slotPickerSectionLabelClass}>Pick a day</p>
-          <div role="radiogroup" aria-label="Pick a day" className={cn(slotPickerDayRowClass, 'mt-2')}>
+          <div role="radiogroup" aria-label="Pick a day" className={slotPickerDayRowClass} onKeyDown={chooseWithArrows}>
             {days.map((day) => {
               const isSelected = selectedDayId === day.id
+              const selected = isSelected ? 'true' : 'false'
               return (
                 <button
                   key={day.id}
                   type="button"
                   role="radio"
                   aria-checked={isSelected}
+                  tabIndex={day.id === dayStop ? 0 : -1}
                   data-state={isSelected ? 'checked' : 'unchecked'}
-                  className={slotPickerDayVariants({
-                    selected: isSelected ? 'true' : 'false',
-                  })}
+                  className={slotPickerDayVariants({ selected })}
                   onClick={() => handleDaySelect(day.id)}
                 >
-                  <span className="text-xs">{day.weekday}</span>
-                  <span className="text-base font-bold leading-none">{day.dayNum}</span>
+                  <span className={slotPickerWeekdayVariants({ selected })}>{day.weekday}</span>
+                  <span className={slotPickerDayNumberClass}>{day.dayNum}</span>
                 </button>
               )
             })}
@@ -138,29 +154,35 @@ export const SlotPicker = React.forwardRef<HTMLDivElement, SlotPickerProps>(
                 <span className={slotPickerTimezoneClass}>{timezoneLabel}</span>
               )}
             </p>
-            <div role="radiogroup" aria-label="Pick a time" className={cn(slotPickerGridClass, 'mt-2')}>
-              {currentSlots.map((slot) => {
-                const isSelected = isSlotSelected(value, selectedDayId, slot)
-                const isDisabled = disabledSlots.includes(slot)
-                return (
-                  <button
-                    key={slot}
-                    type="button"
-                    role="radio"
-                    aria-checked={isSelected}
-                    aria-disabled={isDisabled || undefined}
-                    data-state={isSelected ? 'checked' : 'unchecked'}
-                    className={slotPickerSlotVariants({
-                      selected: isSelected ? 'true' : 'false',
-                      disabled: isDisabled ? 'true' : 'false',
-                    })}
-                    onClick={() => !isDisabled && handleSlotSelect(slot)}
-                  >
-                    {slot}
-                  </button>
-                )
-              })}
-            </div>
+            {currentSlots.length === 0 ? (
+              <p className={slotPickerEmptyClass}>No times on this day.</p>
+            ) : (
+              <div role="radiogroup" aria-label="Pick a time" className={slotPickerGridClass} onKeyDown={chooseWithArrows}>
+                {currentSlots.map((slot) => {
+                  const isSelected = isSlotSelected(value, selectedDayId, slot)
+                  const isDisabled = disabledSlots.includes(slot)
+                  return (
+                    <button
+                      key={slot}
+                      type="button"
+                      role="radio"
+                      aria-checked={isSelected}
+                      aria-disabled={isDisabled || undefined}
+                      disabled={isDisabled}
+                      tabIndex={slot === slotStop ? 0 : -1}
+                      data-state={isSelected ? 'checked' : 'unchecked'}
+                      className={slotPickerSlotVariants({
+                        selected: isSelected ? 'true' : 'false',
+                        disabled: isDisabled ? 'true' : 'false',
+                      })}
+                      onClick={() => select({ dayId: selectedDayId, slot })}
+                    >
+                      {slot}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
           </div>
         )}
       </div>

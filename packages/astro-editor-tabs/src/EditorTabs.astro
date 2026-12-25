@@ -1,8 +1,17 @@
 ---
+/**
+ * The open files of an editor, as tabs. A tab opens with a press or the arrow
+ * keys, and shows the panel `#tabpanel-<id>` if the page has one.
+ *
+ * It sends `rfr-editor-tabs-select` and `rfr-editor-tabs-close`, both with
+ * `detail.id`. A tab goes when it is closed, unless the page calls
+ * `preventDefault()` on that event.
+ */
 import {
   createEditorTabs,
   editorTabsVariants,
   editorTabVariants,
+  editorTabFrameClass,
   editorTabDirtyDotClass,
   editorTabCloseButtonClass,
   editorTabIconClass,
@@ -13,7 +22,7 @@ import { cn } from '@refraction-ui/shared'
 interface Props extends astroHTML.JSX.HTMLAttributes {
   /** The list of tab entries to render. */
   tabs: EditorTabData[]
-  /** The id of the currently active tab. */
+  /** The id of the tab that is open at first. */
   activeId: string
 }
 
@@ -29,46 +38,150 @@ const tabbableIndex = activeIndex === -1 ? 0 : activeIndex
 const { ariaProps, dataAttributes } = createEditorTabs({ activeId })
 ---
 
-<div class={cn(editorTabsVariants(), className)} {...ariaProps} {...dataAttributes} {...rest}>
+<div data-rfr-editor-tabs class={cn(editorTabsVariants(), className)} {...{ ...ariaProps, ...dataAttributes, ...rest }}>
   {
     tabs.map((tab, index) => {
-      const isActive = tab.id === activeId
+      const state = tab.id === activeId ? 'active' : 'inactive'
+      const Icon = tab.icon as any
       return (
-        <button
-          type="button"
-          role="tab"
-          aria-selected={isActive}
-          aria-controls={`tabpanel-${tab.id}`}
-          id={`tab-${tab.id}`}
-          tabindex={index === tabbableIndex ? 0 : -1}
-          data-state={isActive ? 'active' : 'inactive'}
-          class={editorTabVariants({ state: isActive ? 'active' : 'inactive' })}
+        <div
+          role="presentation"
+          data-state={state}
+          data-dirty={String(Boolean(tab.dirty))}
+          data-closable={String(Boolean(tab.closable))}
+          class={editorTabFrameClass}
         >
-          {tab.icon && (
-            <span class={editorTabIconClass} aria-hidden="true">
-              {tab.icon}
-            </span>
-          )}
-          <span>{tab.label}</span>
-          {tab.dirty && (
-            <span
-              class={editorTabDirtyDotClass}
-              aria-label="unsaved changes"
-              role="status"
-            />
-          )}
+          <button
+            type="button"
+            role="tab"
+            data-rfr-editor-tab={tab.id}
+            aria-selected={state === 'active' ? 'true' : 'false'}
+            aria-controls={`tabpanel-${tab.id}`}
+            aria-keyshortcuts={tab.closable ? 'Delete' : undefined}
+            id={`tab-${tab.id}`}
+            tabindex={index === tabbableIndex ? 0 : -1}
+            data-state={state}
+            class={editorTabVariants({ state })}
+          >
+            {tab.icon && (
+              <span class={editorTabIconClass} aria-hidden="true">
+                {typeof Icon === 'function' ? <Icon /> : Icon}
+              </span>
+            )}
+            <span>{tab.label}</span>
+            {tab.dirty && (
+              <span class={editorTabDirtyDotClass} aria-label="unsaved changes" role="img" />
+            )}
+          </button>
           {tab.closable && (
-            <span
-              role="button"
+            <button
+              type="button"
               aria-label={`Close ${tab.label}`}
               tabindex="-1"
+              data-rfr-editor-tab-close
               class={editorTabCloseButtonClass}
             >
-              ×
-            </span>
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <path d="M6 6l12 12M18 6 6 18" />
+              </svg>
+            </button>
           )}
-        </button>
+        </div>
       )
     })
   }
 </div>
+
+<script>
+  import { editorTabVariants, getNextTabIndex } from '@refraction-ui/editor-tabs'
+
+  function initEditorTabs() {
+    document.querySelectorAll<HTMLElement>('[data-rfr-editor-tabs]').forEach((root) => {
+      if (root.hasAttribute('data-rfr-editor-tabs-init')) return
+      root.setAttribute('data-rfr-editor-tabs-init', '')
+
+      const tabs = () => Array.from(root.querySelectorAll<HTMLElement>('[data-rfr-editor-tab]'))
+      const idOf = (tab: HTMLElement) => tab.getAttribute('data-rfr-editor-tab') ?? ''
+      const isOpen = (tab: HTMLElement) => tab.getAttribute('aria-selected') === 'true'
+      const isClosable = (tab: HTMLElement) => tab.parentElement?.getAttribute('data-closable') === 'true'
+      const showPanel = (tab: HTMLElement, shown: boolean) => {
+        const panel = document.getElementById(tab.getAttribute('aria-controls') ?? '')
+        if (panel) panel.hidden = !shown
+      }
+      const tell = (event: 'select' | 'close', tab: HTMLElement) =>
+        root.dispatchEvent(
+          new CustomEvent(`rfr-editor-tabs-${event}`, { detail: { id: idOf(tab) }, bubbles: true, cancelable: event === 'close' }),
+        )
+
+      const open = (tab: HTMLElement) => {
+        if (isOpen(tab)) return
+        for (const each of tabs()) {
+          const state = each === tab ? 'active' : 'inactive'
+          each.className = editorTabVariants({ state })
+          each.setAttribute('aria-selected', String(each === tab))
+          each.setAttribute('data-state', state)
+          each.parentElement?.setAttribute('data-state', state)
+          each.tabIndex = each === tab ? 0 : -1
+          showPanel(each, each === tab)
+        }
+        root.setAttribute('data-active-id', idOf(tab))
+        tell('select', tab)
+      }
+
+      const close = (tab: HTMLElement) => {
+        if (!tell('close', tab)) return
+        const all = tabs()
+        const index = all.indexOf(tab)
+        const next = all[index + 1] ?? all[index - 1]
+        const focused = document.activeElement === tab
+        showPanel(tab, false)
+        tab.parentElement?.remove()
+        if (!next) return
+        if (isOpen(tab)) open(next)
+        // The keyboard goes on from the tab that is open.
+        if (focused) tabs().find(isOpen)?.focus()
+      }
+
+      // The press leaves the focus where it is, in the editor or on a tab.
+      root.addEventListener('mousedown', (event) => {
+        if ((event.target as HTMLElement).closest('[data-rfr-editor-tab-close]')) event.preventDefault()
+      })
+
+      root.addEventListener('click', (event) => {
+        const target = event.target as HTMLElement
+        const tab = target.closest<HTMLElement>('[data-rfr-editor-tab]')
+        if (tab) return open(tab)
+        const closed = target.closest('[data-rfr-editor-tab-close]')?.parentElement
+        const its = closed?.querySelector<HTMLElement>('[data-rfr-editor-tab]')
+        if (its) close(its)
+      })
+
+      root.addEventListener('keydown', (event) => {
+        const all = tabs()
+        const index = all.findIndex((tab) => tab === event.target)
+        if (index === -1) return
+        if (event.key === 'Delete' && isClosable(all[index])) {
+          event.preventDefault()
+          return close(all[index])
+        }
+        const next = getNextTabIndex(index, event.key, all.length)
+        if (next === index) return
+        event.preventDefault()
+        open(all[next])
+        all[next].focus()
+      })
+    })
+  }
+
+  initEditorTabs()
+  document.addEventListener('astro:after-swap', initEditorTabs)
+</script>

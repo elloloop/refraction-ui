@@ -38,7 +38,7 @@ void main() {
         await tester.pumpWidgetBuilder(
           scenarios().build(),
           wrapper: (child) => buildThemedChild(child, material, refraction),
-          surfaceSize: const Size(640, 960),
+          surfaceSize: const Size(640, 1080),
         );
         await screenMatchesGolden(tester, 'page_structure_use_cases_$name');
       });

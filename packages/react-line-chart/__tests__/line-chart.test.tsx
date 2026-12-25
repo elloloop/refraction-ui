@@ -39,7 +39,9 @@ describe('LineChart (SSR)', () => {
     const html = render()
     expect(html).toContain('Revenue')
     expect(html).toContain('hsl(var(--chart-2))')
-    expect(render({ showLegend: false })).not.toContain('Visitors')
+    // A screen reader is told the names either way, so one mention of each is gone and not all.
+    const mentions = (markup: string) => markup.split('Visitors').length - 1
+    expect(mentions(render({ showLegend: false }))).toBe(mentions(html) - 1)
   })
 
   it('formats y ticks with formatTick', () => {
@@ -48,5 +50,16 @@ describe('LineChart (SSR)', () => {
 
   it('honours a custom viewBox size', () => {
     expect(render({ width: 400, height: 120 })).toContain('viewBox="0 0 400 120"')
+  })
+
+  it('marks a value that is alone', () => {
+    expect(render({ labels: ['Jan'], series: [{ id: 'r', name: 'Revenue', data: [4] }] })).toContain('<circle')
+    expect(render()).not.toContain('<circle')
+  })
+
+  it('draws without any data', () => {
+    const html = render({ labels: [], series: [] })
+    expect(html).toContain('<svg')
+    expect(html).not.toMatch(/NaN|Infinity/)
   })
 })

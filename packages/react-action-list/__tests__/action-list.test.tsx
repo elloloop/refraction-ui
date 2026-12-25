@@ -45,6 +45,6 @@ describe('ActionList (SSR)', () => {
   it('applies compact density', () => {
     const html = renderToString(h(ActionListItem, { title: 'Report', density: 'compact' }))
     expect(html).toContain('data-density="compact"')
-    expect(html).toContain('py-2')
+    expect(html).toContain('py-[var(--rfr-action-list-padding-y-compact,0.5rem)]')
   })
 })

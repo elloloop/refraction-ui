@@ -1,4 +1,4 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { EventCalendarExamples } from './examples'
 import { PropsTable } from '@/components/props-table'
 import { CodeBlock } from '@/components/code-block'
@@ -8,246 +8,260 @@ const eventCalendarProps = [
   {
     name: 'events',
     type: 'EventCalendarEvent[]',
-    description: 'Events in display-zone wall-clock time. See "Event shape" below.',
+    description: 'What is in the calendar, in the time zone it shows. See “An event” below.',
   },
   {
     name: 'now',
     type: '{ date: string; minutes: number }',
     description:
-      'The current moment in the display zone. Drives today, the Today button and the current-time line. The component never reads the clock.',
+      'What time it is there. It marks today, draws the line, and is where Today leads. The calendar reads no clock itself.',
   },
   {
     name: 'view',
     type: "'day' | 'week' | 'month'",
-    description: 'Controlled view.',
+    description: 'The view, when your app holds it.',
   },
   {
     name: 'defaultView',
     type: "'day' | 'week' | 'month'",
     default: "'week'",
-    description: 'Initial view for uncontrolled usage.',
+    description: 'The view it starts with, when the calendar holds it.',
   },
   {
     name: 'onViewChange',
     type: '(view: EventCalendarView) => void',
-    description: 'Called when the view switch or a "+N more" control changes the view.',
+    description: 'Called when the reader changes the view, also with “+2 more”.',
   },
   {
     name: 'date',
     type: 'string',
-    description: "Controlled anchor date of the visible period ('YYYY-MM-DD').",
+    description: 'A day of the period on show, as `YYYY-MM-DD`, when your app holds it.',
   },
   {
     name: 'defaultDate',
     type: 'string',
     default: 'now.date',
-    description: 'Initial anchor date for uncontrolled usage.',
+    description: 'The day it starts with, when the calendar holds it.',
   },
   {
     name: 'onDateChange',
     type: '(date: string) => void',
-    description: 'Called when Today, previous, next, "+N more" or keyboard paging changes the anchor date.',
+    description: 'Called when the reader goes to another day, week or month.',
   },
   {
     name: 'onCreate',
-    type: '(range: { start; end; allDay: boolean }) => void',
+    type: '(range: EventCalendarCreateRange) => void',
     description:
-      'Called with the snapped range when an empty slot or day is clicked, dragged across, or activated with Enter / Space. `end` is exclusive.',
+      'Called with `{ start, end, allDay }` when an empty time is clicked, dragged over, or chosen with Enter or Space. `end` is the first moment after it.',
   },
   {
     name: 'onSelectEvent',
-    type: '(event: EventCalendarEvent) => void',
-    description: 'Called when an event is clicked or activated with Enter / Space.',
+    type: '(event: EventCalendarEvent, element: HTMLButtonElement) => void',
+    description:
+      'Called when an event is clicked, or chosen with Enter or Space. `element` is its button, to open something next to it.',
+  },
+  {
+    name: 'loading',
+    type: 'boolean',
+    default: 'false',
+    description: 'The events are on their way. Blocks stand for them where there are none yet; those there are stay.',
   },
   {
     name: 'weekStartsOn',
     type: '0 | 1 | 2 | 3 | 4 | 5 | 6',
     default: '0',
-    description: 'First day of the week (0 = Sunday) for the week view and the month grid.',
+    description: 'The day a week starts with. `0` is Sunday, `1` is Monday.',
   },
   {
     name: 'locale',
     type: 'string',
     default: "'en-US'",
-    description: 'BCP 47 locale for every date and time label.',
+    description: 'How dates and times are written, such as `de-DE`.',
+  },
+  {
+    name: 'labels',
+    type: 'Partial<EventCalendarLabels>',
+    description: 'All other words, those for screen readers too.',
   },
   {
     name: 'dayStartHour',
     type: 'number',
     default: '0',
-    description: 'First visible hour of the time grid (0–23).',
+    description: 'The first hour of a day or week, from 0 to 23. It is earlier when an event would not be seen.',
   },
   {
     name: 'dayEndHour',
     type: 'number',
     default: '24',
-    description: 'End of the time grid, exclusive (1–24).',
+    description: 'The hour a day or week ends at, from 1 to 24. It is later when an event would not be seen.',
   },
   {
     name: 'slotMinutes',
     type: 'number',
     default: '30',
-    description: 'Slot length: grid spacing, keyboard step and the snapping step for click / drag create.',
+    description: 'The minutes from line to line. A new event starts and ends on one.',
   },
   {
     name: 'maxEventsPerCell',
     type: 'number',
     default: '3',
-    description: 'Rows a month cell shows; when more events fall on the day, the last row becomes "+N more".',
-  },
-  {
-    name: 'labels',
-    type: 'Partial<EventCalendarLabels>',
-    description:
-      'Overrides for visible and announced strings (today, previous/next, view names, all day, "+N more", event counts).',
+    description: 'The rows a day of a month has. With more events than that, the last one says how many are left.',
   },
   {
     name: 'className',
     type: 'string',
-    description: 'Additional CSS classes for the root.',
+    description: 'More classes for the calendar. Any other attribute goes to the same element.',
   },
 ]
 
 const eventShape = [
-  { name: 'id', type: 'string', description: 'Stable unique id.' },
-  { name: 'title', type: 'string', description: 'Shown on the event and used in its accessible name.' },
+  { name: 'id', type: 'string', description: 'Its own, and always the same.' },
+  { name: 'title', type: 'string', description: 'What it is called.' },
   {
     name: 'start',
     type: '{ date: string; minutes: number }',
-    description: 'Start (inclusive) in the display zone: a date plus minutes since its midnight.',
+    description: 'When it starts: a day as `YYYY-MM-DD`, and the minutes since its midnight.',
   },
   {
     name: 'end',
     type: '{ date: string; minutes: number }',
-    description: 'End (exclusive). An event ending at midnight does not touch the next day.',
+    description: 'The first moment after it. An event that ends at midnight is not on the next day.',
   },
   {
     name: 'allDay',
     type: 'boolean',
-    description: 'Render in the all-day row. Timed events of 24 hours or more go there too.',
+    description: 'Puts it in the row above the hours. A timed event of 24 hours or more goes there too.',
   },
   {
     name: 'color',
     type: "'primary' | 'secondary' | 'tertiary' | 'accent' | 'success' | 'warning' | 'info' | 'destructive' | 'muted'",
     default: "'primary'",
-    description: 'Semantic token name for the fill; each uses its paired foreground token.',
+    description: 'A color of the theme, with the text color that belongs to it.',
   },
   {
     name: 'category',
     type: 'string',
-    description: 'Text for what the colour means (e.g. "Focus"). Shown on the event and announced.',
+    description: 'What the color means, such as “Hiring”. It is shown where there is room, and always read out.',
   },
 ]
 
-const usageCode = `import { EventCalendar, type EventCalendarDateTime } from '@refraction-ui/react'
+const usageCode = `import {
+  EventCalendar,
+  type EventCalendarCreateRange,
+  type EventCalendarDateTime,
+} from '@refraction-ui/react'
 
-// Convert an instant into wall-clock time in the user's zone once, at the edge.
-function toWallClock(instant: Date, timeZone: string): EventCalendarDateTime {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat('en-CA', {
-      timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
-      hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-    })
-      .formatToParts(instant)
-      .map((part) => [part.type, part.value]),
-  )
+interface Meeting {
+  id: string
+  title: string
+  startsAt: string
+  endsAt: string
+}
+
+interface TeamCalendarProps {
+  meetings: Meeting[]
+  now: Date
+  timeZone: string
+  onAdd: (range: EventCalendarCreateRange) => void
+  onOpen: (id: string) => void
+}
+
+// A moment as the clocks of a time zone show it.
+function inZone(moment: Date, timeZone: string): EventCalendarDateTime {
+  const format = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  })
+  const part = Object.fromEntries(format.formatToParts(moment).map(({ type, value }) => [type, value]))
   return {
-    date: \`\${parts.year}-\${parts.month}-\${parts.day}\`,
-    minutes: Number(parts.hour) * 60 + Number(parts.minute),
+    date: \`\${part.year}-\${part.month}-\${part.day}\`,
+    minutes: Number(part.hour) * 60 + Number(part.minute),
   }
 }
 
-export function TeamCalendar({ meetings, timeZone }) {
-  const now = toWallClock(new Date(), timeZone)
-  const events = meetings.map((m) => ({
-    id: m.id,
-    title: m.title,
-    start: toWallClock(new Date(m.startsAt), timeZone),
-    end: toWallClock(new Date(m.endsAt), timeZone),
-    color: m.isFocus ? 'accent' : 'primary',
-    category: m.isFocus ? 'Focus' : undefined,
-  }))
-
+export function TeamCalendar({ meetings, now, timeZone, onAdd, onOpen }: TeamCalendarProps) {
   return (
     <EventCalendar
-      events={events}
-      now={now}
+      events={meetings.map(({ id, title, startsAt, endsAt }) => ({
+        id,
+        title,
+        start: inZone(new Date(startsAt), timeZone),
+        end: inZone(new Date(endsAt), timeZone),
+      }))}
+      now={inZone(now, timeZone)}
       weekStartsOn={1}
-      dayStartHour={7}
-      dayEndHour={21}
-      onCreate={({ start, end, allDay }) => openNewMeetingDialog({ start, end, allDay })}
-      onSelectEvent={(event) => openMeeting(event.id)}
+      dayStartHour={9}
+      dayEndHour={17}
+      onCreate={onAdd}
+      onSelectEvent={(event) => onOpen(event.id)}
     />
   )
 }`
 
-function Code({ children }: { children: React.ReactNode }) {
-  return <code className="text-xs bg-muted px-1 rounded">{children}</code>
-}
+const loadingCode = `<EventCalendar events={meetings ?? []} now={now} loading={!meetings} />`
+
+const besideCode = `<EventCalendar
+  events={events}
+  now={now}
+  onSelectEvent={(event, element) => setDetails({ event, at: element.getBoundingClientRect() })}
+/>`
+
+const languageCode = `<EventCalendar
+  events={events}
+  now={now}
+  weekStartsOn={1}
+  locale="de-DE"
+  labels={{
+    today: 'Heute',
+    views: { day: 'Tag', week: 'Woche', month: 'Monat' },
+    allDay: 'Ganztägig',
+    more: (count) => \`+\${count} weitere\`,
+    // calendar, previous, next, viewSwitch, time, showMore, eventCount and loading are read out.
+  }}
+/>`
+
+const brandCode = `/* On :root for every calendar, or on any element around one. */
+:root {
+  --rfr-event-calendar-radius: 1.5rem;
+  --rfr-event-calendar-hour-height: 3rem;
+  --rfr-event-calendar-grid-max-height: 32rem;
+  --rfr-event-calendar-half-hour-border: transparent;
+  --rfr-event-calendar-now-color: hsl(var(--primary));
+
+  /* Events: a tint with a bar, in place of a full color. */
+  --rfr-event-calendar-event-bar: hsl(var(--primary));
+  --rfr-event-calendar-event-primary-bg: hsl(var(--primary) / 0.2);
+  --rfr-event-calendar-event-primary-fg: hsl(var(--foreground));
+}`
+
+const Code = ({ children }: { children: React.ReactNode }) => (
+  <code className="whitespace-nowrap text-xs bg-muted px-1 rounded-sm">{children}</code>
+)
 
 export default function EventCalendarPage() {
   return (
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Event Calendar</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          Day, week and month views of meetings. Overlapping events are laid out in lanes by a pure,
-          unit-tested core; empty slots create events by click or drag; and the whole thing is
-          clock-free — you pass <Code>now</Code> and events already converted to the display time zone.
+          The meetings of a day, a week or a month. Events at the same time stand side by side, and a new one is drawn
+          with the pointer or the keyboard.
         </p>
       </div>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Week</h2>
-        <p className="text-sm text-muted-foreground">
-          The time grid with an all-day row and the current-time line. Overlapping events share the
-          column side by side and expand into free space; an event crossing midnight is split across
-          both days.
-        </p>
-        <EventCalendarExamples section="week" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Month</h2>
-        <p className="text-sm text-muted-foreground">
-          Day cells list their events; when more fall on a day than{' '}
-          <Code>maxEventsPerCell</Code> allows, the last row becomes a{' '}
-          &ldquo;+N more&rdquo; button that opens that day.
-        </p>
-        <EventCalendarExamples section="month" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Day</h2>
-        <p className="text-sm text-muted-foreground">
-          A single day, limited to business hours with <Code>dayStartHour</Code> and{' '}
-          <Code>dayEndHour</Code>. Events outside the window are clipped.
-        </p>
-        <EventCalendarExamples section="day" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Monday start, 15-minute slots</h2>
-        <p className="text-sm text-muted-foreground">
-          <Code>weekStartsOn</Code>, <Code>slotMinutes</Code> and <Code>locale</Code> shape the grid
-          and every label.
-        </p>
-        <EventCalendarExamples section="workweek" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Create and select (controlled)</h2>
-        <p className="text-sm text-muted-foreground">
-          Click or drag across empty slots (or the all-day row, or month cells) to get a snapped range
-          in <Code>onCreate</Code>; click an event for <Code>onSelectEvent</Code>. <Code>view</Code> and{' '}
-          <Code>date</Code> are controlled here.
-        </p>
-        <EventCalendarExamples section="interactive" />
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Example</h2>
+        <EventCalendarExamples section="basic" />
       </section>
 
       <section className="space-y-3">
@@ -258,48 +272,87 @@ export default function EventCalendarPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
         <p className="text-sm text-muted-foreground">
-          Times are plain wall-clock values — <Code>{'{ date: \'YYYY-MM-DD\', minutes }'}</Code> — already in
-          the zone you display. Converting once at the edge keeps day boundaries, DST and server
-          rendering correct: the calendar never guesses a zone.
+          A time is a day and the minutes since its midnight, in the time zone you show. Your app does that step once, so
+          the calendar is the same on the server, in the browser and on the day the clocks change.
         </p>
         <CodeBlock frameworks={{ react: usageCode }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Month</h2>
+        <p className="text-sm text-muted-foreground">
+          A day has room for three events, or for as many as <Code>maxEventsPerCell</Code> says. With more, the last row
+          says how many are left, and opens that day.
+        </p>
+        <EventCalendarExamples section="month" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Day</h2>
+        <p className="text-sm text-muted-foreground">
+          <Code>dayStartHour</Code> and <Code>dayEndHour</Code> leave out the hours nobody works. An event in one of
+          them brings back the hours it needs, so none is lost. <Code>slotMinutes</Code> is 15 here. On a phone, where a
+          week is seven narrow columns, this is the view to start with.
+        </p>
+        <EventCalendarExamples section="day" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">While it loads</h2>
+        <p className="text-sm text-muted-foreground">
+          With <Code>loading</Code>, blocks stand for the events of a period that has none yet, and screen readers hear
+          it. Nothing moves when the events come, and the reader can go on to another week meanwhile.
+        </p>
+        <EventCalendarExamples section="loading" />
+        <CodeBlock frameworks={{ react: loadingCode }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Details next to an event</h2>
+        <p className="text-sm text-muted-foreground">
+          <Code>onSelectEvent</Code> also gets the button that was pressed. Place a card beside it, and give focus back to
+          it when the card closes.
+        </p>
+        <CodeBlock frameworks={{ react: besideCode }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">In another language</h2>
+        <p className="text-sm text-muted-foreground">
+          <Code>locale</Code> writes the dates and times, <Code>labels</Code> all other words.
+        </p>
+        <EventCalendarExamples section="language" />
+        <CodeBlock frameworks={{ react: languageCode }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          The height of an hour, the lines, today, the line at the time it is now and both colors of every kind of event
+          are custom properties. Each one left out follows the theme; <Code>eventCalendarTokens</Code> lists them all.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Accessibility</h2>
         <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
           <li>
-            The calendar is a labelled region. The header has a Today button, previous / next buttons
-            named for the view (&ldquo;Next week&rdquo;) with a 44&nbsp;px hit area, a view switch with
-            radio semantics, and a title that is a polite live region, so paging is announced.
+            The grid is one Tab stop, and so is every event in it. In the grid the arrow keys move by a day, and by a slot
+            or a week; Home and End go to the ends of the week, or of the day in the day view; Page Up and Page Down go a
+            whole period back or on.
+          </li>
+          <li>Enter or Space on an empty time adds an event there, as a click does.</li>
+          <li>
+            Every event is a button that reads out its title, time, day and category: “Standup, 9:00 AM – 9:30 AM,
+            Wednesday, October 14, 2026, Team”. The arrow keys go from one to the next in order of time, and Escape goes
+            back to the grid.
           </li>
           <li>
-            Month view is a <Code>role=&quot;grid&quot;</Code> of weeks and days; day and week views are a grid of
-            time slots by day with column headers (today carries <Code>aria-current=&quot;date&quot;</Code>) and hour
-            row headers. One cell is in the tab order.
+            Color is never alone: today has a circle, and an event has its title. Give events a <Code>category</Code> where
+            their colors mean something.
           </li>
-          <li>
-            In the grid, arrow keys move between days (and between slots in the time grid, or weeks
-            in month view); Home / End go to the first / last day of the week (first / last slot in day
-            view); PageUp / PageDown move a whole period, and the view pages when the cursor leaves it.
-            Enter or Space creates an event for the focused slot or day.
-          </li>
-          <li>
-            Events are buttons named with title, time range, day and category (&ldquo;Standup, 9:00 AM –
-            9:15 AM, Wednesday, October 14, 2026, Team&rdquo;). On an event, the arrow keys move to the
-            previous / next event in time order, Home / End to the first / last, and Escape returns to
-            the grid.
-          </li>
-          <li>
-            Colour is never the only signal: events show their title, time and category text; today is
-            circled; days from neighbouring months are labelled with their month. Every part has a visible
-            focus ring, text is rem-based, transitions stop under <Code>prefers-reduced-motion</Code>, and
-            all colours are theme tokens, so light, dark and system themes work.
-          </li>
-          <li>
-            Drag-create uses pointer events. On touch screens a tap creates a single slot; a drag scrolls
-            the grid instead, and keyboard creation is always available.
-          </li>
+          <li>On a touch screen a tap adds an event, and a drag scrolls.</li>
         </ul>
       </section>
 
@@ -311,7 +364,7 @@ export default function EventCalendarPage() {
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Event shape</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">An event</h2>
         <PropsTable props={eventShape} />
       </section>
     </div>

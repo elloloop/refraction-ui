@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
 import 'widget_test_helper.dart';
+import 'theme_sweep.dart';
 
 const _items = [
   RefractionPinnedItem(id: 'a', author: 'Ada', snippet: 'First'),
@@ -211,5 +212,72 @@ void main() {
       '1 of 1',
     );
     expect(words, 'Pinned message 1 of 1. Ada: a b${'c' * 116}…');
+  });
+
+  expectReadableInEveryTheme(
+    'a pinned bar, wide, narrow and small',
+    () => Column(
+      spacing: 16,
+      children: [
+        RefractionPinnedBar(
+          items: _items,
+          initialIndex: 1,
+          onOpen: (_) {},
+          onOpenList: () {},
+          onUnpin: (_) {},
+        ),
+        SizedBox(
+          width: 300,
+          child: RefractionPinnedBar(items: _items, onUnpin: (_) {}),
+        ),
+        const RefractionPinnedBar(items: _items, initiallyCollapsed: true),
+        RefractionPinnedBar(items: _items.sublist(0, 1)),
+      ],
+    ),
+  );
+
+  testWidgets('its own style wins over the one of the theme, field by field', (
+    tester,
+  ) async {
+    const brand = Color(0xFF112233);
+    const own = Color(0xFF445566);
+    Future<void> show([RefractionPinnedBarStyle? style]) => tester.pumpWidget(
+      themed(
+        RefractionPinnedBar(items: _items, style: style),
+        theme: RefractionThemeData.light().copyWith(
+          componentStyles: const [
+            RefractionPinnedBarStyle(
+              iconColor: brand,
+              snippetStyle: TextStyle(color: brand, fontSize: 17),
+            ),
+          ],
+        ),
+      ),
+    );
+    Color? pin() =>
+        tester.widget<Icon>(find.byIcon(Icons.push_pin_outlined)).color;
+    TextStyle snippet() => tester.widget<Text>(find.text('First')).style!;
+
+    await show();
+    expect(pin(), brand);
+    expect(snippet().color, brand);
+    expect(snippet().fontSize, 17);
+
+    await show(
+      const RefractionPinnedBarStyle(snippetStyle: TextStyle(color: own)),
+    );
+    expect(pin(), brand);
+    expect(snippet().color, own);
+    expect(snippet().fontSize, 17);
+  });
+
+  testWidgets('the place of the only message is not written', (tester) async {
+    await tester.pumpWidget(
+      themed(
+        RefractionPinnedBar(items: _items.sublist(0, 1), onOpen: (_) {}),
+        width: 600,
+      ),
+    );
+    expect(find.text('1 of 1'), findsNothing);
   });
 }

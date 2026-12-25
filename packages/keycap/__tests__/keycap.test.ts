@@ -11,7 +11,9 @@ import {
   formatKeyLegendLabel,
   DEFAULT_KEYCAP_PLATFORM,
   KEY_LEGEND_SIDE_NAMES,
+  keycapTokens,
   keycapVariants,
+  keyLegendClass,
   keyLegendSideClass,
 } from '../src/index.js'
 import { formatShortcut } from '@refraction-ui/keyboard-shortcut'
@@ -192,21 +194,21 @@ describe('createKeycap', () => {
 
 describe('styles', () => {
   it('sizes use rem text classes', () => {
-    expect(keycapVariants({ size: 'sm' })).toContain('text-xs')
-    expect(keycapVariants({ size: 'md' })).toContain('text-sm')
-    expect(keycapVariants({ size: 'lg' })).toContain('text-base')
+    expect(keycapVariants({ size: 'sm' })).toContain('var(--font-size-xs,0.75rem)')
+    expect(keycapVariants({ size: 'md' })).toContain('var(--font-size-sm,0.875rem)')
+    expect(keycapVariants({ size: 'lg' })).toContain('var(--font-size-base,1rem)')
   })
 
   it('pressed changes shape, not only colour', () => {
     const pressed = keycapVariants({ pressed: 'true' })
     expect(pressed).toContain('translate-y-px')
-    expect(pressed).not.toContain('border-b-2')
-    expect(keycapVariants({ pressed: 'false' })).toContain('border-b-2')
+    expect(pressed).not.toContain('border-b-[length:var(--rfr-keycap-lip-width,2px)]')
+    expect(keycapVariants({ pressed: 'false' })).toContain('border-b-[length:var(--rfr-keycap-lip-width,2px)]')
   })
 
   it('highlighted adds a ring', () => {
-    expect(keycapVariants({ highlighted: 'true' })).toContain('ring-2')
-    expect(keycapVariants({ highlighted: 'false' })).not.toContain('ring-2')
+    expect(keycapVariants({ highlighted: 'true' })).toContain('--rfr-keycap-ring-highlighted')
+    expect(keycapVariants({ highlighted: 'false' })).not.toContain('--rfr-keycap-ring-highlighted')
   })
 
   it('stops transitions under reduced motion', () => {
@@ -216,5 +218,29 @@ describe('styles', () => {
   it('uses tokens only', () => {
     const all = [keycapVariants({ pressed: 'true', highlighted: 'true' }), keyLegendSideClass].join(' ')
     expect(all).not.toMatch(/#[0-9a-f]{3,6}|rgb\(|\bpx-\[|text-\[\d+px\]/i)
+  })
+
+  it('reads every custom property it declares, with the fallback it declares', () => {
+    const states = ['true', 'false'] as const
+    const everyClass = [
+      ...(['sm', 'md', 'lg'] as const).map((size) => keycapVariants({ size })),
+      ...states.flatMap((pressed) => states.map((highlighted) => keycapVariants({ pressed, highlighted }))),
+      keyLegendClass,
+      keyLegendSideClass,
+    ].join(' ')
+    for (const { variable, fallback } of Object.values(keycapTokens.tokens)) {
+      expect(everyClass).toContain(`var(${variable},${fallback.replaceAll(' ', '_')})`)
+    }
+  })
+
+  it('sets the fill once in every state, so that no two classes compete', () => {
+    for (const pressed of ['true', 'false'] as const) {
+      for (const highlighted of ['true', 'false'] as const) {
+        const classes = keycapVariants({ pressed, highlighted }).split(' ')
+        expect(classes.filter((name) => name.startsWith('bg-'))).toHaveLength(1)
+        expect(classes.filter((name) => name.startsWith('text-[color:'))).toHaveLength(1)
+        expect(classes.filter((name) => name.startsWith('border-[color:'))).toHaveLength(1)
+      }
+    }
   })
 })

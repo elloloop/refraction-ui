@@ -4,4 +4,4 @@ export {
   type CollapsibleAPI,
 } from './collapsible.js'
 
-export { collapsibleContentVariants } from './collapsible.styles.js'
+export { collapsibleContentVariants, collapsibleTokens, collapsibleTriggerVariants } from './collapsible.styles.js'

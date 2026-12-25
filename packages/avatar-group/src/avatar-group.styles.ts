@@ -1,25 +1,50 @@
-import { cva } from '@refraction-ui/shared'
+import {
+  avatarImageVariants,
+  avatarPresenceVariants,
+  avatarTextSizeClasses,
+  avatarVariants as singleAvatarVariants,
+} from '@refraction-ui/avatar'
+import { cn, cva } from '@refraction-ui/shared'
+import type { TokenContract } from '@refraction-ui/shared'
+
+/**
+ * Every custom property that belongs to the stack itself. Its avatars read
+ * Avatar's (`--rfr-avatar-*`: fill, text, corners, sizes, presence dot) and
+ * PresenceIndicator's colours, so a brand sets those once for both. Set on the
+ * group, they change the avatars in it alone.
+ */
+export const avatarGroupTokens: TokenContract = {
+  name: 'avatar-group',
+  tokens: {
+    border: { variable: '--rfr-avatar-group-border', fallback: 'hsl(var(--background))', description: 'Gap between avatars. Set it to the colour of the surface the group is on' },
+    'border-width': { variable: '--rfr-avatar-group-border-width', fallback: '2px', description: 'Width of that gap' },
+    'overlap-xs': { variable: '--rfr-avatar-group-overlap-xs', fallback: '0.125rem', description: 'How far an avatar lies over the one before, xs' },
+    'overlap-sm': { variable: '--rfr-avatar-group-overlap-sm', fallback: '0.25rem', description: 'How far an avatar lies over the one before, sm' },
+    overlap: { variable: '--rfr-avatar-group-overlap', fallback: '0.375rem', description: 'How far an avatar lies over the one before, default' },
+    'overlap-lg': { variable: '--rfr-avatar-group-overlap-lg', fallback: '0.5rem', description: 'How far an avatar lies over the one before, lg' },
+    'overlap-xl': { variable: '--rfr-avatar-group-overlap-xl', fallback: '0.75rem', description: 'How far an avatar lies over the one before, xl' },
+    'overflow-bg': { variable: '--rfr-avatar-group-overflow-bg', fallback: 'var(--rfr-avatar-bg,hsl(var(--muted)))', description: 'Fill of the "+N" badge' },
+    'overflow-fg': { variable: '--rfr-avatar-group-overflow-fg', fallback: 'var(--rfr-avatar-fg,hsl(var(--muted-foreground)))', description: 'Text of the "+N" badge' },
+    'overflow-bg-hover': { variable: '--rfr-avatar-group-overflow-bg-hover', fallback: 'hsl(var(--accent))', description: 'Fill of the "+N" button under the pointer' },
+    'overflow-fg-hover': { variable: '--rfr-avatar-group-overflow-fg-hover', fallback: 'hsl(var(--accent-foreground))', description: 'Text of the "+N" button under the pointer' },
+    ring: { variable: '--rfr-avatar-group-ring', fallback: 'hsl(var(--ring))', description: 'Focus ring of the "+N" button' },
+  },
+}
 
 /**
  * `isolate` keeps the presence dots' stacking inside the group: a dot is
  * raised over the next avatar in the stack, never over the rest of the page.
+ * The overlap grows with the avatars and stops short of the initials.
  */
-export const avatarGroupStyles =
-  'isolate flex items-center -space-x-2'
-
-/**
- * One avatar in the stack. It does not clip its content, so a presence dot
- * can sit over its edge; the image and the initials round themselves.
- */
-export const avatarVariants = cva({
-  base: 'relative inline-flex items-center justify-center rounded-full border-2 border-background bg-muted text-muted-foreground font-medium ring-2 ring-background',
+export const avatarGroupVariants = cva({
+  base: 'isolate flex items-center',
   variants: {
     size: {
-      xs: 'h-6 w-6 text-[0.625rem]',
-      sm: 'h-8 w-8 text-xs',
-      md: 'h-10 w-10 text-sm',
-      lg: 'h-12 w-12 text-base',
-      xl: 'h-16 w-16 text-xl',
+      xs: '[&>*+*]:[margin-inline-start:calc(var(--rfr-avatar-group-overlap-xs,0.125rem)*-1)]',
+      sm: '[&>*+*]:[margin-inline-start:calc(var(--rfr-avatar-group-overlap-sm,0.25rem)*-1)]',
+      md: '[&>*+*]:[margin-inline-start:calc(var(--rfr-avatar-group-overlap,0.375rem)*-1)]',
+      lg: '[&>*+*]:[margin-inline-start:calc(var(--rfr-avatar-group-overlap-lg,0.5rem)*-1)]',
+      xl: '[&>*+*]:[margin-inline-start:calc(var(--rfr-avatar-group-overlap-xl,0.75rem)*-1)]',
     },
   },
   defaultVariants: {
@@ -27,16 +52,41 @@ export const avatarVariants = cva({
   },
 })
 
-export const avatarOverflowBadgeVariants = cva({
-  base: 'relative inline-flex items-center justify-center rounded-full border-2 border-background bg-muted text-muted-foreground font-medium ring-2 ring-background',
+/** The group's classes at the default size. */
+export const avatarGroupStyles = avatarGroupVariants()
+
+// The gap to the avatar before, and a hairline inside the edge that keeps a
+// pale fill from melting into the page.
+const circle =
+  'select-none items-center justify-center leading-none [font-weight:var(--rfr-avatar-font-weight,500)] [box-shadow:0_0_0_var(--rfr-avatar-group-border-width,2px)_var(--rfr-avatar-group-border,hsl(var(--background))),inset_0_0_0_var(--rfr-avatar-border-width,var(--border-width,1px))_var(--rfr-avatar-border,hsl(var(--foreground)/0.08))]'
+
+const sizes = {
+  xs: `${singleAvatarVariants({ size: 'xs' })} ${avatarTextSizeClasses.xs}`,
+  sm: `${singleAvatarVariants({ size: 'sm' })} ${avatarTextSizeClasses.sm}`,
+  md: `${singleAvatarVariants({ size: 'md' })} ${avatarTextSizeClasses.md}`,
+  lg: `${singleAvatarVariants({ size: 'lg' })} ${avatarTextSizeClasses.lg}`,
+  xl: `${singleAvatarVariants({ size: 'xl' })} ${avatarTextSizeClasses.xl}`,
+}
+
+/**
+ * One avatar in the stack. It does not clip its content, so a presence dot
+ * can sit over its edge; the image and the initials round themselves.
+ */
+export const avatarVariants = cva({
+  base: `${circle} bg-[var(--rfr-avatar-bg,hsl(var(--muted)))] text-[color:var(--rfr-avatar-fg,hsl(var(--muted-foreground)))]`,
   variants: {
-    size: {
-      xs: 'h-6 w-6 text-[0.625rem]',
-      sm: 'h-8 w-8 text-xs',
-      md: 'h-10 w-10 text-sm',
-      lg: 'h-12 w-12 text-base',
-      xl: 'h-16 w-16 text-xl',
-    },
+    size: sizes,
+  },
+  defaultVariants: {
+    size: 'md',
+  },
+})
+
+/** The "+N" badge that ends the stack. */
+export const avatarOverflowBadgeVariants = cva({
+  base: `${circle} tabular-nums bg-[var(--rfr-avatar-group-overflow-bg,var(--rfr-avatar-bg,hsl(var(--muted))))] text-[color:var(--rfr-avatar-group-overflow-fg,var(--rfr-avatar-fg,hsl(var(--muted-foreground))))]`,
+  variants: {
+    size: sizes,
   },
   defaultVariants: {
     size: 'md',
@@ -45,40 +95,25 @@ export const avatarOverflowBadgeVariants = cva({
 
 /**
  * Added to the "+N" badge when it is a button: a pointer, a hover tint and a
- * keyboard focus ring (its background-coloured ring turns the ring colour).
+ * keyboard focus ring outside its gap.
  */
 export const avatarOverflowButtonStyles =
-  'cursor-pointer p-0 transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transition-none'
+  'cursor-pointer p-0 transition-colors hover:bg-[var(--rfr-avatar-group-overflow-bg-hover,hsl(var(--accent)))] hover:text-[color:var(--rfr-avatar-group-overflow-fg-hover,hsl(var(--accent-foreground)))] focus-visible:[outline:2px_solid_var(--rfr-avatar-group-ring,hsl(var(--ring)))] focus-visible:[outline-offset:2px] motion-reduce:transition-none'
 
 /** The photo, laid over the initials so they show until it loads. */
-export const avatarImageStyles =
-  'absolute inset-0 h-full w-full rounded-[inherit] object-cover'
+export const avatarImageStyles = avatarImageVariants()
 
 /** The initials, shown while the photo loads and when it fails. */
 export const avatarInitialsStyles =
   'flex h-full w-full items-center justify-center overflow-hidden rounded-[inherit]'
 
-export const avatarPresenceDotVariants = cva({
-  // Over the bottom end corner, above the next avatar in the stack.
-  base: 'absolute bottom-0 end-0 z-10 rounded-full border-2 border-background',
-  variants: {
-    size: {
-      xs: 'h-2 w-2',
-      sm: 'h-2.5 w-2.5',
-      md: 'h-3 w-3',
-      lg: 'h-3.5 w-3.5',
-      xl: 'h-4 w-4',
-    },
-    status: {
-      online: 'bg-success',
-      offline: 'bg-neutral',
-      away: 'bg-warning',
-      busy: 'bg-destructive',
-      dnd: 'bg-destructive',
-    },
-  },
-  defaultVariants: {
-    size: 'md',
-    status: 'offline',
-  },
-})
+/**
+ * Avatar's presence dot, raised above the next avatar in the stack. The gap
+ * around it is the one between the avatars.
+ */
+export function avatarPresenceDotVariants(props?: Parameters<typeof avatarPresenceVariants>[0]): string {
+  return cn(
+    avatarPresenceVariants(props),
+    'z-10 [&]:[box-shadow:0_0_0_var(--rfr-avatar-presence-border-width,2px)_var(--rfr-avatar-presence-border,var(--rfr-avatar-group-border,hsl(var(--background))))]',
+  )
+}

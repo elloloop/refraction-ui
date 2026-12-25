@@ -39,6 +39,14 @@ function render(ui: React.ReactElement) {
   })
 }
 
+it('leaves the slide on the page alone when it is drawn again', () => {
+  render(<SlideViewer slides={testSlides} />)
+  const slide = Array.from(container.querySelectorAll('p')).find((p) => p.textContent === 'Welcome')
+  expect(slide).toBeDefined()
+  render(<SlideViewer slides={[...testSlides]} />)
+  expect(container.contains(slide!)).toBe(true)
+})
+
 function viewer(): HTMLElement {
   const el = container.querySelector('[tabindex="0"]')
   if (!el) throw new Error('viewer container not rendered')
@@ -233,5 +241,65 @@ describe('SlideViewer interaction – bookmark toggle', () => {
 
     expect(bookmark.getAttribute('aria-pressed')).toBe('false')
     expect(bookmark.textContent).toBe('Bookmark')
+  })
+})
+
+describe('SlideViewer interaction – a deck that changes', () => {
+  it('shows slides that arrive later, from the initial slide on', () => {
+    render(React.createElement(SlideViewer, { slides: [], initialSlide: 2 }))
+    expect(container.textContent).toContain('0 / 0')
+
+    render(React.createElement(SlideViewer, { slides: testSlides, initialSlide: 2 }))
+    expect(container.textContent).toContain('3 / 5')
+    expect(container.textContent).toContain('Quiz question')
+  })
+
+  it('keeps the slide and the bookmarks when the deck is replaced', () => {
+    render(React.createElement(SlideViewer, { slides: testSlides }))
+    click(button('Next slide'))
+    click(button('Toggle bookmark'))
+
+    render(React.createElement(SlideViewer, { slides: testSlides.slice(0, 3) }))
+    expect(container.textContent).toContain('2 / 3')
+    expect(button('Toggle bookmark').getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('calls the callbacks of the latest render', () => {
+    const first = vi.fn()
+    const second = vi.fn()
+    render(React.createElement(SlideViewer, { slides: testSlides, onSlideChange: first }))
+    render(React.createElement(SlideViewer, { slides: testSlides, onSlideChange: second }))
+    click(button('Next slide'))
+    expect(first).not.toHaveBeenCalled()
+    expect(second).toHaveBeenCalledWith(1)
+  })
+})
+
+describe('SlideViewer interaction – keys and focus', () => {
+  it('leaves the arrow keys to a field inside a slide', () => {
+    render(
+      React.createElement(SlideViewer, {
+        slides: testSlides,
+        renderSlide: () => React.createElement('input', { 'aria-label': 'Answer' }),
+      }),
+    )
+    const event = keyDown(container.querySelector('input') as HTMLElement, 'ArrowRight')
+    expect(event.defaultPrevented).toBe(false)
+    expect(container.textContent).toContain('1 / 5')
+  })
+
+  it('takes the focus when Previous turns off on the first slide', () => {
+    render(React.createElement(SlideViewer, { slides: testSlides, initialSlide: 1 }))
+    button('Previous slide').focus()
+    click(button('Previous slide'))
+    expect(document.activeElement).toBe(viewer())
+  })
+
+  it('starts the next slide at its top', () => {
+    render(React.createElement(SlideViewer, { slides: testSlides }))
+    const region = container.querySelector('[role="region"]') as HTMLElement
+    region.scrollTop = 40
+    click(button('Next slide'))
+    expect(region.scrollTop).toBe(0)
   })
 })

@@ -1,17 +1,25 @@
 ---
-import { createCardGrid } from '@refraction-ui/card-grid'
+import { cardGridVariants, createCardGrid, type CardGridProps } from '@refraction-ui/card-grid'
 import { cn } from '@refraction-ui/shared'
 
-interface Props extends astroHTML.JSX.HTMLAttributes {}
+interface Props extends astroHTML.JSX.HTMLAttributes, CardGridProps {}
 
-const { class: className, ...props } = Astro.props
-const api = createCardGrid(props as any)
+const { class: className, columns, style, ...props } = Astro.props
+const api = createCardGrid({ columns })
+
+let gridStyle = style
+if (columns != null) {
+  gridStyle =
+    typeof style === 'string'
+      ? `--rfr-card-grid-count:${columns};${style}`
+      : { '--rfr-card-grid-count': columns, ...style }
+}
 ---
 
 <div
-  class={cn(className)}
-  {...api.dataAttributes}
-  {...props}
+  class={cn(cardGridVariants(), className)}
+  style={gridStyle}
+  {...{ ...api.dataAttributes, ...props }}
 >
   <slot />
 </div>

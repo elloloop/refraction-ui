@@ -12,6 +12,12 @@ export interface ColumnDef<T = Record<string, unknown>> {
    */
   accessor?: (row: T) => unknown
   /**
+   * Orders two rows of this column, ascending, in place of the order of their
+   * values: for a status, a size or a version. The table turns it around for a
+   * descending sort, and still puts rows without a value last.
+   */
+  compare?: (a: T, b: T) => number
+  /**
    * Custom cell renderer. Framework adapters narrow the return type (React:
    * `ReactNode`). When omitted the cell renders `String(accessor(row))`.
    */
@@ -45,6 +51,61 @@ export function getColumnValue<T>(col: { accessor?: (row: T) => unknown }, row: 
   return col.accessor ? col.accessor(row) : undefined
 }
 
+function isEmptyValue(value: unknown): boolean {
+  if (value instanceof Date) return Number.isNaN(value.getTime())
+  return value == null || value === '' || Number.isNaN(value)
+}
+
+/**
+ * How the values of a column compare. All of them decide it together: were a
+ * date compared as text with one value and by time with another, the order
+ * would not add up.
+ */
+function orderOfValues(values: unknown[]): (a: unknown, b: unknown) => number {
+  const inOrder = (a: number | bigint, b: number | bigint) => (a < b ? -1 : a > b ? 1 : 0)
+  if (values.every((value) => typeof value === 'number' || typeof value === 'bigint')) {
+    return (a, b) => inOrder(a as number | bigint, b as number | bigint)
+  }
+  if (values.every((value) => value instanceof Date)) {
+    return (a, b) => inOrder((a as Date).getTime(), (b as Date).getTime())
+  }
+  const collator = new Intl.Collator(undefined, { numeric: true })
+  return (a, b) => collator.compare(String(a), String(b))
+}
+
+/**
+ * Where each row stands when the column is sorted ascending. Rows that are
+ * equal share a rank, and a row without a value has none. `null` when the
+ * column has nothing to sort by.
+ */
+export function rankRows<T>(
+  col: Pick<ColumnDef<T>, 'accessor' | 'compare'>,
+  rows: T[],
+): Array<number | null> | null {
+  const { accessor, compare } = col
+  if (!accessor && !compare) return null
+
+  const entries = rows.map((row, index) => ({ row, index, value: getColumnValue(col, row) }))
+  const filled = accessor ? entries.filter(({ value }) => !isEmptyValue(value)) : entries
+  const order = orderOfValues(filled.map(({ value }) => value))
+  const compareEntries = (a: (typeof entries)[number], b: (typeof entries)[number]) =>
+    compare ? compare(a.row, b.row) : order(a.value, b.value)
+
+  const ranks: Array<number | null> = rows.map(() => null)
+  let rank = 0
+  filled.sort(compareEntries).forEach((entry, i) => {
+    if (i > 0 && compareEntries(filled[i - 1], entry) !== 0) rank += 1
+    ranks[entry.index] = rank
+  })
+  return ranks
+}
+
+/** Orders two ranks of `rankRows`. No rank goes last, in both directions. */
+export function compareRanks(a: number | null, b: number | null, direction: SortDirection): number {
+  if (a === null || b === null) return Number(a === null) - Number(b === null)
+  return direction === 'asc' ? a - b : b - a
+}
+
 /**
  * Stable React/DOM key for a row: `getRowKey` when given, else the row's
  * index. Prefer a `getRowKey` — index keys break row state on sort/filter.
@@ -55,6 +116,70 @@ export function resolveRowKey<T>(
   getRowKey?: (row: T, index: number) => string | number,
 ): string | number {
   return getRowKey ? getRowKey(row, index) : index
+}
+
+/** What a row is known by: its `getRowKey`, or its place in the data. */
+export type DataTableRowId = string | number
+
+/** Where each of these rows stands in the data. The same row may be there twice. */
+export function getRowPlaces<T>(data: readonly T[], rows: readonly T[]): number[] {
+  const places = new Map<T, number[]>()
+  data.forEach((row, place) => {
+    const known = places.get(row)
+    if (known) known.push(place)
+    else places.set(row, [place])
+  })
+  return rows.map((row) => places.get(row)!.shift()!)
+}
+
+export interface DataTablePage {
+  /** The page, from 1 */
+  page: number
+  totalPages: number
+  /** Index of its first row */
+  start: number
+  /** Index after its last row */
+  end: number
+}
+
+/**
+ * The rows that one page shows. A page that is not there gives the one closest
+ * to it. Without a `pageSize` one page has all rows.
+ */
+export function getTablePage(rowCount: number, page: number, pageSize = 0): DataTablePage {
+  const size = Math.trunc(pageSize)
+  if (!(size > 0 && size < rowCount)) return { page: 1, totalPages: 1, start: 0, end: rowCount }
+  const totalPages = Math.ceil(rowCount / size)
+  const shown = Math.min(Math.max(1, Math.trunc(page) || 1), totalPages)
+  return { page: shown, totalPages, start: (shown - 1) * size, end: Math.min(shown * size, rowCount) }
+}
+
+/** State of the box that selects all of these rows, as Checkbox takes it. */
+export function getSelectAllState(
+  selectedIds: readonly DataTableRowId[],
+  ids: readonly DataTableRowId[],
+): boolean | 'indeterminate' {
+  const selected = new Set(selectedIds)
+  const count = ids.filter((id) => selected.has(id)).length
+  if (count === 0) return false
+  return count === ids.length ? true : 'indeterminate'
+}
+
+/** The selection once these rows are ticked or unticked. All other rows stay as they were. */
+export function selectRows<Id extends DataTableRowId>(
+  selectedIds: readonly Id[],
+  ids: readonly Id[],
+  selected: boolean,
+): Id[] {
+  if (selected) return [...new Set([...selectedIds, ...ids])]
+  const unticked = new Set(ids)
+  return selectedIds.filter((id) => !unticked.has(id))
+}
+
+/** What the box of a row is called: by the first value that the row has. */
+export function getSelectRowLabel<T>(columns: Array<{ accessor?: (row: T) => unknown }>, row: T): string {
+  const name = columns.map((col) => getColumnValue(col, row)).find((value) => !isEmptyValue(value))
+  return name === undefined ? 'Select row' : `Select ${String(name)}`
 }
 
 export interface DataTableProps<T = Record<string, unknown>> {
@@ -133,17 +258,13 @@ export function createDataTable<T = Record<string, unknown>>(
     if (!sortBy) return filtered
 
     const col = columns.find((c) => c.id === sortBy)
-    if (!col?.accessor) return filtered
+    const ranks = col && rankRows(col, filtered)
+    if (!ranks) return filtered
 
-    return [...filtered].sort((a, b) => {
-      const aVal = getColumnValue(col, a)
-      const bVal = getColumnValue(col, b)
-      const aStr = String(aVal ?? '')
-      const bStr = String(bVal ?? '')
-
-      const cmp = aStr.localeCompare(bStr, undefined, { numeric: true })
-      return sortDir === 'asc' ? cmp : -cmp
-    })
+    return filtered
+      .map((row, index) => ({ row, rank: ranks[index] }))
+      .sort((a, b) => compareRanks(a.rank, b.rank, sortDir))
+      .map(({ row }) => row)
   }
 
   function sort(columnId: string): void {

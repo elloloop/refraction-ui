@@ -12,21 +12,21 @@ describe('Badge (React)', () => {
 
   it('applies default variant classes', () => {
     const html = renderToString(React.createElement(Badge, null, 'Default'))
-    expect(html).toContain('bg-primary')
+    expect(html).toContain('bg-[var(--rfr-badge-bg,hsl(var(--primary)))]')
   })
 
   it('applies destructive variant classes', () => {
     const html = renderToString(
       React.createElement(Badge, { variant: 'destructive' }, 'Error'),
     )
-    expect(html).toContain('bg-destructive')
+    expect(html).toContain('bg-[var(--rfr-badge-destructive-bg,hsl(var(--destructive)))]')
   })
 
   it('applies success variant with role="status"', () => {
     const html = renderToString(
       React.createElement(Badge, { variant: 'success' }, 'Active'),
     )
-    expect(html).toContain('bg-success')
+    expect(html).toContain('bg-[var(--rfr-badge-success-bg,hsl(var(--success)))]')
     expect(html).toContain('role="status"')
   })
 
@@ -34,7 +34,7 @@ describe('Badge (React)', () => {
     const html = renderToString(
       React.createElement(Badge, { variant: 'warning' }, 'Warning'),
     )
-    expect(html).toContain('bg-warning')
+    expect(html).toContain('bg-[var(--rfr-badge-warning-bg,hsl(var(--warning)))]')
     expect(html).toContain('role="status"')
   })
 
@@ -42,14 +42,14 @@ describe('Badge (React)', () => {
     const html = renderToString(
       React.createElement(Badge, { variant: 'outline' }, 'Outline'),
     )
-    expect(html).toContain('text-foreground')
+    expect(html).toContain('text-[color:var(--rfr-badge-outline-fg,hsl(var(--foreground)))]')
   })
 
   it('applies sm size classes', () => {
     const html = renderToString(
       React.createElement(Badge, { size: 'sm' }, 'Small'),
     )
-    expect(html).toContain('text-[0.625rem]')
+    expect(html).toContain('text-[length:var(--rfr-badge-font-size-sm,0.6875rem)]')
   })
 
   it('applies custom className', () => {
@@ -96,18 +96,18 @@ describe('Badge – each variant renders', () => {
 })
 
 describe('Badge – each size renders', () => {
-  it('sm size renders with text-[0.625rem]', () => {
+  it('sm size renders its own text size', () => {
     const html = renderToString(
       React.createElement(Badge, { size: 'sm' }, 'Small'),
     )
-    expect(html).toContain('text-[0.625rem]')
+    expect(html).toContain('text-[length:var(--rfr-badge-font-size-sm,0.6875rem)]')
   })
 
-  it('md size renders with text-xs', () => {
+  it('md size renders the xs step of the type scale', () => {
     const html = renderToString(
       React.createElement(Badge, { size: 'md' }, 'Medium'),
     )
-    expect(html).toContain('text-xs')
+    expect(html).toContain('text-[length:var(--rfr-badge-font-size,var(--font-size-xs,0.75rem))]')
   })
 })
 
@@ -117,7 +117,7 @@ describe('Badge – custom className appended', () => {
       React.createElement(Badge, { variant: 'success', className: 'extra-class' }, 'Test'),
     )
     expect(html).toContain('extra-class')
-    expect(html).toContain('bg-success')
+    expect(html).toContain('bg-[var(--rfr-badge-success-bg,hsl(var(--success)))]')
   })
 })
 
@@ -195,10 +195,18 @@ describe('Badge asChild (React)', () => {
     expect(html).toContain('<a')
     expect(html).toContain('href="/status"')
     expect(html).toContain('Active')
-    expect(html).toContain('bg-success')
+    expect(html).toContain('bg-[var(--rfr-badge-success-bg,hsl(var(--success)))]')
     expect(html).toContain('data-variant="success"')
-    expect(html).toContain('role="status"')
     expect(html).not.toContain('<div')
+  })
+
+  it('leaves a link a link in a status variant', () => {
+    for (const variant of ['success', 'warning', 'destructive', 'positive', 'caution', 'done'] as const) {
+      const html = renderToString(
+        React.createElement(Badge, { asChild: true, variant }, React.createElement('a', { href: '/status' }, 'Active')),
+      )
+      expect(html).not.toContain('role=')
+    }
   })
 
   it('merges the child className with badge classes', () => {
@@ -209,7 +217,7 @@ describe('Badge asChild (React)', () => {
         React.createElement('a', { href: '/x', className: 'child-class' }, 'x'),
       ),
     )
-    expect(html).toContain('bg-primary')
+    expect(html).toContain('bg-[var(--rfr-badge-bg,hsl(var(--primary)))]')
     expect(html).toContain('my-badge')
     expect(html).toContain('child-class')
   })

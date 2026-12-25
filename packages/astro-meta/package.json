@@ -20,7 +20,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage --passWithNoTests",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint __tests__ vitest.config.ts --ext .ts"
+    "lint": "eslint __tests__ browser_test vitest.config.ts --ext .ts,.tsx"
   },
   "peerDependencies": {
     "astro": ">=4.0.0"
@@ -135,6 +135,7 @@
     "@refraction-ui/astro-slot-picker": "workspace:*",
     "@refraction-ui/astro-social-auth-button": "workspace:*",
     "@refraction-ui/astro-sortable-list": "workspace:*",
+    "@refraction-ui/astro-spinner": "workspace:*",
     "@refraction-ui/astro-stat-grid": "workspace:*",
     "@refraction-ui/astro-status-indicator": "workspace:*",
     "@refraction-ui/astro-steps": "workspace:*",

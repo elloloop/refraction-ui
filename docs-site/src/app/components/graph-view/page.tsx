@@ -8,56 +8,100 @@ const graphViewProps = [
     name: 'nodes',
     type: 'GraphNode[]',
     description:
-      'Array of concept / module nodes. Each node has `id`, `x`, `y`, `label`, and an optional `state`.',
+      'What to draw: each node has an `id`, a `label`, the place of its middle, `x` and `y` in pixels, and an optional `state`. Without one it is `not-started`.',
   },
   {
     name: 'edges',
     type: 'GraphEdge[]',
-    description: 'Directed edges connecting nodes by `source` and `target` IDs.',
+    description: 'The arrows: each has an `id`, and the ids of the nodes it joins. It points from `source` to `target`.',
   },
   {
     name: 'onNodeClick',
     type: '(node: GraphNode) => void',
     description:
-      'Optional click handler. When provided the node chips become interactive buttons.',
+      'Called when a node is pressed. With it the nodes are buttons; without it they are only text. In Astro, set `interactive` and listen for `rfr-graph-node-click`, whose `detail` holds the `id`.',
   },
   {
     name: 'showLegend',
     type: 'boolean',
     default: 'false',
-    description: 'Render a legend showing per-state node counts.',
+    description: 'Shows what the colours mean, and how many nodes are in each state.',
+  },
+  {
+    name: 'labels',
+    type: 'Partial<GraphViewLabels>',
+    default: 'English',
+    description:
+      'Your own words, or another language: one for each state, `mastered`, `in-progress`, `not-started` and `highlight`, and `legend`, the name of the legend for screen readers.',
+  },
+  {
+    name: 'aria-label',
+    type: 'string',
+    default: "'Knowledge graph'",
+    description: 'What the graph is of, for screen readers.',
   },
   {
     name: 'className',
     type: 'string',
-    description: 'Additional CSS classes applied to the outer container.',
+    description: 'Classes for the frame. Set a height here; without one it is 20rem.',
   },
 ]
 
-const usageCode = `import { GraphView } from '@refraction-ui/react'
-import type { GraphNode, GraphEdge } from '@refraction-ui/react'
+const usageCode = `import { GraphView, type GraphEdge, type GraphNode } from '@refraction-ui/react'
 
 const nodes: GraphNode[] = [
-  { id: 'a', x: 100, y: 80,  label: 'Arrays',  state: 'mastered' },
-  { id: 'b', x: 100, y: 200, label: 'Sorting',  state: 'in-progress' },
-  { id: 'c', x: 100, y: 320, label: 'Graphs',   state: 'not-started' },
+  { id: 'arrays', x: 200, y: 60, label: 'Arrays', state: 'mastered' },
+  { id: 'searching', x: 100, y: 180, label: 'Searching', state: 'in-progress' },
+  { id: 'sorting', x: 300, y: 180, label: 'Sorting', state: 'not-started' },
 ]
 
 const edges: GraphEdge[] = [
-  { id: 'e1', source: 'a', target: 'b' },
-  { id: 'e2', source: 'b', target: 'c' },
+  { id: 'arrays-searching', source: 'arrays', target: 'searching' },
+  { id: 'arrays-sorting', source: 'arrays', target: 'sorting' },
 ]
 
-export function KnowledgeMap() {
+export function LearningPath() {
   return (
     <GraphView
       nodes={nodes}
       edges={edges}
       showLegend
       aria-label="Learning path"
-      className="min-h-[400px]"
+      className="h-80"
     />
   )
+}`
+
+const astroCode = `---
+import { GraphView } from '@refraction-ui/astro'
+
+const nodes = [
+  { id: 'arrays', x: 200, y: 60, label: 'Arrays', state: 'mastered' },
+  { id: 'searching', x: 100, y: 180, label: 'Searching', state: 'in-progress' },
+  { id: 'sorting', x: 300, y: 180, label: 'Sorting', state: 'not-started' },
+]
+
+const edges = [
+  { id: 'arrays-searching', source: 'arrays', target: 'searching' },
+  { id: 'arrays-sorting', source: 'arrays', target: 'sorting' },
+]
+---
+
+<GraphView nodes={nodes} edges={edges} showLegend aria-label="Learning path" class="h-80" />`
+
+const wordsCode = `<GraphView
+  nodes={nodes}
+  edges={edges}
+  showLegend
+  labels={{ mastered: 'Done', 'in-progress': 'Under way', 'not-started': 'Planned', highlight: 'Next' }}
+/>`
+
+const brandCode = `:root {
+  --rfr-graph-view-edge-fg: hsl(var(--primary) / 0.5);
+  --rfr-graph-view-node-radius: 999px;
+  --rfr-graph-view-node-mastered-bg: hsl(var(--success));
+  --rfr-graph-view-node-mastered-fg: hsl(var(--success-foreground));
+  --rfr-graph-view-node-mastered-border: hsl(var(--success));
 }`
 
 export default function GraphViewPage() {
@@ -65,50 +109,56 @@ export default function GraphViewPage() {
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Graph View</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          A read-only knowledge and dependency graph rendered inside an InfiniteCanvas
-          (pan + zoom). Concept nodes are coloured by mastery state; edges are smooth
-          SVG curves. Designed for goal graphs, learning maps, and package dependency
-          visualisations.
+          What leads to what: topics joined by arrows, each in the colour of how far you are with it. Drag to move
+          around, and zoom in and out. You say where each node goes.
         </p>
       </div>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Knowledge map</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Learning path</h2>
         <p className="text-sm text-muted-foreground">
-          A typical algorithm learning map with all four mastery states and an
-          auto-generated legend. Pan and zoom with the InfiniteCanvas controls.
+          The topics of a course, and which comes before which. With{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">showLegend</code> a legend counts the
+          topics in each state.
         </p>
-        <GraphViewExamples section="knowledge-map" />
+        <GraphViewExamples section="learning-path" />
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Node states + legend</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">States</h2>
         <p className="text-sm text-muted-foreground">
-          The four node states:{' '}
-          <code className="text-xs bg-muted px-1 rounded">mastered</code>,{' '}
-          <code className="text-xs bg-muted px-1 rounded">in-progress</code>,{' '}
-          <code className="text-xs bg-muted px-1 rounded">not-started</code>, and{' '}
-          <code className="text-xs bg-muted px-1 rounded">highlight</code>. The
-          legend is driven by{' '}
-          <code className="text-xs bg-muted px-1 rounded">showLegend</code>.
+          Every node has one of four states:{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">mastered</code>,{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">in-progress</code>,{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">not-started</code> or{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">highlight</code>, for the one to look at.
         </p>
-        <GraphViewExamples section="node-states" />
+        <GraphViewExamples section="states" />
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Dependency graph</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Choose a node</h2>
         <p className="text-sm text-muted-foreground">
-          Package dependency graph with an <code className="text-xs bg-muted px-1 rounded">onNodeClick</code>{' '}
-          handler. When a handler is provided the node chips become focusable
-          buttons — click any node to see its label below.
+          With <code className="text-xs bg-muted px-1 rounded-sm">onNodeClick</code> the nodes are buttons, which the
+          keyboard reaches too. Press a topic to see what comes before it and after it.
         </p>
-        <GraphViewExamples section="dependency-graph" />
+        <GraphViewExamples section="choose" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Your own words</h2>
+        <p className="text-sm text-muted-foreground">
+          <code className="text-xs bg-muted px-1 rounded-sm">labels</code> renames the states, or translates them, in
+          the legend and for screen readers.
+        </p>
+        <GraphViewExamples section="words" />
+        <CodeBlock code={wordsCode} language="tsx" />
       </section>
 
       <section className="space-y-3">
@@ -118,7 +168,16 @@ export default function GraphViewPage() {
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
-        <CodeBlock frameworks={{ react: usageCode, astro: '<!-- Astro SSR static graph via GraphView.astro -->' }} />
+        <CodeBlock frameworks={{ react: usageCode, astro: astroCode }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          The graph follows the theme until you set its custom properties, and the legend follows the nodes.{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">graphViewTokens</code> lists them all.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <div className="h-px bg-border" />

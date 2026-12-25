@@ -2,92 +2,160 @@ import { EmojiPickerExamples } from './examples'
 import { PropsTable } from '@/components/props-table'
 import { CodeBlock } from '@/components/code-block'
 import { InstallCommand } from '@/components/install-command'
-const emojiProps = [
-  { name: 'onSelect', type: '(emoji: EmojiEntry) => void', description: 'Called with the selected emoji entry (glyph, name, category, keywords, shortcode).' },
-  { name: 'onStickerSelect', type: '(sticker: StickerItem) => void', description: 'Called with the selected sticker.' },
-  { name: 'recentEmojis', type: 'EmojiEntry[]', description: 'Initial recents, most-recent-first.' },
-  { name: 'emojiRenderer', type: '(emoji: EmojiEntry) => ReactNode', default: 'twemojiRenderer', description: 'Render seam. Default paints uniform Twemoji SVGs; pass nativeEmojiRenderer (or your own) to swap.' },
-  { name: 'twemojiBaseUrl', type: 'string', description: 'Base URL for Twemoji assets — point at a self-hosted mirror to avoid the public CDN.' },
-  { name: 'stickerSets', type: 'StickerSet[]', default: '[STARTER_STICKER_SET]', description: 'Sticker sets for the ⭐ tab. Pass [] to hide the tab; pass host/third-party packs to extend it.' },
-  { name: 'stickerRenderer', type: '(sticker: StickerItem) => ReactNode', default: 'defaultStickerRenderer', description: 'Sticker render seam (svg / image / lottie). Supply a Lottie player here for animated Lottie stickers.' },
-  { name: 'className', type: 'string', description: 'Additional CSS classes.' },
+
+const emojiPickerProps = [
+  { name: 'onSelect', type: '(emoji: EmojiEntry) => void', description: 'An emoji was picked: its `emoji`, `name`, `category`, `keywords` and `shortcode`. In Astro, listen for `rfr-emoji-select`; its `detail` has the first three.' },
+  { name: 'recentEmojis', type: 'EmojiEntry[]', default: '[]', description: 'The ones used last, the latest first, to start with. The picker adds what is picked, and keeps 20.' },
+  { name: 'emojiRenderer', type: '(emoji: EmojiEntry) => ReactNode', default: 'twemojiRenderer', description: 'Draws each emoji. `nativeEmojiRenderer` leaves them to the system. React only.' },
+  { name: 'emojiArtwork', type: 'boolean', default: 'false', description: 'Draws the emoji with Twemoji. Astro only; React does so unless `emojiRenderer` says otherwise.' },
+  { name: 'twemojiBaseUrl', type: 'string', default: 'jsDelivr, a fixed version', description: 'The folder that holds the Twemoji pictures. Set it to serve them yourself.' },
+  { name: 'category', type: 'EmojiCategory', default: "'smileys'", description: 'The category it starts on. Astro only.' },
+  { name: 'stickerSets', type: 'StickerSet[]', default: '[STARTER_STICKER_SET]', description: 'What is on the sticker tab. `[]` leaves the tab out.' },
+  { name: 'onStickerSelect', type: '(sticker: StickerItem) => void', description: 'A sticker was picked. In Astro, listen for `rfr-sticker-select`; its `detail` has the `id` and the `label`.' },
+  { name: 'stickerRenderer', type: '(sticker: StickerItem) => ReactNode', default: 'defaultStickerRenderer', description: 'Draws each sticker. A Lottie sticker needs one of your own, with a player. React only.' },
+  { name: 'className', type: 'string', description: 'More classes for the picker. One that sets the width or the height wins. In Astro this is `class`.' },
 ]
-const usageCode = `import { EmojiPicker } from '@refraction-ui/react'
 
-export function MyComponent() {
-  // Uniform Twemoji glyphs by default; onSelect gives the full entry.
-  return <EmojiPicker onSelect={(e) => console.log(e.emoji, e.shortcode)} />
+const emojiTextProps = [
+  { name: 'text', type: 'string', description: 'The text, with any emoji in it.' },
+  { name: 'emojiArtwork', type: 'boolean', default: 'false', description: 'Draws the emoji with Twemoji. Left out, no picture is asked for.' },
+  { name: 'twemojiBaseUrl', type: 'string', default: 'jsDelivr, a fixed version', description: 'The folder that holds the Twemoji pictures.' },
+]
+
+const usageCode = `import { useState } from 'react'
+import { EmojiPicker, Textarea } from '@refraction-ui/react'
+
+export function MessageField() {
+  const [message, setMessage] = useState('')
+
+  return (
+    <>
+      <Textarea
+        aria-label="Message"
+        value={message}
+        onChange={(event) => setMessage(event.target.value)}
+      />
+      <EmojiPicker onSelect={({ emoji }) => setMessage((text) => text + emoji)} />
+    </>
+  )
 }`
-const seamCode = `import { EmojiPicker, nativeEmojiRenderer } from '@refraction-ui/react'
 
-// Swap the uniform Twemoji default for OS-native glyphs — data + picker unchanged.
+const astroCode = `---
+import { EmojiPicker, Textarea } from '@refraction-ui/astro'
+---
+
+<Textarea id="message" aria-label="Message" />
+<EmojiPicker id="emoji" emojiArtwork />
+
+<script>
+  const message = document.querySelector<HTMLTextAreaElement>('#message')
+
+  document.querySelector('#emoji')?.addEventListener('rfr-emoji-select', (event) => {
+    if (message) message.value += (event as CustomEvent).detail.emoji
+  })
+</script>`
+
+const artworkCode = `import { EmojiPicker, nativeEmojiRenderer } from '@refraction-ui/react'
+
+// The emoji of the system, and no pictures to load
 <EmojiPicker emojiRenderer={nativeEmojiRenderer} />
 
-// Or self-host the uniform assets (no public CDN):
+// Twemoji, from your own server
 <EmojiPicker twemojiBaseUrl="/emoji" />`
+
+const artworkAstroCode = `---
+import { EmojiPicker } from '@refraction-ui/astro'
+---
+
+<!-- The emoji of the system, and no pictures to load -->
+<EmojiPicker />
+
+<!-- Twemoji, from your own server -->
+<EmojiPicker emojiArtwork twemojiBaseUrl="/emoji" />`
+
+const textCode = `import { EmojiText } from '@refraction-ui/react'
+
+<EmojiText emojiArtwork text="We won 🎉 thank you ❤️" />`
+
+const textAstroCode = `---
+import { EmojiText } from '@refraction-ui/astro'
+---
+
+<EmojiText emojiArtwork text="We won 🎉 thank you ❤️" />`
+
+const stickersCode = `import { EmojiPicker, STARTER_STICKER_SET, type StickerSet } from '@refraction-ui/react'
+
+const rowing: StickerSet = {
+  id: 'rowing',
+  label: 'Rowing club',
+  stickers: [
+    { id: 'oars', label: 'Crossed oars', kind: 'image', source: '/stickers/oars.webp' },
+  ],
+}
+
+export function StickerPicker({ onSend }: { onSend: (id: string) => void }) {
+  return (
+    <EmojiPicker
+      stickerSets={[rowing, STARTER_STICKER_SET]}
+      onStickerSelect={({ id }) => onSend(id)}
+    />
+  )
+}`
+
+const stickersAstroCode = `---
+import { EmojiPicker } from '@refraction-ui/astro'
+
+const oars = { id: 'oars', label: 'Crossed oars', kind: 'image', source: '/stickers/oars.webp' } as const
+---
+
+<EmojiPicker
+  id="stickers"
+  stickerSets={[{ id: 'rowing', label: 'Rowing club', stickers: [oars] }]}
+/>
+
+<script>
+  document.querySelector('#stickers')?.addEventListener('rfr-sticker-select', (event) => {
+    console.log((event as CustomEvent).detail.id)
+  })
+</script>`
+
+const brandCode = `/* On :root for every emoji picker, or on any element around one. */
+:root {
+  --rfr-emoji-picker-width: 24rem;
+  --rfr-emoji-picker-height: 26rem;
+  --rfr-emoji-picker-cell-size: 3rem;
+  --rfr-emoji-picker-emoji-size: 2rem;
+  --rfr-emoji-picker-field-radius: 999px;
+  --rfr-emoji-picker-tab-filter: none; /* every tab in full color */
+
+  /* These two are read by every menu. */
+  --rfr-menu-radius: 1.5rem;
+  --rfr-menu-item-bg-active: hsl(var(--primary) / 0.15);
+}`
+
+const Code = ({ children }: { children: React.ReactNode }) => (
+  <code className="whitespace-nowrap text-xs bg-muted px-1 rounded-sm">{children}</code>
+)
+
 export default function EmojiPickerPage() {
   return (
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">Component</span>
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
+            Component
+          </span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Emoji Picker</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          The full modern emoji set (~1,900 base emoji, Unicode 16.0) with category tabs, fuzzy
-          search, recents, and a stickers tab. One shared dataset in{' '}
-          <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">@refraction-ui/emoji-picker</code>{' '}
-          backs the picker, the composer&apos;s <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">:</code>{' '}
-          trigger, and rich-editor shortcodes — they never diverge.
+          All 1,906 emoji of Unicode 16, by category or by search, with the ones used last on top and
+          stickers beside them.
         </p>
       </div>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Examples</h2>
-        <p className="text-sm text-muted-foreground">Browse categories or search, and click an emoji to select it. Category switches, hover, and press are animated (reduced-motion aware).</p>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Example</h2>
         <EmojiPickerExamples section="basic" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Uniform rendering (the render seam)</h2>
-        <p className="text-sm text-muted-foreground">
-          Native emoji look different on every OS. By default the picker renders{' '}
-          <strong>uniform Twemoji SVGs</strong> (lazily loaded, one small file per glyph) so everyone
-          sees the same set — WhatsApp&apos;s approach. Rendering flows through a single{' '}
-          <code className="text-xs bg-muted px-1 rounded">emojiRenderer</code> seam
-          (<code className="text-xs bg-muted px-1 rounded">codepoint → ReactNode</code>), so you can
-          swap to native glyphs, a self-hosted mirror, or another set (Noto/Fluent/Lottie) with one
-          prop — the data and the picker are untouched.
-        </p>
-        <EmojiPickerExamples section="seam" />
-        <CodeBlock frameworks={{ react: seamCode, astro: '<EmojiPicker twemojiBaseUrl="/emoji" />' }} />
-        <p className="text-xs text-muted-foreground">
-          <strong>Attribution:</strong> Twemoji graphics are © Twitter and the Twemoji contributors,
-          licensed <a className="underline" href="https://creativecommons.org/licenses/by/4.0/">CC-BY 4.0</a>.
-          Apps shipping the default Twemoji renderer must preserve this attribution.
-        </p>
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Keyboard Unicode text</h2>
-        <p>EmojiText matches complete graphemes against the same artwork inventory as Flutter. Unsupported modifiers and text-presentation sequences stay native. Unicode remains selectable text; the native glyph stays visible while an image loads or fails. Artwork is opt-in with emojiArtwork. The artwork uses static Twemoji; animated Noto requires a host renderer.</p>
-        <EmojiPickerExamples section="unicode" />
-        <CodeBlock frameworks={{ react: `import { EmojiText } from '@refraction-ui/react'\n<EmojiText emojiArtwork text="Family 👨‍👩‍👧‍👦 · flag 🇬🇧 · keycap 1️⃣" />`, astro: `---\nimport { EmojiText } from '@refraction-ui/astro'\n---\n<EmojiText emojiArtwork text="Family 👨‍👩‍👧‍👦 · flag 🇬🇧 · keycap 1️⃣" twemojiBaseUrl="/emoji" />` }} />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Stickers</h2>
-        <p className="text-sm text-muted-foreground">
-          The ⭐ tab renders <code className="text-xs bg-muted px-1 rounded">stickerSets</code>. A small
-          bundled starter pack ships by default (one sticker self-animates via SMIL to prove the
-          animated path); host or future packs plug in through the same prop, and the{' '}
-          <code className="text-xs bg-muted px-1 rounded">stickerRenderer</code> seam supports{' '}
-          <code className="text-xs bg-muted px-1 rounded">svg</code>,{' '}
-          <code className="text-xs bg-muted px-1 rounded">image</code> (static or animated WebP), and{' '}
-          <code className="text-xs bg-muted px-1 rounded">lottie</code> (supply a player). Pass{' '}
-          <code className="text-xs bg-muted px-1 rounded">stickerSets={'{[]}'}</code> to hide the tab.
-        </p>
-        <EmojiPickerExamples section="stickers" />
       </section>
 
       <section className="space-y-3">
@@ -95,8 +163,92 @@ export default function EmojiPickerPage() {
         <InstallCommand frameworkPackages={{ react: '@refraction-ui/react', astro: '@refraction-ui/astro' }} />
       </section>
 
-      <section className="space-y-4"><h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2><CodeBlock frameworks={{ react: usageCode, astro: `---\nimport { EmojiPicker } from '@refraction-ui/astro'\n---\n<EmojiPicker />` }} /></section>
-      <section className="space-y-4"><h2 className="text-xl font-semibold tracking-tight text-foreground">Props</h2><PropsTable props={emojiProps} /></section>
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
+        <p className="text-sm text-muted-foreground">
+          The picker is only the panel. To open it from a button, put it in a popover.
+        </p>
+        <CodeBlock frameworks={{ react: usageCode, astro: astroCode }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Whose drawings</h2>
+        <p className="text-sm text-muted-foreground">
+          Every system draws emoji its own way. In React the picker shows Twemoji, so that everyone sees the
+          same ones; each is a small picture, loaded as it comes into view. Pass{' '}
+          <Code>nativeEmojiRenderer</Code> for those of the system, or a function of your own for any other
+          set. In Astro the emoji are the system&apos;s until you set <Code>emojiArtwork</Code>.
+        </p>
+        <EmojiPickerExamples section="artwork" />
+        <CodeBlock frameworks={{ react: artworkCode, astro: artworkAstroCode }} />
+        <p className="text-sm text-muted-foreground">
+          Twemoji is © Twitter and its contributors, under{' '}
+          <a
+            className="text-primary underline underline-offset-4"
+            href="https://creativecommons.org/licenses/by/4.0/"
+          >
+            CC BY 4.0
+          </a>
+          . An app that shows it has to say so, for example on its About page.
+        </p>
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Emoji in a text</h2>
+        <p className="text-sm text-muted-foreground">
+          <Code>EmojiText</Code> draws the emoji people typed the way the picker does. They stay text, to
+          select and to copy. An emoji without a picture, or whose picture does not load, is drawn by the
+          system.
+        </p>
+        <EmojiPickerExamples section="text" />
+        <CodeBlock frameworks={{ react: textCode, astro: textAstroCode }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Stickers</h2>
+        <p className="text-sm text-muted-foreground">
+          The last tab holds stickers. A small set comes with the picker; add your own with{' '}
+          <Code>stickerSets</Code>, as SVG or as pictures, or pass an empty list to leave the tab out. A
+          sticker that moves holds still for people who ask for less motion, if it is an SVG.
+        </p>
+        <EmojiPickerExamples section="stickers" />
+        <CodeBlock frameworks={{ react: stickersCode, astro: stickersAstroCode }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          A brand sets any of these custom properties, for the whole app or on one element. Each one left out
+          follows the theme, and a row holds as many emoji as fit. <Code>emojiPickerTokens</Code> lists its
+          own, <Code>menuTokens</Code> those every menu shares.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Keyboard</h2>
+        <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
+          <li>
+            Tab goes from the search to the tabs, to the emoji, and out of the picker. It comes back to the emoji it
+            left.
+          </li>
+          <li>The arrow keys move between the tabs, and between the emoji or stickers by row and column.</li>
+          <li>Home and End go to the ends of a row, and with Ctrl or ⌘ to the first and the last emoji.</li>
+          <li>Enter and Space pick, and the focus stays, to pick another.</li>
+        </ul>
+      </section>
+
+      <div className="h-px bg-border" />
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Props</h2>
+        <PropsTable props={emojiPickerProps} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">EmojiText</h2>
+        <PropsTable props={emojiTextProps} />
+      </section>
     </div>
   )
 }

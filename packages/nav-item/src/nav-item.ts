@@ -7,8 +7,8 @@ export const NAV_ITEM_COUNT_OVERFLOW_SUFFIX = '+'
 /** Joins the label and the spoken count in the accessible name ("Chats, 2 unread"). */
 export const NAV_ITEM_NAME_SEPARATOR = ', '
 
-/** Gap, in CSS pixels, between a collapsed item and its tooltip. */
-export const NAV_ITEM_TOOLTIP_GAP_PX = 8
+/** Gap, in CSS pixels, between a collapsed item and its tooltip: the one every tooltip has. */
+export const NAV_ITEM_TOOLTIP_GAP_PX = 6
 
 /**
  * Turns a count into the phrase spoken after the label.

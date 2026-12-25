@@ -2,6 +2,7 @@
 import {
   createFileTree,
   fileTreeVariants,
+  fileTreeListClass,
   type FileTreeNode,
 } from '@refraction-ui/file-tree'
 import { cn } from '@refraction-ui/shared'
@@ -10,13 +11,13 @@ import FileTreeItems from './FileTreeItems.astro'
 interface Props extends astroHTML.JSX.HTMLAttributes {
   /** Root-level nodes of the tree. */
   nodes?: FileTreeNode[]
-  /** Expanded node ids (static SSR expansion state). */
+  /** Expanded node ids that the page keeps: a press only tells it of the change. */
   expandedIds?: string[]
-  /** Initial expanded node ids (alias of `expandedIds` for uncontrolled usage). */
+  /** Expanded node ids to start with. */
   defaultExpandedIds?: string[]
-  /** Selected node id (`null` = none). */
+  /** Selected node id (`null` = none) that the page keeps: a press only tells it of the change. */
   selectedId?: string | null
-  /** Initial selected node id (alias of `selectedId` for uncontrolled usage). */
+  /** Selected node id to start with. */
   defaultSelectedId?: string | null
   /** Accessible label for the tree (default `'File tree'`). */
   'aria-label'?: string
@@ -33,8 +34,6 @@ const {
   ...props
 } = Astro.props
 
-// The headless core resolves the node model, expansion, selection, and the
-// treeview ARIA objects; SSR renders the resulting visible rows statically.
 const api = createFileTree({
   nodes,
   expandedIds: expandedIds ?? defaultExpandedIds,
@@ -47,7 +46,13 @@ const firstVisibleId = api.getVisibleItems()[0]?.node.id
 ---
 
 <div class={cn(fileTreeVariants(), className)} {...props}>
-  <ul {...api.getTreeAria()} class="m-0 p-0" data-rfr-file-tree>
+  <ul
+    {...api.getTreeAria()}
+    class={fileTreeListClass}
+    data-rfr-file-tree
+    data-rfr-expanded-by-page={expandedIds ? '' : undefined}
+    data-rfr-selected-by-page={selectedId !== undefined ? '' : undefined}
+  >
     <FileTreeItems
       nodes={state.nodes}
       depth={1}
@@ -60,27 +65,101 @@ const firstVisibleId = api.getVisibleItems()[0]?.node.id
 </div>
 
 <script>
-  document.querySelectorAll<HTMLElement>('[data-rfr-file-tree]').forEach((root) => {
-    if (root.hasAttribute('data-rfr-file-tree-init')) return
-    root.setAttribute('data-rfr-file-tree-init', '')
+  import {
+    createFileTree,
+    fileTreeChevronVariants,
+    fileTreeIconPaths,
+    fileTreeItemVariants,
+    type FileTreeNode,
+  } from '@refraction-ui/file-tree'
 
-    // SSR-static component: expansion/selection are props. Activation is
-    // delivered as bubbling CustomEvents (`rfr-file-tree-select` /
-    // `rfr-file-tree-toggle`); the consumer re-renders with the new state.
-    root.addEventListener('click', (e) => {
-      const item = (e.target as HTMLElement).closest<HTMLElement>('[data-rfr-file-tree-item]')
-      if (!item || item.getAttribute('data-disabled') === 'true') return
-      const id = item.getAttribute('data-rfr-node-id')
-      if (!id) return
-      root.dispatchEvent(new CustomEvent('rfr-file-tree-select', { detail: { id }, bubbles: true }))
-      if (item.getAttribute('data-rfr-has-children') === 'true') {
-        root.dispatchEvent(
-          new CustomEvent('rfr-file-tree-toggle', {
-            detail: { id, expanded: item.getAttribute('aria-expanded') !== 'true' },
-            bubbles: true,
-          }),
-        )
+  const ROW = '[data-rfr-file-tree-item]'
+  const KEYS = new Set(['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter', ' '])
+
+  function initFileTrees() {
+    document.querySelectorAll<HTMLElement>('[data-rfr-file-tree]').forEach((root) => {
+      if (root.hasAttribute('data-rfr-file-tree-init')) return
+      root.setAttribute('data-rfr-file-tree-init', '')
+
+      const rows = [...root.querySelectorAll<HTMLElement>(ROW)]
+      const idOf = (row: HTMLElement) => row.dataset.rfrNodeId!
+      const rowOf = (event: Event) => (event.target as Element).closest<HTMLElement>(ROW)
+      const childrenOf = (row: HTMLElement) => row.nextElementSibling as HTMLElement | null
+      const nodesIn = (list: Element): FileTreeNode[] =>
+        [...list.children].map((item) => {
+          const row = item.querySelector<HTMLElement>(ROW)!
+          const children = childrenOf(row)
+          return {
+            id: idOf(row),
+            label: row.textContent?.trim() ?? '',
+            disabled: row.dataset.disabled === 'true',
+            children: children ? nodesIn(children) : undefined,
+          }
+        })
+      const tell = (name: string, detail: object) =>
+        root.dispatchEvent(new CustomEvent(`rfr-file-tree-${name}`, { detail, bubbles: true }))
+
+      const expanded = rows.filter((row) => row.getAttribute('aria-expanded') === 'true').map(idOf)
+      const selectedRow = rows.find((row) => row.getAttribute('aria-selected') === 'true')
+      const selected = selectedRow ? idOf(selectedRow) : null
+      const api = createFileTree({
+        nodes: nodesIn(root),
+        [root.hasAttribute('data-rfr-expanded-by-page') ? 'expandedIds' : 'defaultExpandedIds']: expanded,
+        [root.hasAttribute('data-rfr-selected-by-page') ? 'selectedId' : 'defaultSelectedId']: selected,
+        onExpandedChange: (ids) => {
+          const id = api.getState().focusedId!
+          tell('toggle', { id, expanded: ids.includes(id) })
+        },
+      })
+
+      api.subscribe(() => {
+        const { expandedIds, selectedId } = api.getState()
+        const visible = api.getVisibleItems()
+        // The focused row may have gone with a folder that closed over it.
+        const tabStop = (visible.find((item) => item.isFocused) ?? visible[0])?.node.id
+        for (const row of rows) {
+          const id = idOf(row)
+          row.tabIndex = id === tabStop ? 0 : -1
+          row.setAttribute('aria-selected', String(id === selectedId))
+          row.className = fileTreeItemVariants({ selected: id === selectedId ? 'true' : 'false' })
+          const children = childrenOf(row)
+          const isOpen = expandedIds.includes(id)
+          if (!children || children.hidden !== isOpen) continue
+          children.hidden = !isOpen
+          row.setAttribute('aria-expanded', String(isOpen))
+          const [chevron, glyph] = row.querySelectorAll('svg')
+          chevron.setAttribute('class', fileTreeChevronVariants({ expanded: isOpen ? 'true' : 'false' }))
+          glyph.innerHTML = fileTreeIconPaths[isOpen ? 'folderOpen' : 'folder'].map((d) => `<path d="${d}"/>`).join('')
+        }
+      })
+
+      function select(row: HTMLElement) {
+        api.select(idOf(row))
+        if (row.dataset.disabled !== 'true') tell('select', { id: idOf(row) })
       }
+
+      root.addEventListener('focusin', (event) => {
+        const row = rowOf(event)
+        if (row) api.focus(idOf(row))
+      })
+      root.addEventListener('click', (event) => {
+        const row = rowOf(event)
+        if (!row) return
+        api.focus(idOf(row))
+        select(row)
+        api.toggle(idOf(row))
+      })
+      root.addEventListener('keydown', (event) => {
+        const row = rowOf(event)
+        if (!row || !KEYS.has(event.key) || event.metaKey || event.ctrlKey || event.altKey) return
+        event.preventDefault()
+        if (event.key === 'Enter' || event.key === ' ') return select(row)
+        api.handleKey(event.key)
+        rows.find((other) => idOf(other) === api.getState().focusedId)?.focus()
+      })
     })
-  })
+  }
+
+  initFileTrees()
+  document.addEventListener('astro:after-swap', initFileTrees)
 </script>

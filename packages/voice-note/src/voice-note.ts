@@ -38,10 +38,12 @@ export const VOICE_NOTE_WAVEFORM_HEIGHT_PX = 32
 
 /**
  * Canvas colour for the waveform. `currentColor` lets the adapter colour the
- * played / unplayed bars with token text classes (`text-primary`,
- * `text-muted-foreground`) instead of a literal colour.
+ * played / unplayed bars with text classes instead of a literal colour.
  */
 export const VOICE_NOTE_WAVEFORM_COLOR = 'currentColor'
+
+/** Height of a silent bar, as a share of the waveform's: about a round dot. */
+const SILENT_BAR_SHARE = 0.1
 
 /** `HTMLMediaElement.HAVE_METADATA`: duration and dimensions are known. */
 export const VOICE_NOTE_MEDIA_HAVE_METADATA = 1
@@ -264,6 +266,17 @@ export function getVoiceNoteTimeFromPointer(
   if (!(rect.width > 0)) return 0
   const fraction = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width))
   return clampVoiceNoteTime(fraction * duration, duration)
+}
+
+/**
+ * The peaks as a voice note draws them. A pause in the recording keeps its bars
+ * as dots, so the track reads as one line to seek along, without holes.
+ */
+export function getVoiceNoteBars(peaks: ArrayLike<number>): number[] {
+  if (peaks.length === 0) return [SILENT_BAR_SHARE]
+  const bars = Array.from(peaks, (peak) => (Number.isFinite(peak) ? Math.abs(peak) : 0))
+  const loudest = bars.reduce((max, bar) => Math.max(max, bar), 1)
+  return bars.map((bar) => Math.max(bar, loudest * SILENT_BAR_SHARE))
 }
 
 /** Next speed in the cycle, wrapping; a rate outside the cycle restarts it. */

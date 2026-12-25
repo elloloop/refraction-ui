@@ -41,6 +41,15 @@ describe('FloatingReactions (SSR)', () => {
     expect(count).toBe(reactions.length)
   })
 
+  it('says each reaction once, outside what is hidden from a screen reader', () => {
+    const html = render({ reactions: [{ id: '1', emoji: '👋' }] })
+    const spoken = html
+      .replace(/<style[\s\S]*?<\/style>/g, '')
+      .replace(/<span[^>]*aria-hidden="true"[^>]*>[^<]*<\/span>/g, '')
+    expect(spoken.match(/👋/g)).toHaveLength(1)
+    expect(html).toContain('aria-atomic="false"')
+  })
+
   it('applies the lane offset as a left% inline style', () => {
     const reactions: FloatingReaction[] = [{ id: '1', emoji: '👋', lane: 0 }]
     // lane 0, lanes default 5 → 10%

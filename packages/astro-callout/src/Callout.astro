@@ -1,23 +1,45 @@
 ---
-import { createCallout, calloutVariants } from '@refraction-ui/callout'
+import {
+  createCallout,
+  createCalloutIcon,
+  calloutIconPaths,
+  calloutStatusIconVariants,
+  calloutVariants,
+} from '@refraction-ui/callout'
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
   variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'
+  /**
+   * Whether the callout shows the icon of its variant, or what the `icon` slot
+   * or a `CalloutIcon` holds in place of it (default: true). Without an icon,
+   * say the status in words, because color alone does not tell it to everyone.
+   */
+  icon?: boolean
 }
 
-const { variant = 'default', class: className, ...props } = Astro.props
+const { variant = 'default', icon = true, class: className, ...props } = Astro.props
 const api = createCallout({
   destructive: variant === 'destructive',
   labelled: Boolean(props['aria-label'] || props['aria-labelledby']),
 })
+const iconPath = calloutIconPaths[variant]
 ---
 
 <div
   class={cn(calloutVariants({ variant }), className)}
-  {...api.ariaProps}
-  {...api.dataAttributes}
-  {...props}
+  {...{ ...api.ariaProps, ...api.dataAttributes, ...props }}
 >
+  {
+    icon && (iconPath || Astro.slots.has('icon')) && (
+      <span class={calloutStatusIconVariants()} aria-hidden="true" {...createCalloutIcon().dataAttributes}>
+        <slot name="icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d={iconPath} />
+          </svg>
+        </slot>
+      </span>
+    )
+  }
   <slot />
 </div>

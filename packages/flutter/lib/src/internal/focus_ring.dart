@@ -1,0 +1,38 @@
+import 'package:flutter/widgets.dart';
+
+import '../theme/refraction_theme.dart';
+
+/// The focus ring of a small control, to draw over it: a line that stands
+/// [gap] off its edge, so that the ring and the control are told apart. It
+/// takes no room, and its corners are round about those of the control.
+///
+/// With a [gap] of `-width` the line lies inside the edge, for a row that fills
+/// a list and would have its ring cut off.
+///
+/// Null while it is not [shown], or in a theme without a ring.
+BoxDecoration? focusRing({
+  required bool shown,
+  required Color color,
+  required double width,
+  BorderRadius? borderRadius,
+  BoxShape shape = BoxShape.rectangle,
+  double gap = 2,
+}) {
+  if (!shown || width <= 0) return null;
+  return BoxDecoration(
+    shape: shape,
+    borderRadius: borderRadius,
+    border: Border.all(
+      color: color,
+      width: width,
+      strokeAlign: BorderSide.strokeAlignOutside + 2 * gap / width,
+    ),
+  );
+}
+
+/// How long a control takes from one state to another; no time at all for a
+/// person who asked for less motion.
+Duration motionOf(BuildContext context) =>
+    MediaQuery.disableAnimationsOf(context)
+    ? Duration.zero
+    : RefractionTheme.of(context).data.motionDuration;

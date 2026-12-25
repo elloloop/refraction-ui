@@ -7,54 +7,60 @@ const sheetProps = [
   {
     name: 'open',
     type: 'boolean',
-    description: 'Controlled open state. Pair with `onOpenChange`.',
+    description: 'Whether it is open, when your page keeps that. Goes with `onOpenChange`.',
   },
   {
     name: 'defaultOpen',
     type: 'boolean',
     default: 'false',
-    description: 'Initial open state when uncontrolled.',
+    description: 'Whether it is open at first, when the sheet keeps that itself.',
   },
   {
     name: 'onOpenChange',
     type: '(open: boolean) => void',
-    description: 'Called whenever the open state changes.',
+    description: 'Called when it opens or closes.',
   },
   {
     name: 'side',
     type: "'top' | 'right' | 'bottom' | 'left'",
     default: "'right'",
-    description: 'Edge the sheet slides in from. Overridable per `SheetContent`.',
+    description: 'The edge it slides in from.',
   },
   {
     name: 'modal',
     type: 'boolean',
     default: 'true',
-    description: 'Marks the content as a modal dialog for assistive tech.',
+    description:
+      'The sheet is a dialog of its own: Tab stays inside until it closes, and the page behind does not scroll. With `false` the page around it stays in reach, which goes with `withOverlay={false}`.',
   },
   {
     name: 'children',
     type: 'React.ReactNode',
-    description: 'Trigger and content compound components.',
+    description: '`SheetTrigger` and `SheetContent`.',
   },
 ]
 
 const contentProps = [
   {
+    name: 'aria-label',
+    type: 'string',
+    description: 'What a screen reader calls a sheet without a `SheetTitle`.',
+  },
+  {
     name: 'side',
     type: "'top' | 'right' | 'bottom' | 'left'",
-    description: 'Overrides the side set on the parent `Sheet`.',
+    description: 'The edge, instead of the one the `Sheet` has.',
   },
   {
     name: 'withOverlay',
     type: 'boolean',
     default: 'true',
-    description: 'Renders a backdrop and closes the sheet on outside click.',
+    description: 'Shades the page behind it. A click there closes the sheet.',
   },
   {
     name: 'className',
     type: 'string',
-    description: 'Additional CSS classes for the content panel.',
+    description: 'Additional CSS classes for the panel. Other attributes of a `div` go to it too.',
   },
 ]
 
@@ -67,24 +73,50 @@ const usageCode = `import {
   SheetDescription,
   SheetFooter,
   SheetClose,
+  Input,
+  buttonVariants,
 } from '@refraction-ui/react'
 
-export function MyComponent() {
+const field = 'flex flex-col gap-1.5 text-sm font-medium'
+
+export function EditTeam() {
   return (
     <Sheet>
-      <SheetTrigger>Open</SheetTrigger>
-      <SheetContent side="right">
+      <SheetTrigger className={buttonVariants({ variant: 'outline' })}>Edit team</SheetTrigger>
+      <SheetContent>
         <SheetHeader>
-          <SheetTitle>Edit profile</SheetTitle>
-          <SheetDescription>Make changes, then save.</SheetDescription>
+          <SheetTitle>Edit team</SheetTitle>
+          <SheetDescription>Everyone at Northwind can see this.</SheetDescription>
         </SheetHeader>
+        <div className="flex flex-col gap-4">
+          <label className={field}>
+            Name
+            <Input defaultValue="Harbour office" />
+          </label>
+          <label className={field}>
+            Email
+            <Input type="email" defaultValue="harbour@example.com" />
+          </label>
+        </div>
         <SheetFooter>
-          <SheetClose>Cancel</SheetClose>
-          <SheetClose>Save changes</SheetClose>
+          <SheetClose className={buttonVariants({ variant: 'outline' })}>Cancel</SheetClose>
+          <SheetClose className={buttonVariants()}>Save changes</SheetClose>
         </SheetFooter>
       </SheetContent>
     </Sheet>
   )
+}`
+
+const brandCode = `/* Once for the whole app, or on one sheet through its style or class. */
+:root {
+  --rfr-sheet-width: 28rem;
+  --rfr-sheet-radius: 1rem;
+  --rfr-sheet-radius-side: 1rem;
+  --rfr-sheet-padding-x: 2rem;
+  --rfr-sheet-border: hsl(var(--primary));
+  --rfr-sheet-shadow: none;
+  --rfr-sheet-title-font-weight: 700;
+  --rfr-sheet-overlay-bg: hsl(var(--primary) / 0.4);
 }`
 
 export default function SheetPage() {
@@ -92,35 +124,35 @@ export default function SheetPage() {
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Sheet</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          A panel that slides in from any edge of the screen, rendered through a portal with focus
-          management, an Escape-to-close handler, and ARIA dialog wiring.
+          A panel that slides in from any edge of the screen, for a form or some details that should not take you away
+          from the page.
         </p>
       </div>
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Basic</h2>
         <p className="text-sm text-muted-foreground">
-          Compose a <code className="text-xs bg-muted px-1 rounded">SheetTrigger</code> with{' '}
-          <code className="text-xs bg-muted px-1 rounded">SheetContent</code>. State is managed for you;
-          click the backdrop, press Escape, or use a <code className="text-xs bg-muted px-1 rounded">SheetClose</code> to dismiss.
+          While it is open, Tab stays inside. Escape, a click beside it or a{' '}
+          <code className="text-xs bg-muted px-1 rounded">SheetClose</code> closes it, and the focus goes back to the
+          button that opened it.
         </p>
         <SheetExamples section="basic" />
       </section>
 
       <section className="space-y-3">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
-        <InstallCommand frameworkPackages={{ react: '@refraction-ui/react', astro: '@refraction-ui/astro' }} />
+        <InstallCommand frameworkPackages={{ react: '@refraction-ui/react' }} />
       </section>
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
-        <CodeBlock frameworks={{ react: usageCode, astro: '<!-- Astro implementation pending -->' }} />
+        <CodeBlock frameworks={{ react: usageCode }} />
       </section>
 
       <div className="h-px bg-border" />
@@ -135,6 +167,17 @@ export default function SheetPage() {
           <code className="text-xs bg-muted px-1 rounded">left</code>.
         </p>
         <SheetExamples section="sides" />
+      </section>
+
+      <div className="h-px bg-border" />
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          Fill, line, corners, shadow, width, room, type and the shade behind it are custom properties. Each one left out
+          follows the theme; <code className="text-xs bg-muted px-1 rounded">sheetTokens</code> lists them all.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <div className="h-px bg-border" />

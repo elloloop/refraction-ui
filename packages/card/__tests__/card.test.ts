@@ -71,27 +71,27 @@ describe('createCardFooter', () => {
 describe('cardVariants', () => {
   it('returns base card classes', () => {
     const classes = cardVariants()
-    expect(classes).toContain('rounded-lg')
-    expect(classes).toContain('border')
-    expect(classes).toContain('bg-card')
-    expect(classes).toContain('text-card-foreground')
-    expect(classes).toContain('shadow')
+    expect(classes).toContain('rounded-[var(--rfr-card-radius,var(--card-radius,var(--radius)))]')
+    expect(classes).toContain('border-[color:var(--rfr-card-border,hsl(var(--border)))]')
+    expect(classes).toContain('bg-[var(--rfr-card-bg,hsl(var(--card)))]')
+    expect(classes).toContain('text-[color:var(--rfr-card-fg,hsl(var(--card-foreground)))]')
+    expect(classes).toContain('[box-shadow:var(--rfr-card-shadow,var(--card-shadow,var(--shadow-sm)))]')
   })
 
   it('default padding is none (no p-* class added)', () => {
     const classes = cardVariants()
-    expect(classes).not.toContain('p-6')
-    expect(classes).not.toContain('p-4')
+    expect(classes).not.toContain('--rfr-card-padding')
+    expect(classes).not.toMatch(/\bp-/)
   })
 
-  it('padding default adds p-6', () => {
+  it('padding default adds the room of a card', () => {
     const classes = cardVariants({ padding: 'default' })
-    expect(classes).toContain('p-6')
+    expect(classes).toContain('p-[var(--rfr-card-padding,var(--card-padding,1.5rem))]')
   })
 
-  it('padding compact adds p-4', () => {
+  it('padding compact adds two thirds of it', () => {
     const classes = cardVariants({ padding: 'compact' })
-    expect(classes).toContain('p-4')
+    expect(classes).toContain('p-[var(--rfr-card-padding-compact,calc(var(--card-padding,1.5rem)/1.5))]')
   })
 
   it('appends custom className', () => {
@@ -105,41 +105,42 @@ describe('cardHeaderVariants', () => {
     const classes = cardHeaderVariants()
     expect(classes).toContain('flex')
     expect(classes).toContain('flex-col')
-    expect(classes).toContain('p-6')
+    expect(classes).toContain('p-[var(--rfr-card-padding,var(--card-padding,1.5rem))]')
   })
 })
 
 describe('cardTitleVariants', () => {
   it('returns default title classes', () => {
     const classes = cardTitleVariants()
-    expect(classes).toContain('font-semibold')
-    expect(classes).toContain('text-2xl')
+    expect(classes).toContain('[font-weight:var(--rfr-card-title-font-weight,var(--heading-weight,600))]')
+    expect(classes).toContain('text-[length:var(--rfr-card-title-font-size,var(--font-size-xl,1.25rem))]')
   })
 
-  it('sm size returns text-lg', () => {
+  it('sm size returns the small title', () => {
     const classes = cardTitleVariants({ size: 'sm' })
-    expect(classes).toContain('text-lg')
+    expect(classes).toContain('text-[length:var(--rfr-card-title-font-size-sm,var(--font-size-base,1rem))]')
   })
 
-  it('lg size returns text-3xl', () => {
+  it('lg size returns the large title', () => {
     const classes = cardTitleVariants({ size: 'lg' })
-    expect(classes).toContain('text-3xl')
+    expect(classes).toContain('text-[length:var(--rfr-card-title-font-size-lg,var(--font-size-2xl,1.5rem))]')
   })
 })
 
 describe('cardDescriptionVariants', () => {
   it('returns description classes', () => {
     const classes = cardDescriptionVariants()
-    expect(classes).toContain('text-sm')
-    expect(classes).toContain('text-muted-foreground')
+    expect(classes).toContain('text-[length:var(--rfr-card-description-font-size,var(--font-size-sm,0.875rem))]')
+    expect(classes).toContain('text-[color:var(--rfr-card-description-fg,hsl(var(--muted-foreground)))]')
   })
 })
 
 describe('cardContentVariants', () => {
   it('returns content classes', () => {
     const classes = cardContentVariants()
-    expect(classes).toContain('p-6')
-    expect(classes).toContain('pt-0')
+    expect(classes).toContain('px-[var(--rfr-card-padding,var(--card-padding,1.5rem))]')
+    expect(classes).toContain('pb-[var(--rfr-card-padding,var(--card-padding,1.5rem))]')
+    expect(classes).toContain('[:where(&:first-child)]:pt-[var(--rfr-card-padding,var(--card-padding,1.5rem))]')
   })
 })
 
@@ -148,7 +149,8 @@ describe('cardFooterVariants', () => {
     const classes = cardFooterVariants()
     expect(classes).toContain('flex')
     expect(classes).toContain('items-center')
-    expect(classes).toContain('p-6')
-    expect(classes).toContain('pt-0')
+    expect(classes).toContain('px-[var(--rfr-card-padding,var(--card-padding,1.5rem))]')
+    expect(classes).toContain('pb-[var(--rfr-card-padding,var(--card-padding,1.5rem))]')
+    expect(classes).toContain('[:where(&:first-child)]:pt-[var(--rfr-card-padding,var(--card-padding,1.5rem))]')
   })
 })

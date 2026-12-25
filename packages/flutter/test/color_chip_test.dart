@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
 
 double _contrast(Color a, Color b) {
@@ -137,5 +138,59 @@ void main() {
       ),
     );
     expect(tester.takeException(), isNull);
+  });
+
+  expectReadableInEveryTheme(
+    'every chip',
+    () => Wrap(
+      spacing: 8,
+      children: [
+        for (var i = 1; i <= RefractionCategoryColors.count; i++) ...[
+          RefractionColorChip(label: 'Category $i', dot: i, hint: 'Host'),
+          RefractionColorChip(label: 'Edit $i', dot: i, onEdit: () {}),
+        ],
+      ],
+    ),
+  );
+
+  testWidgets('a style beats the theme style, which beats the tokens', (
+    tester,
+  ) async {
+    const own = Color(0xFF112233);
+    const brand = Color(0xFF445566);
+    final theme = RefractionThemeData.minimalLight().copyWith(
+      componentStyles: const [
+        RefractionColorChipStyle(
+          borderColor: brand,
+          borderRadius: BorderRadius.zero,
+          textStyle: TextStyle(fontSize: 15),
+        ),
+      ],
+    );
+    BoxDecoration outline() =>
+        tester
+                .widgetList<Container>(find.byType(Container))
+                .firstWhere((box) => box.foregroundDecoration != null)
+                .foregroundDecoration!
+            as BoxDecoration;
+
+    await tester.pumpWidget(
+      themed(const RefractionColorChip(label: 'Ada'), theme: theme),
+    );
+    expect(outline().border, Border.all(color: brand));
+    expect(outline().borderRadius, BorderRadius.zero);
+    expect(tester.widget<Text>(find.text('Ada')).style?.fontSize, 15);
+
+    await tester.pumpWidget(
+      themed(
+        const RefractionColorChip(
+          label: 'Ada',
+          style: RefractionColorChipStyle(borderColor: own),
+        ),
+        theme: theme,
+      ),
+    );
+    expect(outline().border, Border.all(color: own));
+    expect(outline().borderRadius, BorderRadius.zero);
   });
 }

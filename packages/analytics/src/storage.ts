@@ -99,20 +99,24 @@ export function resolveStorage(
     document?: CookieDoc
   }
 
-  if (g.localStorage) {
-    try {
-      // Probe — Safari private mode throws on setItem.
+  // A sandboxed page throws as soon as either one is read, and Safari's private mode on setItem.
+  try {
+    if (g.localStorage) {
       const probe = '__rfx_a_probe__'
       g.localStorage.setItem(probe, '1')
       g.localStorage.removeItem(probe)
       return createLocalStorageAdapter(g.localStorage)
-    } catch {
-      /* fall through to cookie */
     }
+  } catch {
+    /* fall through to cookie */
   }
 
-  if (g.document && typeof g.document.cookie === 'string') {
-    return createCookieAdapter(g.document)
+  try {
+    if (g.document && typeof g.document.cookie === 'string') {
+      return createCookieAdapter(g.document)
+    }
+  } catch {
+    /* fall through to memory */
   }
 
   return createMemoryStorage()

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import '../internal/first_line.dart';
+import '../internal/focus_ring.dart';
+import '../internal/pressable.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
-import '../theme/refraction_colors.dart';
 
 /// The visual state of a [RefractionStepItem].
 enum RefractionStepState {
@@ -22,7 +25,8 @@ class RefractionStepItem {
   /// Optional secondary text describing the step.
   final Widget? description;
 
-  /// Optional widget to replace the default numbered indicator (e.g. an icon).
+  /// Optional widget in place of the number in the indicator (e.g. an icon). It
+  /// takes the size and the color that go with the state of the step.
   final Widget? indicator;
 
   /// Creates a [RefractionStepItem].
@@ -31,6 +35,140 @@ class RefractionStepItem {
     this.description,
     this.indicator,
   });
+}
+
+/// The look of a [RefractionSteps], down to the pixel. What a field leaves out
+/// comes from the theme's tokens.
+class RefractionStepsStyle
+    extends RefractionComponentStyle<RefractionStepsStyle> {
+  /// The width and height of an indicator.
+  final double? indicatorSize;
+
+  /// The corners of an indicator. Without them it is a circle.
+  final BorderRadius? indicatorRadius;
+
+  /// The outline's width of an indicator.
+  final double? indicatorBorderWidth;
+
+  /// The fill of an indicator.
+  final Color? indicatorBackground;
+
+  /// The fill of an indicator under the pointer, where a step can be tapped.
+  final Color? hoverIndicatorBackground;
+
+  /// The number or the icon in an indicator.
+  final Color? indicatorForeground;
+
+  /// The outline of an indicator.
+  final Color? indicatorBorderColor;
+
+  /// The number in an indicator, on top of the theme's body text. Its color is
+  /// [indicatorForeground].
+  final TextStyle? indicatorTextStyle;
+
+  /// The ring around the indicator of the step that has the keyboard's focus.
+  final Color? focusRingColor;
+
+  /// The line from a step to the next one.
+  final Color? connectorColor;
+
+  /// How thick that line is. `0` draws none.
+  final double? connectorWidth;
+
+  /// The room between the line and an indicator.
+  final double? connectorGap;
+
+  /// The title of a step.
+  final Color? titleColor;
+
+  /// The titles, on top of the theme's body text. Their color is [titleColor].
+  final TextStyle? titleStyle;
+
+  /// The description of a step.
+  final Color? descriptionColor;
+
+  /// The descriptions, on top of the theme's body text. Their color is
+  /// [descriptionColor].
+  final TextStyle? descriptionStyle;
+
+  /// The room between an indicator and its text.
+  final double? gap;
+
+  /// The room between two steps, one below the other.
+  final double? stepGap;
+
+  /// Corrections for the steps in one state.
+  final Map<RefractionStepState, RefractionStepsStyle> states;
+
+  /// Creates a style. Everything is optional.
+  const RefractionStepsStyle({
+    this.indicatorSize,
+    this.indicatorRadius,
+    this.indicatorBorderWidth,
+    this.indicatorBackground,
+    this.hoverIndicatorBackground,
+    this.indicatorForeground,
+    this.indicatorBorderColor,
+    this.indicatorTextStyle,
+    this.focusRingColor,
+    this.connectorColor,
+    this.connectorWidth,
+    this.connectorGap,
+    this.titleColor,
+    this.titleStyle,
+    this.descriptionColor,
+    this.descriptionStyle,
+    this.gap,
+    this.stepGap,
+    this.states = const {},
+  });
+
+  @override
+  RefractionStepsStyle merge(RefractionStepsStyle? other) {
+    if (other == null) return this;
+    return RefractionStepsStyle(
+      indicatorSize: indicatorSize ?? other.indicatorSize,
+      indicatorRadius: indicatorRadius ?? other.indicatorRadius,
+      indicatorBorderWidth: indicatorBorderWidth ?? other.indicatorBorderWidth,
+      indicatorBackground: indicatorBackground ?? other.indicatorBackground,
+      hoverIndicatorBackground:
+          hoverIndicatorBackground ?? other.hoverIndicatorBackground,
+      indicatorForeground: indicatorForeground ?? other.indicatorForeground,
+      indicatorBorderColor: indicatorBorderColor ?? other.indicatorBorderColor,
+      indicatorTextStyle:
+          other.indicatorTextStyle?.merge(indicatorTextStyle) ??
+          indicatorTextStyle,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+      connectorColor: connectorColor ?? other.connectorColor,
+      connectorWidth: connectorWidth ?? other.connectorWidth,
+      connectorGap: connectorGap ?? other.connectorGap,
+      titleColor: titleColor ?? other.titleColor,
+      titleStyle: other.titleStyle?.merge(titleStyle) ?? titleStyle,
+      descriptionColor: descriptionColor ?? other.descriptionColor,
+      descriptionStyle:
+          other.descriptionStyle?.merge(descriptionStyle) ?? descriptionStyle,
+      gap: gap ?? other.gap,
+      stepGap: stepGap ?? other.stepGap,
+      states: states.isEmpty ? other.states : states,
+    );
+  }
+
+  /// The style of a step in [state]: the corrections for that state, then the
+  /// fields that hold for every step.
+  RefractionStepsStyle of(RefractionStepState state) =>
+      states[state]?.merge(this) ?? this;
+
+  /// The style of a step in [context], with [own] before the theme's.
+  static RefractionStepsStyle? resolve(
+    BuildContext context,
+    RefractionStepsStyle? own,
+    RefractionStepState state,
+  ) {
+    final themed = RefractionTheme.of(
+      context,
+    ).data.componentStyle<RefractionStepsStyle>()?.of(state);
+    return own?.of(state).merge(themed) ?? themed;
+  }
 }
 
 /// A component that guides users through a sequence of steps.
@@ -78,8 +216,12 @@ class RefractionSteps extends StatelessWidget {
   )?
   connectorBuilder;
 
-  /// Whether the steps are laid out vertically or horizontally.
+  /// Whether the steps are laid out vertically or horizontally. Side by side
+  /// they share the width evenly, each with its text below its indicator.
   final Axis orientation;
+
+  /// The look of these steps, before the theme's own steps style.
+  final RefractionStepsStyle? style;
 
   /// Creates a [RefractionSteps] component.
   const RefractionSteps({
@@ -89,276 +231,326 @@ class RefractionSteps extends StatelessWidget {
     this.onStepTap,
     this.connectorBuilder,
     this.orientation = Axis.vertical,
+    this.style,
   });
 
-  RefractionStepState _getStepState(int index) {
-    if (index < currentStep) return RefractionStepState.completed;
-    if (index == currentStep) return RefractionStepState.current;
-    return RefractionStepState.upcoming;
-  }
-
-  Color _getIndicatorBgColor(
-    RefractionStepState state,
-    RefractionColors colors,
-  ) {
-    switch (state) {
-      case RefractionStepState.completed:
-        return colors.primary;
-      case RefractionStepState.current:
-        return colors.background;
-      case RefractionStepState.upcoming:
-        return colors.background;
-    }
-  }
-
-  Color _getIndicatorBorderColor(
-    RefractionStepState state,
-    RefractionColors colors,
-  ) {
-    switch (state) {
-      case RefractionStepState.completed:
-        return colors.primary;
-      case RefractionStepState.current:
-        return colors.primary;
-      case RefractionStepState.upcoming:
-        return colors.muted;
-    }
-  }
-
-  Color _getIndicatorTextColor(
-    RefractionStepState state,
-    RefractionColors colors,
-  ) {
-    switch (state) {
-      case RefractionStepState.completed:
-        return colors.primaryForeground;
-      case RefractionStepState.current:
-        return colors.primary;
-      case RefractionStepState.upcoming:
-        return colors.mutedForeground;
-    }
-  }
-
-  Color _getTitleColor(RefractionStepState state, RefractionColors colors) {
-    switch (state) {
-      case RefractionStepState.completed:
-        return colors.foreground;
-      case RefractionStepState.current:
-        return colors.foreground;
-      case RefractionStepState.upcoming:
-        return colors.mutedForeground;
-    }
-  }
-
-  Widget _buildDefaultConnector(
-    BuildContext context,
-    int index,
-    RefractionStepState state,
-  ) {
-    final colors = RefractionTheme.of(context).colors;
-    final color = state == RefractionStepState.completed
-        ? colors.primary
-        : colors.muted;
-
-    if (orientation == Axis.horizontal) {
-      return Container(height: 2, color: color);
-    } else {
-      return Container(width: 2, color: color);
-    }
-  }
+  RefractionStepState _stateOf(int index) => index < currentStep
+      ? RefractionStepState.completed
+      : index == currentStep
+      ? RefractionStepState.current
+      : RefractionStepState.upcoming;
 
   @override
   Widget build(BuildContext context) {
     if (steps.isEmpty) return const SizedBox.shrink();
-
     return orientation == Axis.vertical
         ? _buildVertical(context)
         : _buildHorizontal(context);
   }
 
   Widget _buildVertical(BuildContext context) {
+    final data = RefractionTheme.of(context).data;
+    final style = RefractionComponentStyle.resolve(context, this.style);
+    final size = style?.indicatorSize ?? _indicatorSize;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
-      children: List.generate(steps.length, (index) {
-        return _buildVerticalStep(context, index);
-      }),
+      children: [
+        for (final (index, step) in steps.indexed)
+          _pressable(index, (hovered, focused) {
+            final isLast = index == steps.length - 1;
+            final insets = firstLineInsets(
+              context,
+              markSize: size,
+              style: _titleStyle(context, _stateOf(index)),
+            );
+            return IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: style?.gap ?? data.spacingMd,
+                children: [
+                  Column(
+                    children: [
+                      SizedBox(height: insets.mark),
+                      _indicator(context, index, size, hovered, focused),
+                      if (!isLast)
+                        Expanded(
+                          child: Padding(
+                            padding: EdgeInsets.symmetric(
+                              vertical: style?.connectorGap ?? _connectorGap,
+                            ),
+                            child: _connector(context, index),
+                          ),
+                        ),
+                    ],
+                  ),
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        top: insets.text,
+                        bottom: isLast
+                            ? 0
+                            : style?.stepGap ?? data.spacingXl + data.spacingSm,
+                      ),
+                      child: _text(context, step, _stateOf(index)),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
+      ],
     );
   }
 
   Widget _buildHorizontal(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: List.generate(steps.length * 2 - 1, (i) {
-        if (i.isOdd) {
-          final index = i ~/ 2;
-          final state = _getStepState(index);
-          return Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(
-                top: 15.0,
-                left: 12.0,
-                right: 12.0,
-              ),
-              child: connectorBuilder != null
-                  ? connectorBuilder!(context, index, state)
-                  : _buildDefaultConnector(context, index, state),
-            ),
-          );
-        } else {
-          final index = i ~/ 2;
-          return _buildStepContent(context, index, isExpanded: false);
-        }
-      }),
-    );
-  }
+    final data = RefractionTheme.of(context).data;
+    final style = RefractionComponentStyle.resolve(context, this.style);
+    final size = style?.indicatorSize ?? _indicatorSize;
 
-  Widget _buildVerticalStep(BuildContext context, int index) {
-    final state = _getStepState(index);
-    final isLast = index == steps.length - 1;
-
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Column(
+    return Stack(
+      children: [
+        // The lines run from the middle of one step to the middle of the next,
+        // so the row begins and ends with half a step.
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: size,
+          child: Row(
             children: [
-              _buildIndicator(context, index, state),
-              if (!isLast)
+              const Spacer(),
+              for (var index = 0; index < steps.length - 1; index++)
                 Expanded(
+                  flex: 2,
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4.0),
-                    child: connectorBuilder != null
-                        ? connectorBuilder!(context, index, state)
-                        : _buildDefaultConnector(context, index, state),
+                    padding: EdgeInsets.symmetric(
+                      horizontal:
+                          size / 2 + (style?.connectorGap ?? _connectorGap),
+                    ),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: _connector(context, index),
+                    ),
                   ),
                 ),
+              const Spacer(),
             ],
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Padding(
-              padding: EdgeInsets.only(bottom: isLast ? 0.0 : 24.0),
-              child: _buildStepTextContent(context, index, state),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStepContent(
-    BuildContext context,
-    int index, {
-    bool isExpanded = true,
-  }) {
-    final state = _getStepState(index);
-
-    Widget content = Row(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildIndicator(context, index, state),
-        const SizedBox(width: 12),
-        _buildStepTextContent(context, index, state),
+        ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final (index, step) in steps.indexed)
+              Expanded(
+                child: _pressable(
+                  index,
+                  (hovered, focused) => Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _indicator(context, index, size, hovered, focused),
+                      SizedBox(height: style?.gap ?? data.spacingSm),
+                      Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: data.spacingXs,
+                        ),
+                        child: _text(
+                          context,
+                          step,
+                          _stateOf(index),
+                          centered: true,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
       ],
     );
-
-    if (isExpanded) {
-      return Expanded(child: content);
-    }
-    return content;
   }
 
-  Widget _buildIndicator(
-    BuildContext context,
+  static const double _indicatorSize = 32;
+  static const double _connectorGap = 6;
+
+  /// One step: a single button for the keyboard and a screen reader, where the
+  /// steps can be tapped.
+  Widget _pressable(
     int index,
-    RefractionStepState state,
+    Widget Function(bool hovered, bool focused) build,
   ) {
-    final colors = RefractionTheme.of(context).colors;
-    final step = steps[index];
-
-    Widget indicatorBox = Container(
-      width: 32,
-      height: 32,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: _getIndicatorBgColor(state, colors),
-        border: Border.all(
-          color: _getIndicatorBorderColor(state, colors),
-          width: 2,
-        ),
-      ),
-      child:
-          step.indicator ??
-          Text(
-            '${index + 1}',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: _getIndicatorTextColor(state, colors),
-            ),
-          ),
-    );
-
-    if (onStepTap != null) {
-      return MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: GestureDetector(
-          onTap: () => onStepTap!(index),
-          behavior: HitTestBehavior.opaque,
-          child: indicatorBox,
-        ),
+    final onTap = onStepTap;
+    final selected = _stateOf(index) == RefractionStepState.current
+        ? true
+        : null;
+    if (onTap == null) {
+      return Semantics(
+        container: true,
+        selected: selected,
+        child: build(false, false),
       );
     }
-
-    return indicatorBox;
+    return Pressable(
+      onPressed: () => onTap(index),
+      builder: (context, hovered, focused) =>
+          Semantics(selected: selected, child: build(hovered, focused)),
+    );
   }
 
-  Widget _buildStepTextContent(
+  Widget _indicator(
     BuildContext context,
     int index,
-    RefractionStepState state,
+    double size,
+    bool hovered,
+    bool focused,
   ) {
-    final colors = RefractionTheme.of(context).colors;
-    final step = steps[index];
+    final data = RefractionTheme.of(context).data;
+    final colors = data.colors;
+    final state = _stateOf(index);
+    final style = RefractionStepsStyle.resolve(context, this.style, state);
+    final (background, hoverBackground, ink, line) = switch (state) {
+      RefractionStepState.completed => (
+        colors.primary,
+        Color.alphaBlend(
+          colors.primary.withValues(alpha: 0.9),
+          colors.background,
+        ),
+        colors.primaryForeground,
+        colors.primary,
+      ),
+      RefractionStepState.current => (
+        Colors.transparent,
+        colors.muted,
+        colors.primaryText,
+        colors.primary,
+      ),
+      RefractionStepState.upcoming => (
+        Colors.transparent,
+        colors.muted,
+        colors.mutedForeground,
+        colors.input,
+      ),
+    };
+    final foreground = style?.indicatorForeground ?? ink;
+    final radius = style?.indicatorRadius;
+    final shape = radius == null ? BoxShape.circle : BoxShape.rectangle;
 
-    Widget content = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return AnimatedContainer(
+      duration: motionOf(context),
+      curve: data.motionCurve,
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: shape,
+        borderRadius: radius,
+        color: hovered
+            ? style?.hoverIndicatorBackground ??
+                  style?.indicatorBackground ??
+                  hoverBackground
+            : style?.indicatorBackground ?? background,
+        border: Border.all(
+          color: style?.indicatorBorderColor ?? line,
+          width: style?.indicatorBorderWidth ?? 2,
+        ),
+      ),
+      foregroundDecoration: focusRing(
+        shown: focused,
+        color: style?.focusRingColor ?? colors.ring,
+        width: data.focusRingWidth,
+        shape: shape,
+        borderRadius: radius,
+      ),
+      // A long number, or one that a person has scaled up, stays in the circle.
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: IconTheme.merge(
+          data: IconThemeData(size: size / 2, color: foreground),
+          child: DefaultTextStyle(
+            style: data.resolvedTypography.body
+                .copyWith(
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  leadingDistribution: TextLeadingDistribution.even,
+                )
+                .merge(style?.indicatorTextStyle)
+                .copyWith(color: foreground),
+            child: steps[index].indicator ?? Text('${index + 1}'),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _connector(BuildContext context, int index) {
+    final state = _stateOf(index);
+    if (connectorBuilder case final builder?) {
+      return builder(context, index, state);
+    }
+    final data = RefractionTheme.of(context).data;
+    final style = RefractionStepsStyle.resolve(context, this.style, state);
+    final width = style?.connectorWidth ?? 2;
+    return AnimatedContainer(
+      duration: motionOf(context),
+      curve: data.motionCurve,
+      width: orientation == Axis.vertical ? width : null,
+      height: orientation == Axis.horizontal ? width : null,
+      color:
+          style?.connectorColor ??
+          (state == RefractionStepState.completed
+              ? data.colors.primary
+              : data.colors.border),
+    );
+  }
+
+  TextStyle _titleStyle(BuildContext context, RefractionStepState state) {
+    final data = RefractionTheme.of(context).data;
+    final style = RefractionStepsStyle.resolve(context, this.style, state);
+    return data.resolvedTypography.body
+        .copyWith(fontWeight: FontWeight.w600)
+        .merge(style?.titleStyle)
+        .copyWith(
+          color:
+              style?.titleColor ??
+              (state == RefractionStepState.upcoming
+                  ? data.colors.mutedForeground
+                  : data.colors.foreground),
+        );
+  }
+
+  Widget _text(
+    BuildContext context,
+    RefractionStepItem step,
+    RefractionStepState state, {
+    bool centered = false,
+  }) {
+    final data = RefractionTheme.of(context).data;
+    final style = RefractionStepsStyle.resolve(context, this.style, state);
+    final align = centered ? TextAlign.center : TextAlign.start;
+    return Column(
+      crossAxisAlignment: centered
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         DefaultTextStyle(
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            color: _getTitleColor(state, colors),
-            height: 1.0,
-            letterSpacing: -0.5,
-          ),
+          style: _titleStyle(context, state),
+          textAlign: align,
           child: step.title,
         ),
-        if (step.description != null) ...[
-          const SizedBox(height: 4),
+        if (step.description case final description?)
           DefaultTextStyle(
-            style: TextStyle(fontSize: 14, color: colors.mutedForeground),
-            child: step.description!,
+            style: data.resolvedTypography.body
+                .merge(style?.descriptionStyle)
+                .copyWith(
+                  color: style?.descriptionColor ?? data.colors.mutedForeground,
+                ),
+            textAlign: align,
+            child: description,
           ),
-        ],
       ],
     );
-
-    if (onStepTap != null) {
-      return MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: GestureDetector(
-          onTap: () => onStepTap!(index),
-          behavior: HitTestBehavior.opaque,
-          child: content,
-        ),
-      );
-    }
-
-    return content;
   }
 }

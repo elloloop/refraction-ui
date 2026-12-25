@@ -160,6 +160,44 @@ List<CalendarPiece<T>> timedPieces<T>(
   required int dayEnd,
   int minMinutes = 30,
 }) {
+  final pieces = _cut(sorted, day, dayStart, dayEnd, minMinutes);
+  _setColumns(pieces);
+  return pieces;
+}
+
+/// The hours to show so that no event is left out: from [dayStart] to [dayEnd],
+/// widened by whole hours to hold the first piece of every event that has none
+/// within them. An event that is only cut off changes nothing; its piece says
+/// that it goes on.
+(int, int) widenHours<T>(
+  List<CalendarEntry<T>> sorted,
+  int day,
+  int dayCount, {
+  required int dayStart,
+  required int dayEnd,
+  int minMinutes = 30,
+}) {
+  List<CalendarPiece<T>> pieces(int from, int to) => [
+    for (var i = 0; i < dayCount; i++)
+      ..._cut(sorted, day + i, from, to, minMinutes),
+  ];
+  final held = {for (final piece in pieces(dayStart, dayEnd)) piece.entry};
+  var (start, end) = (dayStart, dayEnd);
+  for (final piece in pieces(0, minutesPerDay)) {
+    if (!held.add(piece.entry)) continue;
+    start = math.min(start, piece.from ~/ 60 * 60);
+    end = math.max(end, (piece.to / 60).ceil() * 60);
+  }
+  return (start, end);
+}
+
+List<CalendarPiece<T>> _cut<T>(
+  List<CalendarEntry<T>> sorted,
+  int day,
+  int dayStart,
+  int dayEnd,
+  int minMinutes,
+) {
   final midnight = day * minutesPerDay;
   final pieces = <CalendarPiece<T>>[];
   for (final entry in sorted) {
@@ -182,8 +220,36 @@ List<CalendarPiece<T>> timedPieces<T>(
       ),
     );
   }
-  _setColumns(pieces);
   return pieces;
+}
+
+/// When the blocks that stand for a day's events start after its first hour,
+/// and how long they are. One row for each day of the week.
+const _placeholderWeek = [
+  [(60, 60)],
+  [(0, 90), (240, 60)],
+  [(90, 60)],
+  [(30, 60), (180, 90)],
+  [(120, 120)],
+  [(0, 60), (210, 60)],
+  [(60, 90)],
+];
+
+/// The blocks that stand for the events of the visible day [index] while they
+/// load, by their first and last minutes: in the morning where the night is
+/// shown too, and not the same in every week.
+List<(int, int)> placeholderBlocks(
+  int index, {
+  required int dayStart,
+  required int dayEnd,
+}) {
+  final first = math.max(dayStart, math.min(8 * 60, dayEnd - 60));
+  return [
+    for (final (after, length)
+        in _placeholderWeek[(index + index ~/ 7 * 2) % 7])
+      if (first + after < dayEnd)
+        (first + after, math.min(first + after + length, dayEnd)),
+  ];
 }
 
 /// Each run of overlapping pieces shares the width: a piece takes the first

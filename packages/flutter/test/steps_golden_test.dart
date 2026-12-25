@@ -29,7 +29,8 @@ void main() {
       await screenMatchesGolden(
         tester,
         'steps_use_cases_light',
-        customPump: (tester) => tester.pump(),
+        // Until the circles have reached the colors of the theme.
+        customPump: (tester) => tester.pumpAndSettle(),
       );
 
       await tester.pumpWidgetBuilder(
@@ -45,7 +46,8 @@ void main() {
       await screenMatchesGolden(
         tester,
         'steps_use_cases_dark',
-        customPump: (tester) => tester.pump(),
+        // Until the circles have reached the colors of the theme.
+        customPump: (tester) => tester.pumpAndSettle(),
       );
     });
   });

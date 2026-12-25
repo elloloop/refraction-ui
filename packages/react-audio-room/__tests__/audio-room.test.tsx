@@ -87,4 +87,30 @@ describe('SpeakingOrb (SSR)', () => {
     )
     expect(html).toContain('src="https://example.com/grace.jpg"')
   })
+
+  it('says its states in the label, because an image has no readable parts', () => {
+    const html = render(<SpeakingOrb name="Eve" muted handRaised />)
+    expect(html).toContain('aria-label="Eve, Muted, Hand raised"')
+    expect(html).toContain('data-slot="muted-badge"')
+    expect(html).toContain('data-slot="hand-badge"')
+  })
+
+  it('draws its badges as icons, not emoji', () => {
+    const html = render(<SpeakingOrb name="Eve" muted handRaised />)
+    expect(html).not.toMatch(/\p{Extended_Pictographic}/u)
+    expect((html.match(/<svg/g) ?? []).length).toBe(2)
+  })
+
+  it('keeps the initials under the picture, for while it loads', () => {
+    const html = render(<SpeakingOrb name="Grace Lund" avatarUrl="/grace.jpg" />)
+    expect(html).toContain('GL')
+    expect(html).toContain('alt=""')
+  })
+})
+
+describe('AudioRoom layout (SSR)', () => {
+  it('sets how many stand in a row, and keeps a style of its own', () => {
+    const html = render(<AudioRoom participants={PARTICIPANTS} style={{ color: 'inherit' }} />)
+    expect(html).toContain('style="--audio-room-columns:2;color:inherit"')
+  })
 })

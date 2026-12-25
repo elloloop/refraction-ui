@@ -1,8 +1,52 @@
 import 'package:flutter/widgets.dart';
+import '../theme/refraction_colors.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
 /// The status type for the status indicator.
 enum RefractionStatusType { success, error, warning, info, pending, neutral }
+
+/// The look of a [RefractionStatusIndicator].
+///
+/// What a field leaves out comes from the theme's tokens.
+class RefractionStatusIndicatorStyle
+    extends RefractionComponentStyle<RefractionStatusIndicatorStyle> {
+  /// The dots of single types.
+  final Map<RefractionStatusType, Color> dotColors;
+
+  /// The width and height of the dot.
+  final double? dotSize;
+
+  /// The room between the dot and the label.
+  final double? gap;
+
+  /// The label, on top of the theme's text.
+  final TextStyle? textStyle;
+
+  /// How long the dot takes to fade and come back.
+  final Duration? pulseDuration;
+
+  /// Creates a style. Everything is optional.
+  const RefractionStatusIndicatorStyle({
+    this.dotColors = const {},
+    this.dotSize,
+    this.gap,
+    this.textStyle,
+    this.pulseDuration,
+  });
+
+  @override
+  RefractionStatusIndicatorStyle merge(RefractionStatusIndicatorStyle? other) {
+    if (other == null) return this;
+    return RefractionStatusIndicatorStyle(
+      dotColors: {...other.dotColors, ...dotColors},
+      dotSize: dotSize ?? other.dotSize,
+      gap: gap ?? other.gap,
+      textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
+      pulseDuration: pulseDuration ?? other.pulseDuration,
+    );
+  }
+}
 
 /// A status indicator widget that displays a colored dot with an optional label.
 class RefractionStatusIndicator extends StatelessWidget {
@@ -23,8 +67,12 @@ class RefractionStatusIndicator extends StatelessWidget {
   /// Whether to display the label next to the dot. Defaults to true.
   final bool showLabel;
 
-  /// Optional custom text style for the label.
+  /// Optional custom text style for the label, on top of the theme's.
   final TextStyle? textStyle;
+
+  /// The look of this one indicator. What it leaves out comes from the
+  /// [RefractionStatusIndicatorStyle] of the theme, and then from its tokens.
+  final RefractionStatusIndicatorStyle? style;
 
   const RefractionStatusIndicator({
     super.key,
@@ -34,11 +82,15 @@ class RefractionStatusIndicator extends StatelessWidget {
     this.pulse,
     this.showLabel = true,
     this.textStyle,
+    this.style,
   });
 
   @override
   Widget build(BuildContext context) {
-    final color = _getColor(type);
+    final theme = RefractionTheme.of(context).data;
+    final style = RefractionComponentStyle.resolve(context, this.style);
+    final color = style?.dotColors[type] ?? _getColor(theme.colors, type);
+    final dotSize = style?.dotSize ?? theme.spacingSm;
     final String defaultLabel = _getDefaultLabel(type);
 
     // Derive the aria label
@@ -52,33 +104,27 @@ class RefractionStatusIndicator extends StatelessWidget {
     final bool shouldPulse = pulse ?? (type == RefractionStatusType.pending);
 
     Widget dot = Container(
-      width: 8.0,
-      height: 8.0,
+      width: dotSize,
+      height: dotSize,
       decoration: BoxDecoration(color: color, shape: BoxShape.circle),
     );
 
     if (shouldPulse) {
-      dot = _PulseAnimator(child: dot);
+      dot = _PulseAnimator(
+        duration: style?.pulseDuration ?? const Duration(seconds: 2),
+        child: dot,
+      );
     }
-
-    final theme = RefractionTheme.of(context);
 
     Widget labelWidget = const SizedBox.shrink();
     if (showLabel) {
-      if (child != null && label == null) {
-        labelWidget = child!;
-      } else {
-        labelWidget = Text(
-          label ?? defaultLabel,
-          style:
-              textStyle ??
-              theme.data.textStyle.copyWith(
-                color: theme.colors.mutedForeground,
-                fontSize: 14.0,
-                height: 1.4,
-              ),
-        );
-      }
+      final labelStyle = theme.resolvedTypography.body
+          .copyWith(color: theme.colors.mutedForeground)
+          .merge(style?.textStyle)
+          .merge(textStyle);
+      labelWidget = child != null && label == null
+          ? DefaultTextStyle.merge(style: labelStyle, child: child!)
+          : Text(label ?? defaultLabel, style: labelStyle);
     }
 
     return Semantics(
@@ -91,30 +137,24 @@ class RefractionStatusIndicator extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             dot,
-            if (showLabel) const SizedBox(width: 6.0),
-            if (showLabel) labelWidget,
+            if (showLabel) SizedBox(width: style?.gap ?? theme.spacingXs * 1.5),
+            if (showLabel) Flexible(child: labelWidget),
           ],
         ),
       ),
     );
   }
 
-  Color _getColor(RefractionStatusType type) {
-    switch (type) {
-      case RefractionStatusType.success:
-        return const Color(0xFF22C55E); // green-500
-      case RefractionStatusType.error:
-        return const Color(0xFFEF4444); // red-500
-      case RefractionStatusType.warning:
-        return const Color(0xFFEAB308); // yellow-500
-      case RefractionStatusType.info:
-        return const Color(0xFF3B82F6); // blue-500
-      case RefractionStatusType.pending:
-        return const Color(0xFFF97316); // orange-500
-      case RefractionStatusType.neutral:
-        return const Color(0xFF9CA3AF); // gray-400
-    }
-  }
+  Color _getColor(RefractionColors colors, RefractionStatusType type) =>
+      switch (type) {
+        RefractionStatusType.success => colors.success,
+        // The fill is a dark red on dark themes, where a dot of it is lost.
+        RefractionStatusType.error => colors.destructiveText,
+        RefractionStatusType.warning => colors.warning,
+        RefractionStatusType.info => colors.info,
+        RefractionStatusType.pending => colors.pending,
+        RefractionStatusType.neutral => colors.neutral,
+      };
 
   String _getDefaultLabel(RefractionStatusType type) {
     switch (type) {
@@ -135,9 +175,12 @@ class RefractionStatusIndicator extends StatelessWidget {
 }
 
 class _PulseAnimator extends StatefulWidget {
+  /// How long a fade and the way back take.
+  final Duration duration;
+
   final Widget child;
 
-  const _PulseAnimator({required this.child});
+  const _PulseAnimator({required this.duration, required this.child});
 
   @override
   State<_PulseAnimator> createState() => _PulseAnimatorState();
@@ -145,21 +188,31 @@ class _PulseAnimator extends StatefulWidget {
 
 class _PulseAnimatorState extends State<_PulseAnimator>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  late final Animation<double> _animation;
+  late final _controller = AnimationController(vsync: this);
+  late final _animation = Tween<double>(
+    begin: 1.0,
+    end: 0.5,
+  ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
 
   @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 1), // 1s down, 1s up = 2s total cycle
-    )..repeat(reverse: true);
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _matchMotion();
+  }
 
-    _animation = Tween<double>(
-      begin: 1.0,
-      end: 0.5,
-    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
+  @override
+  void didUpdateWidget(_PulseAnimator oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.duration != oldWidget.duration) _matchMotion();
+  }
+
+  void _matchMotion() {
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      _controller.reset();
+    } else {
+      _controller.duration = widget.duration ~/ 2;
+      _controller.repeat(reverse: true);
+    }
   }
 
   @override

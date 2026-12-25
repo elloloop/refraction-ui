@@ -25,7 +25,8 @@ describe('TimePicker (SSR)', () => {
     expect(controls).toBeTruthy()
     expect(html).toMatch(new RegExp(`<ul id="${controls}" role="listbox" aria-label="Suggested times" hidden`))
     expect(html).not.toContain('aria-activedescendant')
-    expect(html).not.toContain('aria-invalid')
+    // The attribute, not the class list, which names it for its hover outline.
+    expect(html).not.toMatch(/\saria-invalid=/)
   })
 
   it('renders one option per step (96 for the default 15 minutes)', () => {
@@ -79,7 +80,7 @@ describe('TimePicker (SSR)', () => {
   it('marks the committed option selected with a check, not colour alone', () => {
     const html = render({ value: t(10), hourCycle: 24, step: 60, min: t(9), max: t(11) })
     expect((html.match(/aria-selected="true"/g) ?? []).length).toBe(1)
-    expect(html).toMatch(/aria-selected="true" data-state="checked"[^>]*font-medium[^>]*><span[^>]*aria-hidden="true"><svg/)
+    expect(html).toMatch(/aria-selected="true" data-state="checked"[^>]*font-medium[^>]*><span>10:00<\/span><span[^>]*aria-hidden="true"[^>]*><svg/)
   })
 
   it('shows durations after a start time as one contiguous label', () => {
@@ -106,9 +107,8 @@ describe('TimePicker (SSR)', () => {
 
   it('applies the focus-visible ring and rem-based text', () => {
     const html = render()
-    expect(html).toContain('focus-visible:ring-2')
-    expect(html).toContain('focus-visible:ring-ring')
-    expect(html).toContain('text-sm')
+    expect(html).toContain('focus-visible:[outline:2px_solid_var(--rfr-time-picker-ring,hsl(var(--ring)))]')
+    expect(html).toContain('text-[length:var(--rfr-time-picker-font-size,var(--font-size-sm,0.875rem))]')
   })
 
   it('keeps a polite live region for validation messages', () => {

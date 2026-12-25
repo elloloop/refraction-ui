@@ -36,7 +36,13 @@ const shown = visibleCues(cues, maxLines)
 const { ariaProps, dataAttributes } = createLiveCaptions()
 ---
 
-<div class={cn(liveCaptionsVariants({ position }), className)} {...ariaProps} {...dataAttributes} {...rest}>
+<div
+  class={cn(
+    liveCaptionsVariants({ position, empty: shown.length === 0 ? 'true' : 'false' }),
+    className,
+  )}
+  {...{ ...ariaProps, ...dataAttributes, ...rest }}
+>
   {
     shown.map((cue) => (
       <p class={liveCaptionsCueVariants({ interim: cue.final === false ? 'true' : 'false' })}>

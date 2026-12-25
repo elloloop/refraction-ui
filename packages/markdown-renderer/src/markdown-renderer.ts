@@ -10,6 +10,8 @@ export interface MarkdownRendererProps {
   content: string
   components?: Record<string, ComponentDef>
   linkResolver?: (url: string) => string
+  /** Gives each heading an id made of its text, so that links can lead to it. */
+  headingIds?: boolean
 }
 
 export interface MarkdownRendererAPI {
@@ -31,6 +33,17 @@ function escapeHtml(text: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;')
+}
+
+/** The text a reader sees in a piece of HTML made by `parseInline`. */
+function textOf(html: string): string {
+  return html
+    .replace(/<[^>]*>/g, '')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&')
 }
 
 /**
@@ -102,7 +115,7 @@ function horizontalRule(line: string): boolean {
  * Handles: headings, bold, italic, links, code (inline & block),
  * lists (unordered & ordered), blockquotes, horizontal rules.
  */
-function parseMarkdown(content: string, linkResolver?: (url: string) => string): string {
+function parseMarkdown(content: string, linkResolver?: (url: string) => string, headingIds = false): string {
   const lines = content.split('\n')
   const outputLines: string[] = []
   let inCodeBlock = false
@@ -110,6 +123,16 @@ function parseMarkdown(content: string, linkResolver?: (url: string) => string):
   let codeBlockLang = ''
   let inList: 'ul' | 'ol' | null = null
   let inBlockquote = false
+  const usedIds = new Set<string>()
+
+  /** The id `parseHeadings` of the table of contents makes too, with a number after it for a text that comes again. */
+  function idAttribute(headingHtml: string): string {
+    const slug = textOf(headingHtml).toLowerCase().replace(/\s+/g, '-')
+    let id = slug
+    for (let again = 1; usedIds.has(id); again++) id = `${slug}-${again}`
+    usedIds.add(id)
+    return ` id="${escapeHtml(id)}"`
+  }
 
   function closeList() {
     if (inList) {
@@ -166,7 +189,7 @@ function parseMarkdown(content: string, linkResolver?: (url: string) => string):
       closeBlockquote()
       const level = headingMatch.level
       const text = parseInline(headingMatch.text, linkResolver)
-      outputLines.push(`<h${level}>${text}</h${level}>`)
+      outputLines.push(`<h${level}${headingIds ? idAttribute(text) : ''}>${text}</h${level}>`)
       continue
     }
 
@@ -268,9 +291,9 @@ function extractComponents(
  * extracted component slots, and ARIA props for the container.
  */
 export function createMarkdownRenderer(props: MarkdownRendererProps): MarkdownRendererAPI {
-  const { content, components, linkResolver } = props
+  const { content, components, linkResolver, headingIds } = props
 
-  const html = parseMarkdown(content, linkResolver)
+  const html = parseMarkdown(content, linkResolver, headingIds)
   const extractedComponents = extractComponents(content, components)
 
   const ariaProps: Partial<AccessibilityProps> = {
@@ -283,4 +306,26 @@ export function createMarkdownRenderer(props: MarkdownRendererProps): MarkdownRe
     components: extractedComponents,
     ariaProps,
   }
+}
+
+/**
+ * Sanitize HTML to prevent XSS attacks.
+ * Strips script tags, on* event attributes, and javascript: URLs.
+ */
+export function sanitizeMarkdownHtml(html: string): string {
+  let sanitized = html
+
+  // Remove <script> tags and their contents
+  sanitized = sanitized.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
+
+  // Remove standalone <script> opening/closing tags
+  sanitized = sanitized.replace(/<\/?script[^>]*>/gi, '')
+
+  // Remove on* event handler attributes
+  sanitized = sanitized.replace(/\s+on\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+
+  // Remove javascript: URLs from href and src attributes
+  sanitized = sanitized.replace(/(href|src)\s*=\s*["']?\s*javascript\s*:[^"'>]*/gi, '$1=""')
+
+  return sanitized
 }

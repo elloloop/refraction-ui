@@ -64,7 +64,8 @@ export function createSlideViewer(props: SlideViewerProps): SlideViewerAPI {
   }
 
   function updateProgress(): number {
-    if (totalSlides <= 1) return 1
+    if (totalSlides === 0) return 0
+    if (totalSlides === 1) return 1
     return state.currentSlide / (totalSlides - 1)
   }
 
@@ -73,7 +74,7 @@ export function createSlideViewer(props: SlideViewerProps): SlideViewerAPI {
       state.currentSlide++
       api.progress = updateProgress()
       onSlideChange?.(state.currentSlide)
-    } else {
+    } else if (totalSlides > 0) {
       // Already on the last slide — trigger complete
       onComplete?.()
     }
@@ -131,7 +132,9 @@ export function createSlideViewer(props: SlideViewerProps): SlideViewerAPI {
     return {
       role: 'region',
       'aria-roledescription': 'slide',
-      'aria-label': `Slide ${state.currentSlide + 1} of ${totalSlides}: ${slide?.type ?? 'unknown'} slide`,
+      'aria-label': slide
+        ? `Slide ${state.currentSlide + 1} of ${totalSlides}: ${slide.type} slide`
+        : 'No slides',
       'aria-live': 'polite',
     }
   }

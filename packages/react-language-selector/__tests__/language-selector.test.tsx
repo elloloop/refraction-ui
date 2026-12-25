@@ -78,7 +78,7 @@ describe('LanguageSelector (React)', () => {
     const html = renderToString(
       React.createElement(LanguageSelector, { options }),
     )
-    expect(html).toContain('inline-flex')
-    expect(html).toContain('rounded-md')
+    expect(html).toContain('flex w-full min-w-0 items-center')
+    expect(html).toContain('[--rfr-select-radius:var(--rfr-language-selector-radius,calc(var(--radius)-2px))]')
   })
 })

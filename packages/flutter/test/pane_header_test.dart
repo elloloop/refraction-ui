@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'theme_sweep.dart';
+
 void main() {
   final theme = RefractionThemeData.minimalLight();
 
@@ -126,5 +128,85 @@ void main() {
     await tester.pump();
     expect((block().decoration! as BoxDecoration).color, theme.colors.accent);
     semantics.dispose();
+  });
+
+  /// [child] in a theme that has [themed] as its own style.
+  Widget styled(Widget child, [RefractionComponentStyle<dynamic>? themed]) =>
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.minimalLight().copyWith(
+            componentStyles: [?themed],
+          ),
+          child: Scaffold(
+            body: Align(alignment: Alignment.topLeft, child: child),
+          ),
+        ),
+      );
+
+  BoxDecoration bar(WidgetTester tester) =>
+      tester
+              .widget<Container>(
+                find
+                    .descendant(
+                      of: find.byType(RefractionPaneHeader),
+                      matching: find.byType(Container),
+                    )
+                    .first,
+              )
+              .decoration!
+          as BoxDecoration;
+
+  expectReadableInEveryTheme(
+    'a pane header',
+    () => Column(
+      children: [
+        const RefractionPaneHeader(title: Text('Inbox')),
+        RefractionPaneHeader(
+          title: const Text('Release planning'),
+          subtitle: const Text('12 members'),
+          onTitlePressed: () {},
+        ),
+      ],
+    ),
+  );
+
+  testWidgets('its style goes before the theme, and the theme before tokens', (
+    tester,
+  ) async {
+    const red = Color(0xFFB00020);
+    const blue = Color(0xFF0040C0);
+    await tester.pumpWidget(
+      styled(const RefractionPaneHeader(title: Text('A'))),
+    );
+    expect(bar(tester).color, theme.colors.background);
+
+    const themed = RefractionPaneHeaderStyle(background: red, borderColor: red);
+    await tester.pumpWidget(
+      styled(const RefractionPaneHeader(title: Text('A')), themed),
+    );
+    expect(bar(tester).color, red);
+
+    await tester.pumpWidget(
+      styled(
+        const RefractionPaneHeader(
+          title: Text('A'),
+          style: RefractionPaneHeaderStyle(background: blue),
+        ),
+        themed,
+      ),
+    );
+    expect(bar(tester).color, blue);
+    expect(bar(tester).border!.bottom.color, red);
+  });
+
+  testWidgets('a title stands on one line whether it is a button or not', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(const RefractionPaneHeader(title: Text('A'))));
+    expect(tester.getTopLeft(find.text('A')).dx, 16);
+    await tester.pumpWidget(
+      app(RefractionPaneHeader(title: const Text('A'), onTitlePressed: () {})),
+    );
+    expect(tester.getTopLeft(find.text('A')).dx, 16);
   });
 }

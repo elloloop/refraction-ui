@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import '../internal/button_look.dart';
+import '../internal/provider_mark.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import 'badge.dart';
 import 'button.dart';
 
 /// Identity provider a [RefractionSocialAuthButton] authenticates against.
@@ -25,15 +29,62 @@ const Map<RefractionSocialProvider, String> _providerLabels = {
   RefractionSocialProvider.apple: 'Continue with Apple',
 };
 
-/// Whether a provider's brand mark renders monochrome (using the button's
-/// foreground color) rather than its brand colors. GitHub and Apple are
-/// monochrome by design so they read on outline surfaces.
-const Map<RefractionSocialProvider, bool> _providerMono = {
-  RefractionSocialProvider.google: false,
-  RefractionSocialProvider.github: true,
-  RefractionSocialProvider.microsoft: false,
-  RefractionSocialProvider.apple: true,
-};
+/// The look of a [RefractionSocialAuthButton], down to the pixel.
+///
+/// What a field leaves out comes from the theme's tokens.
+class RefractionSocialAuthButtonStyle
+    extends RefractionComponentStyle<RefractionSocialAuthButtonStyle> {
+  /// The button's own look: fill, outline, corners, height and text. What it
+  /// leaves out comes from the theme's [RefractionButtonStyle].
+  final RefractionButtonStyle? button;
+
+  /// The size of the provider's mark.
+  final double? iconSize;
+
+  /// The room between mark and label.
+  final double? gap;
+
+  /// The fill of the "Last used" badge.
+  final Color? badgeBackground;
+
+  /// The text of the "Last used" badge.
+  final Color? badgeForeground;
+
+  /// The corners of the "Last used" badge.
+  final BorderRadius? badgeRadius;
+
+  /// The type of the "Last used" badge, on top of the theme's. Its color is
+  /// [badgeForeground].
+  final TextStyle? badgeTextStyle;
+
+  /// Creates a style. Everything is optional.
+  const RefractionSocialAuthButtonStyle({
+    this.button,
+    this.iconSize,
+    this.gap,
+    this.badgeBackground,
+    this.badgeForeground,
+    this.badgeRadius,
+    this.badgeTextStyle,
+  });
+
+  @override
+  RefractionSocialAuthButtonStyle merge(
+    RefractionSocialAuthButtonStyle? other,
+  ) {
+    if (other == null) return this;
+    return RefractionSocialAuthButtonStyle(
+      button: button?.merge(other.button) ?? other.button,
+      iconSize: iconSize ?? other.iconSize,
+      gap: gap ?? other.gap,
+      badgeBackground: badgeBackground ?? other.badgeBackground,
+      badgeForeground: badgeForeground ?? other.badgeForeground,
+      badgeRadius: badgeRadius ?? other.badgeRadius,
+      badgeTextStyle:
+          other.badgeTextStyle?.merge(badgeTextStyle) ?? badgeTextStyle,
+    );
+  }
+}
 
 /// A branded social sign-in button built on the outline [RefractionButton].
 ///
@@ -61,6 +112,9 @@ class RefractionSocialAuthButton extends StatelessWidget {
   /// Called when the button is tapped. Pass `null` to disable the button.
   final VoidCallback? onPressed;
 
+  /// The look of this one button, before the theme's own style.
+  final RefractionSocialAuthButtonStyle? style;
+
   /// Creates a [RefractionSocialAuthButton].
   const RefractionSocialAuthButton({
     super.key,
@@ -68,135 +122,83 @@ class RefractionSocialAuthButton extends StatelessWidget {
     this.lastUsed = false,
     this.loading = false,
     this.onPressed,
+    this.style,
   });
 
   @override
   Widget build(BuildContext context) {
-    final colors = RefractionTheme.of(context).colors;
-    final mono = _providerMono[provider]!;
-    final iconColor = mono ? colors.foreground : null;
-
-    final button = RefractionButton(
-      variant: RefractionButtonVariant.outline,
-      isLoading: loading,
-      onPressed: onPressed,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          _BrandIcon(provider: provider, color: iconColor),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Text(
-              _providerLabels[provider]!,
-              overflow: TextOverflow.ellipsis,
-              maxLines: 1,
-            ),
-          ),
-        ],
-      ),
+    final theme = context.refractionTheme;
+    final type = theme.resolvedTypography;
+    final themed = theme.componentStyle<RefractionSocialAuthButtonStyle>();
+    final look = style?.merge(themed) ?? themed;
+    const variant = RefractionButtonVariant.outline;
+    final button = buttonLook(
+      theme,
+      [style?.button, themed?.button],
+      variant,
+      RefractionButtonSize.defaultSize,
     );
-
-    if (!lastUsed) return button;
+    final label = _providerLabels[provider]!;
 
     return Stack(
       clipBehavior: Clip.none,
+      // As wide as the space around the button asks for.
+      fit: StackFit.passthrough,
       children: [
-        button,
-        Positioned(
-          top: -8,
-          right: -8,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            decoration: BoxDecoration(
-              color: colors.primary,
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Text(
-              'Last used',
-              style: TextStyle(
-                fontSize: 10,
-                color: colors.primaryForeground,
-                fontWeight: FontWeight.w500,
+        RefractionButton(
+          variant: variant,
+          isLoading: loading,
+          onPressed: onPressed,
+          // Settled already, so nothing in it is corrected a second time.
+          style: button == null
+              ? null
+              : RefractionButtonStyle(variants: {variant: button}),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              IconTheme.merge(
+                data: IconThemeData(size: look?.iconSize ?? 18),
+                child: ProviderMark(provider: provider),
+              ),
+              SizedBox(width: look?.gap ?? theme.spacingSm),
+              Flexible(
+                child: Text(
+                  label,
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (lastUsed)
+          // Centred on the top edge just inside the end corner: within the
+          // button's width and clear of a neighbour in a row.
+          PositionedDirectional(
+            top: 0,
+            end: theme.spacingMd,
+            child: FractionalTranslation(
+              translation: const Offset(0, -0.5),
+              child: IgnorePointer(
+                child: RefractionBadge(
+                  style: RefractionBadgeStyle(
+                    background: look?.badgeBackground,
+                    foreground: look?.badgeForeground,
+                    borderRadius: look?.badgeRadius,
+                    padding: EdgeInsets.symmetric(horizontal: theme.spacingSm),
+                    textStyle: TextStyle(
+                      fontSize: type.kicker.fontSize,
+                    ).merge(look?.badgeTextStyle),
+                  ),
+                  child: const Text('Last used'),
+                ),
               ),
             ),
           ),
-        ),
       ],
     );
   }
-}
-
-/// Brand mark for a [RefractionSocialProvider].
-///
-/// Microsoft renders its four-square logo; the others use recognizable glyphs.
-/// When [color] is non-null (monochrome providers) every glyph is tinted with
-/// it, otherwise brand colors are used.
-class _BrandIcon extends StatelessWidget {
-  final RefractionSocialProvider provider;
-  final Color? color;
-
-  const _BrandIcon({required this.provider, this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    const size = 18.0;
-    switch (provider) {
-      case RefractionSocialProvider.microsoft:
-        return CustomPaint(
-          size: const Size(size, size),
-          painter: _MicrosoftPainter(),
-        );
-      case RefractionSocialProvider.google:
-        return SizedBox(
-          width: size,
-          height: size,
-          child: Center(
-            child: Text(
-              'G',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: color ?? const Color(0xFF4285F4),
-                height: 1,
-              ),
-            ),
-          ),
-        );
-      case RefractionSocialProvider.github:
-        return Icon(Icons.code, size: size, color: color);
-      case RefractionSocialProvider.apple:
-        return Icon(Icons.apple, size: size + 2, color: color);
-    }
-  }
-}
-
-/// Paints the Microsoft four-square logo.
-class _MicrosoftPainter extends CustomPainter {
-  static const _red = Color(0xFFF25022);
-  static const _green = Color(0xFF7FBA00);
-  static const _blue = Color(0xFF00A4EF);
-  static const _yellow = Color(0xFFFFB900);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final gap = size.width * 0.08;
-    final cell = (size.width - gap) / 2;
-    final paint = Paint();
-
-    void square(double x, double y, Color color) {
-      paint.color = color;
-      canvas.drawRect(Rect.fromLTWH(x, y, cell, cell), paint);
-    }
-
-    square(0, 0, _red);
-    square(cell + gap, 0, _green);
-    square(0, cell + gap, _blue);
-    square(cell + gap, cell + gap, _yellow);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 /// Responsive grid wrapper for [RefractionSocialAuthButton]s: a single column
@@ -209,19 +211,20 @@ class RefractionSocialAuthRow extends StatelessWidget {
   /// Width below which the row collapses to a single column. Defaults to 480.
   final double breakpoint;
 
-  /// Spacing between buttons.
-  final double spacing;
+  /// Spacing between buttons. Defaults to the theme's medium spacing step.
+  final double? spacing;
 
   /// Creates a [RefractionSocialAuthRow].
   const RefractionSocialAuthRow({
     super.key,
     required this.children,
     this.breakpoint = 480,
-    this.spacing = 12,
+    this.spacing,
   });
 
   @override
   Widget build(BuildContext context) {
+    final spacing = this.spacing ?? context.refractionTheme.spacingMd;
     return LayoutBuilder(
       builder: (context, constraints) {
         final twoColumns =

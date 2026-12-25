@@ -21,10 +21,10 @@ describe('Avatar (React)', () => {
   })
 
   it('is circular by default and square with shape="square"', () => {
-    expect(renderToString(React.createElement(Avatar))).toContain('rounded-full')
+    expect(renderToString(React.createElement(Avatar))).toContain('rounded-[var(--rfr-avatar-radius,var(--avatar-radius,9999px))]')
     const square = renderToString(React.createElement(Avatar, { shape: 'square' }))
-    expect(square).toContain('rounded-md')
-    expect(square).not.toContain('rounded-full')
+    expect(square).toContain('rounded-[var(--rfr-avatar-square-radius,calc(var(--radius)-2px))]')
+    expect(square).not.toContain('rounded-[var(--rfr-avatar-radius,var(--avatar-radius,9999px))]')
   })
 
   it('has data-slot avatar', () => {
@@ -34,32 +34,27 @@ describe('Avatar (React)', () => {
 
   it('applies default md size classes', () => {
     const html = renderToString(React.createElement(Avatar))
-    expect(html).toContain('h-10')
-    expect(html).toContain('w-10')
+    expect(html).toContain('size-[var(--rfr-avatar-size,2.5rem)]')
   })
 
   it('applies xs size', () => {
     const html = renderToString(React.createElement(Avatar, { size: 'xs' }))
-    expect(html).toContain('h-6')
-    expect(html).toContain('w-6')
+    expect(html).toContain('size-[var(--rfr-avatar-size-xs,1.5rem)]')
   })
 
   it('applies sm size', () => {
     const html = renderToString(React.createElement(Avatar, { size: 'sm' }))
-    expect(html).toContain('h-8')
-    expect(html).toContain('w-8')
+    expect(html).toContain('size-[var(--rfr-avatar-size-sm,2rem)]')
   })
 
   it('applies lg size', () => {
     const html = renderToString(React.createElement(Avatar, { size: 'lg' }))
-    expect(html).toContain('h-12')
-    expect(html).toContain('w-12')
+    expect(html).toContain('size-[var(--rfr-avatar-size-lg,3rem)]')
   })
 
   it('applies xl size', () => {
     const html = renderToString(React.createElement(Avatar, { size: 'xl' }))
-    expect(html).toContain('h-16')
-    expect(html).toContain('w-16')
+    expect(html).toContain('size-[var(--rfr-avatar-size-xl,4rem)]')
   })
 
   it('applies custom className', () => {
@@ -67,9 +62,9 @@ describe('Avatar (React)', () => {
     expect(html).toContain('my-avatar')
   })
 
-  it('base classes include rounded-full', () => {
+  it('is round unless the theme says otherwise', () => {
     const html = renderToString(React.createElement(Avatar))
-    expect(html).toContain('rounded-full')
+    expect(html).toContain('rounded-[var(--rfr-avatar-radius,var(--avatar-radius,9999px))]')
   })
 
   it('does not clip its corner, where the presence dot sits', () => {
@@ -98,7 +93,7 @@ describe('Avatar presence (React)', () => {
     const dot = presenceDot(html)
     expect(dot).toContain('aria-hidden="true"')
     expect(dot).toContain('data-status="away"')
-    expect(dot).toContain('bg-warning')
+    expect(dot).toContain('bg-[var(--rfr-presence-indicator-away-bg,hsl(var(--warning)))]')
   })
 
   it('names the dot when the avatar itself has no name', () => {
@@ -120,10 +115,10 @@ describe('Avatar presence (React)', () => {
 
   it('sizes and places the dot for the avatar size and shape', () => {
     const circle = presenceDot(renderToString(<Avatar size="xl" presence="online" />))
-    expect(circle).toContain('h-4 w-4')
+    expect(circle).toContain('size-[var(--rfr-avatar-presence-size-xl,1rem)]')
     expect(circle).toContain('bottom-0 end-0')
     const square = presenceDot(renderToString(<Avatar size="xs" shape="square" presence="online" />))
-    expect(square).toContain('h-2 w-2')
+    expect(square).toContain('size-[var(--rfr-avatar-presence-size-xs,0.4375rem)]')
     expect(square).toContain('-bottom-0.5 -end-0.5')
   })
 
@@ -201,7 +196,7 @@ describe('AvatarFallback (React)', () => {
     expect(html).toContain('flex')
     expect(html).toContain('items-center')
     expect(html).toContain('justify-center')
-    expect(html).toContain('bg-muted')
+    expect(html).toContain('bg-[var(--rfr-avatar-bg,hsl(var(--muted)))]')
   })
 
   it('applies custom className to fallback', () => {
@@ -215,7 +210,7 @@ describe('AvatarFallback (React)', () => {
     expect(html).toContain('my-fallback')
   })
 
-  it('inherits md size text-sm', () => {
+  it('inherits the md text size', () => {
     const html = renderToString(
       React.createElement(
         Avatar,
@@ -223,10 +218,10 @@ describe('AvatarFallback (React)', () => {
         React.createElement(AvatarFallback, null, 'AB'),
       ),
     )
-    expect(html).toContain('text-sm')
+    expect(html).toContain('text-[length:var(--rfr-avatar-font-size,var(--font-size-sm,0.875rem))]')
   })
 
-  it('inherits xl size text-lg', () => {
+  it('inherits the xl text size', () => {
     const html = renderToString(
       React.createElement(
         Avatar,
@@ -234,7 +229,7 @@ describe('AvatarFallback (React)', () => {
         React.createElement(AvatarFallback, null, 'AB'),
       ),
     )
-    expect(html).toContain('text-lg')
+    expect(html).toContain('text-[length:var(--rfr-avatar-font-size-xl,var(--font-size-xl,1.25rem))]')
   })
 })
 

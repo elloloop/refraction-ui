@@ -8,6 +8,7 @@ import {
   formatVoiceNotePlaybackRate,
   formatVoiceNoteTime,
   getNextVoiceNotePlaybackRate,
+  getVoiceNoteBars,
   getVoiceNoteClockText,
   getVoiceNotePrimaryAction,
   getVoiceNoteProgress,
@@ -21,6 +22,8 @@ import {
   resolveVoiceNoteDuration,
   resolveVoiceNoteLabels,
   transitionVoiceNoteState,
+  voiceNoteSpeedClass,
+  voiceNoteStatusVariants,
   voiceNoteTrackVariants,
   voiceNoteVariants,
   type VoiceNoteMediaEvent,
@@ -331,11 +334,34 @@ describe('labels and status', () => {
   })
 })
 
+describe('getVoiceNoteBars', () => {
+  it('keeps a dot for silence, whatever range the peaks are in', () => {
+    expect(getVoiceNoteBars([0, 0.5, -1])).toEqual([0.1, 0.5, 1])
+    expect(getVoiceNoteBars([0, 200])).toEqual([20, 200])
+  })
+
+  it('leaves a quiet recording quiet and takes anything unusable as silence', () => {
+    expect(getVoiceNoteBars([0.2, Number.NaN])).toEqual([0.2, 0.1])
+  })
+
+  it('draws a row of dots when there are no peaks', () => {
+    expect(getVoiceNoteBars([])).toEqual([0.1])
+  })
+})
+
 describe('styles', () => {
   it('uses string variants and token classes', () => {
-    expect(voiceNoteVariants()).toContain('border-border')
-    expect(voiceNoteVariants({ error: 'true' })).toContain('border-destructive')
-    expect(voiceNoteTrackVariants()).toContain('focus-visible:ring-2')
+    expect(voiceNoteVariants()).toContain('var(--rfr-voice-note-border,hsl(var(--border)))')
+    expect(voiceNoteVariants({ error: 'true' })).toContain('var(--rfr-voice-note-error-border,hsl(var(--destructive-text,var(--destructive))/0.5))')
+    expect(voiceNoteTrackVariants()).toContain('focus-visible:[outline:2px_solid_var(--rfr-voice-note-ring,hsl(var(--ring)))]')
     expect(voiceNoteTrackVariants({ disabled: 'true' })).toContain('cursor-not-allowed')
+  })
+
+  it('writes the speed in the color of the text on the surface', () => {
+    expect(voiceNoteSpeedClass).toContain('var(--rfr-voice-note-fg,var(--rfr-button-ghost-fg,')
+  })
+
+  it('writes an error in the colour made for text, not in the fill', () => {
+    expect(voiceNoteStatusVariants({ tone: 'error' })).toContain('--destructive-text')
   })
 })

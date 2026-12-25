@@ -49,7 +49,7 @@ describe('Sidebar (React)', () => {
       }),
     )
     expect(html).toContain('aria-current="page"')
-    expect(html).toContain('bg-accent')
+    expect(html).toContain('bg-[var(--rfr-nav-bg-current')
   })
 
   it('renders icon with aria-hidden', () => {
@@ -69,8 +69,9 @@ describe('Sidebar (React)', () => {
     )
     // Section title hidden when collapsed
     expect(html).not.toContain('Main')
-    // Item labels hidden when collapsed
-    expect(html).not.toContain('Dashboard')
+    // Item labels hidden when collapsed; the link still has them as its name
+    expect(html.replace(/<[^>]*>/g, '')).not.toContain('Dashboard')
+    expect(html).toContain('aria-label="Dashboard"')
     // But icons still render
     expect(html).toContain('D')
   })
@@ -79,12 +80,12 @@ describe('Sidebar (React)', () => {
     const html = renderToString(
       React.createElement(Sidebar, { collapsed: true }),
     )
-    expect(html).toContain('w-16')
+    expect(html).toContain('w-[var(--rfr-sidebar-width-collapsed,4rem)]')
   })
 
   it('applies expanded width by default', () => {
     const html = renderToString(React.createElement(Sidebar))
-    expect(html).toContain('w-64')
+    expect(html).toContain('w-[var(--rfr-sidebar-width,16rem)]')
   })
 
   it('filters items by user roles', () => {
@@ -172,8 +173,8 @@ describe('Sidebar – active state matching (React)', () => {
     const html = renderToString(
       React.createElement(Sidebar, { sections, currentPath: '/dashboard' }),
     )
-    expect(html).toContain('text-accent-foreground')
-    expect(html).toContain('text-muted-foreground')
+    expect(html).toContain('text-[color:var(--rfr-nav-fg-current')
+    expect(html).toContain('text-[color:var(--rfr-nav-fg,')
   })
 })
 
@@ -237,7 +238,7 @@ describe('Sidebar – structure and mobile behavior (React)', () => {
     )
     expect(html).toContain('hidden')
     expect(html).toContain('md:flex')
-    expect(html).toContain('border-r')
+    expect(html).toContain('border-e')
   })
 
   it('renders section titles as uppercase headings', () => {

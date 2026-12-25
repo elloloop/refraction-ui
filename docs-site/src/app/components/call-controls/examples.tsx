@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { Button } from '@refraction-ui/react-button'
 import {
   CallControls,
   CallControlButton,
@@ -14,60 +15,33 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '@refraction-ui/react-dropdown-menu'
+import { ReactionTray, type ReactionTrayOption } from '@refraction-ui/react-reaction-tray'
+import { CameraPicture, type Person } from '../video-tile/pictures'
+import { CallIcon } from './icons'
 
 interface CallControlsExamplesProps {
-  section: 'basic' | 'toggled' | 'leave' | 'dock' | 'narrow' | 'devices'
+  section: 'dock' | 'narrow' | 'devices' | 'buttons'
 }
 
+const card = 'rounded-[var(--card-radius,var(--radius))] border border-border bg-card p-4'
+
 export function CallControlsExamples({ section }: CallControlsExamplesProps) {
-  if (section === 'basic') {
-    return (
-      <div className="rounded-xl border border-border bg-card p-8 flex justify-center">
-        <CallControls>
-          <CallControlButton label="Mute mic" />
-          <CallControlButton label="Stop camera" />
-          <CallControlButton label="Share screen" />
-          <CallControlButton label="React" />
-          <CallControlButton label="More options" />
-          <CallControlButton label="Leave" tone="destructive" />
-        </CallControls>
-      </div>
-    )
-  }
-
-  if (section === 'toggled') {
-    return <ToggledExample />
-  }
-
-  if (section === 'leave') {
-    return (
-      <div className="rounded-xl border border-border bg-card p-8 flex justify-center">
-        <CallControls>
-          <CallControlButton label="Mic on" tone="active" pressed={true} />
-          <CallControlButton label="Camera on" tone="active" pressed={true} />
-          <CallControlButton label="Share screen" />
-          <CallControlButton label="Leave call" tone="destructive" />
-        </CallControls>
-      </div>
-    )
-  }
-
   if (section === 'dock') {
     return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <DockExample />
+      <div className={card}>
+        <DockExample people={['leaf', 'sky', 'night']} />
       </div>
     )
   }
 
   if (section === 'narrow') {
     return (
-      <div className="rounded-xl border border-border bg-card p-4 sm:p-8">
+      <div className={`${card} sm:p-8`}>
         <div
           data-testid="call-controls-narrow-frame"
-          className="mx-auto w-full max-w-[22.5rem] rounded-lg border border-dashed border-border px-2 py-4"
+          className="mx-auto w-full max-w-[22.5rem] rounded-[var(--radius)] border border-border bg-background p-3"
         >
-          <DockExample />
+          <DockExample people={['clay']} />
         </div>
       </div>
     )
@@ -75,46 +49,15 @@ export function CallControlsExamples({ section }: CallControlsExamplesProps) {
 
   if (section === 'devices') {
     return (
-      <div className="rounded-xl border border-border bg-card p-8">
+      <div className={`${card} sm:p-8`}>
         <DevicesExample />
       </div>
     )
   }
 
-  return null
-}
-
-function ToggledExample() {
-  const [micOn, setMicOn] = React.useState(true)
-  const [cameraOn, setCameraOn] = React.useState(true)
-  const [sharing, setSharing] = React.useState(false)
-
   return (
-    <div className="rounded-xl border border-border bg-card p-8 flex flex-col items-center gap-4">
-      <CallControls>
-        <CallControlButton
-          label={micOn ? 'Mute mic' : 'Unmute mic'}
-          tone={micOn ? 'active' : 'destructive'}
-          pressed={micOn}
-          onClick={() => setMicOn((v) => !v)}
-        />
-        <CallControlButton
-          label={cameraOn ? 'Stop camera' : 'Start camera'}
-          tone={cameraOn ? 'active' : 'destructive'}
-          pressed={cameraOn}
-          onClick={() => setCameraOn((v) => !v)}
-        />
-        <CallControlButton
-          label={sharing ? 'Stop sharing' : 'Share screen'}
-          tone={sharing ? 'active' : 'default'}
-          pressed={sharing}
-          onClick={() => setSharing((v) => !v)}
-        />
-        <CallControlButton label="Leave" tone="destructive" />
-      </CallControls>
-      <p className="text-sm text-muted-foreground">
-        Mic: {micOn ? 'on' : 'muted'} · Camera: {cameraOn ? 'on' : 'off'} · Screen: {sharing ? 'sharing' : 'not sharing'}
-      </p>
+    <div className={`${card} sm:p-8`}>
+      <ButtonsExample />
     </div>
   )
 }
@@ -125,7 +68,28 @@ function useToggle(initial: boolean): [boolean, () => void] {
   return [value, () => setValue((v) => !v)]
 }
 
-function DockExample() {
+/** What is there once you have left. */
+function LeftTheCall({ onRejoin }: { onRejoin: () => void }) {
+  return (
+    <div className="flex flex-col items-center gap-3 py-4">
+      <p className="text-sm font-medium text-foreground">You left the call.</p>
+      <Button size="sm" variant="outline" autoFocus onClick={onRejoin}>
+        Join again
+      </Button>
+    </div>
+  )
+}
+
+const REACTIONS: ReactionTrayOption[] = [
+  { id: 'clap', glyph: '\u{1F44F}', label: 'Clapping' },
+  { id: 'thumbs-up', glyph: '\u{1F44D}', label: 'Thumbs up' },
+  { id: 'heart', glyph: '\u{2764}\u{FE0F}', label: 'Heart' },
+  { id: 'joy', glyph: '\u{1F602}', label: 'Tears of joy' },
+  { id: 'party', glyph: '\u{1F389}', label: 'Party' },
+]
+
+/** A call: the others' cameras, and the dock below them. */
+function DockExample({ people: others }: { people: Person[] }) {
   const [mic, toggleMic] = useToggle(true)
   const [camera, toggleCamera] = useToggle(false)
   const [sharing, toggleSharing] = useToggle(true)
@@ -134,7 +98,8 @@ function DockExample() {
   const [recording, toggleRecording] = useToggle(false)
   const [chat, toggleChat] = useToggle(false)
   const [people, togglePeople] = useToggle(false)
-  const [reactionsOpen, setReactionsOpen] = React.useState(false)
+  const [reaction, setReaction] = React.useState('')
+  const [reactionsAnchor, setReactionsAnchor] = React.useState<HTMLElement | null>(null)
   const [left, setLeft] = React.useState(false)
 
   const status = [
@@ -146,8 +111,7 @@ function DockExample() {
     recording ? 'recording' : null,
     chat ? 'chat open' : null,
     people ? 'participants open' : null,
-    reactionsOpen ? 'reaction picker open' : null,
-    left ? 'left the call' : null,
+    reaction ? `you sent ${reaction}` : null,
   ]
     .filter(Boolean)
     .join(' · ')
@@ -157,16 +121,43 @@ function DockExample() {
     camera: { active: camera, onToggle: toggleCamera },
     screenShare: { active: sharing, onToggle: toggleSharing },
     hand: { active: hand, onToggle: toggleHand },
-    reactions: { onOpen: () => setReactionsOpen((v) => !v), expanded: reactionsOpen },
+    reactions: {
+      onOpen: (anchor) => setReactionsAnchor((open) => (open ? null : anchor)),
+      expanded: reactionsAnchor !== null,
+    },
     captions: { active: captions, onToggle: toggleCaptions },
     record: { active: recording, onToggle: toggleRecording },
     chat: { active: chat, onToggle: toggleChat, count: 3 },
-    people: { active: people, onToggle: togglePeople, count: 6 },
-    onLeave: () => setLeft(true),
+    people: { active: people, onToggle: togglePeople, count: others.length + 1 },
+    onLeave: () => {
+      setReactionsAnchor(null)
+      setLeft(true)
+    },
   }
+
+  if (left) return <LeftTheCall onRejoin={() => setLeft(false)} />
 
   return (
     <div className="flex flex-col items-center gap-4">
+      <div className="flex w-full gap-2">
+        {others.map((person) => (
+          <div key={person} className="aspect-video min-w-0 flex-1 overflow-hidden rounded-[var(--radius)] [&_svg]:size-full">
+            <CameraPicture person={person} />
+          </div>
+        ))}
+      </div>
+      {reactionsAnchor && (
+        <ReactionTray
+          autofocus
+          options={REACTIONS}
+          aria-label="Send a reaction"
+          onSelected={(option) => {
+            setReaction(String(option.glyph))
+            setReactionsAnchor(null)
+            reactionsAnchor.focus()
+          }}
+        />
+      )}
       <CallControls {...props} />
       <p className="text-center text-sm text-muted-foreground">{status}</p>
     </div>
@@ -174,7 +165,7 @@ function DockExample() {
 }
 
 const MICROPHONES = ['Built-in microphone', 'USB headset', 'Studio microphone']
-const CAMERAS = ['FaceTime HD camera', 'Desk camera']
+const CAMERAS = ['Built-in camera', 'Desk camera']
 
 function ChevronUpIcon() {
   return (
@@ -223,8 +214,12 @@ function DeviceMenu({
             aria-checked={device === selected}
             onSelect={() => onSelect(device)}
           >
-            <span aria-hidden="true" className="inline-block w-4">
-              {device === selected ? '✓' : ''}
+            <span aria-hidden="true" className="inline-flex w-4">
+              {device === selected && (
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M20 6 9 17l-5-5" />
+                </svg>
+              )}
             </span>
             {device}
           </DropdownMenuItem>
@@ -253,11 +248,49 @@ function DevicesExample() {
           onToggle: toggleCamera,
           menu: <DeviceMenu label="Camera" devices={CAMERAS} selected={cameraDevice} onSelect={setCameraDevice} />,
         }}
-        onLeave={() => {}}
       />
       <p className="text-center text-sm text-muted-foreground">
         {microphone} · {cameraDevice}
       </p>
+    </div>
+  )
+}
+
+/** A bar of buttons, each of them put there by the page. */
+function ButtonsExample() {
+  const [mic, toggleMic] = useToggle(true)
+  const [camera, toggleCamera] = useToggle(false)
+  const [sharing, toggleSharing] = useToggle(true)
+  const [left, setLeft] = React.useState(false)
+
+  if (left) return <LeftTheCall onRejoin={() => setLeft(false)} />
+
+  return (
+    <div className="flex justify-center">
+      <CallControls>
+        <CallControlButton
+          label="Microphone"
+          icon={<CallIcon name={mic ? 'mic' : 'micOff'} />}
+          tone={mic ? 'default' : 'destructive'}
+          pressed={mic}
+          onClick={toggleMic}
+        />
+        <CallControlButton
+          label="Camera"
+          icon={<CallIcon name={camera ? 'camera' : 'cameraOff'} />}
+          tone={camera ? 'default' : 'destructive'}
+          pressed={camera}
+          onClick={toggleCamera}
+        />
+        <CallControlButton
+          label="Share screen"
+          icon={<CallIcon name="share" />}
+          tone={sharing ? 'active' : 'default'}
+          pressed={sharing}
+          onClick={toggleSharing}
+        />
+        <CallControlButton label="Leave call" tone="destructive" onClick={() => setLeft(true)} />
+      </CallControls>
     </div>
   )
 }

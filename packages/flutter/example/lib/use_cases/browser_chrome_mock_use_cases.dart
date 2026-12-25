@@ -2,15 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
+Widget _video(BuildContext context, String title) => Container(
+  height: 200,
+  color: context.refractionColors.muted,
+  alignment: Alignment.center,
+  child: Text(title, style: context.refractionTheme.textStyle),
+);
+
 @widgetbook.UseCase(name: 'Default', type: RefractionBrowserChromeMock)
 Widget browserChromeMockDefaultUseCase(BuildContext context) {
   return RefractionBrowserChromeMock(
-    url: 'easyloops.dev/dashboard/analytics',
+    url: 'app.example.com/dashboard/analytics',
     child: Container(
       height: 200,
-      color: Colors.grey.shade50,
       alignment: Alignment.center,
-      child: const Text('Mock Dashboard Content'),
+      child: Text('Dashboard', style: context.refractionTheme.textStyle),
     ),
   );
 }
@@ -18,33 +24,17 @@ Widget browserChromeMockDefaultUseCase(BuildContext context) {
 @widgetbook.UseCase(name: 'Live Stream', type: RefractionBrowserChromeMock)
 Widget browserChromeMockLiveUseCase(BuildContext context) {
   return RefractionBrowserChromeMock(
-    url: 'easyloops.dev/live-demo',
+    url: 'app.example.com/live-demo',
     status: RefractionBrowserChromeStatus.live,
-    child: Container(
-      height: 200,
-      color: Colors.black,
-      alignment: Alignment.center,
-      child: const Text(
-        'Video Player Preview',
-        style: TextStyle(color: Colors.white),
-      ),
-    ),
+    child: _video(context, 'Planning the spring release'),
   );
 }
 
 @widgetbook.UseCase(name: 'Recording', type: RefractionBrowserChromeMock)
 Widget browserChromeMockRecUseCase(BuildContext context) {
   return RefractionBrowserChromeMock(
-    url: 'easyloops.dev/recording/session_123',
+    url: 'app.example.com/recording/session_123',
     status: RefractionBrowserChromeStatus.rec,
-    child: Container(
-      height: 200,
-      color: Colors.grey.shade900,
-      alignment: Alignment.center,
-      child: const Text(
-        'Session Recording Active',
-        style: TextStyle(color: Colors.white),
-      ),
-    ),
+    child: _video(context, 'A walk through the dashboard'),
   );
 }

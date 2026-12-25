@@ -79,11 +79,12 @@ describe('categorical palette', () => {
   })
 
   it('exposes Tailwind colours with contrast-safe neutral fallbacks', () => {
-    expect(colors.category[1]).toEqual({
-      DEFAULT: 'hsl(var(--category-1, var(--muted-foreground)))',
-      wash: 'hsl(var(--category-1-wash, var(--muted)))',
-      foreground: 'hsl(var(--category-1-foreground, var(--foreground)))',
+    // Flat: Tailwind 4 makes no class for a key `1` that has others under it.
+    expect(colors.category).toMatchObject({
+      '1': 'hsl(var(--category-1, var(--muted-foreground)))',
+      '1-wash': 'hsl(var(--category-1-wash, var(--muted)))',
+      '1-foreground': 'hsl(var(--category-1-foreground, var(--foreground)))',
     })
-    expect(Object.keys(colors.category)).toHaveLength(CATEGORY_COUNT)
+    expect(Object.keys(colors.category)).toHaveLength(CATEGORY_COUNT * 3)
   })
 })

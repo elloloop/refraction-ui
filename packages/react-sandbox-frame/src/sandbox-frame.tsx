@@ -20,6 +20,7 @@ import {
   sandboxFrameErrorClass,
   sandboxFrameFooterClass,
   sandboxFrameActionClass,
+  sandboxFrameReloadClass,
   type SandboxCspOptions,
   type SandboxFrameLabels,
   type SandboxFramePermission,
@@ -256,7 +257,7 @@ export const SandboxFrame = React.forwardRef<HTMLDivElement, SandboxFrameProps>(
         {blocked ? (
           <div role="alert" className={sandboxFrameErrorClass}>
             <p>{labels.navigationBlocked}</p>
-            <button type="button" className={sandboxFrameActionClass} onClick={reload}>
+            <button type="button" className={sandboxFrameReloadClass} onClick={reload}>
               {labels.reload}
             </button>
           </div>

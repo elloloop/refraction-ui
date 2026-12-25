@@ -2,6 +2,7 @@ import * as React from 'react'
 import { devWarn } from '@refraction-ui/shared'
 import {
   createAuth,
+  createMockAdapter,
   type AuthState,
   type AuthConfig,
   type AuthAPI,
@@ -27,6 +28,12 @@ export interface AuthProviderProps extends AuthConfig {
   children: React.ReactNode
 }
 
+/** In test mode an adapter may be left out: users are then kept in memory, starting with `testUser` or signed out. */
+export interface TestAuthProviderProps extends Omit<AuthProviderProps, 'adapter'> {
+  testMode: true
+  adapter?: AuthProviderProps['adapter']
+}
+
 /**
  * AuthProvider — wraps your app with auth context.
  * You must provide an AuthAdapter implementation.
@@ -40,7 +47,9 @@ export interface AuthProviderProps extends AuthConfig {
  * </AuthProvider>
  * ```
  */
-export function AuthProvider({ children, ...config }: AuthProviderProps) {
+export function AuthProvider(props: TestAuthProviderProps): React.ReactElement
+export function AuthProvider(props: AuthProviderProps): React.ReactElement
+export function AuthProvider({ children, ...config }: AuthProviderProps | TestAuthProviderProps) {
   const authRef = React.useRef<AuthAPI | null>(null)
 
   if (!authRef.current) {
@@ -51,7 +60,7 @@ export function AuthProvider({ children, ...config }: AuthProviderProps) {
       )
       throw new Error('[refraction-ui/react-auth] You must provide an `adapter` to AuthProvider.')
     }
-    authRef.current = createAuth(config.adapter, config)
+    authRef.current = createAuth(config.adapter ?? createMockAdapter(config.testUser), config)
   }
 
   const [state, setState] = React.useState<AuthState>(() => authRef.current!.getState())

@@ -6,4 +6,4 @@ interface Props extends astroHTML.JSX.HTMLAttributes {}
 const { class: className, ...rest } = Astro.props
 ---
 
-<tr class={cn(tableRowClass, className)} data-slot="table-row" {...rest}><slot /></tr>
+<tr class={cn(tableRowClass, className)} {...{ 'data-slot': 'table-row', ...rest }}><slot /></tr>

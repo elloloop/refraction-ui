@@ -38,7 +38,7 @@ describe('MediaFrame (SSR)', () => {
     const root = tag(html, 'media-frame')
     expect(root).toContain('data-orientation="square"')
     expect(root).toContain('aspect-ratio:1')
-    expect(root).toContain('bg-muted')
+    expect(root).toContain('hsl(var(--muted))')
     expect(html).not.toContain('media-frame-label')
   })
 
@@ -56,8 +56,8 @@ describe('MediaFrame (SSR)', () => {
 
   it('applies the tertiary tone to the frame and the caption', () => {
     const html = render({ tone: 'tertiary', label: 'PNG' })
-    expect(tag(html, 'media-frame')).toContain('bg-tertiary')
-    expect(tag(html, 'media-frame-label')).toContain('text-tertiary-foreground')
+    expect(tag(html, 'media-frame')).toContain('bg-[var(--rfr-media-frame-bg-tertiary,')
+    expect(tag(html, 'media-frame-label')).toContain('hsl(var(--tertiary-foreground))')
   })
 
   it('merges className and style and passes other attributes through', () => {
@@ -69,7 +69,7 @@ describe('MediaFrame (SSR)', () => {
       id: 'preview',
     })
     const root = tag(html, 'media-frame')
-    expect(root).toMatch(/class="[^"]*border-border-subtle[^"]*w-60 rounded-lg"/)
+    expect(root).toMatch(/class="[^"]*--rfr-media-frame-border,[^"]*w-60 rounded-lg"/)
     expect(root).toContain('aspect-ratio:2;max-height:200px')
     expect(root).toContain('aria-label="Preview"')
     expect(root).toContain('id="preview"')

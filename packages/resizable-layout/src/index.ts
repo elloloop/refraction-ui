@@ -2,6 +2,8 @@ export {
   createResizableLayout,
   type ResizableLayoutProps,
   type ResizableLayoutAPI,
+  type ResizableDividerAriaProps,
+  type ResizeKeyEvent,
 } from './resizable-layout.js'
 
 export {

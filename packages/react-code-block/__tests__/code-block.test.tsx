@@ -12,15 +12,15 @@ describe('CodeBlock (React)', () => {
     const html = renderToString(React.createElement(CodeBlock, null, 'body'))
     expect(html).toContain('<div')
     expect(html).toContain('data-slot="code-block"')
-    expect(html).toContain('rounded-lg border')
-    expect(html).toContain('bg-zinc-950')
+    expect(html).toContain('rounded-[var(--rfr-code-block-radius,var(--card-radius,var(--radius)))] border-solid')
+    expect(html).toContain('bg-[var(--rfr-code-block-bg,')
     expect(html).toContain('body')
   })
 
   it('appends a custom className to the root', () => {
     const html = renderToString(React.createElement(CodeBlock, { className: 'my-block' }, 'x'))
     expect(html).toContain('my-block')
-    expect(html).toContain('bg-zinc-950')
+    expect(html).toContain('bg-[var(--rfr-code-block-bg,')
   })
 
   it('spreads additional HTML attributes onto the root', () => {
@@ -58,6 +58,19 @@ describe('CodeBlockContent (React)', () => {
   it('appends a custom className', () => {
     const html = renderToString(React.createElement(CodeBlockContent, { className: 'my-pre' }, 'x'))
     expect(html).toContain('my-pre')
+  })
+})
+
+describe('CodeBlockContent and the keyboard (React)', () => {
+  it('is a tab stop with a focus ring, so that arrow keys can scroll it', () => {
+    const html = renderToString(React.createElement(CodeBlockContent, null, 'x'))
+    expect(html).toContain('tabindex="0"')
+    expect(html).toContain('focus-visible:[outline:2px_solid')
+  })
+
+  it('lets the caller take the tab stop away', () => {
+    const html = renderToString(React.createElement(CodeBlockContent, { tabIndex: undefined }, 'x'))
+    expect(html).not.toContain('tabindex')
   })
 })
 

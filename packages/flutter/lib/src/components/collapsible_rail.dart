@@ -2,10 +2,94 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../internal/focus_ring.dart';
 import '../internal/frame_safe_notifier.dart';
 import '../internal/label_tooltip.dart';
-import '../internal/pressable.dart';
+import '../internal/overlay_surface.dart';
+import '../internal/press_look.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+
+/// The look of a [RefractionCollapsibleRail]. What a field leaves out comes from
+/// the theme's tokens. What is in the rail brings its own look, and its two
+/// widths are given to the widget.
+class RefractionCollapsibleRailStyle
+    extends RefractionComponentStyle<RefractionCollapsibleRailStyle> {
+  /// What dims the page beside a rail that lies over it.
+  final Color? scrimColor;
+
+  /// The shadow of that rail.
+  final List<BoxShadow>? overlayShadow;
+
+  /// The fill of the round button. Left out, it and the other colours of the
+  /// button follow the tone of the rail.
+  final Color? toggleBackground;
+
+  /// The fill of the round button under the mouse.
+  final Color? toggleHoverBackground;
+
+  /// The fill of the round button while it is held down.
+  final Color? togglePressedBackground;
+
+  /// The arrow in the round button.
+  final Color? toggleForeground;
+
+  /// The arrow under the mouse.
+  final Color? toggleHoverForeground;
+
+  /// The line around the round button.
+  final Color? toggleBorderColor;
+
+  /// The width of that line. Zero leaves it out.
+  final double? toggleBorderWidth;
+
+  /// The shadow of the round button.
+  final List<BoxShadow>? toggleShadow;
+
+  /// The ring around the round button while it has the keyboard focus.
+  final Color? focusRingColor;
+
+  /// The width of that ring.
+  final double? focusRingWidth;
+
+  /// Creates a style. Everything is optional.
+  const RefractionCollapsibleRailStyle({
+    this.scrimColor,
+    this.overlayShadow,
+    this.toggleBackground,
+    this.toggleHoverBackground,
+    this.togglePressedBackground,
+    this.toggleForeground,
+    this.toggleHoverForeground,
+    this.toggleBorderColor,
+    this.toggleBorderWidth,
+    this.toggleShadow,
+    this.focusRingColor,
+    this.focusRingWidth,
+  });
+
+  @override
+  RefractionCollapsibleRailStyle merge(RefractionCollapsibleRailStyle? other) {
+    if (other == null) return this;
+    return RefractionCollapsibleRailStyle(
+      scrimColor: scrimColor ?? other.scrimColor,
+      overlayShadow: overlayShadow ?? other.overlayShadow,
+      toggleBackground: toggleBackground ?? other.toggleBackground,
+      toggleHoverBackground:
+          toggleHoverBackground ?? other.toggleHoverBackground,
+      togglePressedBackground:
+          togglePressedBackground ?? other.togglePressedBackground,
+      toggleForeground: toggleForeground ?? other.toggleForeground,
+      toggleHoverForeground:
+          toggleHoverForeground ?? other.toggleHoverForeground,
+      toggleBorderColor: toggleBorderColor ?? other.toggleBorderColor,
+      toggleBorderWidth: toggleBorderWidth ?? other.toggleBorderWidth,
+      toggleShadow: toggleShadow ?? other.toggleShadow,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+      focusRingWidth: focusRingWidth ?? other.focusRingWidth,
+    );
+  }
+}
 
 /// Whether a [RefractionCollapsibleRail] is wide or small, and in a narrow
 /// window whether it is open over the page.
@@ -142,6 +226,10 @@ class RefractionCollapsibleRail extends StatefulWidget {
   /// The name of the place beside an open rail, which closes it.
   final String closeLabel;
 
+  /// The look of this one rail. What it leaves out comes from the
+  /// [RefractionCollapsibleRailStyle] of the theme, and then from its tokens.
+  final RefractionCollapsibleRailStyle? style;
+
   /// Creates a page with a rail at its side.
   const RefractionCollapsibleRail({
     super.key,
@@ -156,6 +244,7 @@ class RefractionCollapsibleRail extends StatefulWidget {
     this.expandLabel = 'Expand navigation',
     this.collapseLabel = 'Collapse navigation',
     this.closeLabel = 'Close navigation',
+    this.style,
   });
 
   @override
@@ -240,12 +329,11 @@ class _RefractionCollapsibleRailState extends State<RefractionCollapsibleRail> {
   @override
   Widget build(BuildContext context) {
     final theme = context.refractionTheme;
+    final style = RefractionComponentStyle.resolve(context, widget.style);
     final overlay = _rail.isOverlay;
     final overlayOpen = _isOverlayOpen;
     final hidden = overlay && !_rail.isOpen;
-    final duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 200);
+    final duration = motionOf(context);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -268,7 +356,7 @@ class _RefractionCollapsibleRailState extends State<RefractionCollapsibleRail> {
             children: [
               AnimatedPositionedDirectional(
                 duration: duration,
-                curve: Curves.easeInOut,
+                curve: theme.motionCurve,
                 start: overlay ? 0 : width,
                 end: 0,
                 top: 0,
@@ -280,14 +368,14 @@ class _RefractionCollapsibleRailState extends State<RefractionCollapsibleRail> {
               ),
               if (overlayOpen)
                 ModalBarrier(
-                  color: Colors.black.withValues(alpha: 0.4),
+                  color: style?.scrimColor ?? overlayScrim(theme),
                   semanticsLabel: widget.closeLabel,
                   onDismiss: _rail.close,
                 ),
               AnimatedPositionedDirectional(
                 key: const ValueKey('rail'),
                 duration: duration,
-                curve: Curves.easeInOut,
+                curve: theme.motionCurve,
                 // The button hangs over the edge, and only a press inside the
                 // box of its parent reaches it.
                 start: hidden ? -width - half : 0,
@@ -316,7 +404,8 @@ class _RefractionCollapsibleRailState extends State<RefractionCollapsibleRail> {
                               child: DecoratedBox(
                                 decoration: BoxDecoration(
                                   boxShadow: overlayOpen
-                                      ? theme.elevationLg
+                                      ? style?.overlayShadow ??
+                                            theme.elevationLg
                                       : null,
                                 ),
                                 child: widget.railBuilder(context),
@@ -327,7 +416,7 @@ class _RefractionCollapsibleRailState extends State<RefractionCollapsibleRail> {
                             PositionedDirectional(
                               end: 0,
                               top: 12,
-                              child: _toggle(),
+                              child: _toggle(style),
                             ),
                         ],
                       ),
@@ -342,65 +431,78 @@ class _RefractionCollapsibleRailState extends State<RefractionCollapsibleRail> {
     );
   }
 
-  Widget _toggle() {
+  Widget _toggle(RefractionCollapsibleRailStyle? style) {
     final theme = context.refractionTheme;
     final colors = theme.colors;
-    final still = MediaQuery.disableAnimationsOf(context);
     final collapsed = _rail.isCollapsed;
     final label = collapsed ? widget.expandLabel : widget.collapseLabel;
+    final (
+      fill,
+      hoverFill,
+      pressedFill,
+      arrow,
+      hoverArrow,
+    ) = switch (widget.tone) {
+      RefractionRailTone.normal => (
+        colors.card,
+        colors.muted,
+        PressLook.fill(colors.muted, colors.foreground),
+        colors.mutedForeground,
+        colors.foreground,
+      ),
+      RefractionRailTone.tertiary => (
+        colors.tertiary,
+        colors.primary,
+        Color.lerp(colors.primary, colors.primaryForeground, 0.12)!,
+        colors.tertiaryForeground,
+        colors.primaryForeground,
+      ),
+    };
+    final line = style?.toggleBorderWidth ?? math.max(1.0, theme.borderWidth);
     return LabelTooltip(
       label: label,
-      child: Pressable(
+      child: PressLook(
         onPressed: _rail.toggle,
-        builder: (context, hovered, focused) {
-          final (background, border, foreground) = switch (widget.tone) {
-            RefractionRailTone.normal => (
-              hovered ? colors.muted : colors.card,
-              colors.border,
-              colors.foreground,
+        builder: (context, hovered, focused, pressed) => Semantics(
+          label: label,
+          expanded: !collapsed,
+          child: AnimatedContainer(
+            duration: motionOf(context),
+            curve: theme.motionCurve,
+            width: RefractionCollapsibleRail._toggleSize,
+            height: RefractionCollapsibleRail._toggleSize,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: pressed
+                  ? style?.togglePressedBackground ?? pressedFill
+                  : hovered
+                  ? style?.toggleHoverBackground ?? hoverFill
+                  : style?.toggleBackground ?? fill,
+              shape: BoxShape.circle,
+              border: line == 0
+                  ? null
+                  : Border.all(
+                      color: style?.toggleBorderColor ?? colors.border,
+                      width: line,
+                    ),
+              boxShadow: style?.toggleShadow ?? theme.elevationSm,
             ),
-            RefractionRailTone.tertiary when hovered => (
-              colors.primary,
-              colors.primary,
-              colors.primaryForeground,
+            foregroundDecoration: focusRing(
+              shown: focused,
+              color: style?.focusRingColor ?? colors.ring,
+              width: style?.focusRingWidth ?? theme.focusRingWidth,
+              shape: BoxShape.circle,
             ),
-            RefractionRailTone.tertiary => (
-              colors.tertiary,
-              colors.border,
-              colors.tertiaryForeground,
+            // The icon points the other way when read from right to left.
+            child: Icon(
+              collapsed ? Icons.arrow_forward_ios : Icons.arrow_back_ios_new,
+              size: 10,
+              color: hovered || pressed
+                  ? style?.toggleHoverForeground ?? hoverArrow
+                  : style?.toggleForeground ?? arrow,
             ),
-          };
-          return Semantics(
-            label: label,
-            expanded: !collapsed,
-            child: AnimatedScale(
-              scale: hovered && !still ? 1.1 : 1,
-              duration: const Duration(milliseconds: 150),
-              child: Container(
-                width: RefractionCollapsibleRail._toggleSize,
-                height: RefractionCollapsibleRail._toggleSize,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: background,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: focused ? colors.ring : border,
-                    width: focused ? 2 : 1,
-                  ),
-                  boxShadow: theme.elevationSm,
-                ),
-                // The icon points the other way when read from right to left.
-                child: Icon(
-                  collapsed
-                      ? Icons.arrow_forward_ios
-                      : Icons.arrow_back_ios_new,
-                  size: 10,
-                  color: foreground,
-                ),
-              ),
-            ),
-          );
-        },
+          ),
+        ),
       ),
     );
   }

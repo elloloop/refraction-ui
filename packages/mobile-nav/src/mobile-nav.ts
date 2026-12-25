@@ -72,3 +72,23 @@ export function createMobileNav(props: MobileNavProps = {}): MobileNavAPI {
     keyboardHandlers,
   }
 }
+
+/**
+ * The item a key moves the focus to in the open menu, or null for any other
+ * key. `current` is -1 while the focus is still on the button above the menu.
+ */
+export function getNextMenuItemIndex(current: number, key: string, count: number): number | null {
+  if (count === 0) return null
+  switch (key) {
+    case Keys.ArrowDown:
+      return (current + 1) % count
+    case Keys.ArrowUp:
+      return current <= 0 ? count - 1 : current - 1
+    case Keys.Home:
+      return 0
+    case Keys.End:
+      return count - 1
+    default:
+      return null
+  }
+}

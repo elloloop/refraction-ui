@@ -80,4 +80,24 @@ describe('PreCallLobby (SSR)', () => {
     expect(html).toContain('data-camera="off"')
     expect(html).toContain('data-mic="on"')
   })
+
+  it('says there is no preview, not that the camera is off, while it is on without one', () => {
+    const html = render({ cameraOn: true })
+    expect(html).toContain('No preview')
+    expect(html).not.toContain('Camera is off')
+  })
+
+  it('names every list of devices without ids, so two lobbies do not clash', () => {
+    const html = render({
+      cameras: [{ id: 'cam1', label: 'Built-in Camera' }],
+      speakers: [{ id: 'spk1', label: 'Desk speaker' }],
+    })
+    expect(html).toMatch(/<label[^>]*><span[^>]*>Camera<\/span>.*data-testid="camera-select"/)
+    expect(html).toMatch(/<label[^>]*><span[^>]*>Speaker<\/span>.*data-testid="speaker-select"/)
+    expect(html).not.toMatch(/\sid="/)
+  })
+
+  it('gives the level a role, so its label is read', () => {
+    expect(render({ micLevel: 0.5 })).toMatch(/role="img"[^>]*aria-label="Mic level: 4 of 8"/)
+  })
 })

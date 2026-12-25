@@ -1,7 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import { createAnimatedText, createTypewriter } from '../src/animated-text.js'
+import * as styles from '../src/animated-text.styles.js'
 import {
+  animatedTextTokens,
   animatedTextVariants,
+  typewriterStyles,
   typewriterVariants,
 } from '../src/animated-text.styles.js'
 
@@ -109,6 +112,29 @@ describe('animated-text styles', () => {
 
   it('typewriterVariants with blinking cursor', () => {
     const classes = typewriterVariants({ cursor: 'blinking' })
-    expect(classes).toContain('after:animate-blink')
+    expect(classes).toContain('after:animate-[rfr-typewriter-blink_')
+  })
+})
+
+describe('the blink', () => {
+  it('ships its own keyframes', () => {
+    expect(typewriterStyles).toContain('@keyframes rfr-typewriter-blink{')
+  })
+
+  it('stops for someone who asked for less motion, and with the cursor', () => {
+    expect(typewriterVariants()).toContain('motion-reduce:after:animate-none')
+    expect(typewriterVariants({ cursor: 'hidden' })).not.toContain('after:')
+  })
+})
+
+describe('animatedTextTokens', () => {
+  it('lists exactly the custom properties the classes read', () => {
+    const classes = Object.values(styles)
+      .map((value) => (typeof value === 'function' ? value() : value))
+      .filter((value) => typeof value === 'string')
+      .join(' ')
+    const read = new Set(classes.match(/--rfr-animated-text-[\w-]+/g))
+    const listed = Object.values(animatedTextTokens.tokens).map((token) => token.variable)
+    expect([...read].sort()).toEqual([...listed].sort())
   })
 })

@@ -1,11 +1,9 @@
 ---
 /**
  * ResizableLayout — flex container with resizable panes separated by draggable dividers.
- * Includes a client-side script for pointer-based drag resize.
+ * Includes a client-side script that resizes them with the pointer and the keyboard.
  */
-import {
-  resizableLayoutVariants,
-} from '@refraction-ui/resizable-layout'
+import { createResizableLayout, resizableLayoutVariants } from '@refraction-ui/resizable-layout'
 import { cn } from '@refraction-ui/shared'
 import type { Orientation } from '@refraction-ui/shared'
 
@@ -33,130 +31,102 @@ const {
   ...props
 } = Astro.props
 
-// Build initial CSS variables for pane sizes
-const cssVars = defaultSizes.map((s, i) => `--rfr-pane-${i}-size:${s}%`).join(';')
-const fullStyle = [cssVars, typeof style === 'string' ? style : ''].filter(Boolean).join(';')
-
-const configJSON = JSON.stringify({ orientation, defaultSizes, minSizes, maxSizes, persistKey })
+const config = { orientation, defaultSizes, minSizes, maxSizes }
+const api = createResizableLayout(config)
+const sizes = api.getCSSVariables()
+// A divider is drawn without knowing the sizes around it, so its place is filled in here.
+const parts = ((await Astro.slots.render('default')) ?? '').replace(
+  /data-rfr-divider-value="(\d+)"/g,
+  (_, index) =>
+    Object.entries(api.getDividerAriaProps(Number(index)))
+      .filter(([name]) => name.startsWith('aria-value'))
+      .map(([name, value]) => `${name}="${value}"`)
+      .join(' '),
+)
 ---
 
 <div
   class={cn(resizableLayoutVariants({ orientation }), className)}
-  style={fullStyle}
+  style={typeof style === 'string' ? [sizes, style] : { ...sizes, ...style }}
   data-rfr-resizable-layout
-  data-rfr-resizable-config={configJSON}
+  data-rfr-resizable-config={JSON.stringify({ ...config, persistKey })}
   data-orientation={orientation}
   {...props}
 >
-  <slot />
+  <Fragment set:html={parts} />
 </div>
 
-<script is:inline>
-  ;(function () {
-    document.querySelectorAll('[data-rfr-resizable-layout]').forEach(function (layout) {
-      var config = {}
-      try { config = JSON.parse(layout.getAttribute('data-rfr-resizable-config') || '{}') } catch (_) { /* */ }
+<script>
+  import { createResizableLayout } from '@refraction-ui/resizable-layout'
 
-      var orientation = config.orientation || 'horizontal'
-      var sizes = null
-      var persistKey = config.persistKey
-      var minSizes = config.minSizes || []
-      var maxSizes = config.maxSizes || []
+  function initResizableLayouts() {
+    document.querySelectorAll<HTMLElement>('[data-rfr-resizable-layout]').forEach((layout) => {
+      if (layout.hasAttribute('data-rfr-resizable-layout-init')) return
+      layout.setAttribute('data-rfr-resizable-layout-init', '')
 
-      // Try loading from localStorage
-      if (persistKey) {
-        try {
-          var stored = localStorage.getItem(persistKey)
-          if (stored) {
-            var parsed = JSON.parse(stored)
-            if (Array.isArray(parsed) && parsed.length === (config.defaultSizes || []).length) {
-              sizes = parsed
-            }
+      const api = createResizableLayout(JSON.parse(layout.getAttribute('data-rfr-resizable-config') ?? '{}'))
+      const horizontal = api.orientation === 'horizontal'
+      let drag: { start: number; room: number } | undefined
+
+      // A layout inside a pane has dividers of its own.
+      const isOwn = (divider: HTMLElement) => divider.closest('[data-rfr-resizable-layout]') === layout
+      const indexOf = (divider: HTMLElement) => Number(divider.getAttribute('data-rfr-divider-index'))
+      const dividerOf = (event: Event) => {
+        const divider = (event.target as Element).closest<HTMLElement>('[data-rfr-divider-index]')
+        return divider && isOwn(divider) ? divider : null
+      }
+
+      const show = () => {
+        // The panes take their size from these variables.
+        for (const [name, size] of Object.entries(api.getCSSVariables())) layout.style.setProperty(name, size)
+        for (const divider of layout.querySelectorAll<HTMLElement>('[data-rfr-divider-index]')) {
+          if (!isOwn(divider)) continue
+          for (const [name, value] of Object.entries(api.getDividerAriaProps(indexOf(divider)))) {
+            if (name.startsWith('aria-value')) divider.setAttribute(name, String(value))
           }
-        } catch (_) { /* */ }
-      }
-      if (!sizes) {
-        sizes = (config.defaultSizes || [50, 50]).slice()
-      }
-
-      // Apply initial sizes
-      function applySizes() {
-        for (var i = 0; i < sizes.length; i++) {
-          layout.style.setProperty('--rfr-pane-' + i + '-size', sizes[i] + '%')
         }
-        // Update pane flex-basis
-        var panes = layout.querySelectorAll('[data-rfr-pane-index]')
-        panes.forEach(function (pane) {
-          var idx = parseInt(pane.getAttribute('data-rfr-pane-index'), 10)
-          if (!isNaN(idx) && sizes[idx] !== undefined) {
-            pane.style.flexBasis = sizes[idx] + '%'
-          }
-        })
       }
+      // The sizes a person left it with, which the server does not know.
+      show()
 
-      applySizes()
-
-      function clamp(val, min, max) {
-        return Math.min(Math.max(val, min), max)
-      }
-
-      function getMin(i) { return minSizes[i] || 0 }
-      function getMax(i) { return maxSizes[i] || 100 }
-
-      // Handle divider drag
-      var resizingIndex = null
-      var startPos = 0
-      var containerSize = 0
-      var sizesBeforeResize = []
-
-      layout.addEventListener('pointerdown', function (e) {
-        var divider = e.target.closest('[data-rfr-divider-index]')
+      layout.addEventListener('pointerdown', (event) => {
+        const divider = dividerOf(event)
         if (!divider) return
-
-        e.preventDefault()
-        divider.setPointerCapture(e.pointerId)
-
-        resizingIndex = parseInt(divider.getAttribute('data-rfr-divider-index'), 10)
-        sizesBeforeResize = sizes.slice()
-
-        var rect = layout.getBoundingClientRect()
-        containerSize = orientation === 'horizontal' ? rect.width : rect.height
-        startPos = orientation === 'horizontal' ? e.clientX : e.clientY
+        event.preventDefault()
+        divider.setPointerCapture(event.pointerId)
+        const box = layout.getBoundingClientRect()
+        // Sizes count from the start, which is on the right in a right-to-left
+        // page: there a move to the right makes the pane before it smaller.
+        const width = getComputedStyle(divider).direction === 'rtl' ? -box.width : box.width
+        drag = { start: horizontal ? event.clientX : event.clientY, room: horizontal ? width : box.height }
+        api.startResize(indexOf(divider))
       })
 
-      layout.addEventListener('pointermove', function (e) {
-        if (resizingIndex === null) return
-
-        var currentPos = orientation === 'horizontal' ? e.clientX : e.clientY
-        var pxDelta = currentPos - startPos
-        var pctDelta = (pxDelta / containerSize) * 100
-
-        var i = resizingIndex
-        var j = i + 1
-        if (j >= sizes.length) return
-
-        var total = sizesBeforeResize[i] + sizesBeforeResize[j]
-        var newI = clamp(sizesBeforeResize[i] + pctDelta, getMin(i), getMax(i))
-        var newJ = clamp(total - newI, getMin(j), getMax(j))
-        newI = total - newJ
-
-        sizes[i] = newI
-        sizes[j] = newJ
-        applySizes()
+      layout.addEventListener('pointermove', (event) => {
+        if (!drag) return
+        api.onResize((((horizontal ? event.clientX : event.clientY) - drag.start) / drag.room) * 100)
+        show()
       })
 
-      layout.addEventListener('pointerup', function (e) {
-        var divider = e.target.closest('[data-rfr-divider-index]')
-        if (divider && resizingIndex !== null) {
-          divider.releasePointerCapture(e.pointerId)
-        }
-        resizingIndex = null
-        sizesBeforeResize = []
+      const end = () => {
+        if (!drag) return
+        drag = undefined
+        api.endResize()
+      }
+      layout.addEventListener('pointerup', end)
+      layout.addEventListener('pointercancel', end)
 
-        if (persistKey) {
-          try { localStorage.setItem(persistKey, JSON.stringify(sizes)) } catch (_) { /* */ }
-        }
+      layout.addEventListener('keydown', (event) => {
+        const divider = dividerOf(event)
+        // Only the divider's own keys: something inside it may be typed in.
+        if (!divider || event.target !== divider) return
+        if (!api.resizeWithKey(indexOf(divider), event, getComputedStyle(divider).direction === 'rtl')) return
+        event.preventDefault()
+        show()
       })
     })
-  })()
+  }
+
+  initResizableLayouts()
+  document.addEventListener('astro:after-swap', initResizableLayouts)
 </script>

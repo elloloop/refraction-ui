@@ -23,8 +23,12 @@ export interface AppShellConfig {
   sidebarCollapsible?: boolean
   /** Whether sidebar starts collapsed on desktop (default false) */
   sidebarDefaultCollapsed?: boolean
+  /** Whether the sidebar is icon-only between the two breakpoints, where it can still be expanded (default false) */
+  sidebarCollapsedOnTablet?: boolean
   /** Mobile nav position (default 'bottom') */
   mobileNavPosition?: 'bottom' | 'none'
+  /** Prefix for generated ids; an adapter passes a stable one for hydration. */
+  idPrefix?: string
 }
 
 export interface AppShellState {
@@ -48,7 +52,7 @@ export interface AppShellAPI {
   /** Current state (snapshot — will not mutate) */
   state: AppShellState
   /** Resolved config with all defaults applied */
-  config: Required<AppShellConfig>
+  config: Required<Omit<AppShellConfig, 'idPrefix'>>
 
   /** Mobile: open/close drawer. Desktop: collapse/expand sidebar. */
   toggleSidebar(): void
@@ -85,7 +89,7 @@ export interface AppShellAPI {
 // Defaults
 // ---------------------------------------------------------------------------
 
-const DEFAULTS: Required<AppShellConfig> = {
+const DEFAULTS: Required<Omit<AppShellConfig, 'idPrefix'>> = {
   sidebarWidth: '16rem',
   sidebarCollapsedWidth: '4rem',
   headerHeight: '3.5rem',
@@ -94,6 +98,7 @@ const DEFAULTS: Required<AppShellConfig> = {
   sidebarPosition: 'left',
   sidebarCollapsible: true,
   sidebarDefaultCollapsed: false,
+  sidebarCollapsedOnTablet: false,
   mobileNavPosition: 'bottom',
 }
 
@@ -131,19 +136,21 @@ function makeState(
 // ---------------------------------------------------------------------------
 
 export function createAppShell(config?: AppShellConfig): AppShellAPI {
-  const resolved: Required<AppShellConfig> = {
+  const resolved: Required<Omit<AppShellConfig, 'idPrefix'>> = {
     ...DEFAULTS,
-    ...(config ? Object.fromEntries(Object.entries(config).filter(([_, v]) => v !== undefined)) : {})
-  } as Required<AppShellConfig>
+    ...(config ? Object.fromEntries(Object.entries(config).filter(([key, v]) => key !== 'idPrefix' && v !== undefined)) : {})
+  } as Required<Omit<AppShellConfig, 'idPrefix'>>
 
   // Internal mutable state
   let sidebarOpen = false
   let sidebarCollapsed = resolved.sidebarDefaultCollapsed
+  // What a tablet's rail gives back when the window is no longer a tablet's.
+  let collapsedElsewhere = sidebarCollapsed
   let breakpoint: BreakpointName = 'desktop' // SSR default
 
   const subscribers = new Set<AppShellSubscriber>()
 
-  const sidebarId = generateId('rfr-shell-sidebar')
+  const sidebarId = config?.idPrefix ? `${config.idPrefix}-sidebar` : generateId('rfr-shell-sidebar')
 
   function getState(): AppShellState {
     return makeState(sidebarOpen, sidebarCollapsed, breakpoint)
@@ -187,6 +194,14 @@ export function createAppShell(config?: AppShellConfig): AppShellAPI {
 
   function setBreakpoint(bp: BreakpointName): void {
     if (bp === breakpoint) return
+    if (resolved.sidebarCollapsedOnTablet) {
+      if (bp === 'tablet') {
+        collapsedElsewhere = sidebarCollapsed
+        sidebarCollapsed = true
+      } else if (breakpoint === 'tablet') {
+        sidebarCollapsed = collapsedElsewhere
+      }
+    }
     breakpoint = bp
     // Auto-close mobile drawer when moving to desktop
     if (bp !== 'mobile') {

@@ -1,6 +1,8 @@
 import * as React from 'react'
 import {
   createEmojiPicker,
+  getNextEmojiIndex,
+  getNextEmojiTabIndex,
   EMOJI_DATA,
   CATEGORY_LABELS,
   searchEmojis,
@@ -8,6 +10,8 @@ import {
   DEFAULT_TWEMOJI_BASE_URL,
   STARTER_STICKER_SET,
   emojiPickerContainerStyles,
+  emojiPickerSearchRowStyles,
+  emojiPickerSearchIconStyles,
   emojiPickerSearchStyles,
   emojiPickerCategoryBarStyles,
   emojiPickerCategoryTabVariants,
@@ -15,7 +19,9 @@ import {
   emojiPickerEmojiButtonStyles,
   emojiPickerSectionLabelStyles,
   emojiPickerPanelStyles,
+  emojiPickerStickerGridStyles,
   emojiPickerStickerButtonStyles,
+  emojiPickerEmptyStyles,
   type EmojiCategory,
   type EmojiEntry,
   type StickerItem,
@@ -70,6 +76,25 @@ function TwemojiGlyph({ emoji, url }: { emoji: string; url: string }) {
 
 export const twemojiRenderer: EmojiRenderer = createTwemojiRenderer()
 
+/** An inline SVG sticker. One that animates itself holds still for a person who asked for less motion. */
+function SvgSticker({ source }: { source: string }) {
+  const ref = React.useRef<HTMLSpanElement>(null)
+  // React writes the picture again for a new object, which would start its animation over.
+  const html = React.useMemo(() => ({ __html: source }), [source])
+  React.useEffect(() => {
+    if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    ref.current?.querySelector('svg')?.pauseAnimations?.()
+  }, [source])
+  return (
+    <span
+      ref={ref}
+      aria-hidden="true"
+      className="block h-full w-full"
+      dangerouslySetInnerHTML={html}
+    />
+  )
+}
+
 /**
  * Default sticker renderer. Handles inline SVG (`svg`, may self-animate via
  * SMIL) and image/animated-WebP URLs (`image`). For `lottie`, a host must
@@ -77,15 +102,7 @@ export const twemojiRenderer: EmojiRenderer = createTwemojiRenderer()
  * static poster if `source` is a URL, else the label.
  */
 export const defaultStickerRenderer: StickerRenderer = (sticker) => {
-  if (sticker.kind === 'svg') {
-    return (
-      <span
-        aria-hidden="true"
-        className="block h-full w-full"
-        dangerouslySetInnerHTML={{ __html: sticker.source }}
-      />
-    )
-  }
+  if (sticker.kind === 'svg') return <SvgSticker source={sticker.source} />
   if (sticker.kind === 'image' || /^https?:|^data:/.test(sticker.source)) {
     return (
       <img
@@ -97,7 +114,11 @@ export const defaultStickerRenderer: StickerRenderer = (sticker) => {
       />
     )
   }
-  return <span className="text-xs text-muted-foreground">{sticker.label}</span>
+  return (
+    <span className="line-clamp-2 text-center text-[length:var(--font-size-xs,0.75rem)] leading-4">
+      {sticker.label}
+    </span>
+  )
 }
 
 export interface EmojiPickerProps {
@@ -123,12 +144,70 @@ export interface EmojiPickerProps {
 
 const RECENT_LIMIT = 20
 
+/** One emoji. There are hundreds, and as the focus moves only the two it concerns are drawn again. */
+const EmojiCell = React.memo(function EmojiCell({
+  id,
+  isStop,
+  onReach,
+  emoji,
+  render,
+  onPick,
+  getAriaProps,
+}: {
+  /** Tells it from every other one in the panel. */
+  id: string
+  /** Whether the Tab key stops here. */
+  isStop: boolean
+  /** Called with its `id` as it takes the focus. */
+  onReach: (id: string) => void
+  emoji: EmojiEntry
+  render: EmojiRenderer
+  onPick: (emoji: EmojiEntry) => void
+  getAriaProps: (emoji: EmojiEntry) => Record<string, unknown>
+}) {
+  return (
+    <button
+      type="button"
+      tabIndex={isStop ? 0 : -1}
+      className={emojiPickerEmojiButtonStyles}
+      onClick={() => onPick(emoji)}
+      onFocus={() => onReach(id)}
+      {...getAriaProps(emoji)}
+    >
+      <span>{render(emoji)}</span>
+    </button>
+  )
+})
+
+/** The same emoji keeps its id as others come before it, so the focus stays with it. */
+const recentId = (recent: EmojiEntry[], index: number) =>
+  `recent-${recent[index].emoji}-${recent.slice(0, index).filter(({ emoji }) => emoji === recent[index].emoji).length}`
+
+const stickerId = (set: StickerSet, sticker: StickerItem) => `sticker-${set.id}-${sticker.id}`
+
+/** What a tab gives the render seam: the entry of its emoji, so that the tabs match the emoji below them. */
+function tabEntry(tab: { category: EmojiCategory; label: string; emoji: string }): EmojiEntry {
+  return (
+    EMOJI_DATA[tab.category].find((entry) => entry.emoji === tab.emoji) ?? {
+      emoji: tab.emoji,
+      name: tab.label,
+      category: tab.category,
+      keywords: [],
+      shortcode: '',
+    }
+  )
+}
+
+const STICKER_TAB = tabEntry({ category: 'travel', label: 'Stickers', emoji: '⭐' })
+
 export const EmojiPicker = React.forwardRef<HTMLDivElement, EmojiPickerProps>(
   function EmojiPicker({ onSelect, onStickerSelect, recentEmojis: initialRecent = [], className, emojiRenderer, twemojiBaseUrl, stickerSets = [STARTER_STICKER_SET], stickerRenderer = defaultStickerRenderer }: EmojiPickerProps, ref) {
   const [search, setSearch] = React.useState('')
   const [activeCategory, setActiveCategory] = React.useState<EmojiCategory>('smileys')
   const [mode, setMode] = React.useState<'emoji' | 'sticker'>('emoji')
   const [recentEmojis, setRecentEmojis] = React.useState<EmojiEntry[]>(initialRecent)
+  // The one that had the focus last. The Tab key comes back to it.
+  const [reached, setReached] = React.useState<string>()
 
   // Stable renderer: an explicit prop wins, else a Twemoji renderer bound to
   // the (optional) custom base URL.
@@ -139,50 +218,113 @@ export const EmojiPicker = React.forwardRef<HTMLDivElement, EmojiPickerProps>(
 
   // Headless core drives ARIA + ids only; the grid data is derived here so the
   // full-set fuzzy search (`searchEmojis`) can rank results.
-  const api = React.useMemo(() => createEmojiPicker({ recentEmojis }), [recentEmojis])
+  const idPrefix = `rfr-emoji-${React.useId()}`
+  const api = React.useMemo(() => createEmojiPicker({ recentEmojis, idPrefix }), [recentEmojis, idPrefix])
 
   const filteredEmojis = React.useMemo(() => {
     if (search.trim()) return searchEmojis(search)
     return EMOJI_DATA[activeCategory]
   }, [search, activeCategory])
 
-  const handleSelect = (emoji: EmojiEntry) => {
+  const handleSelect = React.useCallback((emoji: EmojiEntry) => {
     setRecentEmojis((prev) =>
       [emoji, ...prev.filter((e) => e.emoji !== emoji.emoji)].slice(0, RECENT_LIMIT),
     )
     onSelect?.(emoji)
-  }
+  }, [onSelect])
 
   const handleCategoryClick = (cat: EmojiCategory) => {
     setMode('emoji')
     setActiveCategory(cat)
     setSearch('')
+    setReached(undefined)
+  }
+
+  const handleTabKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return
+    const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]'))
+    const rtl = getComputedStyle(event.currentTarget).direction === 'rtl'
+    const next = getNextEmojiTabIndex(tabs.indexOf(event.target as HTMLElement), event.key, tabs.length, rtl)
+    if (next === null) return
+    event.preventDefault()
+    tabs[next].focus()
+    tabs[next].click()
+  }
+
+  const handlePanelKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (event.altKey) return
+    const cells = Array.from(event.currentTarget.querySelectorAll('button'))
+    const next = getNextEmojiIndex(
+      cells.indexOf(event.target as HTMLButtonElement),
+      event.key,
+      cells.map((cell) => cell.getBoundingClientRect()),
+      {
+        rtl: getComputedStyle(event.currentTarget).direction === 'rtl',
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+      },
+    )
+    if (next === null) return
+    event.preventDefault()
+    cells[next].focus()
   }
 
   const hasStickers = stickerSets.length > 0
   const showStickerTab = hasStickers && !search
+  const showStickers = mode === 'sticker' && !search
   const panelKey = search ? 'search' : mode === 'sticker' ? 'sticker' : activeCategory
+
+  // What is below the tabs is one stop of the Tab key; the arrow keys move inside it.
+  const recentIds = search ? [] : recentEmojis.map((_, i) => recentId(recentEmojis, i))
+  const ids = showStickers
+    ? stickerSets.flatMap((set) => set.stickers.map((sticker) => stickerId(set, sticker)))
+    : [...recentIds, ...filteredEmojis.map((_, i) => `emoji-${i}`)]
+  const stop = reached !== undefined && ids.includes(reached) ? reached : ids[0]
 
   return (
     <div ref={ref} className={cn(emojiPickerContainerStyles, className)} {...api.ariaProps}>
-      <input
-        {...api.searchInputProps}
-        className={emojiPickerSearchStyles}
-        value={search}
-        onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-          setSearch(e.target.value)
-          if (e.target.value) setMode('emoji')
-        }}
-      />
+      <span id={api.ids.label} className="sr-only">Emoji picker</span>
+      <div className={emojiPickerSearchRowStyles}>
+        <input
+          {...api.searchInputProps}
+          className={emojiPickerSearchStyles}
+          value={search}
+          onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+            setSearch(e.target.value)
+            setReached(undefined)
+            if (e.target.value) setMode('emoji')
+          }}
+        />
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className={emojiPickerSearchIconStyles}
+        >
+          <circle cx="11" cy="11" r="8" />
+          <path d="m21 21-4.3-4.3" />
+        </svg>
+      </div>
 
       {!search && (
-        <div className={emojiPickerCategoryBarStyles} role="tablist" aria-label="Emoji categories">
+        <div
+          className={emojiPickerCategoryBarStyles}
+          role="tablist"
+          aria-label="Emoji categories"
+          onKeyDown={handleTabKeyDown}
+        >
           {api.categoryTabs.map((tab) => (
             <button
               key={tab.category}
               type="button"
               role="tab"
               aria-selected={mode === 'emoji' && tab.category === activeCategory}
+              // The row is one stop of the Tab key; the arrow keys move inside it.
+              tabIndex={mode === 'emoji' && tab.category === activeCategory ? 0 : -1}
               className={emojiPickerCategoryTabVariants({
                 state: mode === 'emoji' && tab.category === activeCategory ? 'active' : 'inactive',
               })}
@@ -190,7 +332,7 @@ export const EmojiPicker = React.forwardRef<HTMLDivElement, EmojiPickerProps>(
               title={tab.label}
               aria-label={tab.label}
             >
-              {tab.emoji}
+              <span>{renderEmoji(tabEntry(tab))}</span>
             </button>
           ))}
           {showStickerTab && (
@@ -198,29 +340,33 @@ export const EmojiPicker = React.forwardRef<HTMLDivElement, EmojiPickerProps>(
               type="button"
               role="tab"
               aria-selected={mode === 'sticker'}
+              tabIndex={mode === 'sticker' ? 0 : -1}
               className={emojiPickerCategoryTabVariants({
                 state: mode === 'sticker' ? 'active' : 'inactive',
               })}
               onClick={() => {
                 setMode('sticker')
                 setSearch('')
+                setReached(undefined)
               }}
               title="Stickers"
               aria-label="Stickers"
             >
-              {'⭐'}
+              <span>{renderEmoji(STICKER_TAB)}</span>
             </button>
           )}
         </div>
       )}
 
-      {/* Swappable panel — keyed so a category/mode/search change cross-fades. */}
-      <div key={panelKey} className={emojiPickerPanelStyles}>
-        {mode === 'sticker' && !search ? (
+      {/* Keyed, so that a change of category, mode or search starts at the top and fades in. */}
+      <div key={panelKey} className={emojiPickerPanelStyles} onKeyDown={handlePanelKeyDown}>
+        {showStickers ? (
           <StickerPanel
             stickerSets={stickerSets}
             render={stickerRenderer}
             onPick={(s) => onStickerSelect?.(s)}
+            stop={stop}
+            onReach={setReached}
           />
         ) : (
           <>
@@ -229,15 +375,16 @@ export const EmojiPicker = React.forwardRef<HTMLDivElement, EmojiPickerProps>(
                 <div className={emojiPickerSectionLabelStyles}>Recent</div>
                 <div className={emojiPickerGridStyles}>
                   {recentEmojis.map((emoji, i) => (
-                    <button
-                      key={`recent-${emoji.emoji}-${i}`}
-                      type="button"
-                      className={emojiPickerEmojiButtonStyles}
-                      onClick={() => handleSelect(emoji)}
-                      {...api.getEmojiAriaProps(emoji)}
-                    >
-                      {renderEmoji(emoji)}
-                    </button>
+                    <EmojiCell
+                      key={recentIds[i]}
+                      id={recentIds[i]}
+                      isStop={recentIds[i] === stop}
+                      onReach={setReached}
+                      emoji={emoji}
+                      render={renderEmoji}
+                      onPick={handleSelect}
+                      getAriaProps={api.getEmojiAriaProps}
+                    />
                   ))}
                 </div>
               </div>
@@ -247,24 +394,24 @@ export const EmojiPicker = React.forwardRef<HTMLDivElement, EmojiPickerProps>(
               {!search && (
                 <div className={emojiPickerSectionLabelStyles}>{CATEGORY_LABELS[activeCategory]}</div>
               )}
-              <div className={emojiPickerGridStyles} role="grid">
-                {filteredEmojis.map((emoji, i) => (
-                  <button
-                    key={`${emoji.emoji}-${i}`}
-                    type="button"
-                    className={emojiPickerEmojiButtonStyles}
-                    onClick={() => handleSelect(emoji)}
-                    {...api.getEmojiAriaProps(emoji)}
-                  >
-                    {renderEmoji(emoji)}
-                  </button>
-                ))}
-                {filteredEmojis.length === 0 && (
-                  <div className="col-span-8 py-4 text-center text-sm text-muted-foreground">
-                    No emojis found
-                  </div>
-                )}
-              </div>
+              {filteredEmojis.length === 0 ? (
+                <div className={emojiPickerEmptyStyles}>No emojis found</div>
+              ) : (
+                <div className={emojiPickerGridStyles} role="grid">
+                  {filteredEmojis.map((emoji, i) => (
+                    <EmojiCell
+                      key={`${emoji.emoji}-${i}`}
+                      id={`emoji-${i}`}
+                      isStop={`emoji-${i}` === stop}
+                      onReach={setReached}
+                      emoji={emoji}
+                      render={renderEmoji}
+                      onPick={handleSelect}
+                      getAriaProps={api.getEmojiAriaProps}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
           </>
         )}
@@ -278,28 +425,33 @@ function StickerPanel({
   stickerSets,
   render,
   onPick,
+  stop,
+  onReach,
 }: {
   stickerSets: StickerSet[]
   render: StickerRenderer
   onPick: (sticker: StickerItem) => void
+  /** The id of the sticker where the Tab key stops. */
+  stop?: string
+  onReach: (id: string) => void
 }) {
   return (
-    <div className="max-h-64 overflow-y-auto p-1">
+    <>
       {stickerSets.map((set) => (
         <div key={set.id}>
           <div className={emojiPickerSectionLabelStyles}>{set.label}</div>
           {set.stickers.length === 0 ? (
-            <div className="px-2 py-4 text-center text-sm text-muted-foreground">
-              No stickers yet
-            </div>
+            <div className={emojiPickerEmptyStyles}>No stickers yet</div>
           ) : (
-            <div className="grid grid-cols-4 gap-1 p-1">
+            <div className={emojiPickerStickerGridStyles}>
               {set.stickers.map((sticker) => (
                 <button
                   key={sticker.id}
                   type="button"
+                  tabIndex={stickerId(set, sticker) === stop ? 0 : -1}
                   className={emojiPickerStickerButtonStyles}
                   onClick={() => onPick(sticker)}
+                  onFocus={() => onReach(stickerId(set, sticker))}
                   aria-label={sticker.label}
                   title={sticker.label}
                 >
@@ -310,6 +462,6 @@ function StickerPanel({
           )}
         </div>
       ))}
-    </div>
+    </>
   )
 }

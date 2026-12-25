@@ -10,4 +10,4 @@ export {
   type HighlightOptions,
 } from './highlight-text.js'
 
-export { highlightTextMarkClass } from './highlight-text.styles.js'
+export { highlightTextMarkClass, highlightTextTokens } from './highlight-text.styles.js'

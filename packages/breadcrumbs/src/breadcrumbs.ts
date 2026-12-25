@@ -31,6 +31,16 @@ function kebabToTitle(segment: string): string {
     .join(' ')
 }
 
+/** A path in the address bar is percent-encoded: `/caf%C3%A9` reads `café`. */
+function decodeSegment(segment: string): string {
+  try {
+    return decodeURIComponent(segment)
+  } catch {
+    // Not an encoded segment, such as `100%`: shown as it is.
+    return segment
+  }
+}
+
 function pathToItems(
   pathname: string,
   labels: Record<string, string> = {},
@@ -41,8 +51,9 @@ function pathToItems(
   let currentPath = ''
   for (const segment of segments) {
     currentPath += `/${segment}`
+    const name = decodeSegment(segment)
     items.push({
-      label: labels[segment] ?? labels[currentPath] ?? kebabToTitle(segment),
+      label: labels[segment] ?? labels[name] ?? labels[currentPath] ?? kebabToTitle(name),
       href: currentPath,
     })
   }

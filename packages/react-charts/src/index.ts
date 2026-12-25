@@ -1,5 +1,6 @@
 export { Chart } from './chart.js'
 export type { ChartProps } from './chart.js'
+export type { ChartSvgAttributes } from './svg.js'
 
 export { Bars } from './bars.js'
 export type { BarsProps } from './bars.js'
@@ -30,3 +31,5 @@ export type { PieChartProps } from './pie-chart.js'
 
 export { ChartContext } from './chart-context.js'
 export type { ChartContextValue } from './chart-context.js'
+
+export { chartsTokens } from '@refraction-ui/charts'

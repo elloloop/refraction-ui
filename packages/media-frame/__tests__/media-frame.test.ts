@@ -4,6 +4,7 @@ import {
   parseMediaRatio,
   mediaFrameVariants,
   mediaFrameLabelVariants,
+  mediaFrameTokens,
   MEDIA_FRAME_FALLBACK_RATIO,
 } from '../src/index.js'
 
@@ -51,8 +52,8 @@ describe('createMediaFrame', () => {
     expect(api.ratioValid).toBe(true)
     expect(api.orientation).toBe('square')
     expect(api.dataAttributes).toEqual({ 'data-slot': 'media-frame', 'data-orientation': 'square' })
-    expect(api.rootClass).toContain('bg-muted')
-    expect(api.labelClass).toContain('bg-background/80')
+    expect(api.rootClass).toContain('bg-[var(--rfr-media-frame-bg,hsl(var(--muted)))]')
+    expect(api.labelClass).toContain('bg-[var(--rfr-media-frame-label-bg,')
   })
 
   it('derives the aspect ratio and orientation', () => {
@@ -87,14 +88,25 @@ describe('createMediaFrame', () => {
 
   it('switches both surfaces to the tertiary tone', () => {
     const api = createMediaFrame({ tone: 'tertiary' })
-    expect(api.rootClass).toContain('bg-tertiary')
-    expect(api.rootClass).not.toContain('bg-muted')
-    expect(api.labelClass).toContain('text-tertiary-foreground')
+    expect(api.rootClass).toContain('bg-[var(--rfr-media-frame-bg-tertiary,hsl(var(--tertiary)))]')
+    expect(api.rootClass).not.toContain('bg-[var(--rfr-media-frame-bg,hsl(var(--muted)))]')
+    expect(api.labelClass).toContain('hsl(var(--tertiary-foreground))')
   })
 
   it('agrees with the exported variants', () => {
     const api = createMediaFrame({ tone: 'tertiary', labelPosition: 'top-end' })
     expect(api.rootClass).toBe(mediaFrameVariants({ tone: 'tertiary' }))
     expect(api.labelClass).toBe(mediaFrameLabelVariants({ tone: 'tertiary', position: 'top-end' }))
+  })
+})
+
+describe('mediaFrameTokens', () => {
+  it('lists exactly the custom properties the classes read', () => {
+    const classes = (['default', 'tertiary'] as const)
+      .map((tone) => `${mediaFrameVariants({ tone })} ${mediaFrameLabelVariants({ tone })}`)
+      .join(' ')
+    const read = new Set(classes.match(/--rfr-media-frame-[\w-]+/g))
+    const listed = Object.values(mediaFrameTokens.tokens).map((token) => token.variable)
+    expect([...read].sort()).toEqual([...listed].sort())
   })
 })

@@ -91,9 +91,9 @@ describe('ReactionBar (SSR)', () => {
         reactions: [{ emoji: '\u{1F44D}', count: 2, userReacted: true }],
       }),
     )
-    expect(html).toContain('border-primary')
-    expect(html).toContain('bg-primary/10')
-    expect(html).toContain('text-primary')
+    expect(html).toContain('border-[color:var(--rfr-reaction-bar-border-active,')
+    expect(html).toContain(' [background:var(--rfr-reaction-bar-bg-active,')
+    expect(html).toContain('text-[color:var(--rfr-reaction-bar-fg-active,')
   })
 
   it('inactive pill gets the inactive variant classes', () => {
@@ -102,16 +102,16 @@ describe('ReactionBar (SSR)', () => {
         reactions: [{ emoji: '\u{1F44D}', count: 2, userReacted: false }],
       }),
     )
-    expect(html).toContain('border-border')
-    expect(html).toContain('bg-background')
-    expect(html).not.toContain('bg-primary/10')
+    expect(html).toContain('border-[color:var(--rfr-reaction-bar-border,')
+    expect(html).toContain(' bg-[var(--rfr-reaction-bar-bg,')
+    expect(html).not.toContain(' [background:var(--rfr-reaction-bar-bg-active,')
   })
 
-  it('pill base classes include rounded-full and cursor-pointer', () => {
+  it('pill base classes include the pill radius and cursor-pointer', () => {
     const html = renderToString(
       React.createElement(ReactionBar, { reactions: REACTIONS }),
     )
-    expect(html).toContain('rounded-full')
+    expect(html).toContain('rounded-[var(--rfr-reaction-bar-radius,var(--radius-pill,9999px))]')
     expect(html).toContain('cursor-pointer')
   })
 
@@ -127,7 +127,7 @@ describe('ReactionBar (SSR)', () => {
       React.createElement(ReactionBar, { reactions: REACTIONS, onAddReaction: () => {} }),
     )
     expect(html).toContain('aria-label="Add reaction"')
-    expect(html).toMatch(/>\+</)
+    expect(html).toMatch(/<button[^>]*aria-label="Add reaction"[^>]*><svg[^>]*aria-hidden="true"/)
   })
 
   it('renders no add-reaction button without a handler for it', () => {
@@ -177,7 +177,7 @@ describe('ReactionBar (SSR)', () => {
       }),
     )
     // The one visible pill, the overflow button and the add button.
-    expect(html.split('focus-visible:ring-2').length - 1).toBe(3)
+    expect(html.split('focus-visible:[outline:2px_solid_').length - 1).toBe(3)
     expect(html).toContain('motion-reduce:transition-none')
   })
 })

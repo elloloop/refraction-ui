@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+
+import 'theme_sweep.dart';
 
 void main() {
   Widget buildAppShell({
@@ -14,11 +17,17 @@ void main() {
     bool isRightSidebarOpen = false,
     ValueChanged<bool>? onLeftSidebarOpenChanged,
     ValueChanged<bool>? onRightSidebarOpenChanged,
+    bool headerBesideSidebar = false,
+    bool leftSidebarCollapsed = false,
+    double leftSidebarWidth = 280,
+    TextDirection textDirection = TextDirection.ltr,
+    RefractionAppShellStyle? style,
+    List<RefractionComponentStyle<dynamic>> themed = const [],
   }) {
     return RefractionTheme(
-      data: RefractionThemeData.light(),
+      data: RefractionThemeData.light().copyWith(componentStyles: themed),
       child: Directionality(
-        textDirection: TextDirection.ltr,
+        textDirection: textDirection,
         child: Material(
           child: RefractionAppShell(
             header: header,
@@ -31,6 +40,10 @@ void main() {
             isRightSidebarOpen: isRightSidebarOpen,
             onLeftSidebarOpenChanged: onLeftSidebarOpenChanged,
             onRightSidebarOpenChanged: onRightSidebarOpenChanged,
+            headerBesideSidebar: headerBesideSidebar,
+            leftSidebarCollapsed: leftSidebarCollapsed,
+            leftSidebarWidth: leftSidebarWidth,
+            style: style,
           ),
         ),
       ),
@@ -424,6 +437,325 @@ void main() {
       );
       expect(overlayFinder, findsNothing);
     });
+  });
+
+  void window(WidgetTester tester, double width) {
+    tester.view
+      ..physicalSize = Size(width, 800)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+  }
+
+  testWidgets('the header stands above the sidebar, or beside it', (
+    tester,
+  ) async {
+    const left = ValueKey('left');
+    const right = ValueKey('right');
+    const header = ValueKey('header');
+    Future<void> pump({required bool beside}) => tester.pumpWidget(
+      MaterialApp(
+        home: buildAppShell(
+          headerBesideSidebar: beside,
+          header: const SizedBox(
+            key: header,
+            height: 56,
+            width: double.infinity,
+          ),
+          leftSidebar: const SizedBox.expand(key: left),
+          rightSidebar: const SizedBox.expand(key: right),
+          content: const TextField(),
+        ),
+      ),
+    );
+
+    window(tester, 1000);
+    await pump(beside: false);
+    expect(
+      tester.getRect(find.byKey(header)),
+      const Rect.fromLTWH(0, 0, 1000, 56),
+    );
+    expect(
+      tester.getRect(find.byKey(left)),
+      const Rect.fromLTWH(0, 56, 280, 744),
+    );
+
+    await pump(beside: true);
+    expect(
+      tester.getRect(find.byKey(header)),
+      const Rect.fromLTWH(280, 0, 720, 56),
+    );
+    expect(
+      tester.getRect(find.byKey(left)),
+      const Rect.fromLTWH(0, 0, 280, 800),
+    );
+    expect(
+      tester.getRect(find.byKey(right)),
+      const Rect.fromLTWH(720, 56, 280, 744),
+    );
+
+    await tester.enterText(find.byType(TextField), 'half a sentence');
+    tester.view.physicalSize = const Size(400, 800);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byKey(header)).width, 400);
+    expect(find.text('half a sentence'), findsOneWidget);
+  });
+
+  group('RefractionAppShell with a collapsed sidebar', () {
+    Widget shell({
+      required bool collapsed,
+      bool open = false,
+      double width = 280,
+      TextDirection textDirection = TextDirection.ltr,
+    }) => MaterialApp(
+      home: buildAppShell(
+        leftSidebarCollapsed: collapsed,
+        leftSidebarWidth: width,
+        isLeftSidebarOpen: open,
+        textDirection: textDirection,
+        leftSidebar: const RefractionSidebar(
+          sections: [
+            SidebarSection(
+              items: [
+                SidebarItem(
+                  label: 'Orders',
+                  href: '/orders',
+                  icon: Icon(Icons.inbox),
+                ),
+              ],
+            ),
+          ],
+        ),
+        content: const SizedBox.expand(key: ValueKey('page')),
+      ),
+    );
+    final page = find.byKey(const ValueKey('page'));
+
+    testWidgets('it has room for icons, and its sidebar shows only those', (
+      tester,
+    ) async {
+      window(tester, 1000);
+      await tester.pumpWidget(shell(collapsed: true));
+      expect(tester.getSize(page).width, 1000 - 72);
+      expect(tester.getSize(find.byType(RefractionSidebar)).width, 72);
+      expect(find.text('Orders'), findsNothing);
+      expect(find.byIcon(Icons.inbox), findsOneWidget);
+    });
+
+    testWidgets('it gets there within the motion, and nothing overflows', (
+      tester,
+    ) async {
+      window(tester, 1000);
+      for (final direction in TextDirection.values) {
+        await tester.pumpWidget(
+          shell(collapsed: true, textDirection: direction),
+        );
+        await tester.pumpAndSettle();
+        for (final collapsed in [false, true]) {
+          await tester.pumpWidget(
+            shell(collapsed: collapsed, textDirection: direction),
+          );
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 50));
+          expect(tester.takeException(), isNull);
+          expect(
+            tester.getSize(page).width,
+            allOf(greaterThan(1000 - 280), lessThan(1000 - 72)),
+          );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(tester.getSize(page).width, 1000 - (collapsed ? 72 : 280));
+        }
+      }
+    });
+
+    testWidgets('a width that the app gives holds at once', (tester) async {
+      window(tester, 1000);
+      await tester.pumpWidget(shell(collapsed: false));
+      await tester.pumpWidget(shell(collapsed: false, width: 300));
+      expect(tester.getSize(page).width, 700);
+    });
+
+    testWidgets('the drawer of a phone keeps the width and the names', (
+      tester,
+    ) async {
+      window(tester, 400);
+      await tester.pumpWidget(shell(collapsed: true, open: true));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(find.byType(RefractionSidebar)).width, 280);
+      expect(find.text('Orders'), findsOneWidget);
+    });
+  });
+
+  group('RefractionAppShell drawer', () {
+    final field = GlobalKey();
+    Widget phone({
+      bool open = false,
+      TextDirection textDirection = TextDirection.ltr,
+      RefractionAppShellStyle? style,
+      List<RefractionComponentStyle<dynamic>> themed = const [],
+    }) => MaterialApp(
+      home: buildAppShell(
+        isLeftSidebarOpen: open,
+        textDirection: textDirection,
+        style: style,
+        themed: themed,
+        leftSidebar: TextButton(onPressed: () {}, child: const Text('Orders')),
+        rightSidebar: const Text('Details'),
+        content: Column(
+          children: [
+            Builder(
+              builder: (context) => TextButton(
+                onPressed: RefractionAppShell.of(context)!.toggleLeftSidebar,
+                child: const Text('Menu'),
+              ),
+            ),
+            TextField(key: field),
+          ],
+        ),
+      ),
+    );
+    bool focused(WidgetTester tester, String label) =>
+        Focus.of(tester.element(find.text(label))).hasPrimaryFocus;
+
+    testWidgets('a closed one takes neither the keyboard nor a reader', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      window(tester, 400);
+      await tester.pumpWidget(phone());
+      expect(find.semantics.byLabel('Orders'), findsNothing);
+      expect(find.semantics.byLabel('Menu'), findsOne);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      expect(focused(tester, 'Menu'), isTrue);
+      handle.dispose();
+    });
+
+    testWidgets('an open one takes the focus, Escape closes it and gives the '
+        'focus back', (tester) async {
+      final handle = tester.ensureSemantics();
+      window(tester, 400);
+      await tester.pumpWidget(phone());
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(find.text('Orders')).dx, greaterThan(0));
+      expect(focused(tester, 'Menu'), isFalse);
+      expect(find.semantics.byLabel('Menu'), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      expect(focused(tester, 'Orders'), isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(tester.getTopRight(find.text('Orders')).dx, lessThan(0));
+      expect(focused(tester, 'Menu'), isTrue);
+      handle.dispose();
+    });
+
+    testWidgets('it leaves room beside it on a small phone', (tester) async {
+      window(tester, 300);
+      await tester.pumpWidget(phone(open: true));
+      await tester.pumpAndSettle();
+      final drawer = find.ancestor(
+        of: find.text('Orders'),
+        matching: find.byType(AnimatedPositionedDirectional),
+      );
+      expect(
+        tester
+            .getSize(
+              find.byWidget(
+                tester.widget<AnimatedPositionedDirectional>(drawer).child,
+              ),
+            )
+            .width,
+        255,
+      );
+    });
+
+    testWidgets('from right to left it comes from the right', (tester) async {
+      window(tester, 400);
+      await tester.pumpWidget(phone(textDirection: TextDirection.rtl));
+      expect(tester.getTopLeft(find.text('Orders')).dx, greaterThan(400));
+      expect(tester.getTopRight(find.text('Details')).dx, lessThanOrEqualTo(0));
+    });
+
+    testWidgets('a window that becomes narrow keeps what is on the page', (
+      tester,
+    ) async {
+      window(tester, 1000);
+      await tester.pumpWidget(phone());
+      await tester.enterText(find.byKey(field), 'half a sentence');
+      tester.view.physicalSize = const Size(400, 800);
+      await tester.pumpAndSettle();
+      expect(find.text('half a sentence'), findsOneWidget);
+    });
+
+    testWidgets('its own style wins over the theme, and the theme over the '
+        'tokens', (tester) async {
+      window(tester, 400);
+      Future<(Color?, Color?)> look([
+        List<RefractionComponentStyle<dynamic>> themed = const [],
+        RefractionAppShellStyle? own,
+      ]) async {
+        await tester.pumpWidget(phone(open: true, themed: themed, style: own));
+        await tester.pumpAndSettle();
+        return (
+          tester
+              .widget<ModalBarrier>(
+                find.descendant(
+                  of: find.byType(RefractionAppShell),
+                  matching: find.byType(ModalBarrier),
+                ),
+              )
+              .color,
+          tester
+              .widget<Material>(
+                find
+                    .ancestor(
+                      of: find.byType(TextButton).last,
+                      matching: find.byType(Material),
+                    )
+                    .first,
+              )
+              .color,
+        );
+      }
+
+      final colors = RefractionThemeData.light().colors;
+      expect(await look(), (
+        colors.foreground.withValues(alpha: 0.5),
+        colors.background,
+      ));
+      const themed = <RefractionComponentStyle<dynamic>>[
+        RefractionAppShellStyle(
+          scrimColor: Color(0x66112233),
+          drawerBackground: Color(0xFFEEEEEE),
+        ),
+      ];
+      expect(await look(themed), (
+        const Color(0x66112233),
+        const Color(0xFFEEEEEE),
+      ));
+      expect(
+        await look(
+          themed,
+          const RefractionAppShellStyle(drawerBackground: Color(0xFFDDDDDD)),
+        ),
+        (const Color(0x66112233), const Color(0xFFDDDDDD)),
+      );
+    });
+
+    expectReadableInEveryTheme(
+      'an open drawer',
+      () => const SizedBox(
+        height: 500,
+        child: RefractionAppShell(
+          isLeftSidebarOpen: true,
+          leftSidebar: Center(child: Text('Orders')),
+          content: SizedBox.expand(),
+        ),
+      ),
+      size: const Size(400, 600),
+    );
   });
 
   group('RefractionAppShell Parametric dimensions', () {

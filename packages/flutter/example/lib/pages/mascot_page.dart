@@ -10,7 +10,7 @@ class MascotPage extends StatelessWidget {
     return const PreviewCanvas(
       title: "Mascot",
       description:
-          "Tobi the tortoise mascot with different moods and toggleable animations.",
+          "A drawn character with different moods and toggleable animations.",
       child: Center(
         child: Wrap(
           spacing: 32,
@@ -21,30 +21,21 @@ class MascotPage extends StatelessWidget {
               children: [
                 Text("Happy (Default)"),
                 SizedBox(height: 16),
-                RefractionMascot(
-                  size: 160.0,
-                  mood: MascotMood.happy,
-                ),
+                RefractionMascot(size: 160.0, mood: MascotMood.happy),
               ],
             ),
             Column(
               children: [
                 Text("Wave"),
                 SizedBox(height: 16),
-                RefractionMascot(
-                  size: 160.0,
-                  mood: MascotMood.wave,
-                ),
+                RefractionMascot(size: 160.0, mood: MascotMood.wave),
               ],
             ),
             Column(
               children: [
                 Text("Think"),
                 SizedBox(height: 16),
-                RefractionMascot(
-                  size: 160.0,
-                  mood: MascotMood.think,
-                ),
+                RefractionMascot(size: 160.0, mood: MascotMood.think),
               ],
             ),
             Column(

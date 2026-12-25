@@ -1,9 +1,10 @@
 'use client'
 
 import * as React from 'react'
+import { Button } from '@refraction-ui/react-button'
 import { TimePicker, formatTime } from '@refraction-ui/react-time-picker'
 
-export type TimePickerExampleSection = 'basic' | 'range' | 'meeting' | 'locale' | 'invalid'
+export type TimePickerExampleSection = 'meeting' | 'basic' | 'range' | 'locale' | 'invalid' | 'states' | 'branded'
 
 interface TimePickerExamplesProps {
   section: TimePickerExampleSection
@@ -12,7 +13,7 @@ interface TimePickerExamplesProps {
 const MINUTES_PER_HOUR = 60
 const at = (hours: number, minutes = 0) => hours * MINUTES_PER_HOUR + minutes
 
-const frame = 'rounded-xl border border-border bg-card p-8'
+const frame = 'rounded-[var(--card-radius,var(--radius))] border border-border bg-card p-6 sm:p-8'
 const field = 'flex w-full max-w-[12rem] flex-col gap-1.5'
 const labelClass = 'text-sm font-medium text-foreground'
 
@@ -28,6 +29,10 @@ export function TimePickerExamples({ section }: TimePickerExamplesProps) {
       return <LocaleExample />
     case 'invalid':
       return <InvalidExample />
+    case 'states':
+      return <StatesExample />
+    case 'branded':
+      return <BrandedExample />
     default:
       return null
   }
@@ -44,7 +49,7 @@ function BasicExample() {
         <TimePicker id="tp-basic" value={value} onValueChange={setValue} hourCycle={12} />
       </div>
       <p className="text-sm text-muted-foreground">
-        {value === null ? 'No time set' : `Value: ${value} minutes since midnight`}
+        {value === null ? 'No reminder' : `The value is ${value}: minutes since midnight`}
       </p>
     </div>
   )
@@ -55,7 +60,7 @@ function RangeExample() {
     <div className={frame}>
       <div className={field}>
         <label htmlFor="tp-range" className={labelClass}>
-          Office hours (30-minute steps)
+          Office hours
         </label>
         <TimePicker
           id="tp-range"
@@ -64,7 +69,11 @@ function RangeExample() {
           max={at(17)}
           step={30}
           hourCycle={12}
+          aria-describedby="tp-range-help"
         />
+        <p id="tp-range-help" className="text-xs text-muted-foreground">
+          Every half hour, 9 to 5
+        </p>
       </div>
     </div>
   )
@@ -126,6 +135,7 @@ function LocaleExample() {
 }
 
 function InvalidExample() {
+  const [isInvalid, setIsInvalid] = React.useState(false)
   return (
     <div className={frame}>
       <div className={field}>
@@ -137,13 +147,66 @@ function InvalidExample() {
           min={at(11)}
           max={at(14)}
           hourCycle={12}
-          placeholder="Try 9:75 or 4pm"
+          placeholder="Try 9:75, or 4pm"
           invalidMessage={(reason) =>
             reason === 'out-of-range'
               ? 'Lunch is between 11:00 AM and 2:00 PM.'
               : 'That is not a time. Try 12:30 or 1pm.'
           }
+          onInvalidChange={(reason) => setIsInvalid(reason !== null)}
         />
+        <Button size="sm" className="mt-2 self-start" disabled={isInvalid}>
+          Save
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+function StatesExample() {
+  return (
+    <div className={`${frame} flex flex-wrap gap-4`}>
+      <div className={field}>
+        <label htmlFor="tp-empty" className={labelClass}>
+          Empty
+        </label>
+        <TimePicker id="tp-empty" hourCycle={12} placeholder="e.g. 9:30" />
+      </div>
+      <div className={field}>
+        <label htmlFor="tp-readonly" className={labelClass}>
+          Read-only
+        </label>
+        <TimePicker id="tp-readonly" hourCycle={12} readOnly defaultValue={at(18, 30)} />
+      </div>
+      <div className={field}>
+        <label htmlFor="tp-disabled" className={labelClass}>
+          Disabled
+        </label>
+        <TimePicker id="tp-disabled" hourCycle={12} disabled defaultValue={at(17)} />
+      </div>
+    </div>
+  )
+}
+
+const brand = {
+  '--rfr-time-picker-radius': '999px',
+  '--rfr-time-picker-bg': 'hsl(var(--muted))',
+  '--rfr-time-picker-border': 'transparent',
+  '--rfr-time-picker-padding-x': '1.25rem',
+  '--rfr-time-picker-icon-fg': 'hsl(var(--primary))',
+  '--rfr-time-picker-list-height': '11rem',
+  '--rfr-menu-item-bg-active': 'hsl(var(--primary))',
+  '--rfr-menu-item-fg-active': 'hsl(var(--primary-foreground))',
+} as React.CSSProperties
+
+function BrandedExample() {
+  return (
+    <div className={frame} style={brand}>
+      <div className={field}>
+        <label htmlFor="tp-branded" className={labelClass}>
+          Table for two
+        </label>
+        <TimePicker id="tp-branded" hourCycle={12} defaultValue={at(19, 30)} step={30} />
       </div>
     </div>
   )

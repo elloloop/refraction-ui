@@ -4,37 +4,53 @@ import { CodeBlock } from '@/components/code-block'
 import { InstallCommand } from '@/components/install-command'
 
 const paginationProps = [
-  {
-    name: 'className',
-    type: 'string',
-    description: 'Additional CSS classes applied to the wrapper element.',
-  },
-  {
-    name: '...props',
-    type: 'React.HTMLAttributes<HTMLDivElement>',
-    description:
-      'All standard div attributes are forwarded. Add role="navigation" and aria-label for accessibility.',
-  },
+  { name: 'page', type: 'number', description: 'The current page, from 1. Use it together with `onPageChange`.' },
+  { name: 'defaultPage', type: 'number', default: '1', description: 'The page to start on when the component keeps the page itself.' },
+  { name: 'totalPages', type: 'number', default: '1', description: 'How many pages there are.' },
+  { name: 'siblingCount', type: 'number', default: '1', description: 'Page numbers shown on each side of the current page.' },
+  { name: 'onPageChange', type: '(page: number) => void', description: 'Called with the page a person goes to.' },
+  { name: 'disabled', type: 'boolean', default: 'false', description: 'Turns every control off, for example while a page loads.' },
+  { name: 'children', type: 'React.ReactNode', description: 'Your own controls in place of the drawn ones.' },
+  { name: 'className', type: 'string', description: 'Additional CSS classes applied to the wrapper element.' },
 ]
 
-const usageCode = `import { Pagination } from '@refraction-ui/react'
-import { useState } from 'react'
+const usageCode = `import { useState } from 'react'
+import { Pagination } from '@refraction-ui/react'
 
 export function MyPager() {
-  const totalPages = 5
   const [page, setPage] = useState(1)
 
-  return (
-    <Pagination role="navigation" aria-label="Pagination" className="flex items-center gap-2">
-      <button disabled={page === 1} onClick={() => setPage((p) => p - 1)}>Previous</button>
-      {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => (
-        <button key={n} aria-current={n === page ? 'page' : undefined} onClick={() => setPage(n)}>
-          {n}
-        </button>
-      ))}
-      <button disabled={page === totalPages} onClick={() => setPage((p) => p + 1)}>Next</button>
-    </Pagination>
-  )
+  return <Pagination page={page} totalPages={5} onPageChange={setPage} />
+}`
+
+const astroUsageCode = `---
+import { Pagination } from '@refraction-ui/astro'
+
+// The page number comes from the address, so this page is drawn on request.
+export const prerender = false
+
+const page = Number(Astro.url.searchParams.get('page') ?? 1)
+---
+
+<Pagination id="pages" page={page} totalPages={10} />
+
+<script>
+  document.querySelector('#pages')?.addEventListener('rfr-page-change', (event) => {
+    location.search = \`?page=\${(event as CustomEvent).detail.page}\`
+  })
+</script>`
+
+const updateCode = `document
+  .querySelector('#results')
+  ?.dispatchEvent(new CustomEvent('rfr-pagination-update', { detail: { page: 1, totalPages: 3 } }))`
+
+const brandCode = `.round-pagination {
+  --rfr-pagination-gap: 0.5rem;
+  --rfr-pagination-height: 2rem;
+  --rfr-pagination-current-bg: hsl(var(--foreground));
+  --rfr-pagination-current-fg: hsl(var(--background));
+  --rfr-button-radius: var(--radius-pill);
+  --rfr-button-border: transparent;
 }`
 
 export default function PaginationPage() {
@@ -42,21 +58,21 @@ export default function PaginationPage() {
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Pagination</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          A lightweight, unstyled wrapper for building page navigation. It forwards native attributes so you
-          can layer in your own page buttons, range logic, and accessibility roles.
+          Previous and next, the page numbers between them, and dots where pages are left out. Pass your own
+          controls as children to replace the drawn ones.
         </p>
       </div>
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Basic</h2>
         <p className="text-sm text-muted-foreground">
-          Previous / next controls with a numbered page for each item, tracking the current page in state.
+          The current page is filled; previous and next switch off at the ends.
         </p>
         <PaginationExamples section="basic" />
       </section>
@@ -68,7 +84,17 @@ export default function PaginationPage() {
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
-        <CodeBlock frameworks={{ react: usageCode, astro: '<!-- Astro implementation pending -->' }} />
+        <CodeBlock frameworks={{ react: usageCode, astro: astroUsageCode }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Change it from a script</h2>
+        <p className="text-sm text-muted-foreground">
+          In React, change the props. In Astro, a pagination that keeps its own page takes{' '}
+          <code className="text-xs bg-muted px-1 rounded">rfr-pagination-update</code>, for example when a filter leaves
+          fewer pages.
+        </p>
+        <CodeBlock code={updateCode} language="ts" />
       </section>
 
       <div className="h-px bg-border" />
@@ -76,10 +102,30 @@ export default function PaginationPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Truncated range</h2>
         <p className="text-sm text-muted-foreground">
-          For larger datasets, render a windowed range with ellipses around the current page and first/last
-          shortcuts.
+          With many pages the first, the last and the neighbours of the current one stay; dots stand for the rest.{' '}
+          <code className="text-xs bg-muted px-1 rounded">siblingCount</code> says how many neighbours.
         </p>
         <PaginationExamples section="range" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Disabled</h2>
+        <p className="text-sm text-muted-foreground">
+          <code className="text-xs bg-muted px-1 rounded">disabled</code> switches every control off, for example
+          while the next page loads. The current page stays marked.
+        </p>
+        <PaginationExamples section="disabled" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          The controls are outline buttons, so a brand that sets its buttons has set its pagination too. Sizes and
+          the current page have custom properties of their own, which{' '}
+          <code className="text-xs bg-muted px-1 rounded">paginationTokens</code> lists. To change these controls and
+          no other button, set the button&apos;s properties on the pagination&apos;s own class, as here.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <div className="h-px bg-border" />

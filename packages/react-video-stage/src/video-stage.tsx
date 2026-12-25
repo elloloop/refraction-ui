@@ -47,8 +47,10 @@ import {
 import { cn, prefersReducedMotion } from '@refraction-ui/shared'
 import {
   ChevronIcon,
+  CloseIcon,
   MaximizeIcon,
   MinimizeIcon,
+  MoreIcon,
   PinIcon,
   PinOffIcon,
 } from './icons.js'
@@ -371,7 +373,7 @@ function TileOptions({
         data-participant-id={participantId}
         onClick={onToggle}
       >
-        <ChevronIcon direction={open ? 'right' : 'left'} />
+        {open ? <CloseIcon /> : <MoreIcon />}
       </button>
       {open && (
         <div

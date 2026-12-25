@@ -8,8 +8,12 @@ import {
   eventCalendarNowLineClass,
   eventCalendarPreviewClass,
   eventCalendarRowClass,
+  eventCalendarSlotRowClass,
+  eventCalendarHourLabelClass,
+  eventCalendarGridStartClass,
   eventCalendarSlotVariants,
   eventCalendarSrOnlyClass,
+  eventCalendarTimedPlaceholderClass,
   eventCalendarTimeGridClass,
   eventCalendarTimeGridHeadClass,
   EVENT_CALENDAR_MINUTES_PER_HOUR,
@@ -28,10 +32,10 @@ import {
   type EventCalendarDragApi,
 } from './use-event-calendar-drag.js'
 
-/** Height of one hour of the time grid. */
-const HOUR_HEIGHT_REM = 4
 /** Height of one all-day bar plus its gap. */
 const ALL_DAY_ROW_REM = 1.75
+/** Room above the first bar and below the last. */
+const ALL_DAY_ROOM_REM = 0.125
 /** Inset that keeps adjacent events visibly separate. */
 const EVENT_GAP = '0.125rem'
 /** Where the now line lands when the grid scrolls to it (fraction of the viewport from the top). */
@@ -90,7 +94,9 @@ export function EventCalendarTimeGrid({
   const { grid, days, slots } = model
   const scrollRef = React.useRef<HTMLDivElement>(null)
   const bodyRef = React.useRef<HTMLDivElement>(null)
-  const slotHeightRem = (grid.slotMinutes / EVENT_CALENDAR_MINUTES_PER_HOUR) * HOUR_HEIGHT_REM
+  const slotRowStyle = {
+    '--slot-hours': grid.slotMinutes / EVENT_CALENDAR_MINUTES_PER_HOUR,
+  } as React.CSSProperties
 
   // Bring the current time into view when the visible period changes.
   const firstDay = days[0]?.date
@@ -163,7 +169,7 @@ export function EventCalendarTimeGrid({
     return date >= from && date <= to
   }
 
-  const allDayHeight = `${Math.max(1, model.allDay.rowCount) * ALL_DAY_ROW_REM}rem`
+  const allDayHeight = `${Math.max(1, model.allDay.rowCount) * ALL_DAY_ROW_REM + ALL_DAY_ROOM_REM}rem`
 
   return (
     <div
@@ -171,6 +177,7 @@ export function EventCalendarTimeGrid({
       role="grid"
       aria-labelledby={titleId}
       aria-readonly="true"
+      aria-busy={model.loading || undefined}
       data-time-grid=""
       className={eventCalendarTimeGridClass}
       onKeyDown={onGridKeyDown}
@@ -186,7 +193,10 @@ export function EventCalendarTimeGrid({
               role="columnheader"
               aria-label={day.label}
               aria-current={day.isToday ? 'date' : undefined}
-              className={eventCalendarColumnHeaderVariants({ today: day.isToday ? 'true' : 'false' })}
+              className={eventCalendarColumnHeaderVariants({
+                today: day.isToday ? 'true' : 'false',
+                layout: days.length === 1 ? 'row' : 'column',
+              })}
             >
               <span aria-hidden="true">{day.weekday}</span>
               <span
@@ -233,7 +243,7 @@ export function EventCalendarTimeGrid({
                       continuesBefore={segment.continuesBefore}
                       continuesAfter={segment.continuesAfter}
                       style={{
-                        top: `${segment.row * ALL_DAY_ROW_REM}rem`,
+                        top: `${segment.row * ALL_DAY_ROW_REM + ALL_DAY_ROOM_REM}rem`,
                         left: EVENT_GAP,
                         width: `calc(${span * PERCENT}% - 2 * ${EVENT_GAP})`,
                       }}
@@ -245,6 +255,13 @@ export function EventCalendarTimeGrid({
         </div>
       </div>
 
+      <div aria-hidden="true" className={eventCalendarRowClass}>
+        <div className={eventCalendarGutterClass} />
+        {days.map((day) => (
+          <div key={day.date} className={eventCalendarGridStartClass} />
+        ))}
+      </div>
+
       <div
         ref={bodyRef}
         role="rowgroup"
@@ -252,9 +269,9 @@ export function EventCalendarTimeGrid({
         onPointerMove={handleBodyPointerMove}
       >
         {slots.map((slot, slotIndex) => (
-          <div key={slot.minutes} role="row" className={eventCalendarRowClass} style={{ height: `${slotHeightRem}rem` }}>
-            <div role="rowheader" className={cn(eventCalendarGutterClass, 'leading-none')}>
-              <span className={slot.isHour ? undefined : eventCalendarSrOnlyClass}>{slot.label}</span>
+          <div key={slot.minutes} role="row" className={eventCalendarSlotRowClass} style={slotRowStyle}>
+            <div role="rowheader" className={eventCalendarGutterClass}>
+              <span className={slot.isHour ? eventCalendarHourLabelClass : eventCalendarSrOnlyClass}>{slot.label}</span>
             </div>
             {days.map((day, dayIndex) => {
               const isCursor = cursor.date === day.date && cursor.minutes === slot.minutes
@@ -297,6 +314,19 @@ export function EventCalendarTimeGrid({
                       }}
                     />
                   ))}
+                  {slotIndex === 0 &&
+                    model.placeholders[dayIndex]?.map(({ startMinutes, endMinutes }) => (
+                      <div
+                        key={startMinutes}
+                        aria-hidden="true"
+                        data-placeholder=""
+                        className={eventCalendarTimedPlaceholderClass}
+                        style={{
+                          top: percent((startMinutes - slot.minutes) / grid.slotMinutes),
+                          height: `calc(${percent((endMinutes - startMinutes) / grid.slotMinutes)} - ${EVENT_GAP})`,
+                        }}
+                      />
+                    ))}
                   {model.now && model.now.dayIndex === dayIndex && nowSlot === slotIndex && (
                     <div
                       aria-hidden="true"

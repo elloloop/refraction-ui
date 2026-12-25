@@ -9,6 +9,9 @@
     "src"
   ],
   "dependencies": {
+    "@refraction-ui/astro-checkbox": "workspace:*",
+    "@refraction-ui/astro-pagination": "workspace:*",
+    "@refraction-ui/checkbox": "workspace:*",
     "@refraction-ui/data-table": "workspace:*",
     "@refraction-ui/shared": "workspace:*"
   },

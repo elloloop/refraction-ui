@@ -1,6 +1,13 @@
 import { describe, it, expect } from 'vitest'
+import { touchTextClass } from '@refraction-ui/shared'
 import { createInput, getInputAriaProps, resolveAriaInvalid } from '../src/input.js'
-import { inputVariants } from '../src/input.styles.js'
+import {
+  inputIconVariants,
+  inputLeadingIconPadding,
+  inputTokens,
+  inputTrailingIconPadding,
+  inputVariants,
+} from '../src/input.styles.js'
 
 describe('createInput', () => {
   it('returns empty ariaProps and dataAttributes by default', () => {
@@ -63,20 +70,30 @@ describe('getInputAriaProps', () => {
 describe('inputVariants', () => {
   it('returns default size classes', () => {
     const classes = inputVariants()
-    expect(classes).toContain('h-9')
-    expect(classes).toContain('rounded-md')
+    expect(classes).toContain('h-[var(--rfr-input-height,var(--input-height,2.5rem))]')
+    expect(classes).toContain('rounded-[var(--rfr-input-radius,calc(var(--radius)-2px))]')
   })
 
   it('returns sm size classes', () => {
     const classes = inputVariants({ size: 'sm' })
-    expect(classes).toContain('h-8')
-    expect(classes).toContain('text-xs')
+    expect(classes).toContain('h-[var(--rfr-input-height-sm,calc(var(--input-height,2.5rem)-0.5rem))]')
+    expect(classes).toContain('text-[length:var(--rfr-input-font-size-sm,var(--font-size-xs,0.75rem))]')
   })
 
   it('returns lg size classes', () => {
     const classes = inputVariants({ size: 'lg' })
-    expect(classes).toContain('h-10')
-    expect(classes).toContain('text-base')
+    expect(classes).toContain('h-[var(--rfr-input-height-lg,calc(var(--input-height,2.5rem)+0.25rem))]')
+    expect(classes).toContain('text-[length:var(--rfr-input-font-size-lg,var(--font-size-base,1rem))]')
+  })
+
+  it('has the least text size of a touch screen in every size, and says its own, so that a larger one stays', () => {
+    for (const size of ['sm', 'default', 'lg'] as const) expect(inputVariants({ size }).split(' ')).toContain(touchTextClass)
+    expect(inputVariants({ size: 'sm' }).split(' ')).toContain(
+      '[--typed-text-size:var(--rfr-input-font-size-sm,var(--font-size-xs,0.75rem))]',
+    )
+    expect(inputVariants().split(' ')).toContain(
+      '[--typed-text-size:var(--rfr-input-font-size,var(--font-size-sm,0.875rem))]',
+    )
   })
 
   it('appends custom className', () => {
@@ -132,20 +149,20 @@ describe('createInput - validationState', () => {
 describe('inputVariants - validationState', () => {
   it('valid applies success border classes', () => {
     const classes = inputVariants({ validationState: 'valid' })
-    expect(classes).toContain('border-success')
-    expect(classes).toContain('focus-visible:ring-success')
+    expect(classes).toContain('border-[color:var(--rfr-input-border-valid,hsl(var(--success-text,var(--success))))]')
+    expect(classes).toContain('focus-visible:[outline:2px_solid_var(--rfr-input-border-valid,hsl(var(--success-text,var(--success))))]')
   })
 
   it('invalid applies destructive border classes', () => {
     const classes = inputVariants({ validationState: 'invalid' })
-    expect(classes).toContain('border-destructive')
-    expect(classes).toContain('focus-visible:ring-destructive')
+    expect(classes).toContain('border-[color:var(--rfr-input-border-invalid,hsl(var(--destructive-text,var(--destructive))))]')
+    expect(classes).toContain('focus-visible:[outline:2px_solid_var(--rfr-input-border-invalid,hsl(var(--destructive-text,var(--destructive))))]')
   })
 
   it('omitting validationState produces no validation border classes', () => {
-    const classes = inputVariants()
-    expect(classes).not.toContain('border-success')
-    expect(classes).not.toContain('border-destructive')
+    const classes = inputVariants().split(' ')
+    expect(classes).not.toContain('border-[color:var(--rfr-input-border-valid,hsl(var(--success-text,var(--success))))]')
+    expect(classes).not.toContain('border-[color:var(--rfr-input-border-invalid,hsl(var(--destructive-text,var(--destructive))))]')
   })
 })
 
@@ -225,10 +242,47 @@ describe('getInputAriaProps - all combinations', () => {
 
 describe('inputVariants sizes are not overridden by the base', () => {
   const tokens = (s: string) => s.split(/\s+/)
-  it('sm has h-8 text-xs and no default h-9/text-sm', () => {
+  it('sm has its own height and text size and not the default ones', () => {
     const cls = tokens(inputVariants({ size: 'sm' }))
-    expect(cls).toEqual(expect.arrayContaining(['h-8', 'text-xs']))
-    expect(cls).not.toContain('h-9')
-    expect(cls).not.toContain('text-sm')
+    expect(cls).toEqual(expect.arrayContaining([
+        'h-[var(--rfr-input-height-sm,calc(var(--input-height,2.5rem)-0.5rem))]',
+        'text-[length:var(--rfr-input-font-size-sm,var(--font-size-xs,0.75rem))]',
+      ]))
+    expect(cls).not.toContain('h-[var(--rfr-input-height,var(--input-height,2.5rem))]')
+    expect(cls).not.toContain('text-[length:var(--rfr-input-font-size,var(--font-size-sm,0.875rem))]')
+  })
+})
+
+describe('an input marked invalid by its attribute alone', () => {
+  it('has the invalid outline and ring in every state', () => {
+    for (const validationState of ['none', 'valid', 'invalid'] as const) {
+      const cls = inputVariants({ validationState }).split(' ')
+      expect(cls.some((c) => c.startsWith('aria-[invalid=true]:border-[color:var(--rfr-input-border-invalid,'))).toBe(true)
+      expect(cls.some((c) => c.startsWith('aria-[invalid=true]:focus-visible:[outline:2px_solid_var(--rfr-input-border-invalid,'))).toBe(true)
+    }
+  })
+})
+
+describe('inputTokens', () => {
+  const classes = [
+    ...(['sm', 'default', 'lg'] as const).map((size) => inputVariants({ size })),
+    ...(['valid', 'invalid'] as const).map((validationState) => inputVariants({ validationState })),
+    inputIconVariants({ side: 'leading', disabled: 'true' }),
+    inputIconVariants({ side: 'trailing' }),
+    inputLeadingIconPadding,
+    inputTrailingIconPadding,
+  ].join(' ')
+
+  it.each(Object.entries(inputTokens.tokens))('%s is read with the fallback it declares', (_, token) => {
+    expect(classes).toContain(`var(${token.variable},${token.fallback})`)
+  })
+})
+
+describe('a read-only input', () => {
+  it('is filled as the theme fills what is quiet, and keeps its outline under the pointer', () => {
+    const classes = inputVariants()
+    expect(classes).toContain('data-[readonly]:bg-[var(--rfr-input-bg-readonly,hsl(var(--muted)))]')
+    expect(classes).toContain('hover:[&:enabled:not([data-readonly])]:border-[color:var(--rfr-input-border-hover,')
+    expect(classes).not.toContain('enabled:hover:border-')
   })
 })

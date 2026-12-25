@@ -7,14 +7,14 @@ const testResultsProps = [
   {
     name: 'results',
     type: 'TestResultData[]',
-    description: 'Array of test case results to display.',
+    description: 'The tests, in the order they are shown.',
     required: true,
   },
   {
     name: 'showSummary',
     type: 'boolean',
     default: 'true',
-    description: 'When true, renders a summary bar showing "{passed}/{total} passed".',
+    description: 'Shows the bar above the list with how many tests passed, failed and were skipped.',
   },
   {
     name: 'className',
@@ -27,19 +27,19 @@ const testResultDataProps = [
   {
     name: 'id',
     type: 'string',
-    description: 'Unique identifier for the test case.',
+    description: 'Tells the tests apart. No two have the same.',
     required: true,
   },
   {
     name: 'name',
     type: 'string',
-    description: 'Human-readable test name.',
+    description: 'What the test is called.',
     required: true,
   },
   {
     name: 'status',
     type: "'pass' | 'fail' | 'skip'",
-    description: 'Execution status of the test.',
+    description: 'How it ended.',
     required: true,
   },
   {
@@ -50,22 +50,21 @@ const testResultDataProps = [
   {
     name: 'expected',
     type: 'string',
-    description: 'Expected value — shown in the diff block when the test fails.',
+    description: 'The value that was right. Shown when the test failed.',
   },
   {
     name: 'actual',
     type: 'string',
-    description: 'Actual value received — shown in the diff block when the test fails.',
+    description: 'The value that came instead. Shown when the test failed.',
   },
   {
     name: 'message',
     type: 'string',
-    description: 'Error message on failure, skip reason, or other annotation.',
+    description: 'A line below the name: where it failed, or why it was skipped.',
   },
 ]
 
-const usageCode = `import { TestResults } from '@refraction-ui/react'
-import type { TestResultData } from '@refraction-ui/react'
+const usageCode = `import { TestResults, type TestResultData } from '@refraction-ui/react'
 
 const results: TestResultData[] = [
   { id: '1', name: 'adds two numbers', status: 'pass', durationMs: 3 },
@@ -75,12 +74,45 @@ const results: TestResultData[] = [
     status: 'fail',
     expected: '0',
     actual: 'Infinity',
-    message: 'Expected 0 but received Infinity',
+    message: 'sum.test.ts, line 14',
+    durationMs: 2,
   },
+  { id: '3', name: 'handles negative numbers', status: 'pass', durationMs: 4 },
 ]
 
-export function MyComponent() {
+export function Results() {
   return <TestResults results={results} />
+}`
+
+const astroCode = `---
+import { TestResults } from '@refraction-ui/astro'
+---
+
+<TestResults
+  results={[
+    { id: '1', name: 'adds two numbers', status: 'pass', durationMs: 3 },
+    {
+      id: '2',
+      name: 'handles overflow',
+      status: 'fail',
+      expected: '0',
+      actual: 'Infinity',
+      message: 'sum.test.ts, line 14',
+      durationMs: 2,
+    },
+    { id: '3', name: 'handles negative numbers', status: 'pass', durationMs: 4 },
+  ]}
+/>`
+
+const brandCode = `/* Once for the whole app, or on any element around some of them. */
+:root {
+  --rfr-test-results-radius: 0px;
+  --rfr-test-results-row-fail-bg: hsl(var(--destructive) / 0.05);
+  --rfr-test-results-padding-y: 0.375rem;
+  --rfr-test-results-badge-pass-bg: transparent;
+
+  /* PASS, FAIL and SKIP are badges, and take their properties too. */
+  --rfr-badge-radius: 3px;
 }`
 
 export default function TestResultsPage() {
@@ -88,46 +120,26 @@ export default function TestResultsPage() {
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Test Results</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          Displays a list of test case results with pass/fail/skip status indicators,
-          optional expected/actual diffs for failures, and a summary bar — designed
-          for mock-interview IDEs and CI dashboards.
+          Lists tests with how each of them ended. A summary stands above them, and a failed one shows
+          what was expected and what came instead.
         </p>
       </div>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">All passing</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">With a failure</h2>
         <p className="text-sm text-muted-foreground">
-          When all tests pass the summary bar and row accents use the success/emerald
-          semantic token.
-        </p>
-        <TestResultsExamples section="all-passing" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">With failures</h2>
-        <p className="text-sm text-muted-foreground">
-          Failed tests show a destructive-token accent and, when{' '}
-          <code className="text-xs bg-muted px-1 rounded">expected</code> and{' '}
-          <code className="text-xs bg-muted px-1 rounded">actual</code> are supplied,
-          render a side-by-side diff block beneath the row.
+          The failed test stands out. Give it an{' '}
+          <code className="text-xs bg-muted px-1 rounded">expected</code> and an{' '}
+          <code className="text-xs bg-muted px-1 rounded">actual</code> value, and they stand one above
+          the other below its name.
         </p>
         <TestResultsExamples section="with-failures" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">With skipped</h2>
-        <p className="text-sm text-muted-foreground">
-          Skipped tests use the muted semantic token and display an optional{' '}
-          <code className="text-xs bg-muted px-1 rounded">message</code> with the
-          skip reason.
-        </p>
-        <TestResultsExamples section="with-skipped" />
       </section>
 
       <section className="space-y-3">
@@ -137,7 +149,35 @@ export default function TestResultsPage() {
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
-        <CodeBlock frameworks={{ react: usageCode, astro: '<!-- Astro implementation available via @refraction-ui/astro -->' }} />
+        <CodeBlock frameworks={{ react: usageCode, astro: astroCode }} />
+      </section>
+
+      <div className="h-px bg-border" />
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">All passed</h2>
+        <p className="text-sm text-muted-foreground">
+          The summary turns green, and the badges stay quiet.
+        </p>
+        <TestResultsExamples section="all-passing" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">With a skipped one</h2>
+        <p className="text-sm text-muted-foreground">
+          A skipped test has a grey badge. Its{' '}
+          <code className="text-xs bg-muted px-1 rounded">message</code> can say why.
+        </p>
+        <TestResultsExamples section="with-skipped" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          The colours, corners and sizes of the summary, the rows and the badges are custom properties. Each one left out follows the theme;{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">testResultsTokens</code> lists them all.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <div className="h-px bg-border" />
@@ -148,7 +188,7 @@ export default function TestResultsPage() {
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">TestResultData shape</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Each result</h2>
         <PropsTable props={testResultDataProps} />
       </section>
     </div>
