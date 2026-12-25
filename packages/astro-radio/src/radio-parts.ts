@@ -20,14 +20,20 @@ const disable = (item: string) =>
         .replace(' role="radio"', ' role="radio" aria-disabled="true" disabled')
         .replace(attribute(radioItemVariants({ disabled: 'false' })), () => attribute(radioItemVariants({ disabled: 'true' })))
 
+const stopAt = (item: string) => item.replace('tabindex="-1"', 'tabindex="0"')
+
 /**
  * Astro draws an item without telling it what is around it. So the group reads
  * its finished items, checks the one that is chosen from the start, and
- * disables them all if the group is disabled.
+ * disables them all if the group is disabled. Tab stops at the chosen item, or
+ * at the first one that can be chosen while none is.
  */
 export function connectItems(html: string, value: string | undefined, disabled: boolean): string {
-  return html.replace(ITEM, (item, name: string) => {
+  const items = html.replace(ITEM, (item, name: string) => {
     const known = value !== undefined && name === attribute(value) && item.includes('aria-checked="false"') ? check(item) : item
     return disabled ? disable(known) : known
   })
+  const open = [...items.matchAll(ITEM)].map(([item]) => item).filter((item) => !item.includes(' disabled'))
+  if (open.length === 0 || open.some((item) => item.includes('aria-checked="true"'))) return items
+  return items.replace(open[0], () => stopAt(open[0]))
 }

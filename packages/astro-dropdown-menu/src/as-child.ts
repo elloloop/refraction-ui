@@ -1,5 +1,5 @@
 /** `<rfr-as-child …>` around the one element that takes its place. */
-const AS_CHILD = /<rfr-as-child((?:[^>"]|"[^"]*")*)>(?:\s|<!--[\s\S]*?-->)*<([a-z][\w-]*)((?:[^>"]|"[^"]*")*)/g
+const AS_CHILD = /<rfr-as-child((?:[^>"]|"[^"]*")*)>(?:\s|<!--(?:(?!-->)[\s\S])*-->)*<([a-z][\w-]*)((?:[^>"]|"[^"]*")*)/g
 
 /** What is given to the trigger wins; the classes and the style of both stay. */
 function merge(given: string, own: string): string {

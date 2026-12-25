@@ -91,7 +91,7 @@ const pageOf = (html: string) => {
 
 /** What no page may hold, whatever it shows. */
 function faults(html: string): string[] {
-  const markup = html.replace(/<script\b[\s\S]*?<\/script>/g, '')
+  const markup = html.split(/<script\b[\s\S]*?<\/script\b[^>]*>/i).join('')
   const found = [...markup.matchAll(/.{0,40}(?:undefined|\[object |\bNaN\b).{0,20}/g)].map(([text]) => `writes ${text}`)
   for (const [tag, name] of markup.matchAll(/<([a-z][\w-]*)(?:"[^"]*"|[^">])*>/g)) {
     const names = [...tag.replace(/="[^"]*"/g, '=').matchAll(/\s([^\s=>/]+)/g)].map((match) => match[1])
@@ -147,7 +147,9 @@ async function ownAttributes(example: Example, twins: Twin[]): Promise<string[]>
       const el = page.querySelector(`[data-own="${n}"]`)
       if (!el) return found.push(`${name} drops the attributes a page gives it`)
       // The name of a field's group goes to the field, and an avatar adds its presence to it.
-      if (!page.querySelector(`[aria-label^="Own ${n}."]`)) found.push(`${name} does not take aria-label`)
+      // A spinner writes it out, for screen readers that pass over the name of a status.
+      const isNamed = page.querySelector(`[aria-label^="Own ${n}."]`) ?? [...page.querySelectorAll('span')].find((part) => part.textContent === `Own ${n}.`)
+      if (!isNamed) found.push(`${name} does not take aria-label`)
       if (!page.querySelector(`.own-${n}`)) found.push(`${name} does not take class`)
       if (!page.querySelector(`[style*="--own:${n}"]`)) found.push(`${name} does not take style as ${asText ? 'text' : 'an object'}`)
     })

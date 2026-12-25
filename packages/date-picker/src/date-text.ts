@@ -254,7 +254,10 @@ export function createDateText({ locale = DATE_PICKER_DEFAULT_LOCALE, format, sh
     },
     isWhole: (text, date) => [write(date), toDateFieldValue(date, showTime)].includes(text.trim()),
     withTypedTime(date, typed) {
-      const dayPattern = pattern.replace(/[\s,T]*HH.*$/, '') || local
+      const hours = pattern.indexOf('HH')
+      let end = hours === -1 ? pattern.length : hours
+      if (hours !== -1) while (/[\s,T]/.test(pattern.charAt(end - 1))) end--
+      const dayPattern = pattern.slice(0, end) || local
       return `${formatDate(date, dayPattern, false)} ${typed.trim()}`
     },
     invalidMessage(reason, { today, minDate, maxDate }) {

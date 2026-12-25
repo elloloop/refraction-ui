@@ -70,7 +70,7 @@ describe('Sidebar (React)', () => {
     // Section title hidden when collapsed
     expect(html).not.toContain('Main')
     // Item labels hidden when collapsed; the link still has them as its name
-    expect(html.replace(/<[^>]*>/g, '')).not.toContain('Dashboard')
+    expect(html.split(/<[^>]*>/).join('')).not.toContain('Dashboard')
     expect(html).toContain('aria-label="Dashboard"')
     // But icons still render
     expect(html).toContain('D')

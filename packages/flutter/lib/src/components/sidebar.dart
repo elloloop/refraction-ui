@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import '../internal/focus_ring.dart';
 import '../internal/label_tooltip.dart';
 import '../internal/nav_look.dart';

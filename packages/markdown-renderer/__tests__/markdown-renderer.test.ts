@@ -230,6 +230,12 @@ describe('sanitizeMarkdownHtml', () => {
   it('drops scripts, with or without their other half', () => {
     expect(sanitizeMarkdownHtml('a<script src="x">alert(1)</script>b')).toBe('ab')
     expect(sanitizeMarkdownHtml('a</script>b<script>')).toBe('ab')
+    expect(sanitizeMarkdownHtml('a<script>alert(1)</script foo>b')).toBe('ab')
+  })
+
+  it('drops a script that only forms once another is taken out', () => {
+    expect(sanitizeMarkdownHtml('a<scr<script>ipt>b')).toBe('ab')
+    expect(sanitizeMarkdownHtml('<img o onload=xnerror=alert(1)>')).not.toMatch(/\son\w+=/)
   })
 
   it('drops event handlers however they are quoted', () => {

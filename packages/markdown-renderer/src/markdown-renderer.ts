@@ -38,7 +38,8 @@ function escapeHtml(text: string): string {
 /** The text a reader sees in a piece of HTML made by `parseInline`. */
 function textOf(html: string): string {
   return html
-    .replace(/<[^>]*>/g, '')
+    .split(/<[^>]*>/)
+    .join('')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
@@ -314,18 +315,22 @@ export function createMarkdownRenderer(props: MarkdownRendererProps): MarkdownRe
  */
 export function sanitizeMarkdownHtml(html: string): string {
   let sanitized = html
+  let before: string
 
-  // Remove <script> tags and their contents
-  sanitized = sanitized.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-
-  // Remove standalone <script> opening/closing tags
-  sanitized = sanitized.replace(/<\/?script[^>]*>/gi, '')
-
-  // Remove on* event handler attributes
-  sanitized = sanitized.replace(/\s+on\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-
-  // Remove javascript: URLs from href and src attributes
-  sanitized = sanitized.replace(/(href|src)\s*=\s*["']?\s*javascript\s*:[^"'>]*/gi, '$1=""')
+  // What is left around a removed part can join into a new one, as in
+  // `<scr<script>ipt>`, so it goes on until there is nothing more to remove.
+  do {
+    before = sanitized
+    sanitized = sanitized
+      // <script> tags and their contents. A browser ends one at `</script foo>` too.
+      .replace(/<script\b[^<]*(?:(?!<\/script\b)<[^<]*)*<\/script\b[^>]*>/gi, '')
+      // A <script> tag without its other half
+      .replace(/<\/?script\b[^>]*>/gi, '')
+      // on* event handler attributes
+      .replace(/\s+on\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+      // javascript: URLs in href and src attributes
+      .replace(/(href|src)\s*=\s*["']?\s*javascript\s*:[^"'>]*/gi, '$1=""')
+  } while (sanitized !== before)
 
   return sanitized
 }

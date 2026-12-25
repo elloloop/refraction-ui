@@ -7,4 +7,5 @@ export {
   kanbanBoardVariants,
   kanbanCardVariants,
   kanbanColumnVariants,
+  kanbanItemVariants,
 } from '@refraction-ui/kanban-board'

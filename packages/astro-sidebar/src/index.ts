@@ -1,3 +1,3 @@
 export { default as Sidebar } from './Sidebar.astro'
 
-export { sidebarItemVariants, sidebarTokens, sidebarVariants } from '@refraction-ui/sidebar'
+export { sidebarItemVariants, sidebarToggleVariants, sidebarTokens, sidebarVariants } from '@refraction-ui/sidebar'

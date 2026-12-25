@@ -44,7 +44,8 @@ describe('FloatingReactions (SSR)', () => {
   it('says each reaction once, outside what is hidden from a screen reader', () => {
     const html = render({ reactions: [{ id: '1', emoji: '👋' }] })
     const spoken = html
-      .replace(/<style[\s\S]*?<\/style>/g, '')
+      .split(/<style[\s\S]*?<\/style>/)
+      .join('')
       .replace(/<span[^>]*aria-hidden="true"[^>]*>[^<]*<\/span>/g, '')
     expect(spoken.match(/👋/g)).toHaveLength(1)
     expect(html).toContain('aria-atomic="false"')

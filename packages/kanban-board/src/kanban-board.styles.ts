@@ -53,7 +53,7 @@ export const kanbanBoardTokens: TokenContract = {
     'move-bg-hover': { variable: '--rfr-kanban-board-move-bg-hover', fallback: 'hsl(var(--foreground)/0.07)', description: 'Fill of that button under the pointer' },
     'move-radius': { variable: '--rfr-kanban-board-move-radius', fallback: 'var(--button-radius,calc(var(--radius)-2px))', description: 'Corners of that button' },
     'drag-shadow': { variable: '--rfr-kanban-board-drag-shadow', fallback: 'var(--shadow-lg)', description: 'Shadow of the card under the pointer while it is dragged' },
-    'drag-opacity': { variable: '--rfr-kanban-board-drag-opacity', fallback: 'var(--disabled-opacity,0.5)', description: 'Opacity of the place a dragged card comes from' },
+    'drag-opacity': { variable: '--rfr-kanban-board-drag-opacity', fallback: 'var(--disabled-opacity,0.5)', description: 'Opacity of the place a dragged card leaves' },
     'drop-border': { variable: '--rfr-kanban-board-drop-border', fallback: 'hsl(var(--primary))', description: 'Line where a dragged card will land, and the edge of that column' },
     'drop-border-width': { variable: '--rfr-kanban-board-drop-border-width', fallback: '2px', description: 'Width of that line and of that edge' },
     ring: { variable: '--rfr-kanban-board-ring', fallback: 'hsl(var(--ring))', description: 'Focus ring of a card and of the buttons' },

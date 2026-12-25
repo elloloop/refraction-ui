@@ -74,3 +74,10 @@ Gaps found while building screens
 - `SearchBar` shows its spinner while a person types only when there is a search to wait for: `onSearch` in React, a list in Astro. `loading` still shows it.
 - `EventCalendar` in React shows events before `dayStartHour` and after `dayEndHour`: the day grows by whole hours to hold them. They were left out without a word.
 - `EventCalendar` in React takes `loading`, and `onSelectEvent` gets the button that was pressed as well, to put a popover beside it.
+- A shortcut listed by `useShortcut` runs again when its keys are pressed. One made of a single character, such as `?`, works on every keyboard layout and stays quiet while someone types in a field.
+- `LanguageSelector` in React takes `aria-label` and `aria-labelledby`, and a screen reader hears the chosen language with the name.
+- `LiveCaptions` with `position="absolute"` reaches from side to side of what it lies on.
+- `InstallPrompt` shows at once with `delay={0}`.
+- The parts of an `InputGroup` line up at every size.
+- An Astro `RadioGroup` with nothing chosen can be reached with Tab before its script has loaded.
+- `sanitizeMarkdownHtml` also takes out a script that only forms once another one is removed.

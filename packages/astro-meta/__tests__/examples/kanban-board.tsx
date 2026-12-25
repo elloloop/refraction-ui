@@ -74,6 +74,8 @@ export const moving = {
       labels={{ addCard: 'Add task', addCardTo: 'Add task to {column}' }}
     />
   ),
+  // Where moves are said aloud: Astro's script adds it once the page has loaded.
+  except: '[role=status]',
 } satisfies Pair
 
 export const scrolling = (

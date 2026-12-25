@@ -479,10 +479,9 @@ class _BarChartPainter extends CustomPainter {
     // Under the middle of its bar, and never past the edge of the chart.
     final starts = [
       for (final name in names)
-        (name.bar * (band + gap) + (band - name.text.width) / 2).clamp(
-          0.0,
-          math.max(0.0, plot.width - name.text.width),
-        ),
+        (name.bar * (band + gap) + (band - name.text.width) / 2)
+            .clamp(0.0, math.max(0.0, plot.width - name.text.width))
+            .toDouble(),
     ];
     bool meet(List<int> drawn) {
       for (var i = 1; i < drawn.length; i++) {

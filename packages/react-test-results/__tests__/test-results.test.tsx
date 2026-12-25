@@ -77,7 +77,7 @@ describe('TestResults (SSR)', () => {
   })
 
   it('reads as one sentence, with a space on both sides of each dot', () => {
-    const text = render({ results: mixedResults }).replace(/<[^>]+>/g, '')
+    const text = render({ results: mixedResults }).split(/<[^>]+>/).join('')
     expect(text).toContain('1/3 passed · 1 failed · 1 skipped')
   })
 

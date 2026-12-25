@@ -1,3 +1,5 @@
+'use client'
+
 import type * as React from 'react'
 import { Timeline, type TimelineItemData } from '@refraction-ui/react-timeline'
 import { cast, Face, type CastMember } from '../cast'

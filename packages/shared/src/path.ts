@@ -6,7 +6,9 @@
  */
 export function isWithinPath(path: string, href: string): boolean {
   if (!href) return false
-  const base = href.replace(/\/+$/, '')
+  let end = href.length
+  while (href[end - 1] === '/') end--
+  const base = href.slice(0, end)
   const rest = path.startsWith(base) ? path.slice(base.length) : undefined
   if (rest === undefined) return false
   if (base === '') return /^\/?(?:[?#]|$)/.test(rest)
