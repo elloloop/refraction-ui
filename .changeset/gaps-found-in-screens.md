@@ -82,3 +82,4 @@ Gaps found while building screens
 - An Astro `RadioGroup` with nothing chosen can be reached with Tab before its script has loaded.
 - `sanitizeMarkdownHtml` also takes out a script that only forms once another one is removed.
 - A server component of Next.js can import from `@refraction-ui/react` again: its entry names every export, where Next.js refused `export *`.
+- The paged grid of a `VideoStage` keeps the participant in front when it changes shape. In Safari a call could open past its first participant.

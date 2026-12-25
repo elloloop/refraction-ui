@@ -174,6 +174,8 @@ Keyboard, screen readers and layout:
   by Tab or an arrow key.
 - Fix list items, file cards, message rows, `RefractionSkipToContent` and other rows that
   Enter did not press in a browser.
+- Fix an inline `RefractionField` that took all the height it was offered: it is as high as
+  its words and its control.
 - Fix Tab stops that a screen reader said nothing at: the message field's frame and round
   buttons in `RefractionComposer`, the grid of a `RefractionEventCalendar`, a
   `RefractionInfiniteCanvas`, and every code block, log, terminal, table and list that can

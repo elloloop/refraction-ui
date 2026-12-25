@@ -6,7 +6,8 @@ async function openDemo(page: Page, width: number) {
   await page.setViewportSize({ width, height: 844 })
   await page.goto('/components/adaptive-tab-nav/')
   const nav = page.getByRole('navigation', { name: 'Sections', exact: true })
-  const tab = (name: string) => nav.getByRole('button', { name, exact: true })
+  // Inbox has a count, which is part of its name.
+  const tab = (name: string) => nav.getByRole('button', { name: name === 'Inbox' ? /^Inbox\b.*3 unread$/ : name, exact: true })
   // A click handler only works once the page has hydrated.
   await expect(async () => {
     await tab('Inbox').click()

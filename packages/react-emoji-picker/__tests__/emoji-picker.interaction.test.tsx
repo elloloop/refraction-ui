@@ -65,10 +65,20 @@ describe('the emoji of EmojiPicker', () => {
   const pick = () => act(() => (document.activeElement as HTMLElement).click())
   const recent = EMOJI_DATA.activities.slice(0, 3)
 
+  // Every emoji is asked for its place on each key: count along the row once, until the row changes.
+  const places = new Map<Element, number>()
+  const placeOf = (element: Element) => {
+    const siblings = element.parentElement!.children
+    if (siblings[places.get(element) ?? -1] !== element)
+      Array.from(siblings).forEach((sibling, index) => places.set(sibling, index))
+    return places.get(element)!
+  }
+
   beforeEach(() => {
+    places.clear()
     // jsdom lays nothing out: six stand in a row, the ones used last in a row of their own.
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-      const row = [...this.parentElement!.children].indexOf(this)
+      const row = placeOf(this)
       const top = this.closest('[role="grid"]') ? 100 : 0
       return { top: top + Math.floor(row / 6) * 36, left: (row % 6) * 36 } as DOMRect
     })

@@ -114,6 +114,8 @@ void main() {
         ),
       ),
     );
+    // As high as its line, however much room there is.
+    expect(tester.getSize(find.byType(RefractionField)).height, lessThan(44));
     final label = tester.getRect(find.text('Send me a copy'));
     await tester.tapAt(label.topCenter - const Offset(0, 8));
     await tester.tapAt(label.bottomCenter + const Offset(0, 8));

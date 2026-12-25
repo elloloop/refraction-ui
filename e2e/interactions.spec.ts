@@ -24,15 +24,13 @@ async function retryUntil(action: () => Promise<void>, assertion: () => Promise<
 
 test('select: open listbox', async ({ page }) => {
   await gotoComponent(page, 'select')
-  // The trigger's accessible name is empty (self-referencing aria-labelledby),
-  // so target the first combobox in DOM order — the "With Placeholder" example.
-  const trigger = page.getByRole('combobox').first()
+  const trigger = page.getByRole('combobox', { name: 'Role', exact: true })
   const listbox = page.getByRole('listbox')
   await retryUntil(
     () => trigger.click(),
     async () => {
       await expect(listbox).toBeVisible({ timeout: 2_000 })
-      await expect(page.getByRole('option', { name: 'Apple' })).toBeVisible({ timeout: 2_000 })
+      await expect(page.getByRole('option', { name: 'Viewer', exact: true })).toBeVisible({ timeout: 2_000 })
     },
   )
   await page.waitForTimeout(SETTLE_MS)
@@ -85,9 +83,7 @@ test('tooltip: visible after hover', async ({ page }) => {
 
 test('dropdown-menu: open', async ({ page }) => {
   await gotoComponent(page, 'dropdown-menu')
-  // The page renders the "Open Menu" trigger more than once; the first in DOM
-  // order is the live DropdownMenu example.
-  const trigger = page.getByRole('button', { name: 'Open Menu' }).first()
+  const trigger = page.getByRole('button', { name: 'Ada Lovelace' })
   const menu = page.getByRole('menu')
   await trigger.scrollIntoViewIfNeeded()
   const scrollBeforeOpen = await page.evaluate(() => window.scrollY)
@@ -109,7 +105,7 @@ test('dropdown-menu: open', async ({ page }) => {
 
 test('dropdown-menu: keyboard opening keeps the viewport at the trigger', async ({ page }) => {
   await gotoComponent(page, 'dropdown-menu')
-  const trigger = page.getByRole('button', { name: 'Open Menu' }).first()
+  const trigger = page.getByRole('button', { name: 'Ada Lovelace' })
   await trigger.scrollIntoViewIfNeeded()
   await trigger.focus()
   const scrollBeforeOpen = await page.evaluate(() => window.scrollY)
@@ -125,8 +121,8 @@ test('dropdown-menu: keyboard opening keeps the viewport at the trigger', async 
 
 test('switch: checked state', async ({ page }) => {
   await gotoComponent(page, 'switch')
-  // First switch on the page is the unchecked "Small" size example.
-  const switchEl = page.getByRole('switch').first()
+  // Off at first, unlike the settings around it.
+  const switchEl = page.getByRole('switch', { name: 'Product news' })
   await expect(switchEl).toHaveAttribute('aria-checked', 'false')
   await retryUntil(
     () => switchEl.click(),
@@ -146,7 +142,10 @@ test('tabs: second tab selected', async ({ page }) => {
     () => notificationsTab.click(),
     async () => {
       await expect(notificationsTab).toHaveAttribute('aria-selected', 'true', { timeout: 2_000 })
-      await expect(page.getByText('Choose what you want to hear about.')).toBeVisible({ timeout: 2_000 })
+      await expect(page.getByRole('tabpanel', { name: 'Notifications' })).toContainText(
+        'Choose what you want to hear about.',
+        { timeout: 2_000 },
+      )
     },
   )
   await page.waitForTimeout(SETTLE_MS)

@@ -106,7 +106,7 @@ const contentProps = [
     name: 'portal',
     type: 'boolean',
     default: 'true',
-    description: 'Render in `document.body`. With `false` the list stays in place in the DOM.',
+    description: 'Render in `document.body`. With `false` the list stays in place in the DOM. Space what is around it with `gap` then: `space-y-*` would add a margin while the list is open.',
   },
 ]
 

@@ -358,6 +358,7 @@ class _RefractionFieldState extends State<RefractionField> {
             ),
             Flexible(
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 2,
                 children: [label, ?help],

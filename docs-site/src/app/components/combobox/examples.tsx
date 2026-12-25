@@ -69,8 +69,8 @@ export function ComboboxExamples({ section }: ComboboxExamplesProps) {
   if (section === 'options') {
     return (
       <div className={frame}>
-        <div className="max-w-xs space-y-1.5">
-          <span id="city-label" className="block text-sm font-medium text-foreground">
+        <div className="flex max-w-xs flex-col gap-1.5">
+          <span id="city-label" className="text-sm font-medium text-foreground">
             City
           </span>
           <Combobox options={cities} value={value} onValueChange={setValue}>
@@ -89,8 +89,8 @@ export function ComboboxExamples({ section }: ComboboxExamplesProps) {
   if (section === 'field') {
     return (
       <div className={frame}>
-        <div className="max-w-xs space-y-1.5">
-          <label htmlFor="topic" className="block text-sm font-medium text-foreground">
+        <div className="flex max-w-xs flex-col gap-1.5">
+          <label htmlFor="topic" className="text-sm font-medium text-foreground">
             Topic
           </label>
           <Combobox options={topics} value={value} onValueChange={setValue}>
@@ -142,8 +142,8 @@ function PersonPicker() {
   const chosen = people.find(({ value }) => value === person)!
   return (
     <div className={frame}>
-      <div className="max-w-xs space-y-1.5">
-        <span id="reviewer-label" className="block text-sm font-medium text-foreground">
+      <div className="flex max-w-xs flex-col gap-1.5">
+        <span id="reviewer-label" className="text-sm font-medium text-foreground">
           Reviewer
         </span>
         <Combobox options={people} value={person} onValueChange={setPerson}>
@@ -187,8 +187,8 @@ function State({
   'size' | 'placeholder' | 'aria-invalid'
 >) {
   return (
-    <div className="space-y-1.5">
-      <span id={`combobox-${id}`} className="block text-sm font-medium text-foreground">
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <span id={`combobox-${id}`} className="text-sm font-medium text-foreground">
         {label}
       </span>
       <Combobox options={cities} defaultValue={note ? undefined : 'barcelona'} disabled={disabled}>
