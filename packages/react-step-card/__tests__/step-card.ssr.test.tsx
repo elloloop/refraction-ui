@@ -32,7 +32,7 @@ describe('StepCard (SSR)', () => {
       const pill = /<span[^>]*data-slot="step-card-status"[^>]*>([\s\S]*?)<\/span>/.exec(html)?.[1] ?? ''
       expect(pill).toContain('<svg')
       expect(pill).toContain('aria-hidden="true"')
-      expect(pill.replace(/<[^>]+>/g, '').trim().length).toBeGreaterThan(0)
+      expect(pill.split(/<[^>]+>/).join('').trim().length).toBeGreaterThan(0)
     }
   })
 

@@ -1003,16 +1003,19 @@ class _QuietButton extends StatelessWidget {
         focusRingColor: style?.focusRingColor,
         textStyle: style?.moreTextStyle,
       ),
-      child: icon == null
-          ? Text(text)
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: theme.spacingXs,
-              children: [
-                Icon(icon),
-                Flexible(child: Text(text)),
-              ],
-            ),
+      child: ExcludeSemantics(
+        excluding: semanticLabel != null,
+        child: icon == null
+            ? Text(text)
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: theme.spacingXs,
+                children: [
+                  Icon(icon),
+                  Flexible(child: Text(text)),
+                ],
+              ),
+      ),
     );
   }
 }

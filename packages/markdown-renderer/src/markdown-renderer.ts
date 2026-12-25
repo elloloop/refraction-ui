@@ -310,6 +310,19 @@ export function createMarkdownRenderer(props: MarkdownRendererProps): MarkdownRe
 }
 
 /**
+ * Takes out every match. What is left around one can join into a new one, as in
+ * `<scr<script>ipt>`, so it goes on until there is nothing more to take out.
+ */
+function strip(html: string, pattern: RegExp): string {
+  let before: string
+  do {
+    before = html
+    html = html.replace(pattern, '')
+  } while (html !== before)
+  return html
+}
+
+/**
  * Sanitize HTML to prevent XSS attacks.
  * Strips script tags, on* event attributes, and javascript: URLs.
  */
@@ -317,19 +330,18 @@ export function sanitizeMarkdownHtml(html: string): string {
   let sanitized = html
   let before: string
 
-  // What is left around a removed part can join into a new one, as in
-  // `<scr<script>ipt>`, so it goes on until there is nothing more to remove.
+  // One rule can leave behind what another takes out, so they all go round
+  // until none of them finds anything.
   do {
     before = sanitized
-    sanitized = sanitized
-      // <script> tags and their contents. A browser ends one at `</script foo>` too.
-      .replace(/<script\b[^<]*(?:(?!<\/script\b)<[^<]*)*<\/script\b[^>]*>/gi, '')
-      // A <script> tag without its other half
-      .replace(/<\/?script\b[^>]*>/gi, '')
-      // on* event handler attributes
-      .replace(/\s+on\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-      // javascript: URLs in href and src attributes
-      .replace(/(href|src)\s*=\s*["']?\s*javascript\s*:[^"'>]*/gi, '$1=""')
+    // <script> tags and their contents. A browser ends one at `</script foo>` too.
+    sanitized = strip(sanitized, /<script\b[^<]*(?:(?!<\/script\b)<[^<]*)*<\/script\b[^>]*>/gi)
+    // A <script> tag without its other half
+    sanitized = strip(sanitized, /<\/?script\b[^>]*>/gi)
+    // on* event handler attributes
+    sanitized = strip(sanitized, /\s+on\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi)
+    // javascript: URLs in href and src attributes
+    sanitized = sanitized.replace(/(href|src)\s*=\s*["']?\s*javascript\s*:[^"'>]*/gi, '$1=""')
   } while (sanitized !== before)
 
   return sanitized

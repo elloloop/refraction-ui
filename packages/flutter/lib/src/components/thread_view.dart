@@ -511,7 +511,7 @@ class _ReplyButtonState extends State<_ReplyButton> {
           semanticLabel: 'Reply to ${widget.author}',
           onPressed: widget.onPressed,
           style: widget.style?.merge(small) ?? small,
-          child: const Text('Reply'),
+          child: const ExcludeSemantics(child: Text('Reply')),
         ),
       ),
     );

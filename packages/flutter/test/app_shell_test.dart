@@ -525,10 +525,10 @@ void main() {
             ),
           ],
         ),
-        content: const SizedBox.expand(key: ValueKey('page')),
+        content: const SizedBox.expand(key: ValueKey('the page')),
       ),
     );
-    final page = find.byKey(const ValueKey('page'));
+    final page = find.byKey(const ValueKey('the page'));
 
     testWidgets('it has room for icons, and its sidebar shows only those', (
       tester,

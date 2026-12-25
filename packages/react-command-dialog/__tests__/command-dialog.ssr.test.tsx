@@ -33,7 +33,7 @@ function render(props: Partial<CommandDialogProps> = {}) {
 
 /** Text content of the HTML in order, tags stripped. */
 function text(html: string) {
-  return html.replace(/<[^>]+>/g, '').replace(/<!-- -->/g, '')
+  return html.split(/<[^>]+>/).join('')
 }
 
 describe('CommandDialog (SSR)', () => {

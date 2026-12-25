@@ -90,6 +90,7 @@ void main() {
               value: false,
               onChanged: (_) => pressed.add('box'),
             ),
+            const SizedBox(width: 8),
           ],
         ),
       ),
@@ -111,7 +112,6 @@ void main() {
           layout: RefractionFieldLayout.inline,
           child: RefractionCheckbox(value: false, onChanged: (_) => presses++),
         ),
-        width: 300,
       ),
     );
     final label = tester.getRect(find.text('Send me a copy'));

@@ -32,6 +32,10 @@ describe('Spinner (React)', () => {
     expect(html).not.toContain('sr-only')
   })
 
+  it('says an aria-label that a page gives to one without words', () => {
+    expect(render({ label: '', 'aria-label': 'Saving the plan' })).toContain('>Saving the plan</span>')
+  })
+
   it('has three sizes and takes a class', () => {
     expect(render({ size: 'sm' })).toContain('--rfr-spinner-size-sm')
     expect(render()).toContain('--rfr-spinner-size-md')

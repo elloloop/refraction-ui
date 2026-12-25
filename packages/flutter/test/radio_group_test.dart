@@ -106,7 +106,16 @@ void main() {
     final handle = tester.ensureSemantics();
     await tester.pumpWidget(themed(group(value: 'month')));
     expect(
-      tester.getSemantics(find.byType(RefractionRadioGroup<String>)).role,
+      tester
+          .getSemantics(
+            find
+                .descendant(
+                  of: find.byType(RefractionRadioGroup<String>),
+                  matching: find.byType(Column),
+                )
+                .first,
+          )
+          .role,
       SemanticsRole.radioGroup,
     );
     expect(

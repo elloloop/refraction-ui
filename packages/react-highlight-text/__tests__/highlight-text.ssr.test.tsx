@@ -10,7 +10,7 @@ const marks = (html: string) =>
   Array.from(html.matchAll(/<mark[^>]*>([^<]*)<\/mark>/g), (m) => m[1])
 
 /** Strip tags and React's SSR text separators to recover the visible text. */
-const visibleText = (html: string) => html.replace(/<!-- -->/g, '').replace(/<[^>]+>/g, '')
+const visibleText = (html: string) => html.split(/<[^>]+>/).join('')
 
 describe('HighlightText (SSR)', () => {
   it('renders a span with the plain text when nothing matches', () => {

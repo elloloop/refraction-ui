@@ -22,7 +22,7 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
 }
 
 const { size, label, 'aria-label': ariaLabel, class: className, ...props } = Astro.props
-const api = createSpinner({ label: label ?? ariaLabel })
+const api = createSpinner({ label: (label || ariaLabel) ?? label })
 ---
 
 <span class={cn(spinnerVariants({ size }), className)} {...{ ...api.ariaProps, ...api.dataAttributes, ...props }}>

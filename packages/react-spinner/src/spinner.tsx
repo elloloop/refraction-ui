@@ -24,7 +24,7 @@ export interface SpinnerProps extends Omit<React.HTMLAttributes<HTMLSpanElement>
 /** A ring that turns while something of unknown length goes on. */
 export const Spinner = React.forwardRef<HTMLSpanElement, SpinnerProps>(
   function Spinner({ size, label, 'aria-label': ariaLabel, className, ...props }, ref) {
-    const api = createSpinner({ label: label ?? ariaLabel })
+    const api = createSpinner({ label: (label || ariaLabel) ?? label })
     return (
       <span
         ref={ref}

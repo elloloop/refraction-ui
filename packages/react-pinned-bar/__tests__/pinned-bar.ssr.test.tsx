@@ -17,7 +17,7 @@ function render(props: Partial<PinnedBarProps> = {}) {
 
 /** Text content with tags stripped, for assertions that ignore markup. */
 function text(html: string) {
-  return html.replace(/<[^>]+>/g, '')
+  return html.split(/<[^>]+>/).join('')
 }
 
 describe('PinnedBar (SSR)', () => {
