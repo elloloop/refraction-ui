@@ -1,5 +1,5 @@
-/** `<rfr-as-child …>` around the one element that takes its place. */
-const AS_CHILD = /<rfr-as-child((?:[^>"]|"[^"]*")*)>(?:\s|<!--(?:(?!-->)[\s\S])*-->)*<([a-z][\w-]*)((?:[^>"]|"[^"]*")*)/g
+/** The rest of `<rfr-as-child …>`, and the start of the one element that takes its place. */
+const AS_CHILD = /^((?:[^>"]|"[^"]*")*)>(?:\s|<!--(?:(?!-->)[\s\S])*-->)*<([a-z][\w-]*)((?:[^>"]|"[^"]*")*)/
 
 /** What is given to the trigger wins; the classes and the style of both stay. */
 function merge(given: string, own: string): string {
@@ -15,7 +15,10 @@ function merge(given: string, own: string): string {
 
 /** A trigger that is its child: the element inside gets what the trigger would have. */
 export function takeChildren(html: string): string {
-  return html
-    .replace(AS_CHILD, (_, given: string, tag: string, own: string) => `<${tag}${merge(given, own)}`)
-    .replaceAll('</rfr-as-child>', '')
+  const [before, ...marked] = html.split('<rfr-as-child')
+  const taken = marked.map((part) => {
+    const child = part.replace(AS_CHILD, (_, given: string, tag: string, own: string) => `<${tag}${merge(given, own)}`)
+    return child === part ? `<rfr-as-child${part}` : child
+  })
+  return [before, ...taken].join('').replaceAll('</rfr-as-child>', '')
 }

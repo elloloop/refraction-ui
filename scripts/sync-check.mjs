@@ -5,7 +5,7 @@
  *
  *   node scripts/sync-check.mjs                  everything
  *   node scripts/sync-check.mjs button switch    these components
- *   … --react <catalog.json> --flutter <catalog.json>
+ *   … --react <catalog.json> --flutter <catalog.json> --accepted <differences.json>
  *
  * It compares the catalogues that building each package leaves in its cli/ folder:
  *   pnpm turbo run build --filter=@refraction-ui/react
@@ -35,6 +35,7 @@ function options() {
       options: {
         react: { type: 'string', default: path.join(root, 'packages/react-meta/cli/catalog.json') },
         flutter: { type: 'string', default: path.join(root, 'packages/flutter/cli/catalog.json') },
+        accepted: { type: 'string', default: ACCEPTED },
       },
     })
   } catch (error) {
@@ -60,7 +61,7 @@ const unknown = wanted.filter((name, index) => !ids[index])
 if (unknown.length) stop(`Neither package has a component called ${unknown.join(', ')}.`)
 
 const isWanted = ({ component }) => !ids.length || ids.includes(component)
-const settled = settle(compareFrameworks(react, flutter).filter(isWanted), read(ACCEPTED).filter(isWanted))
+const settled = settle(compareFrameworks(react, flutter).filter(isWanted), read(values.accepted).filter(isWanted))
 // Not process.exit: a pipe takes a long list piece by piece, and would lose the rest of it.
 process.exitCode = settled.open.length || settled.stale.length ? 1 : 0
 console.log(describe(settled))

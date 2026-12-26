@@ -102,7 +102,7 @@ export function getVoicePillSpeakerKey(speaker?: VoicePillSpeaker): string {
   const normalized = getRawSpeaker(speaker)
     .toLowerCase()
     .replace(/[^\p{L}\p{M}\p{N}]+/gu, '-')
-    .replace(/^-+|-+$/g, '')
+    .replace(/^-|-$/g, '')
 
   return normalized.length > 0 ? normalized : DEFAULT_VOICE_PILL_SPEAKER
 }

@@ -205,7 +205,8 @@ export function parseInline(text: string, options: InlineOptions = {}): string {
       }
     }
     if (image && images && !runsScript(url)) {
-      const alt = html.replace(/<img [^>]*alt="([^"]*)"[^>]*>/g, '$1').replace(/<[^>]*>/g, '')
+      // Its text is escaped already, so what is between < and > is a tag made here.
+      const alt = html.replace(/<img [^>]*alt="([^"]*)"[^>]*>/g, '$1').split(/<[^>]*>/).join('')
       const source = `src="${escapeExact(url)}" alt="${escapeAlt(alt)}"${titleAttribute(title)}`
       add(`<img ${source} loading="lazy" referrerpolicy="no-referrer" />`, end)
     } else {

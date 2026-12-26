@@ -44,10 +44,13 @@ test('named adjacent actions preserve the editor draft and support keyboard menu
   await expect(language).toBeFocused()
   await expect(example.getByRole('status')).toContainText('Language: Telugu')
   await expect(editor).toHaveValue(draft)
-  const boxes = await Promise.all([editor, dictate, language].map((locator) => locator.boundingBox()))
-  const [field, mic, caret] = boxes
-  expect(field && mic && caret).toBeTruthy()
-  expect(mic!.y).toBeGreaterThanOrEqual(field!.y + field!.height)
-  expect(caret!.x - (mic!.x + mic!.width)).toBeLessThanOrEqual(4)
-  expect(Math.abs(mic!.y - caret!.y)).toBeLessThanOrEqual(1)
+  // The page may still scroll between one box and the next.
+  await expect(async () => {
+    const boxes = await Promise.all([editor, dictate, language].map((locator) => locator.boundingBox()))
+    const [field, mic, caret] = boxes
+    expect(field && mic && caret).toBeTruthy()
+    expect(mic!.y).toBeGreaterThanOrEqual(field!.y + field!.height)
+    expect(caret!.x - (mic!.x + mic!.width)).toBeLessThanOrEqual(4)
+    expect(Math.abs(mic!.y - caret!.y)).toBeLessThanOrEqual(1)
+  }).toPass({ timeout: 5_000 })
 })
