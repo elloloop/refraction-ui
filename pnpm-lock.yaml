@@ -227,6 +227,9 @@ importers:
       '@refraction-ui/react-charts':
         specifier: workspace:*
         version: link:../packages/react-charts
+      '@refraction-ui/react-chat-bubble':
+        specifier: workspace:*
+        version: link:../packages/react-chat-bubble
       '@refraction-ui/react-checkbox':
         specifier: workspace:*
         version: link:../packages/react-checkbox
@@ -425,6 +428,9 @@ importers:
       '@refraction-ui/react-location-selector':
         specifier: workspace:*
         version: link:../packages/react-location-selector
+      '@refraction-ui/react-log-viewer':
+        specifier: workspace:*
+        version: link:../packages/react-log-viewer
       '@refraction-ui/react-markdown-renderer':
         specifier: workspace:*
         version: link:../packages/react-markdown-renderer
@@ -521,6 +527,9 @@ importers:
       '@refraction-ui/react-resizable-layout':
         specifier: workspace:*
         version: link:../packages/react-resizable-layout
+      '@refraction-ui/react-rich-editor':
+        specifier: workspace:*
+        version: link:../packages/react-rich-editor
       '@refraction-ui/react-sandbox-frame':
         specifier: workspace:*
         version: link:../packages/react-sandbox-frame
@@ -674,9 +683,6 @@ importers:
       '@refraction-ui/react-wizard':
         specifier: workspace:*
         version: link:../packages/react-wizard
-      '@refraction-ui/rich-editor':
-        specifier: workspace:*
-        version: link:../packages/rich-editor
       '@refraction-ui/tailwind-config':
         specifier: workspace:*
         version: link:../packages/tailwind-config
@@ -1317,6 +1323,9 @@ importers:
 
   packages/astro-dropdown-menu:
     dependencies:
+      '@refraction-ui/context-menu':
+        specifier: workspace:*
+        version: link:../context-menu
       '@refraction-ui/dropdown-menu':
         specifier: workspace:*
         version: link:../dropdown-menu
@@ -1656,6 +1665,18 @@ importers:
         specifier: 7.2.8
         version: 7.2.8(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)(@types/node@24.1.0)(jiti@2.7.0)(yaml@2.9.1)
 
+  packages/astro-log-viewer:
+    dependencies:
+      '@refraction-ui/log-viewer':
+        specifier: workspace:*
+        version: link:../log-viewer
+      '@refraction-ui/shared':
+        specifier: workspace:*
+        version: link:../shared
+      astro:
+        specifier: 7.2.8
+        version: 7.2.8(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)(@types/node@24.1.0)(jiti@2.7.0)(yaml@2.9.1)
+
   packages/astro-logger:
     dependencies:
       '@refraction-ui/logger':
@@ -1944,6 +1965,9 @@ importers:
       '@refraction-ui/astro-location-selector':
         specifier: workspace:*
         version: link:../astro-location-selector
+      '@refraction-ui/astro-log-viewer':
+        specifier: workspace:*
+        version: link:../astro-log-viewer
       '@refraction-ui/astro-logger':
         specifier: workspace:*
         version: link:../astro-logger
@@ -2040,6 +2064,9 @@ importers:
       '@refraction-ui/astro-separator':
         specifier: workspace:*
         version: link:../astro-separator
+      '@refraction-ui/astro-sheet':
+        specifier: workspace:*
+        version: link:../astro-sheet
       '@refraction-ui/astro-sidebar':
         specifier: workspace:*
         version: link:../astro-sidebar
@@ -2473,6 +2500,21 @@ importers:
         specifier: 7.2.8
         version: 7.2.8(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)(@types/node@24.1.0)(jiti@2.7.0)(yaml@2.9.1)
 
+  packages/astro-sheet:
+    dependencies:
+      '@refraction-ui/astro-dialog':
+        specifier: workspace:*
+        version: link:../astro-dialog
+      '@refraction-ui/shared':
+        specifier: workspace:*
+        version: link:../shared
+      '@refraction-ui/sheet':
+        specifier: workspace:*
+        version: link:../sheet
+      astro:
+        specifier: 7.2.8
+        version: 7.2.8(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)(@types/node@24.1.0)(jiti@2.7.0)(yaml@2.9.1)
+
   packages/astro-sidebar:
     dependencies:
       '@refraction-ui/shared':
@@ -2809,9 +2851,18 @@ importers:
 
   packages/astro-video-player:
     dependencies:
+      '@refraction-ui/astro-slider':
+        specifier: workspace:*
+        version: link:../astro-slider
+      '@refraction-ui/astro-spinner':
+        specifier: workspace:*
+        version: link:../astro-spinner
       '@refraction-ui/shared':
         specifier: workspace:*
         version: link:../shared
+      '@refraction-ui/slider':
+        specifier: workspace:*
+        version: link:../slider
       '@refraction-ui/video-player':
         specifier: workspace:*
         version: link:../video-player
@@ -2857,6 +2908,9 @@ importers:
 
   packages/astro-wizard:
     dependencies:
+      '@refraction-ui/astro-button':
+        specifier: workspace:*
+        version: link:../astro-button
       '@refraction-ui/shared':
         specifier: workspace:*
         version: link:../shared
@@ -2993,6 +3047,15 @@ importers:
 
   packages/charts:
     dependencies:
+      '@refraction-ui/shared':
+        specifier: workspace:*
+        version: link:../shared
+
+  packages/chat-bubble:
+    dependencies:
+      '@refraction-ui/file-card':
+        specifier: workspace:*
+        version: link:../file-card
       '@refraction-ui/shared':
         specifier: workspace:*
         version: link:../shared
@@ -3753,6 +3816,18 @@ importers:
       '@refraction-ui/native-select':
         specifier: workspace:*
         version: link:../native-select
+      '@refraction-ui/shared':
+        specifier: workspace:*
+        version: link:../shared
+
+  packages/log-viewer:
+    dependencies:
+      '@refraction-ui/button':
+        specifier: workspace:*
+        version: link:../button
+      '@refraction-ui/code-block':
+        specifier: workspace:*
+        version: link:../code-block
       '@refraction-ui/shared':
         specifier: workspace:*
         version: link:../shared
@@ -4565,6 +4640,40 @@ importers:
         specifier: 19.0.0
         version: 19.0.0(react@19.0.0)
 
+  packages/react-chat-bubble:
+    dependencies:
+      '@refraction-ui/chat-bubble':
+        specifier: workspace:*
+        version: link:../chat-bubble
+      '@refraction-ui/emoji-picker':
+        specifier: workspace:*
+        version: link:../emoji-picker
+      '@refraction-ui/react-emoji-glyph':
+        specifier: workspace:*
+        version: link:../react-emoji-glyph
+      '@refraction-ui/react-file-card':
+        specifier: workspace:*
+        version: link:../react-file-card
+      '@refraction-ui/shared':
+        specifier: workspace:*
+        version: link:../shared
+    devDependencies:
+      '@types/react':
+        specifier: 19.0.0
+        version: 19.0.0
+      '@types/react-dom':
+        specifier: 19.0.0
+        version: 19.0.0
+      jsdom:
+        specifier: 29.0.2
+        version: 29.0.2
+      react:
+        specifier: 19.0.0
+        version: 19.0.0
+      react-dom:
+        specifier: 19.0.0
+        version: 19.0.0(react@19.0.0)
+
   packages/react-checkbox:
     dependencies:
       '@refraction-ui/checkbox':
@@ -4929,9 +5038,15 @@ importers:
 
   packages/react-conversation:
     dependencies:
+      '@refraction-ui/chat-bubble':
+        specifier: workspace:*
+        version: link:../chat-bubble
       '@refraction-ui/conversation':
         specifier: workspace:*
         version: link:../conversation
+      '@refraction-ui/react-chat-bubble':
+        specifier: workspace:*
+        version: link:../react-chat-bubble
       '@refraction-ui/react-markdown-renderer':
         specifier: workspace:*
         version: link:../react-markdown-renderer
@@ -5119,6 +5234,9 @@ importers:
       '@refraction-ui/dropdown-menu':
         specifier: workspace:*
         version: link:../dropdown-menu
+      '@refraction-ui/react-context-menu':
+        specifier: workspace:*
+        version: link:../react-context-menu
       '@refraction-ui/shared':
         specifier: workspace:*
         version: link:../shared
@@ -6230,6 +6348,31 @@ importers:
         specifier: 19.0.0
         version: 19.0.0(react@19.0.0)
 
+  packages/react-log-viewer:
+    dependencies:
+      '@refraction-ui/log-viewer':
+        specifier: workspace:*
+        version: link:../log-viewer
+      '@refraction-ui/shared':
+        specifier: workspace:*
+        version: link:../shared
+    devDependencies:
+      '@types/react':
+        specifier: 19.0.0
+        version: 19.0.0
+      '@types/react-dom':
+        specifier: 19.0.0
+        version: 19.0.0
+      jsdom:
+        specifier: 29.0.2
+        version: 29.0.2
+      react:
+        specifier: 19.0.0
+        version: 19.0.0
+      react-dom:
+        specifier: 19.0.0
+        version: 19.0.0(react@19.0.0)
+
   packages/react-logger:
     dependencies:
       '@refraction-ui/logger':
@@ -6511,6 +6654,9 @@ importers:
       '@refraction-ui/react-charts':
         specifier: workspace:*
         version: link:../react-charts
+      '@refraction-ui/react-chat-bubble':
+        specifier: workspace:*
+        version: link:../react-chat-bubble
       '@refraction-ui/react-checkbox':
         specifier: workspace:*
         version: link:../react-checkbox
@@ -6712,6 +6858,9 @@ importers:
       '@refraction-ui/react-location-selector':
         specifier: workspace:*
         version: link:../react-location-selector
+      '@refraction-ui/react-log-viewer':
+        specifier: workspace:*
+        version: link:../react-log-viewer
       '@refraction-ui/react-logger':
         specifier: workspace:*
         version: link:../react-logger
@@ -7589,6 +7738,9 @@ importers:
       '@refraction-ui/rich-editor':
         specifier: workspace:*
         version: link:../rich-editor
+      '@refraction-ui/shared':
+        specifier: workspace:*
+        version: link:../shared
     devDependencies:
       '@types/react':
         specifier: 19.0.0
@@ -7596,6 +7748,9 @@ importers:
       '@types/react-dom':
         specifier: 19.0.0
         version: 19.0.0
+      jsdom:
+        specifier: 29.0.2
+        version: 29.0.2
       react:
         specifier: 19.0.0
         version: 19.0.0
@@ -7749,9 +7904,15 @@ importers:
 
   packages/react-sheet:
     dependencies:
+      '@refraction-ui/react-slot':
+        specifier: workspace:*
+        version: link:../react-slot
       '@refraction-ui/shared':
         specifier: workspace:*
         version: link:../shared
+      '@refraction-ui/sheet':
+        specifier: workspace:*
+        version: link:../sheet
     devDependencies:
       '@types/react':
         specifier: 19.0.0
@@ -8064,6 +8225,9 @@ importers:
       '@refraction-ui/react-dropdown-menu':
         specifier: workspace:*
         version: link:../react-dropdown-menu
+      '@refraction-ui/react-tooltip':
+        specifier: workspace:*
+        version: link:../react-tooltip
       '@refraction-ui/shared':
         specifier: workspace:*
         version: link:../shared
@@ -8686,6 +8850,12 @@ importers:
 
   packages/react-video-player:
     dependencies:
+      '@refraction-ui/react-slider':
+        specifier: workspace:*
+        version: link:../react-slider
+      '@refraction-ui/react-spinner':
+        specifier: workspace:*
+        version: link:../react-spinner
       '@refraction-ui/shared':
         specifier: workspace:*
         version: link:../shared
@@ -8876,6 +9046,9 @@ importers:
 
   packages/react-wizard:
     dependencies:
+      '@refraction-ui/react-button':
+        specifier: workspace:*
+        version: link:../react-button
       '@refraction-ui/shared':
         specifier: workspace:*
         version: link:../shared
@@ -8922,12 +9095,22 @@ importers:
 
   packages/rich-editor:
     dependencies:
+      '@refraction-ui/button':
+        specifier: workspace:*
+        version: link:../button
       '@refraction-ui/emoji-picker':
         specifier: workspace:*
         version: link:../emoji-picker
+      '@refraction-ui/input':
+        specifier: workspace:*
+        version: link:../input
       '@refraction-ui/shared':
         specifier: workspace:*
         version: link:../shared
+    devDependencies:
+      jsdom:
+        specifier: 29.0.2
+        version: 29.0.2
 
   packages/sandbox-frame:
     dependencies:
@@ -8975,6 +9158,16 @@ importers:
         version: link:../shared
 
   packages/shared: {}
+
+  packages/sheet:
+    dependencies:
+      '@refraction-ui/shared':
+        specifier: workspace:*
+        version: link:../shared
+    devDependencies:
+      jsdom:
+        specifier: 29.0.2
+        version: 29.0.2
 
   packages/shortcuts-dialog:
     dependencies:
