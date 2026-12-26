@@ -29,4 +29,9 @@ export {
   videoTileTopEndClass,
   videoTileBadgeVariants,
   videoTileReactionBadgeClass,
+  videoTileTokens,
+  videoTileIcons,
+  type VideoTileIcon,
 } from './video-tile.styles.js'
+
+export { initVideoTilePictures } from './picture.js'

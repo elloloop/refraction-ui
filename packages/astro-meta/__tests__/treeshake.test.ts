@@ -248,15 +248,21 @@ describe('@refraction-ui/astro tree-shaking', () => {
           .map((f) => readFileSync(f, 'utf8'))
           .join('\n')
 
+        // Astro writes the client script of every component the entry names
+        // into its manifest, and sends a page only those it draws. What must
+        // stay out is the code of the other components.
+        const written = bundleText.replace(/deserializeManifest\(\{.*\}\)/g, '')
+        expect(written.length).toBeLessThan(bundleText.length)
+
         // The imported component IS in the server bundle …
-        expect(bundleText).toContain('data-rfr-pagination')
+        expect(written).toContain('data-rfr-pagination')
         // … and nothing from the rest of the library rides along. One marker
         // per unrelated area: another component family, a compound component
         // name, the analytics sinks, and the optional vendor SDKs.
+        for (const marker of ['data-rfr-tabs', 'data-rfr-chart', 'KanbanBoard']) {
+          expect(written).not.toContain(marker)
+        }
         for (const marker of [
-          'data-rfr-tabs',
-          'data-rfr-chart',
-          'KanbanBoard',
           'createPostHogSink',
           'startSessionReplay',
           'posthog-js',

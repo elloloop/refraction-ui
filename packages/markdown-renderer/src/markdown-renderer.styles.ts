@@ -1,31 +1,100 @@
 import { cva } from '@refraction-ui/shared'
 import type { TokenContract } from '@refraction-ui/shared'
 
+/**
+ * Every custom property rendered markdown reads. A brand sets any of them;
+ * each falls back to the theme's tokens. The syntax colours paint what Prism
+ * or highlight.js puts into a block of code.
+ */
 export const markdownRendererTokens: TokenContract = {
   name: 'markdown-renderer',
   tokens: {
-    bg: { variable: '--rfr-markdown-bg', fallback: 'hsl(var(--background))' },
-    fg: { variable: '--rfr-markdown-fg', fallback: 'hsl(var(--foreground))' },
-    codeBg: { variable: '--rfr-markdown-code-bg', fallback: 'hsl(var(--muted))' },
-    linkColor: { variable: '--rfr-markdown-link', fallback: 'hsl(var(--primary))' },
-    borderColor: { variable: '--rfr-markdown-border', fallback: 'hsl(var(--border))' },
+    bg: { variable: '--rfr-markdown-renderer-bg', fallback: 'transparent', description: 'Fill' },
+    fg: { variable: '--rfr-markdown-renderer-fg', fallback: 'hsl(var(--foreground))', description: 'Text' },
+    marker: { variable: '--rfr-markdown-renderer-marker', fallback: 'hsl(var(--muted-foreground))', description: 'Bullets and numbers of lists' },
+    'font-size-sm': { variable: '--rfr-markdown-renderer-font-size-sm', fallback: 'var(--font-size-sm,0.875rem)', description: 'Text size, small. Headings, code and gaps follow it' },
+    'font-size': { variable: '--rfr-markdown-renderer-font-size', fallback: 'var(--font-size-base,1rem)', description: 'Text size' },
+    'font-size-lg': { variable: '--rfr-markdown-renderer-font-size-lg', fallback: 'var(--font-size-lg,1.125rem)', description: 'Text size, large' },
+    'line-height': { variable: '--rfr-markdown-renderer-line-height', fallback: '1.625', description: 'Height of a line of text' },
+    'strong-font-weight': { variable: '--rfr-markdown-renderer-strong-font-weight', fallback: '600', description: 'Weight of bold text' },
+    'heading-fg': { variable: '--rfr-markdown-renderer-heading-fg', fallback: 'hsl(var(--foreground))', description: 'Headings' },
+    'heading-font-family': { variable: '--rfr-markdown-renderer-heading-font-family', fallback: 'var(--font-heading,inherit)', description: 'Typeface of headings' },
+    'heading-font-weight': { variable: '--rfr-markdown-renderer-heading-font-weight', fallback: 'var(--heading-weight,600)', description: 'Weight of headings' },
+    'heading-letter-spacing': { variable: '--rfr-markdown-renderer-heading-letter-spacing', fallback: '-0.015em', description: 'Letter spacing of headings' },
+    link: { variable: '--rfr-markdown-renderer-link', fallback: 'hsl(var(--primary-text,var(--primary)))', description: 'Links' },
+    'link-hover': { variable: '--rfr-markdown-renderer-link-hover', fallback: 'hsl(var(--primary-text,var(--primary)))', description: 'Links under the pointer' },
+    'link-font-weight': { variable: '--rfr-markdown-renderer-link-font-weight', fallback: '500', description: 'Weight of links' },
+    ring: { variable: '--rfr-markdown-renderer-ring', fallback: 'hsl(var(--ring))', description: 'Focus ring of links and blocks of code' },
+    border: { variable: '--rfr-markdown-renderer-border', fallback: 'hsl(var(--border))', description: 'Rules, and the lines of tables' },
+    'quote-fg': { variable: '--rfr-markdown-renderer-quote-fg', fallback: 'hsl(var(--muted-foreground))', description: 'Text of a quote' },
+    'quote-border': { variable: '--rfr-markdown-renderer-quote-border', fallback: 'hsl(var(--border))', description: 'Line beside a quote' },
+    'quote-border-width': { variable: '--rfr-markdown-renderer-quote-border-width', fallback: '3px', description: 'Width of that line' },
+    'code-bg': { variable: '--rfr-markdown-renderer-code-bg', fallback: 'hsl(var(--foreground)/0.07)', description: 'Fill of code in a sentence' },
+    'code-fg': { variable: '--rfr-markdown-renderer-code-fg', fallback: 'hsl(var(--foreground))', description: 'Code in a sentence' },
+    'code-radius': { variable: '--rfr-markdown-renderer-code-radius', fallback: 'min(var(--radius),0.375em)', description: 'Corners of code in a sentence' },
+    'code-font-family': { variable: '--rfr-markdown-renderer-code-font-family', fallback: 'var(--font-mono,ui-monospace,monospace)', description: 'Typeface of all code' },
+    'code-font-size': { variable: '--rfr-markdown-renderer-code-font-size', fallback: '0.875em', description: 'Size of all code, in the size of the text around it' },
+    'code-padding-x': { variable: '--rfr-markdown-renderer-code-padding-x', fallback: '0.375em', description: 'Room left and right of code in a sentence' },
+    'code-block-bg': { variable: '--rfr-markdown-renderer-code-block-bg', fallback: 'hsl(var(--surface-subtle,var(--muted)))', description: 'Fill of a block of code' },
+    'code-block-fg': { variable: '--rfr-markdown-renderer-code-block-fg', fallback: 'hsl(var(--foreground))', description: 'Text of a block of code' },
+    'code-block-border': { variable: '--rfr-markdown-renderer-code-block-border', fallback: 'hsl(var(--border))', description: 'Outline of a block of code' },
+    'code-block-border-width': { variable: '--rfr-markdown-renderer-code-block-border-width', fallback: 'max(1px,var(--border-width,1px))', description: 'Width of that outline' },
+    'code-block-radius': { variable: '--rfr-markdown-renderer-code-block-radius', fallback: 'var(--card-radius,var(--radius))', description: 'Corners of a block of code' },
+    'code-block-padding-x': { variable: '--rfr-markdown-renderer-code-block-padding-x', fallback: '1rem', description: 'Room left and right in a block of code' },
+    'code-block-padding-y': { variable: '--rfr-markdown-renderer-code-block-padding-y', fallback: '0.875rem', description: 'Room above and below in a block of code' },
+    'syntax-comment': { variable: '--rfr-markdown-renderer-syntax-comment', fallback: 'hsl(var(--muted-foreground))', description: 'Comments' },
+    'syntax-keyword': { variable: '--rfr-markdown-renderer-syntax-keyword', fallback: 'hsl(var(--primary-text,var(--primary)))', description: 'Keywords and tags' },
+    'syntax-string': { variable: '--rfr-markdown-renderer-syntax-string', fallback: 'hsl(var(--success-text,var(--success)))', description: 'Strings' },
+    'syntax-number': { variable: '--rfr-markdown-renderer-syntax-number', fallback: 'hsl(var(--pending-text,var(--warning)))', description: 'Numbers and constants' },
+    'syntax-type': { variable: '--rfr-markdown-renderer-syntax-type', fallback: 'hsl(var(--info-text,var(--info)))', description: 'Types and attributes' },
+    'syntax-function': { variable: '--rfr-markdown-renderer-syntax-function', fallback: 'hsl(var(--info-text,var(--info)))', description: 'Functions' },
+    'syntax-punctuation': { variable: '--rfr-markdown-renderer-syntax-punctuation', fallback: 'hsl(var(--muted-foreground))', description: 'Brackets and operators' },
   },
 }
 
+// The colours of the typography plugin, which are greys of its own.
+const colours =
+  '[--tw-prose-body:var(--rfr-markdown-renderer-fg,hsl(var(--foreground)))] [--tw-prose-lead:var(--rfr-markdown-renderer-fg,hsl(var(--foreground)))] [--tw-prose-headings:var(--rfr-markdown-renderer-heading-fg,hsl(var(--foreground)))] [--tw-prose-bold:currentColor] [--tw-prose-links:var(--rfr-markdown-renderer-link,hsl(var(--primary-text,var(--primary))))] [--tw-prose-bullets:var(--rfr-markdown-renderer-marker,hsl(var(--muted-foreground)))] [--tw-prose-counters:var(--rfr-markdown-renderer-marker,hsl(var(--muted-foreground)))] [--tw-prose-captions:var(--rfr-markdown-renderer-quote-fg,hsl(var(--muted-foreground)))] [--tw-prose-quotes:var(--rfr-markdown-renderer-quote-fg,hsl(var(--muted-foreground)))] [--tw-prose-quote-borders:var(--rfr-markdown-renderer-quote-border,hsl(var(--border)))] [--tw-prose-hr:var(--rfr-markdown-renderer-border,hsl(var(--border)))] [--tw-prose-th-borders:var(--rfr-markdown-renderer-border,hsl(var(--border)))] [--tw-prose-td-borders:var(--rfr-markdown-renderer-border,hsl(var(--border)))] [--tw-prose-code:var(--rfr-markdown-renderer-code-fg,hsl(var(--foreground)))] [--tw-prose-kbd:var(--rfr-markdown-renderer-code-fg,hsl(var(--foreground)))] [--tw-prose-pre-code:var(--rfr-markdown-renderer-code-block-fg,hsl(var(--foreground)))] [--tw-prose-pre-bg:var(--rfr-markdown-renderer-code-block-bg,hsl(var(--surface-subtle,var(--muted))))]'
+
+// The plugin leaves the fifth and sixth level looking like plain text. The last
+// three are no larger than the text, so in a theme of light headings they get some weight.
+const headings =
+  'prose-headings:[font-family:var(--rfr-markdown-renderer-heading-font-family,var(--font-heading,inherit))] prose-headings:[font-weight:var(--rfr-markdown-renderer-heading-font-weight,var(--heading-weight,600))] prose-headings:[letter-spacing:var(--rfr-markdown-renderer-heading-letter-spacing,-0.015em)] prose-headings:text-balance [&_:where(h4,h5,h6)]:[font-weight:var(--rfr-markdown-renderer-heading-font-weight,max(500,var(--heading-weight,600)))] prose-h5:mt-[1.5em] prose-h5:mb-[0.5em] prose-h5:text-[length:0.875em] prose-h5:text-[color:var(--tw-prose-headings)] prose-h6:mt-[1.5em] prose-h6:mb-[0.5em] prose-h6:text-[length:0.875em] prose-h6:text-[color:var(--tw-prose-captions)]'
+
+const text =
+  'prose-strong:[font-weight:var(--rfr-markdown-renderer-strong-font-weight,600)] prose-li:my-[0.375em] prose-hr:my-[2em] prose-blockquote:border-solid prose-blockquote:border-l-[length:var(--rfr-markdown-renderer-quote-border-width,3px)] prose-blockquote:font-normal prose-blockquote:not-italic [&_:where(blockquote_p)]:before:content-none [&_:where(blockquote_p)]:after:content-none'
+
+const links =
+  'prose-a:rounded-sm prose-a:[font-weight:var(--rfr-markdown-renderer-link-font-weight,500)] prose-a:underline prose-a:decoration-current/40 prose-a:underline-offset-[0.2em] prose-a:transition-colors prose-a:hover:text-[color:var(--rfr-markdown-renderer-link-hover,hsl(var(--primary-text,var(--primary))))] prose-a:hover:decoration-current prose-a:focus-visible:[outline:2px_solid_var(--rfr-markdown-renderer-ring,hsl(var(--ring)))] prose-a:focus-visible:[outline-offset:2px] motion-reduce:prose-a:transition-none'
+
+// The plugin's sizes shrink code in a block twice: the block, and the code in it.
+const code =
+  'prose-code:[font-family:var(--rfr-markdown-renderer-code-font-family,var(--font-mono,ui-monospace,monospace))] prose-code:font-normal prose-code:before:content-none prose-code:after:content-none [&_:where(:not(pre)>code)]:rounded-[var(--rfr-markdown-renderer-code-radius,min(var(--radius),0.375em))] [&_:where(:not(pre)>code)]:bg-[var(--rfr-markdown-renderer-code-bg,hsl(var(--foreground)/0.07))] [&_:where(:not(pre)>code)]:px-[var(--rfr-markdown-renderer-code-padding-x,0.375em)] [&_:where(:not(pre)>code)]:py-[0.125em] [&_:where(:not(pre)>code)]:text-[length:var(--rfr-markdown-renderer-code-font-size,0.875em)] [&_:where(:not(pre)>code)]:[box-decoration-break:clone] [&_:where(pre>code)]:[font-size:inherit]'
+
+const codeBlocks =
+  'prose-pre:rounded-[var(--rfr-markdown-renderer-code-block-radius,var(--card-radius,var(--radius)))] prose-pre:border-solid prose-pre:border-[length:var(--rfr-markdown-renderer-code-block-border-width,max(1px,var(--border-width,1px)))] prose-pre:border-[color:var(--rfr-markdown-renderer-code-block-border,hsl(var(--border)))] prose-pre:px-[var(--rfr-markdown-renderer-code-block-padding-x,1rem)] prose-pre:py-[var(--rfr-markdown-renderer-code-block-padding-y,0.875rem)] prose-pre:text-[length:var(--rfr-markdown-renderer-code-font-size,0.875em)] prose-pre:leading-relaxed prose-pre:[tab-size:2] prose-pre:[scrollbar-width:thin] prose-pre:focus-visible:[outline:2px_solid_var(--rfr-markdown-renderer-ring,hsl(var(--ring)))] prose-pre:focus-visible:[outline-offset:-2px]'
+
+/** What Prism and highlight.js mark up. */
+const markedCode =
+  '[&_:is(.token.punctuation,.token.operator,.hljs-punctuation,.hljs-operator)]:text-[color:var(--rfr-markdown-renderer-syntax-punctuation,hsl(var(--muted-foreground)))] [&_:is(.token.comment,.token.prolog,.token.doctype,.hljs-comment,.hljs-quote,.hljs-meta)]:text-[color:var(--rfr-markdown-renderer-syntax-comment,hsl(var(--muted-foreground)))] [&_:is(.token.keyword,.token.atrule,.token.tag,.token.selector,.hljs-keyword,.hljs-name,.hljs-selector-tag)]:text-[color:var(--rfr-markdown-renderer-syntax-keyword,hsl(var(--primary-text,var(--primary))))] [&_:is(.token.string,.token.char,.token.regex,.token.attr-value,.hljs-string,.hljs-regexp)]:text-[color:var(--rfr-markdown-renderer-syntax-string,hsl(var(--success-text,var(--success))))] [&_:is(.token.number,.token.boolean,.token.constant,.token.symbol,.hljs-number,.hljs-literal,.hljs-symbol)]:text-[color:var(--rfr-markdown-renderer-syntax-number,hsl(var(--pending-text,var(--warning))))] [&_:is(.token.class-name,.token.builtin,.token.attr-name,.token.property,.hljs-type,.hljs-attr,.hljs-attribute,[class*=hljs-built])]:text-[color:var(--rfr-markdown-renderer-syntax-type,hsl(var(--info-text,var(--info))))] [&_:is(.token.function,.hljs-title)]:text-[color:var(--rfr-markdown-renderer-syntax-function,hsl(var(--info-text,var(--info))))]'
+
 export const proseVariants = cva({
-  base: 'prose max-w-none text-foreground leading-relaxed',
+  base: `prose max-w-none [overflow-wrap:break-word] leading-[var(--rfr-markdown-renderer-line-height,1.625)] ${colours} ${headings} ${text} ${links} ${code} ${codeBlocks} ${markedCode}`,
   variants: {
     size: {
-      sm: 'prose-sm text-sm',
-      default: 'prose-base text-base',
-      lg: 'prose-lg text-lg',
+      sm: 'prose-sm text-[length:var(--rfr-markdown-renderer-font-size-sm,var(--font-size-sm,0.875rem))]',
+      default: 'prose-base text-[length:var(--rfr-markdown-renderer-font-size,var(--font-size-base,1rem))]',
+      lg: 'prose-lg text-[length:var(--rfr-markdown-renderer-font-size-lg,var(--font-size-lg,1.125rem))]',
     },
+    /** `page` shows the surface it lies on. The others bring their own, `dark` with the dark colours of the theme. */
     theme: {
-      light: 'bg-white text-gray-900',
-      dark: 'bg-gray-900 text-gray-100',
+      page: 'bg-[var(--rfr-markdown-renderer-bg,transparent)]',
+      light: 'bg-[var(--rfr-markdown-renderer-bg,hsl(var(--background)))]',
+      dark: 'dark [color-scheme:dark] bg-[var(--rfr-markdown-renderer-bg,hsl(var(--background)))]',
     },
   },
   defaultVariants: {
     size: 'default',
+    theme: 'page',
   },
 })

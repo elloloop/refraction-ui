@@ -9,6 +9,7 @@ export interface MessageReaction {
 export interface MessageAttachment {
   id: string
   name: string
+  /** The name links here when `getAttachmentHref` accepts it. */
   url: string
   type: string
   size?: number
@@ -46,6 +47,8 @@ export interface ThreadViewProps {
   onReact?: (messageId: string, emoji: string) => void
   /** Current user ID (for highlighting own messages) */
   currentUserId?: string
+  /** Prefix for generated ids; an adapter passes a stable one for hydration. */
+  idPrefix?: string
 }
 
 export interface ThreadViewState {
@@ -81,6 +84,34 @@ export interface ThreadViewAPI {
   }
 }
 
+/** Schemes an attachment may be opened with. */
+const ATTACHMENT_PROTOCOLS: readonly string[] = ['http:', 'https:']
+
+/** Stands for the page's own address, which a server does not know. */
+const OWN_ORIGIN = 'https://own-origin.invalid'
+
+/** An attachment opens beside the conversation, and cannot reach back into it. */
+export const threadAttachmentLinkProps = { target: '_blank', rel: 'noopener noreferrer' } as const
+
+/** Spoken after the name of an attachment that is a link. */
+export const threadAttachmentNewTabLabel = '(opens in a new tab)'
+
+/**
+ * The address an attachment links to: http, https, or one of the page's own
+ * site (`/files/a.pdf`). `undefined` for every other scheme (`javascript:`,
+ * `data:`, …), and for an empty address or a bare `#…`, which is the page itself.
+ */
+export function getAttachmentHref(url: string | undefined): string | undefined {
+  const address = url?.trim()
+  if (!address || address.startsWith('#')) return undefined
+  try {
+    // Parsed as a browser does, so `java\nscript:` is seen for what it is.
+    return ATTACHMENT_PROTOCOLS.includes(new URL(address, OWN_ORIGIN).protocol) ? address : undefined
+  } catch {
+    return undefined
+  }
+}
+
 export function formatTimestamp(date: Date): string {
   const hours = date.getHours()
   const minutes = date.getMinutes()
@@ -111,8 +142,8 @@ export function createThreadView(props: ThreadViewProps): ThreadViewAPI {
 
   let replyingTo: string | null = null
 
-  const threadId = generateId('rfr-thread')
-  const labelId = generateId('rfr-thread-label')
+  const threadId = props.idPrefix ? `${props.idPrefix}-thread` : generateId('rfr-thread')
+  const labelId = props.idPrefix ? `${props.idPrefix}-label` : generateId('rfr-thread-label')
 
   function startReply(messageId: string): void {
     replyingTo = messageId

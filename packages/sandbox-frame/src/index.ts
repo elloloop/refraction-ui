@@ -41,6 +41,7 @@ export {
 } from './sandbox-frame.js'
 
 export {
+  sandboxFrameTokens,
   sandboxFrameClass,
   sandboxFrameViewportClass,
   sandboxFrameIframeVariants,
@@ -49,4 +50,5 @@ export {
   sandboxFrameErrorClass,
   sandboxFrameFooterClass,
   sandboxFrameActionClass,
+  sandboxFrameReloadClass,
 } from './sandbox-frame.styles.js'

@@ -186,7 +186,7 @@ describe('CollapsibleContent (React)', () => {
       ),
     )
     expect(html).toContain('overflow-hidden')
-    expect(html).toContain('transition-all')
+    expect(html).toContain('transition-[height,opacity,display]')
   })
 
   it('applies custom className', () => {

@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { createPopover } from '../src/popover.js'
+import { isPopoverSheet } from '../src/popover.position.js'
 import { popoverContentVariants } from '../src/popover.styles.js'
 import { resetIdCounter } from '@refraction-ui/shared'
 
@@ -94,17 +95,36 @@ describe('createPopover', () => {
   })
 })
 
+describe('isPopoverSheet', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('asks the window how wide it is, and is false without one', () => {
+    expect(isPopoverSheet()).toBe(false)
+    const matchMedia = vi.fn(() => ({ matches: true }))
+    vi.stubGlobal('window', { matchMedia })
+    expect(isPopoverSheet()).toBe(true)
+    expect(matchMedia).toHaveBeenCalledWith('(width < 40rem)')
+  })
+})
+
 describe('popoverContentVariants', () => {
   it('returns base classes', () => {
     const classes = popoverContentVariants()
     expect(classes).toContain('z-50')
-    expect(classes).toContain('w-72')
-    expect(classes).toContain('rounded-md')
+    expect(classes).toContain('w-[var(--rfr-popover-width,18rem)]')
+    expect(classes).toContain('rounded-[var(--rfr-popover-radius,')
   })
 
   it('appends custom className', () => {
     const classes = popoverContentVariants({ className: 'my-popover' })
     expect(classes).toContain('my-popover')
+  })
+
+  it('is a sheet on a phone only when asked to be', () => {
+    expect(popoverContentVariants()).not.toContain('max-sm:')
+    const classes = popoverContentVariants({ sheetOnPhone: 'true' })
+    expect(classes).toContain('max-sm:bottom-0')
+    expect(classes).toContain('env(safe-area-inset-bottom,0px)')
   })
 })
 
@@ -212,10 +232,10 @@ describe('createPopover – content id matches trigger aria-controls', () => {
 
 describe('popoverContentVariants – side variants', () => {
   it.each([
-    ['top', 'animate-slide-down-fade'],
-    ['bottom', 'animate-slide-up-fade'],
-    ['left', 'animate-slide-right-fade'],
-    ['right', 'animate-slide-left-fade'],
+    ['top', 'origin-bottom'],
+    ['bottom', 'origin-top'],
+    ['left', 'origin-right'],
+    ['right', 'origin-left'],
   ] as const)('side "%s" produces class "%s"', (side, expected) => {
     const classes = popoverContentVariants({ side })
     expect(classes).toContain(expected)

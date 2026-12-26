@@ -1,5 +1,7 @@
 import {
+  EVENT_CALENDAR_DAYS_PER_WEEK,
   EVENT_CALENDAR_MINUTES_PER_DAY,
+  EVENT_CALENDAR_MINUTES_PER_HOUR,
   toEventCalendarAbsoluteMinutes,
   toEventCalendarDayNumber,
   type EventCalendarDate,
@@ -221,6 +223,77 @@ export function splitEventCalendarEvents(
     }
   }
   return { allDay, timed }
+}
+
+/**
+ * The hours to show so that no event is left out: `bounds`, widened by whole
+ * hours to hold the first piece of every event that has none within them. An
+ * event that is only cut off changes nothing; its piece says that it goes on.
+ */
+export function widenEventCalendarDay(
+  events: readonly EventCalendarEvent[],
+  days: readonly EventCalendarDate[],
+  bounds: EventCalendarDayBounds,
+): EventCalendarDayBounds {
+  const segmentsWithin = (window: EventCalendarDayBounds) =>
+    splitEventCalendarEvents(events, days, window).timed.flat()
+  let { dayStartMinutes, dayEndMinutes } = bounds
+  const held = new Set(segmentsWithin(bounds).map((segment) => segment.event))
+  for (const segment of segmentsWithin({ dayStartMinutes: 0, dayEndMinutes: EVENT_CALENDAR_MINUTES_PER_DAY })) {
+    if (held.has(segment.event)) continue
+    held.add(segment.event)
+    const firstHour = Math.floor(segment.startMinutes / EVENT_CALENDAR_MINUTES_PER_HOUR)
+    const endHour = Math.ceil(segment.endMinutes / EVENT_CALENDAR_MINUTES_PER_HOUR)
+    dayStartMinutes = Math.min(dayStartMinutes, firstHour * EVENT_CALENDAR_MINUTES_PER_HOUR)
+    dayEndMinutes = Math.max(dayEndMinutes, endHour * EVENT_CALENDAR_MINUTES_PER_HOUR)
+  }
+  return { dayStartMinutes, dayEndMinutes }
+}
+
+// ---------------------------------------------------------------------------
+// Placeholders
+// ---------------------------------------------------------------------------
+
+/** A block that stands for an event while the events are on their way. */
+export interface EventCalendarPlaceholder {
+  startMinutes: number
+  endMinutes: number
+}
+
+/** When a day's placeholders start after its first hour, and how long they are. One row per day of the week. */
+const PLACEHOLDER_WEEK: readonly (readonly [after: number, length: number][])[] = [
+  [[60, 60]],
+  [[0, 90], [240, 60]],
+  [[90, 60]],
+  [[30, 60], [180, 90]],
+  [[120, 120]],
+  [[0, 60], [210, 60]],
+  [[60, 90]],
+]
+/** The hour a day's placeholders start from where the grid shows the night too. */
+const PLACEHOLDER_FIRST_HOUR = 8
+/** Moves the days on from week to week, so that the weeks of a month do not all look the same. */
+const PLACEHOLDER_WEEK_SHIFT = 2
+
+/** The placeholders of each visible day. The same days always give the same ones. */
+export function getEventCalendarPlaceholders(
+  dayCount: number,
+  bounds: EventCalendarDayBounds,
+): EventCalendarPlaceholder[][] {
+  const { dayStartMinutes, dayEndMinutes } = bounds
+  const first = Math.max(
+    dayStartMinutes,
+    Math.min(PLACEHOLDER_FIRST_HOUR * EVENT_CALENDAR_MINUTES_PER_HOUR, dayEndMinutes - EVENT_CALENDAR_MINUTES_PER_HOUR),
+  )
+  return Array.from({ length: dayCount }, (_, day) => {
+    const week = Math.floor(day / EVENT_CALENDAR_DAYS_PER_WEEK)
+    return PLACEHOLDER_WEEK[(day + week * PLACEHOLDER_WEEK_SHIFT) % EVENT_CALENDAR_DAYS_PER_WEEK]
+      .map(([after, length]) => ({
+        startMinutes: first + after,
+        endMinutes: Math.min(first + after + length, dayEndMinutes),
+      }))
+      .filter((block) => block.startMinutes < block.endMinutes)
+  })
 }
 
 // ---------------------------------------------------------------------------

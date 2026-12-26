@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import '../internal/pressable.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
 
@@ -18,15 +21,130 @@ enum RefractionListKind {
 /// How tall a [RefractionListItem] is.
 enum RefractionListItemDensity {
   /// At least 44 pixels.
-  compact(44, 6),
+  compact,
 
   /// At least 56 pixels.
-  comfortable(56, 10);
+  comfortable,
+}
 
-  const RefractionListItemDensity(this._minHeight, this._padding);
+/// The look of a [RefractionListItem], down to the pixel.
+///
+/// What a field leaves out comes from the theme's tokens. [densities] corrects
+/// single densities, and wins over the fields beside it. A style given to a
+/// [RefractionListItemGroup] holds for its rows as well.
+class RefractionListItemStyle
+    extends RefractionComponentStyle<RefractionListItemStyle> {
+  /// The room between the rows of a group.
+  final double? spacing;
 
-  final double _minHeight;
-  final double _padding;
+  /// The fill of a row.
+  final Color? background;
+
+  /// The fill of the row under the pointer. Defaults to [background].
+  final Color? hoverBackground;
+
+  /// The fill of the selected row.
+  final Color? selectedBackground;
+
+  /// The text of the selected row, before the colours of the text styles.
+  final Color? selectedForeground;
+
+  /// The corners of a row.
+  final BorderRadius? borderRadius;
+
+  /// The ring around the row that has the keyboard's focus.
+  final Color? focusRingColor;
+
+  /// The bar at the start of the selected row.
+  final Color? barColor;
+
+  /// The width of the bar. Zero leaves it out.
+  final double? barWidth;
+
+  /// The least height of a row.
+  final double? minHeight;
+
+  /// The room around the content of a row.
+  final EdgeInsetsGeometry? padding;
+
+  /// The room between the leading slot, the text and the trailing slot.
+  final double? gap;
+
+  /// The title, on top of the theme's text.
+  final TextStyle? titleTextStyle;
+
+  /// What an emphasized row adds to [titleTextStyle].
+  final TextStyle? emphasizedTitleTextStyle;
+
+  /// The second line, on top of the theme's text.
+  final TextStyle? subtitleTextStyle;
+
+  /// The time at the end of the first line, on top of the theme's text.
+  final TextStyle? metaTextStyle;
+
+  /// The trailing slot, on top of the theme's text.
+  final TextStyle? trailingTextStyle;
+
+  /// Corrections for single densities.
+  final Map<RefractionListItemDensity, RefractionListItemStyle> densities;
+
+  /// Creates a style. Everything is optional.
+  const RefractionListItemStyle({
+    this.spacing,
+    this.background,
+    this.hoverBackground,
+    this.selectedBackground,
+    this.selectedForeground,
+    this.borderRadius,
+    this.focusRingColor,
+    this.barColor,
+    this.barWidth,
+    this.minHeight,
+    this.padding,
+    this.gap,
+    this.titleTextStyle,
+    this.emphasizedTitleTextStyle,
+    this.subtitleTextStyle,
+    this.metaTextStyle,
+    this.trailingTextStyle,
+    this.densities = const {},
+  });
+
+  @override
+  RefractionListItemStyle merge(RefractionListItemStyle? other) {
+    if (other == null) return this;
+    return RefractionListItemStyle(
+      spacing: spacing ?? other.spacing,
+      background: background ?? other.background,
+      hoverBackground: hoverBackground ?? background ?? other.hoverBackground,
+      selectedBackground: selectedBackground ?? other.selectedBackground,
+      selectedForeground: selectedForeground ?? other.selectedForeground,
+      borderRadius: borderRadius ?? other.borderRadius,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+      barColor: barColor ?? other.barColor,
+      barWidth: barWidth ?? other.barWidth,
+      minHeight: minHeight ?? other.minHeight,
+      padding: padding ?? other.padding,
+      gap: gap ?? other.gap,
+      titleTextStyle:
+          other.titleTextStyle?.merge(titleTextStyle) ?? titleTextStyle,
+      emphasizedTitleTextStyle:
+          other.emphasizedTitleTextStyle?.merge(emphasizedTitleTextStyle) ??
+          emphasizedTitleTextStyle,
+      subtitleTextStyle:
+          other.subtitleTextStyle?.merge(subtitleTextStyle) ??
+          subtitleTextStyle,
+      metaTextStyle: other.metaTextStyle?.merge(metaTextStyle) ?? metaTextStyle,
+      trailingTextStyle:
+          other.trailingTextStyle?.merge(trailingTextStyle) ??
+          trailingTextStyle,
+      densities: densities.isEmpty ? other.densities : densities,
+    );
+  }
+
+  /// The style of a row of this [density].
+  RefractionListItemStyle of(RefractionListItemDensity density) =>
+      densities[density]?.merge(this) ?? this;
 }
 
 /// A column of [RefractionListItem]s that says what they are for.
@@ -51,11 +169,15 @@ class RefractionListItemGroup extends StatefulWidget {
   /// The rows.
   final List<Widget> children;
 
+  /// The look of the rows of this one group, before the theme's own style.
+  final RefractionListItemStyle? style;
+
   /// Creates a column of rows.
   const RefractionListItemGroup({
     super.key,
     required this.kind,
     required this.children,
+    this.style,
   });
 
   @override
@@ -117,7 +239,11 @@ class _RefractionListItemGroupState extends State<RefractionListItemGroup> {
 
   void _onRowFocused(_RefractionListItemState row) {
     _tabStop = row;
-    _placeTabStop();
+    // The focus manager still goes through its nodes, and they may not change
+    // before it is done.
+    scheduleMicrotask(() {
+      if (mounted) _placeTabStop();
+    });
   }
 
   KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
@@ -161,6 +287,7 @@ class _RefractionListItemGroupState extends State<RefractionListItemGroup> {
   Widget build(BuildContext context) => _GroupScope(
     group: this,
     kind: widget.kind,
+    style: widget.style,
     child: Focus(
       canRequestFocus: false,
       skipTraversal: true,
@@ -172,7 +299,12 @@ class _RefractionListItemGroupState extends State<RefractionListItemGroup> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 2,
+          spacing:
+              RefractionComponentStyle.resolve(
+                context,
+                widget.style,
+              )?.spacing ??
+              context.refractionTheme.spacingXs / 2,
           children: widget.children,
         ),
       ),
@@ -183,15 +315,18 @@ class _RefractionListItemGroupState extends State<RefractionListItemGroup> {
 class _GroupScope extends InheritedWidget {
   final _RefractionListItemGroupState group;
   final RefractionListKind kind;
+  final RefractionListItemStyle? style;
 
   const _GroupScope({
     required this.group,
     required this.kind,
+    required this.style,
     required super.child,
   });
 
   @override
-  bool updateShouldNotify(_GroupScope oldWidget) => kind != oldWidget.kind;
+  bool updateShouldNotify(_GroupScope oldWidget) =>
+      kind != oldWidget.kind || style != oldWidget.style;
 }
 
 /// A row that can be opened or chosen: a [title] with a [meta] at its end, a
@@ -251,6 +386,9 @@ class RefractionListItem extends StatefulWidget {
   /// How tall the row is.
   final RefractionListItemDensity density;
 
+  /// The look of this one row, before the group's and the theme's own style.
+  final RefractionListItemStyle? style;
+
   /// Creates a row.
   const RefractionListItem({
     super.key,
@@ -265,6 +403,7 @@ class RefractionListItem extends StatefulWidget {
     this.onTap,
     this.semanticLabel,
     this.density = RefractionListItemDensity.comfortable,
+    this.style,
   });
 
   @override
@@ -274,7 +413,9 @@ class RefractionListItem extends StatefulWidget {
 class _RefractionListItemState extends State<RefractionListItem> {
   late final _focusNode = FocusNode()..addListener(_onFocusChange);
   _RefractionListItemGroupState? _group;
+  RefractionListItemStyle? _groupStyle;
   bool _hovered = false;
+  bool _pressed = false;
 
   void _onFocusChange() {
     if (_focusNode.hasPrimaryFocus) _group?._onRowFocused(this);
@@ -283,9 +424,9 @@ class _RefractionListItemState extends State<RefractionListItem> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final group = context
-        .dependOnInheritedWidgetOfExactType<_GroupScope>()
-        ?.group;
+    final scope = context.dependOnInheritedWidgetOfExactType<_GroupScope>();
+    _groupStyle = scope?.style;
+    final group = scope?.group;
     if (group == _group) return;
     _group?._remove(this);
     _group = group;
@@ -307,10 +448,21 @@ class _RefractionListItemState extends State<RefractionListItem> {
     super.dispose();
   }
 
-  Widget _content(RefractionThemeData theme, {required bool focused}) {
+  Widget _content(
+    RefractionThemeData theme,
+    RefractionListItemStyle? style, {
+    required bool focused,
+  }) {
     final colors = theme.colors;
+    final type = theme.resolvedTypography;
     final emphasized = widget.emphasized;
-    final quiet = emphasized ? colors.foreground : colors.mutedForeground;
+    final strong = widget.selected
+        ? style?.selectedForeground ?? colors.accentForeground
+        : colors.foreground;
+    // A quieter colour is hard to read on the fill of the selected row.
+    final soft = widget.selected ? strong : colors.mutedForeground;
+    final quiet = emphasized ? strong : soft;
+    const figures = [FontFeature.tabularFigures()];
 
     Widget line(Widget child, TextStyle style) => DefaultTextStyle(
       style: style,
@@ -324,70 +476,93 @@ class _RefractionListItemState extends State<RefractionListItem> {
       selected: widget.selected,
       excludeSemantics: widget.semanticLabel != null,
       child: Container(
-        constraints: BoxConstraints(minHeight: widget.density._minHeight),
-        padding: EdgeInsets.symmetric(
-          horizontal: 12,
-          vertical: widget.density._padding,
+        constraints: BoxConstraints(
+          minHeight:
+              style?.minHeight ??
+              switch (widget.density) {
+                RefractionListItemDensity.compact => theme.controlHeightLg,
+                RefractionListItemDensity.comfortable =>
+                  theme.controlHeightLg + theme.spacingMd,
+              },
         ),
+        padding:
+            style?.padding ??
+            EdgeInsets.symmetric(
+              horizontal: theme.spacingMd,
+              vertical: switch (widget.density) {
+                RefractionListItemDensity.compact => theme.spacingXs,
+                RefractionListItemDensity.comfortable => theme.spacingSm,
+              },
+            ),
         foregroundDecoration: focused
             ? BoxDecoration(
-                borderRadius: BorderRadius.circular(theme.radiusMd),
-                border: Border.all(color: colors.ring, width: 2),
+                borderRadius: _borderRadius(theme, style),
+                border: Border.all(
+                  color: style?.focusRingColor ?? colors.ring,
+                  width: theme.focusRingWidth,
+                ),
               )
             : null,
         child: Row(
-          spacing: 12,
+          spacing: style?.gap ?? theme.spacingMd,
           children: [
             ?widget.leading,
             Expanded(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 2,
                 children: [
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.baseline,
                     textBaseline: TextBaseline.alphabetic,
-                    spacing: 8,
+                    spacing: theme.spacingSm,
                     children: [
                       Expanded(
                         child: line(
                           widget.title,
-                          theme.textStyle.copyWith(
-                            color: colors.foreground,
-                            fontSize: 14,
-                            fontWeight: emphasized
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                          ),
+                          type.body
+                              .copyWith(
+                                color: strong,
+                                fontWeight: emphasized
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                              )
+                              .merge(style?.titleTextStyle)
+                              .merge(
+                                emphasized
+                                    ? style?.emphasizedTitleTextStyle
+                                    : null,
+                              ),
                         ),
                       ),
                       if (widget.meta != null)
                         line(
                           widget.meta!,
-                          theme.textStyle.copyWith(
-                            color: quiet,
-                            fontSize: 12,
-                            fontWeight: emphasized ? FontWeight.w600 : null,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
+                          type.caption
+                              .copyWith(
+                                color: quiet,
+                                fontWeight: emphasized ? FontWeight.w600 : null,
+                                fontFeatures: figures,
+                              )
+                              .merge(style?.metaTextStyle),
                         ),
                     ],
                   ),
                   if (widget.subtitle != null)
                     line(
                       widget.subtitle!,
-                      theme.textStyle.copyWith(color: quiet, fontSize: 14),
+                      type.body
+                          .copyWith(color: quiet)
+                          .merge(style?.subtitleTextStyle),
                     ),
                 ],
               ),
             ),
             if (widget.trailing != null)
               DefaultTextStyle(
-                style: theme.textStyle.copyWith(
-                  color: colors.mutedForeground,
-                  fontSize: 12,
-                ),
+                style: type.caption
+                    .copyWith(color: soft, fontFeatures: figures)
+                    .merge(style?.trailingTextStyle),
                 child: widget.trailing!,
               ),
           ],
@@ -395,6 +570,11 @@ class _RefractionListItemState extends State<RefractionListItem> {
       ),
     );
   }
+
+  BorderRadius _borderRadius(
+    RefractionThemeData theme,
+    RefractionListItemStyle? style,
+  ) => style?.borderRadius ?? BorderRadius.circular(theme.radiusMd);
 
   @override
   Widget build(BuildContext context) {
@@ -404,7 +584,16 @@ class _RefractionListItemState extends State<RefractionListItem> {
     );
     final theme = context.refractionTheme;
     final colors = theme.colors;
+    final density = widget.density;
+    final group = _groupStyle?.of(density);
+    final style = RefractionComponentStyle.resolve(
+      context,
+      widget.style?.of(density).merge(group) ?? group,
+    )?.of(density);
     final onTap = widget.onTap;
+    final hoverBackground =
+        style?.hoverBackground ?? style?.background ?? colors.muted;
+    final barWidth = style?.barWidth ?? theme.spacingXs;
 
     return Semantics(
       role: _group == null ? null : SemanticsRole.listItem,
@@ -416,11 +605,13 @@ class _RefractionListItemState extends State<RefractionListItem> {
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: widget.selected
-                ? colors.accent
-                : _hovered && onTap != null
-                ? colors.muted
-                : null,
-            borderRadius: BorderRadius.circular(theme.radiusMd),
+                ? style?.selectedBackground ?? colors.accent
+                : onTap != null && _pressed
+                ? Color.lerp(hoverBackground, colors.foreground, 0.06)
+                : onTap != null && _hovered
+                ? hoverBackground
+                : style?.background,
+            borderRadius: _borderRadius(theme, style),
           ),
           child: Stack(
             children: [
@@ -428,31 +619,41 @@ class _RefractionListItemState extends State<RefractionListItem> {
                 children: [
                   Expanded(
                     child: onTap == null
-                        ? MergeSemantics(child: _content(theme, focused: false))
-                        : Pressable(
-                            focusNode: _focusNode,
-                            onPressed: onTap,
-                            builder: (context, _, focused) =>
-                                _content(theme, focused: focused),
+                        ? MergeSemantics(
+                            child: _content(theme, style, focused: false),
+                          )
+                        : Listener(
+                            onPointerDown: (_) =>
+                                setState(() => _pressed = true),
+                            onPointerUp: (_) =>
+                                setState(() => _pressed = false),
+                            onPointerCancel: (_) =>
+                                setState(() => _pressed = false),
+                            child: Pressable(
+                              focusNode: _focusNode,
+                              onPressed: onTap,
+                              builder: (context, _, focused) =>
+                                  _content(theme, style, focused: focused),
+                            ),
                           ),
                   ),
                   if (widget.action != null)
                     Padding(
-                      padding: const EdgeInsetsDirectional.only(end: 4),
+                      padding: EdgeInsetsDirectional.only(end: theme.spacingXs),
                       child: widget.action,
                     ),
                 ],
               ),
-              if (widget.selected)
+              if (widget.selected && barWidth > 0)
                 PositionedDirectional(
                   start: 0,
-                  top: 8,
-                  bottom: 8,
-                  width: 4,
+                  top: theme.spacingSm,
+                  bottom: theme.spacingSm,
+                  width: barWidth,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: colors.primary,
-                      borderRadius: BorderRadius.circular(2),
+                      color: style?.barColor ?? colors.primary,
+                      borderRadius: BorderRadius.circular(theme.radiusPill),
                     ),
                   ),
                 ),

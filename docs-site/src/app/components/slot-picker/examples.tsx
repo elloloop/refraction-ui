@@ -5,18 +5,22 @@ import { SlotPicker } from '@refraction-ui/react-slot-picker'
 import type { SlotDay, SlotSelection } from '@refraction-ui/react-slot-picker'
 
 const DAYS: SlotDay[] = [
-  { id: '2024-06-10', weekday: 'Mon', dayNum: '10' },
-  { id: '2024-06-11', weekday: 'Tue', dayNum: '11' },
-  { id: '2024-06-12', weekday: 'Wed', dayNum: '12' },
-  { id: '2024-06-13', weekday: 'Thu', dayNum: '13' },
+  { id: '2026-06-15', weekday: 'Mon', dayNum: 15 },
+  { id: '2026-06-16', weekday: 'Tue', dayNum: 16 },
+  { id: '2026-06-17', weekday: 'Wed', dayNum: 17 },
+  { id: '2026-06-18', weekday: 'Thu', dayNum: 18 },
+  { id: '2026-06-19', weekday: 'Fri', dayNum: 19 },
 ]
 
 const SLOTS_BY_DAY: Record<string, string[]> = {
-  '2024-06-10': ['9:00 AM', '10:00 AM', '11:00 AM', '2:00 PM', '3:00 PM'],
-  '2024-06-11': ['10:00 AM', '1:00 PM', '4:00 PM'],
-  '2024-06-12': ['9:00 AM', '11:00 AM', '3:00 PM', '5:00 PM'],
-  '2024-06-13': ['10:00 AM', '2:00 PM'],
+  '2026-06-15': ['9:00 AM', '10:00 AM', '11:00 AM', '2:00 PM', '3:00 PM'],
+  '2026-06-16': ['9:30 AM', '11:00 AM', '1:00 PM', '3:00 PM', '4:30 PM'],
+  '2026-06-17': [],
+  '2026-06-18': ['9:00 AM', '11:00 AM', '3:00 PM', '5:00 PM'],
+  '2026-06-19': ['10:00 AM', '2:00 PM'],
 }
+
+const longDay = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })
 
 interface SlotPickerExamplesProps {
   section: 'basic' | 'timezone' | 'disabled-slots'
@@ -38,64 +42,58 @@ export function SlotPickerExamples({ section }: SlotPickerExamplesProps) {
   return null
 }
 
+const box = 'rounded-xl border border-border bg-card p-4 sm:p-8'
+
 function BasicExample() {
-  const [selection, setSelection] = React.useState<SlotSelection | undefined>(
-    undefined,
-  )
+  const [selection, setSelection] = React.useState<SlotSelection>({ dayId: '2026-06-16', slot: '11:00 AM' })
   return (
-    <div className="rounded-xl border border-border bg-card p-8 space-y-4">
-      <SlotPicker
-        days={DAYS}
-        slotsByDay={SLOTS_BY_DAY}
-        value={selection}
-        onChange={setSelection}
-        aria-label="Book a time slot"
-      />
-      {selection && (
-        <p className="text-sm text-muted-foreground">
-          Selected: {selection.dayId} at {selection.slot}
+    <div className={box}>
+      <div className="mx-auto max-w-md space-y-6">
+        <SlotPicker
+          days={DAYS}
+          slotsByDay={SLOTS_BY_DAY}
+          value={selection}
+          onChange={setSelection}
+          aria-label="Choose a time for your visit"
+        />
+        <p aria-live="polite" className="border-t border-border pt-4 text-sm text-muted-foreground">
+          Your visit is on{' '}
+          <span className="font-medium text-foreground">
+            {longDay.format(new Date(selection.dayId))} at {selection.slot}
+          </span>
+          .
         </p>
-      )}
+      </div>
     </div>
   )
 }
 
 function TimezoneExample() {
-  const [selection, setSelection] = React.useState<SlotSelection | undefined>(
-    { dayId: '2024-06-11', slot: '10:00 AM' },
-  )
   return (
-    <div className="rounded-xl border border-border bg-card p-8">
+    <div className={box}>
       <SlotPicker
+        className="mx-auto max-w-md"
         days={DAYS}
         slotsByDay={SLOTS_BY_DAY}
-        value={selection}
-        onChange={setSelection}
-        timezoneLabel="Eastern Time (ET)"
-        aria-label="Book a time slot"
+        defaultValue={{ dayId: '2026-06-18', slot: '3:00 PM' }}
+        timezoneLabel="Eastern Time"
+        aria-label="Choose a time for a call"
       />
     </div>
   )
 }
 
 function DisabledSlotsExample() {
-  const [selection, setSelection] = React.useState<SlotSelection | undefined>(
-    { dayId: '2024-06-10', slot: '9:00 AM' },
-  )
   return (
-    <div className="rounded-xl border border-border bg-card p-8 space-y-4">
+    <div className={box}>
       <SlotPicker
+        className="mx-auto max-w-md"
         days={DAYS}
         slotsByDay={SLOTS_BY_DAY}
-        value={selection}
-        onChange={setSelection}
+        defaultValue={{ dayId: '2026-06-15', slot: '9:00 AM' }}
         disabledSlots={['10:00 AM', '2:00 PM']}
-        timezoneLabel="Pacific Time (PT)"
-        aria-label="Book a time slot"
+        aria-label="Choose a time that is still free"
       />
-      <p className="text-sm text-muted-foreground">
-        10:00 AM and 2:00 PM are disabled (already booked).
-      </p>
     </div>
   )
 }

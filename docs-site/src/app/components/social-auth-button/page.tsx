@@ -68,12 +68,32 @@ export function SignIn() {
   )
 }`
 
+const astroUsageCode = `---
+import { SocialAuthButton, SocialAuthRow } from '@refraction-ui/astro'
+---
+
+<SocialAuthRow>
+  <SocialAuthButton provider="google" lastUsed id="sign-in-google" />
+  <SocialAuthButton provider="github" id="sign-in-github" />
+  <SocialAuthButton provider="microsoft" id="sign-in-microsoft" />
+  <SocialAuthButton provider="apple" id="sign-in-apple" />
+</SocialAuthRow>`
+
+const brandCode = `/* Once for the whole app, or on any element around some of the buttons. */
+.sign-in {
+  --rfr-social-auth-button-icon-size: 1.375rem;
+  --rfr-social-auth-button-badge-bg: hsl(var(--foreground));
+  --rfr-social-auth-button-badge-fg: hsl(var(--background));
+  --rfr-button-height: 3rem;
+  --rfr-button-radius: 9999px;
+}`
+
 export default function SocialAuthButtonPage() {
   return (
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
@@ -103,7 +123,7 @@ export default function SocialAuthButtonPage() {
       {/* Usage */}
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
-        <CodeBlock frameworks={{ react: usageCode, astro: '<!-- Astro implementation pending -->' }} />
+        <CodeBlock frameworks={{ react: usageCode, astro: astroUsageCode }} />
       </section>
 
       <div className="h-px bg-border" />
@@ -112,7 +132,7 @@ export default function SocialAuthButtonPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">States</h2>
         <p className="text-sm text-muted-foreground">
-          Loading swaps the brand icon for a spinner and disables interaction. Disabled greys out the button.
+          Loading swaps the brand icon for a spinner of the same size, so the label stays where it is, and disables interaction. Disabled fades the button.
         </p>
         <SocialAuthButtonExamples section="states" />
       </section>
@@ -130,10 +150,25 @@ export default function SocialAuthButtonPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Row</h2>
         <p className="text-sm text-muted-foreground">
-          <code className="text-xs bg-muted px-1 rounded">SocialAuthRow</code> lays buttons out in a
-          single column on mobile and two columns from the <code className="text-xs bg-muted px-1 rounded">sm</code> breakpoint up.
+          <code className="text-xs bg-muted px-1 rounded">SocialAuthRow</code> puts two buttons
+          beside each other where they fit, and else one below the other. It goes by its own width, so a narrow card on a
+          wide screen gets one column; <code className="text-xs bg-muted px-1 rounded">--rfr-social-auth-button-row-min-width</code>{' '}
+          is the least a button needs.
         </p>
         <SocialAuthButtonExamples section="row" />
+      </section>
+
+      {/* Branding */}
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          The mark&apos;s size, the gaps and the badge are custom properties. Each one left out
+          follows the theme; <code className="text-xs bg-muted px-1 rounded">socialAuthButtonTokens</code>{' '}
+          lists them all. Fill, outline, corners, height and type are Button&apos;s (
+          <code className="text-xs bg-muted px-1 rounded">--rfr-button-*</code>). The marks keep the
+          colours of their brands in every theme.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <div className="h-px bg-border" />

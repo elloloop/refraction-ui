@@ -1,6 +1,90 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import '../internal/choice_mark.dart';
+import '../internal/press_look.dart';
+import '../internal/focus_ring.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import '../theme/refraction_theme_data.dart';
+import 'checkbox.dart';
+
+/// The look of a [RefractionChecklist], down to the pixel. What a field leaves
+/// out comes from the theme's tokens.
+class RefractionChecklistStyle
+    extends RefractionComponentStyle<RefractionChecklistStyle> {
+  /// The boxes, on top of the theme's own [RefractionCheckboxStyle].
+  final RefractionCheckboxStyle? checkbox;
+
+  /// The fill of the item under the pointer or held down.
+  final Color? hoverBackground;
+
+  /// The label of an item that is still to do.
+  final Color? foreground;
+
+  /// The label of an item that is done.
+  final Color? checkedForeground;
+
+  /// The descriptions, and the progress below the list.
+  final Color? descriptionColor;
+
+  /// The ring in the item that has the keyboard's focus.
+  final Color? focusRingColor;
+
+  /// The labels, on top of the theme's body text. Their colors are
+  /// [foreground] and [checkedForeground].
+  final TextStyle? textStyle;
+
+  /// The descriptions and the progress, on top of the theme's caption. Their
+  /// color is [descriptionColor].
+  final TextStyle? descriptionStyle;
+
+  /// The corners of an item.
+  final BorderRadius? borderRadius;
+
+  /// The room around the content of an item.
+  final EdgeInsetsGeometry? padding;
+
+  /// The room between a box and its label.
+  final double? gap;
+
+  /// The room between two items.
+  final double? itemGap;
+
+  /// Creates a style. Everything is optional.
+  const RefractionChecklistStyle({
+    this.checkbox,
+    this.hoverBackground,
+    this.foreground,
+    this.checkedForeground,
+    this.descriptionColor,
+    this.focusRingColor,
+    this.textStyle,
+    this.descriptionStyle,
+    this.borderRadius,
+    this.padding,
+    this.gap,
+    this.itemGap,
+  });
+
+  @override
+  RefractionChecklistStyle merge(RefractionChecklistStyle? other) {
+    if (other == null) return this;
+    return RefractionChecklistStyle(
+      checkbox: checkbox?.merge(other.checkbox) ?? other.checkbox,
+      hoverBackground: hoverBackground ?? other.hoverBackground,
+      foreground: foreground ?? other.foreground,
+      checkedForeground: checkedForeground ?? other.checkedForeground,
+      descriptionColor: descriptionColor ?? other.descriptionColor,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+      textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
+      descriptionStyle:
+          other.descriptionStyle?.merge(descriptionStyle) ?? descriptionStyle,
+      borderRadius: borderRadius ?? other.borderRadius,
+      padding: padding ?? other.padding,
+      gap: gap ?? other.gap,
+      itemGap: itemGap ?? other.itemGap,
+    );
+  }
+}
 
 /// Data describing a single item in a checklist.
 class RefractionChecklistItemData {
@@ -25,9 +109,7 @@ class RefractionChecklistItemData {
   });
 
   /// Copy with helper to easily toggle/update checked status.
-  RefractionChecklistItemData copyWith({
-    bool? checked,
-  }) {
+  RefractionChecklistItemData copyWith({bool? checked}) {
     return RefractionChecklistItemData(
       id: id,
       label: label,
@@ -66,6 +148,9 @@ class RefractionChecklist extends StatefulWidget {
   /// Show a "completed/total completed" progress summary below the list.
   final bool showProgress;
 
+  /// The look of this one checklist, before the theme's own checklist style.
+  final RefractionChecklistStyle? style;
+
   /// Creates a [RefractionChecklist].
   const RefractionChecklist({
     super.key,
@@ -74,6 +159,7 @@ class RefractionChecklist extends StatefulWidget {
     this.onChange,
     this.onItemToggle,
     this.showProgress = false,
+    this.style,
   });
 
   @override
@@ -115,15 +201,17 @@ class _RefractionChecklistState extends State<RefractionChecklist> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context);
-    final colors = theme.colors;
+    final data = RefractionTheme.of(context).data;
+    final style = RefractionComponentStyle.resolve(context, widget.style);
+    final padding = (style?.padding ?? EdgeInsets.all(data.spacingSm)).resolve(
+      Directionality.of(context),
+    );
     final items = _activeItems;
-
     final completed = items.where((item) => item.checked).length;
-    final total = items.length;
 
     return Semantics(
       container: true,
+      explicitChildNodes: true,
       label: 'Checklist',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -132,39 +220,56 @@ class _RefractionChecklistState extends State<RefractionChecklist> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
+            spacing: style?.itemGap ?? 2,
             children: [
-              for (var i = 0; i < items.length; i++)
-                Padding(
-                  padding: EdgeInsets.only(top: i == 0 ? 0 : 4.0),
-                  child: _ChecklistItem(
-                    item: items[i],
-                    onTap: () => _handleToggle(items[i].id),
-                  ),
+              for (final item in items)
+                _ChecklistItem(
+                  item: item,
+                  style: style,
+                  padding: padding,
+                  onTap: () => _handleToggle(item.id),
                 ),
             ],
           ),
-          if (widget.showProgress) ...[
-            const SizedBox(height: 8.0),
-            Text(
-              '$completed/$total completed',
-              style: theme.data.textStyle.copyWith(
-                fontSize: 12.0,
-                color: colors.mutedForeground,
+          if (widget.showProgress)
+            Padding(
+              // In line with the boxes above it.
+              padding: EdgeInsets.only(
+                left: padding.left,
+                right: padding.right,
+                top: data.spacingSm,
+              ),
+              child: Text(
+                '$completed/${items.length} completed',
+                style: _descriptionStyle(data, style).copyWith(
+                  // The count keeps its width as it goes up.
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
             ),
-          ],
         ],
       ),
     );
   }
 }
 
+TextStyle _descriptionStyle(
+  RefractionThemeData data,
+  RefractionChecklistStyle? style,
+) => data.resolvedTypography.caption
+    .merge(style?.descriptionStyle)
+    .copyWith(color: style?.descriptionColor ?? data.colors.mutedForeground);
+
 class _ChecklistItem extends StatefulWidget {
   final RefractionChecklistItemData item;
+  final RefractionChecklistStyle? style;
+  final EdgeInsets padding;
   final VoidCallback onTap;
 
   const _ChecklistItem({
     required this.item,
+    required this.style,
+    required this.padding,
     required this.onTap,
   });
 
@@ -173,7 +278,6 @@ class _ChecklistItem extends StatefulWidget {
 }
 
 class _ChecklistItemState extends State<_ChecklistItem> {
-  bool _hovered = false;
   final FocusNode _focusNode = FocusNode();
 
   @override
@@ -184,112 +288,78 @@ class _ChecklistItemState extends State<_ChecklistItem> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context);
-    final colors = theme.colors;
+    final data = RefractionTheme.of(context).data;
+    final colors = data.colors;
+    final type = data.resolvedTypography;
+    final style = widget.style;
+    final box = RefractionComponentStyle.resolve(context, style?.checkbox);
     final checked = widget.item.checked;
+    final radius = style?.borderRadius ?? BorderRadius.circular(data.radiusSm);
+    final ink = checked
+        ? style?.checkedForeground ?? colors.mutedForeground
+        : style?.foreground ?? colors.foreground;
+    final labelStyle = type.body
+        .copyWith(fontWeight: type.label.fontWeight)
+        .merge(style?.textStyle)
+        .copyWith(
+          color: ink,
+          decoration: checked ? TextDecoration.lineThrough : null,
+          // Without it the line has the color of the app's own text style.
+          decorationColor: ink,
+        );
 
-    Color labelColor = checked ? colors.mutedForeground : colors.foreground;
-    TextDecoration labelDecoration = checked ? TextDecoration.lineThrough : TextDecoration.none;
-
-    Widget checkboxBox;
-    if (checked) {
-      checkboxBox = Container(
-        width: 16.0,
-        height: 16.0,
-        decoration: BoxDecoration(
-          color: colors.primary,
-          border: Border.all(color: colors.primary),
-          borderRadius: BorderRadius.circular(4.0),
-        ),
-        alignment: Alignment.center,
-        child: Icon(
-          Icons.check,
-          size: 12.0,
-          color: colors.primaryForeground,
-        ),
-      );
-    } else {
-      checkboxBox = Container(
-        width: 16.0,
-        height: 16.0,
-        decoration: BoxDecoration(
-          color: colors.background,
-          border: Border.all(color: colors.input),
-          borderRadius: BorderRadius.circular(4.0),
-        ),
-      );
-    }
-
-    return Semantics(
-      checked: checked,
-      label: widget.item.label,
-      value: checked ? 'checked' : 'unchecked',
-      child: Focus(
-        focusNode: _focusNode,
-        onKeyEvent: (_, event) {
-          if (event is KeyDownEvent &&
-              (event.logicalKey == LogicalKeyboardKey.space ||
-                  event.logicalKey == LogicalKeyboardKey.enter)) {
-            widget.onTap();
-            return KeyEventResult.handled;
-          }
-          return KeyEventResult.ignored;
-        },
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          onEnter: (_) => setState(() => _hovered = true),
-          onExit: (_) => setState(() => _hovered = false),
-          child: GestureDetector(
-            onTap: () {
-              _focusNode.requestFocus();
-              widget.onTap();
-            },
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 150),
-              padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 8.0),
-              decoration: BoxDecoration(
-                color: _hovered ? colors.accent : Colors.transparent,
-                borderRadius: BorderRadius.circular(theme.borderRadius),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2.0),
-                    child: checkboxBox,
+    return MergeSemantics(
+      child: Semantics(
+        checked: checked,
+        child: ChoiceLook(
+          focusNode: _focusNode,
+          onPressed: widget.onTap,
+          builder: (context, hovered, focused, pressed) => AnimatedContainer(
+            duration: motionOf(context),
+            curve: data.motionCurve,
+            padding: widget.padding,
+            decoration: BoxDecoration(
+              color: hovered || pressed
+                  ? style?.hoverBackground ?? colors.muted
+                  : Colors.transparent,
+              borderRadius: radius,
+            ),
+            foregroundDecoration: focusRing(
+              shown: focused,
+              color: style?.focusRingColor ?? colors.ring,
+              width: data.focusRingWidth,
+              borderRadius: radius,
+              // Inside the item: a list is often clipped at its edges.
+              gap: -data.focusRingWidth,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: style?.gap ?? 10,
+              children: [
+                OnFirstLine(
+                  style: labelStyle,
+                  child: CheckMark(
+                    checked: checked,
+                    hovered: hovered,
+                    style: box,
                   ),
-                  const SizedBox(width: 12.0),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(widget.item.label, style: labelStyle),
+                      if (widget.item.description case final description?
+                          when description.isNotEmpty)
                         Text(
-                          widget.item.label,
-                          style: theme.data.textStyle.copyWith(
-                            fontSize: 14.0,
-                            fontWeight: FontWeight.w500,
-                            color: labelColor,
-                            decoration: labelDecoration,
-                            decorationColor: colors.mutedForeground,
-                          ),
+                          description,
+                          style: _descriptionStyle(data, style),
                         ),
-                        if (widget.item.description != null &&
-                            widget.item.description!.isNotEmpty) ...[
-                          const SizedBox(height: 2.0),
-                          Text(
-                            widget.item.description!,
-                            style: theme.data.textStyle.copyWith(
-                              fontSize: 12.0,
-                              color: colors.mutedForeground,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),

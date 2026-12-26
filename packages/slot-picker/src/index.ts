@@ -11,8 +11,12 @@ export {
   slotPickerVariants,
   slotPickerDayRowClass,
   slotPickerDayVariants,
+  slotPickerWeekdayVariants,
+  slotPickerDayNumberClass,
   slotPickerGridClass,
   slotPickerSlotVariants,
   slotPickerSectionLabelClass,
   slotPickerTimezoneClass,
+  slotPickerEmptyClass,
+  slotPickerTokens,
 } from './slot-picker.styles.js'

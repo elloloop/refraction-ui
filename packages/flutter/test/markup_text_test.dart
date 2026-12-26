@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
 import 'widget_test_helper.dart';
+import 'theme_sweep.dart';
 
 void main() {
   RichText line(WidgetTester tester) =>
@@ -172,4 +173,96 @@ void main() {
       }
     },
   );
+
+  group('its parts', () {
+    const text = '**Release** by @ada in `main`, see https://example.com';
+    const mentions = [RefractionMention(id: 'ada', start: 15, end: 19)];
+
+    Widget message({RefractionMarkupTextStyle? style}) => RefractionMarkupText(
+      text,
+      mode: RefractionMarkupMode.message,
+      mentions: mentions,
+      onMentionTap: (_) {},
+      onLinkTap: (_) {},
+      style: const TextStyle(fontSize: 14, height: 1.5),
+      markStyle: style,
+    );
+
+    testWidgets('take their style before that of the theme, and that before '
+        'the tokens', (tester) async {
+      Color? link() =>
+          tester.widget<Text>(find.text('https://example.com')).style!.color;
+      Color? chip() =>
+          (tester
+                      .widget<AnimatedContainer>(find.byType(AnimatedContainer))
+                      .decoration!
+                  as BoxDecoration)
+              .color;
+      const red = Color(0xFFAA0000);
+      const blue = Color(0xFF0000AA);
+      final tokens = RefractionThemeData.light();
+
+      await tester.pumpWidget(themed(message(), theme: tokens));
+      expect(link(), tokens.colors.primaryText);
+      expect(chip(), tokens.colors.accent);
+
+      final theme = tokens.copyWith(
+        componentStyles: const [
+          RefractionMarkupTextStyle(
+            linkStyle: TextStyle(color: red),
+            mentionBackground: red,
+          ),
+        ],
+      );
+      await tester.pumpWidget(themed(message(), theme: theme));
+      await tester.pumpAndSettle();
+      expect(link(), red);
+      expect(chip(), red);
+
+      await tester.pumpWidget(
+        themed(
+          message(
+            style: const RefractionMarkupTextStyle(mentionBackground: blue),
+          ),
+          theme: theme,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(link(), red);
+      expect(chip(), blue);
+    });
+
+    expectReadableInEveryTheme(
+      'A message',
+      () => Builder(
+        builder: (context) => Column(
+          children: [
+            message(),
+            ColoredBox(color: context.refractionColors.muted, child: message()),
+          ],
+        ),
+      ),
+    );
+
+    for (final MapEntry(key: name, value: data) in themeSweep.entries) {
+      testWidgets('a mention is readable under the pointer in $name', (
+        tester,
+      ) async {
+        final handle = tester.ensureSemantics();
+        await tester.pumpWidget(
+          themed(
+            Container(
+              color: data.colors.background,
+              padding: const EdgeInsets.all(8),
+              child: message(),
+            ),
+            theme: data,
+          ),
+        );
+        await hover(tester, find.text('@ada'));
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+        handle.dispose();
+      });
+    }
+  });
 }

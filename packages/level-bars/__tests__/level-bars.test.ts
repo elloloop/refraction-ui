@@ -296,8 +296,12 @@ describe('level history', () => {
 describe('styles', () => {
   it('maps every colour token to a semantic background class', () => {
     for (const color of LEVEL_BARS_COLORS) {
-      expect(levelBarsColorClasses[color]).toMatch(/^bg-[a-z-]+$/)
+      expect(levelBarsColorClasses[color]).toMatch(/^bg-\[var\(--rfr-level-bars-([a-z]+-)?bg,hsl\(var\(--[a-z-]+(,var\(--[a-z-]+\))?\)\)\)\]$/)
     }
+  })
+
+  it('draws a destructive bar in the colour that reads as a thin mark, not in the fill', () => {
+    expect(levelBarsColorClasses.destructive).toContain('hsl(var(--destructive-text,var(--destructive)))')
   })
 
   it('only eases live bars, and never under reduced motion', () => {
@@ -307,8 +311,13 @@ describe('styles', () => {
     expect(animated).toContain('motion-reduce:transition-none')
   })
 
+  it('leaves a dot where a live bar is silent, and draws fixed levels exactly', () => {
+    expect(levelBarsBarVariants({ animated: 'true' })).toContain('after:aspect-square')
+    expect(levelBarsBarVariants({ animated: 'false' })).not.toContain('after:')
+  })
+
   it('applies the colour class', () => {
-    expect(levelBarsBarVariants({ color: 'success' })).toContain('bg-success')
-    expect(levelBarsBarVariants()).toContain('bg-primary')
+    expect(levelBarsBarVariants({ color: 'success' })).toContain('var(--rfr-level-bars-success-bg,hsl(var(--success)))')
+    expect(levelBarsBarVariants()).toContain('var(--rfr-level-bars-bg,hsl(var(--primary)))')
   })
 })

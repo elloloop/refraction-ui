@@ -1,6 +1,7 @@
 import * as React from 'react'
 import {
   createOtpInput,
+  getTypedCharacter,
   otpInputContainerVariants,
   otpInputSlotVariants,
   type OtpInputType,
@@ -20,7 +21,10 @@ export interface OtpInputProps extends Omit<React.HTMLAttributes<HTMLDivElement>
 /**
  * OtpInput -- a row of individual input boxes for one-time password entry.
  *
- * Features: auto-advance on type, backspace navigation, paste support, numeric/text mode.
+ * Features: auto-advance on type, backspace navigation, numeric/text mode. A code that
+ * is pasted, or that the browser fills in from a message, goes into every box.
+ * `aria-invalid` marks every box, for a code that was not accepted. `focus()` on its
+ * ref goes to the box to type in next: the first empty one, or the last.
  */
 export const OtpInput = React.forwardRef<HTMLDivElement, OtpInputProps>(
   function OtpInput({
@@ -32,18 +36,47 @@ export const OtpInput = React.forwardRef<HTMLDivElement, OtpInputProps>(
     disabled = false,
     size = 'default',
     className,
+    'aria-invalid': ariaInvalid,
     ...props
   }, ref) {
+    const invalid = ariaInvalid !== undefined && ariaInvalid !== false && ariaInvalid !== 'false'
     const inputRefs = React.useRef<(HTMLInputElement | null)[]>([])
+    const rootRef = React.useRef<HTMLDivElement>(null)
+    // The focus was asked for, and nothing was typed since.
+    const asked = React.useRef(false)
+    const focusNext = (options?: FocusOptions) => {
+      const boxes = inputRefs.current.filter((box) => box !== null)
+      const next = boxes.find((box) => box.value === '') ?? boxes.at(-1)
+      next?.focus(options)
+    }
+    // A row of boxes takes no focus of its own, so asking it to is asking for a box.
+    React.useImperativeHandle(ref, () =>
+      Object.assign(rootRef.current as HTMLDivElement, {
+        focus: (options?: FocusOptions) => {
+          asked.current = true
+          focusNext(options)
+        },
+      }),
+    )
     const [focusedIndex, setFocusedIndex] = React.useState(autoFocus ? 0 : -1)
     const [values, setValues] = React.useState<string[]>(() =>
       Array.from({ length }, (_, i) => value.charAt(i) || ''),
     )
 
-    // Sync external value changes
+    // Sync external value changes. A value that only hands back what was typed
+    // moves nothing: a character stays in its box when one before it is empty.
     React.useEffect(() => {
-      setValues(Array.from({ length }, (_, i) => value.charAt(i) || ''))
+      setValues((held) =>
+        held.length === length && held.join('') === value
+          ? held
+          : Array.from({ length }, (_, i) => value.charAt(i) || ''),
+      )
     }, [value, length])
+
+    // A code cleared together with focus() leaves its boxes only now.
+    React.useEffect(() => {
+      if (asked.current && rootRef.current?.contains(document.activeElement)) focusNext()
+    }, [values])
 
     // Auto-focus first input
     React.useEffect(() => {
@@ -52,6 +85,11 @@ export const OtpInput = React.forwardRef<HTMLDivElement, OtpInputProps>(
       }
     }, [autoFocus])
 
+    // The browser fills a code into the first box, which spreads it. Until that
+    // works, on a page from the server, it takes one character like the others.
+    const [spreads, setSpreads] = React.useState(false)
+    React.useEffect(() => setSpreads(true), [])
+
     const api = createOtpInput({ length, value, autoFocus, type, disabled })
 
     const updateValue = (index: number, char: string) => {
@@ -59,14 +97,37 @@ export const OtpInput = React.forwardRef<HTMLDivElement, OtpInputProps>(
       const newChar = filtered.charAt(0) || ''
       const newValues = [...values]
       newValues[index] = newChar
+      asked.current = false
       setValues(newValues)
       onChange?.(newValues.join(''))
       return newChar
     }
 
+    /** Puts a whole code into the boxes. */
+    const spread = (code: string) => {
+      const parsed = api.parsePaste(code)
+      asked.current = false
+      setValues(parsed)
+      onChange?.(parsed.join(''))
+
+      // Focus the last filled input or the next empty one
+      let lastFilledIndex = -1
+      for (let i = parsed.length - 1; i >= 0; i--) {
+        if (parsed[i] !== '') { lastFilledIndex = i; break }
+      }
+      const nextIndex = Math.min(lastFilledIndex + 1, length - 1)
+      setFocusedIndex(nextIndex)
+      inputRefs.current[nextIndex]?.focus()
+    }
+
     const handleInput = (index: number, e: React.ChangeEvent<HTMLInputElement>) => {
-      const inputValue = e.target.value
-      const char = inputValue.slice(-1)
+      const char = getTypedCharacter(e.target.value, values[index])
+      if (char === undefined) {
+        spread(e.target.value)
+        return
+      }
+      // A letter typed over a digit is refused, and the digit stays.
+      if (char && type === 'number' && !/[0-9]/.test(char) && values[index]) return
       const result = updateValue(index, char)
 
       // Auto-advance to next input
@@ -88,6 +149,12 @@ export const OtpInput = React.forwardRef<HTMLDivElement, OtpInputProps>(
         }
       }
 
+      // The same character typed over itself changes nothing, but moves on too.
+      if (e.key === values[index] && index < length - 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault()
+        inputRefs.current[index + 1]?.focus()
+      }
+
       if (e.key === 'ArrowLeft' && index > 0) {
         e.preventDefault()
         setFocusedIndex(index - 1)
@@ -103,23 +170,12 @@ export const OtpInput = React.forwardRef<HTMLDivElement, OtpInputProps>(
 
     const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
       e.preventDefault()
-      const pasteData = e.clipboardData.getData('text')
-      const parsed = api.parsePaste(pasteData)
-      setValues(parsed)
-      onChange?.(parsed.join(''))
-
-      // Focus the last filled input or the next empty one
-      let lastFilledIndex = -1
-      for (let i = parsed.length - 1; i >= 0; i--) {
-        if (parsed[i] !== '') { lastFilledIndex = i; break }
-      }
-      const nextIndex = Math.min(lastFilledIndex + 1, length - 1)
-      setFocusedIndex(nextIndex)
-      inputRefs.current[nextIndex]?.focus()
+      spread(e.clipboardData.getData('text'))
     }
 
     const handleFocus = (index: number) => {
       setFocusedIndex(index)
+      inputRefs.current[index]?.select()
     }
 
     const handleBlur = () => {
@@ -128,13 +184,12 @@ export const OtpInput = React.forwardRef<HTMLDivElement, OtpInputProps>(
 
     return (
       <div
-        ref={ref}
+        ref={rootRef}
         className={cn(otpInputContainerVariants({ size }), className)}
         {...api.rootAriaProps}
         {...props}
       >
         {Array.from({ length }, (_, index) => {
-          const slotProps = api.getSlotProps(index)
           const isFocused = index === focusedIndex
           const isFilled = values[index] !== ''
 
@@ -146,19 +201,23 @@ export const OtpInput = React.forwardRef<HTMLDivElement, OtpInputProps>(
                 size,
                 focused: isFocused ? 'true' : 'false',
                 filled: isFilled ? 'true' : 'false',
+                invalid: invalid ? 'true' : 'false',
               }))}
               value={values[index]}
               onChange={(e) => handleInput(index, e)}
               onKeyDown={(e) => handleKeyDown(index, e)}
               onPaste={handlePaste}
               onFocus={() => handleFocus(index)}
+              // A press puts the caret beside the character after the focus came.
+              onClick={(e) => e.currentTarget.select()}
               onBlur={handleBlur}
-              maxLength={1}
+              maxLength={index === 0 && spreads ? undefined : 1}
               inputMode={type === 'number' ? 'numeric' : 'text'}
               pattern={type === 'number' ? '[0-9]*' : undefined}
               autoComplete={index === 0 ? 'one-time-code' : 'off'}
               disabled={disabled}
-              aria-label={`Digit ${index + 1} of ${length}`}
+              {...api.getSlotProps(index).ariaProps}
+              aria-invalid={ariaInvalid}
               data-slot="otp-slot"
               data-focused={isFocused ? '' : undefined}
               data-filled={isFilled ? '' : undefined}

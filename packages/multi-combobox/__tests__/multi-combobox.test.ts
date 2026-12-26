@@ -422,18 +422,22 @@ describe('createMultiCombobox', () => {
 
 describe('styles', () => {
   it('option variants take string booleans', () => {
-    expect(multiComboboxOptionVariants({ active: 'true' })).toContain('bg-accent')
-    expect(multiComboboxOptionVariants({ disabled: 'true' })).toContain('opacity-50')
-    expect(multiComboboxOptionVariants()).not.toContain('bg-accent')
+    expect(multiComboboxOptionVariants({ active: 'true' })).toContain('bg-[var(--rfr-menu-item-bg-active,hsl(var(--accent)))]')
+    expect(multiComboboxOptionVariants({ disabled: 'true' })).toContain(
+      'opacity-[var(--rfr-menu-item-opacity-disabled,var(--disabled-opacity,0.5))]',
+    )
+    expect(multiComboboxOptionVariants()).not.toContain('bg-[var(--rfr-menu-item-bg-active,hsl(var(--accent)))]')
   })
 
   it('field draws a focus ring and a disabled state', () => {
-    expect(multiComboboxFieldVariants()).toContain('focus-within:ring-2')
+    expect(multiComboboxFieldVariants()).toContain(
+      'has-[>input:focus-visible]:[outline:2px_solid_var(--rfr-multi-combobox-ring,hsl(var(--ring)))]',
+    )
     expect(multiComboboxFieldVariants({ disabled: 'true' })).toContain('cursor-not-allowed')
   })
 
   it('remove button has a focus-visible ring and an extended 44px hit area', () => {
-    expect(multiComboboxChipRemoveClass).toContain('focus-visible:ring-2')
+    expect(multiComboboxChipRemoveClass).toContain('focus-visible:[outline:2px_solid_var(--rfr-multi-combobox-ring,hsl(var(--ring)))]')
     expect(multiComboboxChipRemoveClass).toContain('size-5')
     expect(multiComboboxChipRemoveClass).toContain('before:-inset-3')
   })

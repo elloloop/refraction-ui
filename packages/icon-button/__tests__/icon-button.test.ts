@@ -7,13 +7,34 @@ import {
   iconButtonPxToRem,
   computeIconButtonTooltipPosition,
   iconButtonVariants,
+  iconButtonTokens,
+  iconButtonIconVariants,
   iconButtonHitAreaClass,
+  iconButtonShortcutClass,
   ICON_BUTTON_DEFAULT_MIN_TAP_TARGET_PX,
   ICON_BUTTON_DEFAULT_ICON_SIZE_PX,
   ICON_BUTTON_SIZE_TO_BUTTON_SIZE,
   ICON_BUTTON_TOOLTIP_OFFSET_PX,
   ICON_BUTTON_TOOLTIP_VIEWPORT_MARGIN_PX,
 } from '../src/index.js'
+import { buttonVariants } from '@refraction-ui/button'
+
+const PRESSED_FILL = 'bg-[var(--rfr-icon-button-bg-pressed,hsl(var(--accent)))]'
+const words = (classes: string) => classes.split(/\s+/).filter(Boolean)
+
+describe('shortcutHint', () => {
+  it('gives the tooltip its keys, and names them as ARIA does', () => {
+    const api = createIconButton({ label: 'Search', shortcutHint: 'Ctrl + Shift+K' })
+    expect(api.shortcutKeys).toEqual(['Ctrl', 'Shift', 'K'])
+    expect(api.ariaProps['aria-keyshortcuts']).toBe('Control+Shift+K')
+    expect(createIconButton({ label: 'Search', shortcutHint: 'Cmd+K' }).ariaProps['aria-keyshortcuts']).toBe('Meta+K')
+  })
+
+  it('leaves a button without one as it is', () => {
+    expect(createIconButton({ label: 'Search' }).shortcutKeys).toEqual([])
+    expect(createIconButton({ label: 'Search' }).ariaProps).not.toHaveProperty('aria-keyshortcuts')
+  })
+})
 
 describe('isIconButtonLabelValid', () => {
   it('accepts a non-empty label', () => {
@@ -200,18 +221,68 @@ describe('computeIconButtonTooltipPosition', () => {
 
 describe('styles', () => {
   it('adds the ghost pressed fill only when asked', () => {
-    expect(iconButtonVariants({ pressedGhost: 'true' })).toContain('bg-accent')
-    expect(iconButtonVariants()).not.toContain('bg-accent')
+    expect(words(iconButtonVariants({ pressedGhost: 'true' }))).toContain(PRESSED_FILL)
+    expect(words(iconButtonVariants())).not.toContain(PRESSED_FILL)
+  })
+
+  it('keeps the pressed fill under the pointer', () => {
+    expect(words(iconButtonVariants({ pressedGhost: 'true' }))).toContain(`hover:${PRESSED_FILL}`)
   })
 
   it('stops transitions under reduced motion and keeps a visible ring colour', () => {
     const classes = iconButtonVariants()
     expect(classes).toContain('motion-reduce:transition-none')
-    expect(classes).toContain('focus-visible:ring-ring')
+    expect(classes).toContain(
+      'focus-visible:[outline:2px_solid_var(--rfr-icon-button-ring,var(--rfr-button-ring,hsl(var(--ring))))]',
+    )
   })
 
   it('centres the hit area absolutely so it takes no layout space', () => {
     expect(iconButtonHitAreaClass).toContain('absolute')
     expect(iconButtonHitAreaClass).toContain('-translate-x-1/2')
+  })
+
+  it('draws each size as a square, with the icon size the API reports', () => {
+    for (const size of ['xs', 'sm', 'default'] as const) {
+      const suffix = size === 'default' ? '' : `-${size}`
+      const box = words(iconButtonVariants({ size }))
+      expect(box.filter((c) => c.startsWith(`h-[var(--rfr-icon-button-height${suffix},`))).toHaveLength(1)
+      expect(box.filter((c) => c.startsWith(`w-[var(--rfr-icon-button-height${suffix},`))).toHaveLength(1)
+      const { width } = createIconButton({ label: 'a', size }).iconStyle
+      expect(words(iconButtonIconVariants({ size }))).toEqual(
+        expect.arrayContaining([
+          `h-[var(--rfr-icon-button-icon-size${suffix},${width})]`,
+          `w-[var(--rfr-icon-button-icon-size${suffix},${width})]`,
+        ]),
+      )
+    }
+  })
+
+  // Tailwind writes utilities that set the same property in the order of their
+  // names, and the last one wins.
+  it('names every class that competes with one of Button’s after it', () => {
+    const own = words(
+      `${iconButtonVariants({ pressedGhost: 'true' })} ${iconButtonVariants({ size: 'sm' })} ${iconButtonVariants({ size: 'xs' })}`,
+    )
+    const button = words(
+      `${buttonVariants({ variant: 'ghost', size: 'icon' })} ${buttonVariants({ size: 'icon-sm' })} ${buttonVariants({ size: 'icon-xs' })}`,
+    )
+    const utility = (c: string) => c.slice(0, c.indexOf('var('))
+    const pairs = own
+      .filter((c) => c.includes('var('))
+      .flatMap((mine) => button.filter((c) => c.includes('var(') && utility(c) === utility(mine)).map((theirs) => [mine, theirs]))
+    expect(pairs.length).toBeGreaterThan(5)
+    for (const [mine, theirs] of pairs) expect(mine > theirs, `${mine} after ${theirs}`).toBe(true)
+  })
+
+  it('declares every custom property it reads', () => {
+    const read = new Set(
+      ['xs', 'sm', 'default'].flatMap((size) => {
+        const props = { size: size as 'xs' | 'sm' | 'default' }
+        const classes = `${iconButtonVariants({ ...props, pressedGhost: 'true' })} ${iconButtonIconVariants(props)} ${iconButtonShortcutClass}`
+        return [...classes.matchAll(/--rfr-icon-button-[\w-]+/g)].map(([name]) => name)
+      }),
+    )
+    expect([...read].sort()).toEqual(Object.values(iconButtonTokens.tokens).map((t) => t.variable).sort())
   })
 })

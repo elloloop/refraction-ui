@@ -71,6 +71,7 @@ export * from '@refraction-ui/astro-search-bar'
 export * from '@refraction-ui/astro-select'
 export * from '@refraction-ui/astro-sidebar'
 export * from '@refraction-ui/astro-skeleton'
+export * from '@refraction-ui/astro-spinner'
 export * from '@refraction-ui/astro-slide-viewer'
 export * from '@refraction-ui/astro-status-indicator'
 export * from '@refraction-ui/astro-switch'
@@ -194,7 +195,7 @@ export * from '@refraction-ui/astro-social-auth-button'
 export * from '@refraction-ui/astro-separator'
 export * from '@refraction-ui/astro-empty-state'
 
-// easyloops design-parity wave 1 (Cluster C + D)
+// Design parity, wave 1
 export * from '@refraction-ui/astro-wizard'
 export * from '@refraction-ui/astro-radial-gauge'
 export * from '@refraction-ui/astro-timeline'
@@ -204,7 +205,7 @@ export * from '@refraction-ui/astro-terminal'
 export * from '@refraction-ui/astro-test-results'
 export * from '@refraction-ui/astro-editor-status-bar'
 
-// easyloops design-parity wave 2 (Cluster A — video)
+// Design parity, wave 2 — video
 export * from '@refraction-ui/astro-video-tile'
 export * from '@refraction-ui/astro-video-grid'
 export * from '@refraction-ui/astro-call-controls'
@@ -214,7 +215,7 @@ export * from '@refraction-ui/astro-audio-room'
 export * from '@refraction-ui/astro-floating-reactions'
 export * from '@refraction-ui/astro-pre-call-lobby'
 
-// easyloops design-parity wave 3 (Cluster B — canvas)
+// Design parity, wave 3 — canvas
 export * from '@refraction-ui/astro-infinite-canvas'
 export * from '@refraction-ui/astro-sticky-note'
 export * from '@refraction-ui/astro-flow-editor'
@@ -222,7 +223,7 @@ export * from '@refraction-ui/astro-graph-view'
 export * from '@refraction-ui/astro-live-cursors'
 export * from '@refraction-ui/astro-mini-map'
 
-// easyloops marketing components wave
+// Marketing components
 export * from '@refraction-ui/astro-section-head'
 export * from '@refraction-ui/astro-stat-grid'
 export * from '@refraction-ui/astro-numbered-steps'
@@ -233,7 +234,7 @@ export * from '@refraction-ui/astro-browser-chrome-mock'
 export * from '@refraction-ui/astro-mastery-bar'
 export * from '@refraction-ui/astro-audience-feature-card'
 
-// loopwyse pipeline components
+// Pipeline components
 export * from '@refraction-ui/astro-sortable-list'
 export * from '@refraction-ui/astro-kanban-board'
 export * from '@refraction-ui/astro-slot-picker'

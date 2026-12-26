@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'theme_sweep.dart';
+
 void main() {
   Widget buildApp(Widget child) {
     return MaterialApp(
@@ -514,4 +516,163 @@ void main() {
       }
     }
   });
+
+  group('RefractionAnimatedText for everyone', () {
+    testWidgets('shows the whole text at once to who asked for less motion', (
+      tester,
+    ) async {
+      for (final type in RefractionTextAnimationType.values) {
+        var finished = 0;
+        await tester.pumpWidget(
+          buildApp(
+            MediaQuery(
+              data: const MediaQueryData(disableAnimations: true),
+              child: RefractionAnimatedText(
+                key: ValueKey(type),
+                text: 'All of it',
+                type: type,
+                onFinished: () => finished++,
+              ),
+            ),
+          ),
+        );
+        expect(find.text('All of it'), findsOneWidget);
+        for (final fade in tester.widgetList<Opacity>(find.byType(Opacity))) {
+          expect(fade.opacity, 1);
+        }
+        for (final slide in tester.widgetList<FractionalTranslation>(
+          find.byType(FractionalTranslation),
+        )) {
+          expect(slide.translation, Offset.zero);
+        }
+        await tester.pumpAndSettle();
+        expect(finished, 1);
+      }
+    });
+
+    testWidgets('is read whole from the start', (tester) async {
+      final handle = tester.ensureSemantics();
+      for (final type in RefractionTextAnimationType.values) {
+        await tester.pumpWidget(
+          buildApp(
+            RefractionAnimatedText(
+              key: ValueKey(type),
+              text: 'Read me',
+              type: type,
+            ),
+          ),
+        );
+        expect(find.bySemanticsLabel('Read me'), findsOneWidget);
+        await tester.pumpAndSettle();
+        expect(find.bySemanticsLabel('Read me'), findsOneWidget);
+      }
+      handle.dispose();
+    });
+
+    testWidgets('types whole characters and holds the room of all of them', (
+      tester,
+    ) async {
+      const text = '👩‍👩‍👧 family 👍🏽 done';
+      await tester.pumpWidget(
+        buildApp(
+          const Center(
+            child: RefractionAnimatedText(
+              text: text,
+              type: RefractionTextAnimationType.typewriter,
+              duration: Duration(milliseconds: 400),
+            ),
+          ),
+        ),
+      );
+      final size = tester.getSize(find.byType(RefractionAnimatedText));
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 10));
+        final typed = tester.widget<Text>(find.byType(Text).last).data!;
+        expect(text.characters.startsWith(typed.characters), isTrue);
+        expect(tester.getSize(find.byType(RefractionAnimatedText)), size);
+      }
+      await tester.pumpAndSettle();
+      expect(find.text(text), findsOneWidget);
+      expect(tester.getSize(find.byType(RefractionAnimatedText)), size);
+    });
+
+    testWidgets('starts over when the kind of animation changes', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildApp(const RefractionAnimatedText(text: 'Again')),
+      );
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        buildApp(
+          const RefractionAnimatedText(
+            text: 'Again',
+            type: RefractionTextAnimationType.slideUp,
+          ),
+        ),
+      );
+      expect(
+        tester
+            .widget<FractionalTranslation>(
+              find.descendant(
+                of: find.byType(RefractionAnimatedText),
+                matching: find.byType(FractionalTranslation),
+              ),
+            )
+            .translation
+            .dy,
+        0.5,
+      );
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('its own look wins over the theme, and that over the tokens', (
+      tester,
+    ) async {
+      Widget app({RefractionAnimatedTextStyle? own, bool themed = true}) =>
+          MaterialApp(
+            home: RefractionTheme(
+              data: RefractionThemeData.light().copyWith(
+                componentStyles: themed
+                    ? const [
+                        RefractionAnimatedTextStyle(
+                          textStyle: TextStyle(
+                            fontSize: 30,
+                            fontWeight: FontWeight.w300,
+                          ),
+                        ),
+                      ]
+                    : const [],
+              ),
+              child: RefractionAnimatedText(text: 'Look', look: own),
+            ),
+          );
+      TextStyle drawn() => tester.widget<Text>(find.text('Look')).style!;
+
+      await tester.pumpWidget(app(themed: false));
+      expect(drawn(), RefractionThemeData.light().textStyle);
+      await tester.pumpWidget(app());
+      expect(drawn().fontSize, 30);
+      await tester.pumpWidget(
+        app(
+          own: const RefractionAnimatedTextStyle(
+            textStyle: TextStyle(fontSize: 40),
+          ),
+        ),
+      );
+      expect(drawn().fontSize, 40);
+      expect(drawn().fontWeight, FontWeight.w300);
+      await tester.pumpAndSettle();
+    });
+  });
+
+  expectReadableInEveryTheme(
+    'an animated text',
+    () => Column(
+      children: [
+        for (final type in RefractionTextAnimationType.values)
+          RefractionAnimatedText(text: 'Drawn by ${type.name}', type: type),
+      ],
+    ),
+  );
 }

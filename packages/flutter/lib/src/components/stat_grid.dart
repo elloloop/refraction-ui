@@ -1,5 +1,42 @@
 import 'package:flutter/material.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+
+/// The look of a [RefractionStatGrid]. What a field leaves out comes from the
+/// theme's tokens; a text style is laid over the one they give.
+class RefractionStatGridStyle
+    extends RefractionComponentStyle<RefractionStatGridStyle> {
+  /// The value. Its color defaults to [RefractionColors.primaryText].
+  final TextStyle? valueStyle;
+
+  /// The label. Its color defaults to [RefractionColors.mutedForeground].
+  final TextStyle? labelStyle;
+
+  /// The room between items. Defaults to 32.
+  final double? gap;
+
+  /// The room between a value and its label.
+  final double? spacing;
+
+  /// Creates a style. Everything is optional.
+  const RefractionStatGridStyle({
+    this.valueStyle,
+    this.labelStyle,
+    this.gap,
+    this.spacing,
+  });
+
+  @override
+  RefractionStatGridStyle merge(RefractionStatGridStyle? other) {
+    if (other == null) return this;
+    return RefractionStatGridStyle(
+      valueStyle: other.valueStyle?.merge(valueStyle) ?? valueStyle,
+      labelStyle: other.labelStyle?.merge(labelStyle) ?? labelStyle,
+      gap: gap ?? other.gap,
+      spacing: spacing ?? other.spacing,
+    );
+  }
+}
 
 /// Data structure representing a single stat item in the [RefractionStatGrid].
 class RefractionStatGridItem {
@@ -10,10 +47,7 @@ class RefractionStatGridItem {
   final Widget label;
 
   /// Creates a [RefractionStatGridItem].
-  const RefractionStatGridItem({
-    required this.value,
-    required this.label,
-  });
+  const RefractionStatGridItem({required this.value, required this.label});
 }
 
 /// RefractionStatGrid — a marketing-style grid of stat callouts.
@@ -30,101 +64,78 @@ class RefractionStatGrid extends StatelessWidget {
   /// Number of columns. Defaults to auto calculation based on item count.
   final int? columns;
 
-  /// Spacing between items. Defaults to 32.0.
-  final double gap;
+  /// Spacing between items. Defaults to that of [style], and then to 32.
+  final double? gap;
+
+  /// The look of this grid. What it leaves out comes from the
+  /// [RefractionStatGridStyle] of the theme, and then from its tokens.
+  final RefractionStatGridStyle? style;
 
   /// Creates a [RefractionStatGrid].
   const RefractionStatGrid({
     super.key,
     required this.items,
     this.columns,
-    this.gap = 32.0,
+    this.gap,
+    this.style,
   });
+
+  /// Below this width the items stand under one another.
+  static const double _narrow = 600;
 
   @override
   Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context).data;
-    final colors = theme.colors;
+    final theme = context.refractionTheme;
+    final themed = theme.componentStyle<RefractionStatGridStyle>();
+    final look = style?.merge(themed) ?? themed;
+    final type = theme.resolvedTypography;
+    final gap = this.gap ?? look?.gap ?? 32;
 
-    int defaultColumns(int count) {
-      if (count <= 1) return 1;
-      if (count == 2) return 2;
-      return 3;
-    }
+    final valueStyle = type.headline
+        .copyWith(
+          color: theme.colors.primaryText,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        )
+        .merge(look?.valueStyle);
+    final labelStyle = type.body
+        .copyWith(color: theme.colors.mutedForeground)
+        .merge(look?.labelStyle);
 
-    final targetColumns = columns ?? defaultColumns(items.length);
+    // A value and its label are read as one.
+    Widget stat(RefractionStatGridItem item) => MergeSemantics(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        spacing: look?.spacing ?? theme.spacingXs,
+        children: [
+          DefaultTextStyle(style: valueStyle, child: item.value),
+          DefaultTextStyle(style: labelStyle, child: item.label),
+        ],
+      ),
+    );
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isNarrow = constraints.maxWidth < 600;
-        final cols = isNarrow ? 1 : targetColumns;
-
-        final List<Widget> rows = [];
-        for (int i = 0; i < items.length; i += cols) {
-          final rowChildren = <Widget>[];
-          for (int j = 0; j < cols; j++) {
-            final index = i + j;
-            if (index < items.length) {
-              final item = items[index];
-              rowChildren.add(
-                Expanded(
-                  flex: 1,
-                  child: Semantics(
-                    container: true,
-                    label: 'Stat item',
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        DefaultTextStyle(
-                          style: theme.textStyle.copyWith(
-                            fontSize: 30,
-                            fontWeight: FontWeight.bold,
-                            color: colors.primary,
-                          ),
-                          child: item.value,
-                        ),
-                        const SizedBox(height: 4),
-                        DefaultTextStyle(
-                          style: theme.textStyle.copyWith(
-                            fontSize: 14,
-                            color: colors.mutedForeground,
-                            height: 1.4,
-                          ),
-                          child: item.label,
-                        ),
-                      ],
+        final wanted = columns ?? items.length.clamp(1, 3);
+        final count = constraints.maxWidth < _narrow ? 1 : wanted;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: gap,
+          children: [
+            for (var start = 0; start < items.length; start += count)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: gap,
+                children: [
+                  for (var i = start; i < start + count; i++)
+                    Expanded(
+                      child: i < items.length
+                          ? stat(items[i])
+                          : const SizedBox.shrink(),
                     ),
-                  ),
-                ),
-              );
-              if (j < cols - 1 && index + 1 < items.length) {
-                rowChildren.add(SizedBox(width: gap));
-              }
-            } else {
-              rowChildren.add(const Expanded(flex: 1, child: SizedBox.shrink()));
-              if (j < cols - 1) {
-                rowChildren.add(SizedBox(width: gap));
-              }
-            }
-          }
-          rows.add(
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: rowChildren,
-            ),
-          );
-          if (i + cols < items.length) {
-            rows.add(SizedBox(height: gap));
-          }
-        }
-
-        return Semantics(
-          label: 'Stat grid',
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: rows,
-          ),
+                ],
+              ),
+          ],
         );
       },
     );

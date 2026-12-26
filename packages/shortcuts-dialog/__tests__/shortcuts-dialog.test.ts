@@ -24,9 +24,17 @@ import {
   type ShortcutsDialogShortcut,
 } from '../src/shortcuts-dialog.js'
 import {
+  shortcutsDialogAlternativeClass,
   shortcutsDialogCloseVariants,
-  shortcutsDialogSearchClass,
   shortcutsDialogContentClass,
+  shortcutsDialogDescriptionClass,
+  shortcutsDialogEmptyClass,
+  shortcutsDialogGroupHeadingClass,
+  shortcutsDialogListClass,
+  shortcutsDialogRowClass,
+  shortcutsDialogRowsClass,
+  shortcutsDialogSearchClass,
+  shortcutsDialogTokens,
 } from '../src/shortcuts-dialog.styles.js'
 
 const FIXTURE: ShortcutsDialogShortcut[] = [
@@ -421,17 +429,45 @@ describe('styles', () => {
     const classes = shortcutsDialogCloseVariants()
     expect(classes).toContain('h-11')
     expect(classes).toContain('w-11')
-    expect(classes).toContain('focus-visible:ring-2')
+    expect(classes).toContain('focus-visible:before:[outline:2px_solid_var(--rfr-shortcuts-dialog-ring,hsl(var(--ring)))]')
     expect(classes).toContain('motion-reduce:transition-none')
   })
 
   it('uses semantic tokens and rem text for the search field', () => {
-    expect(shortcutsDialogSearchClass).toContain('bg-background')
-    expect(shortcutsDialogSearchClass).toContain('text-sm')
-    expect(shortcutsDialogSearchClass).toContain('focus-visible:ring-ring')
+    expect(shortcutsDialogSearchClass).toContain('bg-[var(--rfr-input-bg,hsl(var(--background)))]')
+    expect(shortcutsDialogSearchClass).toContain('text-[length:var(--rfr-input-font-size,var(--font-size-sm,0.875rem))]')
+    expect(shortcutsDialogSearchClass).toContain('focus-visible:[outline:2px_solid_var(--rfr-input-ring,hsl(var(--ring)))]')
   })
 
   it('caps the panel height so the list scrolls', () => {
-    expect(shortcutsDialogContentClass).toContain('max-h-[85vh]')
+    expect(shortcutsDialogContentClass).toContain('max-h-[calc(100dvh-2*var(--rfr-shortcuts-dialog-top,max(1rem,7.5dvh)))]')
+    expect(shortcutsDialogContentClass).toContain('overflow-hidden')
+    expect(shortcutsDialogListClass).toContain('overflow-y-auto')
+  })
+
+  it('keeps its top edge in place while the list changes', () => {
+    expect(shortcutsDialogContentClass).toContain('top-[var(--rfr-shortcuts-dialog-top,max(1rem,7.5dvh))]!')
+    expect(shortcutsDialogContentClass).toContain('translate-y-0!')
+  })
+})
+
+describe('tokens', () => {
+  const classes = [
+    shortcutsDialogContentClass,
+    shortcutsDialogSearchClass,
+    shortcutsDialogListClass,
+    shortcutsDialogGroupHeadingClass,
+    shortcutsDialogRowsClass,
+    shortcutsDialogRowClass,
+    shortcutsDialogDescriptionClass,
+    shortcutsDialogAlternativeClass,
+    shortcutsDialogEmptyClass,
+    shortcutsDialogCloseVariants(),
+  ].join(' ')
+
+  it.each(Object.entries(shortcutsDialogTokens.tokens))('%s is read with the fallback it declares', (_key, token) => {
+    expect(token.variable).toMatch(/^--rfr-shortcuts-dialog-/)
+    expect(token.description).toBeTruthy()
+    expect(classes).toContain(`var(${token.variable},${token.fallback})`)
   })
 })

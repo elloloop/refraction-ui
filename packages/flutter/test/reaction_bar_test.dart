@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+
+import 'theme_sweep.dart';
+import 'widget_test_helper.dart';
 
 void main() {
   Widget buildTestApp(Widget child) {
@@ -327,5 +331,130 @@ void main() {
         }
       });
     }
+  });
+
+  const like = RefractionReaction(id: 'like', icon: Text('👍'), count: 5);
+  const mine = RefractionReaction(
+    id: 'love',
+    icon: Text('❤️'),
+    count: 3,
+    isActive: true,
+  );
+
+  testWidgets('a keyboard and a screen reader can use it', (tester) async {
+    final tapped = <String>[];
+    await tester.pumpWidget(
+      buildTestApp(
+        RefractionReactionBar(
+          reactions: const [like, mine],
+          onReactionTapped: tapped.add,
+        ),
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    expect(tapped, ['like', 'love']);
+
+    expect(
+      tester.getSemantics(find.text('👍')),
+      isSemantics(
+        label: '👍\n5',
+        isButton: true,
+        hasToggledState: true,
+        isToggled: false,
+        hasTapAction: true,
+      ),
+    );
+    expect(tester.getSemantics(find.text('❤️')), isSemantics(isToggled: true));
+  });
+
+  testWidgets('every reaction is as high as the others', (tester) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        const RefractionReactionBar(
+          reactions: [
+            like,
+            RefractionReaction(id: 'new', icon: Text('🎉')),
+            RefractionReaction(id: 'star', icon: Icon(Icons.star), count: 100),
+          ],
+        ),
+      ),
+    );
+    final pills = find.byType(AnimatedContainer);
+    expect(pills, findsNWidgets(3));
+    for (var i = 0; i < 3; i++) {
+      final size = tester.getSize(pills.at(i));
+      expect(size.height, 28);
+      expect(size.width, greaterThanOrEqualTo(28));
+    }
+  });
+
+  testWidgets('it changes at once for a reader who wants less motion', (
+    tester,
+  ) async {
+    Duration duration() => tester
+        .widget<AnimatedContainer>(find.byType(AnimatedContainer))
+        .duration;
+    Widget bar({required bool still}) => MediaQuery(
+      data: MediaQueryData(disableAnimations: still),
+      child: const RefractionReactionBar(reactions: [like]),
+    );
+    await tester.pumpWidget(buildTestApp(bar(still: false)));
+    expect(duration(), greaterThan(Duration.zero));
+    await tester.pumpWidget(buildTestApp(bar(still: true)));
+    expect(duration(), Duration.zero);
+  });
+
+  expectReadableInEveryTheme(
+    'a reaction bar',
+    () => RefractionReactionBar(
+      reactions: const [
+        like,
+        mine,
+        RefractionReaction(id: 'new', icon: Text('New')),
+        RefractionReaction(id: 'own', icon: Text('Own'), isActive: true),
+      ],
+      onReactionTapped: (_) {},
+    ),
+  );
+
+  testWidgets('its style beats the theme style, which beats the tokens', (
+    tester,
+  ) async {
+    const own = Color(0xFF112233);
+    const themeColor = Color(0xFF445566);
+    Future<(Color?, double)> drawn(
+      List<RefractionComponentStyle<dynamic>> styles, [
+      RefractionReactionBarStyle? style,
+    ]) async {
+      await tester.pumpWidget(
+        themed(
+          theme: RefractionThemeData.light().copyWith(componentStyles: styles),
+          RefractionReactionBar(
+            key: UniqueKey(),
+            reactions: const [like],
+            style: style,
+          ),
+        ),
+      );
+      final pill = find.byType(AnimatedContainer);
+      final look =
+          tester.widget<AnimatedContainer>(pill).decoration! as BoxDecoration;
+      return (look.color, tester.getSize(pill).height);
+    }
+
+    final colors = RefractionThemeData.light().colors;
+    expect(await drawn([]), (colors.background, 28));
+    const theme = RefractionReactionBarStyle(
+      background: themeColor,
+      height: 36,
+    );
+    expect(await drawn([theme]), (themeColor, 36));
+    expect(
+      await drawn([theme], const RefractionReactionBarStyle(background: own)),
+      (own, 36),
+    );
   });
 }

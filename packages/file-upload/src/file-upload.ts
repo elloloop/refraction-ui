@@ -18,7 +18,12 @@ export interface FileEntry {
   status: FileStatus
   /** Error message if status is 'error' */
   error?: string
+  /** The chosen file, to upload. Not there on an entry the app made itself. */
+  file?: File
 }
+
+/** What is known of a file before it is on the list. */
+export type FileInput = Pick<FileEntry, 'name' | 'size' | 'type' | 'file'>
 
 export interface FileUploadProps {
   /** Accepted file types (e.g., 'image/*,.pdf') */
@@ -29,10 +34,21 @@ export interface FileUploadProps {
   maxFiles?: number
   /** Allow multiple file selection */
   multiple?: boolean
+  /**
+   * The list, when the app keeps it. Changes are then only reported to
+   * `onFilesChange`; hand the list that comes of them to `setFiles`.
+   */
+  files?: FileEntry[]
+  /** Called with the new list whenever it changes: a file added, removed, tried again, or further along */
+  onFilesChange?: (files: FileEntry[]) => void
   /** Callback when files are selected/added */
   onFilesSelected?: (files: FileEntry[]) => void
+  /** Called with a failed file that is to be uploaded again. It is `pending` by then */
+  onRetry?: (file: FileEntry) => void
   /** Callback when a validation error occurs */
   onError?: (errors: FileUploadError[]) => void
+  /** Prefix for generated ids; an adapter passes a stable one for hydration. */
+  idPrefix?: string
 }
 
 export interface FileUploadError {
@@ -50,9 +66,13 @@ export interface FileUploadAPI {
   /** Current state */
   state: FileUploadState
   /** Add files (validates type, size, count) */
-  addFiles(files: Array<{ name: string; size: number; type: string }>): void
+  addFiles(files: FileInput[]): void
   /** Remove a file by ID */
   removeFile(id: string): void
+  /** Put a failed file back to `pending`, and ask the app to upload it again */
+  retryFile(id: string): void
+  /** Take over a list the app has changed, without reporting it back */
+  setFiles(files: FileEntry[]): void
   /** Update a file's progress */
   updateProgress(id: string, progress: number): void
   /** Set a file's status */
@@ -104,25 +124,71 @@ export function formatFileSize(bytes: number): string {
   return `${size.toFixed(i === 0 ? 0 : 1)} ${units[i]}`
 }
 
+/** Types whose own name is not how people call them. */
+const TYPE_NAMES: Record<string, string> = {
+  'image/*': 'Images',
+  'video/*': 'Videos',
+  'audio/*': 'Audio',
+  'text/*': 'Text',
+  'text/plain': 'TXT',
+  'image/svg+xml': 'SVG',
+  'audio/mpeg': 'MP3',
+  'video/quicktime': 'MOV',
+  'application/msword': 'DOC',
+  'application/vnd.ms-excel': 'XLS',
+  'application/vnd.ms-powerpoint': 'PPT',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'DOCX',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'XLSX',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'PPTX',
+  'application/vnd.oasis.opendocument.text': 'ODT',
+  'application/vnd.oasis.opendocument.spreadsheet': 'ODS',
+  'application/vnd.oasis.opendocument.presentation': 'ODP',
+}
+
+/** `accept` as people say it: `image/*,.pdf` is `Images, PDF`. A type it does not know stays as it is. */
+export function formatAccept(accept: string): string {
+  const names = accept
+    .split(',')
+    .map((type) => type.trim())
+    .filter(Boolean)
+    .map((type) => {
+      const short = /^(?:\.|[a-z]+\/)([a-z0-9]+)$/i.exec(type)?.[1]
+      return TYPE_NAMES[type.toLowerCase()] ?? short?.toUpperCase() ?? type
+    })
+  return [...new Set(names)].join(', ')
+}
+
 export function createFileUpload(props: FileUploadProps = {}): FileUploadAPI {
   const {
     accept,
     maxSize,
     maxFiles,
     multiple = false,
+    onFilesChange,
     onFilesSelected,
+    onRetry,
     onError,
   } = props
 
-  let files: FileEntry[] = []
+  const controlled = props.files !== undefined
+  let files: FileEntry[] = props.files ?? []
   let isDragging = false
 
-  const dropZoneId = generateId('rfr-file-upload-zone')
-  const inputId = generateId('rfr-file-upload-input')
-  const labelId = generateId('rfr-file-upload-label')
-  const fileListId = generateId('rfr-file-upload-list')
+  const dropZoneId = props.idPrefix ? `${props.idPrefix}-drop-zone` : generateId('rfr-file-upload-zone')
+  const inputId = props.idPrefix ? `${props.idPrefix}-input` : generateId('rfr-file-upload-input')
+  const labelId = props.idPrefix ? `${props.idPrefix}-label` : generateId('rfr-file-upload-label')
+  const fileListId = props.idPrefix ? `${props.idPrefix}-file-list` : generateId('rfr-file-upload-list')
 
-  function addFiles(incoming: Array<{ name: string; size: number; type: string }>): void {
+  function setFiles(next: FileEntry[]): void {
+    files = next
+  }
+
+  function change(next: FileEntry[]): void {
+    if (!controlled) files = next
+    onFilesChange?.(next)
+  }
+
+  function addFiles(incoming: FileInput[]): void {
     const errors: FileUploadError[] = []
     const validFiles: FileEntry[] = []
 
@@ -172,6 +238,7 @@ export function createFileUpload(props: FileUploadProps = {}): FileUploadAPI {
         type: file.type,
         progress: 0,
         status: 'pending',
+        ...(file.file && { file: file.file }),
       })
     }
 
@@ -180,29 +247,35 @@ export function createFileUpload(props: FileUploadProps = {}): FileUploadAPI {
     }
 
     if (validFiles.length > 0) {
-      if (!multiple) {
-        files = validFiles.slice(0, 1)
-      } else {
-        files = [...files, ...validFiles]
-      }
-      onFilesSelected?.(files)
+      const next = multiple ? [...files, ...validFiles] : validFiles.slice(0, 1)
+      change(next)
+      onFilesSelected?.(next)
     }
   }
 
   function removeFile(id: string): void {
-    files = files.filter((f) => f.id !== id)
+    const next = files.filter((f) => f.id !== id)
+    if (next.length < files.length) change(next)
+  }
+
+  function retryFile(id: string): void {
+    const failed = files.find((f) => f.id === id && f.status === 'error')
+    if (!failed) return
+    const again: FileEntry = { ...failed, status: 'pending', progress: 0, error: undefined }
+    change(files.map((f) => (f === failed ? again : f)))
+    onRetry?.(again)
+  }
+
+  function update(id: string, changed: (file: FileEntry) => Partial<FileEntry>): void {
+    if (files.some((f) => f.id === id)) change(files.map((f) => (f.id === id ? { ...f, ...changed(f) } : f)))
   }
 
   function updateProgress(id: string, progress: number): void {
-    files = files.map((f) =>
-      f.id === id ? { ...f, progress: Math.min(100, Math.max(0, progress)) } : f,
-    )
+    update(id, () => ({ progress: Math.min(100, Math.max(0, progress)) }))
   }
 
   function setStatus(id: string, status: FileStatus, error?: string): void {
-    files = files.map((f) =>
-      f.id === id ? { ...f, status, error, progress: status === 'complete' ? 100 : f.progress } : f,
-    )
+    update(id, (f) => ({ status, error, progress: status === 'complete' ? 100 : f.progress }))
   }
 
   const dropZoneProps: Partial<AccessibilityProps> & Record<string, unknown> = {
@@ -244,6 +317,8 @@ export function createFileUpload(props: FileUploadProps = {}): FileUploadAPI {
     },
     addFiles,
     removeFile,
+    retryFile,
+    setFiles,
     updateProgress,
     setStatus,
     dropZoneProps,

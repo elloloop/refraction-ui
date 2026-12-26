@@ -1,171 +1,121 @@
 ---
-import { createSelect } from '@refraction-ui/select'
+import { createSelect, selectRootClass } from '@refraction-ui/select'
+import { cn } from '@refraction-ui/shared'
+import { connectParts } from './select-parts.js'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
+  /** The item that is chosen at first. */
   value?: string
+  /** Shown while nothing is chosen. */
   placeholder?: string
   disabled?: boolean
+  /** Sends the chosen value with a form, under this name. */
   name?: string
 }
 
 const { value, placeholder = 'Select an option', disabled = false, name, class: className, ...props } = Astro.props
 const api = createSelect({ value, disabled, placeholder })
+const parts = connectParts((await Astro.slots.render('default')) ?? '', {
+  value,
+  placeholder: placeholder.replace(/&/g, '&amp;').replace(/</g, '&lt;'),
+  disabled,
+  ids: api.ids,
+})
 ---
 
 <div
   data-rfr-select
   data-rfr-select-value={value || ''}
-  data-rfr-select-disabled={disabled ? '' : undefined}
-  data-rfr-select-trigger-id={api.ids.trigger}
-  data-rfr-select-content-id={api.ids.content}
-  class={className}
-  style="position: relative;"
+  data-slot="select"
+  class={cn(selectRootClass, className)}
   {...props}
 >
-  <slot />
-  {name && <input type="hidden" name={name} value={value || ''} data-rfr-select-input />}
+  <Fragment set:html={parts} />
+  {name && <input type="hidden" name={name} value={value || ''} disabled={disabled} data-rfr-select-input />}
 </div>
 
 <script>
-  document.querySelectorAll<HTMLElement>('[data-rfr-select]').forEach((root) => {
-    const triggerId = root.getAttribute('data-rfr-select-trigger-id') || ''
-    const contentId = root.getAttribute('data-rfr-select-content-id') || ''
-    let isOpen = false
+  import { openList } from '@refraction-ui/shared'
 
-    function getDisabled() {
-      return root.hasAttribute('data-rfr-select-disabled')
-    }
+  function initSelects() {
+    document.querySelectorAll<HTMLElement>('[data-rfr-select]').forEach((root) => {
+      if (root.hasAttribute('data-rfr-select-init')) return
+      root.setAttribute('data-rfr-select-init', '')
 
-    function setOpen(open: boolean) {
-      if (getDisabled()) return
-      isOpen = open
-      const trigger = root.querySelector('[data-rfr-select-trigger]') as HTMLElement | null
-      const content = root.querySelector('[data-rfr-select-content]') as HTMLElement | null
+      const trigger = root.querySelector<HTMLButtonElement>('[data-rfr-select-trigger]')
+      const list = root.querySelector<HTMLElement>('[data-rfr-select-content]')
+      if (!trigger || !list) return
+      let detach: (() => void) | undefined
 
-      if (trigger) {
-        trigger.setAttribute('aria-expanded', String(isOpen))
-        trigger.setAttribute('data-state', isOpen ? 'open' : 'closed')
+      const onPointerDown = (event: PointerEvent) => {
+        if (!root.contains(event.target as Node)) setOpen(false)
       }
-      if (content) {
-        content.setAttribute('data-state', isOpen ? 'open' : 'closed')
-        content.hidden = !isOpen
-        if (isOpen) {
-          setTimeout(() => {
-            const firstItem = content.querySelector('[data-rfr-select-item]:not([data-disabled])') as HTMLElement | null
-            if (firstItem) firstItem.focus()
-          }, 0)
+
+      function setOpen(open: boolean) {
+        if (open === !list!.hidden || trigger!.disabled) return
+        for (const part of [trigger!, list!]) part.setAttribute('data-state', open ? 'open' : 'closed')
+        trigger!.setAttribute('aria-expanded', String(open))
+        list!.hidden = !open
+        detach?.()
+        detach = open ? openList(list!, trigger, () => setOpen(false)) : undefined
+        if (open) document.addEventListener('pointerdown', onPointerDown)
+        else document.removeEventListener('pointerdown', onPointerDown)
+      }
+
+      function choose(item: HTMLElement) {
+        if (item.hasAttribute('data-disabled')) return
+        const value = item.getAttribute('data-rfr-select-item') ?? ''
+        root.setAttribute('data-rfr-select-value', value)
+
+        const text = trigger!.querySelector('[data-rfr-select-value-text]')
+        if (text) {
+          const label = item.cloneNode(true) as HTMLElement
+          label.querySelector('[data-rfr-select-check]')?.remove()
+          text.replaceChildren(...label.childNodes)
+          text.removeAttribute('data-placeholder')
         }
-      }
-    }
 
-    function selectValue(value: string, label?: string) {
-      root.setAttribute('data-rfr-select-value', value)
-
-      // Update trigger display text
-      const trigger = root.querySelector('[data-rfr-select-trigger]') as HTMLElement | null
-      if (trigger) {
-        const textEl = trigger.querySelector('[data-rfr-select-value-text]') as HTMLElement | null
-        if (textEl) textEl.textContent = label || value
-      }
-
-      // Update item states
-      root.querySelectorAll<HTMLElement>('[data-rfr-select-item]').forEach((item) => {
-        const itemValue = item.getAttribute('data-rfr-select-item-value') || ''
-        const isSelected = itemValue === value
-        item.setAttribute('aria-selected', String(isSelected))
-        if (isSelected) {
-          item.setAttribute('data-state', 'checked')
-        } else {
-          item.removeAttribute('data-state')
+        for (const other of list!.querySelectorAll<HTMLElement>('[data-rfr-select-item]')) {
+          const chosen = other === item
+          // The check follows `aria-selected`.
+          other.setAttribute('aria-selected', String(chosen))
+          other.classList.toggle('font-medium', chosen)
+          if (chosen) other.setAttribute('data-state', 'checked')
+          else other.removeAttribute('data-state')
         }
-        // Show/hide check icon
-        const check = item.querySelector('[data-rfr-select-check]') as HTMLElement | null
-        if (check) {
-          check.style.display = isSelected ? '' : 'none'
+
+        const input = root.querySelector<HTMLInputElement>('[data-rfr-select-input]')
+        if (input) input.value = value
+        root.dispatchEvent(new CustomEvent('change', { detail: { value } }))
+
+        setOpen(false)
+        trigger!.focus()
+      }
+
+      trigger.addEventListener('click', () => setOpen(list.hidden))
+      trigger.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+          setOpen(false)
+        } else if (['ArrowDown', 'ArrowUp'].includes(event.key) && list.hidden) {
+          event.preventDefault()
+          setOpen(true)
         }
       })
 
-      // Update hidden input
-      const input = root.querySelector('[data-rfr-select-input]') as HTMLInputElement | null
-      if (input) input.value = value
-
-      root.dispatchEvent(new CustomEvent('change', { detail: { value } }))
-    }
-
-    // Toggle on trigger click
-    root.addEventListener('click', (e) => {
-      const trigger = (e.target as HTMLElement).closest('[data-rfr-select-trigger]')
-      if (trigger) {
-        e.stopPropagation()
-        setOpen(!isOpen)
-        return
-      }
-
-      const item = (e.target as HTMLElement).closest<HTMLElement>('[data-rfr-select-item]')
-      if (item && !item.hasAttribute('data-disabled')) {
-        const value = item.getAttribute('data-rfr-select-item-value') || ''
-        const label = item.textContent?.trim() || value
-        selectValue(value, label)
-        setOpen(false)
-        // Return focus to trigger
-        const triggerEl = root.querySelector('[data-rfr-select-trigger]') as HTMLElement | null
-        if (triggerEl) triggerEl.focus()
-      }
+      // The list itself moves the highlight and closes on Escape.
+      list.addEventListener('click', (event) => {
+        const item = (event.target as Element).closest<HTMLElement>('[data-rfr-select-item]')
+        if (item) choose(item)
+      })
+      list.addEventListener('keydown', (event) => {
+        const item = (event.target as Element).closest<HTMLElement>('[data-rfr-select-item]')
+        if (!item || !['Enter', ' '].includes(event.key)) return
+        event.preventDefault()
+        choose(item)
+      })
     })
+  }
 
-    // Keyboard handling
-    root.addEventListener('keydown', (e) => {
-      const trigger = (e.target as HTMLElement).closest('[data-rfr-select-trigger]')
-      if (trigger) {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault()
-          setOpen(!isOpen)
-        } else if (e.key === 'Escape') {
-          setOpen(false)
-        } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !isOpen) {
-          e.preventDefault()
-          setOpen(true)
-        }
-        return
-      }
-
-      // Keyboard nav within content
-      const item = (e.target as HTMLElement).closest<HTMLElement>('[data-rfr-select-item]')
-      if (item) {
-        const items = Array.from(root.querySelectorAll<HTMLElement>('[data-rfr-select-item]:not([data-disabled])'))
-        const currentIndex = items.indexOf(item)
-
-        if (e.key === 'ArrowDown') {
-          e.preventDefault()
-          const next = items[(currentIndex + 1) % items.length]
-          if (next) next.focus()
-        } else if (e.key === 'ArrowUp') {
-          e.preventDefault()
-          const prev = items[(currentIndex - 1 + items.length) % items.length]
-          if (prev) prev.focus()
-        } else if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault()
-          if (!item.hasAttribute('data-disabled')) {
-            const value = item.getAttribute('data-rfr-select-item-value') || ''
-            const label = item.textContent?.trim() || value
-            selectValue(value, label)
-            setOpen(false)
-            const triggerEl = root.querySelector('[data-rfr-select-trigger]') as HTMLElement | null
-            if (triggerEl) triggerEl.focus()
-          }
-        } else if (e.key === 'Escape') {
-          setOpen(false)
-          const triggerEl = root.querySelector('[data-rfr-select-trigger]') as HTMLElement | null
-          if (triggerEl) triggerEl.focus()
-        }
-      }
-    })
-
-    // Close on outside click
-    document.addEventListener('click', (e) => {
-      if (isOpen && !root.contains(e.target as Node)) {
-        setOpen(false)
-      }
-    })
-  })
+  initSelects()
+  document.addEventListener('astro:after-swap', initSelects)
 </script>

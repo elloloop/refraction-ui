@@ -1,22 +1,18 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import '../internal/at_least_wide.dart';
 import '../internal/keyboard_scroll_region.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
 
 /// How much room every cell of a [RefractionTable] has.
 enum RefractionTableDensity {
   /// Header at least 32 pixels, cells padded 8 by 6.
-  compact(32, EdgeInsets.symmetric(horizontal: 8, vertical: 6)),
+  compact,
 
   /// Header at least 36 pixels, cells padded 12 by 10.
-  standard(36, EdgeInsets.symmetric(horizontal: 12, vertical: 10));
-
-  const RefractionTableDensity(this._headerHeight, this._padding);
-
-  final double _headerHeight;
-  final EdgeInsets _padding;
+  standard,
 }
 
 /// How the header of a [RefractionTable] looks.
@@ -28,7 +24,7 @@ enum RefractionTableHeadTone {
   eyebrow,
 }
 
-/// Where the content of a column sits.
+/// Where the content of a column, or the caption, sits.
 enum RefractionTableAlign {
   /// The start of the reading direction.
   start(AlignmentDirectional.centerStart, TextAlign.start),
@@ -39,10 +35,120 @@ enum RefractionTableAlign {
   /// The end of the reading direction.
   end(AlignmentDirectional.centerEnd, TextAlign.end);
 
-  const RefractionTableAlign(this._alignment, this._textAlign);
+  const RefractionTableAlign(this.alignment, this.textAlign);
 
-  final AlignmentDirectional _alignment;
-  final TextAlign _textAlign;
+  /// Where the content sits in its cell.
+  final AlignmentDirectional alignment;
+
+  /// How the lines of a text sit under each other.
+  final TextAlign textAlign;
+}
+
+/// The look of a [RefractionTable], down to the pixel.
+///
+/// What a field leaves out comes from the theme's tokens. [densities] and
+/// [headTones] correct single densities and header looks; a header look wins
+/// over a density, and both win over the fields beside them.
+class RefractionTableStyle
+    extends RefractionComponentStyle<RefractionTableStyle> {
+  /// The text of the cells, on top of the theme's.
+  final TextStyle? textStyle;
+
+  /// The room around the content of a cell. The header takes its left and
+  /// right.
+  final EdgeInsets? cellPadding;
+
+  /// The lines under the header and between the rows.
+  final Color? borderColor;
+
+  /// The width of the lines.
+  final double? borderWidth;
+
+  /// The fill of a row that is [RefractionTableRow.selected].
+  final Color? selectedBackground;
+
+  /// The fill of the header.
+  final Color? headBackground;
+
+  /// The text of the header, on top of the theme's.
+  final TextStyle? headTextStyle;
+
+  /// The least height of the header.
+  final double? headHeight;
+
+  /// The text of the caption, on top of the theme's.
+  final TextStyle? captionTextStyle;
+
+  /// The room around the caption.
+  final EdgeInsetsGeometry? captionPadding;
+
+  /// Where the caption sits. Defaults to [RefractionTableAlign.center].
+  final RefractionTableAlign? captionAlign;
+
+  /// Corrections for single densities.
+  final Map<RefractionTableDensity, RefractionTableStyle> densities;
+
+  /// Corrections for single header looks.
+  final Map<RefractionTableHeadTone, RefractionTableStyle> headTones;
+
+  /// Creates a style. Everything is optional.
+  const RefractionTableStyle({
+    this.textStyle,
+    this.cellPadding,
+    this.borderColor,
+    this.borderWidth,
+    this.selectedBackground,
+    this.headBackground,
+    this.headTextStyle,
+    this.headHeight,
+    this.captionTextStyle,
+    this.captionPadding,
+    this.captionAlign,
+    this.densities = const {},
+    this.headTones = const {},
+  });
+
+  @override
+  RefractionTableStyle merge(RefractionTableStyle? other) {
+    if (other == null) return this;
+    return RefractionTableStyle(
+      textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
+      cellPadding: cellPadding ?? other.cellPadding,
+      borderColor: borderColor ?? other.borderColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      selectedBackground: selectedBackground ?? other.selectedBackground,
+      headBackground: headBackground ?? other.headBackground,
+      headTextStyle: other.headTextStyle?.merge(headTextStyle) ?? headTextStyle,
+      headHeight: headHeight ?? other.headHeight,
+      captionTextStyle:
+          other.captionTextStyle?.merge(captionTextStyle) ?? captionTextStyle,
+      captionPadding: captionPadding ?? other.captionPadding,
+      captionAlign: captionAlign ?? other.captionAlign,
+      densities: densities.isEmpty ? other.densities : densities,
+      headTones: headTones.isEmpty ? other.headTones : headTones,
+    );
+  }
+
+  /// The style of one table: the corrections of its header look and density,
+  /// then the fields that hold for every table.
+  RefractionTableStyle of(
+    RefractionTableDensity density,
+    RefractionTableHeadTone headTone,
+  ) {
+    final base = densities[density]?.merge(this) ?? this;
+    return headTones[headTone]?.merge(base) ?? base;
+  }
+
+  static RefractionTableStyle? _resolve(
+    BuildContext context,
+    RefractionTable table,
+  ) {
+    final themed = RefractionTheme.of(context).data
+        .componentStyle<RefractionTableStyle>()
+        ?.of(table.density, table.headTone);
+    return table.style?.of(table.density, table.headTone).merge(themed) ??
+        themed;
+  }
 }
 
 /// One column of a [RefractionTable].
@@ -84,8 +190,16 @@ class RefractionTableRow {
   /// [LayoutBuilder], because the columns are sized from their content.
   final List<Widget> cells;
 
+  /// Whether the row is one of those chosen: it is filled, and a screen reader
+  /// says so with each cell. What chooses it, such as a checkbox, is a cell.
+  final bool selected;
+
   /// Creates a row.
-  const RefractionTableRow({this.key, required this.cells});
+  const RefractionTableRow({
+    this.key,
+    required this.cells,
+    this.selected = false,
+  });
 }
 
 /// A table whose cells can hold any widget, such as a badge or a button.
@@ -129,11 +243,15 @@ class RefractionTable extends StatefulWidget {
   /// Fits the columns to the width, whatever they hold, and never scrolls.
   final bool fixed;
 
-  /// A line under the table.
+  /// A line under the table, in the middle unless the style's
+  /// [RefractionTableStyle.captionAlign] puts it elsewhere.
   final String? caption;
 
   /// Names the table for a screen reader.
   final String? semanticLabel;
+
+  /// The look of this one table, before the theme's own table style.
+  final RefractionTableStyle? style;
 
   /// Creates a table.
   const RefractionTable({
@@ -145,6 +263,7 @@ class RefractionTable extends StatefulWidget {
     this.fixed = false,
     this.caption,
     this.semanticLabel,
+    this.style,
   });
 
   @override
@@ -160,29 +279,53 @@ class _RefractionTableState extends State<RefractionTable> {
     super.dispose();
   }
 
-  Widget _head(RefractionThemeData theme, RefractionTableColumn column) {
+  EdgeInsets _padding(RefractionThemeData theme, RefractionTableStyle? style) =>
+      style?.cellPadding ??
+      switch (widget.density) {
+        RefractionTableDensity.compact => EdgeInsets.symmetric(
+          horizontal: theme.spacingSm,
+          vertical: theme.spacingXs * 1.5,
+        ),
+        RefractionTableDensity.standard => EdgeInsets.symmetric(
+          horizontal: theme.spacingMd,
+          vertical: theme.spacingXs * 2.5,
+        ),
+      };
+
+  Widget _head(
+    RefractionThemeData theme,
+    RefractionTableStyle? style,
+    RefractionTableColumn column,
+  ) {
+    final type = theme.resolvedTypography;
     final eyebrow = widget.headTone == RefractionTableHeadTone.eyebrow;
-    final style = theme.textStyle.copyWith(
-      color: theme.colors.mutedForeground,
-      fontSize: eyebrow ? 11 : 12,
-      fontWeight: eyebrow ? FontWeight.w600 : FontWeight.w500,
-      letterSpacing: eyebrow ? 0.55 : null,
-    );
+    final text =
+        (eyebrow
+                ? type.kicker
+                : type.caption.copyWith(fontWeight: type.label.fontWeight))
+            .copyWith(color: theme.colors.mutedForeground)
+            .merge(style?.headTextStyle);
+    final height =
+        style?.headHeight ??
+        switch (widget.density) {
+          RefractionTableDensity.compact => theme.controlHeightSm,
+          RefractionTableDensity.standard => theme.controlHeightMd,
+        };
     return Semantics(
       role: SemanticsRole.columnHeader,
       child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: widget.density._headerHeight),
+        constraints: BoxConstraints(minHeight: height),
         child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: widget.density._padding.left,
-            vertical: 4,
-          ),
+          padding: _padding(
+            theme,
+            style,
+          ).copyWith(top: theme.spacingXs, bottom: theme.spacingXs),
           child: Align(
-            alignment: column.align._alignment,
+            alignment: column.align.alignment,
             heightFactor: 1,
             child: DefaultTextStyle(
-              style: style,
-              textAlign: column.align._textAlign,
+              style: text,
+              textAlign: column.align.textAlign,
               child:
                   column.header ??
                   Text(
@@ -199,30 +342,48 @@ class _RefractionTableState extends State<RefractionTable> {
 
   Widget _cell(
     RefractionThemeData theme,
+    RefractionTableStyle? style,
     RefractionTableColumn column,
-    Widget child,
-  ) => Padding(
-    padding: widget.density._padding,
-    child: Align(
-      alignment: column.align._alignment,
-      heightFactor: 1,
-      child: DefaultTextStyle(
-        style: theme.textStyle.copyWith(
-          color: theme.colors.foreground,
-          fontSize: 14,
-          fontFeatures: column.numeric
-              ? const [FontFeature.tabularFigures()]
-              : null,
+    Widget child, {
+    required bool selected,
+  }) => Semantics(
+    // Not "not selected" in a table where nothing can be.
+    selected: selected ? true : null,
+    child: Padding(
+      padding: _padding(theme, style),
+      child: Align(
+        alignment: column.align.alignment,
+        heightFactor: 1,
+        child: DefaultTextStyle(
+          style: theme.resolvedTypography.body
+              .copyWith(
+                color: theme.colors.foreground,
+                fontFeatures: column.numeric
+                    ? const [FontFeature.tabularFigures()]
+                    : null,
+              )
+              .merge(style?.textStyle),
+          textAlign: column.align.textAlign,
+          softWrap: !column.numeric,
+          child: child,
         ),
-        textAlign: column.align._textAlign,
-        softWrap: !column.numeric,
-        child: child,
       ),
     ),
   );
 
-  Widget _table(RefractionThemeData theme) {
-    final line = BorderSide(color: theme.colors.borderSubtle);
+  BoxDecoration? _rowLook({Color? fill, BorderSide? line}) =>
+      fill == null && line == null
+      ? null
+      : BoxDecoration(
+          color: fill,
+          border: line == null ? null : Border(bottom: line),
+        );
+
+  Widget _table(RefractionThemeData theme, RefractionTableStyle? style) {
+    final line = BorderSide(
+      color: style?.borderColor ?? theme.colors.borderSubtle,
+      width: style?.borderWidth ?? theme.borderWidth,
+    );
     return Table(
       defaultVerticalAlignment: TableCellVerticalAlignment.middle,
       defaultColumnWidth: widget.fixed
@@ -234,35 +395,45 @@ class _RefractionTableState extends State<RefractionTable> {
       children: [
         TableRow(
           decoration: BoxDecoration(
-            color: theme.colors.surfaceSubtle,
+            color: style?.headBackground ?? theme.colors.surfaceSubtle,
             border: Border(bottom: line),
           ),
-          children: [for (final c in widget.columns) _head(theme, c)],
+          children: [for (final c in widget.columns) _head(theme, style, c)],
         ),
         for (final (i, row) in widget.rows.indexed)
           TableRow(
             key: row.key,
-            decoration: i == widget.rows.length - 1
-                ? null
-                : BoxDecoration(border: Border(bottom: line)),
+            decoration: _rowLook(
+              fill: row.selected
+                  ? style?.selectedBackground ?? theme.colors.muted
+                  : null,
+              line: i == widget.rows.length - 1 ? null : line,
+            ),
             children: [
               for (final (j, column) in widget.columns.indexed)
-                _cell(theme, column, row.cells[j]),
+                _cell(
+                  theme,
+                  style,
+                  column,
+                  row.cells[j],
+                  selected: row.selected,
+                ),
             ],
           ),
       ],
     );
   }
 
-  Widget _scrolling(RefractionThemeData theme) => KeyboardScrollRegion(
+  Widget _scrolling(Widget table) => KeyboardScrollRegion(
     horizontal: _scroll,
+    semanticLabel: widget.semanticLabel ?? widget.caption ?? 'Table',
     child: LayoutBuilder(
       builder: (context, constraints) => Scrollbar(
         controller: _scroll,
         child: SingleChildScrollView(
           controller: _scroll,
           scrollDirection: Axis.horizontal,
-          child: _AtLeast(width: constraints.maxWidth, child: _table(theme)),
+          child: AtLeastWide(width: constraints.maxWidth, child: table),
         ),
       ),
     ),
@@ -275,68 +446,37 @@ class _RefractionTableState extends State<RefractionTable> {
       'every row needs one cell per column',
     );
     final theme = context.refractionTheme;
+    final style = RefractionTableStyle._resolve(context, widget);
+    final table = _table(theme, style);
     return Semantics(
       container: true,
       explicitChildNodes: true,
-      label: widget.semanticLabel,
+      // A table that scrolls says its name with the focus, in [_scrolling].
+      label: widget.fixed ? widget.semanticLabel : null,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          widget.fixed ? _table(theme) : _scrolling(theme),
+          widget.fixed ? table : _scrolling(table),
           if (widget.caption case final caption?)
             Padding(
-              padding: const EdgeInsets.only(top: 8),
+              padding:
+                  style?.captionPadding ??
+                  _padding(
+                    theme,
+                    style,
+                  ).copyWith(top: theme.spacingMd, bottom: 0),
               child: Text(
                 caption,
-                textAlign: TextAlign.center,
-                style: theme.textStyle.copyWith(
-                  color: theme.colors.mutedForeground,
-                  fontSize: 12,
-                ),
+                textAlign: (style?.captionAlign ?? RefractionTableAlign.center)
+                    .textAlign,
+                style: theme.resolvedTypography.caption
+                    .copyWith(color: theme.colors.mutedForeground)
+                    .merge(style?.captionTextStyle),
               ),
             ),
         ],
       ),
     );
-  }
-}
-
-/// Gives its child [width], or the least the child can be drawn in if that is
-/// more. This is how a browser sizes a table: wrap first, then scroll.
-class _AtLeast extends SingleChildRenderObjectWidget {
-  final double width;
-
-  const _AtLeast({required this.width, required super.child});
-
-  @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderAtLeast(width);
-
-  @override
-  void updateRenderObject(BuildContext context, _RenderAtLeast renderObject) {
-    renderObject.width = width;
-  }
-}
-
-class _RenderAtLeast extends RenderProxyBox {
-  _RenderAtLeast(this._width);
-
-  double _width;
-
-  set width(double value) {
-    if (value == _width) return;
-    _width = value;
-    markNeedsLayout();
-  }
-
-  @override
-  void performLayout() {
-    final width = math.max(
-      _width,
-      child!.getMinIntrinsicWidth(double.infinity),
-    );
-    child!.layout(BoxConstraints.tightFor(width: width), parentUsesSize: true);
-    size = constraints.constrain(child!.size);
   }
 }

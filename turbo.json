@@ -30,6 +30,10 @@
       "dependsOn": ["build", "^build"],
       "outputs": ["coverage/**"]
     },
+    "refraction-ui-docs#test": {
+      "dependsOn": [],
+      "outputs": []
+    },
     "test:coverage": {
       "dependsOn": ["build", "^build"],
       "outputs": ["coverage/**"]

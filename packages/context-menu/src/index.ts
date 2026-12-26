@@ -51,4 +51,5 @@ export {
   contextMenuSeparatorClass,
   contextMenuLabelVariants,
   contextMenuTriggerClass,
+  contextMenuTokens,
 } from './context-menu.styles.js'

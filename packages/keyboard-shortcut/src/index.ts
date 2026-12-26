@@ -17,7 +17,9 @@ export {
 } from './keyboard-shortcut.js'
 
 export {
+  keyboardShortcutTokens,
   shortcutBadgeStyles,
+  shortcutComboStyles,
   shortcutKeyStyles,
   shortcutSeparatorStyles,
 } from './keyboard-shortcut.styles.js'

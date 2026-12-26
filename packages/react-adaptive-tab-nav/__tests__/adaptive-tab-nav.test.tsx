@@ -52,11 +52,11 @@ describe('AdaptiveTabNav (SSR)', () => {
     const [home, inbox, settings] = tabs(render('inbox'))
     expect(inbox).toContain('aria-current="page"')
     expect(inbox).toContain('data-state="active"')
-    expect(inbox).toContain('bg-primary-soft')
+    expect(inbox).toContain('bg-[var(--rfr-nav-bg-current,hsl(var(--accent)))]')
     for (const other of [home, settings]) {
       expect(other).not.toContain('aria-current')
       expect(other).toContain('data-state="inactive"')
-      expect(other).not.toContain('bg-primary-soft')
+      expect(other).not.toContain('bg-[var(--rfr-nav-bg-current,hsl(var(--accent)))]')
     }
   })
 
@@ -82,5 +82,16 @@ describe('AdaptiveTabNav (SSR)', () => {
     warn.mockClear()
     render('home')
     expect(warn.mock.calls.some((call) => String(call[0]).includes('react-adaptive-tab-nav'))).toBe(false)
+  })
+})
+
+describe('AdaptiveTabNav with a count', () => {
+  it('shows it after the name and on the icon, and says it once', () => {
+    const items = [{ ...ITEMS[0], count: 3 }, { ...ITEMS[1], count: 4 }]
+    const html = render('home', { items })
+    expect(tabs(html).map((tab) => tab.match(/aria-label="([^"]+)"/)?.[1])).toEqual(['Home, 3 unread', 'Inbox, 4 unread'])
+    // A tab without an icon has the one after its name alone.
+    expect(html.match(/>3<\/span>/g)).toHaveLength(2)
+    expect(html.match(/>4<\/span>/g)).toHaveLength(1)
   })
 })

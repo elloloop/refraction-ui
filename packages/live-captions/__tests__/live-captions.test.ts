@@ -3,6 +3,7 @@ import {
   visibleCues,
   formatCue,
   createLiveCaptions,
+  liveCaptionsVariants,
   type CaptionCue,
 } from '../src/index.js'
 
@@ -66,5 +67,17 @@ describe('createLiveCaptions', () => {
   it('returns a data-component data attribute', () => {
     const { dataAttributes } = createLiveCaptions()
     expect(dataAttributes['data-component']).toBe('live-captions')
+  })
+})
+
+describe('liveCaptionsVariants', () => {
+  it('fills the line in the flow of the page', () => {
+    expect(liveCaptionsVariants({ position: 'static' }).split(' ')).toContain('w-full')
+  })
+
+  it('stays between its insets over a film, so it does not stick out on the right', () => {
+    const classes = liveCaptionsVariants({ position: 'absolute' }).split(' ')
+    expect(classes).toEqual(expect.arrayContaining(['absolute', 'inset-x-0']))
+    expect(classes).not.toContain('w-full')
   })
 })

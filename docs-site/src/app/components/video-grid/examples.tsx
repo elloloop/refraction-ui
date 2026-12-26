@@ -5,81 +5,96 @@ import { VideoGrid } from '@refraction-ui/react-video-grid'
 import type { VideoTileData } from '@refraction-ui/react-video-grid'
 import { VideoTile, getVideoTileLabel } from '@refraction-ui/react-video-tile'
 import { Button } from '@refraction-ui/react-button'
-import { DemoCamera, DemoScreen, LiveDemoVideo } from '../../../components/demo-call-media'
+import { DemoScreen, LiveDemoVideo } from '../../../components/demo-call-media'
+import { CameraPicture, type Person } from '../video-tile/pictures'
 
 interface VideoGridExamplesProps {
-  section: 'small-group' | 'large-grid' | 'speaker-view' | 'media' | 'tile-options' | 'live-stream'
+  section: 'media' | 'small-group' | 'large-grid' | 'speaker-view' | 'tile-options' | 'branded' | 'live-stream'
 }
 
 /** Your participant type: VideoTileData plus whatever your call SDK hands you. */
-type CallParticipant = VideoTileData & { hue: number }
+type CallParticipant = VideoTileData & { person?: Person; hue?: number }
 
-const MEDIA_PARTICIPANTS: CallParticipant[] = [
-  { id: 'm1', name: 'Nora Ali', speaking: true, hue: 200 },
-  { id: 'm2', name: 'Owen Price', micState: 'muted', hue: 30 },
-  { id: 'm3', name: 'Owen Price', screenShare: true, hue: 0 },
-  { id: 'm4', name: 'Pia Berg', handRaised: true, hue: 300 },
+const PEOPLE: CallParticipant[] = [
+  { id: 'nora', name: 'Nora Ali', speaking: true, person: 'sky', hue: 200 },
+  { id: 'owen', name: 'Owen Price', micState: 'muted', person: 'night', hue: 30 },
+  { id: 'pia', name: 'Pia Berg', handRaised: true, person: 'clay', hue: 300 },
+  { id: 'theo', name: 'Theo Lindqvist', person: 'sand', hue: 90 },
+  { id: 'imani', name: 'Imani Okoro', micState: 'muted', person: 'leaf', hue: 140 },
+  { id: 'vera', name: 'Vera Kovac', person: 'dusk', hue: 260 },
 ]
 
-const SMALL_PARTICIPANTS: VideoTileData[] = [
-  { id: 'p1', name: 'Alice Chen', micState: 'on', speaking: true },
-  { id: 'p2', name: 'Bob Marley', micState: 'muted' },
-  { id: 'p3', name: 'Carol Nguyen', micState: 'on' },
-]
+/** Owen Price shares a screen: one more tile of the same person. */
+const SCREEN: CallParticipant = { id: 'owen-screen', name: 'Owen Price', screenShare: true }
 
-const LARGE_PARTICIPANTS: VideoTileData[] = Array.from({ length: 12 }, (_, i) => ({
-  id: `p${i + 1}`,
-  name: `Participant ${i + 1}`,
+const TOWN_HALL: VideoTileData[] = [
+  'Nora Ali',
+  'Owen Price',
+  'Carol Nguyen',
+  'Dev Anand',
+  'Elena Rossi',
+  'Femi Adeyemi',
+  'Greta Holm',
+  'Hugo Martin',
+  'Ines Duarte',
+  'Jonas Weber',
+  'Kaori Mori',
+  'Lars Dahl',
+].map((name, i) => ({
+  id: name,
+  name,
   micState: i % 3 === 0 ? ('muted' as const) : ('on' as const),
   speaking: i === 2,
 }))
 
-const SPEAKER_PARTICIPANTS: VideoTileData[] = [
-  { id: 'sp1', name: 'Maya Goldberg', micState: 'on', speaking: true, pinned: true },
-  { id: 'sp2', name: 'Liam Torres', micState: 'muted' },
-  { id: 'sp3', name: 'Priya Patel', micState: 'on' },
-  { id: 'sp4', name: 'James Kim', micState: 'on' },
-]
+const brand = {
+  '--rfr-video-grid-gap': '1rem',
+  '--rfr-video-grid-filmstrip-width': '7rem',
+  '--rfr-video-tile-radius': '1.5rem',
+  '--rfr-video-tile-name-radius': '9999px',
+} as React.CSSProperties
+
+const frame = 'rounded-[var(--card-radius,var(--radius))] border border-border bg-card p-4 sm:p-6'
+
+const camera = (p: CallParticipant) => (p.screenShare ? <DemoScreen /> : <CameraPicture person={p.person} />)
 
 export function VideoGridExamples({ section }: VideoGridExamplesProps) {
+  if (section === 'media') {
+    return (
+      <div className={frame}>
+        <VideoGrid aria-label="Weekly planning" participants={PEOPLE} renderMedia={camera} />
+      </div>
+    )
+  }
+
   if (section === 'small-group') {
     return (
-      <div className="rounded-xl border border-border bg-card p-6">
-        <VideoGrid participants={SMALL_PARTICIPANTS} layout="grid" />
+      <div className={frame}>
+        <VideoGrid aria-label="Cameras off" participants={PEOPLE.slice(0, 3)} />
       </div>
     )
   }
 
   if (section === 'large-grid') {
     return (
-      <div className="rounded-xl border border-border bg-card p-6">
-        <VideoGrid participants={LARGE_PARTICIPANTS} layout="grid" />
+      <div className={frame}>
+        <VideoGrid aria-label="Town hall" participants={TOWN_HALL} />
       </div>
     )
   }
 
   if (section === 'speaker-view') {
     return (
-      <div className="rounded-xl border border-border bg-card p-6">
-        <div className="h-80">
+      <div className={frame}>
+        <div className="h-[28rem]">
           <VideoGrid
-            participants={SPEAKER_PARTICIPANTS}
+            aria-label="Presentation"
+            participants={[SCREEN, ...PEOPLE.slice(0, 5)]}
             layout="speaker"
-            spotlightId="sp1"
+            spotlightId={SCREEN.id}
+            renderMedia={camera}
           />
         </div>
-      </div>
-    )
-  }
-
-  if (section === 'media') {
-    return (
-      <div className="rounded-xl border border-border bg-card p-6">
-        <VideoGrid
-          participants={MEDIA_PARTICIPANTS}
-          layout="grid"
-          renderMedia={(p) => (p.screenShare ? <DemoScreen /> : <DemoCamera hue={p.hue} />)}
-        />
       </div>
     )
   }
@@ -88,14 +103,18 @@ export function VideoGridExamples({ section }: VideoGridExamplesProps) {
     return <TileOptionsExample />
   }
 
+  if (section === 'branded') {
+    return (
+      <div className={frame} style={brand}>
+        <VideoGrid aria-label="Branded" participants={PEOPLE.slice(0, 4)} renderMedia={camera} />
+      </div>
+    )
+  }
+
   if (section === 'live-stream') {
     return (
-      <div className="rounded-xl border border-border bg-card p-6">
-        <VideoGrid
-          participants={MEDIA_PARTICIPANTS.filter((p) => !p.screenShare)}
-          layout="grid"
-          renderMedia={(p) => <LiveDemoVideo hue={p.hue} />}
-        />
+      <div className={frame}>
+        <VideoGrid participants={PEOPLE.slice(0, 3)} renderMedia={(p) => <LiveDemoVideo hue={p.hue} />} />
       </div>
     )
   }
@@ -126,15 +145,16 @@ function SpotlightIcon() {
 
 /** Speaker view where each filmstrip tile's button moves it into the spotlight. */
 function TileOptionsExample() {
-  const [spotlightId, setSpotlightId] = React.useState('m1')
+  const [spotlightId, setSpotlightId] = React.useState('nora')
   return (
-    <div className="rounded-xl border border-border bg-card p-6">
-      <div className="h-80">
+    <div className={frame}>
+      <div className="h-[28rem]">
         <VideoGrid
-          participants={MEDIA_PARTICIPANTS}
+          aria-label="Choose who is large"
+          participants={PEOPLE.slice(0, 5)}
           layout="speaker"
           spotlightId={spotlightId}
-          renderMedia={(p) => (p.screenShare ? <DemoScreen /> : <DemoCamera hue={p.hue} />)}
+          renderMedia={camera}
           renderTile={(p, { region, tileProps }) => (
             <VideoTile
               {...tileProps}
@@ -144,6 +164,7 @@ function TileOptionsExample() {
                   <Button
                     variant="outline"
                     size="icon-xs"
+                    className="size-7"
                     aria-label={`Spotlight ${getVideoTileLabel(p.name, p)}`}
                     onClick={() => setSpotlightId(p.id)}
                   >

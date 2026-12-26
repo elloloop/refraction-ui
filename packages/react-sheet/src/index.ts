@@ -8,8 +8,6 @@ export {
   SheetTitle,
   SheetDescription,
   SheetClose,
-  sheetOverlayStyles,
-  sheetContentVariants,
   type SheetSide,
   type SheetProps,
   type SheetTriggerProps,
@@ -21,3 +19,13 @@ export {
   type SheetDescriptionProps,
   type SheetCloseProps,
 } from './sheet.js'
+
+export {
+  sheetTokens,
+  sheetOverlayStyles,
+  sheetContentVariants,
+  sheetHeaderStyles,
+  sheetFooterStyles,
+  sheetTitleStyles,
+  sheetDescriptionStyles,
+} from './sheet.styles.js'

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'chart_ramps.dart';
 import 'hsl_color.dart';
 
 /// Semantic color tokens used by every Refraction UI widget.
@@ -135,16 +136,61 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
   final Color? _neutralForeground;
   final Color? _pending;
   final Color? _pendingForeground;
+  final Color? _primaryText;
+  final Color? _destructiveText;
+  final Color? _successText;
+  final Color? _warningText;
+  final Color? _infoText;
+  final Color? _pendingText;
+  final Color? _successForeground;
+  final Color? _warningForeground;
+  final Color? _infoForeground;
   final Color? _chart1;
   final Color? _chart2;
   final Color? _chart3;
   final Color? _chart4;
   final Color? _chart5;
 
-  /// White, used as the default foreground for filled status surfaces
-  /// ([positive], [caution], [pending]) whose base hue is dark enough to
-  /// carry white text/icons.
-  static const Color _statusForeground = Color(0xFFFFFFFF);
+  /// [color] as words or an icon on a surface of this palette, and on a light
+  /// wash of the color itself.
+  Color _asText(Color color) => ColorMath.readableOn(color, <Color>[
+    background,
+    card,
+    popover,
+    muted,
+    ColorMath.mix(background, color, 0.15),
+  ]);
+
+  /// [primary] as words or an icon on a surface. [primary] itself is a fill,
+  /// and can be too close to the surface to read.
+  Color get primaryText => _primaryText ?? _asText(primary);
+
+  /// [destructive] as words or an icon on a surface; see [primaryText].
+  Color get destructiveText => _destructiveText ?? _asText(destructive);
+
+  /// [success] as words or an icon on a surface; see [primaryText].
+  Color get successText => _successText ?? _asText(success);
+
+  /// [warning] as words or an icon on a surface; see [primaryText].
+  Color get warningText => _warningText ?? _asText(warning);
+
+  /// [info] as words or an icon on a surface; see [primaryText].
+  Color get infoText => _infoText ?? _asText(info);
+
+  /// [pending] as words or an icon on a surface; see [primaryText].
+  Color get pendingText => _pendingText ?? _asText(pending);
+
+  /// Foreground for content on [success]. Defaults to white or near-black,
+  /// whichever can be read.
+  Color get successForeground =>
+      _successForeground ?? ColorMath.onColor(success);
+
+  /// Foreground for content on [warning]; see [successForeground].
+  Color get warningForeground =>
+      _warningForeground ?? ColorMath.onColor(warning);
+
+  /// Foreground for content on [info]; see [successForeground].
+  Color get infoForeground => _infoForeground ?? ColorMath.onColor(info);
 
   /// Hover step for [primary] surfaces. Defaults to [primary] darkened ~6%.
   Color get primaryHover => _primaryHover ?? ColorMath.darken(primary, 0.06);
@@ -158,8 +204,11 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
   Color get primarySoft =>
       _primarySoft ?? ColorMath.mix(background, primary, 0.12);
 
-  /// Foreground for text/icons drawn on [primarySoft]. Defaults to [primary].
-  Color get primarySoftForeground => _primarySoftForeground ?? primary;
+  /// Foreground for text/icons drawn on [primarySoft]. Defaults to
+  /// [primary], darker or lighter where that is needed to read it.
+  Color get primarySoftForeground =>
+      _primarySoftForeground ??
+      ColorMath.readableOn(primary, <Color>[primarySoft]);
 
   /// Gradient stops for a brand-gradient fill. Defaults to a flat
   /// `[primary, primary]` so a gradient paint is visually identical to a solid
@@ -179,8 +228,11 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
   Color get tertiarySoft =>
       _tertiarySoft ?? ColorMath.mix(background, tertiary, 0.12);
 
-  /// Foreground for content on [tertiarySoft]. Defaults to [tertiary].
-  Color get tertiarySoftForeground => _tertiarySoftForeground ?? tertiary;
+  /// Foreground for content on [tertiarySoft]. Defaults to
+  /// [tertiary], darker or lighter where that is needed to read it.
+  Color get tertiarySoftForeground =>
+      _tertiarySoftForeground ??
+      ColorMath.readableOn(tertiary, <Color>[tertiarySoft]);
 
   /// Placeholder text color for empty inputs. Defaults to [mutedForeground].
   Color get placeholder => _placeholder ?? mutedForeground;
@@ -190,21 +242,34 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
   Color get surfaceSubtle => _surfaceSubtle ?? muted;
 
   /// A hairline border, lighter than [border]. Defaults to [border] pulled
-  /// ~50% toward [background].
+  /// toward [background] or [card], whichever is more like it, so that the
+  /// line can be seen on both.
   Color get borderSubtle =>
-      _borderSubtle ?? ColorMath.mix(border, background, 0.5);
+      _borderSubtle ??
+      ColorMath.mix(
+        border,
+        ColorMath.contrast(border, card) <
+                ColorMath.contrast(border, background)
+            ? card
+            : background,
+        0.375,
+      );
 
   /// Positive/confirmation status color. Defaults to [success].
   Color get positive => _positive ?? success;
 
-  /// Foreground for content on [positive]. Defaults to white.
-  Color get positiveForeground => _positiveForeground ?? _statusForeground;
+  /// Foreground for content on [positive]. Defaults to white or
+  /// near-black, whichever can be read.
+  Color get positiveForeground =>
+      _positiveForeground ?? ColorMath.onColor(positive);
 
   /// Caution status color (softer than [destructive]). Defaults to [warning].
   Color get caution => _caution ?? warning;
 
-  /// Foreground for content on [caution]. Defaults to white.
-  Color get cautionForeground => _cautionForeground ?? _statusForeground;
+  /// Foreground for content on [caution]. Defaults to white or
+  /// near-black, whichever can be read.
+  Color get cautionForeground =>
+      _cautionForeground ?? ColorMath.onColor(caution);
 
   /// "Completed"/done status color. Defaults to [success].
   Color get done => _done ?? success;
@@ -213,60 +278,51 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
   /// [mutedForeground] — a mid gray independent of the brand hue.
   Color get neutral => _neutral ?? mutedForeground;
 
-  /// Foreground for content on [neutral]. Defaults to [foreground].
-  Color get neutralForeground => _neutralForeground ?? foreground;
+  /// Foreground for content on [neutral]. Defaults to white or
+  /// near-black, whichever can be read.
+  Color get neutralForeground =>
+      _neutralForeground ?? ColorMath.onColor(neutral);
 
   /// Pending/in-progress status color. Defaults to [warning].
   Color get pending => _pending ?? warning;
 
-  /// Foreground for content on [pending]. Defaults to white.
-  Color get pendingForeground => _pendingForeground ?? _statusForeground;
+  /// Foreground for content on [pending]. Defaults to white or
+  /// near-black, whichever can be read.
+  Color get pendingForeground =>
+      _pendingForeground ?? ColorMath.onColor(pending);
 
-  /// First categorical chart color. Defaults to [primary].
-  Color get chart1 => _chart1 ?? primary;
+  /// First categorical chart color. Defaults to [primary], made as much darker
+  /// or lighter as it takes to be 3:1 on [card].
+  Color get chart1 => _chart1 ?? _onCard(primary);
 
-  /// Second categorical chart color. Defaults to [primary] hue-rotated 45°, or
-  /// to a fixed color when [primary] has next to no color of its own.
-  Color get chart2 => _chart2 ?? _chart(45, _ramp2);
+  /// Second categorical chart color.
+  ///
+  /// The built-in palettes, and any other with the [primary] of one of them,
+  /// have four colors that go with it: any two of the five can be told apart,
+  /// by people who see less red or green too. Another [primary] is hue-rotated
+  /// 45° and made 3:1 on [card], which does not promise that. Set [chart1] to
+  /// [chart5] where the colors have to be told apart. A [primary] with next to
+  /// no color of its own has the colors of the default palette.
+  Color get chart2 => _chart2 ?? _chart(0, 45);
 
-  /// Third categorical chart color. Defaults to [primary] hue-rotated 135°, or
-  /// to a fixed color when [primary] has next to no color of its own.
-  Color get chart3 => _chart3 ?? _chart(135, _ramp3);
+  /// Third categorical chart color. As [chart2], with 135°.
+  Color get chart3 => _chart3 ?? _chart(1, 135);
 
-  /// Fourth categorical chart color. Defaults to [primary] hue-rotated 215°, or
-  /// to a fixed color when [primary] has next to no color of its own.
-  Color get chart4 => _chart4 ?? _chart(215, _ramp4);
+  /// Fourth categorical chart color. As [chart2], with 215°.
+  Color get chart4 => _chart4 ?? _chart(2, 215);
 
-  /// Fifth categorical chart color. Defaults to [primary] hue-rotated 300°, or
-  /// to a fixed color when [primary] has next to no color of its own.
-  Color get chart5 => _chart5 ?? _chart(300, _ramp5);
+  /// Fifth categorical chart color. As [chart2], with 300°.
+  Color get chart5 => _chart5 ?? _chart(3, 300);
 
-  // Rotating the hue of black, white or a gray gives that same gray, so a
-  // palette built on one takes these, for a light and a dark background.
-  static const _ramp2 = (
-    HSLColor.fromAHSL(1, 173, 0.8, 0.36),
-    HSLColor.fromAHSL(1, 173, 0.7, 0.5),
-  );
-  static const _ramp3 = (
-    HSLColor.fromAHSL(1, 38, 0.92, 0.5),
-    HSLColor.fromAHSL(1, 38, 0.92, 0.6),
-  );
-  static const _ramp4 = (
-    HSLColor.fromAHSL(1, 330, 0.65, 0.5),
-    HSLColor.fromAHSL(1, 330, 0.6, 0.65),
-  );
-  static const _ramp5 = (
-    HSLColor.fromAHSL(1, 201, 0.96, 0.42),
-    HSLColor.fromAHSL(1, 201, 0.9, 0.55),
-  );
-
-  Color _chart(double degrees, (HSLColor, HSLColor) ramp) {
-    if (ColorMath.chroma(primary) >= 0.2) {
-      return ColorMath.rotateHue(primary, degrees);
-    }
-    final (light, dark) = ramp;
-    return (background.computeLuminance() > 0.18 ? light : dark).toColor();
+  Color _chart(int index, double degrees) {
+    final ramp = chartRamp(
+      primary,
+      dark: background.computeLuminance() <= 0.18,
+    );
+    return _onCard(ramp?[index] ?? ColorMath.rotateHue(primary, degrees));
   }
+
+  Color _onCard(Color color) => ColorMath.readableOn(color, [card], minimum: 3);
 
   /// Creates a [RefractionColors] palette.
   ///
@@ -321,6 +377,15 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
     Color? neutralForeground,
     Color? pending,
     Color? pendingForeground,
+    Color? primaryText,
+    Color? destructiveText,
+    Color? successText,
+    Color? warningText,
+    Color? infoText,
+    Color? pendingText,
+    Color? successForeground,
+    Color? warningForeground,
+    Color? infoForeground,
     Color? chart1,
     Color? chart2,
     Color? chart3,
@@ -347,6 +412,15 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
        _neutralForeground = neutralForeground,
        _pending = pending,
        _pendingForeground = pendingForeground,
+       _primaryText = primaryText,
+       _destructiveText = destructiveText,
+       _successText = successText,
+       _warningText = warningText,
+       _infoText = infoText,
+       _pendingText = pendingText,
+       _successForeground = successForeground,
+       _warningForeground = warningForeground,
+       _infoForeground = infoForeground,
        _chart1 = chart1,
        _chart2 = chart2,
        _chart3 = chart3,
@@ -360,10 +434,10 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
     primaryForeground: Color(0xFFFFFFFF),
     secondary: Color(0xFFF5F5F7),
     secondaryForeground: Color(0xFF000000),
-    destructive: Color(0xFFFF3B30),
+    destructive: Color(0xFFEA0C00),
     destructiveForeground: Color(0xFFFFFFFF),
     muted: Color(0xFFF5F5F7),
-    mutedForeground: Color(0xFF8E8E93),
+    mutedForeground: Color(0xFF6F6F74),
     accent: Color(0xFFF5F5F7),
     accentForeground: Color(0xFF000000),
     background: Color(0xFFFFFFFF),
@@ -374,7 +448,7 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
     popoverForeground: Color(0xFF000000),
     border: Color(0xFFE5E5EA),
     input: Color(0xFFE5E5EA),
-    ring: Color(0xFFD1D1D6),
+    ring: Color(0xFF93939F),
     success: Color(0xFF22C55E),
     warning: Color(0xFFF59E0B),
     info: Color(0xFF2196F3),
@@ -387,10 +461,10 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
     primaryForeground: Color(0xFF000000),
     secondary: Color(0xFF1C1C1E),
     secondaryForeground: Color(0xFFFFFFFF),
-    destructive: Color(0xFFFF453A),
+    destructive: Color(0xFFEA0D00),
     destructiveForeground: Color(0xFFFFFFFF),
-    muted: Color(0xFF1C1C1E),
-    mutedForeground: Color(0xFF8E8E93),
+    muted: Color(0xFF2A2A2C),
+    mutedForeground: Color(0xFF949499),
     accent: Color(0xFF2C2C2E),
     accentForeground: Color(0xFFFFFFFF),
     background: Color(0xFF000000),
@@ -401,7 +475,7 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
     popoverForeground: Color(0xFFFFFFFF),
     border: Color(0xFF38383A),
     input: Color(0xFF38383A),
-    ring: Color(0xFF48484A),
+    ring: Color(0xFF5A5A5C),
     success: Color(0xFF22C55E),
     warning: Color(0xFFF59E0B),
     info: Color(0xFF2196F3),
@@ -411,13 +485,13 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
   /// a crisp neutral surface for high-confidence financial UI.
   static const RefractionColors fintechLight = RefractionColors(
     primary: Color(0xFF00D632),
-    primaryForeground: Color(0xFFFFFFFF),
+    primaryForeground: Color(0xFF17171C),
     secondary: Color(0xFFE9F2EB),
     secondaryForeground: Color(0xFF051810),
-    destructive: Color(0xFFE43A45),
+    destructive: Color(0xFFE22834),
     destructiveForeground: Color(0xFFFFFFFF),
     muted: Color(0xFFF1F4F7),
-    mutedForeground: Color(0xFF758394),
+    mutedForeground: Color(0xFF637080),
     accent: Color(0xFFF1F4F7),
     accentForeground: Color(0xFF051810),
     background: Color(0xFFF6F8FA),
@@ -428,7 +502,7 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
     popoverForeground: Color(0xFF051810),
     border: Color(0xFFEAEDF0),
     input: Color(0xFFEAEDF0),
-    ring: Color(0xFF00D632),
+    ring: Color(0xFF00A627),
     success: Color(0xFF22C55E),
     warning: Color(0xFFF59E0B),
     info: Color(0xFF2196F3),
@@ -441,9 +515,9 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
     primaryForeground: Color(0xFF051810),
     secondary: Color(0xFF18382A),
     secondaryForeground: Color(0xFF05FF3E),
-    destructive: Color(0xFFFF4D5A),
+    destructive: Color(0xFFEB0011),
     destructiveForeground: Color(0xFFFFFFFF),
-    muted: Color(0xFF161920),
+    muted: Color(0xFF222731),
     mutedForeground: Color(0xFF8193A7),
     accent: Color(0xFF252A36),
     accentForeground: Color(0xFFFFFFFF),
@@ -465,13 +539,13 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
   /// soft coral accents — Flo/Headspace inspired.
   static const RefractionColors wellnessLight = RefractionColors(
     primary: Color(0xFFFF6E66),
-    primaryForeground: Color(0xFFFFFFFF),
+    primaryForeground: Color(0xFF17171C),
     secondary: Color(0xFFF2EFE9),
     secondaryForeground: Color(0xFF4A443C),
-    destructive: Color(0xFFE0423A),
+    destructive: Color(0xFFDE332B),
     destructiveForeground: Color(0xFFFFFFFF),
     muted: Color(0xFFF2EFE9),
-    mutedForeground: Color(0xFF918D88),
+    mutedForeground: Color(0xFF6E6B66),
     accent: Color(0xFFF2EFE9),
     accentForeground: Color(0xFF4A443C),
     background: Color(0xFFFCFBF8),
@@ -482,7 +556,7 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
     popoverForeground: Color(0xFF2A2320),
     border: Color(0xFFE8E5DF),
     input: Color(0xFFE8E5DF),
-    ring: Color(0xFFFFb6b3),
+    ring: Color(0xFFFF5650),
     success: Color(0xFF22C55E),
     warning: Color(0xFFF59E0B),
     info: Color(0xFF2196F3),
@@ -494,11 +568,11 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
     primary: Color(0xFFFF837D),
     primaryForeground: Color(0xFF2A2320),
     secondary: Color(0xFF4D4139),
-    secondaryForeground: Color(0xFFFF837D),
-    destructive: Color(0xFFFF524A),
+    secondaryForeground: Color(0xFFFF928C),
+    destructive: Color(0xFFEB0A00),
     destructiveForeground: Color(0xFFFFFFFF),
     muted: Color(0xFF3A3029),
-    mutedForeground: Color(0xFF998A82),
+    mutedForeground: Color(0xFFA69891),
     accent: Color(0xFF3A3029),
     accentForeground: Color(0xFFE8E5DF),
     background: Color(0xFF201B18),
@@ -522,10 +596,10 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
     primaryForeground: Color(0xFFFFFFFF),
     secondary: Color(0xFFE6E5FC),
     secondaryForeground: Color(0xFF1E177A),
-    destructive: Color(0xFFEF4444),
+    destructive: Color(0xFFE91414),
     destructiveForeground: Color(0xFFFFFFFF),
     muted: Color(0xFFF3F4F6),
-    mutedForeground: Color(0xFF6B7280),
+    mutedForeground: Color(0xFF686E7C),
     accent: Color(0xFFF3F4F6),
     accentForeground: Color(0xFF111827),
     background: Color(0xFFFFFFFF),
@@ -545,10 +619,10 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
   /// Creative palette, dark mode. Indigo primaries on near-black surfaces
   /// for an OLED-friendly creative-tool aesthetic.
   static const RefractionColors creativeDark = RefractionColors(
-    primary: Color(0xFF6366F1),
+    primary: Color(0xFF6164F1),
     primaryForeground: Color(0xFFFFFFFF),
     secondary: Color(0xFF1A1A40),
-    secondaryForeground: Color(0xFF6366F1),
+    secondaryForeground: Color(0xFF787BF3),
     destructive: Color(0xFF7F1D1D),
     destructiveForeground: Color(0xFFFFFFFF),
     muted: Color(0xFF27272A),
@@ -573,13 +647,13 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
   /// clean grays — designed for long-session task and tracking apps.
   static const RefractionColors productivityLight = RefractionColors(
     primary: Color(0xFF3B82F6),
-    primaryForeground: Color(0xFFFFFFFF),
+    primaryForeground: Color(0xFF17171C),
     secondary: Color(0xFFEFF6FF),
     secondaryForeground: Color(0xFF153F77),
     destructive: Color(0xFFDC2626),
     destructiveForeground: Color(0xFFFFFFFF),
     muted: Color(0xFFF4F4F5),
-    mutedForeground: Color(0xFF71717A),
+    mutedForeground: Color(0xFF6D6D76),
     accent: Color(0xFFF4F4F5),
     accentForeground: Color(0xFF18181B),
     background: Color(0xFFFAFAFA),
@@ -627,7 +701,7 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
     primary: HslColor.parse('250 50% 50%'),
     primaryForeground: HslColor.parse('0 0% 100%'),
     secondary: HslColor.parse('240 5% 96%'),
-    secondaryForeground: HslColor.parse('240 4% 44%'),
+    secondaryForeground: HslColor.parse('240 4% 22%'),
     destructive: HslColor.parse('0 84% 50%'),
     destructiveForeground: HslColor.parse('0 0% 100%'),
     muted: HslColor.parse('240 5% 96%'),
@@ -652,7 +726,7 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
     primary: HslColor.parse('250 50% 65%'),
     primaryForeground: HslColor.parse('240 10% 4%'),
     secondary: HslColor.parse('240 5% 16%'),
-    secondaryForeground: HslColor.parse('240 5% 65%'),
+    secondaryForeground: HslColor.parse('240 5% 88%'),
     destructive: HslColor.parse('0 63% 31%'),
     destructiveForeground: HslColor.parse('0 0% 98%'),
     muted: HslColor.parse('240 5% 16%'),
@@ -677,7 +751,7 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
     primary: HslColor.parse('220 90% 45%'),
     primaryForeground: HslColor.parse('0 0% 100%'),
     secondary: HslColor.parse('220 5% 96%'),
-    secondaryForeground: HslColor.parse('220 5% 40%'),
+    secondaryForeground: HslColor.parse('220 5% 22%'),
     destructive: HslColor.parse('0 72% 45%'),
     destructiveForeground: HslColor.parse('0 0% 100%'),
     muted: HslColor.parse('220 5% 96%'),
@@ -702,7 +776,7 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
     primary: HslColor.parse('220 85% 60%'),
     primaryForeground: HslColor.parse('0 0% 7%'),
     secondary: HslColor.parse('220 5% 16%'),
-    secondaryForeground: HslColor.parse('220 5% 65%'),
+    secondaryForeground: HslColor.parse('220 5% 88%'),
     destructive: HslColor.parse('0 63% 31%'),
     destructiveForeground: HslColor.parse('0 0% 98%'),
     muted: HslColor.parse('220 5% 16%'),
@@ -727,7 +801,7 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
     primary: HslColor.parse('350 85% 46%'),
     primaryForeground: HslColor.parse('0 0% 100%'),
     secondary: HslColor.parse('30 15% 95%'),
-    secondaryForeground: HslColor.parse('25 10% 40%'),
+    secondaryForeground: HslColor.parse('25 10% 22%'),
     destructive: HslColor.parse('0 72% 45%'),
     destructiveForeground: HslColor.parse('0 0% 100%'),
     muted: HslColor.parse('30 15% 95%'),
@@ -752,7 +826,7 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
     primary: HslColor.parse('350 80% 65%'),
     primaryForeground: HslColor.parse('15 15% 5%'),
     secondary: HslColor.parse('20 10% 16%'),
-    secondaryForeground: HslColor.parse('25 10% 65%'),
+    secondaryForeground: HslColor.parse('25 10% 88%'),
     destructive: HslColor.parse('0 63% 31%'),
     destructiveForeground: HslColor.parse('0 0% 98%'),
     muted: HslColor.parse('20 10% 16%'),
@@ -777,7 +851,7 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
     primary: HslColor.parse('190 80% 32%'),
     primaryForeground: HslColor.parse('0 0% 100%'),
     secondary: HslColor.parse('200 8% 95%'),
-    secondaryForeground: HslColor.parse('210 8% 40%'),
+    secondaryForeground: HslColor.parse('210 8% 22%'),
     destructive: HslColor.parse('0 72% 45%'),
     destructiveForeground: HslColor.parse('0 0% 100%'),
     muted: HslColor.parse('200 8% 95%'),
@@ -802,7 +876,7 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
     primary: HslColor.parse('190 70% 50%'),
     primaryForeground: HslColor.parse('210 15% 5%'),
     secondary: HslColor.parse('210 8% 16%'),
-    secondaryForeground: HslColor.parse('210 8% 65%'),
+    secondaryForeground: HslColor.parse('210 8% 88%'),
     destructive: HslColor.parse('0 63% 31%'),
     destructiveForeground: HslColor.parse('0 0% 98%'),
     muted: HslColor.parse('210 8% 16%'),
@@ -827,7 +901,7 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
     primary: HslColor.parse('265 80% 55%'),
     primaryForeground: HslColor.parse('0 0% 100%'),
     secondary: HslColor.parse('240 8% 93%'),
-    secondaryForeground: HslColor.parse('240 6% 40%'),
+    secondaryForeground: HslColor.parse('240 6% 22%'),
     destructive: HslColor.parse('0 72% 45%'),
     destructiveForeground: HslColor.parse('0 0% 100%'),
     muted: HslColor.parse('240 8% 93%'),
@@ -852,7 +926,7 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
     primary: HslColor.parse('265 75% 65%'),
     primaryForeground: HslColor.parse('260 15% 5%'),
     secondary: HslColor.parse('260 6% 16%'),
-    secondaryForeground: HslColor.parse('260 6% 65%'),
+    secondaryForeground: HslColor.parse('260 6% 88%'),
     destructive: HslColor.parse('0 63% 31%'),
     destructiveForeground: HslColor.parse('0 0% 98%'),
     muted: HslColor.parse('260 6% 16%'),
@@ -877,7 +951,7 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
     primary: HslColor.parse('210 10% 23%'),
     primaryForeground: HslColor.parse('0 0% 100%'),
     secondary: HslColor.parse('210 12% 94%'),
-    secondaryForeground: HslColor.parse('210 10% 40%'),
+    secondaryForeground: HslColor.parse('210 10% 22%'),
     destructive: HslColor.parse('0 72% 45%'),
     destructiveForeground: HslColor.parse('0 0% 100%'),
     muted: HslColor.parse('210 12% 94%'),
@@ -902,7 +976,7 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
     primary: HslColor.parse('210 10% 80%'),
     primaryForeground: HslColor.parse('210 15% 5%'),
     secondary: HslColor.parse('210 8% 14%'),
-    secondaryForeground: HslColor.parse('210 8% 65%'),
+    secondaryForeground: HslColor.parse('210 8% 88%'),
     destructive: HslColor.parse('0 63% 31%'),
     destructiveForeground: HslColor.parse('0 0% 98%'),
     muted: HslColor.parse('210 8% 14%'),
@@ -984,6 +1058,15 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
     Color? neutralForeground,
     Color? pending,
     Color? pendingForeground,
+    Color? primaryText,
+    Color? destructiveText,
+    Color? successText,
+    Color? warningText,
+    Color? infoText,
+    Color? pendingText,
+    Color? successForeground,
+    Color? warningForeground,
+    Color? infoForeground,
     Color? chart1,
     Color? chart2,
     Color? chart3,
@@ -1037,6 +1120,15 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
       neutralForeground: neutralForeground ?? _neutralForeground,
       pending: pending ?? _pending,
       pendingForeground: pendingForeground ?? _pendingForeground,
+      primaryText: primaryText ?? _primaryText,
+      destructiveText: destructiveText ?? _destructiveText,
+      successText: successText ?? _successText,
+      warningText: warningText ?? _warningText,
+      infoText: infoText ?? _infoText,
+      pendingText: pendingText ?? _pendingText,
+      successForeground: successForeground ?? _successForeground,
+      warningForeground: warningForeground ?? _warningForeground,
+      infoForeground: infoForeground ?? _infoForeground,
       chart1: chart1 ?? _chart1,
       chart2: chart2 ?? _chart2,
       chart3: chart3 ?? _chart3,
@@ -1158,6 +1250,15 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
         other.pendingForeground,
         t,
       ),
+      primaryText: Color.lerp(primaryText, other.primaryText, t),
+      destructiveText: Color.lerp(destructiveText, other.destructiveText, t),
+      successText: Color.lerp(successText, other.successText, t),
+      warningText: Color.lerp(warningText, other.warningText, t),
+      infoText: Color.lerp(infoText, other.infoText, t),
+      pendingText: Color.lerp(pendingText, other.pendingText, t),
+      successForeground: Color.lerp(successForeground, other.successForeground, t),
+      warningForeground: Color.lerp(warningForeground, other.warningForeground, t),
+      infoForeground: Color.lerp(infoForeground, other.infoForeground, t),
       chart1: Color.lerp(chart1, other.chart1, t),
       chart2: Color.lerp(chart2, other.chart2, t),
       chart3: Color.lerp(chart3, other.chart3, t),

@@ -1,9 +1,14 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../internal/button_colors.dart';
+import '../internal/button_look.dart';
 import '../internal/label_tooltip.dart';
 import '../internal/menu_host.dart';
+import '../internal/menu_look.dart';
 import '../internal/pressable.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'button.dart';
 import 'dropdown_menu.dart';
@@ -18,6 +23,57 @@ enum RefractionSplitButtonMenuAlign {
 
   /// The menu ends where the button ends.
   end,
+}
+
+/// The look of a [RefractionSplitButton], down to the pixel.
+///
+/// What a field leaves out comes from the theme's tokens.
+class RefractionSplitButtonStyle
+    extends RefractionComponentStyle<RefractionSplitButtonStyle> {
+  /// The look of both parts. The corners where they meet stay square, and the
+  /// caret has no padding. What it leaves out comes from the theme's
+  /// [RefractionButtonStyle].
+  final RefractionButtonStyle? button;
+
+  /// The line between the parts, where they have no outline to share. Defaults
+  /// to a quarter of the text's colour.
+  final Color? dividerColor;
+
+  /// The width of that line.
+  final double? dividerWidth;
+
+  /// The width of the caret part. It is as wide as it is high by default.
+  final double? caretWidth;
+
+  /// The size of the arrow.
+  final double? caretSize;
+
+  /// The tint over the caret part while its menu is open. Defaults to a hint of
+  /// the arrow's colour.
+  final Color? caretOpenTint;
+
+  /// Creates a style. Everything is optional.
+  const RefractionSplitButtonStyle({
+    this.button,
+    this.dividerColor,
+    this.dividerWidth,
+    this.caretWidth,
+    this.caretSize,
+    this.caretOpenTint,
+  });
+
+  @override
+  RefractionSplitButtonStyle merge(RefractionSplitButtonStyle? other) {
+    if (other == null) return this;
+    return RefractionSplitButtonStyle(
+      button: button?.merge(other.button) ?? other.button,
+      dividerColor: dividerColor ?? other.dividerColor,
+      dividerWidth: dividerWidth ?? other.dividerWidth,
+      caretWidth: caretWidth ?? other.caretWidth,
+      caretSize: caretSize ?? other.caretSize,
+      caretOpenTint: caretOpenTint ?? other.caretOpenTint,
+    );
+  }
 }
 
 /// A main action joined to a caret that opens a menu of other actions.
@@ -78,6 +134,9 @@ class RefractionSplitButton extends StatefulWidget {
   /// Called when the menu opens and closes.
   final ValueChanged<bool>? onOpenChanged;
 
+  /// The look of this one split button, before the theme's own style.
+  final RefractionSplitButtonStyle? style;
+
   /// Creates a split button.
   const RefractionSplitButton({
     super.key,
@@ -93,6 +152,7 @@ class RefractionSplitButton extends StatefulWidget {
     this.menuWidth = 220,
     this.minTapTarget = 44,
     this.onOpenChanged,
+    this.style,
   }) : assert(menuWidth > 0, 'menuWidth must be more than 0'),
        assert(minTapTarget >= 0, 'minTapTarget must not be negative');
 
@@ -152,6 +212,39 @@ class _RefractionSplitButtonState extends State<RefractionSplitButton> {
     return KeyEventResult.ignored;
   }
 
+  RefractionSplitButtonStyle? get _themed =>
+      context.refractionTheme.componentStyle<RefractionSplitButtonStyle>();
+
+  RefractionSplitButtonStyle? get _look =>
+      widget.style?.merge(_themed) ?? _themed;
+
+  /// The look both parts have in common.
+  RefractionButtonStyle? get _button => buttonLook(
+    context.refractionTheme,
+    [widget.style?.button, _themed?.button],
+    widget.variant,
+    widget.size,
+  );
+
+  double get _height {
+    final theme = context.refractionTheme;
+    return _button?.height ??
+        switch (widget.size) {
+          RefractionButtonSize.sm => theme.controlHeightSm,
+          RefractionButtonSize.lg => theme.controlHeightLg,
+          _ => theme.controlHeightMd,
+        };
+  }
+
+  /// The caret's painted width. [_caretRoom] is what it takes with the extra
+  /// room for a finger.
+  double get _caretWidth => _look?.caretWidth ?? _height;
+
+  double get _caretRoom => math.max(_caretWidth, widget.minTapTarget);
+
+  /// The room for a finger above the button, and below it.
+  double get _roomAround => math.max(0, (widget.minTapTarget - _height) / 2);
+
   Widget _part({
     required bool isCaret,
     required VoidCallback? onPressed,
@@ -160,53 +253,164 @@ class _RefractionSplitButtonState extends State<RefractionSplitButton> {
     required Widget child,
   }) {
     final theme = context.refractionTheme;
+    final type = theme.resolvedTypography;
+    final look = _look;
+    final button = _button;
     final size = widget.size;
-    final height = switch (size) {
-      RefractionButtonSize.sm => theme.controlHeightSm,
-      RefractionButtonSize.lg => theme.controlHeightLg,
-      _ => theme.controlHeightMd,
-    };
-    final padding = switch (size) {
-      RefractionButtonSize.sm => theme.spacingMd,
-      RefractionButtonSize.lg => 32.0,
-      RefractionButtonSize.icon => 0.0,
-      RefractionButtonSize.defaultSize => theme.spacingLg,
-    };
+    final height = _height;
     final enabled = onPressed != null;
     final colors = buttonColors(
       widget.variant,
-      theme.colors,
+      theme,
       hovered: hovered,
       enabled: enabled,
+      style: button,
     );
-    final outlined = colors.border != null;
-    final line = BorderSide(color: colors.border ?? Colors.transparent);
-    // The parts share one edge where they meet: the caret draws it.
-    final border = focused
-        ? Border.all(color: theme.colors.ring, width: 2)
-        : BorderDirectional(
-            top: outlined ? line : BorderSide.none,
-            bottom: outlined ? line : BorderSide.none,
-            start: isCaret
-                ? BorderSide(
-                    color:
-                        colors.border ??
-                        colors.foreground.withValues(
-                          alpha: colors.foreground.a * 0.25,
-                        ),
-                  )
-                : outlined
-                ? line
-                : BorderSide.none,
-            end: isCaret && outlined ? line : BorderSide.none,
-          );
-    final radius = Radius.circular(theme.radiusMd);
+    final open = isCaret && _menu.controller.isOpen;
+    Color ink(double strength) =>
+        colors.foreground.withValues(alpha: colors.foreground.a * strength);
+    final background = open
+        ? Color.alphaBlend(look?.caretOpenTint ?? ink(0.12), colors.background)
+        : colors.background;
 
-    return ConstrainedBox(
-      constraints: BoxConstraints(
-        minWidth: widget.minTapTarget,
-        minHeight: widget.minTapTarget,
+    final borderWidth = button?.borderWidth ?? theme.borderWidth;
+    final outlined = colors.border != null && borderWidth > 0;
+    final line = outlined
+        ? BorderSide(color: colors.border!, width: borderWidth)
+        : BorderSide.none;
+    // Square where the parts meet, on the right of the action or on its left.
+    final corners =
+        button?.borderRadius ?? BorderRadius.circular(theme.radiusMd);
+    final ltr = Directionality.of(context) == TextDirection.ltr;
+    final borderRadius = isCaret == ltr
+        ? BorderRadius.only(
+            topRight: corners.topRight,
+            bottomRight: corners.bottomRight,
+          )
+        : BorderRadius.only(
+            topLeft: corners.topLeft,
+            bottomLeft: corners.bottomLeft,
+          );
+
+    final padding =
+        button?.padding ??
+        switch (size) {
+          RefractionButtonSize.sm => EdgeInsets.symmetric(
+            horizontal: theme.spacingMd,
+            vertical: theme.spacingXs,
+          ),
+          RefractionButtonSize.lg => EdgeInsets.symmetric(
+            horizontal: theme.spacingLg * 2,
+            vertical: theme.spacingSm,
+          ),
+          RefractionButtonSize.icon => EdgeInsets.zero,
+          RefractionButtonSize.defaultSize => EdgeInsets.symmetric(
+            horizontal: theme.spacingLg,
+            vertical: theme.spacingXs,
+          ),
+        };
+    final textStyle =
+        switch (size) {
+              RefractionButtonSize.sm => type.caption,
+              RefractionButtonSize.lg => type.body.apply(fontSizeFactor: 8 / 7),
+              _ => type.body,
+            }
+            .copyWith(
+              fontWeight: type.label.fontWeight,
+              decoration:
+                  widget.variant == RefractionButtonVariant.link && hovered
+                  ? TextDecoration.underline
+                  : TextDecoration.none,
+            )
+            .merge(button?.textStyle)
+            .copyWith(color: colors.foreground);
+
+    Widget content = DefaultTextStyle.merge(
+      style: textStyle,
+      child: IconTheme.merge(
+        data: IconThemeData(
+          size: isCaret ? look?.caretSize ?? 16 : 16,
+          color: colors.foreground,
+        ),
+        child: child,
       ),
+    );
+    if (isCaret && !outlined) {
+      // Without a fill there are no edges for the line to run between, so it is
+      // a short one.
+      final filled =
+          buttonColors(
+            widget.variant,
+            theme,
+            hovered: false,
+            enabled: true,
+            style: button,
+          ).background.a >
+          0;
+      content = Stack(
+        alignment: Alignment.center,
+        fit: StackFit.passthrough,
+        children: [
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: FractionallySizedBox(
+              heightFactor: filled ? 1 : 0.5,
+              child: SizedBox(
+                width: look?.dividerWidth ?? math.max(1, theme.borderWidth),
+                child: ColoredBox(color: look?.dividerColor ?? ink(0.25)),
+              ),
+            ),
+          ),
+          Center(child: content),
+        ],
+      );
+    } else {
+      content = Center(widthFactor: 1, heightFactor: 1, child: content);
+    }
+
+    Widget part = Padding(
+      // Room for a finger above and below. The parts stay equally high when a
+      // label takes more than one line.
+      padding: EdgeInsets.symmetric(vertical: _roomAround),
+      child: ButtonBox(
+        focusRing: focused ? button?.focusRingColor ?? theme.colors.ring : null,
+        constraints: BoxConstraints(
+          // The caret is as high as the action, whatever the label needs.
+          minHeight: isCaret ? double.infinity : height,
+          minWidth: isCaret
+              ? _caretWidth
+              : size == RefractionButtonSize.icon
+              ? height
+              : 0,
+          maxWidth: isCaret ? _caretWidth : double.infinity,
+        ),
+        padding: isCaret ? null : padding,
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: borderRadius,
+          boxShadow: button?.shadow,
+          border: outlined
+              ? BorderDirectional(
+                  top: line,
+                  bottom: line,
+                  start: line,
+                  // The parts share the edge where they meet: the caret has it.
+                  end: isCaret ? line : BorderSide.none,
+                )
+              : null,
+        ),
+        child: content,
+      ),
+    );
+    if (isCaret && (button?.shadow?.isNotEmpty ?? false)) {
+      // Its shadow would lie on the action, which is painted first.
+      part = ClipRect(
+        clipper: _OutwardClipper(ltr: ltr),
+        child: part,
+      );
+    }
+    return ConstrainedBox(
+      constraints: BoxConstraints(minWidth: widget.minTapTarget),
       child: Align(
         // Any extra room for a finger is on the outer side, never between the
         // two parts.
@@ -215,40 +419,7 @@ class _RefractionSplitButtonState extends State<RefractionSplitButton> {
             : AlignmentDirectional.centerEnd,
         widthFactor: 1,
         heightFactor: 1,
-        child: Container(
-          constraints: BoxConstraints(
-            minHeight: height,
-            minWidth: isCaret || size == RefractionButtonSize.icon ? height : 0,
-          ),
-          padding: EdgeInsets.symmetric(horizontal: isCaret ? 0 : padding),
-          decoration: BoxDecoration(
-            color: colors.background,
-            borderRadius: BorderRadiusDirectional.horizontal(
-              start: isCaret ? Radius.zero : radius,
-              end: isCaret ? radius : Radius.zero,
-            ),
-            border: border,
-          ),
-          child: Center(
-            widthFactor: 1,
-            heightFactor: 1,
-            child: IconTheme.merge(
-              data: IconThemeData(size: 16, color: colors.foreground),
-              child: DefaultTextStyle(
-                style: theme.textStyle.copyWith(
-                  color: colors.foreground,
-                  fontSize: switch (size) {
-                    RefractionButtonSize.sm => 12,
-                    RefractionButtonSize.lg => 16,
-                    _ => 14,
-                  },
-                  fontWeight: FontWeight.w500,
-                ),
-                child: child,
-              ),
-            ),
-          ),
-        ),
+        child: part,
       ),
     );
   }
@@ -277,29 +448,38 @@ class _RefractionSplitButtonState extends State<RefractionSplitButton> {
       ),
     };
 
-    return _menu.themed(
-      context,
-      width: width,
-      child: MenuAnchor(
-        controller: _menu.controller,
-        childFocusNode: _caretFocus,
-        // Without this a menu ignores its width.
-        crossAxisUnconstrained: false,
-        style: MenuStyle(
-          alignment: alignment,
-          maximumSize: WidgetStatePropertyAll(Size(width, double.infinity)),
-        ),
-        alignmentOffset: Offset(shift, 0),
-        onOpen: () => _onOpenChanged(true),
-        onClose: () => _onOpenChanged(false),
-        menuChildren: _menu.rows(context, widget.items),
-        child: Semantics(
-          container: true,
-          explicitChildNodes: true,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
+    final look = MenuLook.of(context);
+
+    return MenuAnchor(
+      controller: _menu.controller,
+      childFocusNode: _caretFocus,
+      // Without this a menu ignores its width.
+      crossAxisUnconstrained: false,
+      style: look
+          .menuStyle(width)
+          .copyWith(
+            alignment: alignment,
+            maximumSize: WidgetStatePropertyAll(Size(width, double.infinity)),
+          ),
+      // The surface draws its own shadow, outside of its box.
+      clipBehavior: Clip.none,
+      // As far from the button one sees as every menu is from its trigger.
+      alignmentOffset: Offset(shift, look.theme.spacingXs - _roomAround),
+      onOpen: () => _onOpenChanged(true),
+      onClose: () => _onOpenChanged(false),
+      menuChildren: _menu.rows(context, widget.items),
+      child: Semantics(
+        container: true,
+        explicitChildNodes: true,
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          widthFactor: 1,
+          heightFactor: 1,
+          // The action gives the height, and the caret fills it.
+          child: Stack(
             children: [
-              Flexible(
+              Padding(
+                padding: EdgeInsetsDirectional.only(end: _caretRoom),
                 child: Pressable(
                   onPressed: onPressed,
                   builder: (context, hovered, focused) => _part(
@@ -311,27 +491,33 @@ class _RefractionSplitButtonState extends State<RefractionSplitButton> {
                   ),
                 ),
               ),
-              LabelTooltip(
-                label: label,
-                enabled: onCaret != null && !open,
-                child: Focus(
-                  canRequestFocus: false,
-                  skipTraversal: true,
-                  includeSemantics: false,
-                  onKeyEvent: _onCaretKey,
-                  child: Pressable(
-                    focusNode: _caretFocus,
-                    onPressed: onCaret,
-                    builder: (context, hovered, focused) => Semantics(
-                      label: label,
-                      expanded: open,
-                      child: _part(
-                        isCaret: true,
-                        onPressed: onCaret,
-                        hovered: hovered || open,
-                        focused: focused,
-                        child: const ExcludeSemantics(
-                          child: Icon(Icons.keyboard_arrow_down),
+              PositionedDirectional(
+                top: 0,
+                bottom: 0,
+                end: 0,
+                width: _caretRoom,
+                child: LabelTooltip(
+                  label: label,
+                  enabled: onCaret != null && !open,
+                  child: Focus(
+                    canRequestFocus: false,
+                    skipTraversal: true,
+                    includeSemantics: false,
+                    onKeyEvent: _onCaretKey,
+                    child: Pressable(
+                      focusNode: _caretFocus,
+                      onPressed: onCaret,
+                      builder: (context, hovered, focused) => Semantics(
+                        label: label,
+                        expanded: open,
+                        child: _part(
+                          isCaret: true,
+                          onPressed: onCaret,
+                          hovered: hovered,
+                          focused: focused,
+                          child: const ExcludeSemantics(
+                            child: Icon(Icons.keyboard_arrow_down),
+                          ),
                         ),
                       ),
                     ),
@@ -344,4 +530,25 @@ class _RefractionSplitButtonState extends State<RefractionSplitButton> {
       ),
     );
   }
+}
+
+/// Lets everything through but what lies before the caret's start.
+class _OutwardClipper extends CustomClipper<Rect> {
+  final bool ltr;
+
+  const _OutwardClipper({required this.ltr});
+
+  @override
+  Rect getClip(Size size) {
+    const far = 1000.0;
+    return Rect.fromLTRB(
+      ltr ? 0 : -far,
+      -far,
+      ltr ? size.width + far : size.width,
+      size.height + far,
+    );
+  }
+
+  @override
+  bool shouldReclip(_OutwardClipper oldClipper) => oldClipper.ltr != ltr;
 }

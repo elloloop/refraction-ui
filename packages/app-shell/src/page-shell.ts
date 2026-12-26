@@ -1,3 +1,5 @@
+import { getMaxWidthClass, pageShellGutterStyles, pageShellSectionBackgrounds } from './app-shell.styles.js'
+
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
@@ -52,17 +54,6 @@ const DEFAULTS: Required<PageShellConfig> = {
 }
 
 // ---------------------------------------------------------------------------
-// Background class map
-// ---------------------------------------------------------------------------
-
-const BACKGROUND_CLASSES: Record<NonNullable<SectionConfig['background']>, string> = {
-  default: '',
-  muted: 'bg-muted',
-  primary: 'bg-primary text-primary-foreground',
-  none: '',
-}
-
-// ---------------------------------------------------------------------------
 // Factory
 // ---------------------------------------------------------------------------
 
@@ -87,17 +78,17 @@ export function createPageShell(config?: PageShellConfig): PageShellAPI {
       classes.push('w-full')
       // Use custom max-width or fall through to CSS variable
       if (maxWidth) {
-        classes.push(`max-w-${maxWidth}`)
+        classes.push(getMaxWidthClass(maxWidth))
       } else {
         classes.push('max-w-[var(--page-max-width)]')
       }
     }
 
     if (padding) {
-      classes.push('px-4 sm:px-6 lg:px-8')
+      classes.push(pageShellGutterStyles)
     }
 
-    const bg = BACKGROUND_CLASSES[background]
+    const bg = pageShellSectionBackgrounds[background]
     if (bg) {
       classes.push(bg)
     }

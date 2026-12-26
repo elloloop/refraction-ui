@@ -4,6 +4,11 @@ import {
   versionSelectorVariants,
   optionVariants,
   latestBadgeVariants,
+  versionSelectorRootClass,
+  versionSelectorValueClass,
+  versionSelectorIconClass,
+  versionSelectorListClass,
+  versionSelectorCheckClass,
   type VersionOption,
 } from '@refraction-ui/version-selector'
 import { cn } from '@refraction-ui/shared'
@@ -12,6 +17,10 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   value?: string
   versions: VersionOption[]
   placeholder?: string
+  /** Names the field and its list for assistive technology. Defaults to `Version`. */
+  'aria-label'?: string
+  /** The id of a visible label that names them instead. */
+  'aria-labelledby'?: string
 }
 
 const {
@@ -19,16 +28,19 @@ const {
   versions,
   placeholder = 'Select version...',
   class: className,
+  'aria-label': ariaLabel = 'Version',
+  'aria-labelledby': labelledBy,
   ...props
 } = Astro.props
 
 const api = createVersionSelector({ value, versions })
 const selectedOpt = (versions || []).find((v) => v.value === value)
 const displayLabel = selectedOpt ? selectedOpt.label : placeholder
+const name = labelledBy ? { 'aria-labelledby': labelledBy } : { 'aria-label': ariaLabel }
 ---
 
 <div
-  class={cn('rfr-version-selector relative inline-block', className)}
+  class={cn('rfr-version-selector', versionSelectorRootClass, className)}
   data-rfr-version-selector
   data-rfr-versions={JSON.stringify(versions)}
   data-rfr-version-value={value}
@@ -39,25 +51,28 @@ const displayLabel = selectedOpt ? selectedOpt.label : placeholder
   <button
     type="button"
     role={api.triggerProps.role}
+    {...name}
     aria-expanded="false"
+    data-state="closed"
     aria-controls={api.triggerProps['aria-controls']}
     aria-haspopup={api.triggerProps['aria-haspopup']}
     class={versionSelectorVariants()}
     data-rfr-version-trigger
   >
-    <span data-rfr-version-label>{displayLabel}</span>
-    {selectedOpt?.isLatest && (
-      <span class={cn(latestBadgeVariants(), 'ml-2')} data-rfr-version-latest-badge>Latest</span>
-    )}
-    <span aria-hidden="true" class="ml-2">&#x25BE;</span>
+    <span class={versionSelectorValueClass} data-placeholder={selectedOpt ? undefined : ''} data-rfr-version-label>{displayLabel}</span>
+    <span class={latestBadgeVariants()} hidden={!selectedOpt?.isLatest} data-rfr-version-latest-badge>Latest</span>
+    <svg class={versionSelectorIconClass} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="m6 9 6 6 6-6" />
+    </svg>
   </button>
 
   <!-- Dropdown -->
   <ul
     role={api.contentProps.role}
+    {...name}
     id={api.contentProps.id}
-    class="absolute top-full left-0 w-full mt-1 rounded-md border bg-popover text-popover-foreground shadow-md z-50 overflow-auto max-h-60"
-    style="display:none"
+    class={versionSelectorListClass}
+    hidden
     data-rfr-version-dropdown
   >
     {versions.map((ver) => {
@@ -68,13 +83,17 @@ const displayLabel = selectedOpt ? selectedOpt.label : placeholder
           role={optProps.role}
           aria-selected={optProps['aria-selected']}
           data-value={ver.value}
+          tabindex="0"
           class={optionVariants({ selected: isSelected ? 'true' : 'false' })}
           data-rfr-version-option
         >
-          <span>{ver.label}</span>
+          <span class="min-w-0 break-words">{ver.label}</span>
           {ver.isLatest && (
             <span class={latestBadgeVariants()}>Latest</span>
           )}
+          <svg class={versionSelectorCheckClass} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 6L9 17l-5-5" />
+          </svg>
         </li>
       )
     })}
@@ -82,93 +101,100 @@ const displayLabel = selectedOpt ? selectedOpt.label : placeholder
 </div>
 
 <script>
-  document.querySelectorAll<HTMLElement>('[data-rfr-version-selector]').forEach((root) => {
-    const versions: Array<{ value: string; label: string; isLatest?: boolean }> = JSON.parse(
-      root.getAttribute('data-rfr-versions') || '[]',
-    )
-    const placeholder = root.getAttribute('data-rfr-version-placeholder') || 'Select version...'
+  import { openList } from '@refraction-ui/shared'
 
-    const trigger = root.querySelector<HTMLButtonElement>('[data-rfr-version-trigger]')!
-    const dropdown = root.querySelector<HTMLElement>('[data-rfr-version-dropdown]')!
-    const label = root.querySelector<HTMLElement>('[data-rfr-version-label]')!
-    const options = root.querySelectorAll<HTMLElement>('[data-rfr-version-option]')
+  function initVersionSelectors() {
+    document.querySelectorAll<HTMLElement>('[data-rfr-version-selector]').forEach((root) => {
+      if (root.hasAttribute('data-rfr-version-selector-init')) return
+      root.setAttribute('data-rfr-version-selector-init', '')
 
-    let isOpen = false
-    let selectedValue = root.getAttribute('data-rfr-version-value') || ''
+      const versions: Array<{ value: string; label: string; isLatest?: boolean }> = JSON.parse(
+        root.getAttribute('data-rfr-versions') || '[]',
+      )
+      const placeholder = root.getAttribute('data-rfr-version-placeholder') || 'Select version...'
 
-    function setOpen(open: boolean) {
-      isOpen = open
-      dropdown.style.display = isOpen ? '' : 'none'
-      trigger.setAttribute('aria-expanded', String(isOpen))
-    }
+      const trigger = root.querySelector<HTMLButtonElement>('[data-rfr-version-trigger]')!
+      const dropdown = root.querySelector<HTMLElement>('[data-rfr-version-dropdown]')!
+      const label = root.querySelector<HTMLElement>('[data-rfr-version-label]')!
+      const badge = root.querySelector<HTMLElement>('[data-rfr-version-latest-badge]')!
+      const options = root.querySelectorAll<HTMLElement>('[data-rfr-version-option]')
 
-    function select(value: string) {
-      selectedValue = value
-      root.setAttribute('data-rfr-version-value', value)
+      let isOpen = false
+      let detach: (() => void) | undefined
+      let selectedValue = root.getAttribute('data-rfr-version-value') || ''
 
-      const opt = (versions || []).find((v) => v.value === value)
-      label.textContent = opt ? opt.label : placeholder
-
-      // Update latest badge on trigger
-      let badge = trigger.querySelector('[data-rfr-version-latest-badge]')
-      if (opt?.isLatest) {
-        if (!badge) {
-          badge = document.createElement('span')
-          badge.setAttribute('data-rfr-version-latest-badge', '')
-          badge.className = trigger.querySelector('[class*="badge"]')?.className || 'inline-flex items-center rounded-full text-xs font-medium px-2 py-0.5 bg-primary/10 text-primary ml-2'
-          // Insert before the arrow
-          const arrow = trigger.querySelector('[aria-hidden]')
-          trigger.insertBefore(badge, arrow)
-        }
-        badge.textContent = 'Latest'
-      } else if (badge) {
-        badge.remove()
+      function setOpen(open: boolean) {
+        isOpen = open
+        dropdown.hidden = !isOpen
+        trigger.setAttribute('aria-expanded', String(isOpen))
+        trigger.dataset.state = isOpen ? 'open' : 'closed'
+        detach?.()
+        detach = isOpen ? openList(dropdown, trigger, () => setOpen(false)) : undefined
       }
 
-      // Update option states
+      function select(value: string) {
+        selectedValue = value
+        root.setAttribute('data-rfr-version-value', value)
+
+        const opt = (versions || []).find((v) => v.value === value)
+        label.textContent = opt ? opt.label : placeholder
+
+        label.toggleAttribute('data-placeholder', !opt)
+        badge.hidden = !opt?.isLatest
+
+        // Update option states
+        options.forEach((optEl) => {
+          const val = optEl.getAttribute('data-value')
+          const isSel = val === value
+          optEl.setAttribute('aria-selected', String(isSel))
+          // The check follows `aria-selected`.
+          optEl.classList.toggle('font-medium', isSel)
+        })
+
+        setOpen(false)
+        trigger.focus()
+        root.dispatchEvent(new CustomEvent('change', { detail: { value }, bubbles: true }))
+      }
+
+      trigger.addEventListener('click', () => setOpen(!isOpen))
+
       options.forEach((optEl) => {
-        const val = optEl.getAttribute('data-value')
-        const isSel = val === value
-        optEl.setAttribute('aria-selected', String(isSel))
-        // Toggle selected styling
-        if (isSel) {
-          optEl.classList.add('bg-accent/50', 'font-medium')
-        } else {
-          optEl.classList.remove('bg-accent/50', 'font-medium')
+        optEl.addEventListener('click', () => {
+          const value = optEl.getAttribute('data-value') || ''
+          select(value)
+        })
+        optEl.addEventListener('keydown', (e) => {
+          if (e.key !== 'Enter' && e.key !== ' ') return
+          e.preventDefault()
+          select(optEl.getAttribute('data-value') || '')
+        })
+      })
+
+      trigger.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          setOpen(false)
+        } else if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          setOpen(!isOpen)
+        } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          if (!isOpen) {
+            e.preventDefault()
+            setOpen(true)
+          }
         }
       })
 
-      setOpen(false)
-      root.dispatchEvent(new CustomEvent('change', { detail: { value }, bubbles: true }))
-    }
-
-    trigger.addEventListener('click', () => setOpen(!isOpen))
-
-    options.forEach((optEl) => {
-      optEl.addEventListener('click', () => {
-        const value = optEl.getAttribute('data-value') || ''
-        select(value)
-      })
-    })
-
-    trigger.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
-        setOpen(false)
-      } else if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault()
-        setOpen(!isOpen)
-      } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-        if (!isOpen) {
-          setOpen(true)
+      // Click outside to close
+      const onPointerDown = (e: Event) => {
+        if (!root.isConnected) return document.removeEventListener('mousedown', onPointerDown)
+        if (isOpen && !root.contains(e.target as Node)) {
+          setOpen(false)
         }
       }
+      document.addEventListener('mousedown', onPointerDown)
     })
+  }
 
-    // Click outside to close
-    document.addEventListener('mousedown', (e) => {
-      if (isOpen && !root.contains(e.target as Node)) {
-        setOpen(false)
-      }
-    })
-  })
+  initVersionSelectors()
+  document.addEventListener('astro:after-swap', initVersionSelectors)
 </script>

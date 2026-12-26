@@ -45,7 +45,7 @@ describe('IncomingCallCard (SSR)', () => {
     expect(buttons[1]).toContain('data-icon="phone"')
     for (const b of buttons) {
       expect(b).toContain('type="button"')
-      expect(b).toContain('min-h-11')
+      expect(b).toContain('min-h-[var(--rfr-incoming-call-card-button-height,2.75rem)]')
     }
   })
 
@@ -67,7 +67,7 @@ describe('IncomingCallCard (SSR)', () => {
 
   it('hides the decorative avatar and ring from assistive tech', () => {
     const html = render()
-    expect(html).toMatch(/<span class="[^"]*ring-4[^"]*" aria-hidden="true">/)
+    expect(html).toMatch(/<span class="[^"]*card-halo-border,[^"]*" aria-hidden="true">/)
     expect(html).toContain('data-slot="ring-pulse"')
     expect(html).toContain('motion-reduce:animate-none')
     expect(html).toContain('>AL<')
@@ -88,7 +88,7 @@ describe('IncomingCallCard (SSR)', () => {
     expect(html).toContain('role="timer"')
     expect(html).toContain('Ends in 0:15')
     expect(html).toContain('width:50%')
-    expect(html).toMatch(/<div class="[^"]*bg-muted[^"]*" aria-hidden="true">/)
+    expect(html).toMatch(/<div class="[^"]*card-bar-bg[^"]*" aria-hidden="true">/)
   })
 
   it('accepts a custom countdown label', () => {

@@ -1,9 +1,10 @@
 import * as React from 'react'
 import { combineDimensions } from '@refraction-ui/charts'
 import type { Margin } from '@refraction-ui/charts'
-import { ChartContext } from './chart-context.js'
+import { ChartSvg } from './svg.js'
+import type { ChartSvgAttributes } from './svg.js'
 
-export interface ChartProps {
+export interface ChartProps extends ChartSvgAttributes {
   width?: number
   height?: number
   margin?: Partial<Margin>
@@ -11,22 +12,6 @@ export interface ChartProps {
   className?: string
 }
 
-export function Chart({
-  width = 600,
-  height = 400,
-  margin,
-  children,
-  className,
-}: ChartProps) {
-  const dimensions = combineDimensions({ width, height, margin })
-
-  return (
-    <svg width={width} height={height} className={className}>
-      <ChartContext.Provider value={{ dimensions }}>
-        <g transform={`translate(${dimensions.margin.left},${dimensions.margin.top})`}>
-          {children}
-        </g>
-      </ChartContext.Provider>
-    </svg>
-  )
+export function Chart({ width = 600, height = 400, margin, ...rest }: ChartProps) {
+  return <ChartSvg dimensions={combineDimensions({ width, height, margin })} {...rest} />
 }

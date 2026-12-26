@@ -1,7 +1,7 @@
-import { describe, it, expect } from 'vitest'
+// @vitest-environment jsdom
+import { describe, it, expect, vi } from 'vitest'
 import * as React from 'react'
 import { renderToString } from 'react-dom/server'
-import { JSDOM } from 'jsdom'
 import { ThreadSummary, type ThreadSummaryProps } from '../src/index.js'
 
 const people = [
@@ -11,17 +11,22 @@ const people = [
   { id: 'u4', name: 'Katherine Johnson' },
 ]
 
-const render = (props: ThreadSummaryProps) =>
-  renderToString(React.createElement(ThreadSummary, props))
+/** Renders as a server does, where there is no page; the page only parses the result. */
+function render(props: ThreadSummaryProps) {
+  vi.stubGlobal('window', undefined)
+  vi.stubGlobal('document', undefined)
+  try {
+    return renderToString(React.createElement(ThreadSummary, props))
+  } finally {
+    vi.unstubAllGlobals()
+  }
+}
 
-/**
- * Parse the server HTML (rendered in the node env) so assertions are about
- * structure rather than attribute order. jsdom is only the HTML parser here.
- */
+/** Parse the server HTML so assertions are about structure rather than attribute order. */
 function parse(html: string): HTMLElement {
-  const { document } = new JSDOM(`<body>${html}</body>`).window
+  const page = new DOMParser().parseFromString(html, 'text/html')
   // React 19 may hoist an image `<link rel="preload">` ahead of the button.
-  const button = document.querySelector('button')
+  const button = page.querySelector('button')
   if (!button) throw new Error('no button rendered')
   return button
 }
@@ -71,7 +76,7 @@ describe('ThreadSummary (SSR)', () => {
     const button = parse(render({ avatars: people, label: 'x', maxAvatars: 4, avatarSize: 'sm' }))
     const avatars = button.querySelectorAll('[data-slot="avatar"]')
     expect(avatars).toHaveLength(4)
-    expect(avatars[0].className).toContain('h-8')
+    expect(avatars[0].className).toContain('size-[var(--rfr-avatar-size-sm,2rem)]')
   })
 
   it('omits the avatar stack and detail when not provided', () => {

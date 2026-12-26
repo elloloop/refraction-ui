@@ -8,152 +8,230 @@ const diffViewerProps = [
     name: 'files',
     type: 'DiffFile[]',
     description:
-      'Files in the diff. Each `DiffFile` has `path`, `status` (`added` | `modified` | `deleted` | `renamed`), `additions`, and `deletions`.',
+      'The files that changed. Each has a `path`, a `status` (`added`, `modified`, `deleted` or `renamed`), its `additions` and `deletions`, and an `oldPath` if it was renamed.',
+  },
+  {
+    name: 'activeFileIndex',
+    type: 'number',
+    default: '0',
+    description: 'The chosen file. Give it together with the two texts of that file.',
+  },
+  {
+    name: 'onFileSelect',
+    type: '(index: number) => void',
+    description: 'Called when someone chooses a file. In Astro, listen for the event `rfr-diff-viewer-file-select`.',
   },
   {
     name: 'original',
     type: 'string',
     default: "''",
-    description: 'Original file content shown on the left side.',
+    description: 'The chosen file before the change.',
   },
   {
     name: 'modified',
     type: 'string',
     default: "''",
-    description: 'Modified file content shown on the right side.',
+    description: 'The same file after it.',
   },
   {
     name: 'language',
     type: 'string',
-    description: 'Syntax-highlighting language. Auto-detected from the active file path when omitted.',
+    description: 'What the code is written in, such as `typescript`. Without it, the name of the file decides.',
   },
   {
     name: 'viewMode',
     type: "'side-by-side' | 'inline'",
     default: "'side-by-side'",
-    description: 'Side-by-side or unified inline diff layout.',
+    description: 'Two columns, or one. In React, two become one where the code has less than 560px.',
+  },
+  {
+    name: 'onViewModeChange',
+    type: '(mode: DiffViewMode) => void',
+    description: 'Called when the view changes. React only.',
   },
   {
     name: 'theme',
     type: "'light' | 'dark'",
     default: "'dark'",
-    description: 'Color theme for the chrome (sidebar, tabs, status bar).',
+    description: '`light` follows the page, into dark as well. `dark` is always dark.',
   },
   {
     name: 'monacoTheme',
     type: 'string',
-    default: "'vs-dark'",
-    description: 'Monaco editor theme name (e.g. `vs`, `vs-dark`).',
+    description:
+      'Name of a Monaco theme for the code, such as `vs-dark`. Without it the code has the colors of the viewer. React only.',
   },
   {
     name: 'showSidebar',
     type: 'boolean',
     default: 'true',
-    description: 'Show the file list sidebar.',
+    description: 'Shows the list of files.',
+  },
+  {
+    name: 'sidebarWidth',
+    type: 'number',
+    default: '220',
+    description: 'Width of that list, in pixels.',
   },
   {
     name: 'showTabs',
     type: 'boolean',
     default: 'true',
-    description: 'Show the file tab bar.',
+    description: 'Shows the files as tabs above the code.',
   },
   {
     name: 'showStatusBar',
     type: 'boolean',
     default: 'true',
-    description: 'Show the bottom status bar.',
+    description: 'Shows the bar below the code, with the lines added and deleted in all files.',
   },
   {
-    name: 'onFileSelect',
-    type: '(index: number) => void',
-    description: 'Called when the active file changes.',
+    name: 'statusBarTitle',
+    type: 'string',
+    description: 'First in that bar, such as the name of a branch.',
   },
   {
-    name: 'onViewModeChange',
-    type: '(mode: DiffViewMode) => void',
-    description: 'Called when the view mode changes.',
+    name: 'statusBarStatus',
+    type: 'string',
+    description: 'Further along in it, such as `2 comments`.',
+  },
+  {
+    name: 'editorOptions',
+    type: 'Record<string, unknown>',
+    description: 'Options of the Monaco diff editor, over those the viewer sets. React only.',
   },
   {
     name: 'className',
     type: 'string',
-    description: 'Additional CSS classes to apply.',
+    description: 'Classes of your own on the viewer.',
   },
 ]
 
-const usageCode = `import { DiffViewer, type DiffFile } from '@refraction-ui/react'
+const brandCode = `/* On :root for every diff viewer, or on any element around one. */
+:root {
+  --rfr-diff-viewer-radius: 0.75rem;
+  --rfr-diff-viewer-sidebar-bg: hsl(var(--primary-soft));
+  --rfr-diff-viewer-indicator: hsl(var(--foreground));
+  --rfr-diff-viewer-code-font-size: 0.875rem;
+  --rfr-diff-viewer-added-bg: hsl(var(--info) / 0.1);
+  --rfr-diff-viewer-deleted-bg: hsl(var(--warning) / 0.12);
+  --rfr-diff-viewer-syntax-keyword: hsl(var(--foreground));
+  --rfr-diff-viewer-syntax-string: hsl(var(--info-text));
+}`
 
-const files: DiffFile[] = [
-  { path: 'src/greet.ts', status: 'modified', additions: 2, deletions: 2 },
-]
+const usageCode = `import { useState } from 'react'
+import { DiffViewer, type DiffFile } from '@refraction-ui/react'
 
-export function MyComponent() {
+interface Change extends DiffFile {
+  original: string
+  modified: string
+}
+
+export function Changes({ changes }: { changes: Change[] }) {
+  const [index, setIndex] = useState(0)
+
   return (
     <div style={{ height: 360 }}>
       <DiffViewer
-        files={files}
-        original={"export function greet(name) {}"}
-        modified={"export function greet(name: string) {}"}
-        statusBarTitle="feature/typed-greeting"
+        files={changes}
+        activeFileIndex={index}
+        onFileSelect={setIndex}
+        original={changes[index].original}
+        modified={changes[index].modified}
+        theme="light"
+        statusBarTitle="free-shipping"
       />
     </div>
   )
 }`
+
+const astroCode = `---
+import { DiffViewer } from '@refraction-ui/astro'
+
+const files = [{ path: 'src/greet.ts', status: 'modified', additions: 1, deletions: 1 }]
+const before = 'export const greet = (name) => name'
+const after = 'export const greet = (name: string) => name'
+---
+
+<div style="height: 360px">
+  <DiffViewer
+    files={files}
+    original={before}
+    modified={after}
+    theme="light"
+    statusBarTitle="typed-greeting"
+  />
+</div>`
+
+const Code = ({ children }: { children: React.ReactNode }) => (
+  <code className="whitespace-nowrap text-xs bg-muted px-1 rounded-sm">{children}</code>
+)
 
 export default function DiffViewerPage() {
   return (
     <div className="space-y-12">
       <div>
         <div className="mb-2 flex items-center gap-3">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Diff Viewer</h1>
         <p className="mt-3 text-lg leading-relaxed text-muted-foreground">
-          A Monaco-powered side-by-side and inline diff viewer with a file sidebar, tab bar, and status
-          bar. Built on the headless{' '}
-          <code className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-sm">@refraction-ui/diff-viewer</code>{' '}
-          core.
+          What changed in a set of files: a list of them, and the code of the one you choose, before and
+          after.
         </p>
       </div>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Side by side</h2>
-        <p className="text-sm text-muted-foreground">
-          The default layout renders the original and modified content next to each other, with a file
-          sidebar and per-file add/delete counts.
-        </p>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Example</h2>
         <DiffViewerExamples section="basic" />
       </section>
 
       <section className="space-y-3">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
         <InstallCommand frameworkPackages={{ react: '@refraction-ui/react', astro: '@refraction-ui/astro' }} />
+        <p className="text-sm text-muted-foreground">
+          In React the code is drawn by Monaco, the editor of VS Code. It is not in the package: the browser
+          loads it from jsDelivr when a viewer is first shown, unless the page already has it
+          as <Code>window.monaco</Code>. The Astro one draws the code on the server.
+        </p>
       </section>
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
-        <CodeBlock frameworks={{ react: usageCode, astro: '<!-- Astro implementation pending -->' }} />
+        <p className="text-sm text-muted-foreground">
+          The viewer fills its parent, so give the parent a height. It shows one file at a time: pass the two
+          texts of that file, and change them when another is chosen.
+        </p>
+        <CodeBlock frameworks={{ react: usageCode, astro: astroCode }} />
       </section>
 
-      <div className="h-px bg-border" />
-
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Inline view</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">In one column</h2>
         <p className="text-sm text-muted-foreground">
-          Set <code className="rounded bg-muted px-1 text-xs">viewMode=&quot;inline&quot;</code> for a unified
-          diff. The sidebar and tabs can be hidden independently.
+          <Code>viewMode=&quot;inline&quot;</Code> puts what was deleted above what was added. The list, the tabs
+          and the bar below can each be left out; here the list is.
         </p>
         <DiffViewerExamples section="inline" />
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Light theme</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Light and dark</h2>
         <p className="text-sm text-muted-foreground">
-          Pair <code className="rounded bg-muted px-1 text-xs">theme=&quot;light&quot;</code> with a light Monaco
-          theme such as <code className="rounded bg-muted px-1 text-xs">monacoTheme=&quot;vs&quot;</code>.
+          The viewer is dark by default, on any page. With <Code>theme=&quot;light&quot;</Code>, as on this page,
+          it follows the page into light and dark, its code included. Monaco has one theme for all the editors
+          of a page, so viewers shown together need the same one.
         </p>
-        <DiffViewerExamples section="themes" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          Every color, those of the syntax included, and every size is a custom property. Each one left out
+          follows the theme; <Code>diffViewerTokens</Code> lists them all.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <div className="h-px bg-border" />

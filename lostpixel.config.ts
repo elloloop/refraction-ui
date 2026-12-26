@@ -13,6 +13,9 @@ export const config = {
   },
   beforeScreenshot: async (page: Page) => {
     await page.evaluate(() => document.fonts.ready.then(() => undefined))
+    // A full-page shot grows the window, which can change what is current on the page.
+    // Without this the shot may catch that change of colour half way.
+    await page.addStyleTag({ content: '*, ::before, ::after { transition: none !important }' })
     await page.locator('nextjs-portal [data-next-mark-loading="false"]').first().waitFor()
     if (await page.locator('nextjs-portal [data-next-badge][data-error="true"]').count()) {
       throw new Error('Next.js reported an error before the visual capture')

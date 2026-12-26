@@ -6,21 +6,25 @@ import {
   slotPickerVariants,
   slotPickerDayRowClass,
   slotPickerDayVariants,
+  slotPickerWeekdayVariants,
+  slotPickerDayNumberClass,
   slotPickerGridClass,
   slotPickerSlotVariants,
   slotPickerSectionLabelClass,
   slotPickerTimezoneClass,
+  slotPickerEmptyClass,
   type SlotDay,
   type SlotSelection,
 } from '@refraction-ui/slot-picker'
 import { cn } from '@refraction-ui/shared'
 
+/** A chosen time is told with an `rfr-slot-change` event, whose `detail` holds the `dayId` and the `slot`. */
 interface Props extends astroHTML.JSX.HTMLAttributes {
   /** The list of days to show as chips. */
   days: SlotDay[]
   /** Map of dayId → available time slot strings. */
   slotsByDay: Record<string, string[]>
-  /** The currently-selected day (determines which slots are shown). */
+  /** The currently-selected day (determines which slots are shown). Defaults to the day of `value`. */
   selectedDayId?: string
   /** The full selection (day + slot) used to highlight the selected slot. */
   value?: SlotSelection
@@ -33,36 +37,45 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
 const {
   days,
   slotsByDay,
-  selectedDayId,
   value,
+  selectedDayId = value?.dayId,
   timezoneLabel,
   disabledSlots = [],
   class: className,
   ...rest
 } = Astro.props
 
-const currentSlots = selectedDayId ? slotsForDay(slotsByDay, selectedDayId) : []
 const { ariaProps, dataAttributes } = createSlotPicker()
+
+// Tab reaches the chosen one of a group, or its first when none is chosen.
+const dayStop = days.some((day) => day.id === selectedDayId) ? selectedDayId : days[0]?.id
+const timesOf = days.map((day) => {
+  const slots = slotsForDay(slotsByDay, day.id)
+  const free = slots.filter((slot) => !disabledSlots.includes(slot))
+  return { day, slots, stop: free.find((slot) => isSlotSelected(value, day.id, slot)) ?? free[0] }
+})
 ---
 
-<div class={cn(slotPickerVariants(), className)} {...ariaProps} {...dataAttributes} {...rest}>
-  <!-- Day row -->
+<div class={cn(slotPickerVariants(), className)} data-rfr-slot-picker {...{ ...ariaProps, ...dataAttributes, ...rest }}>
   <div>
     <p class={slotPickerSectionLabelClass}>Pick a day</p>
-    <div role="radiogroup" aria-label="Pick a day" class={`${slotPickerDayRowClass} mt-2`}>
+    <div role="radiogroup" aria-label="Pick a day" class={slotPickerDayRowClass}>
       {
         days.map((day) => {
           const isSelected = selectedDayId === day.id
+          const selected = isSelected ? 'true' : 'false'
           return (
             <button
               type="button"
               role="radio"
-              aria-checked={isSelected}
+              aria-checked={isSelected ? 'true' : 'false'}
+              tabindex={day.id === dayStop ? 0 : -1}
               data-state={isSelected ? 'checked' : 'unchecked'}
-              class={slotPickerDayVariants({ selected: isSelected ? 'true' : 'false' })}
+              data-rfr-slot-day={day.id}
+              class={slotPickerDayVariants({ selected })}
             >
-              <span class="text-xs">{day.weekday}</span>
-              <span class="text-base font-bold leading-none">{day.dayNum}</span>
+              <span class={slotPickerWeekdayVariants({ selected })}>{day.weekday}</span>
+              <span class={slotPickerDayNumberClass}>{day.dayNum}</span>
             </button>
           )
         })
@@ -70,36 +83,116 @@ const { ariaProps, dataAttributes } = createSlotPicker()
     </div>
   </div>
 
-  <!-- Slot grid (only when a day is selected) -->
-  {selectedDayId && currentSlots.length > 0 && (
-    <div>
-      <p class={slotPickerSectionLabelClass}>
-        Pick a time
-        {timezoneLabel && <span class={slotPickerTimezoneClass}>{timezoneLabel}</span>}
-      </p>
-      <div role="radiogroup" aria-label="Pick a time" class={`${slotPickerGridClass} mt-2`}>
-        {
-          currentSlots.map((slot) => {
-            const isSlotActive = isSlotSelected(value, selectedDayId, slot)
-            const isDisabled = disabledSlots.includes(slot)
-            return (
-              <button
-                type="button"
-                role="radio"
-                aria-checked={isSlotActive}
-                aria-disabled={isDisabled || undefined}
-                data-state={isSlotActive ? 'checked' : 'unchecked'}
-                class={slotPickerSlotVariants({
-                  selected: isSlotActive ? 'true' : 'false',
-                  disabled: isDisabled ? 'true' : 'false',
-                })}
-              >
-                {slot}
-              </button>
-            )
-          })
-        }
+  {/* The times of every day are here, and only those of the chosen day show. */}
+  {
+    timesOf.map(({ day, slots, stop }) => (
+      <div data-rfr-slot-times={day.id} hidden={day.id !== selectedDayId}>
+        <p class={slotPickerSectionLabelClass}>
+          Pick a time
+          {timezoneLabel && <span class={slotPickerTimezoneClass}>{timezoneLabel}</span>}
+        </p>
+        {slots.length === 0 ? (
+          <p class={slotPickerEmptyClass}>No times on this day.</p>
+        ) : (
+          <div role="radiogroup" aria-label="Pick a time" class={slotPickerGridClass}>
+            {slots.map((slot) => {
+              const isSelected = isSlotSelected(value, day.id, slot)
+              const isDisabled = disabledSlots.includes(slot)
+              return (
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={isSelected ? 'true' : 'false'}
+                  aria-disabled={isDisabled ? 'true' : undefined}
+                  disabled={isDisabled}
+                  tabindex={slot === stop ? 0 : -1}
+                  data-state={isSelected ? 'checked' : 'unchecked'}
+                  data-rfr-slot={slot}
+                  class={slotPickerSlotVariants({
+                    selected: isSelected ? 'true' : 'false',
+                    disabled: isDisabled ? 'true' : 'false',
+                  })}
+                >
+                  {slot}
+                </button>
+              )
+            })}
+          </div>
+        )}
       </div>
-    </div>
-  )}
+    ))
+  }
 </div>
+
+<script>
+  import { slotPickerDayVariants, slotPickerSlotVariants, slotPickerWeekdayVariants } from '@refraction-ui/slot-picker'
+
+  function initSlotPickers() {
+    document.querySelectorAll<HTMLElement>('[data-rfr-slot-picker]').forEach((root) => {
+      if (root.hasAttribute('data-rfr-slot-picker-init')) return
+      root.setAttribute('data-rfr-slot-picker-init', '')
+
+      const days = [...root.querySelectorAll<HTMLButtonElement>('[data-rfr-slot-day]')]
+      const panels = [...root.querySelectorAll<HTMLElement>('[data-rfr-slot-times]')]
+      const slotsIn = (panel: HTMLElement) => [...panel.querySelectorAll<HTMLButtonElement>('[data-rfr-slot]')]
+
+      function mark(radio: HTMLButtonElement, on: boolean, stop: boolean) {
+        radio.setAttribute('aria-checked', String(on))
+        radio.dataset.state = on ? 'checked' : 'unchecked'
+        radio.tabIndex = stop ? 0 : -1
+      }
+
+      function chooseSlot(dayId: string, slot: string) {
+        for (const panel of panels) {
+          const free = slotsIn(panel).filter((radio) => !radio.disabled)
+          const chosen = panel.dataset.rfrSlotTimes === dayId ? free.find((radio) => radio.dataset.rfrSlot === slot) : undefined
+          for (const radio of free) {
+            mark(radio, radio === chosen, radio === (chosen ?? free[0]))
+            radio.className = slotPickerSlotVariants({ selected: radio === chosen ? 'true' : 'false' })
+          }
+        }
+        root.dispatchEvent(new CustomEvent('rfr-slot-change', { detail: { dayId, slot }, bubbles: true }))
+      }
+
+      function chooseDay(day: HTMLButtonElement) {
+        const dayId = day.dataset.rfrSlotDay ?? ''
+        const slot = root.querySelector<HTMLElement>('[data-rfr-slot][data-state=checked]')?.dataset.rfrSlot
+        for (const one of days) {
+          const selected = one === day ? 'true' : 'false'
+          mark(one, one === day, one === day)
+          one.className = slotPickerDayVariants({ selected })
+          if (one.firstElementChild) one.firstElementChild.className = slotPickerWeekdayVariants({ selected })
+        }
+        for (const panel of panels) panel.hidden = panel.dataset.rfrSlotTimes !== dayId
+        // The time stays chosen only if it is free on the new day as well.
+        const panel = panels.find((one) => !one.hidden)
+        if (slot && panel && slotsIn(panel).some((radio) => radio.dataset.rfrSlot === slot && !radio.disabled)) chooseSlot(dayId, slot)
+      }
+
+      root.addEventListener('click', (event) => {
+        const radio = (event.target as Element).closest<HTMLButtonElement>('[role=radio]')
+        const panel = radio?.closest<HTMLElement>('[data-rfr-slot-times]')
+        if (!radio) return
+        if (panel) chooseSlot(panel.dataset.rfrSlotTimes ?? '', radio.dataset.rfrSlot ?? '')
+        else chooseDay(radio)
+      })
+
+      // Arrow keys choose the next or the one before, as in every group of radios.
+      root.addEventListener('keydown', (event) => {
+        const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key]
+        const group = (event.target as Element).closest('[role=radiogroup]')
+        if (!step || !group) return
+        const radios = [...group.querySelectorAll<HTMLButtonElement>('[role=radio]:enabled')]
+        const from = radios.indexOf(event.target as HTMLButtonElement)
+        if (from === -1) return
+        event.preventDefault()
+        const next = radios[(from + step + radios.length) % radios.length]
+        next.focus()
+        next.click()
+      })
+    })
+  }
+
+  initSlotPickers()
+  document.addEventListener('astro:after-swap', initSlotPickers)
+</script>

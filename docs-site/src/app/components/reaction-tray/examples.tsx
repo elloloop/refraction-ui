@@ -7,7 +7,7 @@ interface ReactionTrayExamplesProps {
   section: 'basic' | 'expanded' | 'sizes' | 'custom-glyph'
 }
 
-const REACTIONS: ReactionTrayOption[] = [
+export const REACTIONS: ReactionTrayOption[] = [
   { id: 'thumbs-up', glyph: '\u{1F44D}', label: 'Thumbs up' },
   { id: 'heart', glyph: '❤️', label: 'Heart' },
   { id: 'joy', glyph: '\u{1F602}', label: 'Tears of joy' },
@@ -22,9 +22,11 @@ const REACTIONS: ReactionTrayOption[] = [
   { id: 'hundred', glyph: '\u{1F4AF}', label: 'Hundred' },
 ]
 
-/** Parent-owned state: the tray reports a pick, the parent flips `isActive`. */
-function useReactions(initial: ReactionTrayOption[]) {
-  const [options, setOptions] = React.useState(initial)
+/** The tray says what was picked; its parent keeps which of them are yours. */
+function useReactions(all: ReactionTrayOption[], ...yours: string[]) {
+  const [options, setOptions] = React.useState(() =>
+    all.map((o) => ({ ...o, isActive: yours.includes(o.id) })),
+  )
   const onSelected = React.useCallback((picked: ReactionTrayOption) => {
     setOptions((list) =>
       list.map((o) => (o.id === picked.id ? { ...o, isActive: !o.isActive } : o)),
@@ -34,7 +36,11 @@ function useReactions(initial: ReactionTrayOption[]) {
 }
 
 function Frame({ children }: { children: React.ReactNode }) {
-  return <div className="rounded-xl border border-border bg-card p-8 space-y-4">{children}</div>
+  return (
+    <div className="flex flex-col items-center gap-4 rounded-xl border border-border bg-card p-4 sm:p-8">
+      {children}
+    </div>
+  )
 }
 
 function Picked({ options }: { options: ReactionTrayOption[] }) {
@@ -47,7 +53,7 @@ function Picked({ options }: { options: ReactionTrayOption[] }) {
 }
 
 function BasicExample() {
-  const tray = useReactions(REACTIONS.map((o) => (o.id === 'heart' ? { ...o, isActive: true } : o)))
+  const tray = useReactions(REACTIONS, 'heart')
   return (
     <Frame>
       <ReactionTray {...tray} aria-label="React to message" />
@@ -57,7 +63,7 @@ function BasicExample() {
 }
 
 function ExpandedExample() {
-  const tray = useReactions(REACTIONS)
+  const tray = useReactions(REACTIONS, 'joy', 'party')
   return (
     <Frame>
       <ReactionTray
@@ -74,7 +80,7 @@ function ExpandedExample() {
 }
 
 function SizesExample() {
-  const tray = useReactions(REACTIONS)
+  const tray = useReactions(REACTIONS, 'thumbs-up')
   return (
     <Frame>
       <ReactionTray {...tray} inlineCount={5} cellSize={56} glyphSize={32} aria-label="React to message" />
@@ -84,18 +90,14 @@ function SizesExample() {
 }
 
 function CustomGlyphExample() {
-  const tray = useReactions(REACTIONS.slice(0, 6))
+  const tray = useReactions(REACTIONS.slice(0, 6), 'heart', 'pray')
   return (
     <Frame>
       <ReactionTray
         {...tray}
-        renderGlyph={(option) =>
-          option.isActive ? (
-            <span className="drop-shadow-sm">{option.glyph}</span>
-          ) : (
-            <span className="grayscale">{option.glyph}</span>
-          )
-        }
+        renderGlyph={(option) => (
+          <span className={option.isActive ? undefined : 'grayscale'}>{option.glyph}</span>
+        )}
         aria-label="React to message"
       />
       <Picked options={tray.options} />

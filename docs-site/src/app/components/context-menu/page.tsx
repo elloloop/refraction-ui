@@ -14,14 +14,14 @@ const triggerProps = [
     name: 'asChild',
     type: 'boolean',
     default: 'false',
-    description: 'Merge the trigger behaviour onto the single child element instead of wrapping it in a `<div>`.',
+    description: 'Merge the trigger behavior onto the single child element instead of wrapping it in a `<div>`.',
   },
   { name: 'disabled', type: 'boolean', default: 'false', description: "Let the browser's native context menu through instead." },
   {
     name: 'longPressDelay',
     type: 'number',
-    default: '500 (CONTEXT_MENU_LONG_PRESS_DELAY_MS)',
-    description: 'Milliseconds a touch or pen must rest before the menu opens.',
+    default: '500',
+    description: 'Milliseconds a touch or pen must rest before the menu opens. `CONTEXT_MENU_LONG_PRESS_DELAY_MS` holds the default.',
   },
   { name: 'className', type: 'string', description: 'Additional CSS classes.' },
 ]
@@ -50,7 +50,7 @@ const checkableProps = [
   { name: 'onCheckedChange', type: '(checked: boolean) => void', description: 'ContextMenuCheckboxItem: called with the next checked state.' },
   { name: 'value', type: 'string', description: 'ContextMenuRadioGroup: the selected value. ContextMenuRadioItem: the value the item selects (required).' },
   { name: 'onValueChange', type: '(value: string) => void', description: 'ContextMenuRadioGroup: called with the value of the picked item.' },
-  { name: 'disabled / onSelect', type: 'boolean / () => void', description: 'Checkbox and radio items accept the same disabled and onSelect as ContextMenuItem.' },
+  { name: 'disabled, onSelect', type: 'boolean, () => void', description: 'Checkbox and radio items take the same two as ContextMenuItem.' },
 ]
 
 const subProps = [
@@ -97,8 +97,27 @@ export function MessageRow({ message }) {
   )
 }`
 
+const brandCode = `/* Shared with DropdownMenu, the command palette, select and combobox. */
+:root {
+  --rfr-menu-radius: 0;
+  --rfr-menu-shadow: none;
+  --rfr-menu-item-bg-active: hsl(var(--primary));
+  --rfr-menu-item-fg-active: hsl(var(--primary-foreground));
+}
+
+/* What only a context menu has. */
+:root {
+  --rfr-context-menu-destructive-fg: hsl(var(--foreground));
+  --rfr-context-menu-destructive-bg-active: hsl(var(--muted));
+  --rfr-context-menu-indicator-fg: hsl(var(--primary));
+}`
+
 function Code({ children }: { children: React.ReactNode }) {
-  return <code className="text-xs bg-muted px-1 rounded">{children}</code>
+  return <code className="whitespace-nowrap text-xs bg-muted px-1 rounded-sm">{children}</code>
+}
+
+function Key({ children }: { children: React.ReactNode }) {
+  return <kbd className="whitespace-nowrap rounded-sm border border-border bg-muted px-1 font-sans text-xs">{children}</kbd>
 }
 
 export default function ContextMenuPage() {
@@ -106,7 +125,7 @@ export default function ContextMenuPage() {
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
@@ -119,32 +138,13 @@ export default function ContextMenuPage() {
       </div>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Basic</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Example</h2>
         <p className="text-sm text-muted-foreground">
-          Actions with shortcut hints, a disabled item, nested submenus and a destructive action. Submenus open on
+          A message with shortcut hints, a disabled item, nested submenus and a destructive action. Submenus open on
           hover after a short rest, or with ArrowRight; ArrowLeft returns to the parent. Group related rows with{' '}
           <Code>ContextMenuGroup</Code> and head them with <Code>ContextMenuLabel</Code>.
         </p>
         <ContextMenuExamples section="basic" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Checkbox and radio items</h2>
-        <p className="text-sm text-muted-foreground">
-          <Code>ContextMenuCheckboxItem</Code> toggles a setting; <Code>ContextMenuRadioGroup</Code> with{' '}
-          <Code>ContextMenuRadioItem</Code> picks one value. Both are controlled and draw a check or dot glyph, so the
-          state is never shown by colour alone.
-        </p>
-        <ContextMenuExamples section="checkable" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">One definition, two menus</h2>
-        <p className="text-sm text-muted-foreground">
-          Items take <Code>disabled</Code> and <Code>onSelect</Code> exactly like <Code>DropdownMenuItem</Code>, so the
-          same action list renders as a right-click menu and as a button menu.
-        </p>
-        <ContextMenuExamples section="shared" />
       </section>
 
       <section className="space-y-3">
@@ -158,10 +158,38 @@ export default function ContextMenuPage() {
       </section>
 
       <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Checkbox and radio items</h2>
+        <p className="text-sm text-muted-foreground">
+          <Code>ContextMenuCheckboxItem</Code> toggles a setting; <Code>ContextMenuRadioGroup</Code> with{' '}
+          <Code>ContextMenuRadioItem</Code> picks one value. Both are controlled and draw a check or dot glyph, so the
+          state is never shown by color alone.
+        </p>
+        <ContextMenuExamples section="checkable" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">One definition, two menus</h2>
+        <p className="text-sm text-muted-foreground">
+          Items take <Code>disabled</Code> and <Code>onSelect</Code> exactly like <Code>DropdownMenuItem</Code>, so one
+          list of actions opens with a right-click and from a button, which people without a right button need.
+        </p>
+        <ContextMenuExamples section="shared" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          Surface and rows are the shared menu&apos;s custom properties, so every menu changes together. Each one left
+          out follows the theme; <Code>contextMenuTokens</Code> lists them all.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
+      </section>
+
+      <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Accessibility</h2>
         <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
           <li>
-            Opens from the keyboard with <kbd>Shift</kbd>+<kbd>F10</kbd> or the <kbd>ContextMenu</kbd> key, anchored
+            Opens from the keyboard with <Key>Shift</Key>+<Key>F10</Key> or the <Key>Menu</Key> key, anchored
             under the focused element, with focus on the first item. Make the trigger target focusable (for example{' '}
             <Code>tabIndex={'{0}'}</Code> on a row, or <Code>asChild</Code> on a button).
           </li>
@@ -179,7 +207,7 @@ export default function ContextMenuPage() {
           </li>
           <li>
             Rows show a visible focus ring, text is rem-based, the entry animation stops under{' '}
-            <Code>prefers-reduced-motion</Code>, and colours come from theme tokens, so light, dark and system themes
+            <Code>prefers-reduced-motion</Code>, and colors come from theme tokens, so light, dark and system themes
             all work. Destructive items use a token tone and should also say what they do (&ldquo;Delete
             message&rdquo;).
           </li>

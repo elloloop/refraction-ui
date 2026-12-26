@@ -3,7 +3,7 @@ import {
   createThreadSummary,
   getThreadSummaryVisibleAvatars,
   threadSummaryClass,
-  threadSummaryAvatarsClass,
+  threadSummaryAvatarsVariants,
   threadSummaryAvatarClass,
   threadSummaryLabelClass,
   threadSummaryDetailClass,
@@ -95,7 +95,11 @@ export const ThreadSummary = React.forwardRef<HTMLButtonElement, ThreadSummaryPr
         onClick={handleClick}
       >
         {visible.length > 0 && (
-          <span className={threadSummaryAvatarsClass} aria-hidden="true" data-slot="thread-summary-avatars">
+          <span
+            className={threadSummaryAvatarsVariants({ size: avatarSize })}
+            aria-hidden="true"
+            data-slot="thread-summary-avatars"
+          >
             {visible.map((person) => (
               <Avatar key={person.id} size={avatarSize} className={threadSummaryAvatarClass}>
                 {person.src && <AvatarImage src={person.src} alt="" />}

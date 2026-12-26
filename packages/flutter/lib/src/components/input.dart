@@ -1,4 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../internal/field_frame.dart';
+import '../internal/field_status.dart';
+import '../internal/field_text.dart';
+import '../internal/field_text_state.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'field.dart';
 
@@ -15,12 +21,113 @@ enum RefractionInputValidationState {
   invalid,
 }
 
+/// The look of a [RefractionInput], and of the fields built on it, down to the
+/// pixel. What a field leaves out comes from the theme's tokens.
+class RefractionInputStyle
+    extends RefractionComponentStyle<RefractionInputStyle> {
+  /// The fill.
+  final Color? background;
+
+  /// The fill while the text can only be read.
+  final Color? readOnlyBackground;
+
+  /// The text.
+  final Color? foreground;
+
+  /// The hint while the field is empty.
+  final Color? placeholderColor;
+
+  /// The icons before and after the text.
+  final Color? iconColor;
+
+  /// The outline.
+  final Color? borderColor;
+
+  /// The outline under the pointer. Defaults to [borderColor].
+  final Color? hoverBorderColor;
+
+  /// The outline, focus ring and check of a valid field.
+  final Color? validColor;
+
+  /// The outline and focus ring of an invalid field.
+  final Color? invalidColor;
+
+  /// The ring around the field that has the focus.
+  final Color? focusRingColor;
+
+  /// The outline's width.
+  final double? borderWidth;
+
+  /// The corners.
+  final BorderRadius? borderRadius;
+
+  /// The least height. Text that is scaled up may need more.
+  final double? height;
+
+  /// The room around the content.
+  final EdgeInsetsGeometry? padding;
+
+  /// The text and the hint, on top of the theme's. Their colors are
+  /// [foreground] and [placeholderColor].
+  final TextStyle? textStyle;
+
+  /// The shadows under the fill.
+  final List<BoxShadow>? shadow;
+
+  /// Creates a style. Everything is optional.
+  const RefractionInputStyle({
+    this.background,
+    this.readOnlyBackground,
+    this.foreground,
+    this.placeholderColor,
+    this.iconColor,
+    this.borderColor,
+    this.hoverBorderColor,
+    this.validColor,
+    this.invalidColor,
+    this.focusRingColor,
+    this.borderWidth,
+    this.borderRadius,
+    this.height,
+    this.padding,
+    this.textStyle,
+    this.shadow,
+  });
+
+  @override
+  RefractionInputStyle merge(RefractionInputStyle? other) {
+    if (other == null) return this;
+    return RefractionInputStyle(
+      background: background ?? other.background,
+      readOnlyBackground: readOnlyBackground ?? other.readOnlyBackground,
+      foreground: foreground ?? other.foreground,
+      placeholderColor: placeholderColor ?? other.placeholderColor,
+      iconColor: iconColor ?? other.iconColor,
+      borderColor: borderColor ?? other.borderColor,
+      hoverBorderColor:
+          hoverBorderColor ?? borderColor ?? other.hoverBorderColor,
+      validColor: validColor ?? other.validColor,
+      invalidColor: invalidColor ?? other.invalidColor,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      borderRadius: borderRadius ?? other.borderRadius,
+      height: height ?? other.height,
+      padding: padding ?? other.padding,
+      textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
+      shadow: shadow ?? other.shadow,
+    );
+  }
+}
+
 /// A single-line (or, with [maxLines] > 1, multi-line) text input field.
 ///
-/// The border animates between [RefractionColors.input] and
-/// [RefractionColors.ring] as focus changes; setting [disabled] dims the
-/// field and renders it read-only. Use [prefix] and [suffix] to embed icons
+/// The outline is [RefractionColors.input], and a ring in
+/// [RefractionColors.ring] lies over it while the field has the focus; setting
+/// [disabled] dims the field and renders it read-only. Use [prefix] and [suffix] to embed icons
 /// or affordances on either side of the text.
+///
+/// Say what the text is, so that a phone shows the right keyboard and a password
+/// manager can fill it in: [keyboardType], [autofillHints], [textInputAction].
 ///
 /// Mirrors the shadcn-ui `Input` primitive shipped in the React and
 /// Astro Refraction UI packages. For a multi-line text area with a sensible
@@ -31,6 +138,13 @@ enum RefractionInputValidationState {
 ///   placeholder: 'Search...',
 ///   prefix: const Icon(Icons.search, size: 16),
 ///   onChanged: (value) => setState(() => query = value),
+/// )
+///
+/// RefractionInput(
+///   keyboardType: TextInputType.emailAddress,
+///   autofillHints: const [AutofillHints.email],
+///   autocorrect: false,
+///   textInputAction: TextInputAction.next,
 /// )
 /// ```
 class RefractionInput extends StatefulWidget {
@@ -48,6 +162,10 @@ class RefractionInput extends StatefulWidget {
   /// read-only.
   final bool disabled;
 
+  /// When true, the text can be read, selected and copied, but not changed. The
+  /// field is filled, and not dimmed as a [disabled] one is.
+  final bool readOnly;
+
   /// Optional widget placed before the text — typically a small icon.
   final Widget? prefix;
 
@@ -57,6 +175,8 @@ class RefractionInput extends StatefulWidget {
 
   /// Optional validation affordance that tints the border (and, when
   /// [RefractionInputValidationState.valid], appends a trailing check icon).
+  /// Without one, the field is invalid while the [RefractionField] around it has
+  /// an error.
   final RefractionInputValidationState? validationState;
 
   /// Optional widget placed after the text — typically a clear button or
@@ -76,6 +196,31 @@ class RefractionInput extends StatefulWidget {
   /// Called when the user indicates that they are done editing the text in the field.
   final ValueChanged<String>? onSubmitted;
 
+  /// The keyboard a phone shows, such as the one for an email address. Null fits
+  /// [maxLines].
+  final TextInputType? keyboardType;
+
+  /// The action key of a phone's keyboard, such as "next" or "search".
+  final TextInputAction? textInputAction;
+
+  /// Which letters a phone's keyboard starts in capitals. None by default.
+  final TextCapitalization textCapitalization;
+
+  /// What the text is, for a password manager and the system to fill in, such as
+  /// [AutofillHints.email]. Null keeps them out. Put the fields of one form in an
+  /// [AutofillGroup].
+  final Iterable<String>? autofillHints;
+
+  /// Change or refuse what is typed, one after the other.
+  final List<TextInputFormatter>? inputFormatters;
+
+  /// Whether the keyboard corrects the text and suggests words. Turn it off for a
+  /// name, an address or a code. Null leaves it to the platform.
+  final bool? autocorrect;
+
+  /// The look of this one field, before the theme's own input style.
+  final RefractionInputStyle? style;
+
   /// Creates a [RefractionInput].
   const RefractionInput({
     super.key,
@@ -84,191 +229,147 @@ class RefractionInput extends StatefulWidget {
     this.placeholder,
     this.obscureText = false,
     this.disabled = false,
+    this.readOnly = false,
     this.prefix,
     this.leadingIcon,
     this.validationState,
     this.suffix,
     this.onChanged,
     this.onSubmitted,
+    this.keyboardType,
+    this.textInputAction,
+    this.textCapitalization = TextCapitalization.none,
+    this.autofillHints = const <String>[],
+    this.inputFormatters,
+    this.autocorrect,
     this.maxLines = 1,
+    this.style,
   });
 
   @override
   State<RefractionInput> createState() => _RefractionInputState();
 }
 
-class _RefractionInputState extends State<RefractionInput> {
-  late FocusNode _focusNode;
-  late TextEditingController _controller;
-  bool _isFocused = false;
-  bool _internalFocusNode = false;
-  bool _internalController = false;
+class _RefractionInputState extends State<RefractionInput> with FieldTextState {
+  @override
+  FocusNode? givenFocusNode(RefractionInput widget) => widget.focusNode;
 
   @override
-  void initState() {
-    super.initState();
-    _focusNode = widget.focusNode ?? FocusNode();
-    _internalFocusNode = widget.focusNode == null;
-    _focusNode.addListener(_handleFocusChange);
-
-    _controller = widget.controller ?? TextEditingController();
-    _internalController = widget.controller == null;
-    _controller.addListener(_handleTextChange);
-  }
-
-  void _handleFocusChange() {
-    setState(() {
-      _isFocused = _focusNode.hasFocus;
-    });
-  }
-
-  void _handleTextChange() {
-    setState(() {});
-  }
-
-  @override
-  void didUpdateWidget(RefractionInput oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.focusNode != oldWidget.focusNode) {
-      if (oldWidget.focusNode == null) {
-        _focusNode.dispose();
-      } else {
-        oldWidget.focusNode!.removeListener(_handleFocusChange);
-      }
-      _focusNode = widget.focusNode ?? FocusNode();
-      _internalFocusNode = widget.focusNode == null;
-      _focusNode.addListener(_handleFocusChange);
-      _isFocused = _focusNode.hasFocus;
-    }
-
-    if (widget.controller != oldWidget.controller) {
-      if (oldWidget.controller == null) {
-        _controller.dispose();
-      } else {
-        oldWidget.controller!.removeListener(_handleTextChange);
-      }
-      _controller = widget.controller ?? TextEditingController();
-      _internalController = widget.controller == null;
-      _controller.addListener(_handleTextChange);
-    }
-  }
-
-  @override
-  void dispose() {
-    _focusNode.removeListener(_handleFocusChange);
-    if (_internalFocusNode) {
-      _focusNode.dispose();
-    }
-    _controller.removeListener(_handleTextChange);
-    if (_internalController) {
-      _controller.dispose();
-    }
-    super.dispose();
-  }
+  TextEditingController? givenController(RefractionInput widget) =>
+      widget.controller;
 
   @override
   Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context);
-    final colors = theme.colors;
+    final data = RefractionTheme.of(context).data;
+    final colors = data.colors;
+    final style = RefractionComponentStyle.resolve(context, widget.style);
+    final multiline = widget.maxLines > 1;
+    final text = fieldText(
+      data.resolvedTypography.body.merge(style?.textStyle),
+    );
+    final iconColor = style?.iconColor ?? colors.mutedForeground;
+    final validationState =
+        widget.validationState ??
+        (FieldStatus.invalidOf(context)
+            ? RefractionInputValidationState.invalid
+            : null);
+    final valid = validationState == RefractionInputValidationState.valid;
+    final validColor = style?.validColor ?? colors.successText;
+    final gap = SizedBox(width: data.spacingSm);
 
-    // Validation tinting takes precedence over the resting/focus border so an
-    // invalid field always reads as an error, focused or not. `valid` reads
-    // the success color token — a fixed green that reads on both light and
-    // dark surfaces.
-    Color borderColor;
-    switch (widget.validationState) {
-      case RefractionInputValidationState.invalid:
-        borderColor = colors.destructive;
-        break;
-      case RefractionInputValidationState.valid:
-        borderColor = colors.success;
-        break;
-      case null:
-        borderColor = _isFocused ? colors.ring : colors.input;
-        break;
-    }
-    final backgroundColor = widget.disabled ? colors.muted : colors.background;
+    // An icon or a few words beside the text.
+    Widget affix(Widget child) => DefaultTextStyle.merge(
+      style: text.copyWith(color: iconColor),
+      child: IconTheme.merge(
+        data: IconThemeData(color: iconColor, size: _iconSize),
+        child: child,
+      ),
+    );
 
-    return Opacity(
-      opacity: widget.disabled ? 0.5 : 1.0,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        decoration: BoxDecoration(
-          color: backgroundColor,
-          borderRadius: BorderRadius.circular(theme.borderRadius),
-          border: Border.all(color: borderColor, width: _isFocused ? 2 : 1),
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: Row(
-          crossAxisAlignment: widget.maxLines > 1
-              ? CrossAxisAlignment.start
-              : CrossAxisAlignment.center,
-          children: [
-            if (widget.leadingIcon != null) ...[
-              IconTheme.merge(
-                data: IconThemeData(color: colors.mutedForeground, size: 16),
-                child: widget.leadingIcon!,
+    return FieldFrame(
+      focused: focusNode.hasFocus,
+      disabled: widget.disabled,
+      readOnly: widget.readOnly,
+      onTap: focusNode.requestFocus,
+      stateColor: switch (validationState) {
+        RefractionInputValidationState.invalid =>
+          style?.invalidColor ?? colors.destructiveText,
+        RefractionInputValidationState.valid => validColor,
+        null => null,
+      },
+      background: widget.readOnly
+          ? style?.readOnlyBackground ?? style?.background
+          : style?.background,
+      borderColor: style?.borderColor,
+      hoverBorderColor: style?.hoverBorderColor,
+      focusRingColor: style?.focusRingColor,
+      borderWidth: style?.borderWidth,
+      borderRadius: style?.borderRadius,
+      minHeight: style?.height ?? data.controlHeightMd,
+      padding:
+          style?.padding ??
+          EdgeInsets.symmetric(
+            horizontal: data.spacingMd,
+            vertical: multiline ? data.spacingSm : data.spacingXs,
+          ),
+      shadow: style?.shadow,
+      child: Row(
+        crossAxisAlignment: multiline
+            ? CrossAxisAlignment.start
+            : CrossAxisAlignment.center,
+        children: [
+          if (widget.leadingIcon != null) ...[affix(widget.leadingIcon!), gap],
+          if (widget.prefix != null) ...[affix(widget.prefix!), gap],
+          Expanded(
+            child: TextSelectionTheme(
+              data: TextSelectionThemeData(
+                cursorColor: colors.primary,
+                selectionColor: colors.primary.withValues(alpha: 0.2),
+                selectionHandleColor: colors.primary,
               ),
-              const SizedBox(width: 8),
-            ],
-            if (widget.prefix != null) ...[
-              widget.prefix!,
-              const SizedBox(width: 8),
-            ],
-            Expanded(
-              child: TextSelectionTheme(
-                data: TextSelectionThemeData(
-                  cursorColor: colors.primary,
-                  selectionColor: colors.primary.withValues(alpha: 0.2),
-                  selectionHandleColor: colors.primary,
-                ),
-                child: RefractionFieldControl(
-                  child: TextField(
-                    controller: _controller,
-                    focusNode: _focusNode,
-                    style: TextStyle(color: colors.foreground, fontSize: 14),
-                    cursorColor: colors.primary,
-                    obscureText: widget.obscureText,
-                    readOnly: widget.disabled,
-                    onChanged: widget.onChanged,
-                    onSubmitted: widget.onSubmitted,
-                    maxLines: widget.maxLines,
-                    decoration: InputDecoration.collapsed(
-                      hintText: widget.placeholder,
-                      hintStyle: TextStyle(
-                        color: colors.mutedForeground,
-                        fontSize: 14,
-                      ),
-                    ),
+              child: RefractionFieldControl(
+                invalid:
+                    validationState == RefractionInputValidationState.invalid,
+                child: TextField(
+                  controller: controller,
+                  focusNode: focusNode,
+                  style: text.copyWith(
+                    color: style?.foreground ?? colors.foreground,
                   ),
+                  cursorColor: colors.primary,
+                  obscureText: widget.obscureText,
+                  enabled: !widget.disabled,
+                  readOnly: widget.disabled || widget.readOnly,
+                  keyboardType: widget.keyboardType,
+                  textInputAction: widget.textInputAction,
+                  textCapitalization: widget.textCapitalization,
+                  autofillHints: widget.autofillHints,
+                  inputFormatters: widget.inputFormatters,
+                  autocorrect: widget.autocorrect,
+                  enableSuggestions: widget.autocorrect ?? true,
+                  onChanged: widget.onChanged,
+                  onSubmitted: widget.onSubmitted,
+                  maxLines: widget.maxLines,
+                  decoration: InputDecoration.collapsed(
+                    hintText: widget.placeholder,
+                    hintStyle: text.copyWith(
+                      color: style?.placeholderColor ?? colors.placeholder,
+                    ),
+                    // Or it says it is 48 high to who asks before the layout.
+                  ).copyWith(isDense: true),
                 ),
               ),
             ),
-            if (widget.validationState ==
-                RefractionInputValidationState.valid) ...[
-              const SizedBox(width: 8),
-              Icon(Icons.check, size: 16, color: colors.success),
-            ],
-            if (widget.suffix != null) ...[
-              const SizedBox(width: 8),
-              widget.suffix!,
-            ],
+          ),
+          if (valid) ...[
+            gap,
+            Icon(Icons.check, size: _iconSize, color: validColor),
           ],
-        ),
+          if (widget.suffix != null) ...[gap, affix(widget.suffix!)],
+        ],
       ),
     );
   }
 }
 
-/// A multi-line text area for longer free-form input.
-///
-/// A thin convenience wrapper over [RefractionInput] with `maxLines` set to
-/// `4`. Use [RefractionInput] directly when you need finer control over
-/// line count or affordances.
-///
-/// ```dart
-/// RefractionTextarea(
-///   placeholder: 'Tell us what happened...',
-///   onChanged: (value) => description = value,
-/// )
-/// ```
+const double _iconSize = 16;

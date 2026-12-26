@@ -9,10 +9,18 @@ import {
   StepDescription,
 } from '@refraction-ui/react-steps'
 
+function Check() {
+  return (
+    <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+      <path d="M3.5 8.5 6.5 11.5 12.5 5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
 const checkoutSteps = [
   {
     status: 'completed' as const,
-    indicator: '✓',
+    indicator: <Check />,
     title: 'Account',
     description: 'Sign in or create an account to get started.',
   },
@@ -37,7 +45,7 @@ interface StepsExamplesProps {
 export function StepsExamples({ section }: StepsExamplesProps) {
   if (section === 'vertical') {
     return (
-      <div className="rounded-xl border border-border bg-card p-8">
+      <div className="rounded-[var(--card-radius,var(--radius))] border border-border bg-card p-8 text-card-foreground">
         <Steps orientation="vertical">
           {checkoutSteps.map((step) => (
             <Step key={step.title} status={step.status}>
@@ -55,12 +63,12 @@ export function StepsExamples({ section }: StepsExamplesProps) {
 
   if (section === 'horizontal') {
     return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <Steps orientation="horizontal" className="gap-8">
+      <div className="rounded-[var(--card-radius,var(--radius))] border border-border bg-card p-8 text-card-foreground">
+        <Steps orientation="horizontal">
           {checkoutSteps.map((step) => (
-            <Step key={step.title} status={step.status} className="flex-col items-center text-center">
+            <Step key={step.title} status={step.status}>
               <StepIndicator status={step.status}>{step.indicator}</StepIndicator>
-              <StepContent className="pb-0">
+              <StepContent>
                 <StepTitle>{step.title}</StepTitle>
               </StepContent>
             </Step>

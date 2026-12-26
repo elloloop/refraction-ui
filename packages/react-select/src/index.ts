@@ -18,5 +18,8 @@ export {
   selectTriggerVariants,
   selectContentVariants,
   selectItemVariants,
+  selectItemCheckClass,
+  selectValueClass,
+  selectIconClass,
   selectTokens,
 } from '@refraction-ui/select'

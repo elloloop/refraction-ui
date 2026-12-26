@@ -79,7 +79,9 @@ describe('EventCalendar (SSR)', () => {
     expect(markup).toContain('aria-label="Design review, 9:00 AM – 10:00 AM, Wednesday, October 14, 2026"')
     expect(markup).toContain('aria-label="Offsite, All day, Oct 13 – 14"')
     expect(markup).toContain('data-color="info"')
-    expect(markup).toContain('bg-success text-success-foreground')
+    expect(markup).toContain(
+      'bg-[var(--rfr-event-calendar-event-success-bg,hsl(var(--success)))] text-[color:var(--rfr-event-calendar-event-success-fg,hsl(var(--success-foreground)))]',
+    )
     // Visible text repeats time + category so colour is not the only signal.
     expect(markup).toContain('9:00 AM – 9:30 AM · Team')
   })

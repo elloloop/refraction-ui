@@ -8,6 +8,8 @@ export {
 // Headless status helpers and types ride along so consumers can type and map
 // their own permission state without a second import.
 export {
+  stepCardTokens,
+  instructionListTokens,
   STEP_STATUSES,
   isStepStatus,
   getStepStatusMeta,
@@ -16,4 +18,7 @@ export {
   type StepStatusTone,
   type StepStatusIcon,
   type StepStatusMeta,
+  stepCardVariants,
+  stepStatusIconVariants,
+  stepStatusPillVariants,
 } from '@refraction-ui/step-card'

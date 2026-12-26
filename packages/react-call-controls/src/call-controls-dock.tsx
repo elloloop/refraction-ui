@@ -118,9 +118,6 @@ export const DOCK_CONTROL_KEYS = [
 
 type ToggleId = Exclude<CallControlsDockItem['id'], 'reactions'>
 
-const ICON_SIZE = { sm: 18, md: 20 } as const
-const ROW_ICON_SIZE = 18
-
 function iconName(item: CallControlsDockItem): CallControlsIconName {
   if (item.id === 'mic') return item.pressed ? 'mic' : 'micOff'
   if (item.id === 'camera') return item.pressed ? 'camera' : 'cameraOff'
@@ -237,8 +234,6 @@ function MoreControls({ items, hasBadge, label, size, icons, onActivate }: MoreC
     if (open && next && !wrapperRef.current?.contains(next)) close(false)
   }
 
-  const iconSize = ICON_SIZE[size]
-
   return (
     <span
       ref={wrapperRef}
@@ -257,7 +252,7 @@ function MoreControls({ items, hasBadge, label, size, icons, onActivate }: MoreC
         className={cn(callControlButtonVariants({ size, tone: open ? 'active' : 'default' }), callControlsDockButtonClass)}
         onClick={() => setOpen((value) => !value)}
       >
-        {callControlsIcon('more', iconSize, icons)}
+        {callControlsIcon('more', size, icons)}
         <span className={callControlLabelClass}>{label}</span>
         {hasBadge ? <span aria-hidden="true" className={callControlsMoreDotClass} /> : null}
       </button>
@@ -285,12 +280,12 @@ function MoreControls({ items, hasBadge, label, size, icons, onActivate }: MoreC
             }}
           >
             <span className={callControlsPanelIconVariants({ tone: item.tone })}>
-              {callControlsIcon(iconName(item), ROW_ICON_SIZE, icons)}
+              {callControlsIcon(iconName(item), 'row', icons)}
             </span>
             <span>{item.label}</span>
             <span aria-hidden="true" className={callControlsPanelMetaClass}>
               {item.badge}
-              {item.pressed ? callControlsIcon('check', 16, icons) : null}
+              {item.pressed ? callControlsIcon('check', 'row', icons) : null}
             </span>
           </button>
         ))}
@@ -314,8 +309,6 @@ export function CallControlsDockContent(props: CallControlsDockContentProps) {
   const { size, labels, icons, onLeave, children } = props
   const resolved: CallControlsLabels = { ...callControlsDefaultLabels, ...labels }
   const layout = getCallControlsLayout(toDockState(props), resolved)
-  const iconSize = ICON_SIZE[size]
-
   const activate = (item: CallControlsDockItem, anchor: HTMLElement) => {
     if (item.disabled) return
     if (item.id === 'reactions') {
@@ -326,7 +319,7 @@ export function CallControlsDockContent(props: CallControlsDockContentProps) {
   }
 
   const renderControl = (item: CallControlsDockItem) => {
-    const icon = callControlsIcon(iconName(item), iconSize, icons)
+    const icon = callControlsIcon(iconName(item), size, icons)
     const menu = item.id === 'mic' || item.id === 'camera' ? props[item.id]?.menu : undefined
     if (menu !== undefined && menu !== null && menu !== false) {
       return (
@@ -402,7 +395,7 @@ export function CallControlsDockContent(props: CallControlsDockContentProps) {
             className={callControlsLeaveVariants({ size })}
             onClick={onLeave}
           >
-            {callControlsIcon('leave', iconSize, icons)}
+            {callControlsIcon('leave', size, icons)}
             <span className={callControlLabelClass}>{resolved.leave}</span>
           </button>
         </div>

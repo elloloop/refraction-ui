@@ -56,7 +56,9 @@ export const BUILT_IN_EFFECTS: Record<string, Effect> = {
     type: 'caption',
     controls: [
       { name: 'fontSize', type: 'slider', min: 8, max: 72, default: 24, value: 24 },
+      // token-check: allow burnt into the video, where no theme applies
       { name: 'fontColor', type: 'color', default: '#ffffff', value: '#ffffff' },
+      // token-check: allow burnt into the video, where no theme applies
       { name: 'background', type: 'color', default: '#000000', value: '#000000' },
       { name: 'position', type: 'select', default: 'bottom', value: 'bottom' },
     ],
@@ -70,6 +72,7 @@ export const BUILT_IN_EFFECTS: Record<string, Effect> = {
     type: 'overlay',
     controls: [
       { name: 'fontSize', type: 'slider', min: 8, max: 120, default: 32, value: 32 },
+      // token-check: allow burnt into the video, where no theme applies
       { name: 'fontColor', type: 'color', default: '#ffffff', value: '#ffffff' },
       { name: 'alignment', type: 'select', default: 'center', value: 'center' },
     ],

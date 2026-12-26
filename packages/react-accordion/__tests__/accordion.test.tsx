@@ -55,4 +55,13 @@ describe('Accordion (SSR)', () => {
     const html = renderAccordion({ className: 'my-accordion' })
     expect(html).toContain('my-accordion')
   })
+
+  it('ties each heading to its content', () => {
+    const html = renderAccordion({ defaultValue: 'a' })
+    const controls = [...html.matchAll(/aria-controls="([^"]+)"/g)].map((m) => m[1])
+    const labels = [...html.matchAll(/aria-labelledby="([^"]+)"/g)].map((m) => m[1])
+    expect(controls).toHaveLength(2)
+    for (const id of [...controls, ...labels]) expect(html).toContain(`id="${id}"`)
+    expect((html.match(/role="region"/g) ?? []).length).toBe(2)
+  })
 })

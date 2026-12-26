@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 import '../components/button.dart';
-import '../theme/refraction_colors.dart';
+import '../theme/refraction_theme_data.dart';
 
-/// What a button of [variant] is painted with in its state now.
+/// What a button of [variant] is painted with in its state now: what [style]
+/// says, and the tokens of [theme] for what it leaves out.
 ({Color background, Color foreground, Color? border}) buttonColors(
   RefractionButtonVariant variant,
-  RefractionColors colors, {
+  RefractionThemeData theme, {
   required bool hovered,
   required bool enabled,
+  RefractionButtonStyle? style,
 }) {
+  final colors = theme.colors;
   final (Color background, Color foreground, Color? border) = switch (variant) {
     RefractionButtonVariant.primary => (
       hovered ? colors.primary.withValues(alpha: 0.9) : colors.primary,
@@ -25,21 +28,45 @@ import '../theme/refraction_colors.dart';
       colors.secondaryForeground,
       null,
     ),
+    RefractionButtonVariant.soft => (
+      hovered ? colors.primarySoft.withValues(alpha: 0.8) : colors.primarySoft,
+      colors.primarySoftForeground,
+      null,
+    ),
+    RefractionButtonVariant.tertiary => (
+      hovered ? colors.tertiary.withValues(alpha: 0.9) : colors.tertiary,
+      colors.tertiaryForeground,
+      null,
+    ),
     RefractionButtonVariant.outline || RefractionButtonVariant.ghost => (
       hovered ? colors.accent : Colors.transparent,
       hovered ? colors.accentForeground : colors.foreground,
       variant == RefractionButtonVariant.outline ? colors.input : null,
     ),
-    RefractionButtonVariant.link => (Colors.transparent, colors.primary, null),
+    RefractionButtonVariant.link => (
+      Colors.transparent,
+      colors.primaryText,
+      null,
+    ),
   };
-  if (enabled) {
-    return (background: background, foreground: foreground, border: border);
-  }
-  // Halved from what it is, so that a transparent fill stays transparent.
-  Color dimmed(Color color) => color.withValues(alpha: color.a * 0.5);
+  final own = (
+    background:
+        (hovered ? style?.hoverBackground : null) ??
+        style?.background ??
+        background,
+    foreground:
+        (hovered ? style?.hoverForeground : null) ??
+        style?.foreground ??
+        foreground,
+    border: style?.borderColor ?? border,
+  );
+  if (enabled) return own;
+  // Dimmed from what it is, so that a transparent fill stays transparent.
+  Color dimmed(Color color) =>
+      color.withValues(alpha: color.a * theme.disabledOpacity);
   return (
-    background: dimmed(background),
-    foreground: dimmed(foreground),
-    border: border == null ? null : dimmed(border),
+    background: dimmed(own.background),
+    foreground: dimmed(own.foreground),
+    border: own.border == null ? null : dimmed(own.border!),
   );
 }

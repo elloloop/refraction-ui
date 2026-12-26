@@ -1,5 +1,5 @@
 ---
-import { createLinkCard } from '@refraction-ui/link-card'
+import { createLinkCard, linkCardVariants } from '@refraction-ui/link-card'
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.AnchorHTMLAttributes {}
@@ -9,9 +9,8 @@ const api = createLinkCard(props as any)
 ---
 
 <a
-  class={cn(className)}
-  {...api.dataAttributes}
-  {...props}
+  class={cn(linkCardVariants(), className)}
+  {...{ ...api.dataAttributes, ...props }}
 >
   <slot />
 </a>

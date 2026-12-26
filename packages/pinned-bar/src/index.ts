@@ -18,6 +18,7 @@ export {
 } from './pinned-bar.js'
 
 export {
+  pinnedBarTokens,
   pinnedBarRootClass,
   pinnedBarPinIconClass,
   pinnedBarContentVariants,
@@ -25,6 +26,7 @@ export {
   pinnedBarAuthorClass,
   pinnedBarSnippetTextClass,
   pinnedBarPositionClass,
+  pinnedBarOnlyPositionClass,
   pinnedBarSummaryClass,
   pinnedBarControlsClass,
   pinnedBarLiveRegionClass,

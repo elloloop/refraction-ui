@@ -1,0 +1,734 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../components/dropdown_menu.dart';
+import '../components/field.dart';
+import '../theme/refraction_theme.dart';
+import 'anchored_panel.dart';
+import 'field_status.dart';
+import 'field_text.dart';
+import 'focus_ring.dart';
+import 'menu_look.dart';
+import 'multi_combobox_logic.dart';
+import 'picker_surface.dart';
+import 'pressable.dart';
+
+/// What the styles of all fields that open a list have in common.
+abstract interface class SelectFieldStyle {
+  Color? get background;
+  Color? get foreground;
+  Color? get placeholderColor;
+  Color? get iconColor;
+  Color? get borderColor;
+  Color? get hoverBorderColor;
+  Color? get focusRingColor;
+  double? get borderWidth;
+  BorderRadius? get borderRadius;
+  double? get height;
+  EdgeInsetsGeometry? get padding;
+  TextStyle? get textStyle;
+  List<BoxShadow>? get shadow;
+  RefractionMenuStyle? get menu;
+}
+
+/// The field that shows what was chosen and opens a list: a button with the
+/// look of an input.
+class SelectTrigger extends StatelessWidget {
+  const SelectTrigger({
+    super.key,
+    required this.child,
+    required this.style,
+    required this.onPressed,
+    required this.open,
+    this.focusNode,
+    this.empty = false,
+    this.dimmed = false,
+    this.invalid = false,
+    this.invalidColor,
+    this.readOnly = false,
+    this.readOnlyBackground,
+    this.fills = true,
+    this.ringed = true,
+    this.height,
+    this.textStyle,
+  });
+
+  /// What was chosen, or the placeholder.
+  final Widget child;
+
+  /// A resolved one.
+  final SelectFieldStyle? style;
+
+  /// Opens and closes the list. Without it the field cannot be opened.
+  final VoidCallback? onPressed;
+  final bool open;
+  final FocusNode? focusNode;
+
+  /// Whether [child] is the placeholder.
+  final bool empty;
+
+  /// Whether it is drawn as disabled.
+  final bool dimmed;
+
+  /// Whether the choice is wrong. It is also while the field around it has an
+  /// error.
+  final bool invalid;
+
+  /// The outline and ring while it is wrong, over the usual ones.
+  final Color? invalidColor;
+
+  /// Whether the choice can only be read: filled, and without an answer to the
+  /// pointer.
+  final bool readOnly;
+  final Color? readOnlyBackground;
+
+  /// Whether it takes all the width there is, or only what [child] needs.
+  final bool fills;
+
+  /// Whether the focus may show; it does not after a press with the mouse.
+  final bool ringed;
+
+  /// The height and text of its size, when that is not the usual one.
+  final double? height;
+  final TextStyle? textStyle;
+
+  @override
+  Widget build(BuildContext context) => RefractionFieldControl(
+    invalid: invalid,
+    child: MergeSemantics(
+      child: Semantics(
+        button: true,
+        enabled: onPressed != null,
+        expanded: open,
+        child: Opacity(
+          opacity: dimmed ? context.refractionTheme.disabledOpacity : 1,
+          child: Pressable(
+            focusNode: focusNode,
+            onPressed: onPressed,
+            builder: (context, hovered, focused) =>
+                _box(context, hovered, open || focused && ringed),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _box(BuildContext context, bool hovered, bool ring) {
+    final data = context.refractionTheme;
+    final colors = data.colors;
+    final style = this.style;
+    final radius = style?.borderRadius ?? BorderRadius.circular(data.radiusSm);
+    final iconColor = style?.iconColor ?? colors.mutedForeground;
+    final stateColor = invalid || FieldStatus.invalidOf(context)
+        ? invalidColor ?? colors.destructiveText
+        : null;
+    final value = IconTheme.merge(
+      data: IconThemeData(size: _iconSize, color: iconColor),
+      child: DefaultTextStyle.merge(
+        maxLines: 1,
+        softWrap: false,
+        overflow: TextOverflow.ellipsis,
+        style:
+            fieldText(
+              (textStyle ?? data.resolvedTypography.body).merge(
+                style?.textStyle,
+              ),
+            ).copyWith(
+              // In the middle of its line, like what is typed into an input.
+              leadingDistribution: TextLeadingDistribution.even,
+              color: empty
+                  ? style?.placeholderColor ?? colors.placeholder
+                  : style?.foreground ?? colors.foreground,
+            ),
+        child: child,
+      ),
+    );
+    return AnimatedContainer(
+      duration: motionOf(context),
+      curve: data.motionCurve,
+      constraints: BoxConstraints(
+        minHeight: style?.height ?? height ?? data.controlHeightMd,
+      ),
+      padding:
+          style?.padding ??
+          EdgeInsets.symmetric(
+            horizontal: data.spacingMd,
+            vertical: data.spacingXs,
+          ),
+      decoration: BoxDecoration(
+        color:
+            (readOnly ? readOnlyBackground : null) ??
+            style?.background ??
+            (dimmed || readOnly ? colors.muted : colors.background),
+        borderRadius: radius,
+        border: Border.all(
+          color:
+              stateColor ??
+              (hovered && !dimmed && !readOnly
+                  ? style?.hoverBorderColor ??
+                        style?.borderColor ??
+                        colors.foreground.withValues(alpha: 0.25)
+                  : style?.borderColor ?? colors.input),
+          width: style?.borderWidth ?? data.borderWidth,
+        ),
+        boxShadow: style?.shadow,
+      ),
+      // Over the outline, so nothing moves.
+      foregroundDecoration: focusRing(
+        shown: ring,
+        color: stateColor ?? style?.focusRingColor ?? colors.ring,
+        width: data.focusRingWidth,
+        borderRadius: radius,
+        gap: -data.focusRingWidth,
+      ),
+      child: Row(
+        mainAxisSize: fills ? MainAxisSize.max : MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        spacing: data.spacingSm,
+        children: [
+          fills ? Expanded(child: value) : Flexible(child: value),
+          Icon(Icons.keyboard_arrow_down, size: _iconSize, color: iconColor),
+        ],
+      ),
+    );
+  }
+}
+
+const double _iconSize = 16;
+
+/// The words of one choice in a list; those of a chosen one are heavier.
+class ChoiceLabel extends StatelessWidget {
+  const ChoiceLabel(
+    this.text, {
+    super.key,
+    required this.chosen,
+    this.oneLine = false,
+  });
+
+  final String text;
+  final bool chosen;
+
+  /// Whether what is too long ends in "…", where all rows have one height.
+  final bool oneLine;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    maxLines: oneLine ? 1 : null,
+    overflow: oneLine ? TextOverflow.ellipsis : null,
+    style: TextStyle(
+      fontWeight: chosen
+          ? FontWeight.w500
+          : MenuLook.of(context).itemTextStyle.fontWeight ?? FontWeight.normal,
+    ),
+  );
+}
+
+/// A row to choose, with a check at its end when it is chosen.
+class ChoiceRow extends StatelessWidget {
+  const ChoiceRow({
+    super.key,
+    required this.child,
+    required this.chosen,
+    required this.active,
+    required this.onTap,
+    required this.onPointed,
+    this.enabled = true,
+    this.showFocus = false,
+  });
+
+  final Widget child;
+  final bool chosen;
+
+  /// Whether it is the one row the pointer or the keyboard is on.
+  final bool active;
+  final bool enabled;
+  final bool showFocus;
+  final VoidCallback onTap;
+
+  /// Called when a mouse moves over it. Not when the list moves under the
+  /// mouse, which would take the row from the keyboard.
+  final VoidCallback onPointed;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MenuLook.of(context).iconSize;
+    return MouseRegion(
+      onHover: (_) {
+        if (enabled) onPointed();
+      },
+      child: MergeSemantics(
+        child: Semantics(
+          button: true,
+          enabled: enabled,
+          selected: chosen,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onTap,
+            child: MenuRow(
+              active: active,
+              showFocus: showFocus,
+              disabled: !enabled,
+              // Keeps its place, so that all labels have the same room.
+              trailing: SizedBox.square(
+                dimension: size,
+                child: chosen
+                    ? const ExcludeSemantics(child: Icon(Icons.check))
+                    : null,
+              ),
+              child: child,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The height of every row in a list of single lines, which is built only
+/// where it shows.
+double choiceRowExtent(BuildContext context) {
+  final look = MenuLook.of(context);
+  final text = look.itemTextStyle;
+  return math.max(
+    look.itemHeight,
+    MediaQuery.textScalerOf(context).scale(text.fontSize ?? 14) *
+            (text.height ?? 1.5) +
+        look.itemPadding.vertical,
+  );
+}
+
+/// The room between the surface and its rows, with the edge that is drawn over
+/// it.
+EdgeInsets listRoom(MenuLook look) =>
+    look.padding + EdgeInsets.all(look.borderWidth);
+
+/// One row of a [SelectField].
+class SelectChoice {
+  const SelectChoice({
+    required this.build,
+    required this.chosen,
+    required this.onChosen,
+    this.enabled = true,
+    this.heading,
+  });
+
+  /// Draws what is in the row, for whether the row is the active one.
+  final Widget Function(bool active) build;
+  final bool chosen;
+  final bool enabled;
+  final VoidCallback onChosen;
+
+  /// The heading of the group that starts with this row.
+  final String? heading;
+}
+
+/// A field that opens a list of choices.
+///
+/// Down, Up, Enter and Space open it. In the list the arrows, Home and End
+/// move, Enter and Space choose, Escape closes it, and Tab closes it and moves
+/// on. The rows take the focus, so that a screen reader reads them.
+class SelectField extends StatefulWidget {
+  const SelectField({
+    super.key,
+    required this.child,
+    required this.choices,
+    required this.style,
+    this.empty = false,
+    this.canOpen = true,
+    this.dimmed = false,
+    this.invalid = false,
+    this.invalidColor,
+    this.readOnly = false,
+    this.readOnlyBackground,
+    this.focusNode,
+    this.fills = true,
+    this.staysOpen = false,
+    this.listWidth = 160,
+    this.height,
+    this.textStyle,
+  });
+
+  /// See [SelectTrigger].
+  final Widget child;
+  final SelectFieldStyle? style;
+  final bool empty;
+  final bool dimmed;
+  final bool invalid;
+  final Color? invalidColor;
+  final bool readOnly;
+  final Color? readOnlyBackground;
+  final FocusNode? focusNode;
+  final bool fills;
+  final double? height;
+  final TextStyle? textStyle;
+
+  final List<SelectChoice> choices;
+  final bool canOpen;
+
+  /// Whether the list stays after a choice, to make another one.
+  final bool staysOpen;
+
+  /// The least width of the list, which is otherwise as wide as the field.
+  final double listWidth;
+
+  @override
+  State<SelectField> createState() => _SelectFieldState();
+}
+
+class _SelectFieldState extends State<SelectField> {
+  static const _maxListHeight = 320.0;
+
+  final _list = OverlayPortalController();
+  final _scroll = ScrollController();
+  FocusNode? _ownField;
+  FocusNode get _field =>
+      widget.focusNode ?? (_ownField ??= FocusNode(debugLabel: 'SelectField'));
+
+  /// One for each row, and more if there were more rows once.
+  final _rows = <FocusNode>[];
+  int _active = -1;
+
+  /// Whether a key was the last thing used: only then the focus has a ring.
+  bool _keyed = true;
+
+  bool get _canOpen => widget.canOpen && widget.choices.isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    _addRows();
+  }
+
+  @override
+  void didUpdateWidget(SelectField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _addRows();
+    // Hiding marks the overlay for a rebuild, which cannot be done here.
+    if (_list.isShowing && !_canOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _close();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final row in _rows) {
+      row.dispose();
+    }
+    _ownField?.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _addRows() {
+    while (_rows.length < widget.choices.length) {
+      // Tab leaves the list.
+      _rows.add(FocusNode(debugLabel: 'SelectChoice', skipTraversal: true));
+    }
+  }
+
+  int _next(int from, int step) => stepEnabled(
+    [for (final choice in widget.choices) choice.enabled],
+    from,
+    step,
+  );
+
+  void _open({required bool byKey, bool fromEnd = false}) {
+    final chosen = widget.choices.indexWhere(
+      (choice) => choice.chosen && choice.enabled,
+    );
+    setState(() {
+      _keyed = byKey;
+      _active = chosen >= 0 ? chosen : _next(-1, fromEnd ? -1 : 1);
+      _list.show();
+    });
+    // Once the rows are there to take it.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_list.isShowing) return;
+      _active < 0 ? _field.requestFocus() : _rows[_active].requestFocus();
+      _reveal(_active);
+    });
+  }
+
+  void _close() {
+    if (_list.isShowing) setState(_list.hide);
+  }
+
+  /// Closes it, with the focus back on the field.
+  void _closeAndReturn({bool byKey = false}) {
+    if (!_list.isShowing) return;
+    _keyed = byKey;
+    _close();
+    _field.requestFocus();
+  }
+
+  void _toggle() => _list.isShowing ? _closeAndReturn() : _open(byKey: false);
+
+  void _reveal(int index) {
+    if (index < 0 || !_scroll.hasClients) return;
+    final position = _scroll.position;
+    // The ends, with the heading and the room there.
+    if (index == 0) return _scroll.jumpTo(position.minScrollExtent);
+    if (index == widget.choices.length - 1) {
+      return _scroll.jumpTo(position.maxScrollExtent);
+    }
+    // Only this list: the page around the field must not move.
+    final row = _rows[index].context?.findRenderObject();
+    if (row == null) return;
+    for (final policy in [
+      ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+    ]) {
+      position.ensureVisible(row, alignmentPolicy: policy);
+    }
+  }
+
+  void _move(int from, int step) {
+    final next = _next(from, step);
+    if (next < 0) return;
+    setState(() => _active = next);
+    _rows[next].requestFocus();
+    _reveal(next);
+  }
+
+  void _point(int index) {
+    if (_active == index && !_keyed) return;
+    setState(() {
+      _active = index;
+      _keyed = false;
+    });
+    _rows[index].requestFocus();
+  }
+
+  void _choose(int index, {bool byKey = false}) {
+    if (index < 0 || !widget.choices[index].enabled) return;
+    if (widget.staysOpen) {
+      if (!byKey) _point(index);
+    } else {
+      _closeAndReturn(byKey: byKey);
+    }
+    widget.choices[index].onChosen();
+  }
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    if (!_keyed) setState(() => _keyed = true);
+    final key = event.logicalKey;
+    final chooses =
+        key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter ||
+        key == LogicalKeyboardKey.space;
+    if (!_list.isShowing) {
+      if (!_canOpen ||
+          event is! KeyDownEvent ||
+          !chooses &&
+              key != LogicalKeyboardKey.arrowDown &&
+              key != LogicalKeyboardKey.arrowUp) {
+        return KeyEventResult.ignored;
+      }
+      _open(byKey: true, fromEnd: key == LogicalKeyboardKey.arrowUp);
+    } else if (chooses) {
+      // Not again and again while the key is held.
+      if (event is KeyDownEvent) _choose(_active, byKey: true);
+    } else if (key == LogicalKeyboardKey.arrowDown) {
+      _move(_active, 1);
+    } else if (key == LogicalKeyboardKey.arrowUp) {
+      _move(_active, -1);
+    } else if (key == LogicalKeyboardKey.home) {
+      _move(-1, 1);
+    } else if (key == LogicalKeyboardKey.end) {
+      _move(-1, -1);
+    } else if (key == LogicalKeyboardKey.escape) {
+      _closeAndReturn(byKey: true);
+    } else if (key == LogicalKeyboardKey.tab) {
+      _closeAndReturn(byKey: true);
+      HardwareKeyboard.instance.isShiftPressed
+          ? _field.previousFocus()
+          : _field.nextFocus();
+    } else {
+      return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
+  }
+
+  Widget _row(int index) {
+    final choice = widget.choices[index];
+    final active = index == _active;
+    return Focus(
+      focusNode: _rows[index],
+      canRequestFocus: choice.enabled,
+      child: ChoiceRow(
+        chosen: choice.chosen,
+        enabled: choice.enabled,
+        active: active,
+        showFocus: active && _keyed,
+        onTap: () => _choose(index),
+        onPointed: () => _point(index),
+        child: choice.build(active),
+      ),
+    );
+  }
+
+  Widget _buildList(BuildContext context) => TapRegion(
+    groupId: this,
+    child: MenuStyleScope(
+      style: widget.style?.menu,
+      child: PickerListSurface(
+        child: Builder(
+          builder: (context) => SingleChildScrollView(
+            controller: _scroll,
+            padding: listRoom(MenuLook.of(context)),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (index, choice) in widget.choices.indexed) ...[
+                  if (choice.heading case final heading?) MenuHeading(heading),
+                  _row(index),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => Focus(
+    canRequestFocus: false,
+    skipTraversal: true,
+    includeSemantics: false,
+    onKeyEvent: _onKey,
+    onFocusChange: (inside) {
+      if (inside) return;
+      _close();
+      _keyed = true;
+    },
+    child: TapRegion(
+      groupId: this,
+      onTapOutside: (_) => _closeAndReturn(),
+      child: _ListAnchor(
+        controller: _list,
+        minWidth: widget.listWidth,
+        maxHeight: _maxListHeight,
+        listBuilder: _buildList,
+        child: SelectTrigger(
+          style: widget.style,
+          focusNode: _field,
+          onPressed: _canOpen ? _toggle : null,
+          open: _list.isShowing,
+          empty: widget.empty,
+          dimmed: widget.dimmed,
+          invalid: widget.invalid,
+          invalidColor: widget.invalidColor,
+          readOnly: widget.readOnly,
+          readOnlyBackground: widget.readOnlyBackground,
+          fills: widget.fills,
+          ringed: _keyed,
+          height: widget.height,
+          textStyle: widget.textStyle,
+          child: widget.child,
+        ),
+      ),
+    ),
+  );
+}
+
+/// Shows a list beside [child], like an [AnchoredPanel], but on the side where
+/// its own height fits. For a list that does not change while it is open.
+class _ListAnchor extends StatelessWidget {
+  const _ListAnchor({
+    required this.controller,
+    required this.child,
+    required this.listBuilder,
+    required this.minWidth,
+    required this.maxHeight,
+  });
+
+  /// The room the list keeps from the window's edges.
+  static const _margin = 8.0;
+
+  final OverlayPortalController controller;
+  final Widget child;
+  final WidgetBuilder listBuilder;
+  final double minWidth;
+  final double maxHeight;
+
+  @override
+  Widget build(BuildContext context) => OverlayPortal.overlayChildLayoutBuilder(
+    controller: controller,
+    overlayChildBuilder: (context, info) {
+      final media = MediaQuery.of(context);
+      final anchor = MatrixUtils.transformRect(
+        info.childPaintTransform,
+        Offset.zero & info.childSize,
+      );
+      return CustomSingleChildLayout(
+        delegate: _ListPlacement(
+          anchor: anchor,
+          window: Rect.fromLTRB(
+            _margin,
+            media.padding.top + _margin,
+            info.overlaySize.width - _margin,
+            info.overlaySize.height -
+                math.max(media.padding.bottom, media.viewInsets.bottom) -
+                _margin,
+          ),
+          most: Size(math.max(anchor.width, minWidth), maxHeight),
+          direction: Directionality.of(context),
+        ),
+        child: Builder(builder: listBuilder),
+      );
+    },
+    child: child,
+  );
+}
+
+class _ListPlacement extends SingleChildLayoutDelegate {
+  const _ListPlacement({
+    required this.anchor,
+    required this.window,
+    required this.most,
+    required this.direction,
+  });
+
+  final Rect anchor;
+  final Rect window;
+
+  /// The width, and the most it is high.
+  final Size most;
+  final TextDirection direction;
+
+  ({Rect area, bool below}) _place(Size wanted) => placePanel(
+    anchor: anchor,
+    window: window,
+    wanted: wanted,
+    direction: direction,
+  );
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
+    final room = _place(most).area.size;
+    return BoxConstraints(
+      minWidth: room.width,
+      maxWidth: room.width,
+      maxHeight: room.height,
+    );
+  }
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) =>
+      _place(childSize).area.topLeft;
+
+  @override
+  bool shouldRelayout(_ListPlacement oldDelegate) =>
+      anchor != oldDelegate.anchor ||
+      window != oldDelegate.window ||
+      most != oldDelegate.most ||
+      direction != oldDelegate.direction;
+}

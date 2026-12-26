@@ -8,6 +8,8 @@ export interface CommandProps {
   onOpenChange?: (open: boolean) => void
   /** Custom filter function — receives item value and search query, returns true to include */
   filter?: (value: string, search: string) => boolean
+  /** Prefix for generated ids; an adapter passes a stable one for hydration. */
+  idPrefix?: string
 }
 
 export interface CommandItemData {
@@ -74,9 +76,9 @@ export function createCommand(
     filter = defaultFilter,
   } = props
 
-  const rootId = generateId('rfr-cmd')
-  const inputId = generateId('rfr-cmd-input')
-  const listId = generateId('rfr-cmd-list')
+  const rootId = props.idPrefix ? `${props.idPrefix}-root` : generateId('rfr-cmd')
+  const inputId = props.idPrefix ? `${props.idPrefix}-input` : generateId('rfr-cmd-input')
+  const listId = props.idPrefix ? `${props.idPrefix}-list` : generateId('rfr-cmd-list')
 
   let searchQuery = ''
   let selectedIndex = 0

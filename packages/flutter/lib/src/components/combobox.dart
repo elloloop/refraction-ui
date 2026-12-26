@@ -1,5 +1,14 @@
 import 'package:flutter/material.dart';
-import '../theme/refraction_theme.dart';
+import 'package:flutter/services.dart';
+import '../internal/anchored_panel.dart';
+import '../internal/menu_look.dart';
+import '../internal/multi_combobox_logic.dart';
+import '../internal/palette.dart';
+import '../internal/picker_surface.dart';
+import '../internal/select_field.dart';
+import '../theme/refraction_component_style.dart';
+import 'command.dart';
+import 'dropdown_menu.dart';
 
 /// An item in a [RefractionCombobox].
 class RefractionComboboxItem<T> {
@@ -13,14 +22,113 @@ class RefractionComboboxItem<T> {
   const RefractionComboboxItem({required this.value, required this.label});
 }
 
-/// A searchable dropdown component.
+/// The look of a [RefractionCombobox], down to the pixel. What a field
+/// leaves out comes from the theme's tokens.
+class RefractionComboboxStyle
+    extends RefractionComponentStyle<RefractionComboboxStyle>
+    implements SelectFieldStyle {
+  /// The fill of the field.
+  @override
+  final Color? background;
+
+  /// What was chosen.
+  @override
+  final Color? foreground;
+
+  /// The words shown while nothing is chosen.
+  @override
+  final Color? placeholderColor;
+
+  /// The arrow at the end.
+  @override
+  final Color? iconColor;
+
+  /// The outline.
+  @override
+  final Color? borderColor;
+
+  /// The outline under the pointer. Defaults to [borderColor].
+  @override
+  final Color? hoverBorderColor;
+
+  /// The ring while the field is open or has the keyboard's focus.
+  @override
+  final Color? focusRingColor;
+
+  /// The width of the outline.
+  @override
+  final double? borderWidth;
+
+  /// The corners.
+  @override
+  final BorderRadius? borderRadius;
+
+  /// The least height.
+  @override
+  final double? height;
+
+  /// The room inside the field.
+  @override
+  final EdgeInsetsGeometry? padding;
+
+  /// The text, over the theme's body text.
+  @override
+  final TextStyle? textStyle;
+
+  /// The shadows under the field.
+  @override
+  final List<BoxShadow>? shadow;
+
+  /// The list, before the theme's menu style.
+  @override
+  final RefractionMenuStyle? menu;
+
+  /// Creates a style. Everything is optional.
+  const RefractionComboboxStyle({
+    this.background,
+    this.foreground,
+    this.placeholderColor,
+    this.iconColor,
+    this.borderColor,
+    this.hoverBorderColor,
+    this.focusRingColor,
+    this.borderWidth,
+    this.borderRadius,
+    this.height,
+    this.padding,
+    this.textStyle,
+    this.shadow,
+    this.menu,
+  });
+
+  @override
+  RefractionComboboxStyle merge(RefractionComboboxStyle? other) {
+    if (other == null) return this;
+    return RefractionComboboxStyle(
+      background: background ?? other.background,
+      foreground: foreground ?? other.foreground,
+      placeholderColor: placeholderColor ?? other.placeholderColor,
+      iconColor: iconColor ?? other.iconColor,
+      borderColor: borderColor ?? other.borderColor,
+      hoverBorderColor:
+          hoverBorderColor ?? borderColor ?? other.hoverBorderColor,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      borderRadius: borderRadius ?? other.borderRadius,
+      height: height ?? other.height,
+      padding: padding ?? other.padding,
+      textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
+      shadow: shadow ?? other.shadow,
+      menu: menu?.merge(other.menu) ?? other.menu,
+    );
+  }
+}
+
+/// A field to choose one of many options, with a search box over the list.
 ///
-/// `RefractionCombobox` acts like a select but allows searching through the
-/// options. It renders a trigger button that, when tapped, opens a popover
-/// containing a search input and a filtered list of options.
-///
-/// The popover paints itself with [RefractionColors.popover] and animates
-/// in with a quick scale + fade.
+/// The closed field lines up with a `RefractionInput` beside it. A press, Down,
+/// Up, Enter or Space opens the list. There typing narrows it, the arrows, Home
+/// and End move, Enter chooses, and Escape or a press anywhere else closes it.
 ///
 /// ```dart
 /// RefractionCombobox<String>(
@@ -55,6 +163,9 @@ class RefractionCombobox<T> extends StatefulWidget {
   /// Whether the combobox is disabled.
   final bool disabled;
 
+  /// The look of this one combobox, before the theme's own combobox style.
+  final RefractionComboboxStyle? style;
+
   /// Creates a [RefractionCombobox].
   const RefractionCombobox({
     super.key,
@@ -65,6 +176,7 @@ class RefractionCombobox<T> extends StatefulWidget {
     this.searchPlaceholder = 'Search...',
     this.emptyText = 'No options found.',
     this.disabled = false,
+    this.style,
   });
 
   @override
@@ -72,383 +184,261 @@ class RefractionCombobox<T> extends StatefulWidget {
 }
 
 class _RefractionComboboxState<T> extends State<RefractionCombobox<T>> {
-  final LayerLink _layerLink = LayerLink();
-  OverlayEntry? _overlayEntry;
-  bool _isOpen = false;
-  bool _isHovered = false;
+  static const _maxPanelHeight = 300.0;
 
-  final TextEditingController _searchController = TextEditingController();
-  final FocusNode _searchFocusNode = FocusNode();
+  final _panel = OverlayPortalController();
+  final _scroll = ScrollController();
+  final _query = TextEditingController();
+
+  /// Tab leaves the list, and does not stop here on its way.
+  final _search = FocusNode(
+    debugLabel: 'RefractionCombobox search',
+    skipTraversal: true,
+  );
+  final _field = FocusNode(debugLabel: 'RefractionCombobox');
+
+  /// The row that Enter chooses.
+  int _active = -1;
+
+  /// Whether a key was the last thing used: only then the focus has a ring.
+  bool _keyed = true;
+  double _rowExtent = 0;
+  EdgeInsets _room = EdgeInsets.zero;
+
+  List<RefractionComboboxItem<T>> get _matches => [
+    for (final item in widget.items)
+      if (queryMatches(item.label, _query.text)) item,
+  ];
+
+  @override
+  void didUpdateWidget(RefractionCombobox<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Hiding marks the overlay for a rebuild, which cannot be done here.
+    if (_panel.isShowing && widget.disabled) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _close();
+      });
+    }
+  }
 
   @override
   void dispose() {
-    _closePopover(isDisposing: true);
-    _searchController.dispose();
-    _searchFocusNode.dispose();
+    _scroll.dispose();
+    _query.dispose();
+    _search.dispose();
+    _field.dispose();
     super.dispose();
   }
 
-  void _togglePopover() {
-    if (widget.disabled) return;
-    if (_isOpen) {
-      _closePopover();
-    } else {
-      _showPopover();
-    }
-  }
-
-  void _showPopover() {
-    final renderBox = context.findRenderObject() as RenderBox;
-    final size = renderBox.size;
-    final theme = RefractionTheme.of(context);
-
-    _searchController.clear();
-
-    _overlayEntry = OverlayEntry(
-      builder: (context) {
-        return Stack(
-          children: [
-            GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onTap: _closePopover,
-              child: Container(color: Colors.transparent),
-            ),
-            Positioned(
-              width: size.width,
-              child: CompositedTransformFollower(
-                link: _layerLink,
-                showWhenUnlinked: false,
-                offset: Offset(0, size.height + 8),
-                child: Material(
-                  color: Colors.transparent,
-                  child: _ComboboxPopoverContent<T>(
-                    items: widget.items,
-                    value: widget.value,
-                    searchController: _searchController,
-                    searchFocusNode: _searchFocusNode,
-                    onSelected: (val) {
-                      widget.onChanged?.call(val);
-                      _closePopover();
-                    },
-                    searchPlaceholder: widget.searchPlaceholder,
-                    emptyText: widget.emptyText,
-                    theme: theme,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        );
-      },
+  void _open({required bool byKey}) {
+    _query.clear();
+    final chosen = widget.items.indexWhere(
+      (item) => item.value == widget.value,
     );
-
-    Overlay.of(context).insert(_overlayEntry!);
-    setState(() => _isOpen = true);
-
-    Future.microtask(() {
-      if (mounted && _isOpen) {
-        _searchFocusNode.requestFocus();
-      }
+    setState(() {
+      _keyed = byKey;
+      _active = chosen < 0 && widget.items.isNotEmpty ? 0 : chosen;
+      _panel.show();
+    });
+    // Once the search box is there to take it.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_panel.isShowing) return;
+      _search.requestFocus();
+      _reveal();
     });
   }
 
-  void _closePopover({bool isDisposing = false}) {
-    _overlayEntry?.remove();
-    _overlayEntry = null;
-    if (!isDisposing && mounted) {
-      setState(() => _isOpen = false);
-    }
+  void _close() {
+    if (_panel.isShowing) setState(_panel.hide);
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context);
-    final colors = theme.colors;
+  /// Closes it, with the focus back on the field.
+  void _closeAndReturn({bool byKey = false}) {
+    if (!_panel.isShowing) return;
+    _keyed = byKey;
+    _close();
+    _field.requestFocus();
+  }
 
-    final backgroundColor = widget.disabled ? colors.muted : colors.background;
-    final borderColor = _isOpen || (_isHovered && !widget.disabled)
-        ? colors.ring
-        : colors.input;
+  void _toggle() => _panel.isShowing ? _closeAndReturn() : _open(byKey: false);
 
-    final selectedItem = widget.items
-        .where((i) => i.value == widget.value)
-        .firstOrNull;
+  void _reveal() => revealRow(_scroll, _active, _rowExtent, padding: _room);
 
-    return CompositedTransformTarget(
-      link: _layerLink,
-      child: Semantics(
-        button: true,
-        enabled: !widget.disabled,
-        child: MouseRegion(
-          onEnter: (_) => setState(() => _isHovered = true),
-          onExit: (_) => setState(() => _isHovered = false),
-          child: GestureDetector(
-            onTap: _togglePopover,
-            behavior: HitTestBehavior.opaque,
-            child: Opacity(
-              opacity: widget.disabled ? 0.5 : 1.0,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: backgroundColor,
-                  border: Border.all(color: borderColor),
-                  borderRadius: BorderRadius.circular(theme.borderRadius),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        selectedItem?.label ?? widget.placeholder,
-                        style: TextStyle(
-                          color: selectedItem != null
-                              ? colors.foreground
-                              : colors.mutedForeground,
-                          fontSize: 14,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+  void _onQuery(String _) {
+    setState(() => _active = _matches.isEmpty ? -1 : 0);
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
+  void _choose(int index, {bool byKey = false}) {
+    final matches = _matches;
+    if (index < 0 || index >= matches.length) return;
+    _closeAndReturn(byKey: byKey);
+    widget.onChanged?.call(matches[index].value);
+  }
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    if (!_keyed) setState(() => _keyed = true);
+    final key = event.logicalKey;
+    final enters =
+        key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter;
+    if (!_panel.isShowing) {
+      if (widget.disabled ||
+          event is! KeyDownEvent ||
+          !enters &&
+              key != LogicalKeyboardKey.space &&
+              key != LogicalKeyboardKey.arrowDown &&
+              key != LogicalKeyboardKey.arrowUp) {
+        return KeyEventResult.ignored;
+      }
+      _open(byKey: true);
+      return KeyEventResult.handled;
+    }
+    // While an input method is composing, the keys are its own.
+    if (_query.value.composing.isValid) return KeyEventResult.ignored;
+    if (enters) {
+      // Not again and again while the key is held.
+      if (event is KeyDownEvent) _choose(_active, byKey: true);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.escape) {
+      _closeAndReturn(byKey: true);
+      return KeyEventResult.handled;
+    }
+    final keyboard = HardwareKeyboard.instance;
+    if (key == LogicalKeyboardKey.tab) {
+      _closeAndReturn(byKey: true);
+      keyboard.isShiftPressed ? _field.previousFocus() : _field.nextFocus();
+      return KeyEventResult.handled;
+    }
+    // With a modifier a cursor key moves or selects in the text.
+    if (keyboard.isShiftPressed ||
+        keyboard.isControlPressed ||
+        keyboard.isMetaPressed ||
+        keyboard.isAltPressed) {
+      return KeyEventResult.ignored;
+    }
+    final (from, step) = switch (key) {
+      LogicalKeyboardKey.arrowDown => (_active, 1),
+      LogicalKeyboardKey.arrowUp => (_active, -1),
+      LogicalKeyboardKey.home => (-1, 1),
+      LogicalKeyboardKey.end => (-1, -1),
+      _ => (0, 0),
+    };
+    if (step == 0) return KeyEventResult.ignored;
+    setState(() {
+      _active = stepEnabled(List.filled(_matches.length, true), from, step);
+    });
+    _reveal();
+    return KeyEventResult.handled;
+  }
+
+  Widget _buildPanel(BuildContext context) {
+    final look = MenuLook.of(context);
+    final matches = _matches;
+    _rowExtent = choiceRowExtent(context);
+    _room = look.padding;
+    return PickerListSurface(
+      child: Padding(
+        // So that the line under the search box ends at the edge.
+        padding: EdgeInsets.all(look.borderWidth),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PaletteField(
+              controller: _query,
+              focusNode: _search,
+              placeholder: widget.searchPlaceholder,
+              style: RefractionCommandStyle(
+                fieldHeight: look.touch
+                    ? look.theme.controlHeightLg
+                    : look.theme.controlHeightMd,
+              ),
+              onChanged: _onQuery,
+              // A keyboard on screen has no Enter key to read; its action key
+              // chooses.
+              onEditingComplete: () => _choose(_active),
+            ),
+            if (matches.isEmpty)
+              MenuEmpty(widget.emptyText)
+            else
+              Flexible(
+                child: ListView.builder(
+                  controller: _scroll,
+                  shrinkWrap: true,
+                  padding: _room,
+                  itemExtent: _rowExtent,
+                  itemCount: matches.length,
+                  itemBuilder: (context, index) {
+                    final chosen = matches[index].value == widget.value;
+                    return ChoiceRow(
+                      chosen: chosen,
+                      active: index == _active,
+                      onTap: () => _choose(index),
+                      onPointed: () {
+                        if (index != _active) setState(() => _active = index);
+                      },
+                      child: ChoiceLabel(
+                        matches[index].label,
+                        chosen: chosen,
+                        oneLine: true,
                       ),
-                    ),
-                    Icon(
-                      Icons.unfold_more,
-                      size: 16,
-                      color: colors.mutedForeground,
-                    ),
-                  ],
+                    );
+                  },
                 ),
               ),
-            ),
-          ),
+          ],
         ),
       ),
     );
   }
-}
-
-class _ComboboxPopoverContent<T> extends StatefulWidget {
-  final List<RefractionComboboxItem<T>> items;
-  final T? value;
-  final TextEditingController searchController;
-  final FocusNode searchFocusNode;
-  final ValueChanged<T> onSelected;
-  final String searchPlaceholder;
-  final String emptyText;
-  final RefractionTheme theme;
-
-  const _ComboboxPopoverContent({
-    required this.items,
-    required this.value,
-    required this.searchController,
-    required this.searchFocusNode,
-    required this.onSelected,
-    required this.searchPlaceholder,
-    required this.emptyText,
-    required this.theme,
-  });
-
-  @override
-  State<_ComboboxPopoverContent<T>> createState() =>
-      _ComboboxPopoverContentState<T>();
-}
-
-class _ComboboxPopoverContentState<T>
-    extends State<_ComboboxPopoverContent<T>> {
-  String _query = '';
-
-  @override
-  void initState() {
-    super.initState();
-    widget.searchController.addListener(_onSearchChanged);
-  }
-
-  @override
-  void dispose() {
-    widget.searchController.removeListener(_onSearchChanged);
-    super.dispose();
-  }
-
-  void _onSearchChanged() {
-    setState(() {
-      _query = widget.searchController.text.toLowerCase();
-    });
-  }
 
   @override
   Widget build(BuildContext context) {
-    final colors = widget.theme.colors;
-    final filteredItems = widget.items.where((item) {
-      return item.label.toLowerCase().contains(_query);
-    }).toList();
-
-    return TweenAnimationBuilder<double>(
-      duration: const Duration(milliseconds: 150),
-      curve: Curves.easeOutCubic,
-      tween: Tween(begin: 0.95, end: 1.0),
-      builder: (context, scale, child) {
-        return Transform.scale(
-          scale: scale,
-          alignment: Alignment.topCenter,
-          child: Opacity(
-            opacity: ((scale - 0.95) * 20).clamp(0.0, 1.0),
-            child: Container(
-              decoration: BoxDecoration(
-                color: colors.popover,
-                borderRadius: BorderRadius.circular(widget.theme.borderRadius),
-                border: Border.all(color: colors.border),
-                boxShadow: widget.theme.data.heavyShadow,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12.0,
-                      vertical: 12.0,
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.search,
-                          size: 16,
-                          color: colors.mutedForeground,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: TextField(
-                            controller: widget.searchController,
-                            focusNode: widget.searchFocusNode,
-                            style: TextStyle(
-                              color: colors.foreground,
-                              fontSize: 14,
-                            ),
-                            decoration: InputDecoration(
-                              hintText: widget.searchPlaceholder,
-                              hintStyle: TextStyle(
-                                color: colors.mutedForeground,
-                                fontSize: 14,
-                              ),
-                              isDense: true,
-                              border: InputBorder.none,
-                              contentPadding: EdgeInsets.zero,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Divider(height: 1, thickness: 1, color: colors.border),
-                  Flexible(
-                    child: filteredItems.isEmpty
-                        ? Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 24.0),
-                            child: Text(
-                              widget.emptyText,
-                              style: TextStyle(
-                                color: colors.mutedForeground,
-                                fontSize: 14,
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
-                          )
-                        : ConstrainedBox(
-                            constraints: const BoxConstraints(maxHeight: 250),
-                            child: ListView.builder(
-                              shrinkWrap: true,
-                              padding: const EdgeInsets.all(4.0),
-                              itemCount: filteredItems.length,
-                              itemBuilder: (context, index) {
-                                final item = filteredItems[index];
-                                final isSelected = item.value == widget.value;
-
-                                return _ComboboxItem(
-                                  item: item,
-                                  isSelected: isSelected,
-                                  onSelected: () =>
-                                      widget.onSelected(item.value),
-                                  theme: widget.theme,
-                                );
-                              },
-                            ),
-                          ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
+    final style = RefractionComponentStyle.resolve(context, widget.style);
+    final chosen = widget.items
+        .where((item) => item.value == widget.value)
+        .firstOrNull;
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      includeSemantics: false,
+      onKeyEvent: _onKey,
+      onFocusChange: (inside) {
+        if (inside) return;
+        _close();
+        _keyed = true;
       },
-    );
-  }
-}
-
-class _ComboboxItem<T> extends StatefulWidget {
-  final RefractionComboboxItem<T> item;
-  final bool isSelected;
-  final VoidCallback onSelected;
-  final RefractionTheme theme;
-
-  const _ComboboxItem({
-    required this.item,
-    required this.isSelected,
-    required this.onSelected,
-    required this.theme,
-  });
-
-  @override
-  State<_ComboboxItem<T>> createState() => _ComboboxItemState<T>();
-}
-
-class _ComboboxItemState<T> extends State<_ComboboxItem<T>> {
-  bool _isHovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = widget.theme.colors;
-
-    return MouseRegion(
-      onEnter: (_) => setState(() => _isHovered = true),
-      onExit: (_) => setState(() => _isHovered = false),
-      child: GestureDetector(
-        onTap: widget.onSelected,
-        behavior: HitTestBehavior.opaque,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          margin: const EdgeInsets.only(bottom: 2),
-          decoration: BoxDecoration(
-            color: _isHovered ? colors.accent : Colors.transparent,
-            borderRadius: BorderRadius.circular(widget.theme.borderRadius - 2),
-          ),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 24,
-                child: widget.isSelected
-                    ? Icon(
-                        Icons.check,
-                        size: 16,
-                        color: _isHovered
-                            ? colors.accentForeground
-                            : colors.foreground,
-                      )
-                    : null,
-              ),
-              Expanded(
-                child: Text(
-                  widget.item.label,
-                  style: TextStyle(
-                    color: _isHovered
-                        ? colors.accentForeground
-                        : colors.foreground,
-                    fontSize: 14,
-                  ),
+      // A press on the field or a row is not one outside the search box, which
+      // would take the focus away.
+      child: TextFieldTapRegion(
+        child: TapRegion(
+          groupId: this,
+          onTapOutside: (_) => _closeAndReturn(),
+          child: AnchoredPanel(
+            controller: _panel,
+            maxHeight: _maxPanelHeight,
+            panelBuilder: (_) => TextFieldTapRegion(
+              child: TapRegion(
+                groupId: this,
+                child: MenuStyleScope(
+                  style: style?.menu,
+                  child: Builder(builder: _buildPanel),
                 ),
               ),
-            ],
+            ),
+            child: SelectTrigger(
+              style: style,
+              focusNode: _field,
+              onPressed: widget.disabled ? null : _toggle,
+              open: _panel.isShowing,
+              empty: chosen == null,
+              dimmed: widget.disabled,
+              ringed: _keyed,
+              child: Text(chosen?.label ?? widget.placeholder),
+            ),
           ),
         ),
       ),

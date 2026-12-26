@@ -1,5 +1,6 @@
 export {
   createOtpInput,
+  getTypedCharacter,
   type OtpInputProps,
   type OtpInputAPI,
   type OtpSlotProps,

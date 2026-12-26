@@ -117,7 +117,7 @@ describe('VideoTile (SSR) — call states', () => {
     const html = render({ name: 'Jon', pinned: true })
     expect(html).toContain('aria-label="Pinned"')
     expect(html).toContain('data-emphasis="pinned"')
-    expect(html).toContain('border-primary')
+    expect(html).toContain('--rfr-video-tile-edge-pinned')
   })
 
   it('keeps the speaking edge on a pinned speaker', () => {

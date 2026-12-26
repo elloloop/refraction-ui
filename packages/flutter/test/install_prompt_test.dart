@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'theme_sweep.dart';
+
 void main() {
   Widget buildApp(Widget child, [RefractionThemeData? theme]) {
     return MaterialApp(
@@ -1147,4 +1149,80 @@ void main() {
       expect(decoration.color, isNotNull); // background color
     });
   });
+
+  BoxDecoration boxOf(WidgetTester tester) =>
+      tester
+              .widget<Container>(
+                find
+                    .descendant(
+                      of: find.byType(RefractionInstallPrompt),
+                      matching: find.byType(Container),
+                    )
+                    .first,
+              )
+              .decoration!
+          as BoxDecoration;
+
+  testWidgets('comes in at once for a person who asked for less motion', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(disableAnimations: true),
+        child: RefractionTheme(
+          data: RefractionThemeData.light(),
+          child: const Directionality(
+            textDirection: TextDirection.ltr,
+            child: RefractionInstallPrompt(delay: Duration(seconds: 1)),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    final fade = find.ancestor(
+      of: find.text('Install'),
+      matching: find.byType(FadeTransition),
+    );
+    expect(tester.widget<FadeTransition>(fade.first).opacity.value, 1);
+  });
+
+  testWidgets('a style beats the theme style, which beats the tokens', (
+    tester,
+  ) async {
+    const own = Color(0xFF112233);
+    const themed = Color(0xFF445566);
+    final data = RefractionThemeData.light().copyWith(
+      componentStyles: const [
+        RefractionInstallPromptStyle(
+          background: themed,
+          borderWidth: 0,
+          foreground: themed,
+        ),
+      ],
+    );
+    for (final (style, color) in [
+      (null, themed),
+      (const RefractionInstallPromptStyle(background: own), own),
+    ]) {
+      await tester.pumpWidget(
+        buildApp(
+          RefractionInstallPrompt(
+            delay: Duration.zero,
+            message: 'Install me',
+            style: style,
+          ),
+          data,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(boxOf(tester).color, color);
+      expect(boxOf(tester).border, isNull);
+      expect(tester.widget<Text>(find.text('Install me')).style!.color, themed);
+    }
+  });
+
+  expectReadableInEveryTheme(
+    'the banner',
+    () => const RefractionInstallPrompt(delay: Duration.zero),
+  );
 }

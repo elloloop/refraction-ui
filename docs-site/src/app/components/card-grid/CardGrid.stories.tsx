@@ -1,4 +1,6 @@
+import type * as React from 'react'
 import type { Meta, StoryObj } from '@storybook/react'
+import { Card, CardDescription, CardHeader, CardTitle } from '@refraction-ui/react-card'
 import { CardGrid } from '@refraction-ui/react-card-grid'
 
 const meta: Meta<typeof CardGrid> = {
@@ -24,15 +26,25 @@ const cards = [
   { title: 'Support', body: 'Talk to a human whenever you get stuck.' },
 ]
 
+function Cards({ count = cards.length }: { count?: number }) {
+  return (
+    <>
+      {cards.slice(0, count).map((c) => (
+        <Card key={c.title}>
+          <CardHeader>
+            <CardTitle>{c.title}</CardTitle>
+            <CardDescription>{c.body}</CardDescription>
+          </CardHeader>
+        </Card>
+      ))}
+    </>
+  )
+}
+
 export const Default: Story = {
   render: (args) => (
-    <CardGrid {...args} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {cards.map((c) => (
-        <div key={c.title} className="rounded-lg border border-border bg-background p-5">
-          <h3 className="text-sm font-semibold text-foreground">{c.title}</h3>
-          <p className="mt-1.5 text-sm text-muted-foreground leading-relaxed">{c.body}</p>
-        </div>
-      ))}
+    <CardGrid {...args}>
+      <Cards />
     </CardGrid>
   ),
 }
@@ -42,13 +54,56 @@ export const TwoColumns: Story = {
     columns: 2,
   },
   render: (args) => (
-    <CardGrid {...args} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      {cards.map((c) => (
-        <div key={c.title} className="rounded-lg border border-border bg-background p-5">
-          <h3 className="text-sm font-semibold text-foreground">{c.title}</h3>
-          <p className="mt-1.5 text-sm text-muted-foreground leading-relaxed">{c.body}</p>
-        </div>
-      ))}
+    <CardGrid {...args}>
+      <Cards />
+    </CardGrid>
+  ),
+}
+
+/** Other numbers of columns, fewer cards than columns, little room, and a caller's own grid. */
+export const Everything: Story = {
+  render: () => (
+    <div className="space-y-8">
+      <CardGrid>
+        <Cards count={3} />
+      </CardGrid>
+      <CardGrid columns={2}>
+        <Cards count={2} />
+      </CardGrid>
+      <CardGrid columns={1}>
+        <Cards count={1} />
+      </CardGrid>
+      <CardGrid columns={3}>
+        <Cards count={2} />
+      </CardGrid>
+      <div className="max-w-xs">
+        <CardGrid columns={3}>
+          <Cards count={2} />
+        </CardGrid>
+      </div>
+      <CardGrid className="grid grid-cols-2 gap-2">
+        <Cards count={2} />
+      </CardGrid>
+    </div>
+  ),
+}
+
+/** Another rhythm, from custom properties alone. */
+export const Branded: Story = {
+  render: () => (
+    <CardGrid
+      style={{
+        '--rfr-card-grid-gap': '1px',
+        '--rfr-card-grid-min-width': '11rem',
+        '--rfr-card-radius': '0px',
+        '--rfr-card-shadow': 'none',
+        '--rfr-card-border-width': '0px',
+        '--rfr-card-bg': 'hsl(var(--secondary))',
+        '--rfr-card-description-fg': 'hsl(var(--secondary-foreground))',
+        '--rfr-card-padding': '1.25rem',
+      } as React.CSSProperties}
+    >
+      <Cards />
     </CardGrid>
   ),
 }

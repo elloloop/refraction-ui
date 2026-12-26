@@ -1,10 +1,17 @@
 import * as React from 'react'
 import {
   createInlineEditor,
+  editorButtonVariants,
+  editorFooterClass,
+  editorPanesClass,
+  editorPreviewPaneClass,
+  editorTextareaClass,
   editorVariants,
-  toolbarVariants,
   previewVariants,
-  type InlineEditorProps as CoreProps,
+  toolbarButtonClass,
+  toolbarIconClass,
+  toolbarIconPaths,
+  toolbarVariants,
 } from '@refraction-ui/inline-editor'
 import { cn } from '@refraction-ui/shared'
 
@@ -19,121 +26,133 @@ export interface InlineEditorProps {
   className?: string
 }
 
+const { toolbarActions } = createInlineEditor({ value: '' })
+
 export const InlineEditor = React.forwardRef<HTMLDivElement, InlineEditorProps>(
-  function InlineEditor({ value: initialValue, onSave, onCancel, className }, ref) {
-  const [isEditing, setIsEditing] = React.useState(false)
-  const [editValue, setEditValue] = React.useState(initialValue)
+  function InlineEditor({ value, onSave, onCancel, className }, ref) {
+    const [isEditing, setIsEditing] = React.useState(false)
+    // What is shown: the last text that was given or saved.
+    const [shown, setShown] = React.useState(value)
+    const [draft, setDraft] = React.useState(value)
+    const [given, setGiven] = React.useState(value)
+    if (given !== value) {
+      setGiven(value)
+      setShown(value)
+    }
 
-  const apiRef = React.useRef<ReturnType<typeof createInlineEditor> | null>(null)
-  if (apiRef.current === null) {
-    apiRef.current = createInlineEditor({ value: initialValue, onSave, onCancel })
-  }
-  const api = apiRef.current
+    const rootRef = React.useRef<HTMLDivElement | null>(null)
+    React.useImperativeHandle(ref, () => rootRef.current!, [])
+    const textareaRef = React.useRef<HTMLTextAreaElement>(null)
+    const caret = React.useRef<number | null>(null)
+    const textId = React.useId()
 
-  const handleStartEditing = React.useCallback(() => {
-    setIsEditing(true)
-    setEditValue(initialValue)
-  }, [initialValue])
+    const wasEditing = React.useRef(false)
+    React.useEffect(() => {
+      if (isEditing) {
+        const textarea = textareaRef.current
+        textarea?.focus()
+        textarea?.setSelectionRange(textarea.value.length, textarea.value.length)
+      } else if (wasEditing.current) {
+        // The button that was pressed is gone; the keyboard goes on from here.
+        rootRef.current?.focus()
+      }
+      wasEditing.current = isEditing
+    }, [isEditing])
 
-  const handleCancel = React.useCallback(() => {
-    setIsEditing(false)
-    setEditValue(initialValue)
-    onCancel?.()
-  }, [initialValue, onCancel])
+    React.useEffect(() => {
+      if (caret.current === null) return
+      textareaRef.current?.focus()
+      textareaRef.current?.setSelectionRange(caret.current, caret.current)
+      caret.current = null
+    })
 
-  const handleSave = React.useCallback(() => {
-    setIsEditing(false)
-    onSave?.(editValue)
-  }, [editValue, onSave])
+    const startEditing = () => {
+      setDraft(shown)
+      setIsEditing(true)
+    }
 
-  const handleInsert = React.useCallback(
-    (syntax: string) => {
-      setEditValue((prev) => prev + syntax)
-    },
-    [],
-  )
+    const cancel = () => {
+      setIsEditing(false)
+      onCancel?.()
+    }
 
-  // View mode
-  if (!isEditing) {
-    return React.createElement(
-      'div',
-      {
-        ref,
-        className: cn(editorVariants({ state: 'viewing' }), className),
-        onClick: handleStartEditing,
-        role: 'button',
-        tabIndex: 0,
-        'aria-label': 'Click to edit',
-        onKeyDown: (e: React.KeyboardEvent) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault()
-            handleStartEditing()
-          }
-        },
-      },
-      React.createElement('div', { className: previewVariants() }, editValue || initialValue),
+    const save = () => {
+      setShown(draft)
+      setIsEditing(false)
+      onSave?.(draft)
+    }
+
+    const insert = (syntax: string) => {
+      // At the caret, before what is selected: nothing that was typed is lost.
+      const at = textareaRef.current?.selectionStart ?? draft.length
+      caret.current = at + syntax.length
+      setDraft(draft.slice(0, at) + syntax + draft.slice(at))
+    }
+
+    if (!isEditing) {
+      return (
+        <div
+          ref={rootRef}
+          className={cn(editorVariants({ state: 'viewing' }), className)}
+          onClick={startEditing}
+          role="button"
+          tabIndex={0}
+          aria-label="Click to edit"
+          aria-describedby={textId}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault()
+              startEditing()
+            }
+          }}
+        >
+          <div id={textId} className={previewVariants()}>
+            {shown}
+          </div>
+        </div>
+      )
+    }
+
+    return (
+      <div ref={rootRef} className={cn(editorVariants({ state: 'editing' }), className)}>
+        <div className={toolbarVariants()} role="toolbar" aria-label="Formatting toolbar">
+          {toolbarActions.map((action) => (
+            <button
+              key={action.name}
+              type="button"
+              className={toolbarButtonClass}
+              onClick={() => insert(action.syntax)}
+              aria-label={action.name}
+              title={action.name[0]!.toUpperCase() + action.name.slice(1)}
+              data-action={action.name}
+            >
+              <svg className={toolbarIconClass} viewBox="0 0 24 24" aria-hidden="true">
+                <path d={toolbarIconPaths[action.name]} />
+              </svg>
+            </button>
+          ))}
+        </div>
+        <div className={editorPanesClass}>
+          <textarea
+            ref={textareaRef}
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            className={editorTextareaClass}
+            aria-label="Editor content"
+          />
+          <div className={cn(editorPreviewPaneClass, previewVariants())} role="region" aria-label="Preview">
+            {draft}
+          </div>
+        </div>
+        <div className={editorFooterClass}>
+          <button type="button" className={editorButtonVariants({ variant: 'ghost' })} onClick={cancel}>
+            Cancel
+          </button>
+          <button type="button" className={editorButtonVariants({ variant: 'primary' })} onClick={save}>
+            Save
+          </button>
+        </div>
+      </div>
     )
-  }
-
-  // Edit mode
-  return React.createElement(
-    'div',
-    {
-      ref,
-      className: cn(editorVariants({ state: 'editing' }), className),
-    },
-    // Toolbar
-    React.createElement(
-      'div',
-      { className: toolbarVariants(), role: 'toolbar', 'aria-label': 'Formatting toolbar' },
-      ...api.toolbarActions.map((action) =>
-        React.createElement(
-          'button',
-          {
-            key: action.name,
-            type: 'button',
-            onClick: () => handleInsert(action.syntax),
-            'aria-label': action.name,
-            'data-action': action.name,
-          },
-          action.name,
-        ),
-      ),
-    ),
-    // Editor area: side-by-side textarea + preview
-    React.createElement(
-      'div',
-      { className: 'flex gap-2 p-2' },
-      React.createElement('textarea', {
-        value: editValue,
-        onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setEditValue(e.target.value),
-        className: 'flex-1 min-h-[100px] resize-y border rounded p-2',
-        'aria-label': 'Editor content',
-      }),
-      React.createElement(
-        'div',
-        {
-          className: cn('flex-1', previewVariants()),
-          'aria-label': 'Preview',
-        },
-        editValue,
-      ),
-    ),
-    // Action buttons
-    React.createElement(
-      'div',
-      { className: 'flex justify-end gap-2 p-2 border-t' },
-      React.createElement(
-        'button',
-        { type: 'button', onClick: handleCancel },
-        'Cancel',
-      ),
-      React.createElement(
-        'button',
-        { type: 'button', onClick: handleSave },
-        'Save',
-      ),
-    ),
-  )
   },
 )

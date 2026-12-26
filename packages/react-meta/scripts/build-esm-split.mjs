@@ -25,7 +25,7 @@
  * and the adapter dists it depends on are built earlier by the turbo graph).
  */
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
 
@@ -99,7 +99,23 @@ if (result.errors.length > 0) {
 //    unused module stays droppable by consumer bundlers. This overwrites
 //    tsup's single-file ESM bundle (kept in the tsup config only so d.ts
 //    output is unchanged); its now-stale sourcemap is removed.
+//    Every name is written out: `ensure-use-client.mjs` makes this file a
+//    client boundary, and Next.js refuses `export *` in one, so a server
+//    component could not import from the package at all.
 jsText = jsText.replace(SPECIFIER, (match, short) => match.replace(`@refraction-ui/${short}`, `./${short}.js`))
+const exportsOf = new Map(
+  Object.entries(result.metafile.outputs).map(([file, output]) => [basename(file), output.exports]),
+)
+const taken = new Set(
+  [...jsText.matchAll(/export\s*\{([^}]*)\}/g)].flatMap(([, names]) =>
+    names.split(',').map((name) => name.trim().split(/\s+as\s+/).pop()).filter(Boolean),
+  ),
+)
+jsText = jsText.replace(/export \* from\s+['"]\.\/([^'"]+)['"];?\n?/g, (_, file) => {
+  const names = exportsOf.get(file).filter((name) => name !== 'default' && !taken.has(name))
+  for (const name of names) taken.add(name)
+  return names.length ? `export { ${names.join(', ')} } from './${file}';\n` : ''
+})
 writeFileSync(join(distDir, 'index.js'), jsText.endsWith('\n') ? jsText : jsText + '\n')
 
 // 5. Refuse to ship an unresolvable import: no emitted ESM file may still

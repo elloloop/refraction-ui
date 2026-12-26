@@ -10,6 +10,7 @@ export {
 } from './timeline.js'
 
 export {
+  timelineTokens,
   timelineVariants,
   timelineItemVariants,
   timelineMarkerVariants,

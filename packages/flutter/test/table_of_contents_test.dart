@@ -1,8 +1,11 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+
+import 'theme_sweep.dart';
 
 void main() {
   Widget buildTestWidget({
@@ -255,5 +258,122 @@ void main() {
         }
       }
     }
+  });
+
+  /// [child] in a theme that has [themed] as its own style.
+  Widget styled(Widget child, [RefractionComponentStyle<dynamic>? themed]) =>
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.minimalLight().copyWith(
+            componentStyles: [?themed],
+          ),
+          child: Scaffold(
+            body: Align(alignment: Alignment.topLeft, child: child),
+          ),
+        ),
+      );
+
+  const entries = [
+    RefractionTocItem(id: 'intro', text: 'Introduction'),
+    RefractionTocItem(id: 'api', text: 'Reference', level: 3),
+    RefractionTocItem(id: 'more', text: 'Further reading', level: 4),
+  ];
+
+  TextStyle styleOf(WidgetTester tester, String text) => tester
+      .widget<RichText>(
+        find.descendant(of: find.text(text), matching: find.byType(RichText)),
+      )
+      .text
+      .style!;
+
+  expectReadableInEveryTheme(
+    'a table of contents',
+    () => const RefractionTableOfContents(items: entries, activeId: 'api'),
+  );
+
+  testWidgets('its style goes before the theme, and the theme before tokens', (
+    tester,
+  ) async {
+    const red = Color(0xFFB00020);
+    const blue = Color(0xFF0040C0);
+    await tester.pumpWidget(
+      styled(const RefractionTableOfContents(items: entries, activeId: 'api')),
+    );
+    expect(
+      styleOf(tester, 'Introduction').color,
+      RefractionColors.minimalLight.mutedForeground,
+    );
+
+    const themed = RefractionTableOfContentsStyle(
+      foreground: red,
+      currentForeground: red,
+    );
+    await tester.pumpWidget(
+      styled(
+        const RefractionTableOfContents(items: entries, activeId: 'api'),
+        themed,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(styleOf(tester, 'Introduction').color, red);
+
+    await tester.pumpWidget(
+      styled(
+        const RefractionTableOfContents(
+          items: entries,
+          activeId: 'api',
+          style: RefractionTableOfContentsStyle(foreground: blue),
+        ),
+        themed,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(styleOf(tester, 'Introduction').color, blue);
+    expect(styleOf(tester, 'Reference').color, red);
+  });
+
+  testWidgets('an entry is a link over its whole row, for the keyboard too', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final opened = <String>[];
+    await tester.pumpWidget(
+      styled(
+        RefractionTableOfContents(
+          items: entries,
+          activeId: 'intro',
+          onActiveIdChange: opened.add,
+        ),
+      ),
+    );
+    expect(
+      tester.getSemantics(find.text('Introduction')),
+      isSemantics(label: 'Introduction', isLink: true, isSelected: true),
+    );
+    final table = tester.getRect(find.byType(RefractionTableOfContents));
+    await tester.tapAt(
+      Offset(table.right - 2, tester.getCenter(find.text('Introduction')).dy),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(opened, ['intro', 'api']);
+    semantics.dispose();
+  });
+
+  testWidgets('deeper entries move in from the start of the text', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      styled(
+        const Directionality(
+          textDirection: TextDirection.rtl,
+          child: RefractionTableOfContents(items: entries),
+        ),
+      ),
+    );
+    final first = tester.getTopRight(find.text('Introduction')).dx;
+    expect(first - tester.getTopRight(find.text('Reference')).dx, 16);
+    expect(first - tester.getTopRight(find.text('Further reading')).dx, 32);
   });
 }

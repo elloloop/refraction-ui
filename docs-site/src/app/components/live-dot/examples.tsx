@@ -6,6 +6,7 @@ import {
   LIVE_DOT_COLORS,
   LIVE_DOT_SIZES,
 } from '@refraction-ui/react-live-dot'
+import { Button } from '@refraction-ui/react-button'
 
 export type LiveDotExampleSection =
   | 'basic'
@@ -96,14 +97,9 @@ function ToggleExample() {
         <LiveDot live={live} color="destructive" size="md" />
         {live ? 'Recording' : 'Paused'}
       </span>
-      <button
-        type="button"
-        onClick={() => setLive((v) => !v)}
-        aria-pressed={live}
-        className="inline-flex min-h-11 items-center rounded-md border border-input bg-background px-4 text-sm font-medium text-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-      >
+      <Button variant="outline" onClick={() => setLive((v) => !v)}>
         {live ? 'Pause' : 'Resume'}
-      </button>
+      </Button>
     </div>
   )
 }

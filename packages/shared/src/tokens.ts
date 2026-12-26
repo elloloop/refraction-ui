@@ -9,7 +9,10 @@ export interface TokenContract {
 export interface TokenDefinition {
   /** CSS custom property name (e.g., '--rfr-button-bg') */
   variable: string
-  /** Fallback value when the variable is not set */
+  /**
+   * What the component uses when the variable is not set, written as in its
+   * class: `_` for a space, and none around the operators of a `calc()`.
+   */
   fallback: string
   /** Description of what this token controls */
   description?: string

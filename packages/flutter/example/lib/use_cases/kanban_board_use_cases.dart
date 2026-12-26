@@ -9,6 +9,12 @@ Widget defaultKanbanBoardUseCase(BuildContext context) {
   return const _KanbanBoardDemo();
 }
 
+/// Cards that can be moved, a column with a limit, and a button to add a card.
+@widgetbook.UseCase(name: 'Moving and adding', type: RefractionKanbanBoard)
+Widget movingKanbanBoardUseCase(BuildContext context) {
+  return const _MovingKanbanBoardDemo();
+}
+
 class _Task {
   final String id;
   final String title;
@@ -89,6 +95,62 @@ class _KanbanBoardDemoState extends State<_KanbanBoardDemo> {
             child: Text(task.title),
           );
         },
+      ),
+    );
+  }
+}
+
+class _MovingKanbanBoardDemo extends StatefulWidget {
+  const _MovingKanbanBoardDemo();
+
+  @override
+  State<_MovingKanbanBoardDemo> createState() => _MovingKanbanBoardDemoState();
+}
+
+class _MovingKanbanBoardDemoState extends State<_MovingKanbanBoardDemo> {
+  List<_Task> _tasks = const [
+    _Task(id: '1', title: 'Draft schema', stageId: 'todo'),
+    _Task(id: '2', title: 'Write tests', stageId: 'todo'),
+    _Task(id: '3', title: 'Implement adapter', stageId: 'progress'),
+    _Task(id: '4', title: 'Code review', stageId: 'progress'),
+    _Task(id: '5', title: 'Initial commit', stageId: 'done'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: RefractionKanbanBoard<_Task>(
+        columns: const [
+          KanbanColumnDef(id: 'todo', title: 'To do'),
+          KanbanColumnDef(id: 'progress', title: 'In progress', limit: 2),
+          KanbanColumnDef(id: 'done', title: 'Done'),
+        ],
+        cards: _tasks,
+        cardCap: 20,
+        getCardColumnId: (task) => task.stageId,
+        getCardKey: (task) => task.id,
+        getCardLabel: (task) => task.title,
+        renderCard: (task, column) =>
+            RefractionKanbanCard(child: Text(task.title)),
+        // What is done stays done.
+        canMoveCard: (move) => move.from != 'done' || move.to == 'done',
+        onCardMove: (move) => setState(() {
+          _tasks = move.applyTo(
+            _tasks,
+            getCardKey: (task) => task.id,
+            getCardColumnId: (task) => task.stageId,
+            setCardColumnId: (task, stageId) =>
+                _Task(id: task.id, title: task.title, stageId: stageId),
+          );
+        }),
+        onAddCard: (columnId) => setState(() {
+          final number = _tasks.length + 1;
+          _tasks = [
+            ..._tasks,
+            _Task(id: '$number', title: 'Task $number', stageId: columnId),
+          ];
+        }),
       ),
     );
   }

@@ -7,3 +7,5 @@ export {
   type UseFloatingReactionsResult,
   type FloatingReaction,
 } from './floating-reactions.js'
+
+export { floatingReactionsTokens, floatingReactionsVariants } from '@refraction-ui/floating-reactions'

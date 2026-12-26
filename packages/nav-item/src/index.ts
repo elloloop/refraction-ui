@@ -16,13 +16,18 @@ export {
 } from './nav-item.js'
 
 export {
+  navItemTokens,
+  navTokens,
+  navEntryClass,
+  navEntryCurrentClass,
+  navEntryIdleClass,
   navItemVariants,
   navItemIndicatorClass,
   navItemIconClass,
+  navItemGlyphClass,
   navItemLabelClass,
   navItemTrailingClass,
   navItemCountVariants,
   navItemLiveDotVariants,
-  navItemTooltipClass,
   navItemTooltipTriggerVariants,
 } from './nav-item.styles.js'

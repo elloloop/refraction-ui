@@ -6,6 +6,7 @@ export {
   mergeHighlightRanges,
   splitHighlightQuery,
   highlightTextMarkClass,
+  highlightTextTokens,
   type HighlightRange,
   type HighlightSegment,
   type HighlightQuery,

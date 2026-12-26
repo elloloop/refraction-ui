@@ -140,6 +140,29 @@ describe('TimePicker (interaction, jsdom)', () => {
       expect(container.firstElementChild?.hasAttribute('data-invalid')).toBe(true)
     })
 
+    it('does not let a form or a save take the time before for a rejected entry', () => {
+      const onInvalidChange = vi.fn()
+      const ref = React.createRef<HTMLInputElement>()
+      const el = renderPicker({ defaultValue: t(9), name: 'start', onInvalidChange, ref } as TimePickerProps)
+      const submitted = () => container.querySelector<HTMLInputElement>('[name="start"]')!.value
+      expect(ref.current).toBe(el)
+      expect(submitted()).toBe('09:00')
+      focus(el)
+      type(el, 'soon')
+      expect(onInvalidChange).not.toHaveBeenCalled()
+      blur(el)
+      expect(el.value).toBe('soon')
+      expect(submitted()).toBe('')
+      expect(el.validationMessage).toBe('Enter a time like 09:30.')
+      expect(onInvalidChange.mock.calls).toEqual([['unparseable']])
+      focus(el)
+      type(el, '10:15')
+      blur(el)
+      expect(submitted()).toBe('10:15')
+      expect(el.checkValidity()).toBe(true)
+      expect(onInvalidChange.mock.calls).toEqual([['unparseable'], [null]])
+    })
+
     it('rejects an out-of-range entry and names the range', () => {
       const el = renderPicker({ min: t(9), max: t(17) })
       focus(el)
@@ -369,6 +392,28 @@ describe('TimePicker (interaction, jsdom)', () => {
       click(el)
       const selected = options().filter((o) => o.getAttribute('aria-selected') === 'true')
       expect(selected.map((o) => o.textContent)).toEqual(['10:00'])
+    })
+
+    it('has one check, on the committed value', () => {
+      click(renderPicker({ defaultValue: t(9), step: 60 }))
+      const checked = options().filter((option) => option.querySelector('svg'))
+      expect(checked.map((option) => option.textContent)).toEqual(['09:00'])
+    })
+
+    it('goes above the field when there is no room below, and follows the window', () => {
+      const el = renderPicker({ defaultValue: t(9) })
+      const place = (top: number) =>
+        vi.spyOn(el, 'getBoundingClientRect').mockReturnValue({ top, bottom: top + 40 } as DOMRect)
+      const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(240)
+      place(window.innerHeight - 60)
+      click(el)
+      const list = listbox()
+      expect(list.dataset.side).toBe('top')
+      place(20)
+      window.dispatchEvent(new Event('resize'))
+      expect(list.dataset.side).toBe('bottom')
+      expect(list.style.getPropertyValue('--time-picker-available-height')).toBe(`${window.innerHeight - 72}px`)
+      height.mockRestore()
     })
 
     it('never opens an empty list', () => {

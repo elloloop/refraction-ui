@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'theme_sweep.dart';
+
 void main() {
   final theme = RefractionThemeData.minimalLight();
 
@@ -147,4 +149,93 @@ void main() {
       1,
     );
   });
+
+  testWidgets('a row takes its own style, then the list\'s, then the theme\'s, '
+      'then the tokens', (tester) async {
+    const own = Color(0xFF112233);
+    const listed = Color(0xFF335577);
+    const themed = Color(0xFF445566);
+    Color? title(String text) =>
+        DefaultTextStyle.of(tester.element(find.text(text))).style.color;
+    Future<void> pump(
+      RefractionThemeData data, [
+      RefractionActionListStyle? list,
+      RefractionActionListStyle? row,
+    ]) => tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: data,
+          child: Scaffold(
+            body: RefractionActionList(
+              style: list,
+              children: [
+                RefractionActionListItem(
+                  title: const Text('One'),
+                  style: row,
+                  onPressed: () {},
+                ),
+                RefractionActionListItem(
+                  title: const Text('Two'),
+                  density: RefractionActionListDensity.compact,
+                  onPressed: () {},
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await pump(theme);
+    expect(title('One'), theme.colors.foreground);
+
+    final data = theme.copyWith(
+      componentStyles: const [
+        RefractionActionListStyle(
+          background: themed,
+          titleTextStyle: TextStyle(color: themed),
+          borderRadius: BorderRadius.all(Radius.circular(9)),
+          densities: {
+            RefractionActionListDensity.compact: RefractionActionListStyle(
+              padding: EdgeInsets.all(3),
+            ),
+          },
+        ),
+      ],
+    );
+    await pump(data);
+    expect(title('One'), themed);
+    expect(box(tester).color, themed);
+    expect(find.byType(ClipRRect), findsOneWidget);
+    expect(tester.getTopLeft(find.text('Two')).dx, 3);
+
+    const list = RefractionActionListStyle(
+      titleTextStyle: TextStyle(color: listed),
+    );
+    await pump(
+      data,
+      list,
+      const RefractionActionListStyle(titleTextStyle: TextStyle(color: own)),
+    );
+    expect(title('One'), own);
+    expect(title('Two'), listed);
+    expect(box(tester).color, themed);
+  });
+
+  expectReadableInEveryTheme(
+    'an action list',
+    () => RefractionActionList(
+      children: [
+        for (final density in RefractionActionListDensity.values)
+          RefractionActionListItem(
+            title: const Text('Report'),
+            description: const Text('Updated today'),
+            meta: const Text('Finance'),
+            trailing: const Text('2 MB'),
+            density: density,
+            onPressed: () {},
+          ),
+      ],
+    ),
+  );
 }

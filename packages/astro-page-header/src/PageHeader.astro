@@ -7,6 +7,7 @@ import {
   pageHeaderTitleClass,
   pageHeaderDescriptionClass,
   pageHeaderActionsClass,
+  pageHeaderFullWidthActionsClass,
   type PageHeaderTitleLevel,
 } from '@refraction-ui/page-header'
 import { cn } from '@refraction-ui/shared'
@@ -20,15 +21,17 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   description?: string
   /** Heading element for the title. Defaults to `h1`. */
   as?: PageHeaderTitleLevel
+  /** On a phone the actions stand below the text and fill its width. */
+  fullWidthActions?: boolean
 }
 
-const { kicker, title, description, as: Title = 'h1', class: className, ...rest } = Astro.props
+const { kicker, title, description, as: Title = 'h1', fullWidthActions = false, class: className, ...rest } = Astro.props
 const hasActions = Astro.slots.has('actions')
 const hasDescription = description != null || Astro.slots.has('description')
 const { dataAttributes } = createPageHeader({ hasActions })
 ---
 
-<header class={cn(pageHeaderClass, className)} {...dataAttributes} {...rest}>
+<header class={cn(pageHeaderClass, className)} {...{ ...dataAttributes, ...rest }}>
   <div class={pageHeaderTextClass}>
     {kicker && <p class={pageHeaderKickerClass}>{kicker}</p>}
     <Title class={pageHeaderTitleClass}>{title}</Title>
@@ -39,7 +42,7 @@ const { dataAttributes } = createPageHeader({ hasActions })
     )}
   </div>
   {hasActions && (
-    <div class={pageHeaderActionsClass}>
+    <div class={cn(pageHeaderActionsClass, fullWidthActions && pageHeaderFullWidthActionsClass)}>
       <slot name="actions" />
     </div>
   )}

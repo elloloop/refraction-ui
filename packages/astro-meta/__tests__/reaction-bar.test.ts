@@ -118,7 +118,7 @@ describe('astro-reaction-bar (SSR)', () => {
     expect(html).toMatch(/<div[^>]*data-rfr-reaction-bar[^>]*role="group"[^>]*aria-label="Reactions"/)
     expect(html).toContain('aria-label="\u{1F44D} 1 reaction"')
     expect(html.split('aria-pressed="false"').length - 1).toBe(2)
-    expect(html).toContain('focus-visible:ring-2')
+    expect(html).toContain('focus-visible:[outline:2px_solid_var(--rfr-reaction-bar-ring,hsl(var(--ring)))]')
   })
 
   it('names a labelled reaction and describes it with a hidden who-reacted tooltip', async () => {
@@ -162,14 +162,14 @@ describe('astro-reaction-bar (client script, jsdom)', () => {
     expect(pill.getAttribute('aria-pressed')).toBe('false')
     expect(pill.getAttribute('aria-label')).toBe('Agree 4 reactions')
     expect(pill.textContent).toContain('4')
-    expect(pill.className).toContain('border-border')
-    expect(pill.className).not.toContain('border-primary')
+    expect(pill.className).toContain('border-[color:var(--rfr-reaction-bar-border,')
+    expect(pill.className).not.toContain('border-[color:var(--rfr-reaction-bar-border-active,')
     expect(events).toEqual([{ emoji: '\u{1F44D}', userReacted: false, count: 4 }])
 
     pill.click()
     expect(pill.getAttribute('aria-pressed')).toBe('true')
     expect(pill.getAttribute('aria-label')).toBe('Agree 5 reactions, you reacted')
-    expect(pill.className).toContain('border-primary')
+    expect(pill.className).toContain('border-[color:var(--rfr-reaction-bar-border-active,')
   })
 
   it('a toggle keeps custom strings, resolved on the server', async () => {

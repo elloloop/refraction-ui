@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'theme_sweep.dart';
+
 void main() {
   Widget buildTestApp(Widget child) {
     return MaterialApp(
@@ -35,29 +37,158 @@ void main() {
     expect(find.byType(TextField), findsNothing);
   });
 
-  testWidgets('RefractionStickyNote renders editable text field when onTextChange is provided', (
-    WidgetTester tester,
-  ) async {
-    String? changedText;
+  testWidgets(
+    'RefractionStickyNote renders editable text field when onTextChange is provided',
+    (WidgetTester tester) async {
+      String? changedText;
 
+      await tester.pumpWidget(
+        buildTestApp(
+          RefractionStickyNote(
+            text: 'Editable note',
+            onTextChange: (val) => changedText = val,
+          ),
+        ),
+      );
+
+      // Verify text field exists
+      final textFieldFinder = find.byType(TextField);
+      expect(textFieldFinder, findsOneWidget);
+
+      // Enter some text
+      await tester.enterText(textFieldFinder, 'Updated text');
+      await tester.pump();
+
+      // Verify callback was triggered
+      expect(changedText, equals('Updated text'));
+    },
+  );
+
+  expectReadableInEveryTheme(
+    'a sticky note in every color',
+    () => Wrap(
+      spacing: 16,
+      runSpacing: 16,
+      children: [
+        for (final color in StickyNoteColor.values) ...[
+          RefractionStickyNote(color: color, text: 'Ship it', author: 'Ana'),
+          SizedBox(
+            width: 180,
+            child: RefractionStickyNote(
+              color: color,
+              text: 'Edit me',
+              onTextChange: (_) {},
+              author: 'Ana',
+            ),
+          ),
+        ],
+      ],
+    ),
+  );
+
+  testWidgets('keeps the field, and what is in it, as it gains the focus', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestApp(RefractionStickyNote(text: 'Mine', onTextChange: (_) {})),
+    );
+    final before = tester.state(find.byType(TextField));
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    expect(tester.state(find.byType(TextField)), same(before));
+  });
+
+  testWidgets('can be placed on a canvas, with a field or without', (
+    tester,
+  ) async {
+    Offset? moved;
     await tester.pumpWidget(
       buildTestApp(
-        RefractionStickyNote(
-          text: 'Editable note',
-          onTextChange: (val) => changedText = val,
+        Stack(
+          children: [
+            RefractionStickyNote(
+              text: 'A line that is much longer than any note ought to be wide',
+              author: 'Ana',
+              x: 20,
+              y: 30,
+              draggable: true,
+              onMove: (position) => moved = position,
+            ),
+            RefractionStickyNote(
+              text: 'Editable',
+              onTextChange: (_) {},
+              x: 300,
+              y: 30,
+            ),
+          ],
         ),
       ),
     );
+    final box = tester.getRect(
+      find
+          .ancestor(of: find.text('Ana'), matching: find.byType(Container))
+          .first,
+    );
+    expect(box.topLeft, const Offset(20, 30));
+    expect(box.width, 240);
 
-    // Verify text field exists
-    final textFieldFinder = find.byType(TextField);
-    expect(textFieldFinder, findsOneWidget);
+    await tester.drag(find.text('Ana'), const Offset(40, 0));
+    await tester.pumpAndSettle();
+    expect(moved!.dx, greaterThan(20));
+  });
 
-    // Enter some text
-    await tester.enterText(textFieldFinder, 'Updated text');
-    await tester.pump();
-
-    // Verify callback was triggered
-    expect(changedText, equals('Updated text'));
+  testWidgets('a style beats the theme style, which beats the tokens', (
+    tester,
+  ) async {
+    const own = Color(0xFF112233);
+    const themed = Color(0xFF445566);
+    final data = RefractionThemeData.minimalLight().copyWith(
+      componentStyles: const [
+        RefractionStickyNoteStyle(
+          background: themed,
+          foreground: themed,
+          colors: {
+            StickyNoteColor.pink: RefractionStickyNoteStyle(foreground: own),
+          },
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: data,
+          child: const Scaffold(
+            body: Column(
+              children: [
+                RefractionStickyNote(text: 'Yellow'),
+                RefractionStickyNote(text: 'Pink', color: StickyNoteColor.pink),
+                RefractionStickyNote(
+                  text: 'Own',
+                  style: RefractionStickyNoteStyle(foreground: own),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    Color? colorOf(String text) =>
+        tester.widget<Text>(find.text(text)).style!.color;
+    expect(colorOf('Yellow'), themed);
+    expect(colorOf('Pink'), own);
+    expect(colorOf('Own'), own);
+    final box =
+        tester
+                .widget<Container>(
+                  find
+                      .ancestor(
+                        of: find.text('Own'),
+                        matching: find.byType(Container),
+                      )
+                      .first,
+                )
+                .decoration!
+            as BoxDecoration;
+    expect(box.color, themed);
   });
 }

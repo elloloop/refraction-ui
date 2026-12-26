@@ -42,11 +42,13 @@ export {
 } from './file-card.js'
 
 export {
+  fileCardTokens,
   fileCardVariants,
   fileCardIconVariants,
   fileCardBodyClass,
   fileCardOpenControlClass,
   fileCardNameClass,
+  fileCardDetailsClass,
   fileCardMetaClass,
   fileCardStatusVariants,
   fileCardStatusIconClass,

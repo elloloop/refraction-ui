@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import '../internal/card_surface.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import 'badge.dart';
 import 'button.dart';
 
 /// Visual style of the CTA button in a [RefractionPricingCard].
@@ -11,14 +14,119 @@ enum RefractionPricingCtaVariant {
   outline,
 }
 
+/// The look of a [RefractionPricingCard], down to the pixel.
+///
+/// What a field leaves out comes from the theme's tokens.
+class RefractionPricingCardStyle
+    extends RefractionComponentStyle<RefractionPricingCardStyle> {
+  /// The fill.
+  final Color? background;
+
+  /// The fill of the featured card. Defaults to [background].
+  final Color? featuredBackground;
+
+  /// The outline.
+  final Color? borderColor;
+
+  /// The outline of the featured card, whatever [borderColor] is.
+  final Color? featuredBorderColor;
+
+  /// The outline's width. `0` draws none.
+  final double? borderWidth;
+
+  /// The corners.
+  final BorderRadius? borderRadius;
+
+  /// The shadows under the fill.
+  final List<BoxShadow>? shadow;
+
+  /// The shadows under the featured card.
+  final List<BoxShadow>? featuredShadow;
+
+  /// The room inside.
+  final EdgeInsetsGeometry? padding;
+
+  /// The room above the features and above the button.
+  final double? gap;
+
+  /// The plan's name, on top of the theme's title.
+  final TextStyle? nameStyle;
+
+  /// The price, on top of the theme's largest text.
+  final TextStyle? priceStyle;
+
+  /// The period and the description, on top of the theme's body text.
+  final TextStyle? descriptionStyle;
+
+  /// The features, on top of the theme's body text.
+  final TextStyle? featureStyle;
+
+  /// The tick before a feature.
+  final Color? tickColor;
+
+  /// The badge, before the theme's own badge style.
+  final RefractionBadgeStyle? badgeStyle;
+
+  /// The button, before the theme's own button style.
+  final RefractionButtonStyle? ctaStyle;
+
+  /// Creates a style. Everything is optional.
+  const RefractionPricingCardStyle({
+    this.background,
+    this.featuredBackground,
+    this.borderColor,
+    this.featuredBorderColor,
+    this.borderWidth,
+    this.borderRadius,
+    this.shadow,
+    this.featuredShadow,
+    this.padding,
+    this.gap,
+    this.nameStyle,
+    this.priceStyle,
+    this.descriptionStyle,
+    this.featureStyle,
+    this.tickColor,
+    this.badgeStyle,
+    this.ctaStyle,
+  });
+
+  @override
+  RefractionPricingCardStyle merge(RefractionPricingCardStyle? other) {
+    if (other == null) return this;
+    return RefractionPricingCardStyle(
+      background: background ?? other.background,
+      featuredBackground: featuredBackground ?? other.featuredBackground,
+      borderColor: borderColor ?? other.borderColor,
+      featuredBorderColor: featuredBorderColor ?? other.featuredBorderColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      borderRadius: borderRadius ?? other.borderRadius,
+      shadow: shadow ?? other.shadow,
+      featuredShadow: featuredShadow ?? other.featuredShadow,
+      padding: padding ?? other.padding,
+      gap: gap ?? other.gap,
+      nameStyle: other.nameStyle?.merge(nameStyle) ?? nameStyle,
+      priceStyle: other.priceStyle?.merge(priceStyle) ?? priceStyle,
+      descriptionStyle:
+          other.descriptionStyle?.merge(descriptionStyle) ?? descriptionStyle,
+      featureStyle: other.featureStyle?.merge(featureStyle) ?? featureStyle,
+      tickColor: tickColor ?? other.tickColor,
+      badgeStyle: badgeStyle?.merge(other.badgeStyle) ?? other.badgeStyle,
+      ctaStyle: ctaStyle?.merge(other.ctaStyle) ?? other.ctaStyle,
+    );
+  }
+}
+
 /// RefractionPricingCard — a self-contained pricing plan card.
 ///
 /// Renders an optional badge, the plan name, price + optional period, optional
-/// description, a feature checklist, and a full-width CTA button.
+/// description, a feature checklist, and a full-width CTA button. In a row of
+/// cards of one height, the buttons line up at the bottom.
 ///
 /// Mirrors the react-pricing-card / astro-pricing-card equivalents.
 class RefractionPricingCard extends StatelessWidget {
-  /// Optional badge label shown above the plan name (e.g. "Most popular").
+  /// Optional badge label (e.g. "Most popular"), at the end of the line of the
+  /// plan's name, or above it when the name is long.
   final String? badge;
 
   /// Plan name (e.g. "Pro", "Starter").
@@ -42,11 +150,15 @@ class RefractionPricingCard extends StatelessWidget {
   /// Visual variant for the CTA. Defaults to [RefractionPricingCtaVariant.defaultVariant].
   final RefractionPricingCtaVariant ctaVariant;
 
-  /// Highlights the card with a primary border/ring.
+  /// Highlights the card with an outline in the primary color and a deeper
+  /// shadow.
   final bool featured;
 
   /// Click handler for the CTA button.
   final VoidCallback? onCtaPressed;
+
+  /// The look of this one card, before the theme's own pricing card style.
+  final RefractionPricingCardStyle? style;
 
   /// Creates a [RefractionPricingCard].
   const RefractionPricingCard({
@@ -61,124 +173,83 @@ class RefractionPricingCard extends StatelessWidget {
     this.ctaVariant = RefractionPricingCtaVariant.defaultVariant,
     this.featured = false,
     this.onCtaPressed,
+    this.style,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = RefractionTheme.of(context).data;
     final colors = theme.colors;
-
-    Widget? badgeWidget;
-    if (badge != null) {
-      badgeWidget = Align(
-        alignment: Alignment.centerLeft,
-        child: Container(
-          margin: const EdgeInsets.only(bottom: 12),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-          decoration: BoxDecoration(
-            color: colors.primary.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(100),
-          ),
-          child: Text(
-            badge!,
-            style: theme.textStyle.copyWith(
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: colors.primary,
-            ),
-          ),
-        ),
-      );
-    }
-
-    final nameWidget = Text(
-      name,
-      style: theme.textStyle.copyWith(
-        fontSize: 18,
-        fontWeight: FontWeight.bold,
-        color: colors.foreground,
-      ),
+    final type = theme.resolvedTypography;
+    final look = RefractionComponentStyle.resolve<RefractionPricingCardStyle>(
+      context,
+      style,
     );
+    final gap = look?.gap ?? theme.spacingXl;
+    final aside = type.body
+        .copyWith(color: colors.mutedForeground)
+        .merge(look?.descriptionStyle);
+    final featureStyle = type.body
+        .copyWith(color: colors.cardForeground)
+        .merge(look?.featureStyle);
+    // As high as the first line of a feature, so the tick sits in its middle.
+    final tickHeight =
+        MediaQuery.textScalerOf(context).scale(featureStyle.fontSize!) *
+        featureStyle.height!;
 
-    final priceWidget = Row(
-      crossAxisAlignment: CrossAxisAlignment.baseline,
-      textBaseline: TextBaseline.alphabetic,
+    final head = Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      // Beside a long name there is no room for the badge: it goes above.
+      verticalDirection: VerticalDirection.up,
+      spacing: theme.spacingMd,
+      runSpacing: theme.spacingSm,
       children: [
         Text(
-          price,
-          style: theme.textStyle.copyWith(
-            fontSize: 30,
-            fontWeight: FontWeight.bold,
-            color: colors.foreground,
-          ),
+          name,
+          style: type.title
+              .apply(fontSizeFactor: 0.9)
+              .copyWith(color: colors.cardForeground)
+              .merge(look?.nameStyle),
         ),
-        if (period != null) ...[
-          const SizedBox(width: 4),
-          Text(
-            period!,
-            style: theme.textStyle.copyWith(
-              fontSize: 14,
-              color: colors.mutedForeground,
+        if (badge != null)
+          RefractionBadge(
+            style: (look?.badgeStyle ?? const RefractionBadgeStyle()).merge(
+              RefractionBadgeStyle(
+                background: colors.primarySoft,
+                foreground: colors.primarySoftForeground,
+              ),
             ),
+            child: Text(badge!),
           ),
-        ],
       ],
     );
 
-    Widget? descWidget;
-    if (description != null) {
-      descWidget = Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: Text(
-          description!,
-          style: theme.textStyle.copyWith(
-            fontSize: 14,
-            color: colors.mutedForeground,
-          ),
-        ),
-      );
-    }
-
-    final featuresWidget = Padding(
-      padding: const EdgeInsets.only(top: 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: features.map((feature) {
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  Icons.check_rounded,
-                  size: 16,
-                  color: colors.primary,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    feature,
-                    style: theme.textStyle.copyWith(
-                      fontSize: 14,
-                      color: colors.foreground,
-                    ),
-                  ),
-                ),
-              ],
+    // One paragraph, so that both stand on one line and a long period moves
+    // to the next.
+    final amount = Text.rich(
+      TextSpan(
+        style: aside,
+        children: [
+          WidgetSpan(
+            alignment: PlaceholderAlignment.baseline,
+            baseline: TextBaseline.alphabetic,
+            child: Text(
+              price,
+              style: type.display
+                  .copyWith(color: colors.cardForeground)
+                  .merge(look?.priceStyle),
             ),
-          );
-        }).toList(),
-      ),
-    );
-
-    final ctaButton = SizedBox(
-      width: double.infinity,
-      child: RefractionButton(
-        onPressed: onCtaPressed,
-        variant: ctaVariant == RefractionPricingCtaVariant.defaultVariant
-            ? RefractionButtonVariant.primary
-            : RefractionButtonVariant.outline,
-        child: Text(cta),
+          ),
+          if (period != null) ...[
+            const TextSpan(text: ' '),
+            WidgetSpan(
+              alignment: PlaceholderAlignment.baseline,
+              baseline: TextBaseline.alphabetic,
+              child: Text(period!, style: aside),
+            ),
+          ],
+        ],
       ),
     );
 
@@ -186,28 +257,77 @@ class RefractionPricingCard extends StatelessWidget {
       container: true,
       label: '$name Pricing Plan',
       child: Container(
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          color: colors.card,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: featured ? colors.primary : colors.border,
-            width: featured ? 2.0 : 1.0,
-          ),
-          boxShadow: theme.softShadow,
+        padding: look?.padding ?? EdgeInsets.all(theme.spacingXl),
+        decoration: cardSurface(
+          theme,
+          background: featured
+              ? look?.featuredBackground ?? look?.background
+              : look?.background,
+          borderColor: look?.borderColor,
+          borderWidth: look?.borderWidth,
+          borderRadius: look?.borderRadius,
+          shadow: featured
+              ? look?.featuredShadow ?? theme.elevationMd
+              : look?.shadow,
         ),
+        foregroundDecoration: featured
+            ? cardRing(
+                theme,
+                color: look?.featuredBorderColor ?? colors.primary,
+                borderRadius: look?.borderRadius,
+              )
+            : null,
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           mainAxisSize: MainAxisSize.min,
           children: [
-            ?badgeWidget,
-            nameWidget,
-            const SizedBox(height: 16),
-            priceWidget,
-            ?descWidget,
-            featuresWidget,
-            const SizedBox(height: 24),
-            ctaButton,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                head,
+                SizedBox(height: theme.spacingMd),
+                amount,
+                if (description != null) ...[
+                  SizedBox(height: theme.spacingSm),
+                  Text(description!, style: aside),
+                ],
+                for (final (index, feature) in features.indexed)
+                  Padding(
+                    padding: EdgeInsets.only(
+                      top: index == 0 ? gap : theme.spacingSm,
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          height: tickHeight,
+                          child: Icon(
+                            Icons.check_rounded,
+                            size: theme.spacingLg,
+                            color: look?.tickColor ?? colors.primaryText,
+                          ),
+                        ),
+                        SizedBox(width: theme.spacingSm),
+                        Expanded(child: Text(feature, style: featureStyle)),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+            Padding(
+              padding: EdgeInsets.only(top: gap),
+              child: RefractionButton(
+                onPressed: onCtaPressed,
+                variant:
+                    ctaVariant == RefractionPricingCtaVariant.defaultVariant
+                    ? RefractionButtonVariant.primary
+                    : RefractionButtonVariant.outline,
+                style: look?.ctaStyle,
+                child: Text(cta, textAlign: TextAlign.center),
+              ),
+            ),
           ],
         ),
       ),

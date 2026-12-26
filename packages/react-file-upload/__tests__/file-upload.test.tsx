@@ -4,9 +4,8 @@ import { renderToString } from 'react-dom/server'
 import { FileUpload } from '../src/file-upload.js'
 
 // SSR suite — structure and ARIA only. Drag & drop, file selection, the file
-// list, progress bars, and removal are client interactions (drag events,
-// input change, store updates) not covered here; the headless add/validate
-// logic is covered by packages/file-upload's core tests.
+// list, progress bars, and removal are in file-upload.dom.test.tsx; the
+// headless add/validate logic is covered by packages/file-upload's core tests.
 
 describe('FileUpload (React)', () => {
   it('renders a hidden file input', () => {
@@ -38,14 +37,14 @@ describe('FileUpload (React)', () => {
 
   it('renders the default drop-zone content', () => {
     const html = renderToString(React.createElement(FileUpload, null))
-    expect(html).toContain('📁')
+    expect(html).toContain('data-icon="upload"')
     expect(html).toContain('Drag &amp; drop files here, or click to select')
   })
 
   it('maps accept onto the input and the hint text', () => {
     const html = renderToString(React.createElement(FileUpload, { accept: 'image/*' }))
     expect(html).toContain('accept="image/*"')
-    expect(html).toContain('Accepted: image/*')
+    expect(html).toContain('Accepted: Images')
   })
 
   it('shows the formatted max size hint', () => {
@@ -74,6 +73,16 @@ describe('FileUpload (React)', () => {
   it('appends a custom className to the root', () => {
     const html = renderToString(React.createElement(FileUpload, { className: 'my-upload' }))
     expect(html).toContain('my-upload')
+  })
+
+  it('renders a list that is given to it', () => {
+    const html = renderToString(
+      React.createElement(FileUpload, {
+        files: [{ id: 'a', name: 'plan.pdf', size: 1024, type: '', status: 'uploading', progress: 40 }],
+      }),
+    )
+    expect(html).toContain('plan.pdf')
+    expect(html).toContain('aria-valuenow="40"')
   })
 
   it('renders no file list before any files are added', () => {

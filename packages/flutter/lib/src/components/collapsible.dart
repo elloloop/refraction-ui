@@ -1,5 +1,44 @@
 import 'package:flutter/material.dart';
+import '../internal/focus_ring.dart';
+import '../internal/pressable.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+
+/// The look of a [RefractionCollapsibleTrigger]. What a field leaves out comes
+/// from the theme's tokens. Everything else is the look of what is put in it.
+class RefractionCollapsibleStyle
+    extends RefractionComponentStyle<RefractionCollapsibleStyle> {
+  /// The fill behind the trigger under the pointer.
+  final Color? hoverBackground;
+
+  /// The corners of that fill and of the focus ring.
+  final BorderRadius? borderRadius;
+
+  /// The ring around the trigger while it has the keyboard's focus.
+  final Color? focusRingColor;
+
+  /// The opacity of a trigger that is disabled.
+  final double? disabledOpacity;
+
+  /// Creates a style. Everything is optional.
+  const RefractionCollapsibleStyle({
+    this.hoverBackground,
+    this.borderRadius,
+    this.focusRingColor,
+    this.disabledOpacity,
+  });
+
+  @override
+  RefractionCollapsibleStyle merge(RefractionCollapsibleStyle? other) {
+    if (other == null) return this;
+    return RefractionCollapsibleStyle(
+      hoverBackground: hoverBackground ?? other.hoverBackground,
+      borderRadius: borderRadius ?? other.borderRadius,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+      disabledOpacity: disabledOpacity ?? other.disabledOpacity,
+    );
+  }
+}
 
 /// A compound widget that expands and collapses its content.
 ///
@@ -51,6 +90,9 @@ class RefractionCollapsible extends StatefulWidget {
   /// and content.
   final Widget child;
 
+  /// The look of the trigger, before the theme's own collapsible style.
+  final RefractionCollapsibleStyle? style;
+
   /// Creates a [RefractionCollapsible] state container.
   const RefractionCollapsible({
     super.key,
@@ -58,6 +100,7 @@ class RefractionCollapsible extends StatefulWidget {
     this.defaultOpen = false,
     this.onOpenChange,
     this.disabled = false,
+    this.style,
     required this.child,
   });
 
@@ -76,9 +119,12 @@ class RefractionCollapsible extends StatefulWidget {
   State<RefractionCollapsible> createState() => RefractionCollapsibleState();
 }
 
+/// The state of a [RefractionCollapsible], for its parts.
 class RefractionCollapsibleState extends State<RefractionCollapsible>
     with SingleTickerProviderStateMixin {
   late bool _isOpen;
+
+  /// Runs from 0, closed, to 1, open.
   late AnimationController animationController;
 
   /// Whether the collapsible is currently open.
@@ -90,9 +136,14 @@ class RefractionCollapsibleState extends State<RefractionCollapsible>
     _isOpen = widget.isOpen ?? widget.defaultOpen;
     animationController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 200),
       value: _isOpen ? 1.0 : 0.0,
     );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    animationController.duration = motionOf(context);
   }
 
   @override
@@ -139,6 +190,7 @@ class RefractionCollapsibleState extends State<RefractionCollapsible>
       state: this,
       isOpen: isOpen,
       disabled: widget.disabled,
+      style: widget.style,
       child: widget.child,
     );
   }
@@ -148,17 +200,21 @@ class _CollapsibleScope extends InheritedWidget {
   final RefractionCollapsibleState state;
   final bool isOpen;
   final bool disabled;
+  final RefractionCollapsibleStyle? style;
 
   const _CollapsibleScope({
     required this.state,
     required this.isOpen,
     required this.disabled,
+    required this.style,
     required super.child,
   });
 
   @override
   bool updateShouldNotify(_CollapsibleScope oldWidget) {
-    return isOpen != oldWidget.isOpen || disabled != oldWidget.disabled;
+    return isOpen != oldWidget.isOpen ||
+        disabled != oldWidget.disabled ||
+        style != oldWidget.style;
   }
 }
 
@@ -180,17 +236,41 @@ class RefractionCollapsibleTrigger extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = RefractionCollapsible.of(context);
-    final theme = RefractionTheme.of(context);
+    final theme = context.refractionTheme;
+    final style = RefractionComponentStyle.resolve(context, state.widget.style);
+    final disabled = state.widget.disabled;
+    final radius = style?.borderRadius ?? BorderRadius.circular(theme.radiusMd);
+    final hoverFill =
+        style?.hoverBackground ?? theme.colors.accent.withValues(alpha: 0.5);
 
-    return InkWell(
-      onTap: state.widget.disabled
-          ? null
-          : () {
-              state.toggle();
-              onTap?.call();
-            },
-      hoverColor: theme.colors.accent.withValues(alpha: 0.5),
-      child: child,
+    return Opacity(
+      opacity: disabled ? style?.disabledOpacity ?? theme.disabledOpacity : 1,
+      child: Pressable(
+        onPressed: disabled
+            ? null
+            : () {
+                state.toggle();
+                onTap?.call();
+              },
+        builder: (context, hovered, focused) => Semantics(
+          expanded: state.isOpen,
+          child: AnimatedContainer(
+            duration: motionOf(context),
+            curve: theme.motionCurve,
+            decoration: BoxDecoration(
+              color: hovered ? hoverFill : hoverFill.withValues(alpha: 0),
+              borderRadius: radius,
+            ),
+            foregroundDecoration: focusRing(
+              shown: focused,
+              color: style?.focusRingColor ?? theme.colors.ring,
+              width: theme.focusRingWidth,
+              borderRadius: radius,
+            ),
+            child: child,
+          ),
+        ),
+      ),
     );
   }
 }
@@ -214,12 +294,19 @@ class RefractionCollapsibleContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = RefractionCollapsible.of(context);
 
-    return SizeTransition(
-      sizeFactor: CurvedAnimation(
-        parent: state.animationController,
-        curve: curve,
+    // What is closed has no height but is still there: neither the keyboard nor
+    // a screen reader may find it.
+    return ExcludeFocus(
+      excluding: !state.isOpen,
+      child: ExcludeSemantics(
+        excluding: !state.isOpen,
+        child: SizeTransition(
+          sizeFactor: state.animationController.drive(CurveTween(curve: curve)),
+          // The content stays where it is and is uncovered from the top.
+          alignment: AlignmentDirectional.topStart,
+          child: child,
+        ),
       ),
-      child: child,
     );
   }
 }

@@ -5,5 +5,10 @@ export {
   MESSAGE_ROW_LONG_PRESS_DELAY_MS,
   MESSAGE_ROW_DEFAULT_MAX_INLINE_ACTIONS,
   MESSAGE_ROW_DEFAULT_TOMBSTONE_TEXT,
+  messageRowTokens,
   messageRowVariants,
+  messageRowHighlightVariants,
+  messageRowGutterTimeVariants,
+  messageRowMenuItemVariants,
+  messageRowToolbarVariants,
 } from '@refraction-ui/message-row'

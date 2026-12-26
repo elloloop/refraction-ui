@@ -291,7 +291,7 @@ describe('selection mode', () => {
     const onSelection = vi.fn()
     render(<Harness selectionMode onSelection={onSelection} />)
     click(selectBox('a'))
-    expect(onSelection).toHaveBeenLastCalledWith(['a'])
+    expect(onSelection.mock.calls).toEqual([[['a']]])
     click(selectBox('c'), { shiftKey: true })
     expect(onSelection).toHaveBeenLastCalledWith(['a', 'b', 'c'])
     expect(selectBox('b').getAttribute('aria-checked')).toBe('true')

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+
+import 'theme_sweep.dart';
 
 void main() {
   Widget buildApp(Widget child) {
@@ -41,7 +44,7 @@ void main() {
 
       final active = tester.widget<Text>(find.text('Search'));
       final inactive = tester.widget<Text>(find.text('Home'));
-      expect(active.style!.color, colors.primary);
+      expect(active.style!.color, colors.accentForeground);
       expect(active.style!.fontWeight, FontWeight.w600);
       expect(inactive.style!.color, colors.mutedForeground);
     });
@@ -63,4 +66,152 @@ void main() {
       expect(navigated, '/profile');
     });
   });
+
+  testWidgets('the current tab says so, and the keyboard reaches each', (
+    tester,
+  ) async {
+    final chosen = <String>[];
+    await tester.pumpWidget(
+      buildApp(
+        RefractionBottomNav(
+          tabs: tabs,
+          currentPath: '/home',
+          onNavigate: chosen.add,
+        ),
+      ),
+    );
+    expect(
+      tester.getSemantics(find.text('Home')),
+      isSemantics(label: 'Home', isButton: true, isSelected: true),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(chosen, ['/search']);
+  });
+
+  testWidgets('a page below a tab marks the tab, and nothing else', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildApp(
+        const RefractionBottomNav(
+          tabs: [
+            NavTab(label: 'Home', href: '/'),
+            NavTab(label: 'Orders', href: '/orders'),
+            NavTab(label: 'Ordering', href: '/ordering'),
+          ],
+          currentPath: '/orders/42',
+        ),
+      ),
+    );
+    for (final (label, selected) in [
+      ('Home', false),
+      ('Orders', true),
+      ('Ordering', false),
+    ]) {
+      expect(
+        tester.getSemantics(find.text(label)),
+        isSemantics(label: label, isSelected: selected),
+      );
+    }
+  });
+
+  testWidgets('a tab shows what waits there and says it once', (tester) async {
+    await tester.pumpWidget(
+      buildApp(
+        RefractionBottomNav(
+          currentPath: '/home',
+          tabs: [
+            tabs.first,
+            const NavTab(
+              label: 'Chats',
+              href: '/chats',
+              icon: Icon(Icons.chat_bubble_outline),
+              count: 3,
+            ),
+            NavTab(
+              label: 'Calls',
+              href: '/calls',
+              count: 120,
+              countLabel: (count, display) => '$count missed',
+            ),
+          ],
+        ),
+      ),
+    );
+    expect(find.byType(RefractionBadge), findsNWidgets(2));
+    expect(
+      tester.getSemantics(find.text('Chats')),
+      isSemantics(label: 'Chats, 3 unread'),
+    );
+    expect(find.text('99+'), findsOneWidget);
+    expect(
+      tester.getSemantics(find.text('Calls')),
+      isSemantics(label: 'Calls, 120 missed'),
+    );
+    // On the corner of the icon, and the icon stays in the middle of its tab.
+    final icon = tester.getRect(find.byIcon(Icons.chat_bubble_outline));
+    final badge = tester.getRect(find.byType(RefractionBadge).first);
+    expect(badge.top, lessThan(icon.top));
+    expect(badge.left, closeTo(icon.center.dx, 1));
+    expect(icon.center.dx, closeTo(400, 1));
+  });
+
+  testWidgets('its own style wins over the theme, and the theme over the '
+      'tokens', (tester) async {
+    Future<(Color?, Color?)> look(
+      List<RefractionComponentStyle<dynamic>> themed, [
+      RefractionBottomNavStyle? own,
+    ]) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RefractionTheme(
+            data: RefractionThemeData.light().copyWith(componentStyles: themed),
+            child: Scaffold(
+              body: RefractionBottomNav(tabs: tabs, style: own),
+            ),
+          ),
+        ),
+      );
+      final box = tester.widget<DecoratedBox>(
+        find
+            .descendant(
+              of: find.byType(RefractionBottomNav),
+              matching: find.byType(DecoratedBox),
+            )
+            .first,
+      );
+      return (
+        (box.decoration as BoxDecoration).color,
+        tester.widget<Text>(find.text('Home')).style!.color,
+      );
+    }
+
+    final colors = RefractionThemeData.light().colors;
+    expect(await look(const []), (colors.background, colors.mutedForeground));
+    const themed = <RefractionComponentStyle<dynamic>>[
+      RefractionNavStyle(foreground: Color(0xFF112233)),
+      RefractionBottomNavStyle(background: Color(0xFFAABBCC)),
+    ];
+    expect(await look(themed), (
+      const Color(0xFFAABBCC),
+      const Color(0xFF112233),
+    ));
+    expect(
+      await look(
+        themed,
+        const RefractionBottomNavStyle(
+          background: Color(0xFFDDEEFF),
+          entry: RefractionNavStyle(foreground: Color(0xFF445566)),
+        ),
+      ),
+      (const Color(0xFFDDEEFF), const Color(0xFF445566)),
+    );
+  });
+
+  expectReadableInEveryTheme(
+    'a bottom nav',
+    () => const RefractionBottomNav(tabs: tabs, currentPath: '/search'),
+  );
 }

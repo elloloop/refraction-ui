@@ -32,7 +32,7 @@ describe('StepCard (SSR)', () => {
       const pill = /<span[^>]*data-slot="step-card-status"[^>]*>([\s\S]*?)<\/span>/.exec(html)?.[1] ?? ''
       expect(pill).toContain('<svg')
       expect(pill).toContain('aria-hidden="true"')
-      expect(pill.replace(/<[^>]+>/g, '').trim().length).toBeGreaterThan(0)
+      expect(pill.split(/<[^>]+>/).join('').trim().length).toBeGreaterThan(0)
     }
   })
 
@@ -134,7 +134,7 @@ describe('StepCard (SSR)', () => {
     const html = render(<StepCard title="Mic" className="custom" id="mic-step" />)
     expect(html).toContain('custom')
     expect(html).toContain('id="mic-step"')
-    expect(html).toContain('bg-card')
+    expect(html).toContain('bg-[var(--rfr-step-card-bg,hsl(var(--card)))]')
   })
 })
 
@@ -142,7 +142,7 @@ describe('InstructionList (SSR)', () => {
   it('renders an ordered list in a muted well', () => {
     const html = render(<InstructionList steps={['One', 'Two']} />)
     expect(html).toContain('data-slot="instruction-list"')
-    expect(html).toContain('bg-muted')
+    expect(html).toContain('bg-[var(--rfr-instruction-list-bg,hsl(var(--muted)))]')
     expect(html).toContain('<ol')
     expect(html).toContain('list-decimal')
     expect(html.match(/<li/g)?.length).toBe(2)

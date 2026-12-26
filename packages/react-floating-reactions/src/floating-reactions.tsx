@@ -40,9 +40,10 @@ export interface FloatingReactionsProps
  * reactions floating upward. Intended to be positioned absolutely over a
  * meeting/video surface.
  *
- * - Each reaction rises and fades over `REACTION_LIFETIME_MS`. The overlay
- *   renders the keyframes itself, so no global CSS is needed. Under
- *   `prefers-reduced-motion: reduce` a reaction stays in place and fades.
+ * - Each reaction rises over most of the overlay's height and fades, in
+ *   `REACTION_LIFETIME_MS`. The overlay renders the keyframes itself, so no
+ *   global CSS is needed. Under `prefers-reduced-motion: reduce` a reaction
+ *   stays in place and fades.
  * - The overlay is `pointer-events-none` so it never blocks interaction.
  * - role="status" aria-live="polite" announces new reactions to screen readers.
  */
@@ -66,16 +67,17 @@ export const FloatingReactions = React.forwardRef<
       {reactions.map((reaction) => {
         const left = laneOffsetPercent(reaction.lane ?? 0, lanes)
         return (
-          <span
-            key={reaction.id}
-            className={floatingReactionItemClass}
-            style={{ left: `${left}%` }}
-            aria-hidden="true"
-            {...itemDataAttributes}
-          >
-            {reaction.emoji}
+          <React.Fragment key={reaction.id}>
+            <span
+              className={floatingReactionItemClass}
+              style={{ left: `${left}%` }}
+              aria-hidden="true"
+              {...itemDataAttributes}
+            >
+              {reaction.emoji}
+            </span>
             <span className={floatingReactionLabelClass}>{reaction.emoji}</span>
-          </span>
+          </React.Fragment>
         )
       })}
     </div>
@@ -107,7 +109,6 @@ export function ReactionBurst({ emoji, lane = 0, lanes = 5 }: ReactionBurstProps
       aria-hidden="true"
     >
       {emoji}
-      <span className={floatingReactionLabelClass}>{emoji}</span>
     </span>
   )
 }

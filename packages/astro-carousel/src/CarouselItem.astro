@@ -1,0 +1,21 @@
+---
+import { carouselItemClass } from '@refraction-ui/carousel'
+import { cn } from '@refraction-ui/shared'
+
+interface Props extends astroHTML.JSX.HTMLAttributes {
+  /** Names the panel in `defaultValue` and in the `change` event. */
+  value: string
+}
+
+const { value, class: className, ...props } = Astro.props
+// The two attributes in front are read by carousel-parts.ts, in this order.
+---
+
+<div
+  data-rfr-carousel-item={encodeURIComponent(value)}
+  data-state="closed"
+  class={cn(carouselItemClass, className)}
+  {...props}
+>
+  <slot />
+</div>

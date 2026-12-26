@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+
+import 'theme_sweep.dart';
 
 void main() {
   group('RefractionDataTable', () {
@@ -14,6 +17,8 @@ void main() {
       Map<String, String>? filters,
       void Function(String columnId, String value)? onFilter,
       String emptyMessage = 'No data available',
+      bool loading = false,
+      void Function(Map<String, String> row)? onRowTap,
     }) {
       return MaterialApp(
         home: Scaffold(
@@ -56,6 +61,9 @@ void main() {
               filters: filters,
               onFilter: onFilter,
               emptyMessage: emptyMessage,
+              loading: loading,
+              loadingRows: 3,
+              onRowTap: onRowTap,
             ),
           ),
         ),
@@ -303,6 +311,481 @@ void main() {
       );
 
       expect(find.byType(TextField), findsNWidgets(1));
+    });
+
+    testWidgets('sorting does not move a header', (tester) async {
+      await tester.pumpWidget(buildTable());
+      final before = tester.getRect(find.text('Name'));
+      final role = tester.getRect(find.text('Role'));
+      await tester.tap(find.text('Name'));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.text('Name')), before);
+      expect(tester.getRect(find.text('Role')), role);
+    });
+
+    testWidgets('fills the width, and ends without a line', (tester) async {
+      await tester.pumpWidget(buildTable());
+      expect(tester.getSize(find.byType(Table)).width, 800);
+      final rows = tester.widget<Table>(find.byType(Table)).children;
+      expect((rows[2].decoration! as BoxDecoration).border, isNotNull);
+      expect((rows.last.decoration! as BoxDecoration).border, isNull);
+    });
+
+    testWidgets('sorts with the keyboard, and shows where the focus is', (
+      tester,
+    ) async {
+      String? sorted;
+      await tester.pumpWidget(buildTable(onSort: (id, _) => sorted = id));
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      final ring = find.descendant(
+        of: find.ancestor(of: find.text('ID'), matching: find.byType(InkWell)),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is DecoratedBox &&
+              (widget.decoration as BoxDecoration).border?.top.color ==
+                  RefractionThemeData.light().colors.ring,
+        ),
+      );
+      expect(ring, findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(sorted, 'id');
+    });
+
+    testWidgets('names each filter after its column', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(buildTable());
+      expect(find.bySemanticsLabel(RegExp('Filter Name')), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('its own style wins over the theme style, which wins over the '
+        'tokens', (tester) async {
+      const own = Color(0xFF112233);
+      const themed = Color(0xFF445566);
+      final light = RefractionThemeData.light();
+      Future<void> pump(
+        RefractionThemeData data, [
+        RefractionDataTableStyle? style,
+      ]) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: RefractionTheme(
+              data: data,
+              child: Scaffold(
+                body: RefractionDataTable<String>(
+                  columns: [
+                    DataTableColumn(
+                      id: 'name',
+                      header: 'Name',
+                      accessor: (row) => row,
+                    ),
+                  ],
+                  data: const ['Alice'],
+                  style: style,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      Color? color() => tester.widget<Text>(find.text('Alice')).style!.color;
+      await pump(light);
+      expect(color(), light.colors.foreground);
+
+      final data = light.copyWith(
+        componentStyles: const [
+          RefractionDataTableStyle(
+            textStyle: TextStyle(color: themed),
+            cellPadding: EdgeInsets.all(20),
+          ),
+        ],
+      );
+      await pump(data);
+      expect(color(), themed);
+      expect(tester.getTopLeft(find.text('Alice')).dx, 20);
+
+      await pump(
+        data,
+        const RefractionDataTableStyle(textStyle: TextStyle(color: own)),
+      );
+      expect(color(), own);
+      expect(tester.getTopLeft(find.text('Alice')).dx, 20);
+    });
+
+    /// The names of the rows from top to bottom, sorted by their values.
+    Future<String> order(
+      WidgetTester tester,
+      Map<String, String> values, {
+      SortDirection direction = SortDirection.asc,
+      Comparable<Object?>? Function(MapEntry<String, String> row)? sortValue,
+      int Function(MapEntry<String, String> a, MapEntry<String, String> b)?
+      compare,
+    }) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RefractionTheme(
+            data: RefractionThemeData.light(),
+            child: Scaffold(
+              body: RefractionDataTable<MapEntry<String, String>>(
+                columns: [
+                  DataTableColumn(
+                    id: 'name',
+                    header: 'Name',
+                    accessor: (row) => row.key,
+                  ),
+                  DataTableColumn(
+                    id: 'value',
+                    header: 'Value',
+                    accessor: (row) => row.value,
+                    sortValue: sortValue,
+                    compare: compare,
+                    sortable: true,
+                  ),
+                ],
+                data: values.entries.toList(),
+                sortBy: 'value',
+                sortDir: direction,
+              ),
+            ),
+          ),
+        ),
+      );
+      double top(String name) => tester.getTopLeft(find.text(name)).dy;
+      return (values.keys.toList()..sort((a, b) => top(a).compareTo(top(b))))
+          .join(' ');
+    }
+
+    testWidgets('sorts a column of numbers by amount, without empty cells '
+        'between them', (tester) async {
+      const values = {'a': '10', 'b': '', 'c': '9', 'd': '-2', 'e': '1.5'};
+      expect(await order(tester, values), 'd e c a b');
+      expect(
+        await order(tester, values, direction: SortDirection.desc),
+        'a c e d b',
+      );
+    });
+
+    testWidgets('sorts words without regard to capitals and accents, and the '
+        'numbers in them by amount', (tester) async {
+      const values = {
+        'a': 'Step 10',
+        'b': 'step 9',
+        'c': 'Zürich',
+        'd': 'Évora',
+        'e': 'Exeter',
+        'f': 'zug',
+      };
+      expect(await order(tester, values), 'd e b a f c');
+    });
+
+    testWidgets('keeps rows that are equal in their order, both ways', (
+      tester,
+    ) async {
+      final values = {
+        for (var i = 0; i < 40; i++)
+          String.fromCharCode((i < 26 ? 0x41 : 0x47) + i): i.isEven ? '1' : '2',
+      };
+      final names = values.keys.toList();
+      final ones = [for (var i = 0; i < 40; i += 2) names[i]];
+      final twos = [for (var i = 1; i < 40; i += 2) names[i]];
+      tester.view.physicalSize = const Size(800, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      expect(await order(tester, values), [...ones, ...twos].join(' '));
+      expect(
+        await order(tester, values, direction: SortDirection.desc),
+        [...twos, ...ones].join(' '),
+      );
+    });
+
+    testWidgets('sorts by a value of the column in place of its text', (
+      tester,
+    ) async {
+      const prices = {'a': r'$1,200', 'b': 'free', 'c': r'$90'};
+      num? amount(MapEntry<String, String> row) =>
+          num.tryParse(row.value.replaceAll(RegExp(r'[$,]'), ''));
+      expect(await order(tester, prices, sortValue: amount), 'c a b');
+
+      const days = {'a': '3 May', 'b': '10 April', 'c': '1 June'};
+      final dates = {
+        '3 May': DateTime(2026, 5, 3),
+        '10 April': DateTime(2026, 4, 10),
+        '1 June': DateTime(2026, 6),
+      };
+      DateTime? day(MapEntry<String, String> row) => dates[row.value];
+      expect(await order(tester, days, sortValue: day), 'b a c');
+      expect(
+        await order(
+          tester,
+          days,
+          sortValue: day,
+          direction: SortDirection.desc,
+        ),
+        'c a b',
+      );
+    });
+
+    testWidgets('sorts by the comparison of the column', (tester) async {
+      const sizes = {'a': 'L', 'b': '', 'c': 'S', 'd': 'M'};
+      int bySize(MapEntry<String, String> a, MapEntry<String, String> b) =>
+          'SML'.indexOf(a.value) - 'SML'.indexOf(b.value);
+      expect(await order(tester, sizes, compare: bySize), 'c d a b');
+      expect(
+        await order(
+          tester,
+          sizes,
+          compare: bySize,
+          direction: SortDirection.desc,
+        ),
+        'a d c b',
+      );
+    });
+
+    testWidgets('a new column from outside brings its direction with it', (
+      tester,
+    ) async {
+      double top(String name) => tester.getTopLeft(find.text(name)).dy;
+      await tester.pumpWidget(buildTable());
+      await tester.tap(find.text('Name'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Name'));
+      await tester.pumpAndSettle();
+      expect(top('Charlie'), lessThan(top('Alice')));
+      await tester.pumpWidget(buildTable(sortBy: 'id'));
+      expect(top('Alice'), lessThan(top('Charlie')));
+    });
+
+    testWidgets('keeps what is typed when its owner rebuilds with the same '
+        'filters', (tester) async {
+      await tester.pumpWidget(buildTable(filters: {'role': 'user'}));
+      await tester.enterText(find.byType(TextField).last, 'admin');
+      await tester.pump();
+      await tester.pumpWidget(buildTable(filters: {'role': 'user'}));
+      expect(find.text('Alice'), findsOneWidget);
+      expect(find.text('Bob'), findsNothing);
+    });
+
+    testWidgets('keeps its header and its height while the first rows load', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      Size size() => tester.getSize(find.byType(Table));
+      await tester.pumpWidget(buildTable());
+      final loaded = size();
+      final header = tester.getRect(find.text('ID'));
+
+      await tester.pumpWidget(buildTable(data: [], loading: true));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(size(), loaded);
+      expect(tester.getRect(find.text('ID')), header);
+      expect(find.byType(RefractionSkeleton), findsNWidgets(9));
+      expect(find.text('No data available'), findsNothing);
+      expect(find.bySemanticsLabel('Loading…'), findsOneWidget);
+
+      await tester.pumpWidget(buildTable());
+      expect(find.byType(RefractionSkeleton), findsNothing);
+      expect(find.bySemanticsLabel('Loading…'), findsNothing);
+      semantics.dispose();
+    });
+
+    testWidgets('fades the rows it has while new ones load', (tester) async {
+      double opacity() => tester
+          .widget<AnimatedOpacity>(
+            find.ancestor(
+              of: find.text('Alice'),
+              matching: find.byType(AnimatedOpacity),
+            ),
+          )
+          .opacity;
+      await tester.pumpWidget(buildTable());
+      expect(opacity(), 1);
+      await tester.pumpWidget(buildTable(loading: true));
+      expect(opacity(), lessThan(1));
+      expect(find.byType(RefractionSkeleton), findsNothing);
+    });
+
+    testWidgets('a press anywhere on a row does its action', (tester) async {
+      final pressed = <String?>[];
+      await tester.pumpWidget(
+        buildTable(onRowTap: (row) => pressed.add(row['name'])),
+      );
+      await tester.tap(find.text('Bob'));
+      final table = tester.getRect(find.byType(Table));
+      final charlie = tester.getCenter(find.text('Charlie'));
+      await tester.tapAt(Offset(table.right - 2, charlie.dy + 18));
+      expect(pressed, ['Bob', 'Charlie']);
+      // The tests run as on Android, where a finger needs the room.
+      final rows = [
+        for (final name in ['Alice', 'Bob', 'Charlie'])
+          tester.getCenter(find.text(name)).dy,
+      ];
+      expect(rows[1] - rows[0], greaterThanOrEqualTo(44));
+      expect(rows[2] - rows[1], greaterThanOrEqualTo(44));
+    });
+
+    testWidgets('the keyboard does the action of a row, and sees which has '
+        'the focus', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final pressed = <String?>[];
+      await tester.pumpWidget(
+        buildTable(
+          columns: [
+            for (final id in ['name', 'role'])
+              DataTableColumn(id: id, header: id, accessor: (row) => row[id]!),
+          ],
+          onRowTap: (row) => pressed.add(row['name']),
+        ),
+      );
+      // Only the ring has a line above the row.
+      bool ring(int row) =>
+          (tester.widget<Table>(find.byType(Table)).children[row].decoration!
+                  as BoxDecoration)
+              .border!
+              .top
+              .width >
+          0;
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(ring(1), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect(pressed, ['Alice']);
+
+      // One stop for each row.
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(ring(1), isFalse);
+      expect(ring(2), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      expect(pressed, ['Alice', 'Bob']);
+
+      expect(
+        tester.getSemantics(find.text('Bob')),
+        isSemantics(label: 'Bob', isButton: true, hasTapAction: true),
+      );
+      expect(
+        tester.getSemantics(find.text('User')),
+        isSemantics(label: 'User', isButton: false, hasTapAction: false),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('a cell can be a widget, and its button keeps its press', (
+      tester,
+    ) async {
+      final pressed = <String>[];
+      await tester.pumpWidget(
+        buildTable(
+          columns: [
+            DataTableColumn(
+              id: 'name',
+              header: 'Name',
+              accessor: (row) => row['name']!,
+            ),
+            DataTableColumn(
+              id: 'role',
+              header: 'Role',
+              accessor: (row) => row['role']!,
+              cell: (context, row) => RefractionButton(
+                onPressed: () => pressed.add('button of ${row['name']}'),
+                child: Text('Change ${row['role']}'),
+              ),
+            ),
+          ],
+          onRowTap: (row) => pressed.add('row of ${row['name']}'),
+        ),
+      );
+      await tester.tap(find.text('Change User'));
+      await tester.tap(find.text('Bob'));
+      expect(pressed, ['button of Bob', 'row of Bob']);
+    });
+
+    testWidgets('puts numbers at the end, with figures of one width', (
+      tester,
+    ) async {
+      Future<void> pump(TextDirection direction) => tester.pumpWidget(
+        MaterialApp(
+          home: RefractionTheme(
+            data: RefractionThemeData.light(),
+            child: Directionality(
+              textDirection: direction,
+              child: Scaffold(
+                body: RefractionDataTable<int>(
+                  columns: [
+                    DataTableColumn(
+                      id: 'amount',
+                      header: 'Amount',
+                      accessor: (row) => '$row',
+                      sortable: true,
+                      numeric: true,
+                    ),
+                    DataTableColumn(
+                      id: 'middle',
+                      header: 'Middle',
+                      accessor: (row) => 'm$row',
+                      align: RefractionTableAlign.center,
+                    ),
+                  ],
+                  data: const [7, 1234],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await pump(TextDirection.ltr);
+      final end = tester.getRect(find.text('1234')).right;
+      expect(tester.getRect(find.text('7')).right, end);
+      expect(tester.getRect(find.text('Amount')).right, end);
+      final text = tester.widget<Text>(find.text('7'));
+      expect(text.style!.fontFeatures, const [FontFeature.tabularFigures()]);
+      expect(text.softWrap, isFalse);
+      expect(
+        tester.getCenter(find.text('m7')).dx,
+        moreOrLessEquals(tester.getCenter(find.text('Middle')).dx),
+      );
+
+      await pump(TextDirection.rtl);
+      final start = tester.getRect(find.text('1234')).left;
+      expect(tester.getRect(find.text('7')).left, start);
+      expect(tester.getRect(find.text('Amount')).left, start);
+    });
+
+    expectReadableInEveryTheme('a data table', () {
+      final columns = [
+        DataTableColumn<String>(
+          id: 'name',
+          header: 'Name',
+          accessor: (row) => row,
+          sortable: true,
+          filterable: true,
+        ),
+        DataTableColumn<String>(
+          id: 'size',
+          header: 'Letters',
+          accessor: (row) => '${row.length}',
+          numeric: true,
+        ),
+      ];
+      return Column(
+        children: [
+          RefractionDataTable<String>(
+            columns: columns,
+            data: const ['Alice', 'Bob'],
+            sortBy: 'name',
+          ),
+          RefractionDataTable<String>(columns: columns, data: const []),
+          RefractionDataTable<String>(
+            columns: columns,
+            data: const ['Alice'],
+            loading: true,
+          ),
+        ],
+      );
     });
   });
 }

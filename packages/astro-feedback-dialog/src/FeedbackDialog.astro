@@ -1,152 +1,252 @@
 ---
 import {
   createFeedbackDialog,
+  FEEDBACK_DIALOG_DEFAULT_LABELS,
+  feedbackDialogButtonVariants,
+  feedbackDialogCommentStyles,
+  feedbackDialogEmailStyles,
+  feedbackDialogErrorStyles,
+  feedbackDialogFieldsStyles,
+  feedbackDialogFooterStyles,
+  feedbackDialogHeaderStyles,
+  feedbackDialogSuccessMessageStyles,
+  feedbackDialogSuccessStyles,
+  feedbackDialogTitleStyles,
   feedbackDialogVariants,
+  type FeedbackDialogLabels,
   type FeedbackType,
 } from '@refraction-ui/feedback-dialog'
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
+  /** Whether the dialog starts open. A press on what stands inside it, such as a `FeedbackButton`, opens it. */
   open?: boolean
   type?: FeedbackType
+  /** The words of the dialog, each one left out in English. */
+  labels?: Partial<FeedbackDialogLabels>
 }
 
 const {
   open = false,
   type = 'general',
+  labels,
   class: className,
   ...props
 } = Astro.props
 
+const words = { ...FEEDBACK_DIALOG_DEFAULT_LABELS, ...labels }
 const api = createFeedbackDialog({ open, type })
+const titleId = api.ariaProps['aria-labelledby'] as string
 ---
 
+{Astro.slots.has('default') && <div data-rfr-feedback-trigger class="contents"><slot /></div>}
 <div
   class={cn(feedbackDialogVariants({ type }), className)}
-  role={api.ariaProps.role}
-  aria-modal={api.ariaProps['aria-modal'] as any}
-  aria-labelledby={api.ariaProps['aria-labelledby'] as string}
-  aria-describedby={api.ariaProps['aria-describedby'] as string}
-  id={api.ariaProps.id as string}
   data-state={open ? 'open' : 'closed'}
   data-rfr-feedback-dialog
   data-rfr-feedback-type={type}
-  style={open ? undefined : 'display:none'}
-  {...props}
+  {...{
+    role: api.ariaProps.role,
+    'aria-modal': api.ariaProps['aria-modal'] as any,
+    'aria-labelledby': titleId,
+    id: api.ariaProps.id as string,
+    hidden: !open,
+    tabindex: '-1',
+    ...props,
+  }}
 >
-  <!-- Form view -->
-  <div data-rfr-feedback-form>
-    <h2 id={`${api.ariaProps.id}-title`}>Send Feedback</h2>
+  <!-- Form view: its parts are laid out by the panel itself -->
+  <div data-rfr-feedback-form class="contents">
+    <div class={feedbackDialogHeaderStyles}>
+      <h2 id={titleId} class={feedbackDialogTitleStyles}>{words.title}</h2>
+    </div>
 
-    <textarea
-      aria-label="Feedback comment"
-      placeholder="Your feedback..."
-      data-rfr-feedback-comment
-      class="mt-3 w-full min-h-[100px] rounded-md border bg-background px-3 py-2 text-sm"
-    ></textarea>
+    <div class={feedbackDialogFieldsStyles}>
+      <textarea
+        aria-label={words.comment}
+        placeholder={words.commentPlaceholder}
+        data-rfr-feedback-comment
+        class={feedbackDialogCommentStyles}
+      ></textarea>
 
-    <input
-      type="email"
-      aria-label="Email"
-      placeholder="Email (optional)"
-      data-rfr-feedback-email
-      class="mt-2 w-full rounded-md border bg-background px-3 py-2 text-sm"
-    />
+      <input
+        type="email"
+        aria-label={words.email}
+        placeholder={words.emailPlaceholder}
+        data-rfr-feedback-email
+        class={feedbackDialogEmailStyles}
+      />
 
-    <!-- Honeypot field - hidden from real users -->
-    <input
-      type="text"
-      aria-hidden="true"
-      tabindex="-1"
-      style="position: absolute; left: -9999px"
-      autocomplete="off"
-      name="website"
-      data-rfr-feedback-honeypot
-    />
+      <!-- Honeypot field - hidden from real users -->
+      <input
+        type="text"
+        aria-hidden="true"
+        tabindex="-1"
+        style="position: absolute; left: -9999px"
+        autocomplete="off"
+        name="website"
+        data-rfr-feedback-honeypot
+      />
+    </div>
 
-    <button
-      type="button"
-      data-rfr-feedback-submit
-      class="mt-3 w-full rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-      disabled
-    >
-      Submit
-    </button>
+    <p role="alert" class={feedbackDialogErrorStyles} data-rfr-feedback-error hidden>{words.error}</p>
+
+    <div class={feedbackDialogFooterStyles}>
+      <!-- The only way out for who has no Escape key. What was written stays, as with Escape. -->
+      <button type="button" data-rfr-feedback-cancel class={feedbackDialogButtonVariants({ variant: 'outline' })}>
+        {words.cancel}
+      </button>
+      <button
+        type="button"
+        data-rfr-feedback-submit
+        data-rfr-feedback-submitting={words.submitting}
+        class={feedbackDialogButtonVariants()}
+        disabled
+      >
+        {words.submit}
+      </button>
+    </div>
   </div>
 
   <!-- Success view (hidden initially) -->
-  <div data-rfr-feedback-success style="display:none">
-    <p data-testid="success-message">Thank you for your feedback!</p>
+  <div data-rfr-feedback-success class="contents" hidden>
+    <div role="status" class={feedbackDialogSuccessStyles}>
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.75"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <circle cx="12" cy="12" r="9"></circle>
+        <path d="m8.5 12.25 2.5 2.5 4.5-5"></path>
+      </svg>
+      <p data-testid="success-message" class={feedbackDialogSuccessMessageStyles}>{words.success}</p>
+    </div>
     <button
       type="button"
       data-rfr-feedback-close
-      class="mt-3 rounded-md border px-4 py-2 text-sm"
+      class={cn(feedbackDialogButtonVariants({ variant: 'outline' }), 'justify-self-center')}
     >
-      Close
+      {words.close}
     </button>
   </div>
 </div>
 
 <script>
-  document.querySelectorAll<HTMLElement>('[data-rfr-feedback-dialog]').forEach((root) => {
-    const formView = root.querySelector<HTMLElement>('[data-rfr-feedback-form]')!
-    const successView = root.querySelector<HTMLElement>('[data-rfr-feedback-success]')!
-    const commentInput = root.querySelector<HTMLTextAreaElement>('[data-rfr-feedback-comment]')!
-    const emailInput = root.querySelector<HTMLInputElement>('[data-rfr-feedback-email]')!
-    const honeypotInput = root.querySelector<HTMLInputElement>('[data-rfr-feedback-honeypot]')!
-    const submitBtn = root.querySelector<HTMLButtonElement>('[data-rfr-feedback-submit]')!
-    const closeBtn = root.querySelector<HTMLButtonElement>('[data-rfr-feedback-close]')!
+  import { createFocusTrap } from '@refraction-ui/shared'
 
-    function updateSubmitState() {
-      submitBtn.disabled = !commentInput.value.trim()
-    }
+  function initFeedbackDialogs() {
+    document.querySelectorAll<HTMLElement>('[data-rfr-feedback-dialog]').forEach((root) => {
+      if (root.hasAttribute('data-rfr-feedback-init')) return
+      root.setAttribute('data-rfr-feedback-init', '')
 
-    commentInput.addEventListener('input', updateSubmitState)
+      const find = <T extends HTMLElement>(part: string) => root.querySelector<T>(`[data-rfr-feedback-${part}]`)!
+      const form = find('form')
+      const success = find('success')
+      const comment = find<HTMLTextAreaElement>('comment')
+      const email = find<HTMLInputElement>('email')
+      const honeypot = find<HTMLInputElement>('honeypot')
+      const error = find('error')
+      const submit = find<HTMLButtonElement>('submit')
+      const submitLabel = submit.textContent
+      const close = find('close')
+      const before = root.previousElementSibling
+      const trigger = before?.matches('[data-rfr-feedback-trigger]') ? before : null
+      const focusTrigger = () => trigger?.querySelector<HTMLElement>('button, a[href], [tabindex]')?.focus()
+      const trap = createFocusTrap({
+        container: root,
+        initialFocus: () => (root.dataset.state === 'submitted' ? close : comment),
+      })
 
-    submitBtn.addEventListener('click', async () => {
-      // Honeypot check
-      if (honeypotInput.value) return
-      if (!commentInput.value.trim()) return
-
-      submitBtn.disabled = true
-      submitBtn.textContent = 'Submitting...'
-      commentInput.disabled = true
-      emailInput.disabled = true
-
-      const feedbackType = root.getAttribute('data-rfr-feedback-type') || 'general'
-
-      const detail: Record<string, string> = {
-        comment: commentInput.value,
-        type: feedbackType,
-      }
-      if (emailInput.value) {
-        detail.email = emailInput.value
+      function setBusy(isBusy: boolean) {
+        submit.textContent = isBusy ? submit.dataset.rfrFeedbackSubmitting! : submitLabel
+        comment.disabled = email.disabled = isBusy
+        submit.disabled = isBusy || !comment.value.trim()
       }
 
-      const event = new CustomEvent('submit', { detail, bubbles: true, cancelable: true })
-      root.dispatchEvent(event)
+      function setView(state: 'closed' | 'open' | 'submitted') {
+        root.dataset.state = state
+        root.hidden = state === 'closed'
+        form.hidden = state === 'submitted'
+        success.hidden = state !== 'submitted'
+      }
 
-      // Show success state
-      formView.style.display = 'none'
-      successView.style.display = ''
-      root.setAttribute('data-state', 'submitted')
+      function setOpen(open: boolean) {
+        setView(open ? 'open' : 'closed')
+        if (open) {
+          // The focus comes back to here, and Safari gives a clicked button none.
+          focusTrigger()
+          trap.activate()
+        } else {
+          trap.deactivate()
+          // A dialog that was open from the start took the focus from nothing.
+          if (document.activeElement === document.body || root.contains(document.activeElement)) focusTrigger()
+        }
+        root.dispatchEvent(new CustomEvent('openchange', { detail: { open }, bubbles: true }))
+      }
+
+      function leave() {
+        if (root.dataset.state === 'submitted') {
+          comment.value = email.value = honeypot.value = ''
+          setBusy(false)
+        }
+        error.hidden = true
+        setOpen(false)
+      }
+
+      trigger?.addEventListener('click', (event) => {
+        if (!event.defaultPrevented && root.dataset.state === 'closed') setOpen(true)
+      })
+      comment.addEventListener('input', () => setBusy(false))
+      find('cancel').addEventListener('click', leave)
+      close.addEventListener('click', leave)
+
+      submit.addEventListener('click', async () => {
+        // Only a robot fills in the field that nobody sees.
+        if (honeypot.value || !comment.value.trim()) return
+        error.hidden = true
+        // The pressed button is disabled while the feedback is sent, and would drop the focus.
+        root.focus()
+        setBusy(true)
+        const detail: Record<string, string> = { comment: comment.value, type: root.dataset.rfrFeedbackType ?? 'general' }
+        if (email.value) detail.email = email.value
+        const sending: Promise<unknown>[] = []
+        const event = new CustomEvent('submit', { detail, bubbles: true, cancelable: true })
+        let isSent = root.dispatchEvent(
+          Object.assign(event, { waitUntil: (promise: Promise<unknown>) => void sending.push(promise) }),
+        )
+        if (isSent && sending.length) isSent = await Promise.all(sending).then(() => true, () => false)
+        setBusy(false)
+        // What was written stays, to be sent again.
+        if (!isSent) {
+          error.hidden = false
+          if (document.activeElement === root) submit.focus()
+          return
+        }
+        // Who left while it was sent gets the thanks all the same.
+        const wasLeft = root.dataset.state === 'closed'
+        setView('submitted')
+        // The pressed button is gone with its view, so the focus moves along.
+        if (wasLeft) trap.activate()
+        else close.focus()
+      })
+
+      // Escape leaves the dialog, unless it only ends the composition of a character.
+      root.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return
+        event.preventDefault()
+        leave()
+      })
+
+      if (root.dataset.state === 'open') trap.activate()
+      // The next page of a view transition is not held to a panel that is gone.
+      document.addEventListener('astro:before-swap', () => trap.deactivate(), { once: true })
     })
+  }
 
-    closeBtn.addEventListener('click', () => {
-      // Reset form
-      commentInput.value = ''
-      emailInput.value = ''
-      honeypotInput.value = ''
-      commentInput.disabled = false
-      emailInput.disabled = false
-      submitBtn.disabled = true
-      submitBtn.textContent = 'Submit'
-      formView.style.display = ''
-      successView.style.display = 'none'
-      root.setAttribute('data-state', 'closed')
-      root.style.display = 'none'
-
-      root.dispatchEvent(new CustomEvent('openchange', { detail: { open: false }, bubbles: true }))
-    })
-  })
+  initFeedbackDialogs()
+  document.addEventListener('astro:after-swap', initFeedbackDialogs)
 </script>

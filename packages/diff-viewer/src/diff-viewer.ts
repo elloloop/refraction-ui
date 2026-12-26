@@ -31,7 +31,7 @@ export interface DiffViewerProps {
   activeFileIndex?: number
   /** View mode */
   viewMode?: DiffViewMode
-  /** Theme */
+  /** `dark` draws in the dark palette of the theme; `light` in the palette of the page */
   theme?: DiffViewerTheme
   /** Language for syntax highlighting */
   language?: string
@@ -137,6 +137,24 @@ const statusIcons: Record<DiffFileStatus, string> = {
   modified: '\u{1F7E1}', // yellow circle
   deleted: '\u{1F534}',  // red circle
   renamed: '\u{1F535}',  // blue circle
+}
+
+/** What a status is called, for people who do not see its mark. */
+export const diffFileStatusLabels: Record<DiffFileStatus, string> = {
+  added: 'Added',
+  modified: 'Modified',
+  deleted: 'Deleted',
+  renamed: 'Renamed',
+}
+
+const markFrame = 'M4.75 2.25h6.5a2.5 2.5 0 0 1 2.5 2.5v6.5a2.5 2.5 0 0 1-2.5 2.5h-6.5a2.5 2.5 0 0 1-2.5-2.5v-6.5a2.5 2.5 0 0 1 2.5-2.5Z'
+
+/** The mark of each status: paths to stroke at 1.5 in a 16 by 16 box, with round ends. */
+export const diffFileStatusPaths: Record<DiffFileStatus, string> = {
+  added: `${markFrame}M8 5.5v5M5.5 8h5`,
+  modified: `${markFrame}M8 7.5a.5.5 0 1 0 0 1 .5.5 0 0 0 0-1Z`,
+  deleted: `${markFrame}M5.5 8h5`,
+  renamed: `${markFrame}M5.25 8h5M8.5 6l2 2-2 2`,
 }
 
 // ---------------------------------------------------------------------------

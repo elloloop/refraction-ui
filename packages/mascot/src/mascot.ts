@@ -1,4 +1,4 @@
-import type { AccessibilityProps } from '@refraction-ui/shared'
+import { prefersReducedMotion } from '@refraction-ui/shared'
 
 export type MascotMood = 'happy' | 'think' | 'wave'
 export type MascotAnimation = 'none' | 'bounce' | 'float'
@@ -27,21 +27,19 @@ export interface MascotAPI {
   style: Record<string, string>
 }
 
-/**
- * Maps mascot moods ('happy', 'think', 'wave') to CSS custom properties (variables).
- */
+/** The colours of a mood, as custom properties to write on the drawing. */
 export function getMascotMoodStyles(mood: MascotMood): Record<string, string> {
   switch (mood) {
     case 'happy':
       return {
-        '--rfr-mascot-shell': 'var(--primary, 138 60% 51%)',
-        '--rfr-mascot-shell-rim': 'var(--primary-700, 138 58% 36%)',
-        '--rfr-mascot-belly': 'var(--primary-200, 138 60% 83%)',
-        '--rfr-mascot-skin': 'var(--primary-400, 138 59% 63%)',
-        '--rfr-mascot-skin-d': 'var(--primary-600, 138 58% 43%)',
-        '--rfr-mascot-scute': 'var(--sunshine, 42 100% 62%)',
-        '--rfr-mascot-scute-alt': 'var(--primary-300, 138 59% 74%)',
-        '--rfr-mascot-cheek': 'var(--accent-solid, 26 100% 67%)',
+        '--rfr-mascot-shell': '138 60% 51%',
+        '--rfr-mascot-shell-rim': '138 58% 36%',
+        '--rfr-mascot-belly': '138 60% 83%',
+        '--rfr-mascot-skin': '138 59% 63%',
+        '--rfr-mascot-skin-d': '138 58% 43%',
+        '--rfr-mascot-scute': '42 100% 62%',
+        '--rfr-mascot-scute-alt': '138 59% 74%',
+        '--rfr-mascot-cheek': '26 100% 67%',
       }
     case 'think':
       return {
@@ -71,24 +69,32 @@ export function getMascotMoodStyles(mood: MascotMood): Record<string, string> {
 }
 
 /**
- * Creates a cleanup-enabled interval timer for Tobi's blinking state.
- * Blinks for 150ms every 4000ms.
+ * Blinks for `durationMs` every `intervalMs`, until the returned function is
+ * called. Does nothing for a person who asked for less motion.
  */
 export function startMascotBlinkInterval(
   onBlinkChange: (isBlinking: boolean) => void,
   intervalMs = 4000,
   durationMs = 150,
 ): () => void {
+  // Not every place that runs this has a media query to ask.
+  if (typeof window !== 'undefined' && !!window.matchMedia && prefersReducedMotion()) return () => {}
+  let open: ReturnType<typeof setTimeout> | undefined
   const timer = setInterval(() => {
     onBlinkChange(true)
-    setTimeout(() => {
-      onBlinkChange(false)
-    }, durationMs)
+    open = setTimeout(() => onBlinkChange(false), durationMs)
   }, intervalMs)
 
   return () => {
     clearInterval(timer)
+    clearTimeout(open)
   }
+}
+
+const MOOD_NAMES: Record<MascotMood, string> = {
+  happy: 'happy',
+  think: 'thinking',
+  wave: 'waving',
 }
 
 export function createMascot(props: MascotProps = {}): MascotAPI {
@@ -96,7 +102,7 @@ export function createMascot(props: MascotProps = {}): MascotAPI {
 
   const ariaProps: Record<string, string | number | boolean> = {
     role: 'img',
-    'aria-label': `Tobi the Tortoise feeling ${mood}`,
+    'aria-label': `Mascot, ${MOOD_NAMES[mood]}`,
   }
 
   const dataAttributes: Record<string, string> = {

@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { touchTextClass } from '@refraction-ui/shared'
 import { createSelect } from '../src/select.js'
 import { selectTriggerVariants, selectContentVariants, selectItemVariants } from '../src/select.styles.js'
 
@@ -149,29 +150,29 @@ describe('selectTriggerVariants', () => {
   it('returns base trigger classes', () => {
     const classes = selectTriggerVariants()
     expect(classes).toContain('flex')
-    expect(classes).toContain('border')
-    expect(classes).toContain('rounded-md')
+    expect(classes).toContain('border-[color:var(--rfr-select-border,hsl(var(--input)))]')
+    expect(classes).toContain('rounded-[var(--rfr-select-radius,calc(var(--radius)-2px))]')
   })
 
-  it('default size has h-9', () => {
-    expect(selectTriggerVariants({ size: 'default' })).toContain('h-9')
+  it('default size is as high as an input', () => {
+    expect(selectTriggerVariants({ size: 'default' })).toContain('h-[var(--rfr-select-height,var(--input-height,2.5rem))]')
   })
 
-  it('sm size has h-8', () => {
-    expect(selectTriggerVariants({ size: 'sm' })).toContain('h-8')
+  it('sm size is 8px lower', () => {
+    expect(selectTriggerVariants({ size: 'sm' })).toContain('h-[var(--rfr-select-height-sm,calc(var(--input-height,2.5rem)-0.5rem))]')
   })
 
-  it('lg size has h-10', () => {
-    expect(selectTriggerVariants({ size: 'lg' })).toContain('h-10')
+  it('lg size is 4px higher', () => {
+    expect(selectTriggerVariants({ size: 'lg' })).toContain('h-[var(--rfr-select-height-lg,calc(var(--input-height,2.5rem)+0.25rem))]')
   })
 })
 
 describe('selectContentVariants', () => {
   it('returns base content classes', () => {
     const classes = selectContentVariants()
-    expect(classes).toContain('rounded-md')
-    expect(classes).toContain('border')
-    expect(classes).toContain('shadow-md')
+    expect(classes).toContain('rounded-[var(--rfr-menu-radius,var(--card-radius,var(--radius)))]')
+    expect(classes).toContain('border-[color:var(--rfr-menu-border,hsl(var(--border)))]')
+    expect(classes).toContain('[box-shadow:var(--rfr-menu-shadow,var(--dropdown-shadow,var(--shadow-md)))]')
   })
 })
 
@@ -182,8 +183,21 @@ describe('selectItemVariants', () => {
     expect(classes).toContain('select-none')
   })
 
-  it('selected true has bg-accent/50', () => {
+  it('selected true is heavier, and has no second fill', () => {
     const classes = selectItemVariants({ selected: 'true' })
-    expect(classes).toContain('bg-accent/50')
+    expect(classes.split(' ')).toContain('font-medium')
+    expect(classes).not.toContain('bg-accent/50')
+  })
+})
+
+describe('selectTriggerVariants on a touch screen', () => {
+  it('has text as large as that of the fields beside it', () => {
+    for (const size of ['sm', 'default', 'lg'] as const) expect(selectTriggerVariants({ size }).split(' ')).toContain(touchTextClass)
+    expect(selectTriggerVariants({ size: 'sm' }).split(' ')).toContain(
+      '[--typed-text-size:var(--rfr-select-font-size-sm,var(--font-size-xs,0.75rem))]',
+    )
+    expect(selectTriggerVariants().split(' ')).toContain(
+      '[--typed-text-size:var(--rfr-select-font-size,var(--font-size-sm,0.875rem))]',
+    )
   })
 })

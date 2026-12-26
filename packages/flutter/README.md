@@ -86,7 +86,7 @@ The library ships **127 components** (`lib/src/components/`); the most-used ones
 | Widget | Purpose |
 |---|---|
 | `RefractionAlert` | Inline banner (info, success, warning, destructive) |
-| `RefractionToast` | Transient notification with auto-dismiss |
+| `RefractionToast` | Transient notification with auto-dismiss, a status and at most one action |
 | `RefractionSnackbar` | A short message with at most one action, such as Undo; waits while pointed at or focused |
 | `RefractionLiveDot` | A small dot that breathes while something is live |
 | `RefractionStatusBadge` | A badge with a leading dot or icon for a status in a word |
@@ -94,6 +94,7 @@ The library ships **127 components** (`lib/src/components/`); the most-used ones
 | `RefractionLevelBars` / `RefractionLiveLevelBars` | Audio level bars, exact or following a live level |
 | `RefractionTooltip` | Hover/focus tooltip |
 | `RefractionSkeleton` | Pulsing placeholder for loading states |
+| `RefractionSpinner` | A ring that turns while something loads |
 | `RefractionProgressDisplay` | Determinate / indeterminate progress bar |
 | `RefractionSlider` | Single-thumb range input |
 
@@ -106,6 +107,7 @@ The library ships **127 components** (`lib/src/components/`); the most-used ones
 | `RefractionHighlightText` | Text with the parts that match a search marked |
 | `RefractionMarkupText` | Text with bold words, code and widgets in it, or a chat message with links and mentions |
 | `RefractionColorChip` | A label with a colour of its own, for a speaker or a tag |
+| `RefractionMessageRow` | One message of a conversation: who wrote it, when, the words, and what can be done with it |
 | `RefractionThreadSummary` | The line under a message that opens its thread |
 | `RefractionJumpToLatest` | A button over a list that goes back to its newest item and counts what came in |
 | `RefractionPinnedBar` | The pinned messages of a conversation, one at a time |
@@ -187,7 +189,7 @@ That's the whole setup. Wrap once in `RefractionTheme`, use widgets anywhere bel
 
 ## Theming
 
-Theming is the heart of `refraction_ui`. There is **one place** to configure how everything looks: the `RefractionThemeData` you pass to `RefractionTheme`. No widget accepts ad-hoc style props that override theme tokens — if you want a change, you change a token, and every widget that uses it updates.
+Theming is the heart of `refraction_ui`. There is **one place** to configure how everything looks: the `RefractionThemeData` you pass to `RefractionTheme`. Change a token, and every widget that uses it follows. To change one kind of widget everywhere, give the theme a style for it in `componentStyles`; to change a single widget, pass that style as its `style`. The widget's own style wins over the theme's, and the theme's wins over the tokens.
 
 ### Use a built-in theme
 
@@ -323,10 +325,13 @@ FutureBuilder<List<Item>>(
 
 ```dart
 RefractionButton(
-  onPressed: () => RefractionToast.of(context).show(
+  onPressed: () => RefractionToast.show(
+    context: context,
+    variant: RefractionToastVariant.success,
     title: 'Saved',
     description: 'Your changes are live.',
-    variant: RefractionToastVariant.success,
+    actionLabel: 'View',
+    onAction: _openChanges,
   ),
   child: const Text('Save'),
 )

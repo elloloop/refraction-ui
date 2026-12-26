@@ -4,80 +4,72 @@ import { CodeBlock } from '@/components/code-block'
 import { InstallCommand } from '@/components/install-command'
 
 const brandNetworkCellProps = [
-  {
-    name: 'glyph',
-    type: 'string',
-    description: 'Single character or short string used as the brand monogram.',
-  },
-  {
-    name: 'glyphBg',
-    type: 'string',
-    description: 'CSS colour value for the glyph box background (brand tint). Applied via inline style.',
-  },
-  {
-    name: 'glyphColor',
-    type: 'string',
-    description: 'CSS colour value for the glyph text (brand tint). Applied via inline style.',
-  },
-  {
-    name: 'domain',
-    type: 'string',
-    description: 'Primary identifier shown below the glyph (product domain or name).',
-  },
-  {
-    name: 'body',
-    type: 'string',
-    description: 'Supporting description text.',
-  },
-  {
-    name: 'href',
-    type: 'string',
-    description: 'When provided, renders a link at the bottom of the card.',
-  },
-  {
-    name: 'linkLabel',
-    type: 'string',
-    default: '"Visit →"',
-    description: 'Label for the optional link.',
-  },
-  {
-    name: 'current',
-    type: 'boolean',
-    default: 'false',
-    description: 'Marks this cell as the active product in the network. Adds a primary ring and a "You are here" badge.',
-  },
-  {
-    name: 'className',
-    type: 'string',
-    description: 'Additional CSS classes to apply to the card.',
-  },
+  { name: 'glyph', type: 'string', description: 'One or two letters that stand for the product.' },
+  { name: 'glyphBg', type: 'string', description: 'Fill of the glyph, in any CSS colour. Without it, a soft tint of the theme.' },
+  { name: 'glyphColor', type: 'string', description: 'Colour of the letters. Set it together with `glyphBg`, so that they stay readable.' },
+  { name: 'domain', type: 'string', description: 'The name of the product, or its address. It also names the cell for a screen reader.' },
+  { name: 'body', type: 'string', description: 'What the product is for, in a sentence.' },
+  { name: 'href', type: 'string', description: 'Where the product is. Without it there is no link.' },
+  { name: 'linkLabel', type: 'string', default: "'Visit →'", description: 'Text of the link.' },
+  { name: 'current', type: 'boolean', default: 'false', description: 'Marks the product the reader is on, with an outline and “You are here”.' },
+  { name: 'className', type: 'string', description: 'Added to the classes of the cell. It is `class` in Astro.' },
 ]
 
-const usageCode = `import { BrandNetworkCell } from '@refraction-ui/react'
+const usageCode = `import { BrandNetworkCell, CardGrid } from '@refraction-ui/react'
 
-export function MyPage() {
+export function Products() {
   return (
-    <div className="grid grid-cols-2 gap-4">
+    <CardGrid columns={2}>
       <BrandNetworkCell
-        glyph="G"
-        glyphBg="#6366f1"
+        glyph="S"
+        glyphBg="#4f46e5"
         glyphColor="#ffffff"
-        domain="glassa.ai"
-        body="The AI-powered glass design studio for modern teams."
-        href="https://glassa.ai"
+        domain="Studio"
+        body="Where your team draws, comments and signs off."
         current
       />
       <BrandNetworkCell
-        glyph="R"
-        glyphBg="#f59e0b"
+        glyph="L"
+        glyphBg="#b45309"
         glyphColor="#ffffff"
-        domain="refraction.dev"
-        body="Open-source UI components for the modern web."
-        href="https://refraction.dev"
-        linkLabel="Explore →"
+        domain="Library"
+        body="Every finished picture, ready to use again."
+        href="https://library.example"
       />
-    </div>
+    </CardGrid>
   )
+}`
+
+const astroUsageCode = `---
+import { BrandNetworkCell, CardGrid } from '@refraction-ui/astro'
+---
+
+<CardGrid columns={2}>
+  <BrandNetworkCell
+    glyph="S"
+    glyphBg="#4f46e5"
+    glyphColor="#ffffff"
+    domain="Studio"
+    body="Where your team draws, comments and signs off."
+    current
+  />
+  <BrandNetworkCell
+    glyph="L"
+    glyphBg="#b45309"
+    glyphColor="#ffffff"
+    domain="Library"
+    body="Every finished picture, ready to use again."
+    href="https://library.example"
+  />
+</CardGrid>`
+
+const brandCode = `/* Once for the whole app, or on any element around some of them. */
+:root {
+  --rfr-brand-network-cell-radius: 0px;
+  --rfr-brand-network-cell-border: hsl(var(--foreground));
+  --rfr-brand-network-cell-padding: 1.5rem;
+  --rfr-brand-network-cell-glyph-radius: 9999px;
+  --rfr-brand-network-cell-glyph-size: 3rem;
 }`
 
 export default function BrandNetworkCellPage() {
@@ -85,48 +77,22 @@ export default function BrandNetworkCellPage() {
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Brand Network Cell</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          A cross-product network card for surfacing related products or sister
-          brands. Displays a glyph monogram with caller-provided brand tints, a
-          domain name, a "You are here" badge when active, body copy, and an
-          optional visit link.
+          One of your products beside the others, for a row that tells people what else you make.
         </p>
       </div>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Current cell</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">A row of products</h2>
         <p className="text-sm text-muted-foreground">
-          Set <code className="text-xs bg-muted px-1 rounded">current</code> to
-          mark the active product. A primary ring and "You are here" badge are
-          added automatically.
+          Each glyph has the colours of its own product. The product you are on is outlined, and says so.
         </p>
-        <BrandNetworkCellExamples section="current" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Neighbour cell</h2>
-        <p className="text-sm text-muted-foreground">
-          A non-current neighbour in the network — no ring, no badge. Pass{' '}
-          <code className="text-xs bg-muted px-1 rounded">href</code> to render
-          a visit link, and optionally{' '}
-          <code className="text-xs bg-muted px-1 rounded">linkLabel</code> to
-          customise its text.
-        </p>
-        <BrandNetworkCellExamples section="neighbour" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Pair side-by-side</h2>
-        <p className="text-sm text-muted-foreground">
-          Typical usage: a two-column grid with the current product on the left
-          and one or more neighbours on the right.
-        </p>
-        <BrandNetworkCellExamples section="pair" />
+        <BrandNetworkCellExamples section="row" />
       </section>
 
       <section className="space-y-3">
@@ -136,7 +102,24 @@ export default function BrandNetworkCellPage() {
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
-        <CodeBlock frameworks={{ react: usageCode, astro: '<!-- Astro implementation pending -->' }} />
+        <CodeBlock frameworks={{ react: usageCode, astro: astroUsageCode }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">In the colours of the theme</h2>
+        <p className="text-sm text-muted-foreground">
+          Leave the two colours out, and the glyph takes a soft tint of the theme. The link can say what it leads to.
+        </p>
+        <BrandNetworkCellExamples section="theme" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          Colours, corners, lines, shadow, sizes and room are custom properties. Each one left out follows the theme;{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">brandNetworkCellTokens</code> lists them all.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <div className="h-px bg-border" />

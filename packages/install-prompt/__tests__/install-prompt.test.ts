@@ -1,6 +1,12 @@
 import { describe, it, expect } from 'vitest'
 import { createInstallPrompt, type StorageAdapter } from '../src/install-prompt.js'
-import { installPromptVariants } from '../src/install-prompt.styles.js'
+import {
+  installPromptDismissClass,
+  installPromptInstallClass,
+  installPromptMessageClass,
+  installPromptTokens,
+  installPromptVariants,
+} from '../src/install-prompt.styles.js'
 
 function createMockStorage(initial: Record<string, string> = {}): StorageAdapter {
   const store = { ...initial }
@@ -89,5 +95,26 @@ describe('installPromptVariants', () => {
     const classes = installPromptVariants()
     expect(classes).toContain('fixed')
     expect(classes).toContain('bottom-0')
+  })
+  it('reads every custom property it declares, with the fallback it declares', () => {
+    const classes = [installPromptVariants(), installPromptMessageClass].join(' ')
+    for (const { variable, fallback } of Object.values(installPromptTokens.tokens)) {
+      expect(classes).toContain(`var(${variable},${fallback})`)
+    }
+  })
+
+  it('stays away while it carries hidden, and keeps clear of a phone\'s home bar', () => {
+    expect(installPromptVariants()).toContain('[&[hidden]]:hidden')
+    expect(installPromptVariants()).toContain('env(safe-area-inset-bottom)')
+  })
+
+  it('draws its buttons from the button\'s own custom properties', () => {
+    for (const classes of [installPromptInstallClass, installPromptDismissClass]) {
+      expect(classes).toContain('rounded-[var(--rfr-button-radius,')
+      expect(classes).toContain('h-[var(--rfr-button-height,')
+      expect(classes).toContain('focus-visible:[outline:2px_solid_var(--rfr-button-ring,')
+    }
+    expect(installPromptInstallClass).toContain('bg-[var(--rfr-button-bg,hsl(var(--primary)))]')
+    expect(installPromptDismissClass).toContain('bg-[var(--rfr-button-ghost-bg,transparent)]')
   })
 })

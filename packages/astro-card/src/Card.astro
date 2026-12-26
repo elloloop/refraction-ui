@@ -13,9 +13,7 @@ const api = createCard(props)
 
 <div
   class={cn(cardVariants({ variant, padding }), className)}
-  {...api.ariaProps}
-  {...api.dataAttributes}
-  {...props}
+  {...{ ...api.ariaProps, ...api.dataAttributes, ...props }}
 >
   <slot />
 </div>

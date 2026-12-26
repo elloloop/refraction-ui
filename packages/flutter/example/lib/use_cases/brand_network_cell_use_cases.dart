@@ -8,8 +8,8 @@ Widget brandNetworkCellDefaultUseCase(BuildContext context) {
     glyph: 'D',
     glyphBg: Colors.purple,
     glyphColor: Colors.white,
-    domain: 'docs.easyloops.dev',
-    body: 'The developer documentation for easyloops, guide on setup and deployment.',
+    domain: 'docs.example.com',
+    body: 'Guides for developers, from setup to deployment.',
     onTap: () {},
   );
 }
@@ -20,8 +20,8 @@ Widget brandNetworkCellCurrentUseCase(BuildContext context) {
     glyph: 'M',
     glyphBg: Colors.blue,
     glyphColor: Colors.white,
-    domain: 'easyloops.dev',
-    body: 'The easyloops main dashboard for creating and managing product networks.',
+    domain: 'app.example.com',
+    body: 'The dashboard where you create and manage your products.',
     current: true,
   );
 }

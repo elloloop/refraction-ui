@@ -5,7 +5,9 @@ import {
   clampGifIndex,
   createGifSearchDebouncer,
   getGifAspectRatio,
+  getGifCellStyle,
   getGifEmptyMessage,
+  getGifGridStyle,
   getGifImageSources,
   getGifItemLabel,
   getGifPickerStatusText,
@@ -18,6 +20,7 @@ import {
   resolveGifPickerView,
   gifPickerAttributionClass,
   gifPickerBadgeClass,
+  gifPickerCellClass,
   gifPickerFooterClass,
   gifPickerGridClass,
   gifPickerImageClass,
@@ -26,7 +29,9 @@ import {
   gifPickerMessageVariants,
   gifPickerPanelClass,
   gifPickerSearchClass,
+  gifPickerSearchRowClass,
   gifPickerSkeletonClass,
+  gifPickerSkeletonGridClass,
   gifPickerSrOnlyClass,
   gifPickerTabClass,
   gifPickerTabListClass,
@@ -38,7 +43,7 @@ import {
   type GifPickerTab,
   type GifSearchDebouncer,
 } from '@refraction-ui/gif-picker'
-import { inputVariants } from '@refraction-ui/input'
+import { inputIconVariants, inputLeadingIconPadding, inputVariants } from '@refraction-ui/input'
 import { buttonVariants } from '@refraction-ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@refraction-ui/react-tabs'
 import { cn } from '@refraction-ui/shared'
@@ -54,11 +59,8 @@ export type {
 /** Visual width of the picker panel. */
 export type GifPickerSize = 'sm' | 'md' | 'lg'
 
-/** Retry / load-more buttons share the library's outline button. */
-const ACTION_BUTTON_CLASS = cn(
-  buttonVariants({ variant: 'outline', size: 'sm' }),
-  'min-h-11 focus-visible:ring-ring focus-visible:ring-offset-background',
-)
+/** Retry / load-more buttons share the library's outline button, with a 44 px target around it. */
+const ACTION_BUTTON_CLASS = buttonVariants({ variant: 'outline', size: 'sm', touchTarget: 'true' })
 
 export interface GifPickerProps
   extends Omit<React.HTMLAttributes<HTMLDivElement>, 'onSelect' | 'results'> {
@@ -242,9 +244,7 @@ export const GifPicker = React.forwardRef<HTMLDivElement, GifPickerProps>(functi
 
   const view = resolveGifPickerView(status, items.length)
   const statusText = getGifPickerStatusText({ status, count: items.length, tab, query, labels })
-  const gridStyle: React.CSSProperties = {
-    gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
-  }
+  const gridStyle = getGifGridStyle(columns)
 
   const renderRetry = () =>
     onRetry ? (
@@ -259,7 +259,7 @@ export const GifPicker = React.forwardRef<HTMLDivElement, GifPickerProps>(functi
         {items.map((item, index) => {
           const sources = getGifImageSources(item, reducedMotion)
           return (
-            <li key={item.id}>
+            <li key={item.id} className={gifPickerCellClass} style={getGifCellStyle(item, index, columns)}>
               <button
                 ref={(node) => {
                   itemRefs.current[index] = node
@@ -328,7 +328,12 @@ export const GifPicker = React.forwardRef<HTMLDivElement, GifPickerProps>(functi
         return renderResults()
       case 'loading':
         return (
-          <div className={gifPickerGridClass} style={gridStyle} aria-hidden="true" data-gif-skeleton="">
+          <div
+            className={gifPickerSkeletonGridClass}
+            style={{ gridTemplateColumns: gridStyle.gridTemplateColumns }}
+            aria-hidden="true"
+            data-gif-skeleton=""
+          >
             {Array.from({ length: columns * GIF_PICKER_SKELETON_ROWS }, (_, i) => (
               <div key={i} className={gifPickerSkeletonClass} />
             ))}
@@ -360,17 +365,32 @@ export const GifPicker = React.forwardRef<HTMLDivElement, GifPickerProps>(functi
       className={cn(gifPickerVariants({ size }), className)}
       {...props}
     >
-      <input
-        type="search"
-        value={query}
-        onChange={handleQueryChange}
-        onKeyDown={handleSearchKeyDown}
-        aria-label={labels.search}
-        placeholder={labels.searchPlaceholder}
-        autoComplete="off"
-        spellCheck={false}
-        className={cn(inputVariants({ size: 'lg' }), gifPickerSearchClass)}
-      />
+      <div className={gifPickerSearchRowClass}>
+        <span className={inputIconVariants({ side: 'leading' })} aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+        </span>
+        <input
+          type="search"
+          value={query}
+          onChange={handleQueryChange}
+          onKeyDown={handleSearchKeyDown}
+          aria-label={labels.search}
+          placeholder={labels.searchPlaceholder}
+          autoComplete="off"
+          spellCheck={false}
+          className={cn(inputVariants(), inputLeadingIconPadding, gifPickerSearchClass)}
+        />
+      </div>
       <Tabs value={tab} onValueChange={handleTabChange}>
         <TabsList className={gifPickerTabListClass}>
           {tabs.map((value) => (
@@ -383,7 +403,7 @@ export const GifPicker = React.forwardRef<HTMLDivElement, GifPickerProps>(functi
           <TabsContent
             key={value}
             value={value}
-            className={cn('mt-2', gifPickerPanelClass)}
+            className={gifPickerPanelClass}
             aria-busy={status === 'loading' || undefined}
           >
             {renderBody()}

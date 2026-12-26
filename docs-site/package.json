@@ -3,7 +3,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "NODE_OPTIONS='--max-old-space-size=4096' next build"
+    "build": "NODE_OPTIONS='--max-old-space-size=4096' next build",
+    "test": "vitest run"
   },
   "dependencies": {
     "@refraction-ui/app-shell": "workspace:*",
@@ -99,6 +100,7 @@
     "@refraction-ui/react-markdown-renderer": "workspace:*",
     "@refraction-ui/react-markup-text": "workspace:*",
     "@refraction-ui/react-marquee-strip": "workspace:*",
+    "@refraction-ui/react-mascot": "workspace:*",
     "@refraction-ui/react-mastery-bar": "workspace:*",
     "@refraction-ui/react-media-frame": "workspace:*",
     "@refraction-ui/react-message-row": "workspace:*",
@@ -144,6 +146,7 @@
     "@refraction-ui/react-snackbar": "workspace:*",
     "@refraction-ui/react-social-auth-button": "workspace:*",
     "@refraction-ui/react-sortable-list": "workspace:*",
+    "@refraction-ui/react-spinner": "workspace:*",
     "@refraction-ui/react-split-button": "workspace:*",
     "@refraction-ui/react-stat-grid": "workspace:*",
     "@refraction-ui/react-status-badge": "workspace:*",
@@ -181,7 +184,8 @@
     "next": "15.5.29",
     "react": "19.0.0",
     "react-dom": "19.0.0",
-    "shiki": "4.0.2"
+    "shiki": "4.0.2",
+    "@refraction-ui/rich-editor": "workspace:*"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.3.3",

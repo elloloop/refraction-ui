@@ -5,4 +5,4 @@ export {
   type SkeletonAPI,
 } from './skeleton.js'
 
-export { skeletonVariants } from './skeleton.styles.js'
+export { skeletonVariants, skeletonTextClass, skeletonTokens } from './skeleton.styles.js'

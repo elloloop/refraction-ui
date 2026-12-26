@@ -17,11 +17,21 @@ class ChartsPage extends StatelessWidget {
     ];
 
     final barData = [
-      RefractionChartDataPoint(x: 0, y: 15, color: Colors.blue),
-      RefractionChartDataPoint(x: 1, y: 30, color: Colors.indigo),
-      RefractionChartDataPoint(x: 2, y: 20, color: Colors.purple),
-      RefractionChartDataPoint(x: 3, y: 45, color: Colors.deepPurple),
-      RefractionChartDataPoint(x: 4, y: 25, color: Colors.blueAccent),
+      RefractionChartDataPoint(x: 0, y: 15, color: Colors.blue, label: 'Mon'),
+      RefractionChartDataPoint(x: 1, y: 30, color: Colors.indigo, label: 'Tue'),
+      RefractionChartDataPoint(x: 2, y: 20, color: Colors.purple, label: 'Wed'),
+      RefractionChartDataPoint(
+        x: 3,
+        y: 45,
+        color: Colors.deepPurple,
+        label: 'Thu',
+      ),
+      RefractionChartDataPoint(
+        x: 4,
+        y: 25,
+        color: Colors.blueAccent,
+        label: 'Fri',
+      ),
     ];
 
     final pieData = [

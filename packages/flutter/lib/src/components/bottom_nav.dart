@@ -1,5 +1,13 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import '../internal/docked_bar.dart';
+import '../internal/nav_look.dart';
+import '../internal/within_path.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import 'badge.dart';
+import 'nav_item.dart';
 
 /// Describes a single tab inside [RefractionBottomNav].
 ///
@@ -12,7 +20,8 @@ class NavTab {
 
   /// Identifier reported through [RefractionBottomNav.onNavigate] when the
   /// tab is tapped, and compared against
-  /// [RefractionBottomNav.currentPath] to decide whether the tab is active.
+  /// [RefractionBottomNav.currentPath] to decide whether the tab is active:
+  /// on this path and on every one below it.
   ///
   /// Typically a route path such as `'/home'`, but any unique string works.
   final String href;
@@ -25,20 +34,90 @@ class NavTab {
   /// Falls back to [icon] if not provided.
   final Widget? activeIcon;
 
+  /// How many things wait there. Zero or less draws no badge.
+  final int count;
+
+  /// Words the count for a screen reader. Defaults to "2 unread".
+  final RefractionNavCountLabel countLabel;
+
   /// Creates a [NavTab].
   const NavTab({
     required this.label,
     required this.href,
     this.icon,
     this.activeIcon,
+    this.count = 0,
+    this.countLabel = navUnread,
   });
+}
+
+/// The look of a [RefractionBottomNav]. What a field leaves out comes from the
+/// theme's tokens.
+class RefractionBottomNavStyle
+    extends RefractionComponentStyle<RefractionBottomNavStyle> {
+  /// The colours, corners and text of the tabs, which every navigation
+  /// entry has.
+  final RefractionNavStyle? entry;
+
+  /// The fill of the bar.
+  final Color? background;
+
+  /// The line between the bar and the page.
+  final Color? borderColor;
+
+  /// The width of that line. Zero leaves it out.
+  final double? borderWidth;
+
+  /// The shadow of the bar.
+  final List<BoxShadow>? shadow;
+
+  /// The room around the tabs.
+  final EdgeInsetsGeometry? padding;
+
+  /// The room between the tabs.
+  final double? spacing;
+
+  /// The least height of a tab.
+  final double? tabHeight;
+
+  /// The count of a tab, on top of the look of every badge.
+  final RefractionBadgeStyle? badge;
+
+  /// Creates a style. Everything is optional.
+  const RefractionBottomNavStyle({
+    this.entry,
+    this.background,
+    this.borderColor,
+    this.borderWidth,
+    this.shadow,
+    this.padding,
+    this.spacing,
+    this.tabHeight,
+    this.badge,
+  });
+
+  @override
+  RefractionBottomNavStyle merge(RefractionBottomNavStyle? other) {
+    if (other == null) return this;
+    return RefractionBottomNavStyle(
+      entry: entry?.merge(other.entry) ?? other.entry,
+      background: background ?? other.background,
+      borderColor: borderColor ?? other.borderColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      shadow: shadow ?? other.shadow,
+      padding: padding ?? other.padding,
+      spacing: spacing ?? other.spacing,
+      tabHeight: tabHeight ?? other.tabHeight,
+      badge: badge?.merge(other.badge) ?? other.badge,
+    );
+  }
 }
 
 /// A bottom navigation bar with up to a handful of [NavTab]s.
 ///
 /// Each tab shows an optional icon and label. The tab whose
-/// [NavTab.href] matches [currentPath] is rendered in the
-/// active style using [RefractionColors.primary].
+/// [NavTab.href] is [currentPath], or above it, is drawn as the current entry
+/// of every navigation: see [RefractionNavStyle].
 ///
 /// ```dart
 /// RefractionBottomNav(
@@ -58,8 +137,9 @@ class RefractionBottomNav extends StatelessWidget {
   /// Tabs displayed left-to-right, one per [NavTab]. Defaults to empty.
   final List<NavTab> tabs;
 
-  /// The currently active route. The tab whose [NavTab.href] equals this
-  /// value is rendered in the active style.
+  /// The currently active route. The tab whose [NavTab.href] is this path or
+  /// one above it is rendered in the active style: `/orders/42` marks
+  /// `/orders`.
   final String? currentPath;
 
   /// Called with the tapped tab's [NavTab.href] when the user selects a tab.
@@ -67,73 +147,69 @@ class RefractionBottomNav extends StatelessWidget {
   /// Apps typically wire this to their router.
   final ValueChanged<String>? onNavigate;
 
+  /// The look of this one bar. What it leaves out comes from the
+  /// [RefractionBottomNavStyle] of the theme, and then from its tokens.
+  final RefractionBottomNavStyle? style;
+
   /// Creates a [RefractionBottomNav].
   const RefractionBottomNav({
     super.key,
     this.tabs = const [],
     this.currentPath,
     this.onNavigate,
+    this.style,
   });
 
   @override
   Widget build(BuildContext context) {
-    final colors = RefractionTheme.of(context).colors;
+    final theme = context.refractionTheme;
+    final style = RefractionComponentStyle.resolve(context, this.style);
+    final look = NavLook.of(context, style?.entry);
+    final line = style?.borderWidth ?? math.max(1.0, theme.borderWidth);
+    final background = style?.background ?? theme.colors.background;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.background.withValues(alpha: 0.95),
-        border: Border(top: BorderSide(color: colors.border)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: tabs.map((tab) {
-              final isActive = currentPath == tab.href;
-              return Expanded(
-                child: InkWell(
-                  onTap: () => onNavigate?.call(tab.href),
-                  borderRadius: BorderRadius.circular(12),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8.0),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (tab.icon != null)
-                          IconTheme(
-                            data: IconThemeData(
-                              size: 24,
-                              color: isActive
-                                  ? colors.primary
-                                  : colors.mutedForeground,
-                            ),
-                            child: (isActive && tab.activeIcon != null)
-                                ? tab.activeIcon!
-                                : tab.icon!,
-                          ),
-                        if (tab.icon != null) const SizedBox(height: 4),
-                        Text(
-                          tab.label,
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: isActive
-                                ? FontWeight.w600
-                                : FontWeight.w500,
-                            color: isActive
-                                ? colors.primary
-                                : colors.mutedForeground,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
+    Widget entry(NavTab tab) {
+      final selected = isWithinPath(currentPath, tab.href);
+      return NavTabEntry(
+        look: look,
+        label: tab.label,
+        icon: selected ? tab.activeIcon ?? tab.icon : tab.icon,
+        count: tab.count,
+        countLabel: tab.countLabel,
+        badge: style?.badge,
+        surface: background,
+        selected: selected,
+        minHeight: style?.tabHeight ?? 52,
+        onPressed: () => onNavigate?.call(tab.href),
+      );
+    }
+
+    return DockedBar(
+      child: Semantics(
+        container: true,
+        explicitChildNodes: true,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: background,
+            border: line == 0
+                ? null
+                : Border(
+                    top: BorderSide(
+                      color: style?.borderColor ?? theme.colors.border,
+                      width: line,
                     ),
                   ),
-                ),
-              );
-            }).toList(),
+            boxShadow: style?.shadow,
+          ),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: style?.padding ?? EdgeInsets.all(theme.spacingXs * 1.5),
+              child: Row(
+                spacing: style?.spacing ?? theme.spacingXs,
+                children: [for (final tab in tabs) Expanded(child: entry(tab))],
+              ),
+            ),
           ),
         ),
       ),

@@ -33,6 +33,11 @@ const MESSAGE_MENTIONS: MarkupTextMention[] = [
   rangeOf('channel-ops', '@ops', 'channel'),
 ]
 
+const OPENED: Record<string, string> = {
+  'user-ann': 'Opened Ann Lee’s profile.',
+  'channel-ops': 'Opened the ops channel.',
+}
+
 export function MarkupTextExamples({ section }: MarkupTextExamplesProps) {
   if (section === 'instructions') {
     return (
@@ -46,7 +51,7 @@ export function MarkupTextExamples({ section }: MarkupTextExamplesProps) {
           as="p"
           text="Hold {shift} and drag to **select a range**."
           inline={{ shift: <Key>Shift</Key> }}
-          strongClassName="text-primary"
+          strongClassName="text-primary-text"
         />
       </div>
     )
@@ -93,7 +98,7 @@ function MessageExample() {
         onMentionClick={(mention) => setLast(mention.id)}
       />
       <p className="text-muted-foreground" aria-live="polite">
-        {last ? `Opened profile: ${last}` : 'Activate a mention chip to open its profile.'}
+        {last ? OPENED[last] : 'Choose a mention to open it.'}
       </p>
     </div>
   )

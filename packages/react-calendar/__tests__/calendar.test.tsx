@@ -54,8 +54,8 @@ describe('Calendar (React SSR)', () => {
     const html = renderToString(
       React.createElement(Calendar, { month: new Date(2025, 5, 1) }),
     )
-    expect(html).toContain('p-3')
-    expect(html).toContain('rounded-md')
+    expect(html).toContain('p-[var(--rfr-calendar-padding,0.75rem)]')
+    expect(html).toContain('rounded-[var(--rfr-calendar-radius,var(--card-radius,var(--radius)))]')
   })
 
   it('applies custom className', () => {
@@ -72,8 +72,9 @@ describe('Calendar (React SSR)', () => {
     const html = renderToString(
       React.createElement(Calendar, { month: new Date(2025, 5, 1) }),
     )
-    expect(html).toContain('aria-labelledby')
-    expect(html).toContain('rfr-calendar-label')
+    const label = html.match(/aria-labelledby="([^"]+)"/)?.[1]
+    expect(label).toBeTruthy()
+    expect(html).toContain(` id="${label}"`)
   })
 
   it('renders 42 day buttons', () => {
@@ -93,6 +94,12 @@ describe('Calendar (React SSR)', () => {
       }),
     )
     expect(html).toContain('aria-selected="true"')
+  })
+
+  it('opens on the given today and marks it', () => {
+    const html = renderToString(React.createElement(Calendar, { today: new Date(2025, 5, 15) }))
+    expect(html).toContain('June 2025')
+    expect(html).toMatch(/<button[^>]*aria-current="date"[^>]*>15</)
   })
 
   it('disables day buttons for disabled dates', () => {
@@ -121,5 +128,24 @@ describe('CalendarHeader (React SSR)', () => {
     expect(html).toContain('aria-label="Previous month"')
     expect(html).toContain('aria-label="Next month"')
     expect(html).toContain('id="test-label"')
+  })
+})
+
+describe('Calendar in another language', () => {
+  it('takes names, first day of the week and arrow names', () => {
+    const html = renderToString(
+      React.createElement(Calendar, {
+        month: new Date(2026, 5, 1),
+        today: new Date(2026, 5, 10),
+        locale: 'es',
+        weekStartsOn: 1,
+        labels: { previousMonth: 'Mes anterior', nextMonth: 'Mes siguiente' },
+      }),
+    )
+    expect(html).toContain('>junio de 2026</div>')
+    expect(html.match(/role="columnheader" aria-label="([^"]+)"/)?.[1]).toBe('lunes')
+    expect(html.match(/role="gridcell"[^>]*aria-label="([^"]+)"/)?.[1]).toBe('lunes, 1 de junio de 2026')
+    expect(html).toContain('aria-label="Mes anterior"')
+    expect(html).toContain('aria-label="Mes siguiente"')
   })
 })

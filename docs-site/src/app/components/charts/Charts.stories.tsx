@@ -1,5 +1,17 @@
+import type * as React from 'react'
 import type { Meta, StoryObj } from '@storybook/react'
-import { Chart, Bars, Line, Circles, PieChart } from '@refraction-ui/react-charts'
+import {
+  Chart,
+  Bars,
+  Line,
+  Circles,
+  Gradient,
+  Histogram,
+  PieChart,
+  ScatterPlot,
+  XAxis,
+  YAxis,
+} from '@refraction-ui/react-charts'
 
 const meta: Meta<typeof Chart> = {
   title: 'Data Display/Charts',
@@ -58,5 +70,155 @@ export const LineChart: StoryObj<any> = {
 export const Pie: StoryObj<any> = {
   render: () => (
     <PieChart data={traffic} value={(d) => d.visits} width={280} height={280} />
+  ),
+}
+
+const margin = { top: 16, right: 16, bottom: 32, left: 40 }
+const plot = { width: 424, height: 192 }
+const spread = [2, 3, 3, 4, 4, 4, 5, 5, 5, 5, 6, 6, 6, 7, 7, 8, 9, 11, 12, 15]
+const people = Array.from({ length: 24 }, (_, i) => ({ x: (i * 37) % 50, y: 20 + ((i * 53) % 61) }))
+const balance = [12, -8, 20, 5, -16].map((value, i) => ({ month: `M${i + 1}`, value }))
+const many = Array.from({ length: 30 }, (_, i) => ({ month: `Day ${i + 1}`, value: 20 + ((i * 17) % 40) }))
+
+function Case({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <figure>
+      <figcaption className="mb-2 text-sm text-muted-foreground">{title}</figcaption>
+      {children}
+    </figure>
+  )
+}
+
+function Revenue() {
+  return (
+    <Chart width={480} height={240} margin={margin} aria-label="Revenue by month">
+      <YAxis ticks={[0, 20, 40, 60, 80]} scale={(v) => plot.height * (1 - Number(v) / 80)} tickSize={-plot.width} />
+      <Bars data={revenue} x={(d) => d.month} y={(d) => d.value} yDomain={[0, 80]} />
+    </Chart>
+  )
+}
+
+function SignUps() {
+  return (
+    <Chart width={480} height={240} margin={margin} aria-label="Sign-ups by week">
+      <YAxis
+        ticks={[0, 20, 40, 60]}
+        scale={(v) => plot.height * (1 - Number(v) / 60)}
+        tickSize={-plot.width}
+      />
+      <XAxis ticks={[0, 1, 2, 3, 4, 5]} scale={(x) => (Number(x) / 5) * plot.width} height={plot.height} />
+      <Line data={series} x={(d) => d.x} y={(d) => d.y} yDomain={[0, 60]} />
+      <Circles data={series} cx={(d) => d.x} cy={(d) => d.y} yDomain={[0, 60]} />
+    </Chart>
+  )
+}
+
+export const Everything: StoryObj<any> = {
+  render: () => (
+    <div className="grid grid-cols-2 gap-8">
+      <Case title="Bars with axes">
+        <Revenue />
+      </Case>
+      <Case title="Line and points">
+        <SignUps />
+      </Case>
+      <Case title="Above and below zero">
+        <Chart width={480} height={160} margin={margin}>
+          <Bars data={balance} x={(d) => d.month} y={(d) => d.value} />
+        </Chart>
+      </Case>
+      <Case title="Thirty bars, own colour">
+        <Chart width={480} height={160} margin={margin}>
+          <Bars data={many} x={(d) => d.month} y={(d) => d.value} fill="hsl(var(--chart-2))" />
+        </Chart>
+      </Case>
+      <Case title="Filled with a gradient">
+        <Chart width={480} height={160} margin={margin}>
+          <Gradient id="charts-story-gradient" from="hsl(var(--chart-5))" to="hsl(var(--chart-1))" />
+          <Bars data={revenue} x={(d) => d.month} y={(d) => d.value} fill="url(#charts-story-gradient)" />
+        </Chart>
+      </Case>
+      <Case title="One bar, one point">
+        <div className="flex gap-4">
+          <Chart width={230} height={160} margin={margin}>
+            <Bars data={revenue.slice(0, 1)} x={(d) => d.month} y={(d) => d.value} />
+          </Chart>
+          <Chart width={230} height={160} margin={margin}>
+            <Circles data={series.slice(0, 1)} cx={(d) => d.x} cy={(d) => d.y} />
+          </Chart>
+        </div>
+      </Case>
+      <Case title="Histogram">
+        <Histogram data={spread} width={480} height={240} margin={margin} aria-label="Days to first reply" />
+      </Case>
+      <Case title="Scatter plot">
+        <ScatterPlot data={people} x={(d) => d.x} y={(d) => d.y} width={480} height={240} margin={margin} />
+      </Case>
+      <Case title="Histogram: every value the same, no values">
+        <div className="flex gap-4">
+          <Histogram data={[4, 4, 4]} width={230} height={160} margin={margin} />
+          <Histogram data={[]} width={230} height={160} margin={margin} />
+        </div>
+      </Case>
+      <Case title="Scatter plot: one point, no points">
+        <div className="flex gap-4">
+          <ScatterPlot data={people.slice(3, 4)} x={(d) => d.x} y={(d) => d.y} width={230} height={160} margin={margin} />
+          <ScatterPlot data={[]} x={() => 0} y={() => 0} width={230} height={160} margin={margin} />
+        </div>
+      </Case>
+      <Case title="Pie: four slices, twelve, thin ones">
+        <div className="flex gap-4">
+          <PieChart data={traffic} value={(d) => d.visits} width={150} height={150} />
+          <PieChart data={Array(12).fill(1)} value={(d) => d} width={150} height={150} />
+          <PieChart data={[60, 30, 1, 0.5, 0.2]} value={(d) => d} width={150} height={150} />
+        </div>
+      </Case>
+      <Case title="Pie: one value, own colours, nothing">
+        <div className="flex gap-4">
+          <PieChart data={[1]} value={(d) => d} width={150} height={150} />
+          <PieChart data={[2, 1]} value={(d) => d} colors={['hsl(var(--success))', 'hsl(var(--muted))']} width={150} height={150} />
+          <PieChart data={[0, 0]} value={(d) => d} width={150} height={150} />
+        </div>
+      </Case>
+    </div>
+  ),
+}
+
+/** On a phone: text keeps its size, and names and numbers without room are left out. */
+export const Narrow: StoryObj<any> = {
+  render: () => (
+    <div className="grid w-64 gap-8">
+      <Revenue />
+      <SignUps />
+      <Chart width={480} height={160} margin={margin} aria-label="Visits by day">
+        <Bars data={many} x={(d) => d.month} y={(d) => d.value} />
+      </Chart>
+      <Histogram data={spread} width={480} height={240} margin={margin} aria-label="Days to first reply" />
+      <ScatterPlot data={people} x={(d) => d.x} y={(d) => d.y} width={480} height={240} margin={margin} aria-label="People" />
+    </div>
+  ),
+}
+
+export const Branded: StoryObj<any> = {
+  render: () => (
+    <div
+      className="flex flex-wrap items-center gap-8"
+      style={
+        {
+          '--chart-1': 'var(--chart-4)',
+          '--chart-2': 'var(--chart-5)',
+          '--rfr-charts-axis-fg': 'hsl(var(--foreground))',
+          '--rfr-charts-axis-font-size': '0.8125rem',
+          '--rfr-charts-grid-border': 'hsl(var(--chart-4) / 0.2)',
+          '--rfr-charts-axis-border': 'hsl(var(--chart-4))',
+          '--rfr-charts-bar-radius': '12px',
+          '--rfr-charts-line-width': '3px',
+        } as React.CSSProperties
+      }
+    >
+      <Revenue />
+      <SignUps />
+      <PieChart data={traffic.slice(0, 3)} value={(d) => d.visits} width={200} height={200} />
+    </div>
   ),
 }

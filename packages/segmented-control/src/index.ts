@@ -10,4 +10,5 @@ export {
 export {
   segmentedControlVariants,
   segmentedControlItemVariants,
+  segmentedControlTokens,
 } from './segmented-control.styles.js'

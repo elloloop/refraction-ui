@@ -11,5 +11,8 @@ export {
   locatePinnedBarIndex,
   createPinnedBarAnchor,
   PINNED_BAR_DEFAULT_LABELS,
+  pinnedBarTokens,
   type PinnedBarAnchor,
+  pinnedBarContentVariants,
+  pinnedBarSnippetVariants,
 } from '@refraction-ui/pinned-bar'

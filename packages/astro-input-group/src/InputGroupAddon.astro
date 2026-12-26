@@ -9,6 +9,6 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
 const { orientation = 'horizontal', class: className, ...props } = Astro.props
 ---
 
-<div class={cn(inputGroupAddonVariants({ orientation }), className)} {...props}>
+<div class={cn(inputGroupAddonVariants({ orientation }), className)} {...{ 'data-slot': 'input-group-addon', ...props }}>
   <slot />
 </div>

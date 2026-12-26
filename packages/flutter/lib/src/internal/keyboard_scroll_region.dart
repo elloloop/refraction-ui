@@ -12,6 +12,10 @@ class KeyboardScrollRegion extends StatefulWidget {
   final ScrollController? vertical;
   final Widget child;
 
+  /// What a screen reader calls the region when it has the focus. Without it,
+  /// the focus is told with what is around the region.
+  final String? semanticLabel;
+
   /// The region's focus, for an owner that moves focus to it and disposes it.
   final FocusNode? focusNode;
 
@@ -20,6 +24,7 @@ class KeyboardScrollRegion extends StatefulWidget {
     this.horizontal,
     this.vertical,
     this.focusNode,
+    this.semanticLabel,
     required this.child,
   });
 
@@ -91,13 +96,29 @@ class _KeyboardScrollRegionState extends State<KeyboardScrollRegion> {
   }
 
   @override
-  Widget build(BuildContext context) =>
+  Widget build(BuildContext context) {
+    final label = widget.semanticLabel;
+    final region = _region(context, named: label != null);
+    if (label == null) return region;
+    // The name and the focus are said of one thing.
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      label: label,
+      focusable: _scrolls ? true : null,
+      focused: _scrolls ? _focusNode.hasPrimaryFocus : null,
+      child: region,
+    );
+  }
+
+  Widget _region(BuildContext context, {required bool named}) =>
       NotificationListener<ScrollMetricsNotification>(
         onNotification: _onMetrics,
         child: Focus(
           focusNode: _focusNode,
           canRequestFocus: _scrolls,
           skipTraversal: !_scrolls,
+          includeSemantics: !named,
           onKeyEvent: _onKeyEvent,
           child: DecoratedBox(
             position: DecorationPosition.foreground,

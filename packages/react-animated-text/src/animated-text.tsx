@@ -3,11 +3,24 @@ import {
   createAnimatedText,
   createTypewriter,
   animatedTextVariants,
+  typewriterRestClass,
+  typewriterStyles,
   typewriterVariants,
   type AnimatedTextProps as CoreAnimatedTextProps,
   type TypewriterProps as CoreTypewriterProps,
 } from '@refraction-ui/animated-text'
 import { cn } from '@refraction-ui/shared'
+
+/** One stylesheet for the page, however many typewriters it has. */
+const STYLE_HREF = 'refraction-ui/animated-text'
+
+/** Asked for when a motion starts, never while rendering: a server cannot know. */
+function prefersReducedMotion(): boolean {
+  return (
+    typeof globalThis.matchMedia === 'function' &&
+    globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches
+  )
+}
 
 /* ------------------------------------------------------------------ */
 /*  AnimatedText — word carousel                                       */
@@ -18,54 +31,46 @@ export interface AnimatedTextProps
     CoreAnimatedTextProps {}
 
 export const AnimatedText = React.forwardRef<HTMLSpanElement, AnimatedTextProps>(
-  function AnimatedText({ words, interval = 2500, transitionDuration = 1000, className, ...props }, ref) {
-    const apiRef = React.useRef(
-      createAnimatedText({ words, interval, transitionDuration }),
-    )
-    const api = apiRef.current
-
-    const [currentIndex, setCurrentIndex] = React.useState(0)
+  function AnimatedText(
+    { words, interval = 2500, transitionDuration = 1000, className, style, ...props },
+    ref,
+  ) {
+    const [index, setIndex] = React.useState(0)
     const [isExiting, setIsExiting] = React.useState(false)
-
-    // Check for reduced motion preference
-    const prefersReducedMotion =
-      typeof globalThis !== 'undefined' &&
-      typeof globalThis.matchMedia === 'function' &&
-      globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const count = words.length
 
     React.useEffect(() => {
-      if (words.length <= 1) return
-
+      if (count <= 1) return
+      let fade: ReturnType<typeof setTimeout> | undefined
+      const next = () => {
+        setIndex((current) => (current + 1) % count)
+        setIsExiting(false)
+      }
       const tick = setInterval(() => {
-        if (prefersReducedMotion) {
-          // Skip animation, just switch
-          api.state.currentIndex = api.getNextIndex()
-          setCurrentIndex(api.state.currentIndex)
+        if (prefersReducedMotion()) {
+          next()
         } else {
           setIsExiting(true)
-          setTimeout(() => {
-            api.state.currentIndex = api.getNextIndex()
-            setCurrentIndex(api.state.currentIndex)
-            setIsExiting(false)
-          }, transitionDuration / 2)
+          fade = setTimeout(next, transitionDuration / 2)
         }
       }, interval)
 
-      return () => clearInterval(tick)
-    }, [words.length, interval, transitionDuration, prefersReducedMotion])
+      return () => {
+        clearInterval(tick)
+        clearTimeout(fade)
+        setIsExiting(false)
+      }
+    }, [count, interval, transitionDuration])
 
-    // Keep api in sync
-    api.state.currentIndex = currentIndex
-
-    const state = isExiting ? 'exiting' : 'entering'
+    const api = createAnimatedText({ words })
+    api.state.currentIndex = count > 0 ? index % count : 0
 
     return (
       <span
         ref={ref}
-        className={cn(
-          animatedTextVariants({ state: prefersReducedMotion ? 'idle' : state }),
-          className,
-        )}
+        className={cn(animatedTextVariants({ state: isExiting ? 'exiting' : 'entering' }), className)}
+        // Half of the time to leave, half to come back.
+        style={{ transitionDuration: `${transitionDuration / 2}ms`, ...style }}
         aria-live="polite"
         aria-atomic="true"
         {...props}
@@ -86,50 +91,44 @@ export interface TypewriterTextProps
 
 export const TypewriterText = React.forwardRef<HTMLSpanElement, TypewriterTextProps>(
   function TypewriterText({ text, speed = 50, startDelay = 0, className, ...props }, ref) {
-    const apiRef = React.useRef(createTypewriter({ text, speed, startDelay }))
-    const api = apiRef.current
-
-    const [currentIndex, setCurrentIndex] = React.useState(0)
-
-    const prefersReducedMotion =
-      typeof globalThis !== 'undefined' &&
-      typeof globalThis.matchMedia === 'function' &&
-      globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const [typed, setTyped] = React.useState(0)
 
     React.useEffect(() => {
-      if (prefersReducedMotion) {
-        api.state.currentIndex = text.length
-        setCurrentIndex(text.length)
+      if (prefersReducedMotion()) {
+        setTyped(text.length)
         return
       }
 
-      const startTimeout = setTimeout(() => {
-        const tick = () => {
-          if (api.state.currentIndex < text.length) {
-            api.state.currentIndex += 1
-            setCurrentIndex(api.state.currentIndex)
-            setTimeout(tick, speed)
-          }
-        }
-        tick()
-      }, startDelay)
+      let count = 0
+      let timer: ReturnType<typeof setTimeout>
+      const type = () => {
+        if (count >= text.length) return
+        // A whole character: an emoji is two or more units long.
+        count += String.fromCodePoint(text.codePointAt(count)!).length
+        setTyped(count)
+        timer = setTimeout(type, speed)
+      }
+      setTyped(0)
+      timer = setTimeout(type, startDelay)
 
-      return () => clearTimeout(startTimeout)
-    }, [text, speed, startDelay, prefersReducedMotion])
+      return () => clearTimeout(timer)
+    }, [text, speed, startDelay])
 
-    api.state.currentIndex = currentIndex
+    const api = createTypewriter({ text })
+    api.state.currentIndex = typed
+    const visible = api.getVisibleText()
 
     return (
-      <span
-        ref={ref}
-        className={cn(
-          typewriterVariants({ cursor: api.isComplete() ? 'hidden' : 'blinking' }),
-          className,
+      <span ref={ref} className={cn(className)} role="img" aria-label={text} {...props}>
+        <style href={STYLE_HREF} precedence="refraction-ui">
+          {typewriterStyles}
+        </style>
+        <span className={typewriterVariants({ cursor: api.isComplete() ? 'hidden' : 'blinking' })}>
+          {visible}
+        </span>
+        {!api.isComplete() && (
+          <span className={typewriterRestClass}>{text.slice(visible.length)}</span>
         )}
-        aria-label={text}
-        {...props}
-      >
-        {api.getVisibleText()}
       </span>
     )
   },

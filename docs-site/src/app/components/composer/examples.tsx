@@ -3,15 +3,23 @@
 import * as React from 'react'
 import {
   RefractionComposer,
+  composerMenuClass,
+  composerMenuHintVariants,
+  composerMenuItemVariants,
   createEmojiTrigger,
   type ComposerAPI,
   type ComposerAttachmentDraft,
+  type ComposerCandidate,
   type ComposerSubmission,
   type ComposerTrigger,
 } from '@refraction-ui/react-composer'
 import { Button } from '@refraction-ui/react-button'
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@refraction-ui/react-dropdown-menu'
 import { EmojiPicker } from '@refraction-ui/react-emoji-picker'
+import { MessageRow } from '@refraction-ui/react-message-row'
+import { cast, Face, Glyph, type CastMember } from '../cast'
+import { Scenery } from '../scenery'
+import { siteFolder } from '../site-files'
 
 interface ComposerExamplesProps {
   section:
@@ -21,6 +29,7 @@ interface ComposerExamplesProps {
     | 'mentions'
     | 'slashAndEmoji'
     | 'expressionPanel'
+    | 'surface'
     | 'clipboard'
     | 'attachments'
     | 'hostAttachments'
@@ -29,7 +38,8 @@ interface ComposerExamplesProps {
     | 'states'
 }
 
-const card = 'rounded-xl border border-border bg-card p-8'
+const FRAME = 'rounded-xl border border-border bg-card p-4 sm:p-8'
+const BESIDE = 'grid gap-8 sm:grid-cols-2'
 
 export function ComposerExamples({ section }: ComposerExamplesProps) {
   if (section === 'unicode') return <UnicodeExample />
@@ -38,6 +48,7 @@ export function ComposerExamples({ section }: ComposerExamplesProps) {
   if (section === 'mentions') return <MentionsExample />
   if (section === 'slashAndEmoji') return <SlashAndEmojiExample />
   if (section === 'expressionPanel') return <ExpressionPanelExample />
+  if (section === 'surface') return <SurfaceExample />
   if (section === 'clipboard') return <ClipboardExample />
   if (section === 'attachments') return <AttachmentsExample />
   if (section === 'hostAttachments') return <HostAttachmentsExample />
@@ -47,367 +58,564 @@ export function ComposerExamples({ section }: ComposerExamplesProps) {
   return null
 }
 
-/* ── Basic ─────────────────────────────────────────────────────── */
-
-function BasicExample() {
-  const [sent, setSent] = React.useState<string | null>(null)
+/** A small heading over one of several composers in a frame. */
+function Named({ name, children }: { name: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className={`${card} space-y-4`}>
-      <RefractionComposer
-        placeholder="Send a message…"
-        onSubmit={(submission) => setSent(submission.plainText)}
-      />
-      {sent !== null && (
-        <p className="text-sm text-muted-foreground">Sent: {sent}</p>
-      )}
+    <div className="min-w-0 space-y-2">
+      <p className="text-xs font-medium text-muted-foreground">{name}</p>
+      {children}
     </div>
   )
 }
 
-/* ── Mentions ──────────────────────────────────────────────────── */
+/* ── Lists of suggestions ──────────────────────────────────────── */
 
-const TEAMMATES = [
-  { id: 'u1', display: 'Alice Chen', subtitle: 'Design' },
-  { id: 'u2', display: 'Alan Turing', subtitle: 'Engineering' },
-  { id: 'u3', display: 'Bob Marley', subtitle: 'Support' },
-  { id: 'u4', display: 'Carol Danvers', subtitle: 'Product' },
-  { id: 'u5', display: 'Dmitri Ivanov', subtitle: 'Data' },
-]
+const TEAMS: Record<CastMember, string> = {
+  ada: 'Design',
+  alan: 'Engineering',
+  katherine: 'Data',
+  barbara: 'Support',
+  grace: 'Releases',
+  edsger: 'Engineering',
+  margaret: 'Product',
+}
+
+const people: ComposerCandidate[] = (Object.keys(cast) as CastMember[]).map((who) => ({
+  id: who,
+  display: cast[who],
+  subtitle: TEAMS[who],
+}))
+
+const isPerson = (id: string): id is CastMember => id in cast
 
 const mentionTrigger: ComposerTrigger = {
   id: 'mention',
   symbol: '@',
   resolve: (query) =>
-    TEAMMATES.filter((t) => t.display.toLowerCase().includes(query.toLowerCase())),
+    people.filter(({ display }) => display.split(' ').some((word) => word.toLowerCase().startsWith(query.toLowerCase()))),
 }
 
-function MentionsExample() {
-  return (
-    <div className={card}>
-      <RefractionComposer
-        placeholder="Type @ to mention a teammate…"
-        triggers={[mentionTrigger]}
-        onSubmit={() => undefined}
-      />
-    </div>
-  )
-}
-
-/* ── Slash commands + emoji ────────────────────────────────────── */
-
-const SLASH_COMMANDS = [
-  { id: 'summarize', display: 'summarize', subtitle: 'Summarize the thread' },
-  { id: 'remind', display: 'remind', subtitle: 'Set a reminder' },
-  { id: 'poll', display: 'poll', subtitle: 'Start a quick poll' },
+const commands: ComposerCandidate[] = [
+  { id: 'summarise', display: 'summarise', subtitle: 'What was said so far' },
+  { id: 'remind', display: 'remind', subtitle: 'Come back to this later' },
+  { id: 'poll', display: 'poll', subtitle: 'Ask everyone' },
 ]
 
 const slashTrigger: ComposerTrigger = {
   id: 'slash',
   symbol: '/',
   scope: 'startOfMessage',
-  resolve: (query) =>
-    SLASH_COMMANDS.filter((c) => c.display.startsWith(query.toLowerCase())),
+  resolve: (query) => commands.filter(({ display }) => display.startsWith(query.toLowerCase())),
 }
 
-// The `:` trigger resolves against the FULL shared emoji set (~1900 emoji) — the
-// same source the picker uses. No hand-maintained map to drift out of sync.
 const emojiTrigger = createEmojiTrigger()
+
+/** What a row shows anyway, with a face before the name of a person. */
+function suggestion({ id, display, subtitle }: ComposerCandidate, { active }: { active: boolean }) {
+  return (
+    <>
+      {isPerson(id) && <Face who={id} />}
+      <span className="min-w-0 flex-1 truncate">{display}</span>
+      <span className={composerMenuHintVariants({ active: active ? 'true' : 'false' })}>{subtitle}</span>
+    </>
+  )
+}
+
+/** A picture of the open list: the real one is there only while somebody types. */
+function OpenList({ draft, options }: { draft: string; options: ComposerCandidate[] }) {
+  return (
+    <div inert className="self-end">
+      <div className={`${composerMenuClass} mb-1`}>
+        {options.map((option, index) => (
+          <div key={option.id} className={composerMenuItemVariants({ active: index === 0 ? 'true' : 'false' })}>
+            {suggestion(option, { active: index === 0 })}
+          </div>
+        ))}
+      </div>
+      <RefractionComposer defaultValue={draft} />
+    </div>
+  )
+}
+
+const code = 'rounded-sm bg-muted px-1'
+
+function MentionsExample() {
+  return (
+    <div className={`${FRAME} ${BESIDE}`}>
+      <OpenList draft="Thanks @a" options={people.filter(({ id }) => id === 'ada' || id === 'alan')} />
+      <div className="space-y-2 self-end">
+        <p className="text-xs text-muted-foreground">
+          Your turn: type <code className={code}>@</code> and a letter.
+        </p>
+        <RefractionComposer
+          placeholder="Mention someone…"
+          triggers={[mentionTrigger]}
+          renderSuggestion={suggestion}
+        />
+      </div>
+    </div>
+  )
+}
 
 function SlashAndEmojiExample() {
   return (
-    <div className={card}>
+    <div className={`${FRAME} ${BESIDE}`}>
+      <OpenList draft="/" options={commands} />
+      <div className="space-y-2 self-end">
+        <p className="text-xs text-muted-foreground">
+          Your turn: start with <code className={code}>/</code>, or type <code className={code}>:fi</code> anywhere.
+        </p>
+        <RefractionComposer placeholder="Send a message…" triggers={[slashTrigger, emojiTrigger]} />
+      </div>
+    </div>
+  )
+}
+
+/* ── In a conversation ─────────────────────────────────────────── */
+
+/** Opens the file dialog and hands what is picked to the composer. */
+function AttachButton({ composer }: { composer: React.RefObject<ComposerAPI | null> }) {
+  const input = React.useRef<HTMLInputElement>(null)
+  return (
+    <>
+      <input
+        ref={input}
+        type="file"
+        multiple
+        hidden
+        onChange={(event) => {
+          for (const file of Array.from(event.target.files ?? [])) {
+            composer.current?.addAttachment({
+              kind: file.type.startsWith('image/') ? 'image' : 'file',
+              name: file.name,
+              mimeType: file.type || undefined,
+              sizeBytes: file.size,
+              // Nothing is uploaded here, so the file is ready at once.
+              status: 'ready',
+            })
+          }
+          event.target.value = ''
+        }}
+      />
+      <Button size="icon-sm" variant="ghost" className="text-muted-foreground" aria-label="Attach files" onClick={() => input.current?.click()}>
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+          <path d="m21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l8.6-8.6a4 4 0 1 1 5.6 5.7l-8.6 8.5a2 2 0 0 1-2.8-2.8l8.5-8.5" />
+        </svg>
+      </Button>
+    </>
+  )
+}
+
+/** Matches the avatar of `size="sm"`. */
+const AVATAR_SIZE_PX = 32
+
+const notes: ComposerAttachmentDraft[] = [{ kind: 'file', name: 'release-notes.pdf', status: 'ready' }]
+
+function BasicExample() {
+  const composer = React.useRef<ComposerAPI>(null)
+  const [sent, setSent] = React.useState<ComposerSubmission[]>([])
+
+  return (
+    <div className="rounded-xl border border-border bg-card p-4 sm:p-6 [&>*]:mx-auto [&>*]:max-w-2xl">
+      <div className="space-y-1.5">
+        <MessageRow
+          authorName={cast.grace}
+          avatar={<Face who="grace" size="sm" />}
+          avatarSize={AVATAR_SIZE_PX}
+          timestamp="10:41"
+          body="Is the release cut? The notes have to go out today."
+        />
+        <MessageRow
+          authorName={cast.alan}
+          avatar={<Face who="alan" size="sm" />}
+          avatarSize={AVATAR_SIZE_PX}
+          timestamp="10:45"
+          body="Yes, and every test is green."
+        />
+        {sent.map(({ plainText, attachments }, index) => (
+          <MessageRow
+            key={index}
+            authorName={cast.ada}
+            avatar={<Face who="ada" size="sm" />}
+            avatarSize={AVATAR_SIZE_PX}
+            timestamp="Now"
+            continuation={index > 0}
+            body={<span className="whitespace-pre-wrap break-words">{plainText}</span>}
+            footer={
+              attachments.length > 0 && (
+                <span className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                  {attachments.map(({ id, name }) => (
+                    <span key={id} className="inline-flex items-center gap-1">
+                      <Glyph name="file" className="size-3.5" />
+                      {name}
+                    </span>
+                  ))}
+                </span>
+              )
+            }
+          />
+        ))}
+      </div>
       <RefractionComposer
-        placeholder="Type / for commands or :fir for emoji…"
-        triggers={[slashTrigger, emojiTrigger]}
-        onSubmit={() => undefined}
+        className="mt-4"
+        apiRef={composer}
+        placeholder="Send a message…"
+        defaultValue="The notes are ready. Could you check the dates before they go out?"
+        initialAttachments={notes}
+        triggers={[mentionTrigger, emojiTrigger]}
+        renderSuggestion={suggestion}
+        leading={<AttachButton composer={composer} />}
+        onSubmit={(submission) => setSent((before) => [...before, submission])}
       />
     </div>
   )
 }
 
-/* ── Inline expression panel + filled surface ──────────────────── */
+/* ── Emoji panel ───────────────────────────────────────────────── */
+
+/** The picker as a part of the composer: without a frame of its own. */
+const PANEL =
+  'h-72 w-full [--rfr-menu-border-width:0px] [--rfr-menu-radius:0px] [--rfr-menu-shadow:none]'
 
 function ExpressionPanelExample() {
-  const composerRef = React.useRef<HTMLTextAreaElement>(null)
+  const composer = React.useRef<ComposerAPI>(null)
+  const field = React.useRef<HTMLTextAreaElement>(null)
   return (
-    <div className={`${card} space-y-4`}>
+    <div className={FRAME}>
       <RefractionComposer
-        ref={composerRef}
-        surface="filled"
-        placeholder="Tap the smiley to open the emoji panel — your text stays visible…"
-        triggers={[emojiTrigger]}
-        onSubmit={() => undefined}
+        className="mx-auto max-w-md"
+        ref={field}
+        apiRef={composer}
+        placeholder="Send a message…"
+        defaultValue="The bridge is open "
+        strings={{ accessoryPanelLabel: 'Emoji' }}
+        defaultAccessoryPanelOpen
         accessoryPanel={
           <EmojiPicker
-            className="w-full border-0 shadow-none"
-            onSelect={(entry) => {
-              const el = composerRef.current
-              if (!el) return
-              // Insert the glyph at the caret and keep focus in the field.
-              const start = el.selectionStart ?? el.value.length
-              const end = el.selectionEnd ?? el.value.length
-              el.setRangeText(entry.emoji, start, end, 'end')
-              el.dispatchEvent(new Event('input', { bubbles: true }))
-              el.focus()
+            className={PANEL}
+            stickerSets={[]}
+            onSelect={({ emoji }) => {
+              composer.current?.insertTextAtCursor(emoji)
+              field.current?.focus()
             }}
           />
         }
       />
-      <p className="text-xs text-muted-foreground">
-        The panel docks <strong>below the field, inside the composer</strong> — it never floats
-        over the message you are typing. Uses the <code>filled</code> surface.
-      </p>
+    </div>
+  )
+}
+
+/* ── Surface ───────────────────────────────────────────────────── */
+
+function SurfaceExample() {
+  return (
+    <div className={`${FRAME} ${BESIDE}`}>
+      <Named name="outlined">
+        <RefractionComposer placeholder="Send a message…" />
+      </Named>
+      <Named name="filled">
+        <RefractionComposer surface="filled" placeholder="Send a message…" />
+      </Named>
     </div>
   )
 }
 
 /* ── Attachments ───────────────────────────────────────────────── */
 
-/* ── Attachments the host draws ─────────────────────────────────── */
-
-const HOST_STAGED: ComposerAttachmentDraft[] = [
-  { kind: 'file', name: 'quarterly-report.pdf', mimeType: 'application/pdf', sizeBytes: 482_000 },
+const uploads: ComposerAttachmentDraft[] = [
+  { kind: 'image', name: 'coast.jpg', status: 'ready' },
+  { kind: 'video', name: 'ferry.mp4', status: 'uploading', progress: 0.65 },
+  { kind: 'file', name: 'every-photo.zip', status: 'error', errorMessage: 'Larger than 100 MB' },
 ]
 
-function HostAttachmentsExample() {
-  return (
-    <div className={`${card} space-y-3`}>
-      <ul aria-label="Files the host is uploading" className="flex gap-2">
-        {HOST_STAGED.map((file) => (
-          <li
-            key={file.name}
-            className="rounded-lg border border-border bg-muted px-3 py-2 text-sm text-foreground"
-          >
-            {file.name} · uploading 64%
-          </li>
-        ))}
-      </ul>
-      <RefractionComposer
-        attachmentTray={false}
-        initialAttachments={HOST_STAGED}
-        placeholder="The host draws the file row above; the composer still sends it…"
-        onSubmit={() => undefined}
-      />
-    </div>
-  )
-}
-
 function AttachmentsExample() {
-  const apiRef = React.useRef<ComposerAPI>(null)
-  const fileRef = React.useRef<HTMLInputElement>(null)
+  const composer = React.useRef<ComposerAPI>(null)
   return (
-    <div className={card}>
-      <input
-        ref={fileRef}
-        type="file"
-        multiple
-        className="hidden"
-        onChange={(event) => {
-          for (const file of Array.from(event.target.files ?? [])) {
-            apiRef.current?.addAttachment({
-              kind: file.type.startsWith('image/') ? 'image' : 'file',
-              name: file.name,
-              mimeType: file.type || undefined,
-              sizeBytes: file.size,
-              previewUrl: URL.createObjectURL(file),
-            })
-          }
-          event.target.value = ''
-        }}
-      />
+    <div className={FRAME}>
       <RefractionComposer
-        apiRef={apiRef}
+        className="mx-auto max-w-lg"
+        apiRef={composer}
         maxAttachments={5}
-        placeholder="Attach files with the paperclip — or drop them here…"
-        onSubmit={() => undefined}
-        leading={
-          <button
-            type="button"
-            aria-label="Attach a file"
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-            onClick={() => fileRef.current?.click()}
-          >
-            📎
-          </button>
-        }
+        initialAttachments={uploads}
+        placeholder="Say something about the files…"
+        leading={<AttachButton composer={composer} />}
       />
     </div>
   )
 }
 
-/* ── Busy / stop ───────────────────────────────────────────────── */
+const ownUploads = [
+  { id: 'coast', kind: 'image', name: 'coast.jpg', meta: '65%', progress: 0.65, picture: <Scenery scene="sea" /> },
+  { id: 'dates', kind: 'file', name: 'dates.csv', meta: '12 KB', progress: undefined, picture: <Glyph name="file" /> },
+] as const
+
+function HostAttachmentsExample() {
+  const composer = React.useRef<ComposerAPI>(null)
+  const [files, setFiles] = React.useState<readonly (typeof ownUploads)[number][]>(ownUploads)
+  return (
+    <div className={FRAME}>
+      <div className="mx-auto max-w-lg space-y-3">
+        {files.length > 0 && (
+          <ul aria-label="Files" className="grid gap-2 sm:grid-cols-2">
+            {files.map(({ id, name, meta, progress, picture }) => (
+              <li key={id} className="flex items-center gap-3 rounded-lg border border-border bg-background p-2 text-sm">
+                <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted text-muted-foreground">
+                  {picture}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium text-foreground">{name}</span>
+                  <span className="flex items-center gap-2 text-xs tabular-nums text-muted-foreground">
+                    {progress !== undefined && (
+                      <span className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
+                        <span className="block h-full rounded-full bg-primary" style={{ width: `${progress * 100}%` }} />
+                      </span>
+                    )}
+                    {meta}
+                  </span>
+                </span>
+                <Button
+                  size="icon-xs"
+                  variant="ghost"
+                  className="text-muted-foreground"
+                  aria-label={`Remove ${name}`}
+                  onClick={() => {
+                    composer.current?.removeAttachment(id)
+                    setFiles(files.filter((file) => file.id !== id))
+                  }}
+                >
+                  <svg aria-hidden="true" viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
+                    <path d="M18 6 6 18M6 6l12 12" />
+                  </svg>
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <RefractionComposer
+          apiRef={composer}
+          attachmentTray={false}
+          initialAttachments={ownUploads.map(({ id, kind, name }) => ({ id, kind, name }))}
+          placeholder="Say something about the files…"
+          onSubmit={() => setFiles([])}
+        />
+      </div>
+    </div>
+  )
+}
+
+function ClipboardExample() {
+  const composer = React.useRef<ComposerAPI>(null)
+  const [pasted, setPasted] = React.useState('')
+  return (
+    <div className={FRAME}>
+      <div className="mx-auto max-w-lg">
+        <RefractionComposer
+          apiRef={composer}
+          defaultValue="This is the picture I meant: "
+          onImagesPasted={(images) => {
+            setPasted(images.map(({ name, size }) => `${name} (${Math.ceil(size / 1024)} KB)`).join(', '))
+            for (const { name, type, size } of images) {
+              composer.current?.addAttachment({ kind: 'image', name, mimeType: type, sizeBytes: size, status: 'ready' })
+            }
+          }}
+        />
+        <p role="status" className="pt-3 text-xs text-muted-foreground">
+          {pasted ? `Pasted: ${pasted}` : 'Copy a picture, then paste it into the text.'}
+        </p>
+      </div>
+    </div>
+  )
+}
+
+/* ── Busy ──────────────────────────────────────────────────────── */
+
+const ANSWER =
+  'No model runs behind this page, so this answer was written beforehand. It arrives word by word, and while it does the send button is a stop button.'
 
 function BusyStopExample() {
   const [busy, setBusy] = React.useState(false)
-  const [reply, setReply] = React.useState('')
-  const timerRef = React.useRef<ReturnType<typeof setInterval> | null>(null)
+  const [question, setQuestion] = React.useState('')
+  const [answer, setAnswer] = React.useState('')
+  const timer = React.useRef<ReturnType<typeof setInterval> | null>(null)
 
   const stop = React.useCallback(() => {
-    if (timerRef.current !== null) clearInterval(timerRef.current)
-    timerRef.current = null
+    if (timer.current !== null) clearInterval(timer.current)
+    timer.current = null
     setBusy(false)
   }, [])
 
   React.useEffect(() => stop, [stop])
 
-  const startStreaming = (submission: ComposerSubmission) => {
-    const full = `You said: “${submission.plainText}” — streaming a slow reply…`
-    setReply('')
+  const ask = ({ plainText }: ComposerSubmission) => {
+    const words = ANSWER.split(' ')
+    let count = 0
+    setQuestion(plainText)
+    setAnswer('')
     setBusy(true)
-    let index = 0
-    timerRef.current = setInterval(() => {
-      index += 1
-      setReply(full.slice(0, index))
-      if (index >= full.length) stop()
-    }, 40)
+    timer.current = setInterval(() => {
+      count += 1
+      setAnswer(words.slice(0, count).join(' '))
+      if (count >= words.length) stop()
+    }, 120)
   }
 
   return (
-    <div className={`${card} space-y-4`}>
-      {reply !== '' && <p className="text-sm text-muted-foreground">{reply}</p>}
-      <RefractionComposer
-        busy={busy}
-        onStop={stop}
-        placeholder="Send something to start a fake stream…"
-        onSubmit={startStreaming}
-      />
+    <div className={FRAME}>
+      <div className="mx-auto max-w-lg space-y-4 text-sm leading-6 text-foreground">
+        {question && <p className="ms-auto w-fit max-w-[85%] break-words rounded-2xl bg-muted px-4 py-2">{question}</p>}
+        {answer && <p>{answer}</p>}
+        <RefractionComposer
+          busy={busy}
+          onStop={stop}
+          placeholder="Ask something else…"
+          defaultValue="What did we decide on Monday?"
+          onSubmit={ask}
+        />
+      </div>
     </div>
   )
 }
 
 /* ── Edit in place ─────────────────────────────────────────────── */
 
-function EditModeExample() {
-  const apiRef = React.useRef<ComposerAPI>(null)
-  const [message, setMessage] = React.useState('We ship on Thursday.')
+const FIRST_VERSION = 'We ship on Thursday.'
 
-  const beginEdit = () => {
-    apiRef.current?.beginEdit({ value: message, messageId: 'msg-1' })
+function EditModeExample() {
+  const composer = React.useRef<ComposerAPI | null>(null)
+  const field = React.useRef<HTMLTextAreaElement>(null)
+  const [message, setMessage] = React.useState(FIRST_VERSION)
+
+  // The page opens with the message being edited; a chat starts on the press of a button.
+  const ready = React.useCallback((api: ComposerAPI | null) => {
+    composer.current = api
+    api?.beginEdit({ value: FIRST_VERSION, messageId: 'message' })
+  }, [])
+
+  const edit = () => {
+    composer.current?.beginEdit({ value: message, messageId: 'message' })
+    field.current?.focus()
   }
 
   return (
-    <div className={`${card} space-y-4`}>
-      <div className="flex items-center gap-3 rounded-lg bg-muted px-3 py-2 text-sm">
-        <span className="flex-1">{message}</span>
-        <button type="button" className="font-medium underline" onClick={beginEdit}>
-          Edit
-        </button>
+    <div className={FRAME}>
+      <div className="mx-auto max-w-lg space-y-4">
+        <div className="flex items-center gap-3 text-sm text-foreground">
+          <Face who="ada" size="sm" />
+          <span className="min-w-0 flex-1 break-words">{message}</span>
+          <Button size="xs" variant="outline" onClick={edit}>
+            Edit
+          </Button>
+        </div>
+        <RefractionComposer
+          ref={field}
+          apiRef={ready}
+          placeholder="Press ↑ to edit your last message…"
+          onEditLastRequested={edit}
+          onSubmit={({ editingMessageId, plainText }) => {
+            if (editingMessageId === 'message') setMessage(plainText)
+          }}
+        />
       </div>
-      <RefractionComposer
-        apiRef={apiRef}
-        placeholder="Press ↑ on an empty field to edit the last message…"
-        onEditLastRequested={beginEdit}
-        onSubmit={(submission) => {
-          if (submission.editingMessageId === 'msg-1') setMessage(submission.plainText)
-        }}
-      />
     </div>
   )
 }
 
 /* ── States ────────────────────────────────────────────────────── */
 
+const noCardNumbers = (text: string) =>
+  /(\d{4} ?){4}/.test(text)
+    ? { isValid: false, reason: 'Leave out the card number: everyone in this chat can read it.' }
+    : { isValid: true }
+
+/** Sends as soon as the composer is there, so the message is shown refused. */
+const send = (api: ComposerAPI | null) => {
+  api?.submit()
+}
+
 function StatesExample() {
   return (
-    <div className={`${card} space-y-6`}>
-      <div className="space-y-2">
-        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Disabled</p>
-        <RefractionComposer disabled disabledPlaceholder="Messaging is turned off" />
-      </div>
-      <div className="space-y-2">
-        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Read-only</p>
-        <RefractionComposer readOnly defaultValue="You can select and copy this draft, but not edit it." />
-      </div>
-      <div className="space-y-2">
-        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          Validation error (try sending the word “spam”)
-        </p>
-        <RefractionComposer
-          defaultValue="This message contains spam"
-          validator={(plainText) =>
-            plainText.includes('spam')
-              ? { isValid: false, reason: 'Messages may not contain “spam”.' }
-              : { isValid: true }
-          }
-          onSubmit={() => undefined}
-        />
-      </div>
-      <div className="space-y-2">
-        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          Counter near the limit (maxLength 80)
-        </p>
+    <div className={`${FRAME} ${BESIDE}`}>
+      <Named name="An answer is being written">
+        <RefractionComposer busy placeholder="Writing an answer…" />
+      </Named>
+      <Named name="Near the limit">
         <RefractionComposer
           maxLength={80}
-          defaultValue="This prefilled draft is deliberately close to the eighty character limit now."
-          onSubmit={() => undefined}
+          defaultValue="The bridge opens on Friday at nine, and the ferry stops for good on Sunday."
         />
-      </div>
+      </Named>
+      <Named name="Refused">
+        <RefractionComposer apiRef={send} defaultValue="My card is 4242 4242 4242 4242" validator={noCardNumbers} />
+      </Named>
+      <Named name="Right to left">
+        <RefractionComposer dir="rtl" placeholder="اكتب رسالة…" strings={{ messageLabel: 'رسالة', sendLabel: 'إرسال' }} />
+      </Named>
+      <Named name="Read-only">
+        <RefractionComposer readOnly defaultValue="You can select and copy this, but not change it." />
+      </Named>
+      <Named name="Disabled">
+        <RefractionComposer disabled disabledPlaceholder="Only admins can write here" />
+      </Named>
     </div>
   )
 }
 
+/* ── Emoji as pictures ─────────────────────────────────────────── */
+
+const greeting = 'Day 1️⃣ in London 🇬🇧 with all of us 👨‍👩‍👧‍👦, and it is 🔥 ❤️‍🔥'
 
 function UnicodeExample() {
-  const value = 'Keyboard 🔥 ❤️‍🔥 👨‍👩‍👧‍👦 🇬🇧 1️⃣ · native 👍🏽 ✈︎'
-  return <div className={`${card} space-y-4`}>
-    <div data-testid="unicode-composer-before"><RefractionComposer defaultValue={value} emojiArtwork={false} /></div>
-    <div data-testid="unicode-composer-after"><RefractionComposer defaultValue={value} emojiArtwork twemojiBaseUrl="/emoji" /></div>
-  </div>
+  return (
+    <div className={`${FRAME} ${BESIDE}`}>
+      <Named name="As the system draws them">
+        <div data-testid="unicode-composer-before">
+          <RefractionComposer defaultValue={greeting} />
+        </div>
+      </Named>
+      <Named name="emojiArtwork">
+        <div data-testid="unicode-composer-after">
+          <RefractionComposer defaultValue={greeting} emojiArtwork twemojiBaseUrl={siteFolder('emoji')} />
+        </div>
+      </Named>
+    </div>
+  )
 }
 
-function ClipboardExample() {
-  const apiRef = React.useRef<ComposerAPI>(null)
-  const [files, setFiles] = React.useState<string[]>([])
-  return <div className={`${card} space-y-4`}>
-    <p className="text-sm text-muted-foreground">Local fixture: paste PNG/JPEG images and text. Nothing is uploaded or sent.</p>
-    <RefractionComposer defaultValue="A draft worth keeping" apiRef={apiRef}
-      onImagesPasted={images => {
-        setFiles(images.map(file => `${file.name} (${file.size} bytes)`))
-        for (const file of images) {
-          const id = apiRef.current?.addAttachment({ kind: 'image', name: file.name, mimeType: file.type, sizeBytes: file.size })
-          // Demo only: a production host marks ready after its uploader completes.
-          if (id) apiRef.current?.updateAttachment(id, { status: 'ready' })
-        }
-      }} />
-    <p role="status" className="text-xs text-muted-foreground">{files.join(', ')}</p>
-  </div>
-}
+/* ── Buttons of your own ───────────────────────────────────────── */
 
-/* The existing action slots keep the editor mounted while actions change. */
 function ToolbarExample() {
   const [language, setLanguage] = React.useState('Auto')
   const [requested, setRequested] = React.useState(false)
-  const [sent, setSent] = React.useState<string | null>(null)
   return (
-    <div className={`${card} space-y-4`} data-testid="composer-toolbar-example">
-      <RefractionComposer
-        minLines={3}
-        defaultValue={'Please review the release notes.\nI will send this after review.'}
-        leading={
-          <div className="flex items-center gap-0.5">
-            <Button size="icon" variant="ghost" aria-label="Dictate" onClick={() => setRequested(true)}>
-              <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor"><rect x="9" y="2" width="6" height="13" rx="3" /><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3" /></svg>
-            </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button size="icon" variant="ghost" aria-label="Dictation language">
-                  <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor"><path d="m6 9 6 6 6-6" /></svg>
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent>
-                {['Auto', 'English', 'Telugu'].map((name) => (
-                  <DropdownMenuItem key={name} onSelect={() => setLanguage(name)}>{name}</DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        }
-        onSubmit={({ plainText }) => setSent(plainText)}
-      />
-      <p role="status" className="text-sm text-muted-foreground">
-        Language: {language}. {requested ? 'Dictate requested; connect your recording service.' : 'Example actions only; no microphone is opened.'}
-      </p>
-      {sent !== null && <p>Submitted draft: {sent}</p>}
+    <div className={FRAME} data-testid="composer-toolbar-example">
+      <div className="mx-auto max-w-lg">
+        <RefractionComposer
+          minLines={3}
+          defaultValue={'Please review the release notes.\nI will send this after review.'}
+          leading={
+            <div className="flex items-center gap-0.5">
+              <Button size="icon-sm" variant="ghost" className="text-muted-foreground" aria-label="Dictate" onClick={() => setRequested(true)}>
+                <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="2" width="6" height="13" rx="3" /><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3" /></svg>
+              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button size="icon-sm" variant="ghost" className="text-muted-foreground" aria-label="Dictation language">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent>
+                  {['Auto', 'English', 'Telugu'].map((name) => (
+                    <DropdownMenuItem key={name} onSelect={() => setLanguage(name)}>{name}</DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          }
+        />
+        <p role="status" className="pt-3 text-xs text-muted-foreground">
+          {requested && 'Dictate requested. '}Language: {language}
+        </p>
+      </div>
     </div>
   )
 }

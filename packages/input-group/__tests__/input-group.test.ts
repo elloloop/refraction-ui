@@ -1,7 +1,13 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { resetIdCounter } from '@refraction-ui/shared'
+import { resetIdCounter, touchTextClass } from '@refraction-ui/shared'
 import { createInputGroup } from '../src/input-group.js'
-import { inputGroupVariants, inputGroupAddonVariants, inputGroupButtonVariants } from '../src/input-group.styles.js'
+import {
+  inputGroupVariants,
+  inputGroupAddonVariants,
+  inputGroupButtonVariants,
+  inputGroupTextVariants,
+  inputGroupTokens,
+} from '../src/input-group.styles.js'
 
 beforeEach(() => {
   resetIdCounter()
@@ -45,6 +51,14 @@ describe('createInputGroup', () => {
 })
 
 describe('inputGroupVariants', () => {
+  it('gives every part one line height, so the words beside an input are level with its text', () => {
+    const lineHeight = /(^| )\S*leading-/
+    expect(inputGroupVariants()).toContain(' leading-[calc(var(--rfr-input-group-font-size,var(--font-size-sm,0.875rem))+0.375rem)]')
+    for (const part of [inputGroupAddonVariants(), inputGroupTextVariants(), inputGroupButtonVariants()]) {
+      expect(part).not.toMatch(lineHeight)
+    }
+  })
+
   it('returns horizontal classes by default', () => {
     const classes = inputGroupVariants()
     expect(classes).toContain('flex')
@@ -74,5 +88,40 @@ describe('inputGroupButtonVariants', () => {
   it('returns base button classes', () => {
     const classes = inputGroupButtonVariants()
     expect(classes).toContain('inline-flex')
+  })
+})
+
+describe('inputGroupTokens', () => {
+  const read = [
+    inputGroupVariants(),
+    inputGroupVariants({ orientation: 'vertical' }),
+    inputGroupAddonVariants(),
+    inputGroupTextVariants(),
+    inputGroupButtonVariants(),
+  ].join(' ')
+
+  it.each(Object.entries(inputGroupTokens.tokens))('%s is read with the fallback it declares', (_, token) => {
+    expect(read).toContain(`var(${token.variable},${token.fallback})`)
+  })
+})
+
+describe('an input group on a touch screen', () => {
+  it('gives a plain input the least text size there, as the browser zooms into anything smaller', () => {
+    expect(inputGroupVariants().split(' ')).toContain(
+      '[@media(pointer:coarse)]:[:where(&>:is(input,select,textarea))]:text-[length:max(var(--input-touch-font-size,16px),var(--rfr-input-group-font-size,var(--font-size-sm,0.875rem)))]',
+    )
+  })
+
+  it('gives the words that read on into the input the same size', () => {
+    expect(inputGroupTextVariants().split(' ')).toContain(touchTextClass)
+  })
+})
+
+describe('an input group with a read-only input', () => {
+  it('is filled as the theme fills what is quiet, and keeps its outline under the pointer', () => {
+    const classes = inputGroupVariants()
+    expect(classes).toContain('[&:has(input[data-readonly])]:bg-[var(--rfr-input-group-bg-readonly,hsl(var(--muted)))]')
+    expect(classes).toContain('hover:[&:not(:has(input[data-readonly],')
+    expect(classes).not.toContain(' hover:after:border-')
   })
 })

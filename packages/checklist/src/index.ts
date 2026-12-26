@@ -15,4 +15,5 @@ export {
   checklistLabelVariants,
   checklistDescriptionClass,
   checklistProgressClass,
+  checklistTokens,
 } from './checklist.styles.js'

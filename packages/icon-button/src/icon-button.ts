@@ -56,6 +56,8 @@ export interface IconButtonOptions {
   pressed?: boolean
   disabled?: boolean
   showTooltip?: boolean
+  /** Keys that do the same, such as `Ctrl+K`. The tooltip shows them after the label. */
+  shortcutHint?: string
 }
 
 export interface IconButtonAPI {
@@ -75,6 +77,8 @@ export interface IconButtonAPI {
   iconStyle: { width: string; height: string }
   /** Whether hover/focus should show the tooltip. */
   tooltipEnabled: boolean
+  /** The keys the tooltip shows after the label. */
+  shortcutKeys: string[]
 }
 
 /** True when `label` gives the control a usable accessible name. */
@@ -106,6 +110,9 @@ export function iconButtonPxToRem(px: number): string {
   return `${px / ROOT_FONT_SIZE_PX}rem`
 }
 
+/** Names of keys in `aria-keyshortcuts`, where they are not the ones used here. */
+const ARIA_KEYS: Readonly<Record<string, string>> = { Ctrl: 'Control', Cmd: 'Meta', Command: 'Meta', ' ': 'Space' }
+
 export function createIconButton(options: IconButtonOptions): IconButtonAPI {
   const {
     label,
@@ -116,9 +123,14 @@ export function createIconButton(options: IconButtonOptions): IconButtonAPI {
     pressed,
     disabled = false,
     showTooltip = true,
+    shortcutHint,
   } = options
 
+  const shortcutKeys = shortcutHint ? shortcutHint.split('+').map((key) => key.trim()) : []
   const ariaProps: Record<string, string | boolean> = { 'aria-label': label }
+  if (shortcutKeys.length > 0) {
+    ariaProps['aria-keyshortcuts'] = shortcutKeys.map((key) => ARIA_KEYS[key] ?? key).join('+')
+  }
   const dataAttributes: Record<string, string> = {}
   if (pressed !== undefined) {
     ariaProps['aria-pressed'] = pressed
@@ -140,6 +152,7 @@ export function createIconButton(options: IconButtonOptions): IconButtonAPI {
     // A disabled native button can't be focused or hovered, so a tooltip could
     // only ever appear by accident; keep it off.
     tooltipEnabled: showTooltip && !disabled && isIconButtonLabelValid(label),
+    shortcutKeys,
   }
 }
 

@@ -4,7 +4,12 @@ import {
   DEFAULT_COMMAND_DIALOG_MAX_RECENTS,
   buildCommandDialogSections,
   clampCommandDialogMaxRecents,
+  commandDialogContentClass,
   commandDialogFilterChipVariants,
+  commandDialogFiltersClass,
+  commandDialogItemDescriptionClass,
+  commandDialogLoadingClass,
+  commandDialogTokens,
   dedupeCommandDialogRecents,
   detectCommandDialogPlatform,
   expandCommandDialogShortcut,
@@ -298,7 +303,39 @@ describe('detectCommandDialogPlatform', () => {
 describe('commandDialogFilterChipVariants', () => {
   it('marks the selected chip with more than colour', () => {
     expect(commandDialogFilterChipVariants({ selected: 'true' })).toContain('font-semibold')
-    expect(commandDialogFilterChipVariants()).toContain('focus-visible:ring-2')
+    expect(commandDialogFilterChipVariants()).toContain(
+      'focus-visible:[outline:2px_solid_var(--rfr-command-dialog-chip-ring,hsl(var(--ring)))]',
+    )
     expect(commandDialogFilterChipVariants()).toContain('motion-reduce:transition-none')
+  })
+})
+
+describe('commandDialogTokens', () => {
+  it('are all read by the classes, with the declared fallback', () => {
+    const classes = [
+      commandDialogContentClass,
+      commandDialogFiltersClass,
+      commandDialogFilterChipVariants({ selected: 'true' }),
+      commandDialogFilterChipVariants(),
+      commandDialogItemDescriptionClass,
+      commandDialogLoadingClass,
+    ].join(' ')
+    for (const { variable, fallback } of Object.values(commandDialogTokens.tokens)) {
+      expect(classes).toContain(`var(${variable},${fallback})`)
+    }
+  })
+
+  it('shows what the search found in the muted second line in the colour of the first', () => {
+    expect(commandDialogItemDescriptionClass).toContain(
+      '[--rfr-highlight-text-fg:var(--rfr-menu-match-fg,var(--rfr-menu-fg,hsl(var(--popover-foreground))))]',
+    )
+    expect(commandDialogItemDescriptionClass).toContain(
+      '[[data-selected]_&]:[--rfr-highlight-text-fg:var(--rfr-menu-match-fg,currentColor)]',
+    )
+  })
+
+  it('keeps the top edge in place, so results that come and go do not move the field', () => {
+    expect(commandDialogContentClass).toContain('top-[var(--rfr-command-dialog-top,max(1rem,14dvh))]!')
+    expect(commandDialogContentClass).toContain('translate-y-0!')
   })
 })

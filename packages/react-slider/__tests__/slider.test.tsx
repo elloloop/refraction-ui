@@ -41,4 +41,9 @@ describe('Slider (SSR)', () => {
     expect(html).toContain('my-slider')
     expect(html).toContain('aria-label="Volume"')
   })
+
+  it('says how far the value is, so that the track fills up to the thumb', () => {
+    expect(render({ value: 30, min: 20, max: 60 })).toContain('--slider-fill:0.25')
+    expect(render({ value: 10, style: { width: 80 } })).toContain('style="--slider-fill:0.1;width:80px"')
+  })
 })

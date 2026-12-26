@@ -26,22 +26,22 @@ export function LocationSelectorExamples({ section }: LocationSelectorExamplesPr
 }
 
 function ControlledExample() {
-  const [country, setCountry] = useState('US')
-  const [language, setLanguage] = useState('en')
+  const [country, setCountry] = useState('JP')
+  const [language, setLanguage] = useState('ja')
 
   return (
     <div className="rounded-xl border border-border bg-card p-8">
       <div className="max-w-md">
         <LocationSelector
-          defaultCountry="US"
-          defaultLanguage="en"
+          defaultCountry="JP"
+          defaultLanguage="ja"
           onCountryChange={setCountry}
           onLanguageChange={setLanguage}
         />
         <p className="mt-4 text-sm text-muted-foreground">
           Selected:{' '}
-          <code className="rounded bg-muted px-1 font-mono text-xs">{country}</code> /{' '}
-          <code className="rounded bg-muted px-1 font-mono text-xs">{language}</code>
+          <code className="rounded-sm bg-muted px-1 font-mono text-xs text-foreground">{country}</code> /{' '}
+          <code className="rounded-sm bg-muted px-1 font-mono text-xs text-foreground">{language}</code>
         </p>
       </div>
     </div>

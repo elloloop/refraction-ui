@@ -230,7 +230,7 @@ export default function SettingsPage() {
                 <h3 className="text-sm font-medium text-foreground mb-4">Daily Usage — Last 30 Days</h3>
                 <div className="h-48 flex items-end gap-1">
                   {Array.from({ length: 30 }, (_, i) => {
-                    const height = 20 + Math.sin(i * 0.5) * 30 + Math.random() * 40
+                    const height = 20 + Math.sin(i * 0.5) * 30 + ((i * 17) % 40)
                     return (
                       <div
                         key={i}

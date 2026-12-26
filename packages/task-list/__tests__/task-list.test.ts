@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import * as exported from '../src/index.js'
 import {
   TASK_DUE_BUCKETS,
   toTaskCalendarDay,
@@ -20,6 +21,7 @@ import {
   getTaskRowDataAttributes,
   TASK_COMPLETION_SETTLE_MS,
   TASK_SELECTION_EMPTY,
+  taskListTokens,
   taskRowVariants,
   taskRowTitleVariants,
   taskRowDueChipVariants,
@@ -336,12 +338,34 @@ describe('row state text and data attributes', () => {
 
 describe('styles', () => {
   it('uses string variants and stops motion under reduced motion', () => {
-    expect(taskRowVariants({ selected: 'true' })).toContain('bg-accent')
-    expect(taskRowVariants()).toContain('focus-visible:ring-2')
+    expect(taskRowVariants({ selected: 'true' })).toContain('--rfr-task-list-row-bg-selected')
+    expect(taskRowVariants()).toContain('focus-visible:[outline:2px_solid')
     expect(taskRowTitleVariants({ completed: 'true', unseen: 'true' })).toContain('line-through')
-    expect(taskRowTitleVariants({ completed: 'true', unseen: 'true' })).toContain('font-semibold')
+    expect(taskRowTitleVariants({ completed: 'true', unseen: 'true' })).toContain('--rfr-task-list-row-font-weight-unseen')
     expect(taskRowTitleVariants()).toContain('motion-reduce:transition-none')
-    expect(taskRowDueChipVariants({ tone: 'overdue' })).toContain('text-destructive')
-    expect(taskGroupTitleVariants({ bucket: 'overdue' })).toContain('text-destructive')
+    expect(taskRowDueChipVariants({ tone: 'overdue' })).toContain('hsl(var(--destructive-text))')
+    expect(taskGroupTitleVariants({ bucket: 'overdue' })).toContain('hsl(var(--destructive-text))')
+  })
+
+  it('a finished task keeps the readable colour of a selected row', () => {
+    const quiet = '--rfr-task-list-row-fg-completed'
+    expect(taskRowTitleVariants({ completed: 'true' })).toContain(quiet)
+    expect(taskRowTitleVariants({ completed: 'true', selected: 'true' })).not.toContain(quiet)
+  })
+
+  it('reads every custom property it declares, with the fallback it declares', () => {
+    const classes = [
+      ...Object.values(exported).filter((value) => typeof value === 'string'),
+      taskRowVariants(),
+      taskRowVariants({ selected: 'true' }),
+      taskRowTitleVariants({ completed: 'true' }),
+      taskRowTitleVariants({ unseen: 'true' }),
+      ...(['normal', 'soon', 'overdue'] as const).map((tone) => taskRowDueChipVariants({ tone })),
+      taskRowDueChipVariants({ tone: 'overdue', selected: 'true' }),
+      ...(['overdue', 'done'] as const).map((bucket) => taskGroupTitleVariants({ bucket })),
+    ].join(' ')
+    for (const { variable, fallback } of Object.values(taskListTokens.tokens)) {
+      expect(classes).toContain(`var(${variable},${fallback})`)
+    }
   })
 })

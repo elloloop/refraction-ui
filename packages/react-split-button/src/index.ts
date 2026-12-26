@@ -12,5 +12,11 @@ export {
   type SplitButtonMenuAlign,
 } from './split-button.js'
 
-// Re-export the headless default so consumers can refer to the caret's name.
-export { SPLIT_BUTTON_DEFAULT_MENU_LABEL } from '@refraction-ui/split-button'
+// The headless default, so consumers can refer to the caret's name, and the
+// custom properties a brand can set.
+export {
+  SPLIT_BUTTON_DEFAULT_MENU_LABEL,
+  splitButtonTokens,
+  splitButtonHitAreaVariants,
+  splitButtonTriggerVariants,
+} from '@refraction-ui/split-button'

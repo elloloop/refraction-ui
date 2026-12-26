@@ -6,6 +6,7 @@ export {
 } from './sortable-list.js'
 
 export {
+  sortableListTokens,
   sortableListVariants,
   sortableListRowVariants,
   sortableListGripClass,

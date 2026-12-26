@@ -12,4 +12,5 @@ export {
 // Re-export headless types for convenience
 export {
   popoverContentVariants,
+  popoverTokens,
 } from '@refraction-ui/popover'

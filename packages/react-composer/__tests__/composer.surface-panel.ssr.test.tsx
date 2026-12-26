@@ -9,17 +9,17 @@ const render = (props: RefractionComposerProps = {}) =>
 describe('RefractionComposer surface variant (SSR)', () => {
   it('defaults to the outlined surface (background fill)', () => {
     const html = render({ placeholder: 'hi' })
-    expect(html).toContain('bg-background')
+    expect(html).toContain('bg-[var(--rfr-composer-bg,hsl(var(--background)))]')
   })
 
   it('renders the filled surface fill when surface="filled"', () => {
     const html = render({ surface: 'filled', placeholder: 'hi' })
-    expect(html).toContain('bg-muted/50')
+    expect(html).toContain('bg-[var(--rfr-composer-bg-filled,hsl(var(--muted)/0.5))]')
   })
 
   it('keeps a tasteful focus-visible ring on the pill', () => {
     const html = render({ placeholder: 'hi' })
-    expect(html).toContain('focus-within:ring-ring')
+    expect(html).toContain('has-[textarea:focus-visible]:[outline:2px_solid_var(--rfr-composer-ring,hsl(var(--ring)))]')
   })
 })
 

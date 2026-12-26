@@ -10,15 +10,20 @@ import {
   DialogClose,
 } from '@refraction-ui/react-dialog'
 import { STATUS_LABELS } from '@refraction-ui/react-presence-indicator'
+import { buttonVariants } from '@refraction-ui/react-button'
+import { portraits } from '../avatar/portraits'
 
 interface AvatarGroupExamplesProps { section: 'basic' | 'presence' }
 
+/** The gap between the avatars is in the colour behind them, here that of a card. */
+const card = 'rounded-[var(--card-radius,var(--radius))] border border-border bg-card p-4 [--rfr-avatar-group-border:hsl(var(--card))] sm:p-8'
+
 /** Everyone in the conversation; Grace's photo is missing, so her initials stay. */
 const PEOPLE: AvatarUser[] = [
-  { id: '1', name: 'Ada Lovelace', src: 'https://i.pravatar.cc/150?u=a', status: 'online' },
-  { id: '2', name: 'Grace Hopper', src: '/missing-avatar.png', status: 'away' },
-  { id: '3', name: 'Alan Turing', status: 'busy' },
-  { id: '4', name: 'Katherine Johnson', status: 'dnd' },
+  { id: '1', name: 'Ada Lovelace', src: portraits.ada, status: 'online' },
+  { id: '2', name: 'Grace Hopper', src: 'data:image/png;base64,invalid', status: 'away' },
+  { id: '3', name: 'Alan Turing', src: portraits.alan, status: 'busy' },
+  { id: '4', name: 'Katherine Johnson', src: portraits.katherine, status: 'dnd' },
   { id: '5', name: 'Edsger Dijkstra', status: 'offline' },
   { id: '6', name: 'Barbara Liskov', status: 'online' },
 ]
@@ -28,7 +33,7 @@ function PresenceExample() {
   return (
     <div
       data-testid="avatar-group-presence-example"
-      className="rounded-xl border border-border bg-card p-8 space-y-6"
+      className={`space-y-6 ${card}`}
     >
       <AvatarGroup users={PEOPLE} max={4} size="lg" onOverflowClick={() => setEveryoneOpen(true)} />
       <AvatarGroup users={PEOPLE} max={4} size="sm" onOverflowClick={() => setEveryoneOpen(true)} />
@@ -48,7 +53,7 @@ function PresenceExample() {
                 </li>
               ))}
             </ul>
-            <DialogClose className="mt-4 inline-flex items-center justify-center rounded-md border border-border bg-background px-4 py-2 text-sm font-medium transition-colors hover:bg-accent">
+            <DialogClose className={`${buttonVariants({ variant: 'outline' })} mt-4`}>
               Close
             </DialogClose>
           </DialogContent>
@@ -61,14 +66,18 @@ function PresenceExample() {
 export function AvatarGroupExamples({ section }: AvatarGroupExamplesProps) {
   if (section === 'basic') {
     return (
-      <div className="rounded-xl border border-border bg-card p-8">
+      <div className={`flex flex-wrap items-center justify-between gap-4 text-card-foreground ${card}`}>
+        <div>
+          <p className="text-base font-semibold">Design review</p>
+          <p className="mt-1 text-sm text-muted-foreground">Today, 14:00 to 14:45</p>
+        </div>
         <AvatarGroup
           users={[
-            { id: '1', name: 'Alice Johnson', src: 'https://i.pravatar.cc/150?u=a' },
-            { id: '2', name: 'Bob Smith', src: 'https://i.pravatar.cc/150?u=b' },
-            { id: '3', name: 'Carol White', src: 'https://i.pravatar.cc/150?u=c' },
-            { id: '4', name: 'Dave Brown' },
-            { id: '5', name: 'Eve Davis' },
+            { id: '1', name: 'Ada Lovelace', src: portraits.ada },
+            { id: '2', name: 'Alan Turing', src: portraits.alan },
+            { id: '3', name: 'Katherine Johnson', src: portraits.katherine },
+            { id: '4', name: 'Grace Hopper' },
+            { id: '5', name: 'Barbara Liskov' },
           ]}
           max={4}
           size="md"

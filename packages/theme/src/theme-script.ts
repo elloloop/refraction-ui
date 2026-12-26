@@ -21,9 +21,11 @@ export interface ThemeScriptOptions {
    */
   defaultMode?: ThemeMode
   /**
-   * When `true` (default) and `defaultMode === 'system'`, the script falls
-   * through to `prefers-color-scheme`. When `false`, the script applies
-   * `defaultMode` directly and never reads the OS preference.
+   * When `true` (default), the script follows `prefers-color-scheme` for a
+   * stored `'system'`, and when nothing is stored and `defaultMode` is
+   * `'system'`. When `false`, the script applies
+   * `defaultMode` directly and never reads the OS preference, not even for a
+   * stored `'system'`.
    */
   enableSystem?: boolean
 }
@@ -59,17 +61,19 @@ export function getThemeScript(
           enableSystem: storageKeyOrOptions.enableSystem ?? true,
         }
 
-  // `noSystemFallback` short-circuits matchMedia entirely when the consumer
-  // wants brand consistency over OS preference (defaultMode='light'/'dark'
-  // OR enableSystem=false).
+  // The consumer wants brand consistency over OS preference: a first visit
+  // gets `defaultMode`, and only a person who chose 'system' gets the OS's.
   const noSystemFallback =
     opts.defaultMode === 'light' || opts.defaultMode === 'dark' || !opts.enableSystem
+  const chosenSystem = opts.enableSystem
+    ? `m==='system'?(window.matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'):`
+    : ''
   const safeDefault: 'light' | 'dark' =
     opts.defaultMode === 'dark' ? 'dark' : 'light'
 
   const resolveExpr = noSystemFallback
-    ? // Stored wins → else hard default. No matchMedia call at all.
-      `var t=m==='dark'?'dark':(m==='light'?'light':'${safeDefault}');`
+    ? // Stored wins → else hard default.
+      `var t=${chosenSystem}m==='dark'?'dark':(m==='light'?'light':'${safeDefault}');`
     : // Original behaviour: stored → else matchMedia → else light.
       `var s=window.matchMedia('(prefers-color-scheme:dark)').matches;var t=m==='dark'||(m!=='light'&&s)?'dark':'light';`
 

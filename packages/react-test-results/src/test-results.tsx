@@ -4,11 +4,15 @@ import {
   createTestResults,
   testResultsContainerVariants,
   testResultsSummaryVariants,
+  testListClass,
   testRowVariants,
   testStatusBadgeVariants,
   testNameClass,
   testDurationClass,
+  testDiffClass,
   testDiffBlockVariants,
+  testDiffLabelClass,
+  testDiffValueClass,
   testMessageClass,
   type TestResultData,
   type TestStatus,
@@ -53,49 +57,43 @@ export const TestResults = React.forwardRef<HTMLDivElement, TestResultsProps>(
             aria-live="polite"
           >
             <span>{`${summary.passed}/${summary.total} passed`}</span>
-            {summary.failed > 0 && <span>{`· ${summary.failed} failed`}</span>}
-            {summary.skipped > 0 && (
-              <span>{`· ${summary.skipped} skipped`}</span>
-            )}
+            {summary.failed > 0 && <span>{` · ${summary.failed} failed`}</span>}
+            {summary.skipped > 0 && <span>{` · ${summary.skipped} skipped`}</span>}
           </div>
         )}
 
-        <ul {...ariaProps} className="flex flex-col gap-2">
-          {results.map((result) => (
-            <li key={result.id} role="listitem" className={testRowVariants({ status: result.status })}>
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className={testStatusBadgeVariants({ status: result.status })}>
-                    {result.status}
-                  </span>
-                  <span className={cn(testNameClass, 'truncate')}>{result.name}</span>
-                </div>
+        {results.length > 0 && (
+          <ul {...ariaProps} className={testListClass}>
+            {results.map((result) => (
+              <li key={result.id} role="listitem" className={testRowVariants({ status: result.status })}>
+                <span className={testStatusBadgeVariants({ status: result.status })}>{result.status}</span>
+                <span className={testNameClass}>{result.name}</span>
                 {result.durationMs !== undefined && (
                   <span className={testDurationClass}>{`${result.durationMs} ms`}</span>
                 )}
-              </div>
 
-              {result.status === 'fail' && result.expected !== undefined && (
-                <div className="flex flex-col gap-1 mt-1">
-                  <div className={testDiffBlockVariants({ side: 'expected' })}>
-                    <span className="opacity-60 mr-1 select-none">expected</span>
-                    {result.expected}
+                {result.status === 'fail' && (result.expected !== undefined || result.actual !== undefined) && (
+                  <div className={testDiffClass}>
+                    {result.expected !== undefined && (
+                      <div className={testDiffBlockVariants({ side: 'expected' })}>
+                        <span className={testDiffLabelClass}>expected</span>
+                        <span className={testDiffValueClass}>{result.expected}</span>
+                      </div>
+                    )}
+                    {result.actual !== undefined && (
+                      <div className={testDiffBlockVariants({ side: 'actual' })}>
+                        <span className={testDiffLabelClass}>actual</span>
+                        <span className={testDiffValueClass}>{result.actual}</span>
+                      </div>
+                    )}
                   </div>
-                  {result.actual !== undefined && (
-                    <div className={testDiffBlockVariants({ side: 'actual' })}>
-                      <span className="opacity-60 mr-1 select-none">actual</span>
-                      {result.actual}
-                    </div>
-                  )}
-                </div>
-              )}
+                )}
 
-              {result.message && (
-                <p className={testMessageClass}>{result.message}</p>
-              )}
-            </li>
-          ))}
-        </ul>
+                {result.message && <p className={testMessageClass}>{result.message}</p>}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     )
   },

@@ -1,14 +1,120 @@
 import 'package:flutter/material.dart';
+import '../internal/field_text.dart';
+import '../internal/focus_ring.dart';
+import '../theme/refraction_category_colors.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
 /// Available colors for a sticky note.
 enum StickyNoteColor {
-  yellow,
-  pink,
-  blue,
-  green,
-  purple,
-  orange,
+  yellow(3),
+  pink(4),
+  blue(5),
+  green(6),
+  purple(8),
+  orange(7);
+
+  const StickyNoteColor(this._category);
+
+  /// Its place among the [RefractionCategoryColors] of the theme.
+  final int _category;
+}
+
+/// The look of a [RefractionStickyNote]. What a field leaves out comes from the
+/// theme's tokens.
+class RefractionStickyNoteStyle
+    extends RefractionComponentStyle<RefractionStickyNoteStyle> {
+  /// The paper.
+  final Color? background;
+
+  /// The text and the author.
+  final Color? foreground;
+
+  /// The hairline at the edge, which parts notes that overlap.
+  final Color? borderColor;
+
+  /// The hairline's width.
+  final double? borderWidth;
+
+  /// The corners.
+  final BorderRadius? borderRadius;
+
+  /// The shadows around the note.
+  final List<BoxShadow>? shadow;
+
+  /// The ring around the note while its text is edited.
+  final Color? focusRingColor;
+
+  /// The room around the text.
+  final EdgeInsetsGeometry? padding;
+
+  /// The room between the text and the author.
+  final double? gap;
+
+  /// The narrowest a note gets. Defaults to 160.
+  final double? minWidth;
+
+  /// The shortest a note gets. Defaults to 120.
+  final double? minHeight;
+
+  /// The widest a note gets. One placed by its x and y stops at 240 by default;
+  /// any other fills the room it is given.
+  final double? maxWidth;
+
+  /// The text, on top of the theme's body text. Its color is [foreground].
+  final TextStyle? textStyle;
+
+  /// The author, on top of the theme's caption. Its color is [foreground].
+  final TextStyle? authorStyle;
+
+  /// Corrections for single colors.
+  final Map<StickyNoteColor, RefractionStickyNoteStyle> colors;
+
+  /// Creates a style. Everything is optional.
+  const RefractionStickyNoteStyle({
+    this.background,
+    this.foreground,
+    this.borderColor,
+    this.borderWidth,
+    this.borderRadius,
+    this.shadow,
+    this.focusRingColor,
+    this.padding,
+    this.gap,
+    this.minWidth,
+    this.minHeight,
+    this.maxWidth,
+    this.textStyle,
+    this.authorStyle,
+    this.colors = const {},
+  });
+
+  @override
+  RefractionStickyNoteStyle merge(RefractionStickyNoteStyle? other) {
+    if (other == null) return this;
+    return RefractionStickyNoteStyle(
+      background: background ?? other.background,
+      foreground: foreground ?? other.foreground,
+      borderColor: borderColor ?? other.borderColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      borderRadius: borderRadius ?? other.borderRadius,
+      shadow: shadow ?? other.shadow,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+      padding: padding ?? other.padding,
+      gap: gap ?? other.gap,
+      minWidth: minWidth ?? other.minWidth,
+      minHeight: minHeight ?? other.minHeight,
+      maxWidth: maxWidth ?? other.maxWidth,
+      textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
+      authorStyle: other.authorStyle?.merge(authorStyle) ?? authorStyle,
+      colors: colors.isEmpty ? other.colors : colors,
+    );
+  }
+
+  /// The style of one note: its color's corrections, then the fields that hold
+  /// for every one.
+  RefractionStickyNoteStyle of(StickyNoteColor color) =>
+      colors[color]?.merge(this) ?? this;
 }
 
 /// StickyNote — a draggable colored note for whiteboard / canvas surfaces.
@@ -40,6 +146,10 @@ class RefractionStickyNote extends StatefulWidget {
   /// Optional custom child widget to display inside the note.
   final Widget? child;
 
+  /// The look of this one note. What it leaves out comes from the
+  /// [RefractionStickyNoteStyle] of the theme, and then from its tokens.
+  final RefractionStickyNoteStyle? style;
+
   const RefractionStickyNote({
     super.key,
     this.color = StickyNoteColor.yellow,
@@ -51,6 +161,7 @@ class RefractionStickyNote extends StatefulWidget {
     this.draggable = false,
     this.onMove,
     this.child,
+    this.style,
   });
 
   @override
@@ -60,132 +171,138 @@ class RefractionStickyNote extends StatefulWidget {
 class _RefractionStickyNoteState extends State<RefractionStickyNote> {
   double _startX = 0.0;
   double _startY = 0.0;
+  bool _dragging = false;
+  bool _editing = false;
 
-  Color _getBackgroundColor() {
-    switch (widget.color) {
-      case StickyNoteColor.yellow:
-        return const Color(0xFFFEF9C3); // yellow-100
-      case StickyNoteColor.pink:
-        return const Color(0xFFFCE7F3); // pink-100
-      case StickyNoteColor.blue:
-        return const Color(0xFFDBEAFE); // blue-100
-      case StickyNoteColor.green:
-        return const Color(0xFFDCFCE7); // green-100
-      case StickyNoteColor.purple:
-        return const Color(0xFFF3E8FF); // purple-100
-      case StickyNoteColor.orange:
-        return const Color(0xFFFFEDD5); // orange-100
-    }
-  }
-
-  Color _getTextColor() {
-    switch (widget.color) {
-      case StickyNoteColor.yellow:
-        return const Color(0xFF713F12); // yellow-900
-      case StickyNoteColor.pink:
-        return const Color(0xFF831843); // pink-900
-      case StickyNoteColor.blue:
-        return const Color(0xFF1E3A8A); // blue-900
-      case StickyNoteColor.green:
-        return const Color(0xFF065F46); // green-900
-      case StickyNoteColor.purple:
-        return const Color(0xFF581C87); // purple-900
-      case StickyNoteColor.orange:
-        return const Color(0xFF7C2D12); // orange-900
-    }
+  void _drag(bool dragging) {
+    if (mounted) setState(() => _dragging = dragging);
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context).data;
-    final Color bgColor = _getBackgroundColor();
-    final Color textColor = _getTextColor();
+    final theme = context.refractionTheme;
+    final own = widget.style?.of(widget.color);
+    final themed = theme.componentStyle<RefractionStickyNoteStyle>()?.of(
+      widget.color,
+    );
+    final style = own?.merge(themed) ?? themed;
+    final paper = RefractionCategoryColors.of(context, widget.color._category);
+    final foreground = style?.foreground ?? paper.foreground;
+    final textStyle = theme.resolvedTypography.body
+        .merge(style?.textStyle)
+        .copyWith(color: foreground);
+    final radius = style?.borderRadius ?? BorderRadius.circular(theme.radiusMd);
+    final borderWidth = style?.borderWidth ?? theme.borderWidth;
+    final placed = widget.x != null && widget.y != null;
 
-    Widget noteContent = Container(
-      constraints: const BoxConstraints(
-        minWidth: 160,
-        minHeight: 120,
-      ),
-      padding: const EdgeInsets.all(16),
+    Widget note = Container(
+      constraints: BoxConstraints(
+        minWidth: style?.minWidth ?? 160,
+        minHeight: style?.minHeight ?? 120,
+        // On a canvas nothing else keeps a long line from running on.
+        maxWidth: style?.maxWidth ?? (placed ? 240 : double.infinity),
+      ).normalize(),
+      padding: style?.padding ?? EdgeInsets.all(theme.spacingLg),
       decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(theme.borderRadius),
-        boxShadow: theme.softShadow,
+        color: style?.background ?? paper.wash,
+        borderRadius: radius,
+        border: borderWidth > 0
+            ? Border.all(
+                color:
+                    style?.borderColor ??
+                    theme.colors.foreground.withValues(alpha: 0.08),
+                width: borderWidth,
+              )
+            : null,
+        boxShadow: style?.shadow ?? theme.elevationMd,
       ),
+      // Never null: a box that comes and goes would rebuild the field in it,
+      // and the text being typed would be lost.
+      foregroundDecoration:
+          focusRing(
+            shown: _editing,
+            color: style?.focusRingColor ?? theme.colors.ring,
+            width: theme.focusRingWidth,
+            borderRadius: radius,
+          ) ??
+          const BoxDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        // The author stays at the foot of a note with little text.
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Expanded(
+          Flexible(
             child: widget.onTextChange != null
-                ? _StickyNoteTextArea(
-                    text: widget.text ?? '',
-                    onTextChange: widget.onTextChange,
-                    textColor: textColor,
-                  )
-                : widget.child ??
-                    Text(
-                      widget.text ?? '',
-                      style: TextStyle(
-                        color: textColor,
-                        fontSize: 14,
-                        height: 1.4,
-                      ),
+                ? Focus(
+                    canRequestFocus: false,
+                    skipTraversal: true,
+                    onFocusChange: (focused) =>
+                        setState(() => _editing = focused),
+                    child: _StickyNoteTextArea(
+                      text: widget.text ?? '',
+                      onTextChange: widget.onTextChange,
+                      textStyle: textStyle,
                     ),
+                  )
+                : widget.child ?? Text(widget.text ?? '', style: textStyle),
           ),
-          if (widget.author != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              widget.author!,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: textColor.withValues(alpha: 0.7),
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
+          if (widget.author != null)
+            Padding(
+              padding: EdgeInsets.only(top: style?.gap ?? theme.spacingSm),
+              // Smaller than the text, never fainter: it must read on the paper.
+              child: Text(
+                widget.author!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.resolvedTypography.caption
+                    .copyWith(fontWeight: FontWeight.w500)
+                    .merge(style?.authorStyle)
+                    .copyWith(color: foreground),
               ),
             ),
-          ],
         ],
       ),
     );
 
     if (widget.draggable && widget.onMove != null) {
-      noteContent = GestureDetector(
-        onPanStart: (details) {
-          _startX = widget.x ?? 0.0;
-          _startY = widget.y ?? 0.0;
-        },
-        onPanUpdate: (details) {
-          _startX += details.delta.dx;
-          _startY += details.delta.dy;
-          widget.onMove?.call(Offset(_startX, _startY));
-        },
-        child: noteContent,
+      note = MouseRegion(
+        cursor: _dragging
+            ? SystemMouseCursors.grabbing
+            : SystemMouseCursors.grab,
+        child: GestureDetector(
+          onPanStart: (details) {
+            _startX = widget.x ?? 0.0;
+            _startY = widget.y ?? 0.0;
+            _drag(true);
+          },
+          onPanUpdate: (details) {
+            _startX += details.delta.dx;
+            _startY += details.delta.dy;
+            widget.onMove?.call(Offset(_startX, _startY));
+          },
+          onPanEnd: (_) => _drag(false),
+          onPanCancel: () => _drag(false),
+          child: note,
+        ),
       );
     }
 
-    if (widget.x != null && widget.y != null) {
-      return Positioned(
-        left: widget.x,
-        top: widget.y,
-        child: noteContent,
-      );
-    }
-
-    return noteContent;
+    return placed
+        ? Positioned(left: widget.x, top: widget.y, child: note)
+        : note;
   }
 }
 
 class _StickyNoteTextArea extends StatefulWidget {
   final String text;
   final ValueChanged<String>? onTextChange;
-  final Color textColor;
+  final TextStyle textStyle;
 
   const _StickyNoteTextArea({
     required this.text,
     required this.onTextChange,
-    required this.textColor,
+    required this.textStyle,
   });
 
   @override
@@ -221,15 +338,13 @@ class _StickyNoteTextAreaState extends State<_StickyNoteTextArea> {
       controller: _controller,
       maxLines: null,
       keyboardType: TextInputType.multiline,
-      style: TextStyle(
-        color: widget.textColor,
-        fontSize: 14,
-        height: 1.4,
-      ),
-      cursorColor: widget.textColor,
-      decoration: const InputDecoration(
+      style: fieldText(widget.textStyle),
+      cursorColor: widget.textStyle.color,
+      decoration: InputDecoration(
         hintText: 'Type a note…',
-        hintStyle: TextStyle(color: Colors.black38),
+        hintStyle: fieldText(widget.textStyle).copyWith(
+          color: widget.textStyle.color?.withValues(alpha: 0.75),
+        ),
         border: InputBorder.none,
         isDense: true,
         contentPadding: EdgeInsets.zero,

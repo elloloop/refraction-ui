@@ -38,9 +38,13 @@ export {
   type TimePickerAPI,
 } from './time-picker.js'
 
+export { computeTimePickerListPlacement, type TimePickerListPlacement } from './list.js'
+
 export {
+  timePickerTokens,
   timePickerRootClass,
   timePickerInputVariants,
+  timePickerIconClass,
   timePickerListboxClass,
   timePickerOptionVariants,
   timePickerOptionCheckClass,

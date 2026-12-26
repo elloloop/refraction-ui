@@ -36,8 +36,8 @@ describe('Table (SSR)', () => {
 
   it('applies density and head tone from the root to every cell', () => {
     const html = sample({ density: 'compact', headTone: 'eyebrow', fixed: true, containerClassName: 'max-h-64' })
-    expect(html).toContain('py-1.5')
-    expect(html).toContain('h-8 px-2')
+    expect(html).toContain('py-[var(--rfr-table-padding-y-compact,0.375rem)]')
+    expect(html).toContain('h-[var(--rfr-table-head-height-compact,2rem)] px-[var(--rfr-table-padding-x-compact,0.5rem)]')
     expect(html).toContain('uppercase')
     expect(html).toContain('table-fixed')
     expect(html).toContain('max-h-64')

@@ -1,49 +1,30 @@
 'use client'
 
-import * as React from 'react'
 import { SectionHead } from '@refraction-ui/react-section-head'
 
 interface SectionHeadExamplesProps {
-  section: 'centered' | 'left' | 'with-lede'
+  section: 'centered' | 'left' | 'title'
 }
 
 export function SectionHeadExamples({ section }: SectionHeadExamplesProps) {
-  if (section === 'centered') {
-    return (
-      <div className="rounded-xl border border-border bg-card p-12">
+  return (
+    <div className="rounded-xl border border-border bg-card p-8 sm:p-12">
+      {section === 'centered' && (
         <SectionHead
-          kicker="Why refraction"
-          title="Build beautiful UIs faster"
-          align="center"
+          kicker="Why teams stay"
+          title="One home for all your work"
+          lede="Plans, files and people, side by side. Nobody asks where anything is."
         />
-      </div>
-    )
-  }
-
-  if (section === 'left') {
-    return (
-      <div className="rounded-xl border border-border bg-card p-12">
+      )}
+      {section === 'left' && (
         <SectionHead
-          kicker="Features"
-          title="Everything you need"
           align="left"
+          kicker="Pricing"
+          title="Pay for the people who work, not for the ones who look"
+          lede="Guests read and comment for free, on every plan."
         />
-      </div>
-    )
-  }
-
-  if (section === 'with-lede') {
-    return (
-      <div className="rounded-xl border border-border bg-card p-12">
-        <SectionHead
-          kicker="Open source"
-          title="Designed for teams"
-          lede="A comprehensive component library that grows with your product. Accessible, themeable, and framework-agnostic by design."
-          align="center"
-        />
-      </div>
-    )
-  }
-
-  return null
+      )}
+      {section === 'title' && <SectionHead as="h3" title="Questions people ask us" />}
+    </div>
+  )
 }

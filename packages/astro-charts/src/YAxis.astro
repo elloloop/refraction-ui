@@ -3,42 +3,23 @@
  * YAxis — vertical axis with tick marks and labels.
  * Designed to be used inside a Chart's <g> element.
  */
+import { drawPart, type ChartPart } from './charts-svg.js'
 
-interface Props {
+interface Props extends astroHTML.JSX.HTMLAttributes {
   /** Tick values (strings or numbers) */
   ticks: (number | string)[]
   /** Pixel positions for each tick value */
   positions: number[]
-  /** Tick mark length (default 6) */
+  /** Tick mark length (default 6); below zero they run right across the plot, as gridlines */
   tickSize?: number
-  /** Font size for labels (default 12) */
+  /** Font size for labels in px (default: the theme's smallest) */
   fontSize?: number
 }
 
-const {
-  ticks,
-  positions,
-  tickSize = 6,
-  fontSize = 12,
-} = Astro.props
+const { ticks, positions, tickSize = 6, fontSize, class: className, ...props } = Astro.props
+const part: ChartPart = { kind: 'yaxis', ticks, positions, tickSize, fontSize }
 ---
 
-<g data-rfr-chart-yaxis>
-  {ticks.map((tick, i) => {
-    const y = positions[i]
-    return (
-      <g transform={`translate(0,${y})`}>
-        <line x2={-tickSize} stroke="currentColor" />
-        <text
-          x={-tickSize - 4}
-          dy="0.32em"
-          text-anchor="end"
-          font-size={fontSize}
-          fill="currentColor"
-        >
-          {String(tick)}
-        </text>
-      </g>
-    )
-  })}
+<g data-rfr-chart-yaxis data-rfr-chart-part={JSON.stringify(part)} class={className} {...props}>
+  <Fragment set:html={drawPart(part).html} />
 </g>

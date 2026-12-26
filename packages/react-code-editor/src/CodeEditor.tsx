@@ -2,6 +2,10 @@ import * as React from 'react'
 import {
   createCodeEditor,
   codeEditorVariants,
+  codeEditorHeaderStyles,
+  codeEditorActionsStyles,
+  codeEditorActionStyles,
+  codeEditorInputStyles,
   type CodeEditorTheme,
 } from '@refraction-ui/code-editor'
 import { cn } from '@refraction-ui/shared'
@@ -22,8 +26,14 @@ export interface CodeEditorProps {
  * CodeEditor component — a styled textarea-based code editor.
  *
  * Uses the headless @refraction-ui/code-editor core for state and ARIA.
- * Renders a simple monospace textarea with a header bar showing the language
- * label and optional action buttons. Syntax highlighting is a future enhancement.
+ * Renders a monospace textarea with a header bar showing the language label and
+ * optional action buttons. The code is plain text, without syntax colours.
+ *
+ * Tab indents. Escape before it, or Shift with it, moves the focus on:
+ * otherwise the keyboard could never leave the code.
+ *
+ * `theme="dark"` draws the theme's dark palette on any page; `light` draws the
+ * palette of the page.
  */
 export const CodeEditor = React.forwardRef<HTMLDivElement, CodeEditorProps>(
   function CodeEditor(
@@ -46,18 +56,30 @@ export const CodeEditor = React.forwardRef<HTMLDivElement, CodeEditorProps>(
       api.setValue(e.target.value)
     }
 
+    const leaving = React.useRef(false)
+
+    function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+      if (e.key === 'Tab' && !e.shiftKey && !leaving.current && !readOnly) {
+        e.preventDefault()
+        const field = e.currentTarget
+        field.setRangeText('  ', field.selectionStart, field.selectionEnd, 'end')
+        field.dispatchEvent(new Event('input', { bubbles: true }))
+      }
+      leaving.current = e.key === 'Escape'
+    }
+
     return (
       <div ref={ref} className={containerClasses} {...api.dataAttributes}>
-        <div className="flex items-center justify-between px-3 py-2 border-b bg-muted/50 text-xs text-muted-foreground">
-          <span>{api.getLanguageLabel()}</span>
+        <div className={codeEditorHeaderStyles}>
+          <span className="min-w-0 truncate">{api.getLanguageLabel()}</span>
           {actions && actions.length > 0 && (
-            <div className="flex gap-1">
+            <div className={codeEditorActionsStyles}>
               {actions.map((action) => (
                 <button
                   key={action.label}
                   type="button"
                   onClick={action.onClick}
-                  className="px-2 py-1 rounded text-xs hover:bg-muted transition-colors"
+                  className={codeEditorActionStyles}
                 >
                   {action.label}
                 </button>
@@ -68,9 +90,13 @@ export const CodeEditor = React.forwardRef<HTMLDivElement, CodeEditorProps>(
         <textarea
           value={value}
           onChange={handleChange}
+          onKeyDown={handleKeyDown}
+          onBlur={() => {
+            leaving.current = false
+          }}
           readOnly={readOnly}
           placeholder={placeholder}
-          className="flex-1 w-full p-4 bg-transparent resize-none outline-none font-mono min-h-[200px]"
+          className={codeEditorInputStyles}
           spellCheck={false}
           autoCapitalize="off"
           autoComplete="off"

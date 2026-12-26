@@ -12,17 +12,17 @@ describe('Input (React)', () => {
 
   it('applies default size classes', () => {
     const html = renderToString(React.createElement(Input))
-    expect(html).toContain('h-9')
+    expect(html).toContain('h-[var(--rfr-input-height,var(--input-height,2.5rem))]')
   })
 
   it('applies sm size classes', () => {
     const html = renderToString(React.createElement(Input, { size: 'sm' }))
-    expect(html).toContain('h-8')
+    expect(html).toContain('h-[var(--rfr-input-height-sm,calc(var(--input-height,2.5rem)-0.5rem))]')
   })
 
   it('applies lg size classes', () => {
     const html = renderToString(React.createElement(Input, { size: 'lg' }))
-    expect(html).toContain('h-10')
+    expect(html).toContain('h-[var(--rfr-input-height-lg,calc(var(--input-height,2.5rem)+0.25rem))]')
   })
 
   it('sets disabled state', () => {
@@ -123,7 +123,7 @@ describe('Input (React) - custom className', () => {
   it('custom className is appended, not replaced', () => {
     const html = renderToString(React.createElement(Input, { className: 'my-special' }))
     // Should contain both base classes and custom class
-    expect(html).toContain('rounded-md')
+    expect(html).toContain('rounded-[var(--rfr-input-radius,calc(var(--radius)-2px))]')
     expect(html).toContain('my-special')
   })
 })
@@ -131,19 +131,19 @@ describe('Input (React) - custom className', () => {
 describe('Input (React) - validationState', () => {
   it('valid → success border and aria-invalid="false"', () => {
     const html = renderToString(React.createElement(Input, { validationState: 'valid' }))
-    expect(html).toContain('border-success')
+    expect(html).toContain('border-[color:var(--rfr-input-border-valid,hsl(var(--success-text,var(--success))))]')
     expect(html).toContain('aria-invalid="false"')
   })
 
   it('valid renders a trailing check icon inside a wrapper', () => {
     const html = renderToString(React.createElement(Input, { validationState: 'valid' }))
     expect(html).toContain('<svg')
-    expect(html).toContain('text-success')
+    expect(html).toContain('text-[color:var(--rfr-input-border-valid,hsl(var(--success-text,var(--success))))]')
   })
 
   it('invalid → destructive border and aria-invalid="true"', () => {
     const html = renderToString(React.createElement(Input, { validationState: 'invalid' }))
-    expect(html).toContain('border-destructive')
+    expect(html).toContain('border-[color:var(--rfr-input-border-invalid,hsl(var(--destructive-text,var(--destructive))))]')
     expect(html).toContain('aria-invalid="true"')
   })
 
@@ -156,11 +156,11 @@ describe('Input (React) - validationState', () => {
 })
 
 describe('Input (React) - leadingIcon', () => {
-  it('renders the leading icon and applies pl-9', () => {
+  it('renders the leading icon and makes room for it', () => {
     const icon = React.createElement('svg', { 'data-testid': 'lead-icon' })
     const html = renderToString(React.createElement(Input, { leadingIcon: icon }))
     expect(html).toContain('data-testid="lead-icon"')
-    expect(html).toContain('pl-9')
+    expect(html).toContain('pl-[calc(var(--rfr-input-padding-x,0.75rem)+1.5rem)]')
   })
 
   it('wraps the input in a relative div when leadingIcon is set', () => {
@@ -184,19 +184,19 @@ describe('Input (React) - default path unchanged', () => {
 })
 
 describe('Input (React) - size variant heights', () => {
-  it('sm size renders h-8', () => {
+  it('sm size renders its height', () => {
     const html = renderToString(React.createElement(Input, { size: 'sm' }))
-    expect(html).toContain('h-8')
+    expect(html).toContain('h-[var(--rfr-input-height-sm,calc(var(--input-height,2.5rem)-0.5rem))]')
   })
 
-  it('default size renders h-9', () => {
+  it('default size renders its height', () => {
     const html = renderToString(React.createElement(Input, { size: 'default' }))
-    expect(html).toContain('h-9')
+    expect(html).toContain('h-[var(--rfr-input-height,var(--input-height,2.5rem))]')
   })
 
-  it('lg size renders h-10', () => {
+  it('lg size renders its height', () => {
     const html = renderToString(React.createElement(Input, { size: 'lg' }))
-    expect(html).toContain('h-10')
+    expect(html).toContain('h-[var(--rfr-input-height-lg,calc(var(--input-height,2.5rem)+0.25rem))]')
   })
 
   it('all three sizes produce different heights', () => {
@@ -204,8 +204,8 @@ describe('Input (React) - size variant heights', () => {
     const defaultHtml = renderToString(React.createElement(Input, { size: 'default' }))
     const lgHtml = renderToString(React.createElement(Input, { size: 'lg' }))
     // Each should have its own unique height class
-    expect(smHtml).toContain('h-8')
-    expect(defaultHtml).toContain('h-9')
-    expect(lgHtml).toContain('h-10')
+    expect(smHtml).toContain('h-[var(--rfr-input-height-sm,calc(var(--input-height,2.5rem)-0.5rem))]')
+    expect(defaultHtml).toContain('h-[var(--rfr-input-height,var(--input-height,2.5rem))]')
+    expect(lgHtml).toContain('h-[var(--rfr-input-height-lg,calc(var(--input-height,2.5rem)+0.25rem))]')
   })
 })

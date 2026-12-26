@@ -41,7 +41,7 @@ describe('Navbar (React)', () => {
     const html = renderToString(
       React.createElement(Navbar, { links, currentPath: '/about' }),
     )
-    expect(html).toContain('text-foreground')
+    expect(html).toContain('text-[color:var(--rfr-nav-fg-current,hsl(var(--accent-foreground)))]')
   })
 
   it('applies blur variant by default', () => {
@@ -93,14 +93,12 @@ describe('Navbar – structure (React)', () => {
     expect(html).toContain('<a')
   })
 
-  it('hides the link list on mobile via CSS (no menu toggle button)', () => {
+  it('hides the link list on mobile via CSS, behind a menu button', () => {
     const links = [{ label: 'Home', href: '/' }]
     const html = renderToString(React.createElement(Navbar, { links }))
-    // Links collapse with `hidden md:flex`; the component renders no
-    // hamburger/toggle button of its own.
-    expect(html).toContain('hidden')
-    expect(html).toContain('md:flex')
-    expect(html).not.toContain('<button')
+    // Links collapse with `hidden md:flex`; the button is there while they are.
+    expect(html).toMatch(/<ul[^>]* class="hidden [^"]*md:flex"/)
+    expect(html).toMatch(/<button[^>]* class="[^"]*md:hidden/)
   })
 
   it('renders multiple links in order', () => {
@@ -133,9 +131,9 @@ describe('Navbar – structure (React)', () => {
 
   it('applies link typography classes', () => {
     const links = [{ label: 'Home', href: '/' }]
-    const html = renderToString(React.createElement(Navbar, { links }))
-    expect(html).toContain('text-sm')
-    expect(html).toContain('font-medium')
+    const html = renderToString(React.createElement(Navbar, { links, currentPath: '/docs' }))
+    expect(html).toContain('text-[length:var(--rfr-nav-font-size,var(--font-size-sm,0.875rem))]')
+    expect(html).toContain('[font-weight:var(--rfr-nav-font-weight,500)]')
   })
 
   it('spreads extra props onto the header element', () => {
@@ -180,7 +178,7 @@ describe('Navbar – active route (React)', () => {
     const html = renderToString(
       React.createElement(Navbar, { links, currentPath: '/docs' }),
     )
-    expect(html).toContain('text-muted-foreground')
+    expect(html).toContain('text-[color:var(--rfr-nav-fg,hsl(var(--muted-foreground)))]')
   })
 
   it('defaults currentPath to / when omitted', () => {
@@ -210,7 +208,7 @@ describe('Navbar – variants (React)', () => {
     const html = renderToString(
       React.createElement(Navbar, { variant: 'solid' }),
     )
-    expect(html).toContain('bg-background')
+    expect(html).toContain('bg-[var(--rfr-navbar-bg,hsl(var(--background)))]')
   })
 })
 
@@ -231,8 +229,20 @@ describe('Navbar – slots (React)', () => {
         actions: React.createElement('button', null, 'Sign In'),
       }),
     )
-    expect(html).toContain('flex items-center gap-2')
+    expect(html).toContain('flex flex-shrink-0 items-center gap-2')
     expect(html).toContain('Sign In')
+  })
+
+  it('draws the icon of a link before its label, hidden from screen readers', () => {
+    const links = [
+      { label: 'Home', href: '/', icon: '⌂' },
+      { label: 'Docs', href: '/docs', icon: <svg data-testid="book" /> },
+      { label: 'Blog', href: '/blog' },
+    ]
+    const html = renderToString(<Navbar links={links} />)
+    expect(html).toMatch(/<a href="\/"[^>]*><span aria-hidden="true"[^>]*>⌂<\/span><span[^>]*>Home<\/span><\/a>/)
+    expect(html).toMatch(/<span aria-hidden="true"[^>]*><svg data-testid="book"><\/svg><\/span><span[^>]*>Docs/)
+    expect(html.slice(html.indexOf('<ul')).match(/aria-hidden/g)).toHaveLength(2)
   })
 
   it('renders logo, links, and actions together', () => {

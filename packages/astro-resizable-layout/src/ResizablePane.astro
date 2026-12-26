@@ -15,7 +15,9 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
 
 const { index, orientation = 'horizontal', class: className, style, ...props } = Astro.props
 
-const paneStyle = `flex-basis:var(--rfr-pane-${index}-size, 50%);flex-grow:0;flex-shrink:0;${typeof style === 'string' ? style : ''}`
+// The panes make up 100%, and give the dividers their room.
+const size = { 'flex-basis': `var(--rfr-pane-${index}-size, 50%)`, 'flex-grow': 0, 'flex-shrink': 1 }
+const paneStyle = typeof style === 'string' ? [size, style] : { ...size, ...style }
 ---
 
 <div

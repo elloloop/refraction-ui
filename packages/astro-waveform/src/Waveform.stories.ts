@@ -4,16 +4,14 @@ const meta = {
   title: 'Astro/Waveform',
   component: Component,
   argTypes: {
-    samples: { control: 'text' },
-    intensity: { control: 'number' },
-    amplitude: { control: 'number' },
-    variant: { control: 'select', options: ['default', 'secondary', 'destructive', 'outline', 'ghost', 'link'] },
+    samples: { control: 'object' },
+    intensity: { control: { type: 'range', min: 0, max: 1, step: 0.05 } },
+    amplitude: { control: { type: 'range', min: 0, max: 1, step: 0.05 } },
+    variant: { control: 'select', options: ['bars', 'line', 'rings'] },
     height: { control: 'number' },
-    width: { control: 'number' },
+    width: { control: 'text' },
     barCount: { control: 'number' },
-    smoothing: { control: 'number' },
     color: { control: 'text' },
-    paused: { control: 'boolean' },
   },
 }
 
@@ -21,15 +19,9 @@ export default meta
 
 export const Default = {
   args: {
-    samples: '',
-    intensity: 0,
-    amplitude: 0,
-    variant: 'default',
-    height: 0,
-    width: 0,
-    barCount: 0,
-    smoothing: 0,
-    color: '',
-    paused: false,
+    intensity: 0.8,
+    variant: 'bars',
+    height: 80,
+    barCount: 48,
   },
 }

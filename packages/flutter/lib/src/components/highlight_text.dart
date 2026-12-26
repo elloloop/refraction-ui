@@ -1,7 +1,39 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../internal/highlight_matcher.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+
+/// How a theme draws the marks of every [RefractionHighlightText].
+///
+/// What it leaves out comes from the theme's tokens. A single text changes its
+/// marks with [RefractionHighlightText.markStyle].
+///
+/// ```dart
+/// RefractionThemeData.light().copyWith(
+///   componentStyles: const [
+///     RefractionHighlightTextStyle(
+///       markStyle: TextStyle(backgroundColor: Color(0x33F59E0B)),
+///     ),
+///   ],
+/// )
+/// ```
+class RefractionHighlightTextStyle
+    extends RefractionComponentStyle<RefractionHighlightTextStyle> {
+  /// The marks: their fill is `backgroundColor`.
+  final TextStyle? markStyle;
+
+  /// Creates a style. Everything is optional.
+  const RefractionHighlightTextStyle({this.markStyle});
+
+  @override
+  RefractionHighlightTextStyle merge(RefractionHighlightTextStyle? other) {
+    if (other == null) return this;
+    return RefractionHighlightTextStyle(
+      markStyle: other.markStyle?.merge(markStyle) ?? markStyle,
+    );
+  }
+}
 
 /// Text with the parts that match a search marked.
 ///
@@ -40,7 +72,8 @@ class RefractionHighlightText extends StatefulWidget {
   /// The style of the text, on top of the one around it.
   final TextStyle? style;
 
-  /// The style of the marks, on top of their own.
+  /// The style of the marks, on top of the theme's
+  /// [RefractionHighlightTextStyle] and of their own.
   final TextStyle? markStyle;
 
   /// How the text is aligned.
@@ -111,14 +144,17 @@ class _RefractionHighlightTextState extends State<RefractionHighlightText> {
 
   @override
   Widget build(BuildContext context) {
-    final background = context.refractionColors.warning;
-    final dark =
-        ThemeData.estimateBrightnessForColor(background) == Brightness.dark;
+    final colors = context.refractionColors;
+    final themed =
+        RefractionComponentStyle.resolve<RefractionHighlightTextStyle>(
+          context,
+          null,
+        );
     final markStyle = TextStyle(
-      backgroundColor: background,
-      color: dark ? Colors.white : Colors.black,
+      backgroundColor: colors.warning,
+      color: colors.warningForeground,
       fontWeight: FontWeight.w600,
-    ).merge(widget.markStyle);
+    ).merge(themed?.markStyle).merge(widget.markStyle);
 
     final text = widget.text;
     var end = 0;

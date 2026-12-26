@@ -123,7 +123,7 @@ describe('DataTable (React SSR)', () => {
       React.createElement(DataTable, { columns, data }),
     )
     expect(html).toContain('w-full')
-    expect(html).toContain('text-sm')
+    expect(html).toContain('text-[length:var(--rfr-data-table-font-size,var(--font-size-sm,0.875rem))]')
   })
 
   it('renders with pre-applied filters', () => {
@@ -177,6 +177,19 @@ describe('DataTable cell renderers, alignment and row actions (SSR)', () => {
     expect(render()).toMatch(/<th[^>]*><button type="button"[^>]*>Customer/)
   })
 
+  it('gives every sortable header an arrow, sorted or not, so that sorting moves nothing', () => {
+    const arrows = (html: string) => (html.match(/<svg[^>]*aria-hidden="true"/g) ?? []).length
+    expect(arrows(render())).toBe(1)
+    expect(arrows(render({ sortBy: 'customer' }))).toBe(1)
+  })
+
+  it('aligns a filter with its column', () => {
+    const html = render({
+      columns: [{ id: 'total', header: 'Total', accessor: (r) => r.total, numeric: true, filterable: true }],
+    })
+    expect(html).toMatch(/<input[^>]*class="[^"]*text-end/)
+  })
+
   it('makes rows focusable only with a row action, and passes row props', () => {
     expect(render()).not.toContain('tabindex="0"')
     const html = render({ onRowClick: () => {}, getRowProps: (r) => ({ 'data-order': r.id }) })
@@ -189,5 +202,41 @@ describe('DataTable cell renderers, alignment and row actions (SSR)', () => {
     const html = render({ caption: 'Recent orders', 'aria-label': 'Orders' })
     expect(html).toContain('Recent orders</caption>')
     expect(html).toContain('aria-label="Orders"')
+  })
+})
+
+describe('DataTable while rows load (SSR)', () => {
+  const render = (props: Partial<React.ComponentProps<typeof DataTable<TestRow>>>) =>
+    renderToString(React.createElement(DataTable<TestRow>, { columns, data: [], ...props }))
+  const rowsOf = (html: string) => /<tbody[^>]*>(.*)<\/tbody>/.exec(html)![1].match(/<tr/g)!.length
+
+  it('stands in for the first rows, under the same header and filters', () => {
+    const html = render({ loading: true })
+    expect(html).toContain('aria-busy="true"')
+    expect(html).not.toContain('No data available')
+    expect(rowsOf(html)).toBe(5)
+    expect(rowsOf(render({ loading: true, loadingRows: 3 }))).toBe(3)
+    const head = (page: string) => /<thead>.*<\/thead>/.exec(page)![0]
+    expect(head(html)).toBe(head(render({ data })))
+  })
+
+  it('hides the bars from a screen reader and says that rows load', () => {
+    const html = render({ loading: true, loadingLabel: 'Fetching people' })
+    expect(html.match(/<tr aria-hidden="true"/g)).toHaveLength(5)
+    expect(html).toMatch(/<span aria-live="polite" class="sr-only">Fetching people<\/span>/)
+    expect(render({})).toMatch(/<span aria-live="polite" class="sr-only"><\/span>/)
+  })
+
+  it('keeps the rows that are there', () => {
+    const html = render({ loading: true, data })
+    expect(html).toContain('Alice')
+    expect(html).toContain('aria-busy="true"')
+    expect(html).not.toContain('<tr aria-hidden')
+    expect(html).toMatch(/<tbody class="[^"]*opacity-\[var\(--rfr-data-table-busy-opacity,0\.7\)\]/)
+  })
+
+  it('says nothing of it otherwise', () => {
+    expect(render({ data })).not.toContain('aria-busy')
+    expect(render({ data, loading: false })).toBe(render({ data }))
   })
 })

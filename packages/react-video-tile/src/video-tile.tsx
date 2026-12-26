@@ -20,6 +20,8 @@ import {
   videoTileTopEndClass,
   videoTileBadgeVariants,
   videoTileReactionBadgeClass,
+  videoTileIcons,
+  type VideoTileIcon,
   type VideoTileMicState,
   type VideoTileData,
   type VideoTileLabels,
@@ -46,7 +48,7 @@ export interface VideoTileProps
    * cropped.
    */
   screenShare?: boolean
-  /** URL of the participant's avatar image, used in the fallback circle. */
+  /** URL of the participant's avatar image, used in the fallback circle. The initials stand in when it fails to load. */
   avatarUrl?: string
   /**
    * Fill the parent instead of keeping a 16:9 aspect ratio — for a spotlight
@@ -71,111 +73,33 @@ export interface VideoTileProps
   labels?: Partial<VideoTileLabels>
 }
 
-/** Sound-wave glyph: the non-colour active-speaker cue. Static, so it honours reduced motion. */
-function SpeakingIcon() {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="12"
-      height="12"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      aria-hidden="true"
-    >
-      <line x1="4" y1="10" x2="4" y2="14" />
-      <line x1="9" y1="6" x2="9" y2="18" />
-      <line x1="14" y1="3" x2="14" y2="21" />
-      <line x1="19" y1="8" x2="19" y2="16" />
-    </svg>
-  )
+/** Whether to show the picture at `src`, and what its `<img>` needs to tell that it failed. */
+function usePicture(src: string | undefined) {
+  const [failed, setFailed] = React.useState<string>()
+  const ref = React.useRef<HTMLImageElement>(null)
+  React.useEffect(() => {
+    // A picture in a page from the server may have failed before anything listened.
+    const image = ref.current
+    if (image?.complete && image.naturalWidth === 0) setFailed(src)
+  }, [src])
+  return { isShown: Boolean(src) && failed !== src, props: { ref, onError: () => setFailed(src) } }
 }
 
-function HandIcon() {
+function Icon({ name }: { name: VideoTileIcon }) {
+  const { strokeWidth, paths } = videoTileIcons[name]
   return (
     <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="14"
-      height="14"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth={strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      <path d="M18 11V6a2 2 0 0 0-4 0v5" />
-      <path d="M14 10V4a2 2 0 0 0-4 0v2" />
-      <path d="M10 10.5V6a2 2 0 0 0-4 0v8" />
-      <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" />
-    </svg>
-  )
-}
-
-function PinIcon() {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <line x1="12" y1="17" x2="12" y2="22" />
-      <path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z" />
-    </svg>
-  )
-}
-
-function ScreenIcon() {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="12"
-      height="12"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <rect x="2" y="3" width="20" height="14" rx="2" />
-      <line x1="8" y1="21" x2="16" y2="21" />
-      <line x1="12" y1="17" x2="12" y2="21" />
-    </svg>
-  )
-}
-
-function MicOffIcon() {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="12"
-      height="12"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <line x1="2" y1="2" x2="22" y2="22" />
-      <path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2" />
-      <path d="M5 10v2a7 7 0 0 0 12 5" />
-      <path d="M15 9.34V5a3 3 0 0 0-5.68-1.33" />
-      <path d="M9 9v3a3 3 0 0 0 5.12 2.12" />
-      <line x1="12" y1="19" x2="12" y2="22" />
+      {paths.map((d) => (
+        <path key={d} d={d} />
+      ))}
     </svg>
   )
 }
@@ -220,6 +144,7 @@ export const VideoTile = React.forwardRef<HTMLDivElement, VideoTileProps>(
     const labels = { ...videoTileDefaultLabels, ...labelOverrides }
     const api = createVideoTile({ speaking, pinned, handRaised, screenShare })
     const initials = getInitials(name)
+    const picture = usePicture(avatarUrl)
     const isMuted = micState === 'muted'
     const hasTopEnd = reaction != null || pinned || menu != null
     const label = getVideoTileLabel(name, { screenShare }, labels)
@@ -241,11 +166,12 @@ export const VideoTile = React.forwardRef<HTMLDivElement, VideoTileProps>(
         ) : (
           /* Avatar fallback */
           <div className={videoTileAvatarFallbackClass}>
-            {avatarUrl ? (
+            {picture.isShown ? (
               <img
                 src={avatarUrl}
                 alt={name}
                 className={videoTileAvatarCircleClass}
+                {...picture.props}
               />
             ) : (
               <div className={videoTileAvatarCircleClass} aria-hidden="true">
@@ -281,7 +207,7 @@ export const VideoTile = React.forwardRef<HTMLDivElement, VideoTileProps>(
               aria-label={labels.handRaised}
               title={labels.handRaised}
             >
-              <HandIcon />
+              <Icon name="hand" />
             </span>
           </div>
         )}
@@ -300,7 +226,7 @@ export const VideoTile = React.forwardRef<HTMLDivElement, VideoTileProps>(
                 aria-label={labels.pinned}
                 title={labels.pinned}
               >
-                <PinIcon />
+                <Icon name="pin" />
               </span>
             )}
             {menu}
@@ -311,18 +237,18 @@ export const VideoTile = React.forwardRef<HTMLDivElement, VideoTileProps>(
         <div className={videoTileNameChipClass}>
           {speaking && (
             <span className={videoTileSpeakingIconClass} role="img" aria-label={labels.speaking}>
-              <SpeakingIcon />
+              <Icon name="speaking" />
             </span>
           )}
           {screenShare && (
             <span className={videoTileScreenShareLabelClass}>
-              <ScreenIcon />
+              <Icon name="screen" />
             </span>
           )}
           <span className={videoTileNameClass}>{label}</span>
           {isMuted && (
             <span className={videoTileMicIconClass} role="img" aria-label={labels.muted}>
-              <MicOffIcon />
+              <Icon name="muted" />
             </span>
           )}
         </div>

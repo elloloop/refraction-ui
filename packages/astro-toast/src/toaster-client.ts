@@ -7,6 +7,8 @@ import {
   toastCloseClass,
   toastContentClass,
   toastDescriptionClass,
+  toastIconClass,
+  toastIconPaths,
   toastTitleClass,
   toastVariants,
   DEFAULT_TOAST_DISMISS_LABEL,
@@ -44,8 +46,11 @@ export const TOAST_ACTION_EVENT = 'rfr-toast-action'
 /** How long (ms) a closing toast fades and slides out before it is removed. */
 export const TOAST_EXIT_MS = 200
 
-/** What `window.__rfr_toast` accepts besides a bare message: the message and the React `toast()` options. */
-export interface ProgrammaticToastOptions extends ToastOptions {
+/**
+ * What `window.__rfr_toast` accepts besides a bare message: the message and
+ * the React `toast()` options. An `icon` is an element; each toast gets a copy.
+ */
+export interface ProgrammaticToastOptions extends ToastOptions<Element> {
   message: string
 }
 
@@ -242,6 +247,43 @@ function element(doc: Document, className: string, text?: string): HTMLDivElemen
   return node
 }
 
+const SVG = 'http://www.w3.org/2000/svg'
+
+/** The icon of a toast: the caller's own, the one of its variant, or none. */
+function iconElement(
+  doc: Document,
+  variant: ToastVariant,
+  own: ProgrammaticToastOptions['icon'],
+): HTMLElement | null {
+  const path = toastIconPaths[variant]
+  if (own === false || (!own && !path)) return null
+
+  const icon = doc.createElement('span')
+  icon.className = toastIconClass
+  icon.setAttribute('aria-hidden', 'true')
+  icon.setAttribute('data-rfr-toast-icon', '')
+  if (own) {
+    icon.append(own.cloneNode(true))
+  } else if (path) {
+    const svg = doc.createElementNS(SVG, 'svg')
+    for (const [name, value] of Object.entries({
+      viewBox: '0 0 24 24',
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-width': '2',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+    })) {
+      svg.setAttribute(name, value)
+    }
+    const outline = doc.createElementNS(SVG, 'path')
+    outline.setAttribute('d', path)
+    svg.append(outline)
+    icon.append(svg)
+  }
+  return icon
+}
+
 /** The markup `Toast.astro` renders, built in the browser. */
 function createToastElement(
   doc: Document,
@@ -257,6 +299,9 @@ function createToastElement(
   toast.setAttribute('data-rfr-toast', '')
   toast.setAttribute('data-rfr-toast-variant', variant)
   toast.setAttribute('data-rfr-toast-duration', String(duration))
+
+  const icon = iconElement(doc, variant, options.icon)
+  if (icon) toast.append(icon)
 
   if (title) {
     const content = element(doc, toastContentClass)
@@ -299,7 +344,7 @@ function createToastElement(
 /**
  * Show a toast in the document's first `<Toaster>`, the way `toast()` does in
  * React: `showToast('Saved')` or
- * `showToast({ message, title, variant, duration, action: { label, onClick } })`.
+ * `showToast({ message, title, variant, duration, icon, action: { label, onClick } })`.
  */
 export function showToast(input: ProgrammaticToastOptions | string, doc: Document = document): void {
   const options: ProgrammaticToastOptions = typeof input === 'string' ? { message: input } : input

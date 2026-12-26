@@ -52,7 +52,7 @@ void main() {
         await tester.pumpWidgetBuilder(
           scenarios().build(),
           wrapper: (child) => buildThemedChild(child, material, refraction),
-          surfaceSize: const Size(720, 2940),
+          surfaceSize: const Size(720, 2960),
         );
         await screenMatchesGolden(tester, 'conversation_use_cases_$name');
       });

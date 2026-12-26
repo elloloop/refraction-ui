@@ -4,9 +4,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import '../internal/anchored_panel.dart';
+import '../internal/field_frame.dart';
+import '../internal/field_text.dart';
+import '../internal/focus_ring.dart';
+import '../internal/menu_look.dart';
 import '../internal/multi_combobox_logic.dart';
+import '../internal/picker_surface.dart';
 import '../internal/pressable.dart';
+import '../internal/select_field.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import 'dropdown_menu.dart';
 import 'field.dart';
 
 /// One choice of a [RefractionMultiCombobox].
@@ -92,6 +100,123 @@ class RefractionMultiComboboxMessages {
   });
 }
 
+/// The look of a [RefractionMultiCombobox], down to the pixel. What a field
+/// leaves out comes from the theme's tokens.
+class RefractionMultiComboboxStyle
+    extends RefractionComponentStyle<RefractionMultiComboboxStyle>
+    implements SelectFieldStyle {
+  /// The fill of the field.
+  @override
+  final Color? background;
+
+  /// The typed text.
+  @override
+  final Color? foreground;
+
+  /// The words shown while nothing is typed.
+  @override
+  final Color? placeholderColor;
+
+  /// The arrow at the end.
+  @override
+  final Color? iconColor;
+
+  /// The outline.
+  @override
+  final Color? borderColor;
+
+  /// The outline under the pointer. Defaults to [borderColor].
+  @override
+  final Color? hoverBorderColor;
+
+  /// The ring while the field has the focus.
+  @override
+  final Color? focusRingColor;
+
+  /// The width of the outline.
+  @override
+  final double? borderWidth;
+
+  /// The corners.
+  @override
+  final BorderRadius? borderRadius;
+
+  /// The least height.
+  @override
+  final double? height;
+
+  /// The room inside the field.
+  @override
+  final EdgeInsetsGeometry? padding;
+
+  /// The text, over the theme's body text.
+  @override
+  final TextStyle? textStyle;
+
+  /// The shadows under the field.
+  @override
+  final List<BoxShadow>? shadow;
+
+  /// The fill of a chosen one in the field.
+  final Color? chipBackground;
+
+  /// The name of a chosen one in the field.
+  final Color? chipForeground;
+
+  /// The corners of a chosen one in the field.
+  final BorderRadius? chipBorderRadius;
+
+  /// The list, before the theme's menu style.
+  @override
+  final RefractionMenuStyle? menu;
+
+  /// Creates a style. Everything is optional.
+  const RefractionMultiComboboxStyle({
+    this.background,
+    this.foreground,
+    this.placeholderColor,
+    this.iconColor,
+    this.borderColor,
+    this.hoverBorderColor,
+    this.focusRingColor,
+    this.borderWidth,
+    this.borderRadius,
+    this.height,
+    this.padding,
+    this.textStyle,
+    this.shadow,
+    this.chipBackground,
+    this.chipForeground,
+    this.chipBorderRadius,
+    this.menu,
+  });
+
+  @override
+  RefractionMultiComboboxStyle merge(RefractionMultiComboboxStyle? other) {
+    if (other == null) return this;
+    return RefractionMultiComboboxStyle(
+      background: background ?? other.background,
+      foreground: foreground ?? other.foreground,
+      placeholderColor: placeholderColor ?? other.placeholderColor,
+      iconColor: iconColor ?? other.iconColor,
+      borderColor: borderColor ?? other.borderColor,
+      hoverBorderColor:
+          hoverBorderColor ?? borderColor ?? other.hoverBorderColor,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      borderRadius: borderRadius ?? other.borderRadius,
+      height: height ?? other.height,
+      padding: padding ?? other.padding,
+      textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
+      shadow: shadow ?? other.shadow,
+      chipBackground: chipBackground ?? other.chipBackground,
+      chipForeground: chipForeground ?? other.chipForeground,
+      chipBorderRadius: chipBorderRadius ?? other.chipBorderRadius,
+      menu: menu?.merge(other.menu) ?? other.menu,
+    );
+  }
+}
+
 /// A field to pick several choices from a searchable list.
 ///
 /// The chosen ones show as chips in the field. Down and Up open the list and
@@ -169,6 +294,9 @@ class RefractionMultiCombobox extends StatefulWidget {
   /// The words the widget supplies.
   final RefractionMultiComboboxMessages messages;
 
+  /// The look of this one field, before the theme's own style.
+  final RefractionMultiComboboxStyle? style;
+
   /// Creates a multi-select combobox.
   const RefractionMultiCombobox({
     super.key,
@@ -188,6 +316,7 @@ class RefractionMultiCombobox extends StatefulWidget {
     this.enabled = true,
     this.focusNode,
     this.messages = const RefractionMultiComboboxMessages(),
+    this.style,
   }) : assert(max == null || max >= 0, 'max must not be negative');
 
   @override
@@ -207,6 +336,12 @@ class _Item {
 class _RefractionMultiComboboxState extends State<RefractionMultiCombobox> {
   static const _maxPanelHeight = 288.0;
 
+  /// The least height of a chip.
+  static const _chipHeight = 24.0;
+
+  /// The room beside and between the chips.
+  static const _chipGap = 6.0;
+
   final _panel = OverlayPortalController();
   final _scroll = ScrollController();
   late final _text = TextEditingController(text: widget.query);
@@ -216,7 +351,8 @@ class _RefractionMultiComboboxState extends State<RefractionMultiCombobox> {
   /// The row last moved to, kept while the choices change under it.
   RefractionMultiComboboxOption? _active;
   bool _activeIsCreate = false;
-  double _rowExtent = 44;
+  double _rowExtent = 0;
+  EdgeInsets _room = EdgeInsets.zero;
 
   FocusNode get _focus => widget.focusNode ?? (_ownFocus ??= FocusNode());
 
@@ -303,7 +439,7 @@ class _RefractionMultiComboboxState extends State<RefractionMultiCombobox> {
     );
     if (next < 0) return;
     setState(() => _setActive(items[next]));
-    revealRow(_scroll, next, _rowExtent);
+    revealRow(_scroll, next, _rowExtent, padding: _room);
   }
 
   void _show() {
@@ -447,61 +583,80 @@ class _RefractionMultiComboboxState extends State<RefractionMultiCombobox> {
     return KeyEventResult.handled;
   }
 
-  Widget _chip(RefractionMultiComboboxOption option) {
-    final theme = context.refractionTheme;
-    final name = widget.messages.remove(option.label);
+  Widget _chip(
+    RefractionMultiComboboxOption option,
+    RefractionMultiComboboxStyle? style, {
+    required TextStyle textStyle,
+    required double height,
+    required double line,
+  }) {
+    final data = context.refractionTheme;
+    final colors = data.colors;
+    final radius =
+        style?.chipBorderRadius ??
+        BorderRadius.circular(math.max(0, data.radiusSm - 2));
+    final ink = style?.chipForeground ?? colors.foreground;
+    final inset = (line - height) / 2;
     // The chip is drawn shorter than it is, so that the button beside the
     // name is large enough for a finger.
     return Stack(
       children: [
         Positioned.fill(
-          top: 8,
-          bottom: 8,
+          top: inset,
+          bottom: inset,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: theme.colors.muted,
-              borderRadius: BorderRadius.circular(theme.radiusSm),
+              color:
+                  style?.chipBackground ??
+                  (widget.enabled ? colors.muted : colors.background),
+              borderRadius: radius,
             ),
           ),
         ),
         Padding(
-          padding: const EdgeInsetsDirectional.only(start: 8),
+          padding: const EdgeInsetsDirectional.only(start: _chipGap),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Flexible(
                 child: Text(
                   option.label,
+                  maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textStyle.copyWith(
-                    fontSize: 14,
-                    color: theme.colors.foreground,
-                  ),
+                  style: textStyle.copyWith(color: ink),
                 ),
               ),
               Pressable(
                 onPressed: widget.enabled ? () => _remove(option) : null,
                 builder: (context, hovered, focused) => Semantics(
-                  label: name,
+                  label: widget.messages.remove(option.label),
                   child: SizedBox(
-                    width: 36,
-                    height: 44,
+                    width: _chipHeight,
+                    height: line,
                     child: Center(
                       child: Container(
-                        width: 20,
-                        height: 20,
+                        width: _chipHeight - 4,
+                        height: _chipHeight - 4,
                         decoration: BoxDecoration(
-                          color: hovered ? theme.colors.accent : null,
-                          borderRadius: BorderRadius.circular(theme.radiusSm),
-                          border: focused
-                              ? Border.all(color: theme.colors.ring, width: 2)
-                              : null,
+                          color: hovered ? ink.withValues(alpha: 0.1) : null,
+                          borderRadius: radius,
+                        ),
+                        foregroundDecoration: focusRing(
+                          shown: focused,
+                          color: style?.focusRingColor ?? colors.ring,
+                          width: data.focusRingWidth,
+                          borderRadius: radius,
+                          gap: 0,
                         ),
                         child: ExcludeSemantics(
                           child: Icon(
                             Icons.close,
                             size: 14,
-                            color: theme.colors.mutedForeground,
+                            color: hovered
+                                ? ink
+                                : style?.iconColor ??
+                                      style?.chipForeground ??
+                                      colors.mutedForeground,
                           ),
                         ),
                       ),
@@ -516,124 +671,82 @@ class _RefractionMultiComboboxState extends State<RefractionMultiCombobox> {
     );
   }
 
-  Widget _field() {
-    final theme = context.refractionTheme;
-    final style = theme.textStyle.copyWith(
-      fontSize: 14,
-      color: theme.colors.foreground,
+  Widget _field(RefractionMultiComboboxStyle? style) {
+    final data = context.refractionTheme;
+    final colors = data.colors;
+    final textStyle = fieldText(
+      data.resolvedTypography.body.merge(style?.textStyle),
+    ).copyWith(color: style?.foreground ?? colors.foreground);
+    final outline = style?.borderWidth ?? data.borderWidth;
+    final height = style?.height ?? data.controlHeightMd;
+    final chip = math.max(
+      _chipHeight,
+      MediaQuery.textScalerOf(context).scale(textStyle.fontSize ?? 14) *
+              (textStyle.height ?? 1.5) +
+          2,
     );
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      excludeFromSemantics: true,
-      onTap: widget.enabled
-          ? () {
-              _focus.requestFocus();
-              _show();
-            }
-          : null,
-      child: ListenableBuilder(
-        listenable: _focus,
-        builder: (context, child) => Container(
-          constraints: const BoxConstraints(minHeight: 46),
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          decoration: BoxDecoration(
-            color: theme.colors.background,
-            borderRadius: BorderRadius.circular(theme.radiusMd),
-            border: Border.all(color: theme.colors.input),
-          ),
-          // Always there: adding it on focus would rebuild the text field.
-          foregroundDecoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(theme.radiusMd),
-            border: Border.all(
-              color: _focus.hasFocus ? theme.colors.ring : Colors.transparent,
-              width: 2,
-            ),
-          ),
-          // Not the Container's own alignment, which fills all the height.
-          child: Align(
-            alignment: AlignmentDirectional.centerStart,
-            heightFactor: 1,
-            child: child,
-          ),
-        ),
-        child: Wrap(
-          spacing: 6,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            if (_value.isNotEmpty)
-              Semantics(
-                container: true,
-                explicitChildNodes: true,
-                label: widget.messages.selectedListLabel,
-                child: Wrap(
-                  spacing: 6,
-                  children: [for (final option in _value) _chip(option)],
-                ),
-              ),
-            ConstrainedBox(
-              constraints: const BoxConstraints(minWidth: 96, minHeight: 36),
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                widthFactor: 1,
-                heightFactor: 1,
-                child: IntrinsicWidth(
-                  child: RefractionFieldControl(
-                    label: widget.semanticLabel,
-                    child: Semantics(
-                      expanded: _open,
-                      child: TextField(
-                        controller: _text,
-                        focusNode: _focus,
-                        enabled: widget.enabled,
-                        autocorrect: false,
-                        enableSuggestions: false,
-                        style: style,
-                        cursorColor: theme.colors.foreground,
-                        decoration: InputDecoration.collapsed(
-                          hintText: widget.placeholder,
-                          hintStyle: style.copyWith(
-                            color: theme.colors.mutedForeground,
-                          ),
-                        ),
-                        onTap: _show,
-                        onChanged: (query) {
-                          _show();
-                          _setQuery(query);
-                        },
-                        // A keyboard on screen has no Enter key to read; its
-                        // action key chooses, and the field keeps the focus.
-                        onEditingComplete: () {
-                          final items = _items();
-                          final active = _activeIndex(items);
-                          if (_open && active >= 0) _choose(items[active]);
-                        },
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
+    final touch = MenuLook.of(context).touch && _value.isNotEmpty;
+    // One line of chips leaves the field as high as an input. For a finger the
+    // lines are higher.
+    final line = math.max(
+      touch ? data.controlHeightLg : height - outline * 2,
+      chip + data.spacingXs,
+    );
+    return ListenableBuilder(
+      listenable: _focus,
+      builder: (context, child) => FieldFrame(
+        focused: _focus.hasFocus,
+        disabled: !widget.enabled,
+        onTap: () {
+          _focus.requestFocus();
+          _show();
+        },
+        background: style?.background,
+        borderColor: style?.borderColor,
+        hoverBorderColor: style?.hoverBorderColor,
+        focusRingColor: style?.focusRingColor,
+        borderWidth: style?.borderWidth,
+        borderRadius: style?.borderRadius,
+        minHeight: height,
+        // With the room inside a chip, all text starts where an input's does.
+        padding:
+            style?.padding ??
+            EdgeInsets.symmetric(horizontal: data.spacingMd - _chipGap),
+        shadow: style?.shadow,
+        child: child!,
       ),
-    );
-  }
-
-  Widget _status(String text, {Widget? leading}) {
-    final theme = context.refractionTheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
+      child: Wrap(
+        spacing: _chipGap,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          if (leading != null) ...[leading, const SizedBox(width: 8)],
-          Flexible(
-            child: Text(
-              text,
-              textAlign: TextAlign.center,
-              style: theme.textStyle.copyWith(
-                fontSize: 14,
-                color: theme.colors.mutedForeground,
+          if (_value.isNotEmpty)
+            Semantics(
+              container: true,
+              explicitChildNodes: true,
+              label: widget.messages.selectedListLabel,
+              child: Wrap(
+                spacing: _chipGap,
+                children: [
+                  for (final option in _value)
+                    _chip(
+                      option,
+                      style,
+                      textStyle: textStyle,
+                      height: chip,
+                      line: line,
+                    ),
+                ],
+              ),
+            ),
+          ConstrainedBox(
+            constraints: BoxConstraints(minWidth: 96, minHeight: line),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              widthFactor: 1,
+              heightFactor: 1,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: _chipGap),
+                child: IntrinsicWidth(child: _input(style, textStyle)),
               ),
             ),
           ),
@@ -642,130 +755,152 @@ class _RefractionMultiComboboxState extends State<RefractionMultiCombobox> {
     );
   }
 
-  Widget _row(_Item item, bool active) {
-    final theme = context.refractionTheme;
-    final option = item.option;
-    final color = active
-        ? theme.colors.accentForeground
-        : theme.colors.popoverForeground;
-    return MouseRegion(
-      onHover: (_) {
-        if (item.enabled && !active) setState(() => _setActive(item));
-      },
-      child: MergeSemantics(
-        child: Semantics(
-          button: true,
-          enabled: item.enabled,
-          selected: item.selected,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => _choose(item),
-            child: Opacity(
-              opacity: item.enabled ? 1 : 0.5,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                decoration: BoxDecoration(
-                  color: active ? theme.colors.accent : null,
-                  borderRadius: BorderRadius.circular(theme.radiusSm),
-                ),
-                child: Row(
-                  children: [
-                    if (option == null) ...[
-                      ExcludeSemantics(
-                        child: Icon(Icons.add, size: 16, color: color),
-                      ),
-                      const SizedBox(width: 8),
-                    ] else if (option.leading != null) ...[
-                      ExcludeSemantics(child: option.leading),
-                      const SizedBox(width: 8),
-                    ],
-                    Expanded(
-                      child: Text(
-                        option?.label ??
-                            widget.messages.create(_text.text.trim()),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textStyle.copyWith(
-                          fontSize: 14,
-                          color: color,
-                        ),
-                      ),
-                    ),
-                    if (item.selected)
-                      ExcludeSemantics(
-                        child: Icon(Icons.check, size: 16, color: color),
-                      ),
-                  ],
-                ),
-              ),
+  Widget _input(RefractionMultiComboboxStyle? style, TextStyle textStyle) {
+    final colors = context.refractionTheme.colors;
+    return RefractionFieldControl(
+      label: widget.semanticLabel,
+      child: Semantics(
+        expanded: _open,
+        child: TextField(
+          controller: _text,
+          focusNode: _focus,
+          enabled: widget.enabled,
+          autocorrect: false,
+          enableSuggestions: false,
+          style: textStyle,
+          cursorColor: colors.primary,
+          decoration: InputDecoration.collapsed(
+            hintText: widget.placeholder,
+            hintStyle: textStyle.copyWith(
+              color: style?.placeholderColor ?? colors.placeholder,
             ),
           ),
+          onTap: _show,
+          onChanged: (query) {
+            _show();
+            _setQuery(query);
+          },
+          // A keyboard on screen has no Enter key to read; its action key
+          // chooses, and the field keeps the focus.
+          onEditingComplete: () {
+            final items = _items();
+            final active = _activeIndex(items);
+            if (_open && active >= 0) _choose(items[active]);
+          },
         ),
       ),
     );
   }
 
+  /// A line about the list, such as that no more can be chosen.
+  Widget _status(BuildContext context, String text, {Widget? leading}) {
+    final look = MenuLook.of(context);
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: look.theme.spacingLg,
+        vertical: look.theme.spacingMd,
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        spacing: look.itemGap,
+        children: [
+          ?leading,
+          Flexible(
+            child: Text(
+              text,
+              textAlign: TextAlign.center,
+              style: look.itemTextStyle.copyWith(
+                color: look.theme.colors.mutedForeground,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _row(BuildContext context, _Item item, bool active) {
+    final option = item.option;
+    final leading = option == null ? const Icon(Icons.add) : option.leading;
+    final label = ChoiceLabel(
+      option?.label ?? widget.messages.create(_text.text.trim()),
+      chosen: item.selected,
+      oneLine: true,
+    );
+    return ChoiceRow(
+      chosen: item.selected,
+      active: active,
+      enabled: item.enabled,
+      onTap: () => _choose(item),
+      onPointed: () {
+        if (!active) setState(() => _setActive(item));
+      },
+      child: leading == null
+          ? label
+          : Row(
+              spacing: MenuLook.of(context).itemGap,
+              children: [
+                ExcludeSemantics(child: leading),
+                Expanded(child: label),
+              ],
+            ),
+    );
+  }
+
   Widget _buildPanel(BuildContext context) {
-    final theme = this.context.refractionTheme;
+    final look = MenuLook.of(context);
     final items = _items();
     final active = _activeIndex(items);
     final messages = widget.messages;
     // Rows are one height, so that the active one can be scrolled to.
-    _rowExtent = math.max(
-      44,
-      MediaQuery.textScalerOf(this.context).scale(14) * 1.5 + 12,
-    );
-
-    return TextFieldTapRegion(
-      child: TapRegion(
-        groupId: this,
-        child: PanelSurface(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (_full) _status(messages.maxReached(widget.max!)),
-              if (items.isNotEmpty)
-                Flexible(
-                  child: ListView.builder(
-                    controller: _scroll,
-                    shrinkWrap: true,
-                    padding: const EdgeInsets.all(4),
-                    itemExtent: _rowExtent,
-                    itemCount: items.length,
-                    itemBuilder: (context, index) =>
-                        _row(items[index], index == active),
-                  ),
+    _rowExtent = choiceRowExtent(context);
+    _room = listRoom(look);
+    return PickerListSurface(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_full) ...[
+            _status(context, messages.maxReached(widget.max!)),
+            if (items.isNotEmpty)
+              Divider(height: 1, thickness: 1, color: look.separatorColor),
+          ],
+          if (items.isNotEmpty)
+            Flexible(
+              child: ListView.builder(
+                controller: _scroll,
+                shrinkWrap: true,
+                padding: _room,
+                itemExtent: _rowExtent,
+                itemCount: items.length,
+                itemBuilder: (context, index) =>
+                    _row(context, items[index], index == active),
+              ),
+            ),
+          if (widget.loading)
+            _status(
+              context,
+              messages.loading,
+              leading: SizedBox.square(
+                dimension: look.iconSize,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: look.iconColor,
+                  // Holds still when motion is turned off.
+                  value: MediaQuery.disableAnimationsOf(context) ? 0.75 : null,
                 ),
-              if (widget.loading)
-                _status(
-                  messages.loading,
-                  leading: SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: theme.colors.mutedForeground,
-                      // Holds still when motion is turned off.
-                      value:
-                          MediaQuery.maybeDisableAnimationsOf(this.context) ??
-                              false
-                          ? 0.75
-                          : null,
-                    ),
-                  ),
-                )
-              else if (items.isEmpty)
-                _status(messages.empty),
-            ],
-          ),
-        ),
+              ),
+            )
+          else if (items.isEmpty)
+            MenuEmpty(messages.empty),
+        ],
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final style = RefractionComponentStyle.resolve(context, widget.style);
     return Focus(
       canRequestFocus: false,
       skipTraversal: true,
@@ -781,8 +916,16 @@ class _RefractionMultiComboboxState extends State<RefractionMultiCombobox> {
           child: AnchoredPanel(
             controller: _panel,
             maxHeight: _maxPanelHeight,
-            panelBuilder: _buildPanel,
-            child: Opacity(opacity: widget.enabled ? 1 : 0.5, child: _field()),
+            panelBuilder: (_) => TextFieldTapRegion(
+              child: TapRegion(
+                groupId: this,
+                child: MenuStyleScope(
+                  style: style?.menu,
+                  child: Builder(builder: _buildPanel),
+                ),
+              ),
+            ),
+            child: _field(style),
           ),
         ),
       ),

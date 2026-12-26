@@ -8,6 +8,7 @@ import {
   type PresenceStatus,
 } from '@refraction-ui/avatar'
 import { cn } from '@refraction-ui/shared'
+import { sizeFallback } from './avatar-parts.js'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
   size?: AvatarSize
@@ -37,17 +38,16 @@ const api = createAvatar({
   presence,
   presenceLabel,
 })
+const parts = sizeFallback((await Astro.slots.render('default')) ?? '', size)
 ---
 
 <span
   class={cn(avatarVariants({ size, shape }), className)}
   data-rfr-avatar
   data-rfr-avatar-size={size}
-  {...api.ariaProps}
-  {...api.dataAttributes}
-  {...props}
+  {...{ ...api.ariaProps, ...api.dataAttributes, ...props }}
 >
-  <slot />
+  <Fragment set:html={parts} />
   {api.presence && (
     <span
       class={avatarPresenceVariants({ status: api.presence.status, shape, size })}

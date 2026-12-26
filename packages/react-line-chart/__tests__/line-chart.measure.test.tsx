@@ -59,3 +59,46 @@ describe('LineChart measures its container', () => {
     expect(ticks).toEqual(['0', '2.0k', '4.0k', '6.0k'])
   })
 })
+
+describe('LineChart shows the values at one point', () => {
+  const two = [...props.series, { id: 'c', name: 'Costs', data: [900, 1000] }]
+  const press = (key: string) =>
+    act(() => {
+      container.querySelector('svg')!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+    })
+  const tooltip = () => container.querySelector('[role="status"]')
+
+  it('of every series in one tooltip, with a crosshair and a point on each line', () => {
+    act(() => root.render(<LineChart {...props} series={two} />))
+    expect(tooltip()).toBeNull()
+    press('ArrowRight')
+    expect(tooltip()!.textContent).toBe('JanRevenue1200Costs900')
+    expect(tooltip()!.querySelectorAll('i')).toHaveLength(2)
+    expect(container.querySelectorAll('circle')).toHaveLength(2)
+    press('End')
+    expect(tooltip()!.textContent).toBe('MarRevenue3100Costs—')
+    expect(container.querySelectorAll('circle')).toHaveLength(1)
+  })
+
+  it('without a format of its own, with their decimals', () => {
+    act(() => root.render(<LineChart {...props} series={[{ id: 'a', name: 'Rate', data: [0.4, 1, 2] }]} />))
+    press('ArrowRight')
+    expect(tooltip()!.textContent).toBe('JanRate0.4')
+  })
+
+  it('and gives a screen reader all of them', () => {
+    act(() => root.render(<LineChart {...props} series={two} />))
+    const id = container.querySelector('svg')!.getAttribute('aria-describedby')!
+    expect(document.getElementById(id)!.textContent).toContain('Jan: Revenue 1200, Costs 900; ')
+  })
+
+  it('and puts them away when the focus leaves', () => {
+    act(() => root.render(<LineChart {...props} />))
+    press('Home')
+    expect(tooltip()).not.toBeNull()
+    act(() => {
+      container.querySelector('svg')!.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
+    })
+    expect(tooltip()).toBeNull()
+  })
+})

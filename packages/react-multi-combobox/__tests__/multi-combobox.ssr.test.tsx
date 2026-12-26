@@ -73,7 +73,7 @@ describe('MultiCombobox (SSR)', () => {
 
   it('remove buttons carry a focus ring and a 44px extended hit area', () => {
     const out = html(<MultiCombobox options={people} value={[people[0]]} aria-label="People" />)
-    expect(out).toContain('focus-visible:ring-2')
+    expect(out).toContain('focus-visible:[outline:2px_solid_var(--rfr-multi-combobox-ring,hsl(var(--ring)))]')
     expect(out).toContain('before:-inset-3')
   })
 

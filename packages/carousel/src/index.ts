@@ -7,3 +7,14 @@ export type {
   CarouselState,
   CarouselAPI,
 } from './carousel.js'
+
+export {
+  carouselTokens,
+  carouselClass,
+  carouselItemClass,
+  carouselHeadingClass,
+  carouselTriggerClass,
+  carouselIconClass,
+  carouselContentClass,
+  carouselContentInnerClass,
+} from './carousel.styles.js'

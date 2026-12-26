@@ -1,8 +1,14 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
+import '../internal/card_surface.dart';
+import '../internal/focus_ring.dart';
 import '../internal/pressable.dart';
 import '../internal/punycode.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import '../theme/refraction_theme_data.dart';
 import 'button.dart';
 import 'icon_button.dart';
 
@@ -54,6 +60,111 @@ class RefractionLinkMetadata {
   });
 }
 
+/// The look of a [RefractionLinkPreview].
+///
+/// What a field leaves out comes from the theme's tokens.
+class RefractionLinkPreviewStyle
+    extends RefractionComponentStyle<RefractionLinkPreviewStyle> {
+  /// The fill.
+  final Color? background;
+
+  /// The fill under the pointer.
+  final Color? hoverBackground;
+
+  /// The outline, and the line under a wide picture.
+  final Color? borderColor;
+
+  /// The outline under the pointer.
+  final Color? hoverBorderColor;
+
+  /// The outline's width.
+  final double? borderWidth;
+
+  /// The corners.
+  final BorderRadius? borderRadius;
+
+  /// The shadow. There is none by default: a preview belongs to its message.
+  final List<BoxShadow>? shadow;
+
+  /// The greatest width.
+  final double? maxWidth;
+
+  /// The room around the text, and around a small picture.
+  final EdgeInsets? padding;
+
+  /// Behind a picture that is loading or could not be loaded.
+  final Color? imageBackground;
+
+  /// The width and height of the picture of a
+  /// [RefractionLinkPreviewVariant.compact] one.
+  final double? thumbnailSize;
+
+  /// The corners of that picture.
+  final BorderRadius? thumbnailRadius;
+
+  /// The name and address of the site, on top of the theme's caption.
+  final TextStyle? siteStyle;
+
+  /// The title, on top of the theme's text.
+  final TextStyle? titleStyle;
+
+  /// The description, on top of the theme's text.
+  final TextStyle? descriptionStyle;
+
+  /// The focus ring.
+  final Color? focusRingColor;
+
+  /// The button that removes the preview.
+  final RefractionIconButtonStyle? dismissButton;
+
+  /// Creates a style. Everything is optional.
+  const RefractionLinkPreviewStyle({
+    this.background,
+    this.hoverBackground,
+    this.borderColor,
+    this.hoverBorderColor,
+    this.borderWidth,
+    this.borderRadius,
+    this.shadow,
+    this.maxWidth,
+    this.padding,
+    this.imageBackground,
+    this.thumbnailSize,
+    this.thumbnailRadius,
+    this.siteStyle,
+    this.titleStyle,
+    this.descriptionStyle,
+    this.focusRingColor,
+    this.dismissButton,
+  });
+
+  @override
+  RefractionLinkPreviewStyle merge(RefractionLinkPreviewStyle? other) {
+    if (other == null) return this;
+    return RefractionLinkPreviewStyle(
+      background: background ?? other.background,
+      hoverBackground: hoverBackground ?? other.hoverBackground,
+      borderColor: borderColor ?? other.borderColor,
+      hoverBorderColor: hoverBorderColor ?? other.hoverBorderColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      borderRadius: borderRadius ?? other.borderRadius,
+      shadow: shadow ?? other.shadow,
+      maxWidth: maxWidth ?? other.maxWidth,
+      padding: padding ?? other.padding,
+      imageBackground: imageBackground ?? other.imageBackground,
+      thumbnailSize: thumbnailSize ?? other.thumbnailSize,
+      thumbnailRadius: thumbnailRadius ?? other.thumbnailRadius,
+      siteStyle: other.siteStyle?.merge(siteStyle) ?? siteStyle,
+      titleStyle: other.titleStyle?.merge(titleStyle) ?? titleStyle,
+      descriptionStyle:
+          other.descriptionStyle?.merge(descriptionStyle) ?? descriptionStyle,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+      dismissButton:
+          dismissButton?.merge(other.dismissButton) ?? other.dismissButton,
+    );
+  }
+}
+
 /// A card that shows where a link leads before it is opened.
 ///
 /// It names the site by its host, so that a title cannot pass one site off as
@@ -85,6 +196,10 @@ class RefractionLinkPreview extends StatelessWidget {
   /// The name of that button.
   final String dismissLabel;
 
+  /// The look of this one preview. What it leaves out comes from the
+  /// [RefractionLinkPreviewStyle] of the theme, and then from its tokens.
+  final RefractionLinkPreviewStyle? style;
+
   /// Creates a link preview.
   const RefractionLinkPreview({
     super.key,
@@ -93,6 +208,7 @@ class RefractionLinkPreview extends StatelessWidget {
     this.onOpen,
     this.onDismiss,
     this.dismissLabel = 'Remove preview',
+    this.style,
   });
 
   static String? _text(String? value) {
@@ -133,7 +249,8 @@ class RefractionLinkPreview extends StatelessWidget {
     final uri = _address(metadata.url);
     if (uri == null) return const SizedBox.shrink();
     final theme = context.refractionTheme;
-    final colors = theme.colors;
+    final RefractionThemeData(:colors, resolvedTypography: type) = theme;
+    final look = RefractionComponentStyle.resolve(context, style);
     final compact = variant == RefractionLinkPreviewVariant.compact;
 
     final host = _host(uri);
@@ -146,36 +263,46 @@ class RefractionLinkPreview extends StatelessWidget {
     final open = onOpen;
     final dismiss = onDismiss;
     final image = metadata.image;
+    final padding =
+        look?.padding ??
+        EdgeInsets.all(compact ? theme.spacingMd : theme.spacingLg);
     // The dismiss button sits in this corner: keep the text out from under it.
-    final endRoom = dismiss != null && (compact || image == null) ? 48.0 : 0.0;
+    final covered = dismiss != null && (compact || image == null);
+    final background = look?.background ?? colors.card;
+    final borderColor = look?.borderColor ?? colors.border;
+    final borderWidth = look?.borderWidth ?? theme.borderWidth;
+    final radius = look?.borderRadius ?? BorderRadius.circular(theme.radiusLg);
 
     Widget body(bool hovered) {
-      final small = theme.textStyle.copyWith(
-        fontSize: 12,
-        color: colors.mutedForeground,
-      );
       final text = Padding(
-        padding: EdgeInsetsDirectional.fromSTEB(
-          compact ? 12 : 16,
-          compact ? 12 : 16,
-          (compact ? 12 : 16) + endRoom,
-          compact ? 12 : 16,
-        ),
+        padding: covered
+            ? EdgeInsetsDirectional.fromSTEB(
+                padding.left,
+                padding.top,
+                48,
+                padding.bottom,
+              )
+            : padding,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 4,
+          spacing: theme.spacingXs,
           children: [
             if (site != null || metadata.siteIcon != null)
               Row(
                 spacing: 6,
                 children: [
                   if (metadata.siteIcon != null)
-                    Image(
-                      image: metadata.siteIcon!,
-                      width: 16,
-                      height: 16,
-                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(
+                        math.min(theme.spacingXs, theme.radiusLg),
+                      ),
+                      child: Image(
+                        image: metadata.siteIcon!,
+                        width: 16,
+                        height: 16,
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      ),
                     ),
                   if (site != null)
                     Flexible(
@@ -183,7 +310,9 @@ class RefractionLinkPreview extends StatelessWidget {
                         showHost ? '$site · $host' : site,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: small,
+                        style: type.caption
+                            .copyWith(color: colors.mutedForeground)
+                            .merge(look?.siteStyle),
                       ),
                     ),
                 ],
@@ -192,19 +321,23 @@ class RefractionLinkPreview extends StatelessWidget {
               title,
               maxLines: compact ? 1 : 2,
               overflow: TextOverflow.ellipsis,
-              style: theme.textStyle.copyWith(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: colors.cardForeground,
-                decoration: hovered ? TextDecoration.underline : null,
-              ),
+              style: type.title
+                  // A step above the text, and as large as it in a small one.
+                  .apply(fontSizeFactor: compact ? 0.7 : 0.8)
+                  .copyWith(color: colors.cardForeground)
+                  .merge(look?.titleStyle)
+                  .copyWith(
+                    decoration: hovered ? TextDecoration.underline : null,
+                  ),
             ),
             if (description != null)
               Text(
                 description,
                 maxLines: compact ? 1 : 3,
                 overflow: TextOverflow.ellipsis,
-                style: small,
+                style: type.body
+                    .copyWith(color: colors.mutedForeground)
+                    .merge(look?.descriptionStyle),
               ),
           ],
         ),
@@ -220,7 +353,7 @@ class RefractionLinkPreview extends StatelessWidget {
             ? (width / height).clamp(1, 4)
             : 1200 / 630,
         child: ColoredBox(
-          color: colors.muted,
+          color: look?.imageBackground ?? colors.muted,
           child: Image(
             image: image,
             fit: BoxFit.cover,
@@ -232,10 +365,19 @@ class RefractionLinkPreview extends StatelessWidget {
         return Row(
           children: [
             Padding(
-              padding: const EdgeInsetsDirectional.only(start: 12),
+              padding: EdgeInsetsDirectional.only(
+                start: padding.left,
+                top: padding.top,
+                bottom: padding.bottom,
+              ),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(theme.radiusSm),
-                child: SizedBox(width: 64, child: picture),
+                borderRadius:
+                    look?.thumbnailRadius ??
+                    BorderRadius.circular(theme.radiusSm),
+                child: SizedBox(
+                  width: look?.thumbnailSize ?? 64,
+                  child: picture,
+                ),
               ),
             ),
             Expanded(child: text),
@@ -249,7 +391,14 @@ class RefractionLinkPreview extends StatelessWidget {
           DecoratedBox(
             position: DecorationPosition.foreground,
             decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: colors.border)),
+              border: borderWidth > 0
+                  ? Border(
+                      bottom: BorderSide(
+                        color: borderColor,
+                        width: borderWidth,
+                      ),
+                    )
+                  : null,
             ),
             child: picture,
           ),
@@ -258,27 +407,39 @@ class RefractionLinkPreview extends StatelessWidget {
       );
     }
 
-    final radius = BorderRadius.circular(theme.radiusLg);
-    Widget card(bool hovered, bool focused) => Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: hovered
-            ? Color.alphaBlend(
-                colors.accent.withValues(alpha: 0.5),
-                colors.card,
-              )
-            : colors.card,
-        borderRadius: radius,
-      ),
-      foregroundDecoration: BoxDecoration(
-        borderRadius: radius,
-        border: Border.all(
-          color: focused ? colors.ring : colors.border,
-          width: focused ? 2 : 1,
+    Widget card(BuildContext context, bool hovered, bool focused) {
+      final line = hovered
+          ? look?.hoverBorderColor ??
+                look?.borderColor ??
+                colors.foreground.withValues(alpha: 0.25)
+          : borderColor;
+      return AnimatedContainer(
+        duration: motionOf(context),
+        curve: theme.motionCurve,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: hovered
+              ? look?.hoverBackground ?? cardHover(theme, background)
+              : background,
+          borderRadius: radius,
+          boxShadow: look?.shadow,
         ),
-      ),
-      child: ExcludeSemantics(child: body(hovered)),
-    );
+        // Over the picture, which reaches to the edge.
+        foregroundDecoration: focused
+            ? cardRing(
+                theme,
+                color: look?.focusRingColor ?? colors.ring,
+                borderRadius: radius,
+              )
+            : BoxDecoration(
+                borderRadius: radius,
+                border: borderWidth > 0
+                    ? Border.all(color: line, width: borderWidth)
+                    : null,
+              ),
+        child: ExcludeSemantics(child: body(hovered)),
+      );
+    }
 
     final from = siteName ?? host;
     final name = from == title ? title : '$title, $from';
@@ -287,7 +448,7 @@ class RefractionLinkPreview extends StatelessWidget {
             container: true,
             label: name,
             hint: description,
-            child: card(false, false),
+            child: card(context, false, false),
           )
         : Pressable(
             link: true,
@@ -297,12 +458,12 @@ class RefractionLinkPreview extends StatelessWidget {
               hint: description,
               link: true,
               linkUrl: uri,
-              child: card(hovered, focused),
+              child: card(context, hovered, focused),
             ),
           );
 
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 448),
+      constraints: BoxConstraints(maxWidth: look?.maxWidth ?? 448),
       child: dismiss == null
           ? main
           : Stack(
@@ -318,6 +479,7 @@ class RefractionLinkPreview extends StatelessWidget {
                     size: RefractionIconButtonSize.sm,
                     minTapTarget: 36,
                     onPressed: dismiss,
+                    style: look?.dismissButton,
                   ),
                 ),
               ],

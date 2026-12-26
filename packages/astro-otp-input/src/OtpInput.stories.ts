@@ -7,9 +7,9 @@ const meta = {
     length: { control: 'number' },
     value: { control: 'text' },
     autoFocus: { control: 'boolean' },
-    type: { control: 'text' },
+    type: { control: 'select', options: ['number', 'text'] },
     disabled: { control: 'boolean' },
-    size: { control: 'select', options: ['sm', 'default', 'lg', 'icon'] },
+    size: { control: 'select', options: ['sm', 'default', 'lg'] },
     name: { control: 'text' },
   },
 }
@@ -18,10 +18,10 @@ export default meta
 
 export const Default = {
   args: {
-    length: 0,
+    length: 6,
     value: '',
     autoFocus: false,
-    type: '',
+    type: 'number',
     disabled: false,
     size: 'default',
     name: '',

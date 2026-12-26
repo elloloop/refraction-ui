@@ -13,12 +13,15 @@ import {
   EVENT_CALENDAR_DEFAULT_MAX_EVENTS_PER_CELL,
   getEventCalendarEventDays,
   getEventCalendarOverflow,
+  getEventCalendarPlaceholders,
   layoutEventCalendarDay,
   splitEventCalendarEvents,
   splitEventCalendarMonthEvents,
   stackEventCalendarSpans,
+  widenEventCalendarDay,
   type EventCalendarEvent,
   type EventCalendarMonthItem,
+  type EventCalendarPlaceholder,
   type EventCalendarPositionedSegment,
   type EventCalendarSpanStack,
 } from './event-calendar-layout.js'
@@ -61,6 +64,8 @@ export interface EventCalendarLabels {
   showMore: (count: number, dayLabel: string) => string
   /** Event count appended to a month cell's accessible name. */
   eventCount: (count: number) => string
+  /** Announced while the events are on their way. */
+  loading: string
 }
 
 export const EVENT_CALENDAR_DEFAULT_LABELS: EventCalendarLabels = {
@@ -75,6 +80,7 @@ export const EVENT_CALENDAR_DEFAULT_LABELS: EventCalendarLabels = {
   more: (count) => `+${count} more`,
   showMore: (count, dayLabel) => `Show ${count} more ${count === 1 ? 'event' : 'events'} on ${dayLabel}`,
   eventCount: (count) => (count === 0 ? 'No events' : `${count} ${count === 1 ? 'event' : 'events'}`),
+  loading: 'Loading…',
 }
 
 /** Merge partial label overrides onto the defaults. */
@@ -231,6 +237,8 @@ export interface EventCalendarOptions {
   slotMinutes?: number
   maxEventsPerCell?: number
   labels?: Partial<EventCalendarLabels>
+  /** The events are on their way. */
+  loading?: boolean
 }
 
 /** Everything an adapter needs to render one view, computed purely from options. */
@@ -240,6 +248,7 @@ export interface EventCalendarModel {
   weekStartsOn: EventCalendarWeekday
   locale: string
   labels: EventCalendarLabels
+  /** The hours shown: those asked for, and more where an event would have no place in them. */
   grid: EventCalendarTimeGrid
   /** Header title for the period. */
   title: string
@@ -255,6 +264,10 @@ export interface EventCalendarModel {
   now: EventCalendarNowPosition | null
   /** Month rows of cells (month view). */
   weeks: EventCalendarMonthCell[][]
+  /** The events are on their way. */
+  loading: boolean
+  /** What stands for the events of each visible day, while they load and there are none to show. Otherwise empty. */
+  placeholders: EventCalendarPlaceholder[][]
   /** Display strings for an event (memoised per id). */
   describeEvent: (event: EventCalendarEvent) => EventCalendarEventText
   /** Root ARIA attributes (`role="region"` + label). */
@@ -297,10 +310,12 @@ export function createEventCalendar(options: EventCalendarOptions): EventCalenda
     weekStartsOn = EVENT_CALENDAR_DEFAULT_WEEK_STARTS_ON,
     locale = EVENT_CALENDAR_DEFAULT_LOCALE,
     maxEventsPerCell = EVENT_CALENDAR_DEFAULT_MAX_EVENTS_PER_CELL,
+    loading = false,
   } = options
   const labels = resolveEventCalendarLabels(options.labels)
-  const grid = resolveEventCalendarTimeGrid(options)
   const visible = getEventCalendarVisibleDays(view, date, weekStartsOn)
+  const asked = resolveEventCalendarTimeGrid(options)
+  const grid = view === 'month' ? asked : { ...asked, ...widenEventCalendarDay(events, visible, asked) }
   const month = view === 'month' ? date.slice(0, YEAR_MONTH_LENGTH) : null
   const days = visible.map((day) => buildDayInfo(day, { locale, now, month }))
 
@@ -326,10 +341,14 @@ export function createEventCalendar(options: EventCalendarOptions): EventCalenda
     grid,
     title: formatEventCalendarTitle(view, date, visible, locale),
     days,
+    loading,
     describeEvent,
     ariaProps: { role: 'region', 'aria-label': labels.calendar },
     dataAttributes: { 'data-view': view },
   }
+
+  const placeholdersFor = (events: readonly unknown[]) =>
+    loading && events.length === 0 ? getEventCalendarPlaceholders(days.length, grid) : []
 
   if (view === 'month') {
     const items = splitEventCalendarMonthEvents(events, visible)
@@ -346,7 +365,15 @@ export function createEventCalendar(options: EventCalendarOptions): EventCalenda
     for (let start = 0; start < cells.length; start += EVENT_CALENDAR_DAYS_PER_WEEK) {
       weeks.push(cells.slice(start, start + EVENT_CALENDAR_DAYS_PER_WEEK))
     }
-    return { ...base, slots: [], allDay: { segments: [], rowCount: 0 }, timed: [], now: null, weeks }
+    return {
+      ...base,
+      slots: [],
+      allDay: { segments: [], rowCount: 0 },
+      timed: [],
+      now: null,
+      weeks,
+      placeholders: placeholdersFor(items.flat()).map((blocks) => blocks.slice(0, maxEventsPerCell)),
+    }
   }
 
   const split = splitEventCalendarEvents(events, visible, grid)
@@ -361,5 +388,6 @@ export function createEventCalendar(options: EventCalendarOptions): EventCalenda
     timed: split.timed.map((segments) => layoutEventCalendarDay(segments, grid)),
     now: getEventCalendarNowPosition(now, visible, grid),
     weeks: [],
+    placeholders: placeholdersFor([...split.allDay, ...split.timed.flat()]),
   }
 }

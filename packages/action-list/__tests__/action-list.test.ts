@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { createActionListItem, actionListItemVariants } from '../src/index.js'
+import { createActionListItem, actionListItemVariants, actionListTokens } from '../src/index.js'
+import * as exported from '../src/index.js'
 
 describe('createActionListItem', () => {
   it('defaults to an enabled, default-density row', () => {
@@ -21,7 +22,20 @@ describe('createActionListItem', () => {
 
 describe('actionListItemVariants', () => {
   it('pads by density', () => {
-    expect(actionListItemVariants()).toContain('py-3')
-    expect(actionListItemVariants({ density: 'compact' })).toContain('py-2')
+    expect(actionListItemVariants()).toContain('py-[var(--rfr-action-list-padding-y,0.75rem)]')
+    expect(actionListItemVariants({ density: 'compact' })).toContain(
+      'py-[var(--rfr-action-list-padding-y-compact,0.5rem)]',
+    )
+  })
+
+  it('reads every custom property it declares, with the fallback it declares', () => {
+    const classes = [
+      ...Object.values(exported).filter((value) => typeof value === 'string'),
+      actionListItemVariants(),
+      actionListItemVariants({ density: 'compact' }),
+    ].join(' ')
+    for (const { variable, fallback } of Object.values(actionListTokens.tokens)) {
+      expect(classes).toContain(`var(${variable},${fallback})`)
+    }
   })
 })

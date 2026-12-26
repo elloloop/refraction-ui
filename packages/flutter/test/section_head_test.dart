@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'theme_sweep.dart';
+
 void main() {
   Widget buildTestApp(Widget child) {
     return MaterialApp(
@@ -55,5 +57,94 @@ void main() {
     );
 
     expect(find.byType(Center), findsNothing);
+  });
+
+  /// [child] in a theme that has [themed] as its own style.
+  Widget styled(Widget child, [RefractionComponentStyle<dynamic>? themed]) =>
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.minimalLight().copyWith(
+            componentStyles: [?themed],
+          ),
+          child: Scaffold(
+            body: Align(alignment: Alignment.topLeft, child: child),
+          ),
+        ),
+      );
+
+  TextStyle styleOf(WidgetTester tester, String text) => tester
+      .widget<RichText>(
+        find.descendant(of: find.text(text), matching: find.byType(RichText)),
+      )
+      .text
+      .style!;
+
+  expectReadableInEveryTheme(
+    'a section head',
+    () => const Column(
+      spacing: 24,
+      children: [
+        RefractionSectionHead(
+          kicker: Text('Features'),
+          title: Text('Everything in one place'),
+          lede: Text('Plan, write and publish without leaving the page.'),
+        ),
+        RefractionSectionHead(
+          align: RefractionSectionHeadAlign.left,
+          kicker: Text('Guides'),
+          title: Text('Start here'),
+          lede: Text('Ten minutes from nothing to a first page.'),
+        ),
+      ],
+    ),
+  );
+
+  testWidgets('its style goes before the theme, and the theme before tokens', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      styled(const RefractionSectionHead(title: Text('Start here'))),
+    );
+    expect(styleOf(tester, 'Start here').fontSize, 32);
+
+    const themed = RefractionSectionHeadStyle(
+      titleStyle: TextStyle(fontSize: 40, letterSpacing: 1),
+    );
+    await tester.pumpWidget(
+      styled(const RefractionSectionHead(title: Text('Start here')), themed),
+    );
+    expect(styleOf(tester, 'Start here').fontSize, 40);
+
+    await tester.pumpWidget(
+      styled(
+        const RefractionSectionHead(
+          title: Text('Start here'),
+          style: RefractionSectionHeadStyle(
+            titleStyle: TextStyle(fontSize: 48),
+          ),
+        ),
+        themed,
+      ),
+    );
+    expect(styleOf(tester, 'Start here').fontSize, 48);
+    expect(styleOf(tester, 'Start here').letterSpacing, 1);
+  });
+
+  testWidgets('its title is a heading', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      styled(const RefractionSectionHead(title: Text('Start here'))),
+    );
+    final title = tester.getSemantics(find.text('Start here'));
+    expect(title, isSemantics(label: 'Start here', isHeader: true));
+    expect(title.getSemanticsData().headingLevel, 2);
+
+    await tester.pumpWidget(
+      styled(
+        const RefractionSectionHead(title: Text('Start here'), headingLevel: 1),
+      ),
+    );
+    expect(tester.getSemantics(find.text('Start here')).headingLevel, 1);
+    semantics.dispose();
   });
 }

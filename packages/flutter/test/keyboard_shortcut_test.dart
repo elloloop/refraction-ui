@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'theme_sweep.dart';
+import 'widget_test_helper.dart';
+
 Widget _build(Widget child) {
   return MaterialApp(
     home: RefractionTheme(
@@ -449,5 +452,97 @@ void main() {
         }
       });
     }
+  });
+
+  expectReadableInEveryTheme(
+    'a shortcut',
+    () => const Column(
+      children: [
+        RefractionKeyboardShortcut(
+          keys: ['Meta', 'Shift', 'k'],
+          forceMacDisplay: true,
+        ),
+        RefractionKeyboardShortcut(
+          keys: ['Ctrl', 'Shift', 'k'],
+          forceMacDisplay: false,
+        ),
+      ],
+    ),
+  );
+
+  testWidgets('outside a Mac each key has a badge of its own', (tester) async {
+    await tester.pumpWidget(
+      _build(
+        const RefractionKeyboardShortcut(
+          keys: ['Ctrl', 'k'],
+          forceMacDisplay: false,
+        ),
+      ),
+    );
+    Iterable<Container> boxes() => tester
+        .widgetList<Container>(find.byType(Container))
+        .where((box) => box.decoration != null);
+    expect(boxes(), hasLength(2));
+    expect(find.text('+'), findsOneWidget);
+    expect(tester.getSize(find.byWidget(boxes().last)).height, 20);
+
+    await tester.pumpWidget(
+      _build(
+        const RefractionKeyboardShortcut(
+          keys: ['Meta', 'k'],
+          forceMacDisplay: true,
+        ),
+      ),
+    );
+    expect(boxes(), hasLength(1));
+  });
+
+  testWidgets('a style beats the theme style, which beats the tokens', (
+    tester,
+  ) async {
+    const own = Color(0xFF112233);
+    const brand = Color(0xFF445566);
+    final data = RefractionThemeData.light().copyWith(
+      componentStyles: const [
+        RefractionKeyboardShortcutStyle(
+          background: brand,
+          foreground: brand,
+          height: 30,
+        ),
+      ],
+    );
+    Future<(Color?, Color?, double)> show(
+      RefractionThemeData theme, [
+      RefractionKeyboardShortcutStyle? style,
+    ]) async {
+      await tester.pumpWidget(
+        themed(
+          RefractionKeyboardShortcut(
+            keys: const ['k'],
+            forceMacDisplay: true,
+            style: style,
+          ),
+          theme: theme,
+        ),
+      );
+      final box = tester.widget<Container>(find.byType(Container));
+      return (
+        (box.decoration! as BoxDecoration).color,
+        tester.widget<Text>(find.text('K')).style?.color,
+        tester.getSize(find.byType(Container)).height,
+      );
+    }
+
+    expect(await show(data), (brand, brand, 30));
+    expect(
+      await show(data, const RefractionKeyboardShortcutStyle(background: own)),
+      (own, brand, 30),
+    );
+    final plain = RefractionThemeData.light();
+    expect(await show(plain), (
+      plain.colors.muted,
+      plain.colors.mutedForeground,
+      20,
+    ));
   });
 }

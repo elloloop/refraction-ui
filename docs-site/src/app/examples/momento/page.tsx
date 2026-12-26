@@ -1,5 +1,6 @@
 'use client'
 
+import { siteFile } from '@/app/components/site-files'
 import Link from 'next/link'
 import { PageShell } from '@refraction-ui/react-app-shell'
 import { ThemeConfigPanel } from '@/components/theme-config-panel'
@@ -51,12 +52,12 @@ export default function MomentoLandingPage() {
                   </div>
                   <div className="mt-8 grid grid-cols-3 gap-2 w-full">
                     {[
-                      '/assets/people/ea/ea-4-portrait.jpg',
-                      '/assets/scenes/scene-cafe.jpg',
-                      '/assets/people/me/me-3-portrait.jpg',
-                      '/assets/animals/dogs/dog-4-portrait.jpg',
-                      '/assets/people/am/am-4-portrait.jpg',
-                      '/assets/scenes/scene-park.jpg'
+                      siteFile('assets/people/ea/ea-4-portrait.jpg'),
+                      siteFile('assets/scenes/scene-cafe.jpg'),
+                      siteFile('assets/people/me/me-3-portrait.jpg'),
+                      siteFile('assets/animals/dogs/dog-4-portrait.jpg'),
+                      siteFile('assets/people/am/am-4-portrait.jpg'),
+                      siteFile('assets/scenes/scene-park.jpg')
                     ].map((src, i) => (
                       <div key={i} className="aspect-square rounded-lg bg-white/20 overflow-hidden">
                         <img src={src} alt="Gallery item" className="w-full h-full object-cover" />

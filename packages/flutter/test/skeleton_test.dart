@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+import 'package:refraction_ui/src/theme/hsl_color.dart';
+
+import 'theme_sweep.dart';
+import 'widget_test_helper.dart';
 
 void main() {
   Widget buildApp(Widget child) {
@@ -40,27 +44,33 @@ void main() {
       );
     });
 
-    testWidgets('has the muted colour, or the one it is given', (tester) async {
-      Color? color() =>
-          (tester
-                      .widget<Container>(
-                        find.descendant(
-                          of: find.byType(RefractionSkeleton),
-                          matching: find.byType(Container),
-                        ),
-                      )
-                      .decoration!
-                  as BoxDecoration)
-              .color;
-      await tester.pumpWidget(
-        buildApp(const RefractionSkeleton(animate: false)),
-      );
-      expect(color(), RefractionThemeData.light().colors.muted);
-      await tester.pumpWidget(
-        buildApp(const RefractionSkeleton(animate: false, color: Colors.teal)),
-      );
-      expect(color(), Colors.teal);
-    });
+    testWidgets(
+      'has a wash that shows on every surface, or the colour it is given',
+      (tester) async {
+        Color? color() =>
+            (tester
+                        .widget<Container>(
+                          find.descendant(
+                            of: find.byType(RefractionSkeleton),
+                            matching: find.byType(Container),
+                          ),
+                        )
+                        .decoration!
+                    as BoxDecoration)
+                .color;
+        await tester.pumpWidget(
+          buildApp(const RefractionSkeleton(animate: false)),
+        );
+        final colors = RefractionThemeData.light().colors;
+        expect(color(), colors.mutedForeground.withValues(alpha: 0.14));
+        await tester.pumpWidget(
+          buildApp(
+            const RefractionSkeleton(animate: false, color: Colors.teal),
+          ),
+        );
+        expect(color(), Colors.teal);
+      },
+    );
 
     testWidgets('circular shape mirrors width into height', (
       WidgetTester tester,
@@ -129,5 +139,86 @@ void main() {
 
       expect(find.byType(RefractionSkeleton), findsNWidgets(4));
     });
+  });
+
+  testWidgets('holds still under reduced motion', (tester) async {
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(disableAnimations: true),
+        child: RefractionTheme(
+          data: RefractionThemeData.light(),
+          child: const RefractionSkeleton(width: 100, height: 100),
+        ),
+      ),
+    );
+    expect(tester.hasRunningAnimations, isFalse);
+    expect(opacityOf(tester), 1);
+  });
+
+  testWidgets('leaves no room after the last line', (tester) async {
+    await tester.pumpWidget(
+      themed(const RefractionSkeletonText(animate: false), width: 300),
+    );
+    // Three lines of 16 and two gaps of 8.
+    expect(tester.getSize(find.byType(RefractionSkeletonText)).height, 64);
+  });
+
+  testWidgets('can be told from the page and a card in every theme', (
+    tester,
+  ) async {
+    for (final MapEntry(key: name, value: data) in themeSweep.entries) {
+      final wash = data.colors.mutedForeground.withValues(alpha: 0.14);
+      for (final surface in [data.colors.background, data.colors.card]) {
+        final drawn = Color.alphaBlend(wash, surface);
+        expect(
+          ColorMath.contrast(drawn, surface),
+          greaterThan(1.1),
+          reason: name,
+        );
+      }
+    }
+  });
+
+  testWidgets('a style beats the theme style, which beats the tokens', (
+    tester,
+  ) async {
+    const own = Color(0xFF112233);
+    const brand = Color(0xFF445566);
+    final theme = RefractionThemeData.minimalLight().copyWith(
+      componentStyles: const [
+        RefractionSkeletonStyle(
+          color: brand,
+          borderRadius: BorderRadius.zero,
+          textHeight: 10,
+          lineGap: 4,
+        ),
+      ],
+    );
+    BoxDecoration box() =>
+        tester.widget<Container>(find.byType(Container).last).decoration!
+            as BoxDecoration;
+
+    await tester.pumpWidget(
+      themed(const RefractionSkeleton(animate: false), theme: theme),
+    );
+    expect(box().color, brand);
+    expect(box().borderRadius, BorderRadius.zero);
+
+    await tester.pumpWidget(
+      themed(
+        const RefractionSkeleton(
+          animate: false,
+          style: RefractionSkeletonStyle(color: own),
+        ),
+        theme: theme,
+      ),
+    );
+    expect(box().color, own);
+    expect(box().borderRadius, BorderRadius.zero);
+
+    await tester.pumpWidget(
+      themed(const RefractionSkeletonText(animate: false), theme: theme),
+    );
+    expect(tester.getSize(find.byType(RefractionSkeletonText)).height, 38);
   });
 }

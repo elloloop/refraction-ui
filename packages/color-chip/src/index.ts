@@ -13,6 +13,7 @@ export {
 } from './color-chip.js'
 
 export {
+  colorChipTokens,
   colorChipVariants,
   colorChipWashClasses,
   colorChipDotClasses,

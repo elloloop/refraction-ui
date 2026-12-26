@@ -2,10 +2,13 @@
 import {
   contentBounds,
   miniScale,
-  worldToMini,
+  miniOffset,
+  itemRectInMini,
   viewportRectInMini,
+  clipToMini,
   createMiniMap,
   miniMapVariants,
+  miniMapContentClass,
   miniMapDotClass,
   miniMapViewportClass,
   type MiniMapItem,
@@ -22,7 +25,7 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   width?: number
   /** Height of the minimap box in px. */
   height?: number
-  /** Padding inset in px (applied to all sides). */
+  /** The least room in px between the content and each side. */
   padding?: number
 }
 
@@ -33,42 +36,41 @@ const {
   height = 140,
   padding = 8,
   class: className,
+  style,
   ...rest
 } = Astro.props
 
 const bounds = contentBounds(items)
 const scale = miniScale(bounds, width, height, padding)
+const start = miniOffset(bounds, scale, width, height)
 const { ariaProps, dataAttributes } = createMiniMap()
+const size = { width: `${width}px`, height: `${height}px` }
 
-const viewportRect = viewport != null
-  ? viewportRectInMini(viewport, bounds, scale, padding)
-  : null
+const viewportRect = viewport
+  && clipToMini(viewportRectInMini(viewport, bounds, scale, start), width, height)
+const place = ({ x, y, width, height }: Rect) =>
+  `left:${x}px;top:${y}px;width:${width}px;height:${height}px`
 ---
 
 <div
   class={cn(miniMapVariants({ interactive: 'false' }), className)}
-  style={`width:${width}px;height:${height}px;position:relative`}
-  {...ariaProps}
-  {...dataAttributes}
-  {...rest}
+  style={typeof style === 'string' ? [size, style] : { ...size, ...style }}
+  {...{ ...ariaProps, ...dataAttributes, ...rest }}
 >
-  {items.map((item) => {
-    const pos = worldToMini(item, bounds, scale, padding)
-    const w = Math.max(4, (item.width ?? 8) * scale)
-    const h = Math.max(4, (item.height ?? 8) * scale)
-    return (
+  <div class={miniMapContentClass}>
+    {items.map((item) => (
       <span
         class={miniMapDotClass}
-        style={`position:absolute;left:${pos.x}px;top:${pos.y}px;width:${w}px;height:${h}px`}
+        style={place(itemRectInMini(item, bounds, scale, start))}
         aria-hidden="true"
       />
-    )
-  })}
-  {viewportRect != null && (
-    <span
-      class={miniMapViewportClass}
-      style={`position:absolute;left:${viewportRect.x}px;top:${viewportRect.y}px;width:${viewportRect.width}px;height:${viewportRect.height}px`}
-      aria-hidden="true"
-    />
-  )}
+    ))}
+    {viewportRect && (
+      <span
+        class={miniMapViewportClass}
+        style={place(viewportRect)}
+        aria-hidden="true"
+      />
+    )}
+  </div>
 </div>

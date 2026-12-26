@@ -1,8 +1,34 @@
 ---
-import { DEFAULT_CATEGORIES, type CookieCategory } from '@refraction-ui/cookie-consent'
-import { cn } from '@refraction-ui/shared'
+import {
+  DEFAULT_CATEGORIES,
+  cookieConsentBackButtonClass,
+  cookieConsentBadgeClass,
+  cookieConsentCategoryClass,
+  cookieConsentCheckboxClass,
+  cookieConsentClass,
+  cookieConsentDescriptionClass,
+  cookieConsentDetailClass,
+  cookieConsentHeaderClass,
+  cookieConsentIconClass,
+  cookieConsentLabelClass,
+  cookieConsentLinkClass,
+  cookieConsentListClass,
+  cookieConsentOutlineButtonClass,
+  cookieConsentPanelClass,
+  cookieConsentPositionClass,
+  cookieConsentPrimaryButtonClass,
+  cookieConsentPromptActionsClass,
+  cookieConsentPromptClass,
+  cookieConsentQuietButtonClass,
+  cookieConsentSettingsActionsClass,
+  cookieConsentSettingsClass,
+  cookieConsentTextClass,
+  cookieConsentTitleClass,
+  type CookieCategory,
+} from '@refraction-ui/cookie-consent'
+import { cn, generateId } from '@refraction-ui/shared'
 
-interface Props {
+interface Props extends astroHTML.JSX.HTMLAttributes {
   categories?: CookieCategory[]
   title?: string
   description?: string
@@ -11,20 +37,21 @@ interface Props {
   position?: 'bottom' | 'top'
   version?: string
   storageKey?: string
-  class?: string
 }
 
 const {
   categories = DEFAULT_CATEGORIES,
   title = 'We use cookies',
-  description = 'We use cookies to run the site, remember your preferences, and measure traffic. Choose which categories to allow.',
+  description = 'We use cookies to run the site, remember your preferences, and measure traffic. Choose which to allow.',
   policyUrl,
   policyLabel = 'Cookie policy',
   position = 'bottom',
   version = '',
   storageKey = 'rfr-cookie-consent',
   class: className,
+  ...props
 } = Astro.props
+const id = generateId('rfr-cookie-consent')
 ---
 
 <!-- Hidden by default; the script reveals it only when consent is needed (avoids a flash for returning visitors). -->
@@ -32,115 +59,138 @@ const {
   data-rfr-cookie-consent
   data-version={version}
   data-storage-key={storageKey}
-  hidden
-  role="dialog"
-  aria-label="Cookie consent"
-  class={cn('fixed inset-x-0 z-50 p-4', position === 'bottom' ? 'bottom-0' : 'top-0', className)}
+  class={cn(cookieConsentClass, cookieConsentPositionClass[position], className)}
+  {...{ hidden: true, role: 'dialog', 'aria-label': 'Cookie consent', 'aria-modal': 'false', ...props }}
 >
-  <div class="mx-auto max-w-2xl overflow-hidden rounded-2xl border border-border bg-background shadow-lg">
-    <div data-rfr-cc-prompt class="flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
-      <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-xl" aria-hidden="true">🍪</div>
-      <div class="min-w-0 flex-1">
-        <p class="text-sm font-semibold">{title}</p>
-        <p class="mt-0.5 text-sm leading-relaxed text-muted-foreground">
+  <div class={cookieConsentPanelClass}>
+    <div data-rfr-cc-prompt class={cookieConsentPromptClass}>
+      <div class={cookieConsentIconClass} aria-hidden="true">🍪</div>
+      <div class={cookieConsentTextClass}>
+        <p class={cookieConsentTitleClass}>{title}</p>
+        <p class={cookieConsentDescriptionClass}>
           {description}
           {policyUrl && (
-            <a href={policyUrl} target="_blank" rel="noreferrer" class="font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"> {policyLabel}</a>
+            <>{' '}<a href={policyUrl} target="_blank" rel="noreferrer" class={cookieConsentLinkClass}>{policyLabel}</a></>
           )}
         </p>
       </div>
-      <div class="flex flex-wrap items-center gap-2 sm:shrink-0">
-        <button type="button" data-rfr-cc-manage class="text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">Customize</button>
-        <button type="button" data-rfr-cc-reject class="inline-flex items-center rounded-lg border border-border px-3.5 py-2 text-sm font-medium hover:bg-accent">Reject all</button>
-        <button type="button" data-rfr-cc-accept class="inline-flex items-center rounded-lg bg-primary px-3.5 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">Accept all</button>
+      <div class={cookieConsentPromptActionsClass}>
+        <button type="button" data-rfr-cc-manage class={cookieConsentQuietButtonClass}>Customize</button>
+        <button type="button" data-rfr-cc-reject class={cookieConsentOutlineButtonClass}>Reject all</button>
+        <button type="button" data-rfr-cc-accept class={cookieConsentPrimaryButtonClass}>Accept all</button>
       </div>
     </div>
 
-    <div data-rfr-cc-settings hidden class="space-y-2 p-5">
-      <p class="text-sm font-semibold">Cookie preferences</p>
-      {categories.map((cat) => (
-        <label class="flex items-center justify-between gap-4 rounded-xl border border-border p-3">
-          <span class="min-w-0">
-            <span class="block text-sm font-medium">{cat.label}</span>
-            {cat.description && <span class="mt-0.5 block text-xs text-muted-foreground">{cat.description}</span>}
-          </span>
-          {cat.required ? (
-            <span class="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">Always on</span>
-          ) : (
-            <input type="checkbox" data-rfr-cc-cat={cat.id} aria-label={cat.label} class="h-5 w-5 accent-[hsl(var(--primary))]" />
-          )}
-          {cat.required && <input type="checkbox" data-rfr-cc-cat={cat.id} checked disabled hidden />}
-        </label>
-      ))}
-      <div class="flex flex-wrap items-center gap-2 pt-1">
-        <button type="button" data-rfr-cc-back class="text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">← Back</button>
-        <button type="button" data-rfr-cc-accept class="inline-flex items-center rounded-lg border border-border px-3.5 py-2 text-sm font-medium hover:bg-accent sm:ml-auto">Accept all</button>
-        <button type="button" data-rfr-cc-save class="inline-flex items-center rounded-lg bg-primary px-3.5 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">Save preferences</button>
+    <div data-rfr-cc-settings hidden class={cookieConsentSettingsClass}>
+      <div class={cookieConsentHeaderClass}>
+        <div class={cookieConsentIconClass} aria-hidden="true">🍪</div>
+        <div class={cookieConsentTextClass}>
+          <p data-rfr-cc-settings-title tabindex="-1" class={cookieConsentTitleClass}>Cookie preferences</p>
+          <p class={cookieConsentDetailClass}>Toggle the categories you want to allow.</p>
+        </div>
+      </div>
+      <div class={cookieConsentListClass}>
+        {categories.map((cat) => (
+          <label class={cookieConsentCategoryClass}>
+            <span class={cookieConsentTextClass}>
+              <span class={cookieConsentLabelClass}>{cat.label}</span>
+              {cat.description && <span id={`${id}-${cat.id}`} class={cookieConsentDetailClass}>{cat.description}</span>}
+            </span>
+            {cat.required ? (
+              <span class={cookieConsentBadgeClass}>Always on</span>
+            ) : (
+              <input
+                type="checkbox"
+                role="switch"
+                data-rfr-cc-cat={cat.id}
+                aria-label={cat.label}
+                aria-describedby={cat.description ? `${id}-${cat.id}` : undefined}
+                class={cookieConsentCheckboxClass}
+              />
+            )}
+            {cat.required && <input type="checkbox" data-rfr-cc-cat={cat.id} checked disabled hidden />}
+          </label>
+        ))}
+      </div>
+      <div class={cookieConsentSettingsActionsClass}>
+        <button type="button" data-rfr-cc-back class={cookieConsentBackButtonClass}>← Back</button>
+        <button type="button" data-rfr-cc-accept class={cookieConsentOutlineButtonClass}>Accept all</button>
+        <button type="button" data-rfr-cc-save class={cookieConsentPrimaryButtonClass}>Save preferences</button>
       </div>
     </div>
   </div>
 </div>
 
 <script>
-  document.querySelectorAll<HTMLElement>('[data-rfr-cookie-consent]').forEach((root) => {
-    const key = root.dataset.storageKey || 'rfr-cookie-consent'
-    const version = root.dataset.version || ''
-    const prompt = root.querySelector<HTMLElement>('[data-rfr-cc-prompt]')!
-    const settings = root.querySelector<HTMLElement>('[data-rfr-cc-settings]')!
+  function initCookieConsents() {
+    document.querySelectorAll<HTMLElement>('[data-rfr-cookie-consent]').forEach((root) => {
+      if (root.hasAttribute('data-rfr-cookie-consent-init')) return
+      root.setAttribute('data-rfr-cookie-consent-init', '')
+      const key = root.dataset.storageKey || 'rfr-cookie-consent'
+      const version = root.dataset.version || ''
+      const prompt = root.querySelector<HTMLElement>('[data-rfr-cc-prompt]')!
+      const settings = root.querySelector<HTMLElement>('[data-rfr-cc-settings]')!
 
-    const read = () => {
-      try {
-        const raw = localStorage.getItem(key)
-        if (!raw) return null
-        const parsed = JSON.parse(raw)
-        return parsed.version === version ? parsed : null
-      } catch {
-        return null
+      const read = () => {
+        try {
+          const raw = localStorage.getItem(key)
+          if (!raw) return null
+          const parsed = JSON.parse(raw)
+          return parsed.version === version ? parsed : null
+        } catch {
+          return null
+        }
       }
-    }
 
-    const persist = (preferences: Record<string, boolean>) => {
-      try {
-        localStorage.setItem(key, JSON.stringify({ version, preferences }))
-      } catch {
-        /* ignore */
+      const persist = (preferences: Record<string, boolean>) => {
+        try {
+          localStorage.setItem(key, JSON.stringify({ version, preferences }))
+        } catch {
+          /* ignore */
+        }
+        root.dispatchEvent(new CustomEvent('rfr:cookie-consent', { detail: preferences, bubbles: true }))
+        root.hidden = true
       }
-      root.dispatchEvent(new CustomEvent('rfr:cookie-consent', { detail: preferences, bubbles: true }))
-      root.hidden = true
-    }
 
-    const collect = (allTrue = false) => {
-      const prefs: Record<string, boolean> = {}
-      root.querySelectorAll<HTMLInputElement>('[data-rfr-cc-cat]').forEach((el) => {
-        const id = el.getAttribute('data-rfr-cc-cat') || ''
-        prefs[id] = el.disabled ? true : allTrue ? true : el.checked
-      })
-      return prefs
-    }
-
-    // Show the banner only if consent is missing/outdated.
-    if (!read()) root.hidden = false
-
-    root.addEventListener('click', (e) => {
-      const t = e.target as HTMLElement
-      if (t.closest('[data-rfr-cc-accept]')) return persist(collect(true))
-      if (t.closest('[data-rfr-cc-reject]')) {
+      const collect = (allTrue = false) => {
         const prefs: Record<string, boolean> = {}
         root.querySelectorAll<HTMLInputElement>('[data-rfr-cc-cat]').forEach((el) => {
-          prefs[el.getAttribute('data-rfr-cc-cat') || ''] = !!el.disabled
+          const id = el.getAttribute('data-rfr-cc-cat') || ''
+          prefs[id] = el.disabled ? true : allTrue ? true : el.checked
         })
-        return persist(prefs)
+        return prefs
       }
-      if (t.closest('[data-rfr-cc-save]')) return persist(collect())
-      if (t.closest('[data-rfr-cc-manage]')) {
-        prompt.hidden = true
-        settings.hidden = false
-        return
-      }
-      if (t.closest('[data-rfr-cc-back]')) {
-        settings.hidden = true
-        prompt.hidden = false
-      }
+
+      // Show the banner only if consent is missing/outdated.
+      if (!read()) root.hidden = false
+
+      root.addEventListener('click', (e) => {
+        const t = e.target as HTMLElement
+        if (t.closest('[data-rfr-cc-accept]')) return persist(collect(true))
+        if (t.closest('[data-rfr-cc-reject]')) {
+          const prefs: Record<string, boolean> = {}
+          root.querySelectorAll<HTMLInputElement>('[data-rfr-cc-cat]').forEach((el) => {
+            prefs[el.getAttribute('data-rfr-cc-cat') || ''] = !!el.disabled
+          })
+          return persist(prefs)
+        }
+        if (t.closest('[data-rfr-cc-save]')) return persist(collect())
+        if (t.closest('[data-rfr-cc-manage]')) {
+          prompt.hidden = true
+          settings.hidden = false
+          // The pressed button is gone with its view, so the focus moves along.
+          root.querySelector<HTMLElement>('[data-rfr-cc-settings-title]')?.focus()
+          return
+        }
+        if (t.closest('[data-rfr-cc-back]')) {
+          settings.hidden = true
+          prompt.hidden = false
+          root.querySelector<HTMLElement>('[data-rfr-cc-manage]')?.focus()
+        }
+      })
     })
-  })
+  }
+
+  initCookieConsents()
+  document.addEventListener('astro:after-swap', initCookieConsents)
 </script>

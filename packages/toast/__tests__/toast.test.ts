@@ -11,11 +11,14 @@ import {
 } from '../src/toast.js'
 import {
   toastVariants,
+  toastIconClass,
+  toastIconPaths,
   toastContentClass,
   toasterClass,
   toastActionClass,
   toastCloseClass,
   toastTitleClass,
+  toastTokens,
   toastDescriptionClass,
 } from '../src/toast.styles.js'
 
@@ -205,31 +208,40 @@ describe('createToastManager', () => {
 describe('toast styles', () => {
   it('returns default variant classes', () => {
     const classes = toastVariants()
-    expect(classes).toContain('rounded-lg')
-    expect(classes).toContain('bg-background')
+    expect(classes).toContain('rounded-[var(--rfr-toast-radius,var(--card-radius,var(--radius)))]')
+    expect(classes).toContain('bg-[color:var(--rfr-toast-bg,hsl(var(--popover)))]')
   })
 
   it('returns success variant classes', () => {
     const classes = toastVariants({ variant: 'success' })
-    expect(classes).toContain('border-success/50')
     expect(tokens(classes)).toEqual(
-      expect.arrayContaining(['from-success/10', 'to-success/10', 'text-success']),
+      expect.arrayContaining([
+        'border-[color:var(--rfr-toast-success-border,hsl(var(--success)/0.35))]',
+        'bg-[image:linear-gradient(var(--rfr-toast-success-bg,hsl(var(--success)/0.08)),var(--rfr-toast-success-bg,hsl(var(--success)/0.08)))]',
+        'text-[color:var(--rfr-toast-success-fg,hsl(var(--success-text,var(--success))))]',
+      ]),
     )
   })
 
   it('returns error variant classes', () => {
     const classes = toastVariants({ variant: 'error' })
-    expect(classes).toContain('border-destructive/50')
     expect(tokens(classes)).toEqual(
-      expect.arrayContaining(['from-destructive/10', 'to-destructive/10', 'text-destructive']),
+      expect.arrayContaining([
+        'border-[color:var(--rfr-toast-error-border,hsl(var(--destructive-text,var(--destructive))/0.35))]',
+        'bg-[image:linear-gradient(var(--rfr-toast-error-bg,hsl(var(--destructive-text,var(--destructive))/0.08)),var(--rfr-toast-error-bg,hsl(var(--destructive-text,var(--destructive))/0.08)))]',
+        'text-[color:var(--rfr-toast-error-fg,hsl(var(--destructive-text,var(--destructive))))]',
+      ]),
     )
   })
 
   it('returns warning variant classes', () => {
     const classes = toastVariants({ variant: 'warning' })
-    expect(classes).toContain('border-warning/50')
     expect(tokens(classes)).toEqual(
-      expect.arrayContaining(['from-warning/10', 'to-warning/10', 'text-warning']),
+      expect.arrayContaining([
+        'border-[color:var(--rfr-toast-warning-border,hsl(var(--warning)/0.35))]',
+        'bg-[image:linear-gradient(var(--rfr-toast-warning-bg,hsl(var(--warning)/0.08)),var(--rfr-toast-warning-bg,hsl(var(--warning)/0.08)))]',
+        'text-[color:var(--rfr-toast-warning-fg,hsl(var(--warning-text,var(--warning))))]',
+      ]),
     )
   })
 
@@ -416,10 +428,10 @@ describe('toastVariants – all 4 variants produce distinct classes', () => {
     expect(new Set(all).size).toBe(4)
   })
 
-  it('all variants share the base rounded-lg class', () => {
+  it('all variants share the corners', () => {
     const variants = ['default', 'success', 'error', 'warning'] as const
     for (const v of variants) {
-      expect(toastVariants({ variant: v })).toContain('rounded-lg')
+      expect(toastVariants({ variant: v })).toContain('rounded-[var(--rfr-toast-radius,var(--card-radius,var(--radius)))]')
     }
   })
 })
@@ -638,22 +650,62 @@ describe('getToastAnnouncement', () => {
 describe('toast part styles', () => {
   it('gives the action and dismiss buttons a keyboard-only focus ring', () => {
     for (const cls of [toastActionClass, toastCloseClass]) {
-      expect(cls).toContain('focus-visible:ring-2')
-      expect(cls).toContain('focus-visible:ring-ring')
-      expect(cls).toContain('focus-visible:outline-none')
-      expect(cls).not.toMatch(/(^|\s)focus:ring/)
+      expect(cls).toContain('[--rfr-button-ring:var(--rfr-toast-ring,hsl(var(--ring)))]')
+      expect(cls).toContain('focus-visible:[outline:2px_solid_var(--rfr-button-ring,hsl(var(--ring)))]')
+      expect(cls).toContain('focus-visible:[outline-offset:2px]')
+      expect(cls).not.toMatch(/(^|\s)focus:(ring|\[outline)/)
     }
   })
 
   it('drops transitions for users who prefer reduced motion', () => {
     expect(toastVariants()).toContain('motion-reduce:transition-none')
+    expect(toastVariants()).toContain('motion-reduce:animate-none')
     expect(toastActionClass).toContain('motion-reduce:transition-none')
     expect(toastCloseClass).toContain('motion-reduce:transition-none')
   })
 
   it('styles the title and the message under it', () => {
-    expect(toastTitleClass).toContain('font-semibold')
-    expect(toastDescriptionClass).toContain('text-sm')
+    expect(toastTitleClass).toContain('[font-weight:var(--rfr-toast-title-font-weight,600)]')
+    expect(toastVariants()).toContain('text-[length:var(--rfr-toast-font-size,var(--font-size-sm,0.875rem))]')
+    expect(toastDescriptionClass).toContain('text-[color:var(--rfr-toast-description-fg,hsl(var(--popover-foreground)/0.8))]')
+  })
+
+  it('reads every custom property it declares, with the fallback it declares', () => {
+    const classes = [
+      ...(['default', 'success', 'error', 'warning'] as const).map((variant) => toastVariants({ variant })),
+      toastIconClass,
+      toastTitleClass,
+      toastDescriptionClass,
+      toastActionClass,
+      toastCloseClass,
+    ].join(' ')
+    for (const { variable, fallback } of Object.values(toastTokens.tokens)) {
+      expect(classes).toContain(`var(${variable},${fallback})`)
+    }
+  })
+})
+
+describe('the icon of a toast', () => {
+  it('has a shape of its own for each status, and none for a toast without one', () => {
+    const shapes = (['success', 'error', 'warning'] as const).map((variant) => toastIconPaths[variant])
+    for (const shape of shapes) expect(shape).toMatch(/^M/)
+    expect(new Set(shapes).size).toBe(shapes.length)
+    expect(toastIconPaths.default).toBeUndefined()
+  })
+
+  it('is in the middle of the first line and keeps its size', () => {
+    for (const cls of ['h-[1lh]', 'items-center', 'self-start', 'shrink-0']) {
+      expect(toastIconClass.split(' ')).toContain(cls)
+    }
+  })
+
+  it('is carried by the entry when the caller replaces or drops it', () => {
+    const manager = createToastManager<string>()
+    manager.toast('Saved', { variant: 'success', icon: 'star', duration: 0 })
+    manager.toast('Saved', { variant: 'success', icon: false, duration: 0 })
+    manager.toast('Saved', { variant: 'success', duration: 0 })
+    expect(manager.toasts.map((entry) => entry.icon)).toEqual(['star', false, undefined])
+    expect(manager.toasts[2]).not.toHaveProperty('icon')
   })
 })
 
@@ -675,20 +727,21 @@ describe('toast surfaces are opaque', () => {
 
   it.each(variants)('%s paints an opaque background under any tint', (variant) => {
     const classes = tokens(toastVariants({ variant }))
-    expect(classes).toContain('bg-background')
+    expect(classes).toContain('bg-[color:var(--rfr-toast-bg,hsl(var(--popover)))]')
     // A translucent background color would let the page show through.
-    expect(classes.filter((c) => /^bg-[a-z-]+\/\d+$/.test(c))).toEqual([])
+    expect(classes.filter((c) => /^bg-([a-z-]+\/\d+$|\[(?!image:).*\/0)/.test(c))).toEqual([])
   })
 
   it.each(['success', 'error', 'warning'] as const)(
     '%s layers its tint as a gradient over the opaque background',
     (variant) => {
       const classes = tokens(toastVariants({ variant }))
-      expect(classes).toContain('bg-gradient-to-r')
-      const from = classes.find((c) => c.startsWith('from-'))
-      const to = classes.find((c) => c.startsWith('to-'))
+      const layer = classes.find((c) => c.startsWith('bg-[image:linear-gradient('))
+      expect(layer).toContain(`var(--rfr-toast-${variant}-bg,`)
+      const stops = layer!.slice('bg-[image:linear-gradient('.length, -')]'.length)
+      const half = (stops.length - 1) / 2
       // Same color at both stops: a flat tint, not a visible gradient.
-      expect(from?.slice('from-'.length)).toBe(to?.slice('to-'.length))
+      expect(stops.slice(0, half)).toBe(stops.slice(half + 1))
     },
   )
 })

@@ -10,8 +10,10 @@ import {
   getTimePickerInvalidMessage,
   getTimePickerKeyAction,
   getNextTimeOptionIndex,
+  computeTimePickerListPlacement,
   timePickerRootClass,
   timePickerInputVariants,
+  timePickerIconClass,
   timePickerListboxClass,
   timePickerOptionVariants,
   timePickerOptionCheckClass,
@@ -40,6 +42,46 @@ export type {
 const DEFAULT_LIST_LABEL = 'Suggested times'
 /** The HH:mm form submitted with `name`, independent of the display clock. */
 const FORM_VALUE_HOUR_CYCLE: TimePickerHourCycle = 24
+
+/** Layout can only be read in a browser; on the server the effect does nothing. */
+const useIsomorphicLayoutEffect = typeof window === 'undefined' ? React.useEffect : React.useLayoutEffect
+
+/** Scrolls the list, and nothing around it, until the option shows. */
+function revealOption(list: HTMLElement, option: HTMLElement) {
+  const top = option.offsetTop
+  const bottom = top + option.offsetHeight - list.clientHeight
+  if (top < list.scrollTop) list.scrollTop = top
+  else if (bottom > list.scrollTop) list.scrollTop = bottom
+}
+
+/** Keeps the open list inside the window, next to its field. */
+function usePlacedList(open: boolean, listRef: React.RefObject<HTMLUListElement | null>) {
+  useIsomorphicLayoutEffect(() => {
+    const list = listRef.current
+    const field = list?.parentElement?.querySelector('[role="combobox"]')
+    if (!open || !list || !field) return
+    list.style.removeProperty('--time-picker-available-height')
+    const height = list.offsetHeight
+    const place = (event?: Event) => {
+      // Scrolling the list itself moves nothing.
+      if (event?.target === list) return
+      const { side, room } = computeTimePickerListPlacement(
+        field.getBoundingClientRect(),
+        height,
+        window.innerHeight,
+      )
+      list.dataset.side = side
+      list.style.setProperty('--time-picker-available-height', `${room}px`)
+    }
+    place()
+    window.addEventListener('resize', place)
+    window.addEventListener('scroll', place, true)
+    return () => {
+      window.removeEventListener('resize', place)
+      window.removeEventListener('scroll', place, true)
+    }
+  }, [open, listRef])
+}
 
 /** The runtime locale never changes during a session, so there is nothing to subscribe to. */
 function subscribeToNothing(): () => void {
@@ -101,6 +143,12 @@ export interface TimePickerProps
   formatDuration?: TimePickerDurationFormatter
   /** Message shown for a rejected entry. Default: an English hint naming the format or range. */
   invalidMessage?: string | ((reason: TimePickerInvalidReason) => string)
+  /**
+   * Called with the reason when what was typed is rejected, and with `null` once
+   * that is over. `onValueChange` is not called for it, so `value` is still the
+   * time before: hold a save back meanwhile.
+   */
+  onInvalidChange?: (reason: TimePickerInvalidReason | null) => void
   /** Accessible name of the suggestion list. Default `Suggested times`. */
   listLabel?: string
 }
@@ -113,7 +161,7 @@ export interface TimePickerProps
  * reformatted on the locale's 12- or 24-hour clock. With the list closed ↑/↓
  * step the time; Alt+↓ (or typing, or a click) opens the suggestions, where
  * ↑/↓ move the active option and Enter picks it. Escape reverts. A rejected
- * entry sets `aria-invalid` and shows a message. Values are minutes since
+ * entry stays, sets `aria-invalid`, shows a message and holds its form back. Values are minutes since
  * midnight; the ref and native input props go to the `<input>`, `className`
  * to the root wrapper.
  */
@@ -132,6 +180,7 @@ export const TimePicker = React.forwardRef<HTMLInputElement, TimePickerProps>(
       meridiemLabels = TIME_PICKER_DEFAULT_MERIDIEM_LABELS,
       formatDuration,
       invalidMessage,
+      onInvalidChange,
       listLabel = DEFAULT_LIST_LABEL,
       name,
       id: idProp,
@@ -299,12 +348,21 @@ export const TimePicker = React.forwardRef<HTMLInputElement, TimePickerProps>(
     }
 
     // Keep the active option — or, on opening, the one nearest the value —
-    // scrolled into view. `nearest` never animates, so no motion concern.
+    // in view.
     const scrollTarget = activeIndex >= 0 ? activeIndex : findNearestTimeOptionIndex(options, value)
     const scrollValue = expanded ? options[scrollTarget]?.value : undefined
-    React.useEffect(() => {
-      if (scrollValue === undefined) return
-      optionRefs.current.get(scrollValue)?.scrollIntoView?.({ block: 'nearest' })
+    const listRef = React.useRef<HTMLUListElement>(null)
+    usePlacedList(expanded, listRef)
+    const shownRef = React.useRef(false)
+    useIsomorphicLayoutEffect(() => {
+      const list = listRef.current
+      const option = scrollValue === undefined ? undefined : optionRefs.current.get(scrollValue)
+      if (list && option) {
+        // It opens around the time it starts from, and then moves no more than it must.
+        if (shownRef.current) revealOption(list, option)
+        else list.scrollTop = option.offsetTop - (list.clientHeight - option.offsetHeight) / 2
+      }
+      shownRef.current = option !== undefined
     }, [scrollValue])
 
     const activeOption = expanded ? options[activeIndex] : undefined
@@ -328,10 +386,22 @@ export const TimePicker = React.forwardRef<HTMLInputElement, TimePickerProps>(
           : (invalidMessage ??
             getTimePickerInvalidMessage(invalidReason, { min, max, hourCycle, labels: { am, pm } }))
 
+    const inputRef = React.useRef<HTMLInputElement>(null)
+    React.useImperativeHandle(ref, () => inputRef.current as HTMLInputElement, [])
+    // A form is not sent with it, as with a time field of the browser.
+    const validity = invalidReason === null ? '' : message || invalidReason
+    React.useEffect(() => inputRef.current?.setCustomValidity(validity), [validity])
+    const toldRef = React.useRef(invalidReason)
+    React.useEffect(() => {
+      if (toldRef.current === invalidReason) return
+      toldRef.current = invalidReason
+      onInvalidChange?.(invalidReason)
+    }, [invalidReason, onInvalidChange])
+
     return (
       <div className={cn(timePickerRootClass, className)} {...api.dataAttributes}>
         <input
-          ref={ref}
+          ref={inputRef}
           id={inputId}
           type="text"
           autoComplete="off"
@@ -348,14 +418,18 @@ export const TimePicker = React.forwardRef<HTMLInputElement, TimePickerProps>(
           onBlur={handleBlur}
           onClick={handleClick}
         />
+        <span className={timePickerIconClass} aria-hidden="true">
+          <ClockIcon />
+        </span>
         {name !== undefined && (
           <input
             type="hidden"
             name={name}
-            value={value === null ? '' : formatTime(value, { hourCycle: FORM_VALUE_HOUR_CYCLE })}
+            value={value === null || invalid ? '' : formatTime(value, { hourCycle: FORM_VALUE_HOUR_CYCLE })}
           />
         )}
         <ul
+          ref={listRef}
           id={listboxId}
           {...api.listboxAriaProps}
           aria-label={listLabel}
@@ -385,12 +459,14 @@ export const TimePicker = React.forwardRef<HTMLInputElement, TimePickerProps>(
                   if (!active) setActiveIndex(index)
                 }}
               >
-                <span className={timePickerOptionCheckClass} aria-hidden="true">
-                  {selected && <CheckIcon />}
-                </span>
                 <span>{option.timeLabel}</span>
                 {option.durationLabel !== null && (
                   <span className={timePickerOptionDurationClass}>{`(${option.durationLabel})`}</span>
+                )}
+                {selected && (
+                  <span className={timePickerOptionCheckClass} aria-hidden="true">
+                    <CheckIcon />
+                  </span>
                 )}
               </li>
             )
@@ -406,8 +482,17 @@ export const TimePicker = React.forwardRef<HTMLInputElement, TimePickerProps>(
 
 function CheckIcon() {
   return (
-    <svg viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M3 8.5l3 3 7-7" strokeLinecap="round" strokeLinejoin="round" />
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M20 6L9 17l-5-5" />
+    </svg>
+  )
+}
+
+function ClockIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 6v6l4 2" />
     </svg>
   )
 }

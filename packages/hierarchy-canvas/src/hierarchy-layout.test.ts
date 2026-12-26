@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { hierarchyCanvasTokens } from './hierarchy-canvas.styles';
 import { hierarchyLayout, HIERARCHY_GEOMETRY } from './hierarchy-layout';
 const items = [
   { id: 'root' },
@@ -63,5 +64,22 @@ describe('hierarchy layout', () => {
       expect(() => hierarchyLayout([], 'vertical', overrides)).toThrow('dimensions');
     }
     expect(hierarchyLayout([], 'vertical').positions.size).toBe(0);
+  });
+  it('rounds the corners of its lines, as far as there is room', () => {
+    const edge = (cornerRadius?: number, count = 2) =>
+      hierarchyLayout(
+        [{ id: 'root' }, ...Array.from({ length: count }, (_, i) => ({ id: `${i}`, parentId: 'root' }))],
+        'vertical',
+        { width: 100, height: 50, siblingGap: 20, levelGap: 40, padding: 0, cornerRadius },
+      ).edges[0].path;
+    expect(edge(8)).toBe('M 110 50 L 110 62 Q 110 70 102 70 L 58 70 Q 50 70 50 78 L 50 90');
+    expect(edge(500)).toBe('M 110 50 L 110 50 Q 110 70 90 70 L 70 70 Q 50 70 50 90 L 50 90');
+    expect(edge(8, 1)).toBe('M 50 50 L 50 90');
+    expect(() => edge(-1)).toThrow('dimensions');
+  });
+  it('names every property of the contract after the component', () => {
+    for (const { variable } of Object.values(hierarchyCanvasTokens.tokens)) {
+      expect(variable).toMatch(/^--rfr-hierarchy-canvas-/);
+    }
   });
 });

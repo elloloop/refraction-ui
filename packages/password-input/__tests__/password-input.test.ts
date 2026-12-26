@@ -4,7 +4,7 @@ import {
   DEFAULT_REVEAL_LABEL,
   DEFAULT_HIDE_LABEL,
 } from '../src/password-input.js'
-import { passwordToggleVariants } from '../src/password-input.styles.js'
+import { passwordInputTokens, passwordToggleVariants } from '../src/password-input.styles.js'
 
 describe('createPasswordInput', () => {
   it('defaults to a masked password input', () => {
@@ -36,11 +36,17 @@ describe('passwordToggleVariants', () => {
   it('positions the toggle absolutely at the trailing edge', () => {
     const classes = passwordToggleVariants()
     expect(classes).toContain('absolute')
-    expect(classes).toContain('right-2')
+    expect(classes).toContain('right-[calc(var(--rfr-input-padding-x,0.75rem)-0.375rem)]')
   })
 
   it('appends a custom className', () => {
     const classes = passwordToggleVariants({ className: 'my-toggle' })
     expect(classes).toContain('my-toggle')
+  })
+})
+
+describe('passwordInputTokens', () => {
+  it.each(Object.entries(passwordInputTokens.tokens))('%s is read with the fallback it declares', (_, token) => {
+    expect(passwordToggleVariants()).toContain(`var(${token.variable},${token.fallback})`)
   })
 })

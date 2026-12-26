@@ -11,9 +11,9 @@ describe('Skeleton (React)', () => {
 
   it('applies default text shape classes', () => {
     const html = renderToString(React.createElement(Skeleton))
-    expect(html).toContain('animate-pulse')
-    expect(html).toContain('bg-muted')
-    expect(html).toContain('h-4')
+    expect(html).toContain('animate-[pulse_')
+    expect(html).toContain('bg-[var(--rfr-skeleton-bg,')
+    expect(html).toContain('h-[var(--rfr-skeleton-text-height,1rem)]')
     expect(html).toContain('w-full')
   })
 
@@ -35,7 +35,7 @@ describe('Skeleton (React)', () => {
     const html = renderToString(
       React.createElement(Skeleton, { shape: 'rounded' }),
     )
-    expect(html).toContain('rounded-md')
+    expect(html).toContain('rounded-[var(--rfr-skeleton-radius,')
   })
 
   it('sets aria-hidden true', () => {
@@ -89,7 +89,7 @@ describe('SkeletonText (React)', () => {
   it('renders a container div', () => {
     const html = renderToString(React.createElement(SkeletonText))
     expect(html).toContain('<div')
-    expect(html).toContain('space-y-2')
+    expect(html).toContain('space-y-[var(--rfr-skeleton-text-gap,0.5rem)]')
   })
 
   it('renders 3 lines by default', () => {
@@ -121,11 +121,11 @@ describe('SkeletonText (React)', () => {
     expect(html).toContain('my-text-skeleton')
   })
 
-  it('each line has animate-pulse class', () => {
+  it('each line pulses', () => {
     const html = renderToString(
       React.createElement(SkeletonText, { lines: 2 }),
     )
-    const matches = html.match(/animate-pulse/g)
+    const matches = html.match(/animate-\[pulse_/g)
     expect(matches).toHaveLength(2)
   })
 
@@ -189,11 +189,11 @@ describe('Skeleton extended (React)', () => {
     expect(html).toContain('rounded-none')
   })
 
-  it('rounded shape renders rounded-md class', () => {
+  it('rounded shape renders the control corners', () => {
     const html = renderToString(
       React.createElement(Skeleton, { shape: 'rounded' }),
     )
-    expect(html).toContain('rounded-md')
+    expect(html).toContain('rounded-[var(--rfr-skeleton-radius,')
   })
 
   it('each shape variant renders a different border-radius class', () => {
@@ -204,10 +204,10 @@ describe('Skeleton extended (React)', () => {
     // Each should contain a distinct rounding class
     expect(circular).toContain('rounded-full')
     expect(rectangular).toContain('rounded-none')
-    expect(rounded).toContain('rounded-md')
+    expect(rounded).toContain('rounded-[var(--rfr-skeleton-radius,')
     expect(text).not.toContain('rounded-full')
     expect(text).not.toContain('rounded-none')
-    expect(text).not.toContain('rounded-md')
+    expect(text).not.toContain('rounded-[var(--rfr-skeleton-radius,')
   })
 
   it('animate=false disables pulse animation class via data-animate', () => {
@@ -215,15 +215,16 @@ describe('Skeleton extended (React)', () => {
       React.createElement(Skeleton, { animate: false }),
     )
     expect(html).toContain('data-animate="false"')
+    expect(html).not.toContain('animate-[')
   })
 })
 
 describe('Skeleton variants (React)', () => {
   it.each([
-    ['text', 'rounded'],
+    ['text', 'rounded-[var(--rfr-skeleton-text-radius,'],
     ['circular', 'rounded-full'],
     ['rectangular', 'rounded-none'],
-    ['rounded', 'rounded-md'],
+    ['rounded', 'rounded-[var(--rfr-skeleton-radius,'],
   ] as const)('shape "%s" renders data-shape and its rounding class', (shape, rounding) => {
     const html = renderToString(React.createElement(Skeleton, { shape }))
     expect(html).toContain(`data-shape="${shape}"`)
@@ -235,11 +236,11 @@ describe('Skeleton variants (React)', () => {
     expect(html).toContain('data-shape="text"')
   })
 
-  it('every variant carries the base animate-pulse and bg-muted classes', () => {
+  it('every variant carries the base pulse and fill', () => {
     for (const shape of ['text', 'circular', 'rectangular', 'rounded'] as const) {
       const html = renderToString(React.createElement(Skeleton, { shape }))
-      expect(html).toContain('animate-pulse')
-      expect(html).toContain('bg-muted')
+      expect(html).toContain('animate-[pulse_')
+      expect(html).toContain('bg-[var(--rfr-skeleton-bg,')
     }
   })
 })

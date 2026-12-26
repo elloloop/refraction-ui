@@ -3,70 +3,79 @@ import { PropsTable } from '@/components/props-table'
 import { CodeBlock } from '@/components/code-block'
 import { InstallCommand } from '@/components/install-command'
 
-const code = 'text-xs bg-muted px-1 rounded'
+const code = 'text-xs bg-muted px-1 rounded-sm'
 
 const imageViewerProps = [
   {
     name: 'images',
     type: 'ImageViewerImage[]',
     description:
-      'The set to show: `{ src, alt, caption?, width?, height? }`. `alt` is required. Declaring the intrinsic `width` / `height` lets the viewer lay the image out before it loads.',
+      'The pictures: each has a `src`, an `alt`, and an optional `caption`. With its own `width` and `height` in pixels, its place is right before it has loaded.',
   },
-  { name: 'index', type: 'number', description: 'Controlled current image (0-based). Out-of-range values are clamped.' },
-  { name: 'defaultIndex', type: 'number', default: '0', description: 'Initial image for uncontrolled usage.' },
+  { name: 'index', type: 'number', description: 'The picture shown, counted from 0, when your code keeps track of it.' },
+  { name: 'defaultIndex', type: 'number', default: '0', description: 'The picture shown first, when the viewer keeps track itself.' },
   {
     name: 'onIndexChange',
     type: '(index: number) => void',
-    description: 'Called when the previous / next buttons or the arrow keys change the image.',
+    description: 'Called when the reader goes to another picture.',
   },
-  { name: 'open', type: 'boolean', description: 'Controlled open state.' },
-  { name: 'defaultOpen', type: 'boolean', default: 'false', description: 'Initial open state for uncontrolled usage.' },
+  { name: 'open', type: 'boolean', description: 'Whether the viewer is open, when your code keeps track of it.' },
+  { name: 'defaultOpen', type: 'boolean', default: 'false', description: 'Whether it starts open, when the viewer keeps track itself.' },
   {
     name: 'onOpenChange',
     type: '(open: boolean) => void',
-    description: 'Called when the viewer opens or closes (trigger, close button, Esc).',
+    description: 'Called when the viewer opens or closes.',
   },
   {
     name: 'trigger',
     type: 'React.ReactElement',
     description:
-      'Optional element that opens the viewer. It must forward its ref and props (Dialog adds `onClick`, `aria-expanded`, `aria-haspopup`).',
+      'A button that opens the viewer. A component of your own has to pass its ref and its props on to that button.',
   },
   {
     name: 'loop',
     type: 'boolean',
     default: 'false',
-    description: 'Wrap previous / next at the ends of the set. By default it clamps and the buttons disable at the ends.',
+    description: 'After the last picture comes the first again. Without it, next stops at the last one.',
   },
   {
     name: 'actions',
     type: 'React.ReactNode | ((image: ImageViewerImage, index: number) => React.ReactNode)',
-    description: 'Toolbar slot for actions such as download or open the original; the function form receives the current image.',
+    description: 'Buttons of your own in the bar, such as Download. A function gets the picture shown.',
   },
   {
     name: 'labels',
     type: 'Partial<ImageViewerLabels>',
     description:
-      'Override any visible or announced string: `dialog`, `close`, `zoomIn`, `zoomOut`, `resetZoom`, `previous`, `next`, `position(index, count)`, `zoom(percent)`.',
+      'Your own words, or another language: `dialog`, `close`, `zoomIn`, `zoomOut`, `resetZoom`, `previous`, `next`, `position(index, count)`, `zoom(percent)`.',
   },
-  { name: 'className', type: 'string', description: 'Additional CSS classes for the dialog element.' },
+  { name: 'className', type: 'string', description: 'Classes for the viewer.' },
 ]
 
-const usageCode = `import { ImageViewer, IconButton } from '@refraction-ui/react'
+const usageCode = `import { useState } from 'react'
+import { IconButton, ImageViewer } from '@refraction-ui/react'
+import { ExternalLink } from 'lucide-react'
 
 const images = [
-  { src: '/shots/build.png', alt: 'CI build log with a failed step', caption: 'Build #4821', width: 1600, height: 1000 },
-  { src: '/shots/latency.png', alt: 'p95 latency chart spiking at 14:05', width: 1600, height: 1000 },
+  { src: '/photos/sunrise.jpg', alt: 'A cabin at sunrise', caption: 'Sunrise from the cabin' },
+  { src: '/photos/harbour.jpg', alt: 'A sailing boat in the bay', caption: 'The Margaret crossing the bay' },
 ]
 
-export function Screenshots() {
-  const [open, setOpen] = React.useState(false)
-  const [index, setIndex] = React.useState(0)
+export function Photos() {
+  const [open, setOpen] = useState(false)
+  const [index, setIndex] = useState(0)
 
   return (
     <>
       {images.map((image, i) => (
-        <button key={image.src} type="button" onClick={() => { setIndex(i); setOpen(true) }}>
+        <button
+          key={image.src}
+          type="button"
+          onClick={() => {
+            setIndex(i)
+            setOpen(true)
+          }}
+        >
           <img src={image.src} alt={image.alt} width={160} />
         </button>
       ))}
@@ -78,10 +87,9 @@ export function Screenshots() {
         onIndexChange={setIndex}
         actions={(image) => (
           <IconButton
-            variant="ghost"
-            icon={<DownloadIcon />}
-            label="Download"
-            onClick={() => download(image.src)}
+            icon={<ExternalLink />}
+            label="Open original"
+            onClick={() => window.open(image.src)}
           />
         )}
       />
@@ -89,49 +97,53 @@ export function Screenshots() {
   )
 }`
 
+const brandCode = `/* Once for the whole app. */
+:root {
+  --rfr-image-viewer-bg: #101014;
+  --rfr-image-viewer-border: transparent;
+  --rfr-image-viewer-caption-font-size: 1rem;
+  --rfr-image-viewer-nav-radius: 9999px;
+}`
+
 export default function ImageViewerPage() {
   return (
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Image Viewer</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          A modal lightbox with zoom up to 8× and pan — for screenshots and images in messages.
-          Zoom with the wheel, a pinch, the <code className={code}>+</code> /{' '}
-          <code className={code}>−</code> keys or a double-click; drag or use the arrow keys to
-          pan; step through a set with previous and next.
+          Opens a picture over the whole page, to look at it closely. Zoom in up to eight times with the wheel, two
+          fingers, the keyboard or a double-click, drag it around, and go on to the next one.
         </p>
       </div>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Basic</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">A picture in a message</h2>
         <p className="text-sm text-muted-foreground">
-          One image with a caption, opened by a <code className={code}>trigger</code>. Double-click
-          the image to zoom to 2× where you clicked; double-click again (or press{' '}
-          <code className={code}>0</code>) to reset.
+          The small picture is the <code className={code}>trigger</code>. Double-click the large one to zoom in where
+          you clicked, and once more to see all of it again.
         </p>
         <ImageViewerExamples section="basic" />
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Gallery with actions</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Several pictures</h2>
         <p className="text-sm text-muted-foreground">
-          Controlled <code className={code}>open</code> and <code className={code}>index</code>{' '}
-          from a thumbnail grid. The <code className={code}>actions</code> slot adds Download and
-          Open original. At 1× the left and right arrow keys switch images; once zoomed they pan.
+          Your code says which picture is <code className={code}>open</code>, so any of them can start the set. The
+          buttons in <code className={code}>actions</code> are your own, here Download and Open original.
         </p>
         <ImageViewerExamples section="gallery" />
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Looping, localised</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Another language</h2>
         <p className="text-sm text-muted-foreground">
-          <code className={code}>loop</code> wraps previous / next at the ends, and{' '}
-          <code className={code}>labels</code> replaces every visible and announced string.
+          Every word is yours to set with <code className={code}>labels</code>. With{' '}
+          <code className={code}>loop</code> the last picture leads to the first again.
         </p>
         <ImageViewerExamples section="localised" />
       </section>
@@ -147,27 +159,42 @@ export default function ImageViewerPage() {
       </section>
 
       <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          The bar, the stage, the caption and the previous and next buttons are custom properties. Each one left out
+          follows the theme; <code className={code}>imageViewerTokens</code> lists them all. The viewer opens at the end
+          of the page, so set them on <code className={code}>:root</code> or on the viewer itself through{' '}
+          <code className={code}>style</code>.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Loading and broken images</h2>
+        <p className="text-sm text-muted-foreground">
+          A picture that takes a moment shows a turning ring. One that does not load shows its{' '}
+          <code className={code}>alt</code> text instead, and you can still go on to the next.
+        </p>
+      </section>
+
+      <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Keyboard and gestures</h2>
         <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
           <li>
             <code className={code}>+</code> / <code className={code}>=</code> zoom in,{' '}
             <code className={code}>-</code> zooms out, <code className={code}>0</code> resets.
-            Zoom is clamped to 1×–8×.
+            The zoom goes from 1× to 8×.
           </li>
           <li>
-            Arrow keys <strong>pan when zoomed</strong> (the view moves toward the arrow) and{' '}
-            <strong>switch images when not zoomed</strong> (left / right; up / down do nothing at 1×).
+            The left and right arrow keys go to the other pictures. Once you have zoomed in, all four move the
+            picture instead.
           </li>
           <li>
-            Mouse wheel zooms around the cursor; a trackpad pinch (reported as ctrl + wheel) and a
-            two-finger touch pinch zoom around the fingers. Drag pans; the image can&apos;t be
-            dragged out of view.
+            The wheel zooms where the pointer is, and two fingers zoom between them, on a trackpad or a screen.
+            Drag to move the picture; it cannot leave the view.
           </li>
-          <li>Double-click toggles between 1× and 2× at the cursor. Esc closes.</li>
-          <li>
-            Shortcuts with Ctrl, Alt or Meta are left to the browser, and keys typed into a field
-            in the actions slot are not intercepted.
-          </li>
+          <li>A double-click zooms to 2× and back. Esc closes the viewer.</li>
+          <li>The browser&apos;s own shortcuts still work, and so does typing in a field among your actions.</li>
         </ul>
       </section>
 
@@ -175,28 +202,23 @@ export default function ImageViewerPage() {
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Accessibility</h2>
         <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
           <li>
-            Built on <code className={code}>Dialog</code>: <code className={code}>role=&quot;dialog&quot;</code>{' '}
-            with <code className={code}>aria-modal</code>, focus moves into the viewer (the Close
-            button), Tab is contained, and focus returns to the opener on close.
+            The viewer is a dialog. The focus goes to its Close button, stays inside while it is open, and returns to
+            the button that opened it.
           </li>
           <li>
-            Every control is an <code className={code}>IconButton</code> with a name and a hit area
-            of at least 44 × 44 px. Controls at a limit (8×, first / last image) are{' '}
-            <code className={code}>aria-disabled</code> rather than disabled, so focus never drops
-            out of the modal mid-zoom.
+            Every button has a name, a tooltip, and at least 44 × 44 pixels to press. One with nothing left to do,
+            such as Next on the last picture, keeps the focus and says that it is off.
           </li>
           <li>
-            The image keeps its <code className={code}>alt</code> text; the caption is a{' '}
-            <code className={code}>&lt;figcaption&gt;</code> of the same figure.
+            A screen reader reads the picture&apos;s <code className={code}>alt</code> text, and the caption that
+            belongs to it.
           </li>
           <li>
-            A polite live region announces &quot;Image 2 of 5&quot; on open and navigation, and the
-            zoom level (&quot;Zoom 200%&quot;) when it changes. The position is also shown as text,
-            so nothing relies on colour.
+            It also hears which picture this is, &ldquo;Image 2 of 5&rdquo;, and each new zoom,
+            &ldquo;Zoom 200%&rdquo;.
           </li>
           <li>
-            Zoom transitions are off under <code className={code}>prefers-reduced-motion</code>;
-            wheel, drag and pinch never animate (the image follows the input directly).
+            For people who ask for less motion, the zoom jumps instead of gliding.
           </li>
         </ul>
       </section>

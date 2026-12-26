@@ -19,6 +19,7 @@ import {
   getVideoStageScrollMetrics,
   videoStageDefaultLabels,
   createVideoStage,
+  videoStageTokens,
   videoStageGridVariants,
   videoStageRailVariants,
   videoStageRailTileVariants,
@@ -312,7 +313,7 @@ describe('styles', () => {
     expect(videoStageGridVariants({ shape: 'quad' })).not.toContain('overflow')
     const vertical = videoStageGridVariants({ shape: 'paged-vertical' })
     expect(vertical).toContain('grid-cols-2')
-    expect(vertical).toContain('auto-rows-[calc((100%_-_0.5rem)/2)]')
+    expect(vertical).toContain('auto-rows-[calc((100%_-_var(--rfr-video-stage-gap,0.5rem))/2)]')
     expect(vertical).toContain('overflow-y-auto')
     expect(vertical).toContain('snap-y')
     expect(vertical).toContain('[scrollbar-width:none]')
@@ -332,7 +333,7 @@ describe('styles', () => {
     expect(videoStageRailVariants({ placement: 'bottom', density: 'compact' })).toContain('h-20')
     expect(videoStageRailVariants({ placement: 'bottom', density: 'regular' })).toContain('h-24')
     const side = videoStageRailVariants({ placement: 'side', density: 'regular' })
-    expect(side).toContain('w-48')
+    expect(side).toContain('w-[var(--rfr-video-stage-rail-width,12rem)]')
     expect(side).not.toMatch(/\bh-2[04]\b/)
     expect(videoStageRailTileVariants({ placement: 'side' })).toContain('w-full')
     expect(videoStageRailTileVariants({ placement: 'bottom' })).toContain('h-full')
@@ -346,15 +347,28 @@ describe('styles', () => {
 
   it('shows keyboard focus on every control and stops transitions under reduced motion', () => {
     for (const cls of [videoStageScrollButtonClass, videoStageTileButtonClass, videoStageZoomExitClass]) {
-      expect(cls).toContain('focus-visible:ring-2')
-      expect(cls).toContain('focus-visible:ring-ring')
+      expect(cls).toContain('focus-visible:[outline:2px_solid_var(--rfr-video-stage-ring,hsl(var(--ring)))]')
+      expect(cls).toContain('focus-visible:[outline-offset:2px]')
       expect(cls).toContain('motion-reduce:transition-none')
     }
     expect(videoStageScrollThumbVariants({ axis: 'vertical' })).toContain('motion-reduce:transition-none')
   })
 
   it('styles an open options trigger from its aria-expanded state', () => {
-    expect(videoStageTileButtonClass).toContain('aria-expanded:bg-accent')
+    expect(videoStageTileButtonClass).toContain(
+      'aria-expanded:bg-[var(--rfr-video-stage-control-bg-hover,hsl(var(--accent)))]',
+    )
+  })
+
+  it('gives what lies on a picture a fill and an edge of its own', () => {
+    for (const cls of [videoStageTileButtonClass, videoStageZoomExitClass]) {
+      expect(cls).toContain('bg-[var(--rfr-video-stage-control-bg,hsl(var(--background)/0.9))]')
+      expect(cls).toContain('border-[color:var(--rfr-video-stage-control-border,hsl(var(--foreground)/0.2))]')
+    }
+  })
+
+  it('counts the gap a page is worked out with as the styles draw it', () => {
+    expect(videoStageTokens.tokens.gap.fallback).toBe(`${VIDEO_STAGE_GAP / 16}rem`)
   })
 
   it('lets tile actions wrap on a small tile instead of overflowing it', () => {

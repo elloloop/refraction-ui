@@ -3,10 +3,10 @@ import { PropsTable } from '@/components/props-table'
 import { CodeBlock } from '@/components/code-block'
 import { InstallCommand } from '@/components/install-command'
 
-const code = 'text-xs bg-muted px-1 rounded'
+const code = 'text-xs bg-muted px-1 rounded-sm'
 
 const taskListProps = [
-  { name: 'children', type: 'React.ReactNode', description: '`TaskGroup`s holding `TaskRow`s.' },
+  { name: 'children', type: 'React.ReactNode', description: 'One `TaskGroup` after another, each with a `TaskRow` for every task.' },
   { name: 'semanticLabel', type: 'string', description: 'Accessible name for the whole list.' },
   {
     name: 'selectionMode',
@@ -14,12 +14,12 @@ const taskListProps = [
     default: 'false',
     description: 'Adds a selection checkbox column to every row and a select-all checkbox above the groups.',
   },
-  { name: 'selectedIds', type: 'string[]', description: 'Controlled selected task ids.' },
-  { name: 'defaultSelectedIds', type: 'string[]', description: 'Initial selected task ids when uncontrolled.' },
+  { name: 'selectedIds', type: 'string[]', description: 'The ids of the selected tasks, when you hold them yourself.' },
+  { name: 'defaultSelectedIds', type: 'string[]', description: 'The ids that are selected at first.' },
   {
     name: 'onSelectedIdsChange',
     type: '(selectedIds: string[]) => void',
-    description: 'Called with the next selected ids (toggle, Shift range, select all / none).',
+    description: 'Called with all selected ids each time the selection changes.',
   },
   { name: 'selectAllLabel', type: 'string', default: "'Select all'", description: 'Text of the select-all checkbox.' },
   { name: 'className', type: 'string', description: 'Additional CSS classes to apply.' },
@@ -27,11 +27,11 @@ const taskListProps = [
 
 const taskGroupProps = [
   { name: 'title', type: 'string', description: 'Group title, e.g. "Overdue". Required.' },
-  { name: 'children', type: 'React.ReactNode', description: 'The group’s `TaskRow`s.' },
+  { name: 'children', type: 'React.ReactNode', description: 'A `TaskRow` for every task of the group.' },
   {
     name: 'bucket',
     type: "'overdue' | 'today' | 'upcoming' | 'noDate' | 'done'",
-    description: 'The due bucket this group shows. `done` folds by default; `overdue` titles use the destructive tone.',
+    description: 'The due bucket this group shows. `done` folds by default; `overdue` has its title in the colour of errors.',
   },
   {
     name: 'counts',
@@ -48,14 +48,14 @@ const taskGroupProps = [
     type: 'number',
     description: 'Number shown in the header when `counts` is absent. Defaults to the number of rows.',
   },
-  { name: 'expanded', type: 'boolean', description: 'Controlled expansion state.' },
+  { name: 'expanded', type: 'boolean', description: 'Whether the group is open, when you hold it yourself.' },
   {
     name: 'initiallyExpanded',
     type: 'boolean',
     default: "bucket !== 'done'",
-    description: 'Initial expansion state when uncontrolled.',
+    description: 'Whether the group is open at first.',
   },
-  { name: 'onExpandedChanged', type: '(expanded: boolean) => void', description: 'Called with the requested expansion state.' },
+  { name: 'onExpandedChanged', type: '(expanded: boolean) => void', description: 'Called when the reader opens or folds the group.' },
   { name: 'trailing', type: 'React.ReactNode', description: 'Content at the end of the header, e.g. an "Add" button.' },
   { name: 'emptyLabel', type: 'string', description: 'Shown instead of rows when the group is empty.' },
   { name: 'className', type: 'string', description: 'Additional CSS classes to apply.' },
@@ -97,8 +97,8 @@ const taskRowProps = [
     default: "'normal'",
     description: 'Urgency tone of the due chip (normal once completed).',
   },
-  { name: 'status', type: 'React.ReactNode', description: 'Status slot, e.g. a StatusBadge.' },
-  { name: 'owner', type: 'React.ReactNode', description: 'Assignee slot, e.g. a small Avatar.' },
+  { name: 'status', type: 'React.ReactNode', description: 'Something about its state, such as a `StatusBadge`.' },
+  { name: 'owner', type: 'React.ReactNode', description: 'Whose task it is, such as a small `Avatar`.' },
   {
     name: 'completionSettle',
     type: 'number',
@@ -130,43 +130,85 @@ const bulkActionBarProps = [
 ]
 
 const usageCode = `import {
-  TaskList, TaskGroup, TaskRow, BulkActionBar,
-  groupTasksByDue, countTaskGroup, describeTaskDue, TASK_DUE_BUCKET_LABELS,
+  TASK_DUE_BUCKET_LABELS,
+  TaskGroup,
+  TaskList,
+  TaskRow,
+  countTaskGroup,
+  describeTaskDue,
+  groupTasksByDue,
 } from '@refraction-ui/react'
 
-// Inject "today" (e.g. from your app clock) — the helpers never read the clock.
-const accessors = { today, dueOf: (t) => t.due, isDone: (t) => t.done }
+interface Task {
+  id: string
+  title: string
+  due: string | null
+  done: boolean
+}
 
-export function Tasks({ tasks, today, onDone, onOpen }) {
-  const [selected, setSelected] = React.useState<string[]>([])
+interface TasksProps {
+  tasks: Task[]
+  /** Such as '2026-10-17'. */
+  today: string
+  onDone: (id: string, done: boolean) => void
+  onOpen: (id: string) => void
+}
+
+export function Tasks({ tasks, today, onDone, onOpen }: TasksProps) {
+  const read = { today, dueOf: (task: Task) => task.due, isDone: (task: Task) => task.done }
 
   return (
-    <>
-      <BulkActionBar count={selected.length} onClear={() => setSelected([])}>
-        <Button size="sm">Complete</Button>
-      </BulkActionBar>
-      <TaskList semanticLabel="My tasks" selectionMode
-        selectedIds={selected} onSelectedIdsChange={setSelected}>
-        {groupTasksByDue(tasks, accessors).map(({ bucket, items }) => (
-          <TaskGroup key={bucket} bucket={bucket}
+    <TaskList semanticLabel="My tasks">
+      {groupTasksByDue(tasks, read)
+        .filter(({ items }) => items.length > 0)
+        .map(({ bucket, items }) => (
+          <TaskGroup
+            key={bucket}
+            bucket={bucket}
             title={TASK_DUE_BUCKET_LABELS[bucket]}
-            counts={countTaskGroup(items, accessors)}>
-            {items.map((t) => {
-              const due = describeTaskDue(t.due, { today })
+            counts={countTaskGroup(items, read)}
+          >
+            {items.map((task) => {
+              const due = describeTaskDue(task.due, { today })
               return (
-                <TaskRow key={t.id} taskId={t.id} title={t.title}
-                  completed={t.done} unseen={!t.seen}
-                  readOnly={!t.canComplete}
-                  dueLabel={due?.label} dueTone={due?.tone}
-                  onCompletedChanged={(done) => onDone(t.id, done)}
-                  onTap={() => onOpen(t.id)} />
+                <TaskRow
+                  key={task.id}
+                  taskId={task.id}
+                  title={task.title}
+                  completed={task.done}
+                  dueLabel={due?.label}
+                  dueTone={due?.tone}
+                  onCompletedChanged={(done) => onDone(task.id, done)}
+                  onTap={() => onOpen(task.id)}
+                />
               )
             })}
           </TaskGroup>
         ))}
-      </TaskList>
-    </>
+    </TaskList>
   )
+}`
+
+const selectionCode = `const [selected, setSelected] = useState<string[]>([])
+
+<TaskList selectionMode selectedIds={selected} onSelectedIdsChange={setSelected}>
+  {/* The groups, as above. */}
+</TaskList>
+
+<BulkActionBar count={selected.length} onClear={() => setSelected([])}>
+  <Button size="sm" variant="outline" onClick={() => complete(selected)}>
+    Complete
+  </Button>
+</BulkActionBar>`
+
+const brandCode = `/* Once for the whole app, or on any element around some of them. */
+:root {
+  --rfr-task-list-group-bg: hsl(var(--primary-soft));
+  --rfr-task-list-group-border-width: 0px;
+  --rfr-task-list-group-radius: 1.5rem;
+  --rfr-task-list-row-height: 3.25rem;
+  --rfr-task-list-check-radius: 0.375rem;
+  --rfr-task-list-due-radius: 0.25rem;
 }`
 
 export default function TaskListPage() {
@@ -174,47 +216,26 @@ export default function TaskListPage() {
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Task List</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          A to-do list grouped by due state — Overdue, Today, Upcoming, No due date, Done — with
-          folding groups, header counts, read-only and unseen rows, a completion animation, and a
-          selection mode with Shift ranges, select all and a BulkActionBar.
+          Tasks in groups that fold: what is late, what is for today and what can wait. Each can be
+          completed, opened, or selected together with others for one action.
         </p>
       </div>
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Grouped by due date</h2>
         <p className="text-sm text-muted-foreground">
-          <code className={code}>groupTasksByDue</code> buckets tasks against an injected reference
-          day, <code className={code}>countTaskGroup</code> feeds the header summary and{' '}
-          <code className={code}>describeTaskDue</code> writes the due chip. Done is folded by
-          default. Complete a task and it lands in Done once its animation settles.
+          <code className={code}>groupTasksByDue</code> puts the tasks in their groups,{' '}
+          <code className={code}>countTaskGroup</code> counts them for the header and{' '}
+          <code className={code}>describeTaskDue</code> writes the due date. You tell them which day is
+          today. Complete a task, and it moves to Done, which is folded at first.
         </p>
         <TaskListExamples section="grouped" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Selection and bulk actions</h2>
-        <p className="text-sm text-muted-foreground">
-          <code className={code}>selectionMode</code> adds a checkbox column. Shift-click (or
-          Shift+Space) selects the range from the last toggled row over the visible order; select all
-          covers the rows in open groups. <code className={code}>BulkActionBar</code> shows the count
-          and your actions.
-        </p>
-        <TaskListExamples section="selection" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Row states</h2>
-        <p className="text-sm text-muted-foreground">
-          A read-only checkbox when the viewer cannot complete the task, an unseen row, due tones and
-          an empty group.
-        </p>
-        <TaskListExamples section="states" />
       </section>
 
       <section className="space-y-3">
@@ -227,12 +248,34 @@ export default function TaskListPage() {
         <CodeBlock frameworks={{ react: usageCode }} />
       </section>
 
+      <div className="h-px bg-border" />
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Selection and bulk actions</h2>
+        <p className="text-sm text-muted-foreground">
+          <code className={code}>selectionMode</code> puts a checkbox before every row. Click one, then
+          Shift-click another, and all between them are selected. Rows in a folded group are left out of
+          Select all. <code className={code}>BulkActionBar</code> shows how many there are, and your actions.
+        </p>
+        <TaskListExamples section="selection" />
+        <CodeBlock frameworks={{ react: selectionCode }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Row states</h2>
+        <p className="text-sm text-muted-foreground">
+          A row can show a status, or be new to the reader. Someone else&apos;s task has a checkbox that
+          does nothing and says why. A group without rows says so.
+        </p>
+        <TaskListExamples section="states" />
+      </section>
+
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Accessibility</h2>
         <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
           <li>
             Each row is one Tab stop. ↑/↓ move between group headers and rows across groups and
-            Home/End jump to the first/last (clamped, no wrap). Space toggles completion — or
+            Home/End go to the first and the last. Space toggles completion — or
             selection in selection mode, with Shift+Space for a range — and Enter opens the task.
           </li>
           <li>
@@ -262,6 +305,15 @@ export default function TaskListPage() {
             immediately instead of after the settle delay.
           </li>
         </ul>
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          The colours, corners, sizes, type and lines of the groups, the rows, the due dates and the bulk action bar are custom properties. Each one left out follows the theme;{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">taskListTokens</code> lists them all.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <div className="h-px bg-border" />

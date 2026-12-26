@@ -17,7 +17,7 @@ function render(props: Partial<PinnedBarProps> = {}) {
 
 /** Text content with tags stripped, for assertions that ignore markup. */
 function text(html: string) {
-  return html.replace(/<[^>]+>/g, '')
+  return html.split(/<[^>]+>/).join('')
 }
 
 describe('PinnedBar (SSR)', () => {
@@ -64,6 +64,9 @@ describe('PinnedBar (SSR)', () => {
     expect(one).not.toContain('Previous pinned message')
     expect(one).not.toContain('Next pinned message')
     expect(text(one)).toContain('1 of 1')
+    // The place of the only pin is for assistive technology alone.
+    expect(one).toMatch(/<span id="[^"]+" class="sr-only">1 of 1<\/span>/)
+    expect(many).not.toMatch(/class="sr-only">1 of 3/)
   })
 
   it('renders open-list and unpin only when their handlers are given', () => {
@@ -91,8 +94,8 @@ describe('PinnedBar (SSR)', () => {
   it('gives the snippet button a 44px minimum height and a visible focus ring', () => {
     const html = render({ onOpen: noop })
     const cls = html.match(/<button type="button" class="([^"]+)"[^>]*aria-describedby/)?.[1] ?? ''
-    expect(cls).toContain('min-h-11')
-    expect(cls).toContain('focus-visible:ring-2')
+    expect(cls).toContain('min-h-[var(--rfr-pinned-bar-height,2.75rem)]')
+    expect(cls).toContain('focus-visible:[outline:2px_solid_var(--rfr-pinned-bar-ring,hsl(var(--ring)))]')
     expect(cls).toContain('motion-reduce:transition-none')
   })
 

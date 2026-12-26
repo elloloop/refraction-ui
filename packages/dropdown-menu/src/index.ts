@@ -6,4 +6,31 @@ export {
   type DropdownMenuState,
 } from './dropdown-menu.js'
 
-export { menuContentVariants, menuItemVariants } from './dropdown-menu.styles.js'
+export {
+  menuSurfaceClass,
+  menuPaddingClass,
+  menuEnterClass,
+  menuPanelClass,
+  menuRowClass,
+  menuRowRadiusClass,
+  menuCheckRowClass,
+  menuCheckClass,
+  menuRowActiveClass,
+  menuRowHoverClass,
+  menuRowFocusClass,
+  menuRowHighlightedClass,
+  menuRowDisabledClass,
+  menuRingClass,
+  menuIconClass,
+  menuMatchClass,
+  menuContentVariants,
+  menuItemVariants,
+  dropdownMenuItemVariants,
+  menuLabelClass,
+  menuEmptyClass,
+  menuSeparatorClass,
+  menuShortcutClass,
+  menuTokens,
+  dropdownMenuTokens,
+  type DropdownMenuItemVariant,
+} from './dropdown-menu.styles.js'

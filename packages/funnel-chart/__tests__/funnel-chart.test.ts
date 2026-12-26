@@ -25,6 +25,12 @@ describe('computeFunnel', () => {
     expect(rows[2].next).toBeUndefined()
   })
 
+  it('counts a step that is larger than the one before as a negative loss', () => {
+    const rows = computeFunnel([{ id: 'a', label: 'A', value: 10 }, { id: 'b', label: 'B', value: 20 }])
+    expect(rows[0].next).toEqual({ conversion: 200, dropped: -10 })
+    expect(rows[1].barPercent).toBe(100)
+  })
+
   it('handles an empty funnel and a zero top step without dividing by zero', () => {
     expect(computeFunnel([])).toEqual([])
     const rows = computeFunnel([{ id: 'a', label: 'A', value: 0 }, { id: 'b', label: 'B', value: 0 }])
@@ -38,5 +44,11 @@ describe('funnelChartDefaults', () => {
     expect(funnelChartDefaults.formatValue(12500)).toBe('12,500')
     expect(funnelChartDefaults.formatPercent(25)).toBe('25.0%')
     expect(funnelChartDefaults.shareLabel('25.0%')).toBe('25.0% of top')
+  })
+
+  it('words a loss, a gain and neither', () => {
+    expect(funnelChartDefaults.droppedLabel('9,300')).toBe('−9,300 dropped')
+    expect(funnelChartDefaults.gainedLabel('5')).toBe('+5 added')
+    expect(funnelChartDefaults.droppedLabel('0')).toBe('0 dropped')
   })
 })

@@ -1,4 +1,5 @@
 import {
+  fieldErrorVariants,
   fieldHintVariants,
   fieldLabelVariants,
   fieldVariants,
@@ -7,17 +8,18 @@ import {
 /**
  * Field — headless core.
  *
- * One labelled form control: a label above the control (or beside a checkbox
- * or switch) and an optional hint. The label names the control by id and the
- * hint describes it. Unlike a form-library-bound label, it needs no form
- * state, so it works around any input, select or custom control.
+ * One labelled form control: a label above the control (beside a checkbox or
+ * switch, or at the start of a row that ends in the control) and an optional hint, or the error that takes its place. The
+ * label names the control by id; the hint or the error describes it. Unlike a
+ * form-library-bound label, it needs no form state, so it works around any
+ * input, select or custom control.
  *
  * JSX-free: class lists, data attributes and the id rule, so every adapter
  * renders the same markup.
  */
 
-/** `stacked`: label above the control. `inline`: control, then label. */
-export type FieldLayout = 'stacked' | 'inline'
+/** `stacked`: label above the control. `inline`: control, then label. `horizontal`: label at the start of a row, control at its end. */
+export type FieldLayout = 'stacked' | 'inline' | 'horizontal'
 
 /** `default`: a regular form label. `eyebrow`: a small uppercase caption. */
 export type FieldLabelTone = 'default' | 'eyebrow'
@@ -29,6 +31,8 @@ export interface FieldOptions {
   grow?: boolean
   /** Label typography: a regular form label or an eyebrow, as Table's `headTone`. */
   labelTone?: FieldLabelTone
+  /** Whether an error is shown. */
+  invalid?: boolean
 }
 
 export interface FieldAPI {
@@ -40,16 +44,23 @@ export interface FieldAPI {
   labelClass: string
   /** Classes for the hint. */
   hintClass: string
+  /** Classes for the error. */
+  errorClass: string
 }
 
 export function createField(options: FieldOptions = {}): FieldAPI {
   const layout = options.layout ?? 'stacked'
   const tone = options.labelTone ?? 'default'
   return {
-    dataAttributes: { 'data-slot': 'field', 'data-layout': layout },
+    dataAttributes: {
+      'data-slot': 'field',
+      'data-layout': layout,
+      ...(options.invalid ? { 'data-invalid': '' } : {}),
+    },
     rootClass: fieldVariants({ layout, grow: options.grow ? 'true' : 'false' }),
     labelClass: fieldLabelVariants({ layout, tone }),
     hintClass: fieldHintVariants({ layout }),
+    errorClass: fieldErrorVariants({ layout }),
   }
 }
 
@@ -60,6 +71,14 @@ export function createField(options: FieldOptions = {}): FieldAPI {
  */
 export function fieldHintId(controlId: string): string {
   return `${controlId}-hint`
+}
+
+/**
+ * The id a field's error carries: the control's id plus `-error`. While there
+ * is an error there is no hint, so `aria-describedby` names this one instead.
+ */
+export function fieldErrorId(controlId: string): string {
+  return `${controlId}-error`
 }
 
 /**

@@ -59,6 +59,8 @@ describe('FlowEditor (SSR)', () => {
     expect(html).toContain('<svg')
     // Two edges → two <path> elements
     expect((html.match(/<path /g) ?? []).length).toBe(2)
+    // Each with a head of two strokes, so that its direction can be seen.
+    expect((html.match(/ M \S+ \S+ L \S+ \S+ L \S+ \S+"/g) ?? []).length).toBe(2)
   })
 
   it('renders edge labels when provided', () => {

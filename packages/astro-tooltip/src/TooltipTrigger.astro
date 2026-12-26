@@ -4,13 +4,20 @@ import { cn } from '@refraction-ui/shared'
 interface Props extends astroHTML.JSX.HTMLAttributes {}
 
 const { class: className, ...props } = Astro.props
+const content = (await Astro.slots.render('default')) ?? ''
+// Around plain text the trigger takes the focus itself. Around a button it would be a second stop.
+const isStop = !/<(a|button|input|select|textarea|summary)\b|\stabindex="0"/.test(content)
+const stop = {
+  tabindex: '0',
+  class: '[:where(&:focus-visible)]:[outline:2px_solid_hsl(var(--ring))] [:where(&:focus-visible)]:[outline-offset:2px]',
+}
+// The first attribute is read by tooltip-parts.ts.
 ---
 
 <span
   data-rfr-tooltip-trigger
-  tabindex="0"
-  class={cn(className)}
-  {...props}
+  class={cn(isStop && stop.class, className) || undefined}
+  {...{ tabindex: isStop ? stop.tabindex : undefined, ...props }}
 >
-  <slot />
+  <Fragment set:html={content} />
 </span>

@@ -83,9 +83,9 @@ describe('StatGrid (SSR)', () => {
       layout: 'label-first',
     })
     expect(html).toContain('auto-fill')
-    expect(html).toContain('rounded-lg border')
-    expect(html).toContain('text-success')
-    expect(html).toContain('text-destructive')
+    expect(html).toContain('--rfr-stat-grid-card-radius')
+    expect(html).toContain('--rfr-stat-grid-value-positive-fg')
+    expect(html).toContain('--rfr-stat-grid-value-negative-fg')
     expect(html).toContain('Last 30 days')
     expect(html).toContain('data-stat="revenue"')
     expect(html.indexOf('Revenue')).toBeLessThan(html.indexOf('$12k'))

@@ -25,7 +25,9 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@refraction-ui/shared": "workspace:*"
+    "@refraction-ui/button": "workspace:*",
+    "@refraction-ui/shared": "workspace:*",
+    "@refraction-ui/steps": "workspace:*"
   },
   "devDependencies": {},
   "sideEffects": false,

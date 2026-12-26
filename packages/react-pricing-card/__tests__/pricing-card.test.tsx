@@ -20,6 +20,11 @@ describe('PricingCard (SSR)', () => {
     expect(html).toContain('$29')
   })
 
+  it('has a name of the level the page needs, with the look it has as a paragraph', () => {
+    const heading = render({ as: 'h3' }).match(/<h3 class="[^"]*">Pro<\/h3>/)![0]
+    expect(render()).toContain(heading.replaceAll('h3', 'p'))
+  })
+
   it('renders each feature in the list', () => {
     const html = render()
     expect(html).toContain('Unlimited projects')
@@ -36,17 +41,29 @@ describe('PricingCard (SSR)', () => {
     expect(html).toContain('Get started')
   })
 
-  it('adds ring class when featured', () => {
+  it('has no button, and no room for one, without a label', () => {
+    for (const html of [render({ cta: undefined }), render({ cta: undefined, ctaHref: '/pro' })]) {
+      expect(html).not.toMatch(/<(button|a)\b/)
+      expect(html).not.toContain('mt-auto')
+      expect(html).toContain('Priority support')
+    }
+  })
+
+  it('outlines the card in the primary colour when featured', () => {
     const html = render({ featured: true })
-    expect(html).toContain('ring-1')
-    expect(html).toContain('ring-primary')
+    expect(html).toContain('[outline:1px_solid_var(--rfr-pricing-card-featured-border,hsl(var(--primary)))]')
     expect(html).toContain('data-featured="true"')
   })
 
-  it('does not add ring class when not featured', () => {
+  it('does not outline the card in the primary colour when not featured', () => {
     const html = render({ featured: false })
     expect(html).toContain('data-featured="false"')
-    expect(html).not.toContain('ring-1 ring-primary')
+    expect(html).not.toContain('--rfr-pricing-card-featured')
+  })
+
+  it('names the group after the plan, unless the caller names it', () => {
+    expect(render()).toContain('aria-label="Pro"')
+    expect(render({ 'aria-label': 'Pro, billed yearly' })).toContain('aria-label="Pro, billed yearly"')
   })
 
   it('renders an anchor element when ctaHref is given', () => {

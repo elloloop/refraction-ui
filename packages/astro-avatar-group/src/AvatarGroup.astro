@@ -1,7 +1,7 @@
 ---
 import {
   createAvatarGroup,
-  avatarGroupStyles,
+  avatarGroupVariants,
   avatarVariants,
   avatarOverflowBadgeVariants,
   avatarOverflowButtonStyles,
@@ -40,7 +40,7 @@ const badgeClass = cn(
 )
 ---
 
-<div class={cn(avatarGroupStyles, className)} {...api.ariaProps} {...props}>
+<div class={cn(avatarGroupVariants({ size }), className)} {...{ ...api.ariaProps, ...props }}>
   {api.visibleUsers.map((user) => (
     <div class={avatarVariants({ size })} {...api.getAvatarAriaProps(user)}>
       <span class={avatarInitialsStyles} data-rfr-avatar-group-initials>

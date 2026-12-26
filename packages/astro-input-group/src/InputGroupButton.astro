@@ -13,7 +13,7 @@ const { orientation = 'horizontal', type, class: className, ...props } = Astro.p
 <button
   type={(type ?? 'button') as any}
   class={cn(inputGroupButtonVariants({ orientation }), className)}
-  {...props}
+  {...{ 'data-slot': 'input-group-button', ...props }}
 >
   <slot />
 </button>

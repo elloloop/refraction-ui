@@ -1,5 +1,7 @@
 import type { AccessibilityProps } from '@refraction-ui/shared'
 
+export type CalloutVariant = 'default' | 'destructive' | 'success' | 'warning' | 'info'
+
 export interface CalloutProps {
   /** Explicit role; always wins. */
   role?: string
@@ -43,10 +45,16 @@ export function createCalloutContent(): { dataAttributes: Record<string, string>
   return { dataAttributes: { 'data-slot': 'callout-content' } }
 }
 
+export type CalloutTitleLevel = 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6'
+
 export function createCalloutTitle(): { dataAttributes: Record<string, string> } {
   return { dataAttributes: { 'data-slot': 'callout-title' } }
 }
 
 export function createCalloutDescription(): { dataAttributes: Record<string, string> } {
   return { dataAttributes: { 'data-slot': 'callout-description' } }
+}
+
+export function createCalloutAction(): { dataAttributes: Record<string, string> } {
+  return { dataAttributes: { 'data-slot': 'callout-action' } }
 }

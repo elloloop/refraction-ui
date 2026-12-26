@@ -1,6 +1,7 @@
 export { default as CookieConsent } from './CookieConsent.astro'
 
 export {
+  cookieConsentTokens,
   createCookieConsent,
   DEFAULT_CATEGORIES,
   type CookieCategory,

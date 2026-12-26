@@ -5,6 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'shown_once.dart';
+import 'theme_sweep.dart';
+
 void main() {
   /// A page with one button that shows the snackbar, and keeps why it closed.
   Widget page({
@@ -15,6 +18,9 @@ void main() {
     Duration duration = RefractionSnackbar.defaultDuration,
     String dismissLabel = 'Dismiss',
     bool still = false,
+    RefractionThemeData? data,
+    RefractionSnackbarStyle? style,
+    Widget? docked,
   }) {
     return MaterialApp(
       builder: (context, child) => MediaQuery(
@@ -22,8 +28,9 @@ void main() {
         child: child!,
       ),
       home: RefractionTheme(
-        data: RefractionThemeData.minimalLight(),
+        data: data ?? RefractionThemeData.minimalLight(),
         child: Scaffold(
+          bottomNavigationBar: docked,
           body: Builder(
             builder: (context) => RefractionButton(
               onPressed: () async {
@@ -35,6 +42,7 @@ void main() {
                     onAction: onAction,
                     duration: duration,
                     dismissLabel: dismissLabel,
+                    style: style,
                   ),
                 );
               },
@@ -46,8 +54,7 @@ void main() {
     );
   }
 
-  // Its time runs on the frames, so a test moves the clock by hand: far
-  // enough for the bar to come in or to leave, and little beside its time.
+  // Far enough for the bar to come in or to leave, and little beside its time.
   const move = Duration(milliseconds: 250);
 
   Future<void> open(WidgetTester tester) async {
@@ -78,6 +85,14 @@ void main() {
     await leave(tester);
     expect(find.text('Item archived'), findsNothing);
     expect(closed, [RefractionSnackbarCloseReason.timeout]);
+  });
+
+  testWidgets('lets the page rest while it waits', (tester) async {
+    await tester.pumpWidget(page(closed: []));
+    await tester.tap(find.text('Archive'));
+    await tester.pumpAndSettle();
+    expect(find.text('Item archived'), findsOneWidget);
+    expect(tester.binding.hasScheduledFrame, isFalse);
   });
 
   testWidgets('takes its one action, then closes', (tester) async {
@@ -174,12 +189,13 @@ void main() {
     // The button under the pointer shows that it is.
     final colors = RefractionThemeData.minimalLight().colors;
     final dismiss = find.byIcon(Icons.close);
-    expect(tester.widget<Icon>(dismiss).color, colors.mutedForeground);
+    Color? ink() => IconTheme.of(tester.element(dismiss)).color;
+    expect(ink(), colors.mutedForeground);
     await mouse.moveTo(tester.getCenter(dismiss));
     // One frame tells the button, and the next draws it.
     await tester.pump();
     await tester.pump();
-    expect(tester.widget<Icon>(dismiss).color, colors.foreground);
+    expect(ink(), colors.foreground);
 
     // Moving away gives it the rest of its time, not all of it again.
     await mouse.moveTo(Offset.zero);
@@ -216,6 +232,28 @@ void main() {
     await leave(tester);
     expect(restored, 1);
     expect(closed, [RefractionSnackbarCloseReason.action]);
+  });
+
+  testWidgets('is closed from code', (tester) async {
+    // With nothing on screen there is nothing to close.
+    RefractionSnackbar.close();
+
+    final closed = <RefractionSnackbarCloseReason>[];
+    await tester.pumpWidget(page(closed: closed, duration: Duration.zero));
+    await open(tester);
+    RefractionSnackbar.close();
+    RefractionSnackbar.close();
+    await leave(tester);
+    expect(find.text('Item archived'), findsNothing);
+    expect(closed, [RefractionSnackbarCloseReason.dismiss]);
+
+    // Also before the frame that would have shown it.
+    await tester.tap(find.text('Archive'));
+    RefractionSnackbar.close();
+    await leave(tester);
+    await leave(tester);
+    expect(find.text('Item archived'), findsNothing);
+    expect(closed, hasLength(2));
   });
 
   testWidgets('gives its place to the next one', (tester) async {
@@ -264,6 +302,69 @@ void main() {
     },
   );
 
+  for (final (name, docked) in [
+    (
+      'bottom nav',
+      const RefractionBottomNav(
+        tabs: [NavTab(label: 'Home', href: '/')],
+      ),
+    ),
+    (
+      'docked tab nav',
+      RefractionAdaptiveTabNav(
+        items: const [RefractionAdaptiveTabItem(value: 1, label: 'Home')],
+        active: 1,
+        onSelected: (_) {},
+      ),
+    ),
+  ]) {
+    testWidgets('stands above a $name, while there is one', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.padding = const FakeViewPadding(bottom: 34);
+      tester.view.viewPadding = const FakeViewPadding(bottom: 34);
+      addTearDown(tester.view.reset);
+      Future<double> bottomWith(Widget? docked) async {
+        await tester.pumpWidget(
+          page(closed: [], duration: Duration.zero, docked: docked),
+        );
+        // What changed is known after the first frame, and moves the bar in
+        // the second.
+        await tester.pump();
+        return tester.getRect(_bar()).bottom;
+      }
+
+      await tester.pumpWidget(
+        page(closed: [], duration: Duration.zero, docked: docked),
+      );
+      await open(tester);
+      final top = tester.getTopLeft(find.byWidget(docked)).dy;
+      expect(top, lessThan(800 - 34));
+      expect(tester.getRect(_bar()).bottom, top - 16);
+
+      // Over the keyboard, which covers the docked bar.
+      tester.view.padding = FakeViewPadding.zero;
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      expect(await bottomWith(docked), 800 - 300 - 16);
+      tester.view.viewInsets = FakeViewPadding.zero;
+      tester.view.padding = const FakeViewPadding(bottom: 34);
+
+      expect(await bottomWith(null), 800 - 34 - 16);
+      expect(await bottomWith(docked), top - 16);
+
+      // A page over this one hides the docked bar.
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      navigator.push(
+        MaterialPageRoute<void>(builder: (_) => const SizedBox.expand()),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.getRect(_bar()).bottom, 800 - 34 - 16);
+      navigator.pop();
+      await tester.pumpAndSettle();
+      expect(tester.getRect(_bar()).bottom, top - 16);
+    });
+  }
+
   testWidgets('appears at once for a person who asked for less motion', (
     tester,
   ) async {
@@ -285,6 +386,61 @@ void main() {
     await tester.pump(const Duration(seconds: 7));
     await leave(tester);
   });
+
+  testWidgets('a style beats the theme style, which beats the tokens', (
+    tester,
+  ) async {
+    const own = Color(0xFF112233);
+    const themed = Color(0xFF445566);
+    final data = RefractionThemeData.light().copyWith(
+      componentStyles: const [
+        RefractionSnackbarStyle(
+          background: themed,
+          borderRadius: BorderRadius.zero,
+          borderWidth: 0,
+          actionColor: themed,
+        ),
+      ],
+    );
+    for (final (style, color) in [
+      (null, themed),
+      (const RefractionSnackbarStyle(background: own), own),
+    ]) {
+      await tester.pumpWidget(
+        page(
+          closed: [],
+          duration: Duration.zero,
+          actionLabel: 'Undo',
+          onAction: () {},
+          data: data,
+          style: style,
+        ),
+      );
+      await open(tester);
+      await tester.pump();
+      final box = tester.widget<Container>(_bar()).decoration! as BoxDecoration;
+      expect(box.color, color);
+      expect(box.borderRadius, BorderRadius.zero);
+      expect(box.border, isNull);
+      expect(
+        DefaultTextStyle.of(tester.element(find.text('Undo'))).style.color,
+        themed,
+      );
+    }
+  });
+
+  expectReadableInEveryTheme(
+    'a snackbar',
+    () => ShownOnce(
+      show: (context) => RefractionSnackbar.show(
+        context: context,
+        message: 'Item archived',
+        actionLabel: 'Undo',
+        onAction: () {},
+        duration: Duration.zero,
+      ),
+    ),
+  );
 }
 
 /// The bar itself: the box with the border, around the message.

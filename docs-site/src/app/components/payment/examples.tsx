@@ -1,67 +1,84 @@
 'use client'
 
-import { Payment } from '@refraction-ui/react-payment'
+import { useId, type ReactNode } from 'react'
+import { Input, type InputProps } from '@refraction-ui/react-input'
+import {
+  Payment,
+  PaymentButton,
+  PaymentContent,
+  PaymentDescription,
+  PaymentFooter,
+  PaymentHeader,
+  PaymentTitle,
+  type PaymentProps,
+} from '@refraction-ui/react-payment'
 
 interface PaymentExamplesProps {
-  section: 'basic' | 'disabled'
+  section: 'basic' | 'disabled' | 'declined'
 }
 
-const inputClass =
-  'w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
-
-const payButtonClass =
-  'mt-2 inline-flex w-full items-center justify-center whitespace-nowrap rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground shadow transition-colors hover:bg-primary/90'
-
-function PaymentForm() {
+function Field({ label, error, ...props }: InputProps & { label: string; error?: string }) {
+  const id = useId()
   return (
-    <>
-      <div className="mb-6 flex flex-col gap-1.5">
-        <h3 className="text-xl font-semibold leading-none tracking-tight">Payment details</h3>
-        <p className="text-sm text-muted-foreground">Enter your card to complete the purchase.</p>
-      </div>
-      <div className="flex flex-col gap-4">
-        <label className="flex flex-col gap-1.5 text-sm font-medium text-foreground">
-          Card number
-          <input className={inputClass} placeholder="4242 4242 4242 4242" />
-        </label>
+    <div className="min-w-0 flex-1">
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-foreground">{label}</label>
+      <Input
+        id={id}
+        inputMode="numeric"
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error && `${id}-error`}
+        {...props}
+      />
+      {error && (
+        <p id={`${id}-error`} className="mt-1.5 text-xs text-[color:hsl(var(--destructive-text,var(--destructive)))]">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** A checkout by card, empty or filled in. */
+export function Checkout({
+  filled,
+  error,
+  action = 'Pay $49.00',
+  note,
+  ...props
+}: PaymentProps & { filled?: boolean; error?: string; action?: string; note?: ReactNode }) {
+  return (
+    <Payment {...props}>
+      <PaymentHeader>
+        <PaymentTitle>Payment details</PaymentTitle>
+        <PaymentDescription>Enter your card to complete the purchase.</PaymentDescription>
+      </PaymentHeader>
+      <PaymentContent>
+        <Field
+          label="Card number"
+          autoComplete="cc-number"
+          placeholder="1234 1234 1234 1234"
+          defaultValue={filled ? '4242 4242 4242 4242' : undefined}
+          error={error}
+        />
         <div className="flex gap-4">
-          <label className="flex flex-1 flex-col gap-1.5 text-sm font-medium text-foreground">
-            Expiry
-            <input className={inputClass} placeholder="MM / YY" />
-          </label>
-          <label className="flex flex-1 flex-col gap-1.5 text-sm font-medium text-foreground">
-            CVC
-            <input className={inputClass} placeholder="123" />
-          </label>
+          <Field label="Expiry" autoComplete="cc-exp" placeholder="MM / YY" defaultValue={filled ? '08 / 29' : undefined} />
+          <Field label="CVC" autoComplete="cc-csc" placeholder="CVC" defaultValue={filled ? '314' : undefined} />
         </div>
-        <button type="button" className={payButtonClass}>
-          Pay $49.00
-        </button>
-      </div>
-    </>
+      </PaymentContent>
+      <PaymentFooter>
+        <PaymentButton type="button">{action}</PaymentButton>
+        {note && <PaymentDescription className="text-center">{note}</PaymentDescription>}
+      </PaymentFooter>
+    </Payment>
   )
 }
 
 export function PaymentExamples({ section }: PaymentExamplesProps) {
-  if (section === 'basic') {
-    return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <Payment>
-          <PaymentForm />
-        </Payment>
-      </div>
-    )
-  }
-
-  if (section === 'disabled') {
-    return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <Payment disabled>
-          <PaymentForm />
-        </Payment>
-      </div>
-    )
-  }
-
-  return null
+  return (
+    <div className="rounded-xl border border-border bg-background p-4 sm:p-8">
+      {section === 'basic' && <Checkout note="You can cancel at any time." />}
+      {section === 'declined' && <Checkout filled error="Your card was declined. Try another one." />}
+      {section === 'disabled' && <Checkout filled disabled aria-busy action="Paying…" />}
+    </div>
+  )
 }

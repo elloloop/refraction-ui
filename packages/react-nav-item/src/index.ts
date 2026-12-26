@@ -9,6 +9,10 @@ export {
   getNavItemAccessibleName,
   defaultNavItemCountLabel,
   DEFAULT_NAV_ITEM_MAX_COUNT,
+  navItemTokens,
   navItemVariants,
   navItemCountVariants,
+  navItemLiveDotVariants,
+  navItemTooltipTriggerVariants,
+  navTokens,
 } from '@refraction-ui/nav-item'

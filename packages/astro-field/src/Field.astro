@@ -1,7 +1,12 @@
 ---
 import {
   createField,
+  fieldControlClass,
+  fieldErrorId,
   fieldHintId,
+  fieldOptionalClass,
+  fieldRequiredClass,
+  fieldWordsClass,
   type FieldLayout,
   type FieldLabelTone,
 } from '@refraction-ui/field'
@@ -13,12 +18,29 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   /**
    * The id of the control in the default slot. Astro cannot add attributes
    * to slotted markup, so the control carries this id itself and, when there
-   * is a hint, `aria-describedby="<htmlFor>-hint"`.
+   * is a hint, `aria-describedby="<htmlFor>-hint"`. With an error that is
+   * `aria-invalid="true" aria-describedby="<htmlFor>-error"`, and a required
+   * control has `required` or `aria-required="true"`.
    */
   htmlFor: string
   /** Helper copy under the control. Its id is `<htmlFor>-hint`. */
   hint?: string
-  /** `stacked` (default) puts the label above; `inline` beside a checkbox or switch. */
+  /**
+   * What is wrong with the value. Takes the place of the hint. Its id is
+   * `<htmlFor>-error`.
+   */
+  error?: string
+  /** Marks the label with an asterisk. */
+  required?: boolean
+  /** Says after the label that the field may stay empty. A required field never says so. */
+  optional?: boolean
+  /** The words `optional` shows. */
+  optionalLabel?: string
+  /**
+   * `stacked` (default) puts the label above; `inline` beside a checkbox or
+   * switch; `horizontal` at the start of a row that ends in the control, as in
+   * a list of settings. A control that finds no room there goes below.
+   */
   layout?: FieldLayout
   /** Grow to fill spare room in a wrapping row. */
   grow?: boolean
@@ -30,6 +52,10 @@ const {
   label,
   htmlFor,
   hint,
+  error,
+  required = false,
+  optional = false,
+  optionalLabel = '(optional)',
   layout = 'stacked',
   grow = false,
   labelTone = 'default',
@@ -37,13 +63,18 @@ const {
   ...rest
 } = Astro.props
 
-const api = createField({ layout, grow, labelTone })
-const inline = layout === 'inline'
+const api = createField({ layout, grow, labelTone, invalid: Boolean(error) })
+const horizontal = layout === 'horizontal'
+const Words = horizontal ? 'div' : Fragment
 ---
 
-<div class={cn(api.rootClass, className)} {...api.dataAttributes} {...rest}>
-  {inline && <slot />}
-  <label data-slot="field-label" for={htmlFor} class={api.labelClass}>{label}</label>
-  {!inline && <slot />}
-  {hint && <p data-slot="field-hint" id={fieldHintId(htmlFor)} class={api.hintClass}>{hint}</p>}
+<div class={cn(api.rootClass, className)} {...{ ...api.dataAttributes, ...rest }}>
+  {layout === 'inline' && <slot />}
+  <Words {...(horizontal ? { 'data-slot': 'field-words', class: fieldWordsClass } : {})}>
+    <label data-slot="field-label" for={htmlFor} class={api.labelClass}>{label}{required && <span aria-hidden="true" data-slot="field-required" class={fieldRequiredClass}>*</span>}{optional && !required && <span data-slot="field-optional" class={fieldOptionalClass}>{` ${optionalLabel}`}</span>}</label>
+    {layout === 'stacked' && <slot />}
+    {hint && !error && <p data-slot="field-hint" id={fieldHintId(htmlFor)} class={api.hintClass}>{hint}</p>}
+    {error && <p role="alert" data-slot="field-error" id={fieldErrorId(htmlFor)} class={api.errorClass}>{error}</p>}
+  </Words>
+  {horizontal && <div data-slot="field-control" class={fieldControlClass}><slot /></div>}
 </div>

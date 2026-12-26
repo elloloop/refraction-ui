@@ -1,22 +1,44 @@
 'use client'
+
+import * as React from 'react'
 import { AnimatedText, TypewriterText } from '@refraction-ui/react-animated-text'
-interface AnimatedTextExamplesProps { section: 'basic' }
+import { Button } from '@refraction-ui/react-button'
+
+interface AnimatedTextExamplesProps {
+  section: 'basic'
+}
+
+/** The colour of the word that changes. A token and not a class, which the component's own would win over. */
+export const accent = {
+  '--rfr-animated-text-fg': 'hsl(var(--primary-text,var(--primary)))',
+} as React.CSSProperties
+
 export function AnimatedTextExamples({ section }: AnimatedTextExamplesProps) {
+  const [run, setRun] = React.useState(0)
+
   if (section === 'basic') {
     return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <div className="space-y-6">
-          <div className="space-y-2">
-            <span className="text-xs text-muted-foreground font-medium">Word Carousel</span>
-            <AnimatedText words={['innovative', 'beautiful', 'accessible', 'fast']} className="text-2xl font-bold" />
+      <div className="divide-y divide-border rounded-[var(--card-radius,var(--radius))] border border-border bg-card">
+        <div className="space-y-3 p-6 sm:p-8">
+          <p className="text-xs font-medium text-muted-foreground">Word carousel</p>
+          <p className="text-3xl font-semibold leading-tight tracking-tight" style={accent}>
+            Interfaces that are <AnimatedText words={['calm.', 'beautiful.', 'accessible.', 'fast.']} />
+          </p>
+        </div>
+        <div className="space-y-3 p-6 sm:p-8">
+          <div className="flex h-8 items-center justify-between gap-4">
+            <p className="text-xs font-medium text-muted-foreground">Typewriter</p>
+            <Button variant="outline" size="sm" onClick={() => setRun((count) => count + 1)}>
+              Type it again
+            </Button>
           </div>
-          <div className="space-y-2">
-            <span className="text-xs text-muted-foreground font-medium">Typewriter</span>
-            <TypewriterText text="Hello, welcome to Refraction UI!" className="text-lg" />
-          </div>
+          <p className="max-w-prose text-lg leading-relaxed">
+            <TypewriterText key={run} text="Good morning. Three people replied overnight, and the report you asked for is ready." />
+          </p>
         </div>
       </div>
     )
   }
+
   return null
 }

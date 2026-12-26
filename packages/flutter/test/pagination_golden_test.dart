@@ -58,7 +58,7 @@ void main() {
     await screenMatchesGolden(
       tester,
       'pagination_use_cases_light',
-      customPump: (tester) => tester.pump(),
+      customPump: (tester) => tester.pump(const Duration(seconds: 1)),
     );
 
     final builderDark = GoldenBuilder.column()
@@ -84,7 +84,7 @@ void main() {
     await screenMatchesGolden(
       tester,
       'pagination_use_cases_dark',
-      customPump: (tester) => tester.pump(),
+      customPump: (tester) => tester.pump(const Duration(seconds: 1)),
     );
   });
 }

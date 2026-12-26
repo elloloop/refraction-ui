@@ -23,7 +23,7 @@ const stepProps = [
     type: "'completed' | 'active' | 'upcoming'",
     default: "'upcoming'",
     description:
-      'Drives the styling of the step and its indicator (completed fills the indicator, active outlines it, upcoming is muted).',
+      'Where the step stands. Completed fills the indicator and colours the line after it, active outlines the indicator and says `aria-current="step"`, upcoming is muted.',
   },
   {
     name: 'className',
@@ -68,12 +68,56 @@ export function Checkout() {
   )
 }`
 
+const astroUsageCode = `---
+import {
+  Steps,
+  Step,
+  StepIndicator,
+  StepContent,
+  StepTitle,
+  StepDescription,
+} from '@refraction-ui/astro'
+---
+
+<Steps orientation="vertical">
+  <Step status="completed">
+    <StepIndicator status="completed">✓</StepIndicator>
+    <StepContent>
+      <StepTitle>Account</StepTitle>
+      <StepDescription>Sign in to get started.</StepDescription>
+    </StepContent>
+  </Step>
+  <Step status="active">
+    <StepIndicator status="active">2</StepIndicator>
+    <StepContent>
+      <StepTitle>Shipping</StepTitle>
+      <StepDescription>Where should we deliver?</StepDescription>
+    </StepContent>
+  </Step>
+  <Step status="upcoming">
+    <StepIndicator status="upcoming">3</StepIndicator>
+    <StepContent>
+      <StepTitle>Payment</StepTitle>
+    </StepContent>
+  </Step>
+</Steps>`
+
+const brandCode = `/* Once for the whole app, or on any element around some of them. */
+:root {
+  --rfr-steps-indicator-size: 1.75rem;
+  --rfr-steps-indicator-radius: 6px;
+  --rfr-steps-indicator-bg-active: hsl(var(--foreground));
+  --rfr-steps-indicator-fg-active: hsl(var(--background));
+  --rfr-steps-connector-width: 1px;
+  --rfr-steps-gap: 1.25rem;
+}`
+
 export default function StepsPage() {
   return (
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
@@ -101,7 +145,7 @@ export default function StepsPage() {
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
-        <CodeBlock frameworks={{ react: usageCode, astro: '<!-- Astro implementation pending -->' }} />
+        <CodeBlock frameworks={{ react: usageCode, astro: astroUsageCode }} />
       </section>
 
       <div className="h-px bg-border" />
@@ -109,9 +153,19 @@ export default function StepsPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Horizontal</h2>
         <p className="text-sm text-muted-foreground">
-          Set <code className="text-xs bg-muted px-1 rounded">orientation=&quot;horizontal&quot;</code> to lay steps out in a row.
+          Set <code className="text-xs bg-muted px-1 rounded">orientation=&quot;horizontal&quot;</code> to lay steps out in a row,
+          each with its text below the indicator.
         </p>
         <StepsExamples section="horizontal" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          The indicator, the line, the room between steps and the type are custom properties. Each one left out follows the theme;{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">stepsTokens</code> lists them all.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <div className="h-px bg-border" />

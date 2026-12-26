@@ -53,8 +53,30 @@ describe('NumberedSteps (SSR)', () => {
     expect(html).toContain('Third description.')
   })
 
+  it('has titles of the level the page needs, with the look they have as paragraphs', () => {
+    const titles = (html: string, tag: string) => html.match(new RegExp(`<${tag} class="[^"]*">Step \\w+</${tag}>`, 'g'))
+    const headings = titles(render({ items: ITEMS_3, as: 'h3' }), 'h3')
+    expect(headings).toHaveLength(3)
+    expect(titles(render({ items: ITEMS_3 }), 'p')).toEqual(headings!.map((heading) => heading.replaceAll('h3', 'p')))
+  })
+
   it('applies explicit columns via inline style', () => {
     const html = render({ items: ITEMS_3, columns: 2 })
-    expect(html).toContain('grid-template-columns:repeat(2')
+    expect(html).toContain('style="--numbered-steps-columns:2;')
+  })
+
+  it('takes as many columns as there are items, from two to five', () => {
+    expect(render({ items: ITEMS_4 })).toContain('--numbered-steps-columns:4')
+    expect(render({ items: ITEMS_3.slice(0, 1) })).toContain('--numbered-steps-columns:2')
+  })
+
+  it('goes from four columns to two, so that no step is left on its own', () => {
+    expect(render({ items: ITEMS_4 })).toContain('--numbered-steps-fewer-columns:2')
+  })
+
+  it('keeps its columns beside a style of the caller', () => {
+    const html = render({ items: ITEMS_3, style: { marginTop: 8 } })
+    expect(html).toContain('--numbered-steps-columns:3')
+    expect(html).toContain('margin-top:8px')
   })
 })

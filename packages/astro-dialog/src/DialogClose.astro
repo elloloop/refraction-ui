@@ -7,10 +7,9 @@ const { class: className, ...props } = Astro.props
 ---
 
 <button
-  type="button"
   data-rfr-dialog-close
   class={cn(className)}
-  {...props}
+  {...{ type: 'button', ...props }}
 >
   <slot />
 </button>

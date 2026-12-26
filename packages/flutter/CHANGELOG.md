@@ -1,3 +1,202 @@
+## Unreleased
+
+The look of most widgets changes a little, and each can now be styled. How to keep an old
+look is in
+[Upgrading](https://github.com/elloloop/refraction-ui/blob/main/docs/upgrading.md#flutter-from-refraction_ui-052).
+
+Changes that can be seen or can break a build:
+
+- Change `RefractionButton`: it is as wide as its label, not as the space around it. Put
+  it in a `SizedBox(width: double.infinity)` or a stretching column for the full width.
+- Change `RefractionSelect`: without a `size` it is 36 high, like an input, and was about
+  50; `lg` is 44 and was 40. It opens its own list in place of Material's.
+- Change the palettes: `primaryForeground` is near-black in the light fintech, wellness
+  and productivity themes, where white could not be read. `destructive`, `mutedForeground`
+  and `ring` have more contrast in many of them.
+- Change `muted` in the dark minimal and fintech themes, which had the colour of a card, and
+  `borderSubtle` in every theme: both can be seen on a card in dark mode.
+- Change the initials of a `RefractionAvatar`: they are the first letters of the first and the
+  last word, so "Jane Doe" is "JD" and no longer "JA", and one word gives one letter.
+- Change `secondaryForeground` in the base themes to stand out from `mutedForeground`.
+  Secondary buttons and badges looked disabled.
+- Change menus, selects, comboboxes and command lists to one look, with rows 32 high and,
+  on a phone, 44. A menu row without `onSelected` is disabled.
+- Change `RefractionDialog`: it is 280 to 512 wide with a title of 20, and has no
+  `AlertDialog` inside. A sheet from the side is at most 384 wide.
+- Change toasts to stack in the bottom end corner. They lay on top of each other before.
+- Change the label of a `RefractionField` to the type scale's `label`, 13 instead of 14.
+- Change `RefractionCheckbox` and `RefractionSwitch` without `onChanged`, and the links of
+  a `RefractionFooter` without `onNavigate`, to look disabled and take no focus.
+- Change `RefractionCallControls` to wrap in a narrow window. `Expanded` and `Spacer`
+  cannot be among its children any more.
+- Change the default colour of `RefractionWaveform` to `primary` and the fill of
+  `RefractionCodeBlock` to `surfaceSubtle`.
+- Change the text roles so that letters stand in the middle of their line. Text moves by
+  about a pixel, which golden pictures show.
+- Change `RefractionLineChart` and `RefractionBarChart`: the default colour is `chart1`, not
+  `primary`. There are no vertical gridlines, a bar is at most 40 wide, and a negative bar
+  hangs below the zero line where it was left out. `RefractionLineChart.lineWidth` can be
+  null, which means 2.
+- Change `chart1` to `chart5` of the built-in palettes: any two can be told apart, by people
+  who see less red or green too, and all are 3:1 on a card. The palettes the web has too,
+  such as `luxe`, have the same ones as there, so `mono` has grays. With a `primary` of your
+  own they still follow it, and are made to show on the card.
+- Change `RefractionFunnelChart`: its steps are numbered in place of the chevrons, which
+  looked like buttons and did nothing. `RefractionFunnelChartStyle.iconColor` is now the
+  colour of the number.
+- Change `RefractionNavbar`: in a narrow window its links are in a menu that a button at the
+  end of the bar opens. They were left out before. `hideMenu` leaves the button out, and
+  `menuLabel` names it.
+- Change `RefractionSidebar`, `RefractionNavbar` and `RefractionBottomNav` to mark an item
+  on every path below its `href` too, so that "/orders/42" marks "/orders". "/" is still
+  marked on "/" only.
+- Change the font for code: a theme without `fontMono` gets the platform's monospace font,
+  not its `fontFamily`, so `resolvedTypography.fontMono` can be null there.
+- Add `soft` and `tertiary` to `RefractionButtonVariant`. A `switch` over it needs both.
+- Add `success` and `warning` to `RefractionBadgeVariant`. A `switch` over it needs both.
+- Add `horizontal` to `RefractionFieldLayout`: the words at the start and the control at the
+  end, as on a settings page, with the control below where the words find no room. A
+  `switch` over it needs it.
+- Change `RefractionButton` while `isLoading`: it keeps its width, its name and the focus,
+  and ignores presses. The spinner took the place of the label before, so the button became
+  narrower and a screen reader had nothing to say.
+- Change `RefractionSelect` without `onChanged`: it is filled, as a field that can only be
+  read, and not faded like a disabled one.
+- Change the order of a sorted `RefractionDataTable`: 9 comes before 10, upper and lower case
+  and accents make no difference, and rows without a value come last in both directions.
+- Change `RefractionEventCalendar` to show events before `dayStartHour` and after
+  `dayEndHour`. The day grows by whole hours to hold them; they were left out before.
+- Change some sizes to be nullable, so that a style or the theme can set them, such as
+  `RefractionAvatar.size`, `RefractionStatGrid.gap` and `RefractionWaveform.height`. Code
+  that reads them needs a `!` or a default; the full list is in Upgrading.
+
+New:
+
+- Add a style for each widget, such as `RefractionButtonStyle` and `RefractionCardStyle`.
+  Give it to one widget as `style`, or to all of a kind with `componentStyles` in
+  `RefractionThemeData`. What it leaves out comes from the theme.
+- Add `motionDuration`, `motionCurve`, `borderWidth`, `focusRingWidth` and
+  `disabledOpacity` to `RefractionThemeData`.
+- Add `primaryText`, `destructiveText`, `successText`, `warningText`, `infoText` and
+  `pendingText` to `RefractionColors`, each colour as words or an icon on a surface, and
+  `successForeground`, `warningForeground` and `infoForeground` for words on a fill.
+- Add `error`, `required`, `optional` and `optionalLabel` to `RefractionField`. An error
+  takes the place of the hint, marks the control and is said by a screen reader as it comes.
+- Add `RefractionFormField` and `RefractionTextFormField`: a field for a `RefractionForm`
+  that validates, saves and resets. The first is for a choice, such as a
+  `RefractionSelect` or a `RefractionCheckbox`, the second for text.
+- Add `keyboardType`, `textInputAction`, `textCapitalization`, `autofillHints`,
+  `inputFormatters` and `readOnly` to `RefractionInput`, `RefractionTextarea` and
+  `RefractionPasswordField`, and `autocorrect` to `RefractionInput`. A password field offers
+  the saved password by itself.
+- Add `invalid` to `RefractionTextarea`, `RefractionSelect`, `RefractionCheckbox` and
+  `RefractionDatePicker`, and `focusNode` to the select and the date picker.
+- Add `indeterminate` to `RefractionCheckbox`, for "Select all" while only some are.
+- Add `loadingLabel` to `RefractionButton`, such as "Saving…" beside the spinner.
+- Add `onInvalidChanged` to `RefractionTimePicker`, which tells the app of an entry that
+  cannot be read or is out of range. The time from before stays in `value` meanwhile.
+- Add `controller` to `RefractionOtpInput`, to read, fill in or clear the code from outside.
+- Add `controller`, `focusNode` and a button that empties it to `RefractionSearchBar`, and
+  `recentSearches`, which open below it while it is empty.
+- Add `enabled` and `invalid` to `RefractionOtpInput`, `onFilesChange` and `onRetryFile`
+  to `RefractionFileUpload`, `showIcon` to `RefractionAlert` and `RefractionCallout`, and
+  `semanticLabel` to `RefractionMascot`, `RefractionMiniMap` and `RefractionRadialGauge`.
+- Add `destructive` to `RefractionDropdownItem`, for a row such as Delete.
+- Add `variant`, `actionLabel` and `onAction` to `RefractionToast.show`: a success, a
+  warning or an error, and one action such as Undo. A toast now waits while a person
+  points at it.
+- Add `RefractionSnackbar.close`, which closes the snackbar on screen from code.
+- Add `RefractionPopoverController`, which opens and closes a `RefractionPopover` from code.
+
+- Add `RefractionSpinner`, a ring that turns while something loads. A screen reader says its
+  label, and it stands still under reduced motion.
+- Add `action` to `RefractionCallout`, a button at its end, and `captionAlign` to
+  `RefractionTableStyle`.
+- Add `count` and `countLabel` to `NavTab` and `RefractionAdaptiveTabItem`, for a number on
+  the item that a screen reader says with its name.
+- Add `headerBesideSidebar` and `leftSidebarCollapsed` to `RefractionAppShell`: a sidebar
+  that reaches the top, and one with room for icons only. A `RefractionSidebar` in it leaves
+  out its names by itself, and shows them again in the drawer of a phone.
+- Add `maxWidth` to `RefractionNavbarStyle`, which keeps the content of a wide bar in the
+  middle.
+- Add `label` to `RefractionChartDataPoint`, the name under a bar of a `RefractionBarChart`.
+  Where there are many bars, as many names are drawn as fit. A screen reader gets every name
+  with its value, and `RefractionChartsStyle.axisStyle` sets the text.
+- Add an arrowhead to the lines of `RefractionFlowEditor` and `RefractionGraphView`, in
+  their own colour, so that their direction can be seen.
+- Add `defaultOpen` to `RefractionAccordionItem`, and `headingLevel` to
+  `RefractionSectionHead`.
+- Add `cell`, `numeric` and `align` to `DataTableColumn`: a widget in a cell, and figures of
+  one width that line up at the end. `sortValue` gives a number or a date to sort by, and
+  `compare` an order of your own.
+- Add `onRowTap` to `RefractionDataTable`, for a press, Enter or Space on a row, and
+  `loading`, which keeps the header and shows bars where there are no rows yet.
+- Add `selected` to `RefractionTableRow` and `selectedBackground` to `RefractionTableStyle`.
+  A screen reader says that the row is selected.
+- Add `loading` to `RefractionEventCalendar`, and `onSelectEventAt`, which also gives the
+  place of the event on the screen, to put a popover beside it.
+- Add `weekStartsOn` and `today` to `RefractionCalendar` and `RefractionDatePicker`, and
+  `formatDate` to `RefractionDatePicker`, which writes the chosen date.
+- Add `RefractionMessageRow`, a message with its writer, time, quote, state and footer, on
+  the side of the reader or of others. `continuation` puts the messages of one person
+  together. Each `RefractionMessageAction` is in a toolbar for a mouse and the keyboard, and
+  in a menu for a finger that is held.
+- Add `icon`, `presence` and `presenceLabel` to `RefractionAvatar`: an icon in place of the
+  initials, and a dot that says whether somebody is there.
+- Add `controller` to `RefractionConversation`, so that a `RefractionJumpToLatestController`
+  can keep it at its newest message.
+- Add `onCardMove` to `RefractionKanbanBoard`, so that people can move cards: by dragging,
+  with the menu of the button on each card, and with Shift and the arrow keys. The app keeps
+  the cards, `KanbanMove.applyTo` changes a list by a move, `canMoveCard` refuses one, and a
+  screen reader hears where a card went. Without `onCardMove` a board is as before.
+- Add `limit` to `KanbanColumnDef`: the count is shown against it and warns when there are
+  more. Add `onAddCard` and `columnFooter` to `RefractionKanbanBoard`, a button or a form
+  below the cards. The title of a column is a heading, of the level `headingLevel`.
+
+Keyboard, screen readers and layout:
+
+- Add one focus outline for the keyboard to every control.
+- Change tabs, segmented controls and radio groups to one Tab stop each, with the arrow
+  keys, Home and End inside. Page Up and Page Down change the month of a calendar, and the
+  arrow keys walk across its edges.
+- Fix the touch area of `RefractionCheckbox`, `RefractionSwitch` and the options of a
+  `RefractionRadioGroup`: a finger has 44 by 44, and nothing is drawn any larger.
+- Fix `RefractionTimePicker`, which said nothing of an entry that cannot be read when its
+  list was closed and something else was pressed.
+- Fix the time in a `RefractionDatePicker`: a part that is left empty or too large shows
+  the number that was taken.
+- Fix a `RefractionButton` whose words a screen reader could join with the text around it.
+- Fix `RefractionPopover`, which a screen reader could not open. Its trigger is now a button
+  that is said to be expanded or collapsed.
+- Fix `RefractionSnackbar`, which drew the page again and again for as long as it was open.
+  In a widget test `pumpAndSettle` now leaves it on screen.
+- Fix a `RefractionListItemGroup` of choices that threw when a row got the focus other than
+  by Tab or an arrow key.
+- Fix list items, file cards, message rows, `RefractionSkipToContent` and other rows that
+  Enter did not press in a browser.
+- Fix an inline `RefractionField` that took all the height it was offered: it is as high as
+  its words and its control.
+- Fix Tab stops that a screen reader said nothing at: the message field's frame and round
+  buttons in `RefractionComposer`, the grid of a `RefractionEventCalendar`, a
+  `RefractionInfiniteCanvas`, and every code block, log, terminal, table and list that can
+  be scrolled with the arrow keys. `RefractionCodeBlock`, `RefractionLogger`,
+  `RefractionDataTable` and `RefractionHierarchyCanvas` take a `semanticLabel` for it.
+- Fix `RefractionSortableList`, which called `onReorder` for a row that was put back where
+  it was.
+- Fix `RefractionCardFooter`, whose `Wrap` or long text ran out of the card.
+- Fix `RefractionSeriesLineChart`, which wrote 0.4 as 0. Its values keep two decimals, and
+  a value below 1 three digits; `formatValue` still writes them your way.
+- Fix a `RefractionNavbar` whose logo and actions ran out of it with large text. It now
+  grows with the text.
+- Fix `RefractionSidebar`, which could not go in a `RefractionSheet` or another place that
+  scrolls.
+- Fix `RefractionSnackbar`, which covered a `RefractionBottomNav` or
+  `RefractionAdaptiveTabNav` at the bottom of the window. It stands above them.
+- Fix `RefractionJumpToLatest` with `stickToEnd`, which lost the end of a message that grew
+  while it was being written. A reader who scrolled up is left alone, and a list that is
+  pulled past its end still counts as being there.
+- Fix long labels, large text and narrow windows that overflowed in many widgets.
+
 ## 0.52.0
 
 The stable release of 0.51.0-dev.1, 0.52.0-dev.1 and 0.52.0-dev.2 below, with these

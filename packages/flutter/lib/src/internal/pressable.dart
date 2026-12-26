@@ -1,8 +1,31 @@
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
+
+import 'press_actions.dart';
 
 /// Draws a pressable area for its state now.
 typedef PressableBuilder =
     Widget Function(BuildContext context, bool hovered, bool focused);
+
+/// Tells an owner when a press begins and ends, at a time when the owner may
+/// rebuild.
+mixin PressReport<T extends StatefulWidget> on State<T> {
+  /// The owner's callback now.
+  ValueChanged<bool>? get onPressedChanged;
+
+  /// An area that is disabled while it is held down ends its press in the
+  /// middle of a build. Its owner then hears of it after the frame.
+  void reportPress(bool pressed) {
+    final scheduler = SchedulerBinding.instance;
+    if (scheduler.schedulerPhase != SchedulerPhase.persistentCallbacks) {
+      onPressedChanged?.call(pressed);
+    } else {
+      scheduler.addPostFrameCallback((_) {
+        if (mounted) onPressedChanged?.call(pressed);
+      });
+    }
+  }
+}
 
 /// An area that acts as one button: a tap, Enter or Space presses it, and a
 /// screen reader reads the text inside it as its name.
@@ -23,6 +46,9 @@ class Pressable extends StatefulWidget {
   /// Holds the area's focus, for an owner that moves it.
   final FocusNode? focusNode;
 
+  /// Told when a press begins and ends, for a look of its own.
+  final ValueChanged<bool>? onPressedChanged;
+
   final PressableBuilder builder;
 
   const Pressable({
@@ -32,20 +58,25 @@ class Pressable extends StatefulWidget {
     this.link = false,
     this.semanticHint,
     this.focusNode,
+    this.onPressedChanged,
   });
 
   @override
   State<Pressable> createState() => _PressableState();
 }
 
-class _PressableState extends State<Pressable> {
+class _PressableState extends State<Pressable> with PressReport {
   bool _hovered = false;
   bool _focused = false;
+
+  @override
+  ValueChanged<bool>? get onPressedChanged => widget.onPressedChanged;
 
   @override
   Widget build(BuildContext context) {
     final onPressed = widget.onPressed;
     final enabled = onPressed != null;
+    final reports = enabled && onPressedChanged != null;
     return MergeSemantics(
       child: Semantics(
         button: !widget.link,
@@ -63,14 +94,13 @@ class _PressableState extends State<Pressable> {
             focusNode: widget.focusNode,
             mouseCursor: MouseCursor.defer,
             onShowFocusHighlight: (shown) => setState(() => _focused = shown),
-            actions: {
-              ActivateIntent: CallbackAction<ActivateIntent>(
-                onInvoke: (_) => onPressed?.call(),
-              ),
-            },
+            actions: pressActions(onPressed),
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: onPressed,
+              onTapDown: reports ? (_) => reportPress(true) : null,
+              onTapUp: reports ? (_) => reportPress(false) : null,
+              onTapCancel: reports ? () => reportPress(false) : null,
               child: widget.builder(
                 context,
                 enabled && _hovered,

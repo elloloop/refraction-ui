@@ -7,43 +7,54 @@ interface TableOfContentsExamplesProps {
   section: 'default'
 }
 
-export function TableOfContentsExamples({ section }: TableOfContentsExamplesProps) {
-  const containerRef = React.useRef<HTMLElement | null>(null)
+export interface TableOfContentsDemoProps {
+  /** Starts the ids, so that two of them may stand on one page. */
+  id: string
+  className?: string
+}
 
+/** An article that scrolls, with its contents beside it. */
+export function TableOfContentsDemo({ id, className }: TableOfContentsDemoProps) {
+  const containerRef = React.useRef<HTMLDivElement | null>(null)
+
+  return (
+    <div className={`grid gap-8 sm:grid-cols-[minmax(0,1fr)_12rem] ${className ?? ''}`}>
+      <div
+        ref={containerRef}
+        // The room at the end lets the last heading reach the top. A region that scrolls takes focus, so that the arrow keys move it.
+        tabIndex={0}
+        role="region"
+        aria-label="Article"
+        className="max-h-80 space-y-3 overflow-y-auto pb-52 pe-4 text-sm leading-relaxed text-muted-foreground [&_h2]:pt-2 [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:text-foreground [&_h3]:pt-1 [&_h3]:text-base [&_h3]:font-semibold [&_h3]:text-foreground"
+      >
+        <h2 id={`${id}-introduction`}>Introduction</h2>
+        <p>
+          The entries beside this text are the headings inside this box, in the order they stand here. Scroll, and the
+          entry of the part you are reading is marked.
+        </p>
+        <h2 id={`${id}-getting-started`}>Getting started</h2>
+        <p>
+          Give every heading an id and hand over the element that holds them. The entries are plain links, so they work
+          with the back button and can be shared.
+        </p>
+        <h3 id={`${id}-installation`}>Installation</h3>
+        <p>Add the package to your dependencies and import the theme once.</p>
+        <h3 id={`${id}-configuration`}>Configuration</h3>
+        <p>Choose which levels to list. The third level moves in by one step, and everything below it by two.</p>
+        <h2 id={`${id}-reference`}>API reference</h2>
+        <p>Every prop and every custom property, with the value it has when it is left out.</p>
+      </div>
+
+      <TableOfContents containerRef={containerRef} className="self-start" />
+    </div>
+  )
+}
+
+export function TableOfContentsExamples({ section }: TableOfContentsExamplesProps) {
   if (section === 'default') {
     return (
       <div className="rounded-xl border border-border bg-card p-8">
-        <div className="grid grid-cols-[1fr_180px] gap-8">
-          <article
-            ref={containerRef as React.RefObject<HTMLDivElement>}
-            className="prose-sm max-h-72 space-y-3 overflow-y-auto"
-          >
-            <h2 id="introduction" className="text-lg font-semibold text-foreground">
-              Introduction
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              The table of contents derives its entries from the headings inside the container.
-            </p>
-            <h2 id="getting-started" className="text-lg font-semibold text-foreground">
-              Getting started
-            </h2>
-            <p className="text-sm text-muted-foreground">Install the package and render headings.</p>
-            <h3 id="installation" className="text-base font-semibold text-foreground">
-              Installation
-            </h3>
-            <p className="text-sm text-muted-foreground">Add it to your dependencies.</p>
-            <h3 id="configuration" className="text-base font-semibold text-foreground">
-              Configuration
-            </h3>
-            <p className="text-sm text-muted-foreground">Tune the selectors to match your markup.</p>
-            <h2 id="api-reference" className="text-lg font-semibold text-foreground">
-              API reference
-            </h2>
-            <p className="text-sm text-muted-foreground">Every prop, documented.</p>
-          </article>
-
-          <TableOfContents containerRef={containerRef} className="sticky top-0 self-start" />
-        </div>
+        <TableOfContentsDemo id="example" />
       </div>
     )
   }

@@ -7,20 +7,17 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   disabled?: boolean
 }
 
-const { value, disabled = false, class: className, ...props } = Astro.props
+const { value, disabled = false, id, class: className, ...props } = Astro.props
+// The first attribute is read by command-parts.ts.
 const state = disabled ? 'disabled' : 'default'
 ---
 
 <div
-  data-rfr-command-item
+  data-rfr-command-item={id ?? ''}
   data-value={value}
   data-disabled={disabled ? '' : undefined}
-  role="option"
-  aria-selected="false"
-  aria-disabled={disabled}
-  tabindex={-1}
   class={cn(commandItemVariants({ state }), className)}
-  {...props}
+  {...{ role: 'option', 'aria-selected': 'false', 'aria-disabled': disabled, ...props }}
 >
   <slot />
 </div>

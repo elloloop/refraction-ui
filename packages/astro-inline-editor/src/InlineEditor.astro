@@ -1,11 +1,19 @@
 ---
 import {
   createInlineEditor,
+  editorButtonVariants,
+  editorFooterClass,
+  editorPanesClass,
+  editorPreviewPaneClass,
+  editorTextareaClass,
   editorVariants,
-  toolbarVariants,
   previewVariants,
+  toolbarButtonClass,
+  toolbarIconClass,
+  toolbarIconPaths,
+  toolbarVariants,
 } from '@refraction-ui/inline-editor'
-import { cn } from '@refraction-ui/shared'
+import { cn, generateId } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
   value: string
@@ -14,12 +22,13 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
 const { value, class: className, ...props } = Astro.props
 
 const api = createInlineEditor({ value })
+const textId = generateId('rfr-inline-editor')
 ---
 
 <div
   data-rfr-inline-editor
   data-rfr-inline-editor-value={value}
-  class={cn('contents', className)}
+  class={cn('w-full', className)}
   {...props}
 >
   {/* View mode (shown by default) */}
@@ -29,10 +38,9 @@ const api = createInlineEditor({ value })
     role="button"
     tabindex="0"
     aria-label="Click to edit"
+    aria-describedby={textId}
   >
-    <div class={previewVariants()} data-rfr-inline-editor-display>
-      {value}
-    </div>
+    <div id={textId} class={previewVariants()} data-rfr-inline-editor-display>{value}</div>
   </div>
 
   {/* Edit mode (hidden by default) */}
@@ -48,33 +56,47 @@ const api = createInlineEditor({ value })
           type="button"
           data-rfr-inline-editor-toolbar-action={action.syntax}
           aria-label={action.name}
-          class="px-2 py-1 rounded text-xs hover:bg-muted transition-colors"
+          title={action.name[0]!.toUpperCase() + action.name.slice(1)}
+          class={toolbarButtonClass}
         >
-          {action.name}
+          <svg class={toolbarIconClass} viewBox="0 0 24 24" aria-hidden="true">
+            <path d={toolbarIconPaths[action.name]} />
+          </svg>
         </button>
       ))}
     </div>
 
     {/* Editor area: side-by-side textarea + preview */}
-    <div class="flex gap-2 p-2">
+    <div class={editorPanesClass}>
       <textarea
         data-rfr-inline-editor-textarea
-        class="flex-1 min-h-[100px] resize-y border rounded p-2"
+        class={editorTextareaClass}
         aria-label="Editor content"
       >{value}</textarea>
       <div
-        class={cn('flex-1', previewVariants())}
+        class={cn(editorPreviewPaneClass, previewVariants())}
+        role="region"
         aria-label="Preview"
         data-rfr-inline-editor-preview
-      >
-        {value}
-      </div>
+      >{value}</div>
     </div>
 
     {/* Action buttons */}
-    <div class="flex justify-end gap-2 p-2 border-t">
-      <button type="button" data-rfr-inline-editor-cancel>Cancel</button>
-      <button type="button" data-rfr-inline-editor-save>Save</button>
+    <div class={editorFooterClass}>
+      <button
+        type="button"
+        class={editorButtonVariants({ variant: 'ghost' })}
+        data-rfr-inline-editor-cancel
+      >
+        Cancel
+      </button>
+      <button
+        type="button"
+        class={editorButtonVariants({ variant: 'primary' })}
+        data-rfr-inline-editor-save
+      >
+        Save
+      </button>
     </div>
   </div>
 </div>
@@ -104,11 +126,14 @@ const api = createInlineEditor({ value })
         textarea!.value = originalValue
         preview!.textContent = originalValue
         textarea!.focus()
+        textarea!.setSelectionRange(originalValue.length, originalValue.length)
       }
 
       function exitEditMode() {
         editEl!.hidden = true
         viewEl!.removeAttribute('hidden')
+        // The button that was pressed is gone; the keyboard goes on from here.
+        viewEl!.focus()
       }
 
       // Click or keyboard to enter edit mode
@@ -129,12 +154,12 @@ const api = createInlineEditor({ value })
       toolbarBtns.forEach((btn) => {
         btn.addEventListener('click', () => {
           const syntax = btn.getAttribute('data-rfr-inline-editor-toolbar-action') || ''
+          // At the caret, before what is selected: nothing that was typed is lost.
           const start = textarea!.selectionStart
-          const end = textarea!.selectionEnd
           const val = textarea!.value
-          textarea!.value = val.substring(0, start) + syntax + val.substring(end)
-          textarea!.selectionStart = textarea!.selectionEnd = start + syntax.length
+          textarea!.value = val.slice(0, start) + syntax + val.slice(start)
           textarea!.focus()
+          textarea!.setSelectionRange(start + syntax.length, start + syntax.length)
           preview!.textContent = textarea!.value
         })
       })

@@ -4,19 +4,22 @@ import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
   value: string
+  /** Not needed inside `Tabs`, which knows its `defaultValue`. */
   isActive?: boolean
 }
 
-const { value, isActive = false, class: className, ...props } = Astro.props
+// The attributes in front are read by tabs-parts.ts, in this order.
+const { value, isActive = false, id, class: className, ...props } = Astro.props
 ---
 
 <button
-  type="button"
-  role="tab"
+  data-rfr-tab-value={value}
+  data-state={isActive ? 'active' : 'inactive'}
   aria-selected={isActive}
   tabindex={isActive ? 0 : -1}
-  data-state={isActive ? 'active' : 'inactive'}
-  data-rfr-tab-value={value}
+  id={id}
+  type="button"
+  role="tab"
   class={cn(tabsTriggerVariants(), className)}
   {...props}
 >

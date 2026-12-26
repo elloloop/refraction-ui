@@ -1,0 +1,2 @@
+# Written by scripts/preview-map.mjs on every start and build.
+src/app/components/previews.generated.ts

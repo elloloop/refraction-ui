@@ -70,6 +70,13 @@ export interface VoicePillAPI {
 export const DEFAULT_VOICE_PILL_SPEAKER = 'ai'
 export const DEFAULT_VOICE_PILL_POSITION: VoicePillPosition = 'bottom-center'
 
+/**
+ * Length of one pulse, the same at every intensity: a new length moves an
+ * animation that is running to another place, so the rings would jump with
+ * every change of a live voice.
+ */
+const PULSE_DURATION_MS = 1400
+
 function formatNumber(value: number): string {
   return Number(value.toFixed(3)).toString()
 }
@@ -158,17 +165,14 @@ export function getVoicePillPulseStyle(
   const visualIntensity = muted ? 0 : clamped
   const ringOpacity = visualIntensity === 0 ? 0 : 0.12 + visualIntensity * 0.42
   const ringScale = 1 + visualIntensity * 0.35
-  const duration = visualIntensity === 0
-    ? 1800
-    : Math.round(1700 - visualIntensity * 700)
 
   return {
     '--rfr-voice-pill-intensity': formatNumber(clamped),
     '--rfr-voice-pill-visual-intensity': formatNumber(visualIntensity),
     '--rfr-voice-pill-ring-opacity': formatNumber(ringOpacity),
     '--rfr-voice-pill-ring-scale': formatNumber(ringScale),
-    '--rfr-voice-pill-pulse-duration': `${duration}ms`,
-    '--rfr-voice-pill-pulse-delay': `-${Math.round(duration / 2)}ms`,
+    '--rfr-voice-pill-pulse-duration': `${PULSE_DURATION_MS}ms`,
+    '--rfr-voice-pill-pulse-delay': `-${PULSE_DURATION_MS / 2}ms`,
   }
 }
 

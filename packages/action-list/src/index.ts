@@ -6,6 +6,7 @@ export {
 } from './action-list.js'
 
 export {
+  actionListTokens,
   actionListClass,
   actionListItemVariants,
   actionListItemBodyClass,

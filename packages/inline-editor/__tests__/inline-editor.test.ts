@@ -114,7 +114,7 @@ describe('inline editor styles', () => {
     const viewing = editorVariants({ state: 'viewing' })
     expect(viewing).toContain('cursor-pointer')
     const editing = editorVariants({ state: 'editing' })
-    expect(editing).toContain('rounded-md')
+    expect(editing).toContain('rounded-[var(--rfr-inline-editor-radius,')
   })
 
   it('exports toolbar variants', () => {

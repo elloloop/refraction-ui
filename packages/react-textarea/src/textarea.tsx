@@ -7,6 +7,7 @@ import { cn } from '@refraction-ui/shared'
 
 export interface TextareaProps extends Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, 'size'> {
   size?: 'sm' | 'default' | 'lg'
+  /** Grow with the text up to this many rows, then scroll. */
   maxRows?: number
 }
 
@@ -17,14 +18,14 @@ export interface TextareaProps extends Omit<React.TextareaHTMLAttributes<HTMLTex
  * Styling via Tailwind utility classes (no external CSS-in-JS).
  */
 export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
-  function Textarea({ size, className, disabled, readOnly, required, rows, maxRows, 'aria-invalid': ariaInvalid, ...props }, ref) {
+  function Textarea({ size, className, disabled, readOnly, required, rows, maxRows, 'aria-invalid': ariaInvalid, style, ...props }, ref) {
     const api = createTextarea({
       disabled,
       readOnly,
       required,
       rows,
       maxRows,
-      'aria-invalid': ariaInvalid === true ? true : undefined,
+      'aria-invalid': ariaInvalid === true || ariaInvalid === 'true' ? true : undefined,
     })
 
     const classes = cn(textareaVariants({ size }), className)
@@ -37,6 +38,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
         readOnly={readOnly}
         required={required}
         rows={rows}
+        style={{ ...api.style, ...style }}
         {...api.ariaProps}
         {...api.dataAttributes}
         {...props}

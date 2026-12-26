@@ -123,7 +123,7 @@ describe('Snackbar', () => {
     act(() => root.render(<Snackbar ref={ref} open message="Saved" onClose={() => {}} container={host} className="mb-8" />))
     expect(host.contains(ref.current)).toBe(true)
     expect(ref.current!.className).toContain('mb-8')
-    expect(ref.current!.className).toContain('bg-popover')
+    expect(ref.current!.className).toContain('bg-[var(--rfr-snackbar-bg,')
     host.remove()
   })
 })

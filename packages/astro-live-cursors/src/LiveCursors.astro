@@ -2,6 +2,8 @@
 import {
   createLiveCursors,
   assignCursorColor,
+  getCursorLabelStyle,
+  CURSOR_ARROW_PATH,
   liveCursorsVariants,
   cursorWrapperClass,
   cursorArrowClass,
@@ -20,7 +22,7 @@ const { cursors, class: className, ...rest } = Astro.props
 const { ariaProps, dataAttributes } = createLiveCursors()
 ---
 
-<div class={cn(liveCursorsVariants(), className)} {...ariaProps} {...dataAttributes} {...rest}>
+<div class={cn(liveCursorsVariants(), className)} {...{ ...ariaProps, ...dataAttributes, ...rest }}>
   {
     cursors.map((cursor, index) => {
       const color = cursor.color ?? assignCursorColor(cursor.id, index)
@@ -29,6 +31,7 @@ const { ariaProps, dataAttributes } = createLiveCursors()
           class={cursorWrapperClass}
           style={`left:${cursor.x}px;top:${cursor.y}px`}
           data-cursor-name={cursor.name}
+          data-brand-colour=""
         >
           <svg
             class={cursorArrowClass}
@@ -38,14 +41,9 @@ const { ariaProps, dataAttributes } = createLiveCursors()
             aria-hidden="true"
             style={`fill:${color}`}
           >
-            <path
-              d="M3 2L17 9.5L10.5 11.5L8 18L3 2Z"
-              stroke="white"
-              stroke-width="1.5"
-              stroke-linejoin="round"
-            />
+            <path d={CURSOR_ARROW_PATH} stroke-width="3" stroke-linejoin="round" />
           </svg>
-          <span class={cursorLabelClass} style={`background-color:${color}`}>
+          <span class={cursorLabelClass} style={getCursorLabelStyle(color)}>
             {cursor.name}
           </span>
         </div>

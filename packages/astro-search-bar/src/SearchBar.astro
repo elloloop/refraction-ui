@@ -1,140 +1,231 @@
 ---
 import {
   createSearchBar,
+  searchBarClearVariants,
+  searchBarIconVariants,
+  searchBarInputVariants,
+  searchBarRecentLabelClass,
   searchBarVariants,
+  searchResultItemVariants,
+  searchResultVariants,
 } from '@refraction-ui/search-bar'
 import { cn } from '@refraction-ui/shared'
+import { connectResults } from './search-bar-parts.js'
 
-interface Props extends astroHTML.JSX.HTMLAttributes {
-  placeholder?: string
+/** Everything else goes to the input: `name`, `aria-label`, `placeholder`, … */
+interface Props extends Omit<astroHTML.JSX.InputHTMLAttributes, 'value'> {
+  /** The text the input starts with. */
+  value?: string
   loading?: boolean
   debounceMs?: number
+  /**
+   * What was searched for before, the newest first. They open below the bar
+   * while the focus is in it and it is empty; choosing one searches for it.
+   */
+  recentSearches?: readonly string[]
+  /** The words above the recent searches. */
+  recentLabel?: string
 }
 
 const {
-  placeholder = 'Search...',
+  value = '',
   loading = false,
   debounceMs = 300,
+  recentSearches = [],
+  recentLabel = 'Recent searches',
+  role = 'searchbox',
   class: className,
   ...props
 } = Astro.props
 
-const api = createSearchBar({ placeholder, loading, debounceMs })
+const api = createSearchBar({ value, loading, debounceMs })
+const results = connectResults((await Astro.slots.render('default')) ?? '', api.listProps.id)
+const fixed = Boolean(props.disabled || props.readonly)
+// A field with a list is a combobox, one without is not.
+const hasList = results.id !== undefined || (recentSearches.length > 0 && !fixed)
+// The script cannot see who listens. A bar with a list searches; one without may only filter.
+const waits = results.html.trim() !== '' || recentSearches.length > 0
 ---
 
 <div
   data-rfr-search-bar
   data-rfr-search-debounce={String(debounceMs)}
+  data-rfr-search-waits={waits ? '' : undefined}
   class={cn(searchBarVariants(), className)}
-  {...props}
 >
-  <span class="rfr-search-icon" aria-hidden="true">&#x1F50D;</span>
+  <span class={cn('rfr-search-icon', searchBarIconVariants())} aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="11" cy="11" r="8"></circle>
+      <path d="m21 21-4.35-4.35"></path>
+    </svg>
+  </span>
   <input
-    role={api.inputProps.role}
-    aria-expanded={api.inputProps['aria-expanded']}
-    aria-controls={api.inputProps['aria-controls']}
-    aria-autocomplete={api.inputProps['aria-autocomplete']}
-    placeholder={placeholder}
-    class="rfr-search-input flex-1 bg-transparent outline-none"
+    {...props}
+    role={hasList ? api.inputProps.role : role}
+    aria-expanded={hasList ? results.id !== undefined && api.inputProps['aria-expanded'] : undefined}
+    aria-controls={results.id}
+    aria-autocomplete={hasList ? api.inputProps['aria-autocomplete'] : undefined}
+    value={value}
+    class={cn('rfr-search-input', searchBarInputVariants())}
     data-rfr-search-input
   />
   <span
-    class="rfr-search-spinner hidden"
+    class={cn('rfr-search-spinner', searchBarIconVariants())}
+    hidden={!loading}
+    role="status"
     aria-label="Loading"
     data-rfr-search-spinner
-  >&#x23F3;</span>
+  >
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="animate-spin motion-reduce:animate-none">
+      <circle cx="12" cy="12" r="9" class="opacity-25"></circle>
+      <path d="M21 12a9 9 0 0 0-9-9"></path>
+    </svg>
+  </span>
   <button
     type="button"
-    class="rfr-search-clear hidden"
+    class={cn('rfr-search-clear', searchBarClearVariants())}
+    hidden={loading || fixed || !value}
     aria-label="Clear search"
     data-rfr-search-clear
-  >&#x2715;</button>
-  <slot />
+  >
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M18 6 6 18"></path>
+      <path d="m6 6 12 12"></path>
+    </svg>
+  </button>
+  <Fragment set:html={results.html} />
+  {recentSearches.length > 0 && !fixed && (
+    <ul
+      role="listbox"
+      id={`${api.listProps.id}-recent`}
+      aria-label={recentLabel}
+      data-slot="search-recent"
+      class={searchResultVariants()}
+      hidden
+      data-rfr-search-recent
+    >
+      <li aria-hidden="true" class={searchBarRecentLabelClass}>{recentLabel}</li>
+      {recentSearches.map((text) => (
+        <li role="option" class={searchResultItemVariants()} data-rfr-search-again={text}>
+          <span class={searchBarIconVariants()}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"></circle>
+              <path d="M12 7v5l3 2"></path>
+            </svg>
+          </span>
+          <span class="min-w-0 truncate">{text}</span>
+        </li>
+      ))}
+    </ul>
+  )}
 </div>
 
 <script>
-  document.querySelectorAll<HTMLElement>('[data-rfr-search-bar]').forEach((root) => {
-    const input = root.querySelector<HTMLInputElement>('[data-rfr-search-input]')
-    const clearBtn = root.querySelector<HTMLButtonElement>('[data-rfr-search-clear]')
-    const spinner = root.querySelector<HTMLElement>('[data-rfr-search-spinner]')
-    if (!input || !clearBtn || !spinner) return
+  import { highlightSearchResult, pressSearchResultsKey } from '@refraction-ui/search-bar'
 
-    const debounceMs = parseInt(root.getAttribute('data-rfr-search-debounce') || '300', 10)
-    let debounceTimer: ReturnType<typeof setTimeout> | undefined
+  function initSearchBars() {
+    document.querySelectorAll<HTMLElement>('[data-rfr-search-bar]').forEach((root) => {
+      if (root.hasAttribute('data-rfr-search-bar-init')) return
+      root.setAttribute('data-rfr-search-bar-init', '')
 
-    function updateUI(value: string, isSearching: boolean) {
-      if (isSearching) {
-        spinner!.classList.remove('hidden')
-        clearBtn!.classList.add('hidden')
-      } else if (value.length > 0) {
-        spinner!.classList.add('hidden')
-        clearBtn!.classList.remove('hidden')
-      } else {
-        spinner!.classList.add('hidden')
-        clearBtn!.classList.add('hidden')
-      }
-    }
+      const input = root.querySelector<HTMLInputElement>('[data-rfr-search-input]')
+      const clearButton = root.querySelector<HTMLButtonElement>('[data-rfr-search-clear]')
+      const spinner = root.querySelector<HTMLElement>('[data-rfr-search-spinner]')
+      if (!input || !clearButton || !spinner) return
 
-    function dispatchSearch(value: string) {
-      root.dispatchEvent(
-        new CustomEvent('rfr-search', { detail: { value }, bubbles: true })
-      )
-    }
+      const debounceMs = Number(root.getAttribute('data-rfr-search-debounce'))
+      const recent = root.querySelector<HTMLElement>('[data-rfr-search-recent]')
+      const resultsId = input.getAttribute('aria-controls')
+      const loading = !spinner.hidden
+      const waits = root.hasAttribute('data-rfr-search-waits')
+      let timer: ReturnType<typeof setTimeout> | undefined
 
-    function dispatchValueChange(value: string) {
-      root.dispatchEvent(
-        new CustomEvent('rfr-search-change', { detail: { value }, bubbles: true })
-      )
-    }
-
-    function scheduleSearch(value: string) {
-      if (debounceTimer !== undefined) {
-        clearTimeout(debounceTimer)
+      function show(waiting: boolean) {
+        const searching = waiting || loading
+        spinner!.hidden = !searching
+        clearButton!.hidden = searching || !input!.value || input!.disabled || input!.readOnly
+        if (resultsId) input!.setAttribute('aria-expanded', String(input!.value.length > 0))
       }
 
-      if (value.length > 0) {
-        updateUI(value, true)
-        debounceTimer = setTimeout(() => {
-          dispatchSearch(value)
-          updateUI(value, false)
+      /** Opens the recent searches of an empty field, or closes them. */
+      function showRecent(open: boolean) {
+        if (!recent) return
+        const opens = open && !input!.value
+        if (opens === !recent.hidden) return
+        highlightSearchResult(input!)
+        recent.hidden = !opens
+        const list = opens ? recent.id : resultsId
+        if (list) input!.setAttribute('aria-controls', list)
+        else input!.removeAttribute('aria-controls')
+        input!.setAttribute('aria-expanded', String(opens || (resultsId !== null && input!.value.length > 0)))
+      }
+
+      const tell = (type: string) =>
+        root.dispatchEvent(new CustomEvent(type, { detail: { value: input.value }, bubbles: true }))
+
+      function clear() {
+        clearTimeout(timer)
+        highlightSearchResult(input!)
+        input!.value = ''
+        show(false)
+        tell('rfr-search-change')
+        input!.focus()
+      }
+
+      input.addEventListener('focus', () => showRecent(true))
+      input.addEventListener('click', () => showRecent(true))
+      input.addEventListener('blur', () => showRecent(false))
+      // The focus stays in the field, whose list this is.
+      recent?.addEventListener('mousedown', (event) => event.preventDefault())
+      recent?.addEventListener('click', (event) => {
+        const row = (event.target as Element).closest('[data-rfr-search-again]')
+        if (!row) return
+        clearTimeout(timer)
+        input.value = row.getAttribute('data-rfr-search-again') ?? ''
+        showRecent(false)
+        tell('rfr-search-change')
+        tell('rfr-search')
+        show(false)
+      })
+
+      input.addEventListener('input', () => {
+        clearTimeout(timer)
+        // Other results are on their way.
+        highlightSearchResult(input)
+        tell('rfr-search-change')
+        const searches = input.value.length > 0
+        show(searches && waits)
+        showRecent(true)
+        if (!searches) return
+        timer = setTimeout(() => {
+          tell('rfr-search')
+          show(false)
         }, debounceMs)
-      } else {
-        updateUI(value, false)
-      }
-    }
+      })
 
-    function clear() {
-      if (debounceTimer !== undefined) {
-        clearTimeout(debounceTimer)
-      }
-      input!.value = ''
-      updateUI('', false)
-      dispatchValueChange('')
-      input!.focus()
-    }
-
-    input.addEventListener('input', () => {
-      const value = input.value
-      dispatchValueChange(value)
-      scheduleSearch(value)
-    })
-
-    input.addEventListener('keydown', (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        clear()
-      } else if (e.key === 'Enter') {
-        e.preventDefault()
-        if (debounceTimer !== undefined) {
-          clearTimeout(debounceTimer)
+      input.addEventListener('keydown', (event) => {
+        if (pressSearchResultsKey(input, event)) {
+          event.preventDefault()
+        } else if (event.key === 'ArrowDown' && recent?.hidden && !input.value && !event.isComposing) {
+          event.preventDefault()
+          showRecent(true)
+        } else if (event.key === 'Escape') {
+          clear()
+          showRecent(false)
+        } else if (event.key === 'Enter') {
+          clearTimeout(timer)
+          tell('rfr-search')
+          show(false)
         }
-        dispatchSearch(input.value)
-        updateUI(input.value, false)
-      }
-    })
+      })
 
-    clearBtn.addEventListener('click', () => {
-      clear()
+      clearButton.addEventListener('click', () => {
+        clear()
+        showRecent(true)
+      })
     })
-  })
+  }
+
+  initSearchBars()
+  document.addEventListener('astro:after-swap', initSearchBars)
 </script>

@@ -2,6 +2,7 @@ export { useCookieConsent, type UseCookieConsentResult } from './use-cookie-cons
 export { CookieConsent, type CookieConsentProps } from './cookie-consent.js'
 
 export {
+  cookieConsentTokens,
   createCookieConsent,
   DEFAULT_CATEGORIES,
   type CookieCategory,

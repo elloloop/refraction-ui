@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { createBadge } from '../src/badge.js'
-import { badgeVariants } from '../src/badge.styles.js'
+import { badgeTokens, badgeVariants } from '../src/badge.styles.js'
 
 describe('createBadge', () => {
   it('returns default data-variant attribute', () => {
@@ -52,38 +52,38 @@ describe('createBadge', () => {
 describe('badgeVariants', () => {
   it('returns default variant classes', () => {
     const classes = badgeVariants()
-    expect(classes).toContain('bg-primary')
-    expect(classes).toContain('rounded-full')
+    expect(classes).toContain('bg-[var(--rfr-badge-bg,hsl(var(--primary)))]')
+    expect(classes).toContain('rounded-[var(--rfr-badge-radius,var(--badge-radius,9999px))]')
   })
 
   it('returns destructive variant classes', () => {
     const classes = badgeVariants({ variant: 'destructive' })
-    expect(classes).toContain('bg-destructive')
+    expect(classes).toContain('bg-[var(--rfr-badge-destructive-bg,hsl(var(--destructive)))]')
   })
 
   it('returns outline variant classes', () => {
     const classes = badgeVariants({ variant: 'outline' })
-    expect(classes).toContain('text-foreground')
+    expect(classes).toContain('text-[color:var(--rfr-badge-outline-fg,hsl(var(--foreground)))]')
   })
 
   it('returns success variant classes', () => {
     const classes = badgeVariants({ variant: 'success' })
-    expect(classes).toContain('bg-success')
+    expect(classes).toContain('bg-[var(--rfr-badge-success-bg,hsl(var(--success)))]')
   })
 
   it('returns warning variant classes', () => {
     const classes = badgeVariants({ variant: 'warning' })
-    expect(classes).toContain('bg-warning')
+    expect(classes).toContain('bg-[var(--rfr-badge-warning-bg,hsl(var(--warning)))]')
   })
 
   it('returns sm size classes', () => {
     const classes = badgeVariants({ size: 'sm' })
-    expect(classes).toContain('text-[0.625rem]')
+    expect(classes).toContain('text-[length:var(--rfr-badge-font-size-sm,0.6875rem)]')
   })
 
   it('returns md size classes by default', () => {
     const classes = badgeVariants()
-    expect(classes).toContain('py-0.5')
+    expect(classes).toContain('py-[var(--rfr-badge-padding-y,0.125rem)]')
   })
 
   it('appends custom className', () => {
@@ -176,17 +176,17 @@ describe('badgeVariants – both sizes produce different classes', () => {
     expect(sm).not.toBe(md)
   })
 
-  it('sm contains text-[0.625rem]', () => {
-    expect(badgeVariants({ size: 'sm' })).toContain('text-[0.625rem]')
+  it('sm sets its text a step below md', () => {
+    expect(badgeVariants({ size: 'sm' })).toContain('text-[length:var(--rfr-badge-font-size-sm,0.6875rem)]')
   })
 
-  it('md contains text-xs', () => {
-    expect(badgeVariants({ size: 'md' })).toContain('text-xs')
+  it('md uses the xs step of the type scale', () => {
+    expect(badgeVariants({ size: 'md' })).toContain('text-[length:var(--rfr-badge-font-size,var(--font-size-xs,0.75rem))]')
   })
 })
 
 describe('badgeVariants – base classes always present', () => {
-  it('all variants include rounded-full', () => {
+  it('all variants are pills unless the theme says otherwise', () => {
     const variants = [
       'default',
       'primary',
@@ -197,7 +197,7 @@ describe('badgeVariants – base classes always present', () => {
       'warning',
     ] as const
     for (const v of variants) {
-      expect(badgeVariants({ variant: v })).toContain('rounded-full')
+      expect(badgeVariants({ variant: v })).toContain('rounded-[var(--rfr-badge-radius,var(--badge-radius,9999px))]')
     }
   })
 
@@ -213,6 +213,41 @@ describe('badgeVariants – base classes always present', () => {
     ] as const
     for (const v of variants) {
       expect(badgeVariants({ variant: v })).toContain('inline-flex')
+    }
+  })
+})
+
+describe('badgeVariants – looks', () => {
+  const variants = [
+    'default', 'primary', 'secondary', 'destructive', 'outline', 'success',
+    'warning', 'tertiary', 'positive', 'caution', 'done',
+  ] as const
+
+  it('outlines the outline variant in the theme\'s hairline, not in the text colour', () => {
+    expect(badgeVariants({ variant: 'outline' })).toContain(
+      'border-[color:var(--rfr-badge-outline-border,hsl(var(--input)))]',
+    )
+  })
+
+  it('only answers the pointer when it is a link or a button', () => {
+    for (const variant of variants) {
+      const hovers = badgeVariants({ variant }).split(' ').filter((c) => c.includes('hover:'))
+      expect(hovers).toHaveLength(1)
+      expect(hovers[0]).toMatch(/^\[:is\(a,button\)&\]:hover:/)
+    }
+  })
+
+  it('shows keyboard focus as an outline', () => {
+    expect(badgeVariants()).toContain('focus-visible:[outline:2px_solid_var(--rfr-badge-ring,hsl(var(--ring)))]')
+  })
+
+  it('reads every custom property it declares, with the declared fallback', () => {
+    const all = variants
+      .flatMap((variant) => [badgeVariants({ variant, size: 'sm' }), badgeVariants({ variant, size: 'md' })])
+      .join(' ')
+    for (const { variable, fallback } of Object.values(badgeTokens.tokens)) {
+      // A class name writes a space as an underscore.
+      expect(all).toContain(`var(${variable},${fallback.replaceAll(' ', '_')})`)
     }
   })
 })

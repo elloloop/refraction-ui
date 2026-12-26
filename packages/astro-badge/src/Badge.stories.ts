@@ -9,8 +9,8 @@ export default meta
 
 export const Default = {
   args: {
-    default: '<span>Default Slot Content</span>',
+    default: 'In review',
     variant: 'default',
-    size: 'default'
+    size: 'md'
   }
 }

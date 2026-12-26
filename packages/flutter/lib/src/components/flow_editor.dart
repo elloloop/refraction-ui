@@ -1,4 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../internal/canvas_layer.dart';
+import '../internal/focus_ring.dart';
+import '../internal/pressable.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'infinite_canvas.dart';
 
@@ -58,7 +66,111 @@ class FlowEdge {
   });
 }
 
+Size _sizeOf(FlowNode node) => Size(node.width ?? 160, node.height ?? 48);
+
+/// The look of a [RefractionFlowEditor].
+///
+/// What a field leaves out comes from the theme's tokens.
+class RefractionFlowEditorStyle
+    extends RefractionComponentStyle<RefractionFlowEditorStyle> {
+  /// The canvas, its grid and the zoom buttons.
+  final RefractionInfiniteCanvasStyle? canvas;
+
+  /// The lines between nodes, with their arrowheads.
+  final Color? edgeColor;
+
+  /// The width of those lines.
+  final double? edgeWidth;
+
+  /// The text on a line.
+  final TextStyle? edgeLabelStyle;
+
+  /// The fill of a node.
+  final Color? nodeBackground;
+
+  /// The line around a node.
+  final Color? nodeBorderColor;
+
+  /// That line under the pointer.
+  final Color? nodeBorderColorHover;
+
+  /// That line, drawn twice as wide, of the selected node.
+  final Color? nodeBorderColorSelected;
+
+  /// The width of that line.
+  final double? nodeBorderWidth;
+
+  /// The corners of a node.
+  final BorderRadius? nodeBorderRadius;
+
+  /// The shadow of a node.
+  final List<BoxShadow>? nodeShadow;
+
+  /// That shadow under the pointer, and of the selected node.
+  final List<BoxShadow>? nodeShadowRaised;
+
+  /// The room around the content of a node.
+  final EdgeInsetsGeometry? nodePadding;
+
+  /// The text of a node.
+  final TextStyle? nodeTextStyle;
+
+  /// The focus ring of a node.
+  final Color? focusRingColor;
+
+  /// The width of that ring.
+  final double? focusRingWidth;
+
+  /// Creates a style. Everything is optional.
+  const RefractionFlowEditorStyle({
+    this.canvas,
+    this.edgeColor,
+    this.edgeWidth,
+    this.edgeLabelStyle,
+    this.nodeBackground,
+    this.nodeBorderColor,
+    this.nodeBorderColorHover,
+    this.nodeBorderColorSelected,
+    this.nodeBorderWidth,
+    this.nodeBorderRadius,
+    this.nodeShadow,
+    this.nodeShadowRaised,
+    this.nodePadding,
+    this.nodeTextStyle,
+    this.focusRingColor,
+    this.focusRingWidth,
+  });
+
+  @override
+  RefractionFlowEditorStyle merge(RefractionFlowEditorStyle? other) {
+    if (other == null) return this;
+    return RefractionFlowEditorStyle(
+      canvas: canvas?.merge(other.canvas) ?? other.canvas,
+      edgeColor: edgeColor ?? other.edgeColor,
+      edgeWidth: edgeWidth ?? other.edgeWidth,
+      edgeLabelStyle:
+          other.edgeLabelStyle?.merge(edgeLabelStyle) ?? edgeLabelStyle,
+      nodeBackground: nodeBackground ?? other.nodeBackground,
+      nodeBorderColor: nodeBorderColor ?? other.nodeBorderColor,
+      nodeBorderColorHover: nodeBorderColorHover ?? other.nodeBorderColorHover,
+      nodeBorderColorSelected:
+          nodeBorderColorSelected ?? other.nodeBorderColorSelected,
+      nodeBorderWidth: nodeBorderWidth ?? other.nodeBorderWidth,
+      nodeBorderRadius: nodeBorderRadius ?? other.nodeBorderRadius,
+      nodeShadow: nodeShadow ?? other.nodeShadow,
+      nodeShadowRaised: nodeShadowRaised ?? other.nodeShadowRaised,
+      nodePadding: nodePadding ?? other.nodePadding,
+      nodeTextStyle: other.nodeTextStyle?.merge(nodeTextStyle) ?? nodeTextStyle,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+      focusRingWidth: focusRingWidth ?? other.focusRingWidth,
+    );
+  }
+}
+
 /// FlowEditor — a node-and-edge diagram editor.
+///
+/// With [onNodeMove] a node follows the pointer, and the arrow keys while it
+/// has the focus.
 class RefractionFlowEditor extends StatelessWidget {
   /// The nodes to render on the canvas.
   final List<FlowNode> nodes;
@@ -69,7 +181,7 @@ class RefractionFlowEditor extends StatelessWidget {
   /// Called when a node is clicked; receives the node's id.
   final ValueChanged<String>? onNodeClick;
 
-  /// Called when a node has been dragged to a new position.
+  /// Called when a node is dragged, or moved with the arrow keys.
   final void Function(String id, double x, double y)? onNodeMove;
 
   /// Override the rendering of individual node boxes.
@@ -84,6 +196,10 @@ class RefractionFlowEditor extends StatelessWidget {
   /// Whether to show zoom/pan controls.
   final bool showControls;
 
+  /// The look of this one editor. What it leaves out comes from the
+  /// [RefractionFlowEditorStyle] of the theme, and then from its tokens.
+  final RefractionFlowEditorStyle? style;
+
   const RefractionFlowEditor({
     super.key,
     required this.nodes,
@@ -94,161 +210,213 @@ class RefractionFlowEditor extends StatelessWidget {
     this.selectedId,
     this.showGrid = true,
     this.showControls = true,
+    this.style,
   });
 
-  CanvasBounds _computeBounds() {
+  CanvasBounds _bounds() {
     if (nodes.isEmpty) {
       return const CanvasBounds(minX: 0, minY: 0, maxX: 0, maxY: 0);
     }
-    double minX = double.infinity;
-    double minY = double.infinity;
-    double maxX = -double.infinity;
-    double maxY = -double.infinity;
-    for (final node in nodes) {
-      final double w = node.width ?? 160.0;
-      final double h = node.height ?? 48.0;
-      if (node.x < minX) minX = node.x;
-      if (node.y < minY) minY = node.y;
-      if (node.x + w > maxX) maxX = node.x + w;
-      if (node.y + h > maxY) maxY = node.y + h;
-    }
-    return CanvasBounds(minX: minX, minY: minY, maxX: maxX, maxY: maxY);
+    return CanvasBounds(
+      minX: nodes.map((node) => node.x).reduce(math.min),
+      minY: nodes.map((node) => node.y).reduce(math.min),
+      maxX: nodes.map((node) => node.x + _sizeOf(node).width).reduce(math.max),
+      maxY: nodes.map((node) => node.y + _sizeOf(node).height).reduce(math.max),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context).data;
+    final theme = context.refractionTheme;
     final colors = theme.colors;
-    final bounds = _computeBounds();
-
-    final double stackWidth = bounds.maxX > 0 ? bounds.maxX : 1.0;
-    final double stackHeight = bounds.maxY > 0 ? bounds.maxY : 1.0;
+    final style = RefractionComponentStyle.resolve(context, this.style);
+    final bounds = _bounds();
+    // What the lines of the labels are drawn against.
+    final background =
+        style?.canvas?.background ??
+        theme.componentStyle<RefractionInfiniteCanvasStyle>()?.background ??
+        colors.background;
 
     return RefractionInfiniteCanvas(
       showGrid: showGrid,
       showControls: showControls,
       contentBounds: bounds,
-      child: SizedBox(
-        width: stackWidth,
-        height: stackHeight,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            // Edge layer
-            Positioned.fill(
-              child: CustomPaint(
-                painter: _FlowEdgePainter(
-                  nodes: nodes,
-                  edges: edges,
-                  color: colors.mutedForeground,
-                ),
+      style: style?.canvas,
+      child: CanvasLayer(
+        bounds: bounds,
+        lines: _FlowEdgePainter(
+          nodes: nodes,
+          edges: edges,
+          color:
+              style?.edgeColor ?? colors.mutedForeground.withValues(alpha: 0.6),
+          width: style?.edgeWidth ?? 1.5,
+          background: background,
+          labelStyle: theme.resolvedTypography.caption
+              .copyWith(
+                color: colors.mutedForeground,
+                fontWeight: FontWeight.w500,
+              )
+              .merge(style?.edgeLabelStyle),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+        ),
+        nodes: [
+          for (final node in nodes)
+            (
+              at: Offset(node.x, node.y),
+              // The node that is dragged stays the same one while others come
+              // and go.
+              key: ValueKey(node.id),
+              child: _FlowNodeBox(
+                node: node,
+                selected: node.selected || node.id == selectedId,
+                style: style,
+                onPressed: onNodeClick == null
+                    ? null
+                    : () => onNodeClick!(node.id),
+                onMove: onNodeMove == null
+                    ? null
+                    : (to) => onNodeMove!(node.id, to.dx, to.dy),
+                child: renderNode?.call(node),
               ),
             ),
-            // Node layer
-            for (final node in nodes)
-              _FlowNodeWidget(
-                node: node,
-                theme: theme,
-                colors: colors,
-                isSelected: node.selected || node.id == selectedId,
-                renderNode: renderNode,
-                onNodeClick: onNodeClick,
-                onNodeMove: onNodeMove,
-              ),
-          ],
-        ),
+        ],
       ),
     );
   }
 }
 
-class _FlowNodeWidget extends StatefulWidget {
+class _FlowNodeBox extends StatefulWidget {
   final FlowNode node;
-  final dynamic theme;
-  final dynamic colors;
-  final bool isSelected;
-  final Widget Function(FlowNode node)? renderNode;
-  final ValueChanged<String>? onNodeClick;
-  final void Function(String id, double x, double y)? onNodeMove;
+  final bool selected;
+  final RefractionFlowEditorStyle? style;
+  final VoidCallback? onPressed;
+  final ValueChanged<Offset>? onMove;
 
-  const _FlowNodeWidget({
+  /// Drawn instead of the label.
+  final Widget? child;
+
+  const _FlowNodeBox({
     required this.node,
-    required this.theme,
-    required this.colors,
-    required this.isSelected,
-    this.renderNode,
-    this.onNodeClick,
-    this.onNodeMove,
+    required this.selected,
+    required this.style,
+    required this.onPressed,
+    required this.onMove,
+    required this.child,
   });
 
   @override
-  State<_FlowNodeWidget> createState() => _FlowNodeWidgetState();
+  State<_FlowNodeBox> createState() => _FlowNodeBoxState();
 }
 
-class _FlowNodeWidgetState extends State<_FlowNodeWidget> {
-  double _startX = 0.0;
-  double _startY = 0.0;
+class _FlowNodeBoxState extends State<_FlowNodeBox> {
+  /// How far an arrow key moves a node.
+  static const double _keyStep = 8;
+
+  Offset _place = Offset.zero;
+
+  Offset get _now => Offset(widget.node.x, widget.node.y);
+
+  KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    final step = switch (event.logicalKey) {
+      LogicalKeyboardKey.arrowLeft => const Offset(-_keyStep, 0),
+      LogicalKeyboardKey.arrowRight => const Offset(_keyStep, 0),
+      LogicalKeyboardKey.arrowUp => const Offset(0, -_keyStep),
+      LogicalKeyboardKey.arrowDown => const Offset(0, _keyStep),
+      _ => null,
+    };
+    if (step == null) return KeyEventResult.ignored;
+    widget.onMove?.call(_now + step);
+    return KeyEventResult.handled;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final double width = widget.node.width ?? 160.0;
-    final double height = widget.node.height ?? 48.0;
-
-    Widget child = Material(
-      color: widget.colors.card,
-      type: MaterialType.canvas,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(widget.theme.borderRadius),
-        side: BorderSide(
-          color: widget.isSelected ? widget.colors.primary : widget.colors.border,
-          width: widget.isSelected ? 2.0 : 1.0,
-        ),
-      ),
-      elevation: 1.0,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(widget.theme.borderRadius),
-        onTap: () => widget.onNodeClick?.call(widget.node.id),
-        child: Container(
-          width: width,
-          height: height,
-          alignment: Alignment.center,
-          padding: const EdgeInsets.all(8),
-          child: widget.renderNode != null
-              ? widget.renderNode!(widget.node)
-              : Text(
-                  widget.node.label,
-                  style: TextStyle(
-                    color: widget.colors.foreground,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                ),
-        ),
-      ),
-    );
-
-    if (widget.onNodeMove != null) {
-      child = GestureDetector(
-        onPanStart: (details) {
-          _startX = widget.node.x;
-          _startY = widget.node.y;
-        },
-        onPanUpdate: (details) {
-          _startX += details.delta.dx;
-          _startY += details.delta.dy;
-          widget.onNodeMove?.call(widget.node.id, _startX, _startY);
-        },
-        child: child,
-      );
+    final onPressed = widget.onPressed;
+    final onMove = widget.onMove;
+    if (onPressed == null && onMove == null) {
+      return MergeSemantics(child: _box(context, false, false));
     }
 
-    return Positioned(
-      left: widget.node.x,
-      top: widget.node.y,
-      child: child,
+    final box = Pressable(onPressed: onPressed ?? () {}, builder: _box);
+    if (onMove == null) return box;
+    return Focus(
+      // The node inside holds the focus; this one only hears its keys.
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: _handleKey,
+      child: GestureDetector(
+        onPanStart: (_) => _place = _now,
+        onPanUpdate: (details) => onMove(_place += details.delta),
+        child: box,
+      ),
+    );
+  }
+
+  Widget _box(BuildContext context, bool hovered, bool focused) {
+    final theme = context.refractionTheme;
+    final colors = theme.colors;
+    final style = widget.style;
+    final radius =
+        style?.nodeBorderRadius ?? BorderRadius.circular(theme.radiusMd);
+    final lineWidth = style?.nodeBorderWidth ?? theme.borderWidth;
+    final chosen = style?.nodeBorderColorSelected ?? colors.primary;
+    final raised = style?.nodeShadowRaised ?? theme.elevationMd;
+    final size = _sizeOf(widget.node);
+
+    return Semantics(
+      selected: widget.selected,
+      child: AnimatedContainer(
+        duration: motionOf(context),
+        curve: theme.motionCurve,
+        width: size.width,
+        height: size.height,
+        alignment: Alignment.center,
+        padding:
+            style?.nodePadding ??
+            EdgeInsets.symmetric(horizontal: theme.spacingMd),
+        decoration: BoxDecoration(
+          color: style?.nodeBackground ?? colors.card,
+          borderRadius: radius,
+          border: Border.all(
+            color: widget.selected
+                ? chosen
+                : hovered
+                ? style?.nodeBorderColorHover ??
+                      colors.mutedForeground.withValues(alpha: 0.5)
+                : style?.nodeBorderColor ?? colors.border,
+            width: lineWidth,
+          ),
+          boxShadow: widget.selected
+              // Outside the box, so that its content does not move.
+              ? [BoxShadow(color: chosen, spreadRadius: lineWidth), ...?raised]
+              : hovered
+              ? raised
+              : style?.nodeShadow ?? theme.elevationSm,
+        ),
+        foregroundDecoration: focusRing(
+          shown: focused,
+          color: style?.focusRingColor ?? colors.ring,
+          width: style?.focusRingWidth ?? theme.focusRingWidth,
+          borderRadius: radius,
+          gap: 3,
+        ),
+        child:
+            widget.child ??
+            Text(
+              widget.node.label,
+              style: theme.resolvedTypography.body
+                  .copyWith(
+                    color: colors.cardForeground,
+                    fontWeight: FontWeight.w500,
+                  )
+                  .merge(style?.nodeTextStyle),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+            ),
+      ),
     );
   }
 }
@@ -257,11 +425,23 @@ class _FlowEdgePainter extends CustomPainter {
   final List<FlowNode> nodes;
   final List<FlowEdge> edges;
   final Color color;
+  final double width;
+
+  /// Of the canvas, for the rim that keeps a line away from its label.
+  final Color background;
+  final TextStyle labelStyle;
+  final TextDirection textDirection;
+  final TextScaler textScaler;
 
   _FlowEdgePainter({
     required this.nodes,
     required this.edges,
     required this.color,
+    required this.width,
+    required this.background,
+    required this.labelStyle,
+    required this.textDirection,
+    required this.textScaler,
   });
 
   @override
@@ -269,71 +449,64 @@ class _FlowEdgePainter extends CustomPainter {
     final paint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.0;
+      ..strokeJoin = StrokeJoin.round
+      ..strokeWidth = width;
+    final byId = {for (final node in nodes) node.id: node};
 
     for (final edge in edges) {
-      final source = _findNode(edge.source);
-      final target = _findNode(edge.target);
+      final source = byId[edge.source];
+      final target = byId[edge.target];
       if (source == null || target == null) continue;
 
-      final sw = source.width ?? 160.0;
-      final sh = source.height ?? 48.0;
-      final th = target.height ?? 48.0;
+      final from = Offset(
+        source.x + _sizeOf(source).width,
+        source.y + _sizeOf(source).height / 2,
+      );
+      final to = Offset(target.x, target.y + _sizeOf(target).height / 2);
+      final bend = math.max((to.dx - from.dx).abs() * 0.5, 40.0);
+      canvas.drawPath(
+        Path()
+          ..moveTo(from.dx, from.dy)
+          ..cubicTo(from.dx + bend, from.dy, to.dx - bend, to.dy, to.dx, to.dy)
+          // The arrowhead is of the same path: painted on its own, it would be
+          // darker where it lies over a line that is see-through.
+          ..moveTo(to.dx - 7, to.dy - 5)
+          ..lineTo(to.dx, to.dy)
+          ..lineTo(to.dx - 7, to.dy + 5),
+        paint,
+      );
 
-      final x1 = source.x + sw;
-      final y1 = source.y + sh / 2.0;
-      final x2 = target.x;
-      final y2 = target.y + th / 2.0;
-
-      final dx = (x2 - x1).abs();
-      final handleLen = dx * 0.5 > 40.0 ? dx * 0.5 : 40.0;
-
-      final cx1 = x1 + handleLen;
-      final cy1 = y1;
-      final cx2 = x2 - handleLen;
-      final cy2 = y2;
-
-      final path = Path();
-      path.moveTo(x1, y1);
-      path.cubicTo(cx1, cy1, cx2, cy2, x2, y2);
-      canvas.drawPath(path, paint);
-
-      if (edge.label != null) {
-        final double mx = (x1 + x2) / 2.0;
-        final double my = (y1 + y2) / 2.0;
-
-        final textPainter = TextPainter(
-          text: TextSpan(
-            text: edge.label,
-            style: TextStyle(
-              color: color,
-              fontSize: 10,
-              fontWeight: FontWeight.w500,
-              backgroundColor: Colors.white.withValues(alpha: 0.8),
-            ),
-          ),
-          textDirection: TextDirection.ltr,
-        );
-        textPainter.layout();
-        textPainter.paint(
-          canvas,
-          Offset(mx - textPainter.width / 2, my - textPainter.height / 2),
-        );
-      }
+      final label = edge.label;
+      if (label != null) _paintLabel(canvas, label, (from + to) / 2);
     }
   }
 
-  FlowNode? _findNode(String id) {
-    for (final node in nodes) {
-      if (node.id == id) return node;
+  void _paintLabel(Canvas canvas, String label, Offset middle) {
+    final rim = Paint()
+      ..color = background
+      ..style = PaintingStyle.stroke
+      ..strokeJoin = StrokeJoin.round
+      ..strokeWidth = 6;
+    for (final style in [labelStyle.copyWith(foreground: rim), labelStyle]) {
+      final text = TextPainter(
+        text: TextSpan(text: label, style: style),
+        textDirection: textDirection,
+        textScaler: textScaler,
+      )..layout();
+      text.paint(canvas, middle - text.size.center(Offset.zero));
+      text.dispose();
     }
-    return null;
   }
 
   @override
   bool shouldRepaint(covariant _FlowEdgePainter oldDelegate) {
     return oldDelegate.nodes != nodes ||
         oldDelegate.edges != edges ||
-        oldDelegate.color != color;
+        oldDelegate.color != color ||
+        oldDelegate.width != width ||
+        oldDelegate.background != background ||
+        oldDelegate.labelStyle != labelStyle ||
+        oldDelegate.textDirection != textDirection ||
+        oldDelegate.textScaler != textScaler;
   }
 }

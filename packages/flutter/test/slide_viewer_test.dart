@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'theme_sweep.dart';
+
 void main() {
   Widget buildTestApp({
     required List<SlideData> slides,
@@ -50,7 +52,7 @@ void main() {
       expect(find.text('Slide 1 Content'), findsOneWidget);
       expect(find.text('Slide 2 Content'), findsNothing);
       expect(find.text('1 / 3'), findsOneWidget);
-      expect(find.text('intro'), findsOneWidget);
+      expect(find.text('Intro'), findsOneWidget);
     });
 
     testWidgets('respects initialSlide parameter', (tester) async {
@@ -59,7 +61,7 @@ void main() {
       );
       expect(find.text('Slide 2 Content'), findsOneWidget);
       expect(find.text('2 / 3'), findsOneWidget);
-      expect(find.text('lesson'), findsOneWidget);
+      expect(find.text('Lesson'), findsOneWidget);
     });
 
     testWidgets('clamps initialSlide if out of bounds (negative)', (
@@ -101,8 +103,8 @@ void main() {
 
     testWidgets('prev button disabled on first slide', (tester) async {
       await tester.pumpWidget(buildTestApp(slides: testSlides));
-      final prevButton = tester.widget<TextButton>(
-        find.widgetWithText(TextButton, 'Previous'),
+      final prevButton = tester.widget<RefractionButton>(
+        find.widgetWithText(RefractionButton, 'Previous'),
       );
       expect(prevButton.onPressed, isNull);
     });
@@ -330,10 +332,214 @@ void main() {
       ) async {
         final slide = SlideData(id: 't_$i', type: types[i], content: 'Content');
         await tester.pumpWidget(buildTestApp(slides: [slide]));
-        expect(find.text(types[i].name), findsOneWidget);
+        final name = types[i].name;
+        expect(
+          find.text(name[0].toUpperCase() + name.substring(1)),
+          findsOneWidget,
+        );
         expect(find.text('Content'), findsOneWidget);
       });
     }
+  });
+
+  group('Look', () {
+    BoxDecoration surface(WidgetTester tester) =>
+        tester
+                .widget<Container>(
+                  find
+                      .descendant(
+                        of: find.byType(RefractionSlideViewer),
+                        matching: find.byType(Container),
+                      )
+                      .first,
+                )
+                .decoration!
+            as BoxDecoration;
+
+    testWidgets('a style beats the theme style, which beats the tokens', (
+      tester,
+    ) async {
+      const own = Color(0xFF112233);
+      const themed = Color(0xFF445566);
+      Future<void> pump({
+        RefractionSlideViewerStyle? inTheme,
+        RefractionSlideViewerStyle? style,
+      }) => tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: RefractionTheme(
+              data: RefractionThemeData.light().copyWith(
+                componentStyles: [?inTheme],
+              ),
+              child: RefractionSlideViewer(slides: testSlides, style: style),
+            ),
+          ),
+        ),
+      );
+
+      await pump();
+      expect(surface(tester).color, RefractionThemeData.light().colors.card);
+
+      const inTheme = RefractionSlideViewerStyle(
+        background: themed,
+        borderRadius: BorderRadius.zero,
+      );
+      await pump(inTheme: inTheme);
+      expect(surface(tester).color, themed);
+
+      await pump(
+        inTheme: inTheme,
+        style: const RefractionSlideViewerStyle(background: own),
+      );
+      expect(surface(tester).color, own);
+      expect(surface(tester).borderRadius, BorderRadius.zero);
+    });
+
+    expectReadableInEveryTheme(
+      'every type and place and an empty deck',
+      () => Wrap(
+        children: [
+          const SizedBox(
+            width: 300,
+            height: 300,
+            child: RefractionSlideViewer(slides: []),
+          ),
+          for (final type in SlideType.values)
+            SizedBox(
+              width: 300,
+              height: 300,
+              child: RefractionSlideViewer(
+                initialSlide: 1,
+                slides: [
+                  const SlideData(id: 'a', type: SlideType.intro, content: 'A'),
+                  SlideData(
+                    id: 'b',
+                    type: type,
+                    content: 'What it says. ' * 60,
+                  ),
+                  if (type != SlideType.summary)
+                    const SlideData(
+                      id: 'c',
+                      type: SlideType.summary,
+                      content: 'C',
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  });
+
+  group('Decks that change', () {
+    testWidgets('slides that arrive later start at the initial slide', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildTestApp(slides: [], initialSlide: 2));
+      expect(find.text('No slides'), findsOneWidget);
+      expect(find.text('0 / 0'), findsOneWidget);
+
+      await tester.pumpWidget(
+        buildTestApp(slides: testSlides, initialSlide: 2),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Slide 3 Content'), findsOneWidget);
+      expect(find.text('3 / 3'), findsOneWidget);
+    });
+
+    testWidgets('a deck that gets shorter stays on a slide it has', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildTestApp(slides: testSlides, initialSlide: 2),
+      );
+      await tester.pumpWidget(
+        buildTestApp(slides: testSlides.sublist(0, 2), initialSlide: 2),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Slide 2 Content'), findsOneWidget);
+      expect(find.text('2 / 2'), findsOneWidget);
+    });
+  });
+
+  group('Keys, focus and motion', () {
+    testWidgets('arrow keys in a field on a slide move its cursor', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildTestApp(
+          slides: testSlides,
+          renderSlide: (context, slide, index) => const TextField(),
+        ),
+      );
+      await tester.enterText(find.byType(TextField), 'answer');
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(find.text('1 / 3'), findsOneWidget);
+    });
+
+    testWidgets('keys still work after Previous turned off', (tester) async {
+      await tester.pumpWidget(
+        buildTestApp(slides: testSlides, initialSlide: 1),
+      );
+      // The viewer, then the bookmark, then Previous.
+      for (var i = 0; i < 3; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      }
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.text('1 / 3'), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(find.text('2 / 3'), findsOneWidget);
+    });
+
+    testWidgets('turns the page at once for someone who wants less motion', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: MaterialApp(
+            home: Scaffold(
+              body: RefractionTheme(
+                data: RefractionThemeData.light(),
+                child: RefractionSlideViewer(slides: testSlides),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Next'));
+      await tester.pump();
+      expect(find.text('2 / 3'), findsOneWidget);
+      expect(tester.hasRunningAnimations, isFalse);
+    });
+
+    testWidgets('a screen reader hears that a slide is bookmarked', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(buildTestApp(slides: testSlides));
+      await tester.tap(find.text('Bookmark'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSemantics(find.text('Bookmarked')),
+        matchesSemantics(
+          label: 'Bookmarked',
+          isButton: true,
+          hasEnabledState: true,
+          isEnabled: true,
+          hasToggledState: true,
+          isToggled: true,
+          isFocusable: true,
+          hasTapAction: true,
+          hasFocusAction: true,
+        ),
+      );
+      handle.dispose();
+    });
   });
 
   group('Extensive boundary tests', () {
@@ -345,6 +551,3 @@ void main() {
     }
   });
 }
-
-// I need a way to access the private _focusNode for the keyboard test.
-// Let's modify the keyboard test to just find the Focus widget and request focus.

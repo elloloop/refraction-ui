@@ -18,8 +18,7 @@
     "@refraction-ui/analytics": "workspace:*",
     "@refraction-ui/analytics-sink-app-insights": "workspace:*",
     "@refraction-ui/analytics-sink-ga4": "workspace:*",
-    "@refraction-ui/analytics-sink-posthog": "workspace:*",
-    "@refraction-ui/shared": "workspace:*"
+    "@refraction-ui/analytics-sink-posthog": "workspace:*"
   },
   "peerDependencies": {
     "astro": ">=4.0.0"

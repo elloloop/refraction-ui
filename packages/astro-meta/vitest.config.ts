@@ -1,4 +1,5 @@
 import { getViteConfig } from 'astro/config'
+import { workspaceSources } from './__tests__/workspace-sources'
 
 // `getViteConfig` wires the Astro vite plugin into Vitest so that `.astro`
 // single-file components (the meta's copied dist sources) compile on import.
@@ -38,7 +39,7 @@ const disableClientDepsOptimizer: VitePlugin = {
 const config: ViteUserConfigFn = getViteConfig(
   {
     build: { target: 'esnext' },
-    esbuild: { target: 'esnext' },
+    esbuild: { target: 'esnext', jsx: 'automatic' },
     css: {
       // The repo root's postcss.config.cjs wires Tailwind for Storybook with
       // a config path relative to the repo root; run from this package it
@@ -49,13 +50,16 @@ const config: ViteUserConfigFn = getViteConfig(
     optimizeDeps: {
       esbuildOptions: { target: 'esnext' },
     },
-    plugins: [disableClientDepsOptimizer],
+    plugins: [workspaceSources, disableClientDepsOptimizer],
+    resolve: { dedupe: ['react', 'react-dom'] },
     // `test` is Vitest's extension of the Vite config; `getViteConfig` types
     // the object as a plain Vite UserConfig.
     test: {
       environment: 'node',
       passWithNoTests: true,
       globalSetup: './__tests__/global-setup.ts',
+      // Playwright's.
+      exclude: ['**/node_modules/**', 'browser_test/**'],
     },
   } as ViteUserConfig,
   {

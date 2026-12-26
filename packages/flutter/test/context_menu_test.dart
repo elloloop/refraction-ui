@@ -5,6 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'opened.dart';
+import 'theme_sweep.dart';
+
 void main() {
   final done = <String>[];
   final openings = <bool>[];
@@ -326,5 +329,53 @@ void main() {
     );
     await rightClick(tester, tester.getCenter(target));
     expect(tester.takeException(), isNull);
+  });
+
+  expectReadableInEveryTheme(
+    'an open menu',
+    () => menu(
+      entries: [
+        for (final entry in items(hidden: true))
+          if (entry is! RefractionContextMenuItem || !entry.disabled) entry,
+      ],
+      // What a screen reader would do.
+      child: Opened(
+        (context) => context
+            .findAncestorWidgetOfExactType<Semantics>()!
+            .properties
+            .onLongPress!(),
+      ),
+    ),
+  );
+
+  testWidgets('its own style beats the one of the theme', (tester) async {
+    const own = Color(0xFF112233);
+    const fromTheme = Color(0xFF445566);
+    Future<TextStyle> ink(RefractionMenuStyle? style) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          key: UniqueKey(),
+          home: RefractionTheme(
+            data: RefractionThemeData.minimalLight().copyWith(
+              componentStyles: const [
+                RefractionMenuStyle(foreground: fromTheme),
+              ],
+            ),
+            child: Scaffold(
+              body: RefractionContextMenu(
+                style: style,
+                items: items(),
+                child: const SizedBox(width: 200, child: Text('notes.txt')),
+              ),
+            ),
+          ),
+        ),
+      );
+      await rightClick(tester, tester.getCenter(target));
+      return DefaultTextStyle.of(tester.element(find.text('Rename'))).style;
+    }
+
+    expect((await ink(null)).color, fromTheme);
+    expect((await ink(const RefractionMenuStyle(foreground: own))).color, own);
   });
 }

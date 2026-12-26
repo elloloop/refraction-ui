@@ -27,6 +27,7 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
+    "@refraction-ui/nav-item": "workspace:*",
     "@refraction-ui/shared": "workspace:*"
   },
   "devDependencies": {},

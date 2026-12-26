@@ -10,6 +10,7 @@ import {
   incomingCallCardVariants,
   incomingCallCardAvatarRingVariants,
   incomingCallCardRingPulseClass,
+  incomingCallCardCallerClass,
   incomingCallCardTitleVariants,
   incomingCallCardDescriptionClass,
   incomingCallCardKindClass,
@@ -294,16 +295,18 @@ export const IncomingCallCard = React.forwardRef<HTMLDivElement, IncomingCallCar
           </Avatar>
         </span>
 
-        <h2 id={titleId} className={incomingCallCardTitleVariants({ layout })}>
-          {callerName}
-        </h2>
+        <div className={incomingCallCardCallerClass}>
+          <h2 id={titleId} className={incomingCallCardTitleVariants({ layout })}>
+            {callerName}
+          </h2>
 
-        <div id={descriptionId} className={incomingCallCardDescriptionClass}>
-          <span className={incomingCallCardKindClass}>
-            <KindIcon kind={kind} />
-            <span>{kindLabel ?? INCOMING_CALL_KIND_LABELS[kind]}</span>
-          </span>
-          {context != null && <span className={incomingCallCardContextClass}>{context}</span>}
+          <div id={descriptionId} className={incomingCallCardDescriptionClass}>
+            <span className={incomingCallCardKindClass}>
+              <KindIcon kind={kind} />
+              <span>{kindLabel ?? INCOMING_CALL_KIND_LABELS[kind]}</span>
+            </span>
+            {context != null && <span className={incomingCallCardContextClass}>{context}</span>}
+          </div>
         </div>
 
         {countdown && (

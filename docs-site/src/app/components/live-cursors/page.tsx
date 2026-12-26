@@ -3,59 +3,76 @@ import { PropsTable } from '@/components/props-table'
 import { CodeBlock } from '@/components/code-block'
 import { InstallCommand } from '@/components/install-command'
 
+const code = 'rounded-sm bg-muted px-1 font-mono text-xs'
+
 const liveCursorsProps = [
-  {
-    name: 'cursors',
-    type: 'CursorData[]',
-    description:
-      'Array of collaborator cursor entries. Each entry: `{ id, name, x, y, color? }`.',
-  },
-  {
-    name: 'className',
-    type: 'string',
-    description: 'Additional CSS classes applied to the overlay container.',
-  },
+  { name: 'cursors', type: 'CursorData[]', description: 'One entry for each person, with what the next table lists.' },
+  { name: 'className', type: 'string', description: 'Classes for the layer the cursors are in.' },
 ]
 
 const cursorProps = [
-  {
-    name: 'name',
-    type: 'string',
-    description: 'Collaborator display name shown in the label chip.',
-  },
-  {
-    name: 'x',
-    type: 'number',
-    description: 'Horizontal position in pixels from the left of the container.',
-  },
-  {
-    name: 'y',
-    type: 'number',
-    description: 'Vertical position in pixels from the top of the container.',
-  },
+  { name: 'id', type: 'string', description: 'Required. Stays the same for a person, so their cursor glides to its next place.' },
+  { name: 'name', type: 'string', description: 'Required. Shown beside the arrow.' },
+  { name: 'x', type: 'number', description: 'Required. Pixels from the left edge to the tip of the arrow.' },
+  { name: 'y', type: 'number', description: 'Required. Pixels from the top edge to the tip of the arrow.' },
   {
     name: 'color',
     type: 'string',
-    description: 'Hex color applied to the SVG arrow fill and the name label chip background.',
+    default: 'by place in the list',
+    description: 'Color of the arrow and the name, as hex. The text on it turns black or white, whichever reads better.',
   },
 ]
 
-const usageCode = `import { LiveCursors } from '@refraction-ui/react'
-import type { CursorData } from '@refraction-ui/react'
+const usageCode = `import type { ReactNode } from 'react'
+import { LiveCursors } from '@refraction-ui/react'
 
-const cursors: CursorData[] = [
-  { id: 'user-1', name: 'Maya',   x: 120, y: 80  },
-  { id: 'user-2', name: 'Kwame',  x: 340, y: 210 },
-  { id: 'user-3', name: 'Camille', x: 220, y: 150 },
+const cursors = [
+  { id: 'maya', name: 'Maya', x: 252, y: 34 },
+  { id: 'kwame', name: 'Kwame', x: 156, y: 214 },
+  { id: 'camille', name: 'Camille', x: 560, y: 148 },
 ]
 
-export function Whiteboard() {
+export function SharedPage({ children }: { children: ReactNode }) {
   return (
-    <div className="relative w-full h-full">
-      {/* …canvas content… */}
+    <div className="relative">
+      {children}
       <LiveCursors cursors={cursors} />
     </div>
   )
+}`
+
+const astroCode = `---
+import { LiveCursors } from '@refraction-ui/astro'
+
+const cursors = [
+  { id: 'maya', name: 'Maya', x: 252, y: 34 },
+  { id: 'kwame', name: 'Kwame', x: 156, y: 214 },
+  { id: 'camille', name: 'Camille', x: 560, y: 148 },
+]
+---
+
+<div class="relative">
+  <slot />
+  <LiveCursors cursors={cursors} />
+</div>`
+
+const colorCode = `import { assignCursorColor, LiveCursors, type CursorData } from '@refraction-ui/react'
+
+export function Cursors({ people }: { people: CursorData[] }) {
+  return (
+    <LiveCursors
+      cursors={people.map((person) => ({ ...person, color: assignCursorColor(person.id) }))}
+    />
+  )
+}`
+
+const brandCode = `/* Once for the whole app, or on any element around some cursors. */
+:root {
+  --rfr-live-cursors-radius: 0px;
+  --rfr-live-cursors-padding-x: 0.75rem;
+  --rfr-live-cursors-font-weight: 700;
+  --rfr-live-cursors-size: 1.75rem;
+  --rfr-live-cursors-shadow: none;
 }`
 
 export default function LiveCursorsPage() {
@@ -63,52 +80,23 @@ export default function LiveCursorsPage() {
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Live Cursors</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          Multiplayer presence cursors with name labels — for collaborative whiteboards,
-          shared editors, and real-time surfaces. Each collaborator gets a stable color
-          assigned from a fixed palette; cursors are decorative and aria-hidden.
+          Shows where everybody else is on a shared page or board: an arrow for each person, in a color of their own, with
+          their name beside it.
         </p>
       </div>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Cursors with labels</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">On a shared page</h2>
         <p className="text-sm text-muted-foreground">
-          Pass a <code className="text-xs bg-muted px-1 rounded">cursors</code> array with{' '}
-          <code className="text-xs bg-muted px-1 rounded">id</code>,{' '}
-          <code className="text-xs bg-muted px-1 rounded">name</code>,{' '}
-          <code className="text-xs bg-muted px-1 rounded">x</code>, and{' '}
-          <code className="text-xs bg-muted px-1 rounded">y</code> to render labeled cursors
-          at those positions.
+          The cursors lie over the whole page and let every click through to what is under them.
         </p>
         <LiveCursorsExamples section="labeled" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Color assignment</h2>
-        <p className="text-sm text-muted-foreground">
-          Colors are assigned deterministically from an 8-entry palette via{' '}
-          <code className="text-xs bg-muted px-1 rounded">assignCursorColor(id, index?)</code>.
-          Providing an explicit <code className="text-xs bg-muted px-1 rounded">color</code> on
-          a cursor entry overrides the palette.
-        </p>
-        <LiveCursorsExamples section="color-assignment" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">On a canvas</h2>
-        <p className="text-sm text-muted-foreground">
-          Place <code className="text-xs bg-muted px-1 rounded">{'<LiveCursors />'}</code> as
-          a direct child of a <code className="text-xs bg-muted px-1 rounded">position: relative</code>{' '}
-          container. It fills via <code className="text-xs bg-muted px-1 rounded">absolute inset-0</code>{' '}
-          and is <code className="text-xs bg-muted px-1 rounded">pointer-events-none</code> so it never
-          blocks interaction.
-        </p>
-        <LiveCursorsExamples section="canvas" />
       </section>
 
       <section className="space-y-3">
@@ -118,7 +106,50 @@ export default function LiveCursorsPage() {
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
-        <CodeBlock frameworks={{ react: usageCode, astro: '<!-- Astro implementation pending -->' }} />
+        <p className="text-sm text-muted-foreground">
+          Put it last in a box with <code className={code}>position: relative</code>. The Astro version draws the cursors
+          once, with the page.
+        </p>
+        <CodeBlock frameworks={{ react: usageCode, astro: astroCode }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Moving</h2>
+        <p className="text-sm text-muted-foreground">
+          Send new places as often as you like: each cursor glides to the next one. For people who asked for less motion
+          it goes there at once.
+        </p>
+        <LiveCursorsExamples section="canvas" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Colors</h2>
+        <p className="text-sm text-muted-foreground">
+          There are eight colors, given out in the order of the list, so they shift when somebody at the top leaves. To
+          let people keep theirs, set <code className={code}>color</code> yourself, or take it from{' '}
+          <code className={code}>assignCursorColor</code>, which always answers the same for the same{' '}
+          <code className={code}>id</code>. Two people may then share one.
+        </p>
+        <LiveCursorsExamples section="color-assignment" />
+        <CodeBlock code={colorCode} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Accessibility</h2>
+        <p className="text-sm text-muted-foreground">
+          Screen readers skip the cursors, which never stand still. Say who is here in another place as well, such as a
+          row of avatars.
+        </p>
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          The name, corners, room, arrow and how fast a cursor glides are custom properties; the color stays the
+          person’s own. Each one left out follows the theme;{' '}
+          <code className={code}>liveCursorsTokens</code> lists them all.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <div className="h-px bg-border" />
@@ -129,7 +160,7 @@ export default function LiveCursorsPage() {
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Cursor props</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">CursorData</h2>
         <PropsTable props={cursorProps} />
       </section>
     </div>

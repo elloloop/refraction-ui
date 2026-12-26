@@ -27,7 +27,33 @@ export {
 } from './date-presets.js'
 
 export {
+  clampToRange,
+  createDateText,
+  fromDateFieldValue,
+  toDateFieldValue,
+  withMinutes,
+  DATE_PICKER_DEFAULT_LOCALE,
+  type DatePickerInvalidReason,
+  type DateText,
+  type DateTextContext,
+  type DateTextOptions,
+  type DateTextResult,
+} from './date-text.js'
+
+export { focusDays, holdBesideField, keepTabInside, onPressOutside } from './popover.js'
+
+export { DEFAULT_DATE_PICKER_LABELS, type DatePickerLabels } from './labels.js'
+
+export {
+  datePickerTokens,
+  datePickerRootStyles,
+  datePickerFieldStyles,
+  datePickerButtonStyles,
+  datePickerMessageStyles,
+  datePickerCalendarStyles,
+  datePickerPopoverPresetsStyles,
   datePickerTriggerStyles,
+  datePickerValueStyles,
   datePickerDropdownStyles,
   datePickerGridStyles,
   datePickerDayVariants,

@@ -1,6 +1,9 @@
 ---
 import {
   createInput,
+  inputIconVariants,
+  inputLeadingIconPadding,
+  inputTrailingIconPadding,
   inputVariants,
   type InputType,
   type InputValidationState,
@@ -13,7 +16,8 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   disabled?: boolean
   readonly?: boolean
   required?: boolean
-  'aria-invalid'?: boolean
+  'aria-invalid'?: boolean | 'true' | 'false'
+  /** `valid` shows a check in the field, `invalid` a red border. The slot `leadingIcon` puts an icon in front. */
   validationState?: InputValidationState
 }
 
@@ -34,20 +38,59 @@ const api = createInput({
   disabled,
   readOnly: readonly,
   required,
-  'aria-invalid': ariaInvalid === true ? true : undefined,
+  'aria-invalid': ariaInvalid === undefined ? undefined : String(ariaInvalid) === 'true',
   validationState,
 })
 
-const classes = cn(inputVariants({ size, validationState }), className)
+const hasLeadingIcon = Astro.slots.has('leadingIcon')
+const Wrapper = hasLeadingIcon || validationState ? 'div' : Fragment
+// An explicit `aria-invalid` wins over `validationState`, so no check on an invalid input.
+const showsCheck = validationState === 'valid' && api.ariaProps['aria-invalid'] !== true
+const iconDisabled = disabled ? 'true' : 'false'
+
+const classes = cn(
+  inputVariants({ size, validationState }),
+  hasLeadingIcon && inputLeadingIconPadding,
+  showsCheck && inputTrailingIconPadding,
+  className,
+)
 ---
 
-<input
-  type={type}
-  class={classes}
-  disabled={disabled}
-  readonly={readonly}
-  required={required}
-  {...api.ariaProps}
-  {...api.dataAttributes}
-  {...props}
-/>
+<Wrapper {...(Wrapper === 'div' && { class: 'relative' })}>
+  {hasLeadingIcon && (
+    <span
+      aria-hidden="true"
+      data-slot="input-leading-icon"
+      class={inputIconVariants({ side: 'leading', disabled: iconDisabled })}
+    >
+      <slot name="leadingIcon" />
+    </span>
+  )}
+  <input
+    type={type}
+    class={classes}
+    disabled={disabled}
+    readonly={readonly}
+    required={required}
+    {...{ ...api.ariaProps, ...api.dataAttributes, ...props }}
+  />
+  {showsCheck && (
+    <span
+      aria-hidden="true"
+      data-slot="input-valid-icon"
+      class={inputIconVariants({ side: 'trailing', disabled: iconDisabled })}
+    >
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        class="size-4"
+      >
+        <polyline points="20 6 9 17 4 12"></polyline>
+      </svg>
+    </span>
+  )}
+</Wrapper>

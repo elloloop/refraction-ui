@@ -1,36 +1,51 @@
 ---
 import { cn } from '@refraction-ui/shared'
+import { connectParts } from './tooltip-parts.js'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
   /** Delay before showing in ms (default: 300) */
   delayDuration?: number
+  /** Whether the tip starts open */
+  defaultOpen?: boolean
+  /** Whether Escape hides it, for a reader whose view it covers. Defaults to `true`. */
+  closeOnEscape?: boolean
 }
 
-const { delayDuration = 300, class: className, ...props } = Astro.props
+const { delayDuration = 300, defaultOpen = false, closeOnEscape = true, class: className, ...props } = Astro.props
+const parts = connectParts((await Astro.slots.render('default')) ?? '', defaultOpen)
 ---
 
 <span
   data-rfr-tooltip
   data-rfr-tooltip-delay={delayDuration}
-  data-state="closed"
+  data-rfr-tooltip-escape={closeOnEscape ? '' : undefined}
+  data-state={defaultOpen ? 'open' : 'closed'}
   class={cn('relative inline-block', className)}
   {...props}
 >
-  <slot />
+  <Fragment set:html={parts} />
 </span>
 
 <script>
+  import { computeTooltipPosition } from '@refraction-ui/tooltip'
+  import { getFocusableElements, type Side } from '@refraction-ui/shared'
+
   function initTooltips() {
     document.querySelectorAll<HTMLElement>('[data-rfr-tooltip]').forEach((root) => {
       if (root.hasAttribute('data-rfr-tooltip-init')) return
       root.setAttribute('data-rfr-tooltip-init', '')
 
       const delay = parseInt(root.getAttribute('data-rfr-tooltip-delay') || '300', 10)
-      let isOpen = false
+      const closeOnEscape = root.hasAttribute('data-rfr-tooltip-escape')
+      const startsOpen = root.dataset.state === 'open'
       let timer: ReturnType<typeof setTimeout> | null = null
 
       const trigger = root.querySelector<HTMLElement>('[data-rfr-tooltip-trigger]')
       const content = root.querySelector<HTMLElement>('[data-rfr-tooltip-content]')
+
+      // A screen reader says the tip with what has the focus: the button in the trigger.
+      const control = trigger && getFocusableElements(trigger)[0]
+      if (control && !control.hasAttribute('aria-describedby') && content?.id) control.setAttribute('aria-describedby', content.id)
 
       function cancelTimer() {
         if (timer !== null) {
@@ -39,14 +54,48 @@ const { delayDuration = 300, class: className, ...props } = Astro.props
         }
       }
 
+      // The content is absolute in the root, so it scrolls along with its trigger.
+      function place() {
+        if (!content || !trigger) return
+        const at = root.getBoundingClientRect()
+        const boxes = [trigger, ...Array.from(trigger.children)].map((el) => el.getBoundingClientRect())
+        const position = computeTooltipPosition({
+          // A span is only as tall as a line of text, less than the button in it.
+          trigger: {
+            top: Math.min(...boxes.map((box) => box.top)),
+            right: Math.max(...boxes.map((box) => box.right)),
+            bottom: Math.max(...boxes.map((box) => box.bottom)),
+            left: Math.min(...boxes.map((box) => box.left)),
+          },
+          content: { width: content.offsetWidth, height: content.offsetHeight },
+          viewport: { width: window.innerWidth, height: window.innerHeight },
+          side: (content.dataset.side ?? 'top') as Side,
+        })
+        content.style.left = `${position.left - at.left}px`
+        content.style.top = `${position.top - at.top}px`
+      }
+
+      // The key goes on to others: a dialog must close at one press, though a tip in it is open.
+      function onEscape(event: KeyboardEvent) {
+        if (event.key === 'Escape') hide()
+      }
+
+      // On the document while it shows, as the focus may be anywhere while the pointer holds it open.
+      function listenForEscape(open: boolean) {
+        if (!closeOnEscape) return
+        if (open) document.addEventListener('keydown', onEscape, true)
+        else document.removeEventListener('keydown', onEscape, true)
+      }
+
       function setState(open: boolean) {
-        isOpen = open
+        listenForEscape(open)
         const state = open ? 'open' : 'closed'
         root.setAttribute('data-state', state)
         content?.setAttribute('data-state', state)
 
         if (open) {
           content?.removeAttribute('hidden')
+          place()
         } else {
           content?.setAttribute('hidden', '')
         }
@@ -73,20 +122,17 @@ const { delayDuration = 300, class: className, ...props } = Astro.props
       trigger?.addEventListener('mouseenter', () => showWithDelay())
       trigger?.addEventListener('mouseleave', () => hide())
 
-      // Focus events on trigger
-      trigger?.addEventListener('focus', () => showWithDelay())
-      trigger?.addEventListener('blur', () => hide())
+      // The focus is mostly on a button inside the trigger.
+      trigger?.addEventListener('focusin', () => showWithDelay())
+      trigger?.addEventListener('focusout', () => hide())
 
-      // Escape key
-      trigger?.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && isOpen) {
-          e.preventDefault()
-          hide()
-        }
-      })
+      // One that is about to open: an open one listens on the document.
+      if (closeOnEscape) trigger?.addEventListener('keydown', onEscape)
 
-      // Set initial state
-      content?.setAttribute('hidden', '')
+      if (startsOpen) {
+        listenForEscape(true)
+        place()
+      }
     })
   }
 

@@ -13,6 +13,7 @@ export {
 export {
   EMOJI_GLYPH_ANIMATED_BASE_URL,
   EMOJI_GLYPH_ANIMATED_KEYS,
+  emojiGlyphTokens,
   emojiGlyphKey,
   emojiGlyphAnimatedUrl,
   resolveEmojiGlyphSources,
@@ -21,4 +22,5 @@ export {
   type EmojiGlyphSourceKind,
   type EmojiGlyphManifests,
   type ResolveEmojiGlyphOptions,
+  emojiGlyphLayerVariants,
 } from '@refraction-ui/emoji-glyph'

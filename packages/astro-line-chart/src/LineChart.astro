@@ -1,12 +1,16 @@
 ---
 import {
   computeLineChart,
+  describeLineChart,
+  formatLineChartValue,
   lineChartClasses as c,
   DEFAULT_LINE_CHART_WIDTH,
   DEFAULT_LINE_CHART_HEIGHT,
   type LineChartSeries,
 } from '@refraction-ui/line-chart'
-import { cn } from '@refraction-ui/shared'
+import { cn, generateId } from '@refraction-ui/shared'
+import type { LineChartData } from './line-chart-client.js'
+import { drawLineChart } from './line-chart-svg.js'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
   /** The series to plot, all on one shared y-scale. */
@@ -17,7 +21,9 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   ariaLabel: string
   height?: number
   width?: number
-  /** Formats a y-axis tick. */
+  /** Formats a value in the tooltip and for a screen reader. */
+  formatValue?: (value: number) => string
+  /** Formats a y-axis tick. Defaults to `formatValue`, or to the round number itself. */
   formatTick?: (value: number) => string
   /** Fill the area under each line. Defaults to on for a single series only. */
   area?: boolean
@@ -30,45 +36,56 @@ const {
   ariaLabel,
   height = DEFAULT_LINE_CHART_HEIGHT,
   width = DEFAULT_LINE_CHART_WIDTH,
-  formatTick = (value: number) => String(Math.round(value)),
-  area,
+  formatValue,
+  formatTick = formatValue,
+  area = series.length === 1,
   showLegend = true,
   class: className,
   ...rest
 } = Astro.props
-const geo = computeLineChart({ series, labels, width, height })
-const fillArea = area ?? series.length === 1
-const gradientBase = `line-chart-${ariaLabel.replace(/[^a-zA-Z0-9]+/g, '-').toLowerCase()}`
+const geo = computeLineChart({ series, labels, width, height, formatTick })
+const descriptionId = generateId('rfr-line-chart-values')
+const data: LineChartData = {
+  id: generateId('rfr-line-chart'),
+  series,
+  labels,
+  width,
+  height,
+  area,
+  ticks: Object.fromEntries(geo.ticks.map((tick) => [tick.value, tick.label])),
+  values: series.map((s) => s.data.map((value) => (formatValue ?? formatLineChartValue)(value))),
+}
 ---
 
-<div class={cn(c.root, className)} data-slot="line-chart" {...rest}>
-  <svg class={c.svg} viewBox={`0 0 ${width} ${height}`} style={`height:${height}px`} role="img" aria-label={ariaLabel}>
-    {geo.ticks.map((t) => (
-      <g>
-        <line class={c.gridline} x1={geo.padding.left} y1={t.y} x2={width - geo.padding.right} y2={t.y} />
-        <text class={c.axis} x={geo.padding.left - 8} y={t.y + 3} text-anchor="end">{formatTick(t.value)}</text>
-      </g>
-    ))}
-    {geo.xLabels.map((l) => (
-      <text class={c.axis} x={l.x} y={height - 6} text-anchor="middle">{l.label}</text>
-    ))}
-    {geo.paths.map((p, si) => (
-      <g>
-        {fillArea && (
-          <Fragment>
-            <defs>
-              <linearGradient id={`${gradientBase}-${si}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color={p.color} stop-opacity="0.22" />
-                <stop offset="100%" stop-color={p.color} stop-opacity="0" />
-              </linearGradient>
-            </defs>
-            <path d={p.area} fill={`url(#${gradientBase}-${si})`} />
-          </Fragment>
-        )}
-        <path d={p.line} fill="none" stroke={p.color} stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
-      </g>
-    ))}
+<div
+  data-rfr-line-chart={JSON.stringify(data)}
+  class={cn(c.root, className)}
+  {...{ 'data-slot': 'line-chart', ...rest }}
+>
+  <svg
+    class={c.svg}
+    viewBox={`0 0 ${width} ${height}`}
+    style={`height:${height}px`}
+    role="img"
+    aria-label={ariaLabel}
+    aria-describedby={descriptionId}
+    tabindex="0"
+  >
+    <desc id={descriptionId}>{describeLineChart(series, labels, formatValue)}</desc>
+    <Fragment set:html={drawLineChart(geo, data)} />
   </svg>
+  <div data-rfr-line-chart-tooltip class={c.tooltipRoom} hidden>
+    <div class={c.tooltip} role="status">
+      <div data-rfr-line-chart-text class={c.tooltipLabel}></div>
+      {series.map((s, si) => (
+        <div class={c.tooltipRow}>
+          <i class={c.legendSwatch} style={`background:${geo.paths[si].color}`} aria-hidden="true" />
+          <span class={c.tooltipName}>{s.name}</span>
+          <span data-rfr-line-chart-text class={c.tooltipValue}></span>
+        </div>
+      ))}
+    </div>
+  </div>
   {showLegend && (
     <div class={c.legend}>
       {series.map((s, si) => (
@@ -80,3 +97,10 @@ const gradientBase = `line-chart-${ariaLabel.replace(/[^a-zA-Z0-9]+/g, '-').toLo
     </div>
   )}
 </div>
+
+<script>
+  import { initLineCharts } from './line-chart-client.js'
+
+  initLineCharts()
+  document.addEventListener('astro:after-swap', initLineCharts)
+</script>

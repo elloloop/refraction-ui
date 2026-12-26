@@ -2,6 +2,7 @@ import * as React from 'react'
 import {
   createSkeleton,
   skeletonVariants,
+  skeletonTextClass,
   type SkeletonShape,
 } from '@refraction-ui/skeleton'
 import { cn } from '@refraction-ui/shared'
@@ -23,7 +24,7 @@ export interface SkeletonProps extends React.HTMLAttributes<HTMLDivElement> {
 export const Skeleton = React.forwardRef<HTMLDivElement, SkeletonProps>(
   function Skeleton({ shape, width, height, animate, className, style, ...props }, ref) {
     const api = createSkeleton({ shape, animate })
-    const classes = cn(skeletonVariants({ shape }), className)
+    const classes = cn(skeletonVariants({ shape, animate: animate === false ? 'false' : 'true' }), className)
 
     const mergedStyle: React.CSSProperties = {
       ...style,
@@ -80,7 +81,7 @@ export const SkeletonText = React.forwardRef<HTMLDivElement, SkeletonTextProps>(
       'div',
       {
         ref,
-        className: cn('space-y-2', className),
+        className: cn(skeletonTextClass, className),
         ...props,
       },
       ...children,

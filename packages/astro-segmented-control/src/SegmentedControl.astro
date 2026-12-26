@@ -1,6 +1,7 @@
 ---
 import { segmentedControlVariants, createSegmentedControl } from '@refraction-ui/segmented-control'
 import { cn } from '@refraction-ui/shared'
+import { connectItems } from './segmented-control-parts.js'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
   value?: string
@@ -11,96 +12,91 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
 const { value, size = 'md', name, class: className, ...props } = Astro.props
 
 const api = createSegmentedControl({ value, size })
+const items = connectItems((await Astro.slots.render('default')) ?? '', value, size)
 ---
 
 <div
   class={cn(segmentedControlVariants({ size }), className)}
   data-rfr-segmented-group
-  data-rfr-segmented-size={size}
-  data-rfr-segmented-value={value || ''}
-  {...api.ariaProps}
-  {...props}
+  {...{ ...api.ariaProps, ...api.dataAttributes, ...props }}
 >
-  <slot />
+  <Fragment set:html={items} />
   {name && <input type="hidden" name={name} value={value || ''} data-rfr-segmented-input />}
 </div>
 
 <script>
-  function getNextSegmentIndex(current: number, key: string, count: number): number {
-    if (count <= 0) return current
-    switch (key) {
-      case 'ArrowRight':
-      case 'ArrowDown':
-        return (current + 1) % count
-      case 'ArrowLeft':
-      case 'ArrowUp':
-        return (current - 1 + count) % count
-      case 'Home':
-        return 0
-      case 'End':
-        return count - 1
-      default:
-        return current
-    }
+  import { getNextSegmentIndex, segmentedControlItemVariants } from '@refraction-ui/segmented-control'
+
+  type Look = { size: 'sm' | 'md'; state: 'checked' | 'unchecked' }
+
+  /** Puts the look of the new state in place of that of the old one. */
+  function swap(el: HTMLElement, before: Look, after: Look) {
+    const from = segmentedControlItemVariants(before).split(' ')
+    const to = segmentedControlItemVariants(after).split(' ')
+    el.classList.remove(...from.filter((name) => !to.includes(name)))
+    el.classList.add(...to.filter((name) => !from.includes(name)))
   }
 
-  document.querySelectorAll<HTMLElement>('[data-rfr-segmented-group]').forEach((group) => {
-    const items = () => group.querySelectorAll<HTMLButtonElement>('[data-rfr-segmented-item]')
+  function initSegmentedControls() {
+    document.querySelectorAll<HTMLElement>('[data-rfr-segmented-group]').forEach((group) => {
+      if (group.hasAttribute('data-rfr-segmented-init')) return
+      group.setAttribute('data-rfr-segmented-init', '')
 
-    function selectItem(item: HTMLButtonElement) {
-      if (item.disabled) return
-      const value = item.getAttribute('data-rfr-segmented-item-value') || ''
+      const items = () => Array.from(group.querySelectorAll<HTMLButtonElement>('[data-rfr-segmented-item]'))
 
-      items().forEach((btn) => {
-        const btnValue = btn.getAttribute('data-rfr-segmented-item-value') || ''
-        const isSelected = btnValue === value
+      function show(btn: HTMLButtonElement, isSelected: boolean) {
+        const size = (btn.getAttribute('data-rfr-segmented-item-size') ?? 'md') as Look['size']
+        const was = btn.getAttribute('data-state') === 'checked' ? 'checked' : 'unchecked'
+        const is = isSelected ? 'checked' : 'unchecked'
         btn.setAttribute('aria-checked', String(isSelected))
         btn.setAttribute('tabindex', isSelected ? '0' : '-1')
-        btn.setAttribute('data-state', isSelected ? 'checked' : 'unchecked')
+        btn.setAttribute('data-state', is)
+        swap(btn, { size, state: was }, { size, state: is })
+      }
 
-        if (isSelected) {
-          btn.classList.add('bg-background', 'text-foreground', 'shadow-sm')
-          btn.classList.remove('text-muted-foreground', 'hover:text-foreground')
-        } else {
-          btn.classList.remove('bg-background', 'text-foreground', 'shadow-sm')
-          btn.classList.add('text-muted-foreground', 'hover:text-foreground')
-        }
+      function selectItem(item: HTMLButtonElement) {
+        if (item.disabled) return
+        const value = item.getAttribute('data-rfr-segmented-item-value') || ''
+
+        items().forEach((btn) => show(btn, btn === item))
+        group.dataset.value = value
+
+        const input = group.querySelector('[data-rfr-segmented-input]') as HTMLInputElement | null
+        if (input) input.value = value
+
+        group.dispatchEvent(new CustomEvent('change', { detail: { value } }))
+      }
+
+      group.addEventListener('click', (e) => {
+        const item = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-rfr-segmented-item]')
+        if (item) selectItem(item)
       })
 
-      group.setAttribute('data-rfr-segmented-value', value)
+      group.addEventListener('keydown', (e) => {
+        const target = e.target as HTMLElement
+        if (!target.hasAttribute('data-rfr-segmented-item')) return
 
-      const input = group.querySelector('[data-rfr-segmented-input]') as HTMLInputElement | null
-      if (input) input.value = value
+        const allItems = items().filter((i) => !i.disabled)
+        const currentIndex = allItems.indexOf(target as HTMLButtonElement)
+        if (currentIndex === -1) return
 
-      group.dispatchEvent(new CustomEvent('change', { detail: { value } }))
-    }
+        if (e.key === ' ' || e.key === 'Enter') {
+          e.preventDefault()
+          selectItem(target as HTMLButtonElement)
+          return
+        }
 
-    group.addEventListener('click', (e) => {
-      const item = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-rfr-segmented-item]')
-      if (item) selectItem(item)
+        const nextIndex = getNextSegmentIndex(currentIndex, e.key, allItems.length)
+        if (nextIndex !== currentIndex) {
+          e.preventDefault()
+          const nextItem = allItems[nextIndex]
+          nextItem.focus()
+          selectItem(nextItem)
+        }
+      })
     })
+  }
 
-    group.addEventListener('keydown', (e) => {
-      const target = e.target as HTMLElement
-      if (!target.hasAttribute('data-rfr-segmented-item')) return
-
-      const allItems = Array.from(items()).filter((i) => !i.disabled)
-      const currentIndex = allItems.indexOf(target as HTMLButtonElement)
-      if (currentIndex === -1) return
-
-      if (e.key === ' ' || e.key === 'Enter') {
-        e.preventDefault()
-        selectItem(target as HTMLButtonElement)
-        return
-      }
-
-      const nextIndex = getNextSegmentIndex(currentIndex, e.key, allItems.length)
-      if (nextIndex !== currentIndex) {
-        e.preventDefault()
-        const nextItem = allItems[nextIndex]
-        nextItem.focus()
-        selectItem(nextItem)
-      }
-    })
-  })
+  initSegmentedControls()
+  document.addEventListener('astro:after-swap', initSegmentedControls)
 </script>

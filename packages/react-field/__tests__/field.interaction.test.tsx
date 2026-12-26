@@ -95,6 +95,28 @@ describe('Field (DOM)', () => {
     expect(labels.map((l) => l.control)).toEqual([a, b])
   })
 
+  it('keeps the control, with its text and focus, while an error comes and goes', () => {
+    const field = (error?: string) => (
+      <Field label="Email" hint="For your receipts." error={error} required>
+        <input defaultValue="ada" />
+      </Field>
+    )
+    render(field())
+    const input = container.querySelector('input') as HTMLInputElement
+    act(() => input.focus())
+    render(field('Enter an address.'))
+    expect(container.querySelector('input')).toBe(input)
+    expect(document.activeElement).toBe(input)
+    expect(input.getAttribute('aria-invalid')).toBe('true')
+    const words = () => document.getElementById(input.getAttribute('aria-describedby') ?? '')?.textContent
+    expect(words()).toBe('Enter an address.')
+    render(field())
+    expect(input.hasAttribute('aria-invalid')).toBe(false)
+    expect(words()).toBe('For your receipts.')
+    // The asterisk is not part of the name: a screen reader says "required" instead.
+    expect(label().querySelector('[aria-hidden=true]')?.textContent).toBe('*')
+  })
+
   it('forwards the ref to the root element', () => {
     const ref = React.createRef<HTMLDivElement>()
     render(

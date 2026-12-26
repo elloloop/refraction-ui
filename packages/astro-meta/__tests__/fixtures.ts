@@ -102,6 +102,7 @@ export const PROPS: Record<string, Record<string, unknown>> = {
     days: [{ id: 'd1', weekday: 'Fri', dayNum: 14 }],
     slotsByDay: { d1: ['10:00'] },
   },
+  'astro-social-auth-button': { provider: 'google' },
   'astro-sortable-list': { items: [{ id: '1', label: 'One' }] },
   'astro-stat-grid': { items: [{ value: '10k+', label: 'Users' }] },
   'astro-terminal': { lines: [{ kind: 'command', text: 'ls -la' }] },

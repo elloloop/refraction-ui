@@ -169,4 +169,19 @@ describe('DeviceFrame (React SSR)', () => {
     )
     expect(html).toContain('data-home-indicator="true"')
   })
+
+  it('takes a label, a style and any other attribute of its own', () => {
+    const html = renderToString(
+      React.createElement(DeviceFrame, {
+        device: 'iphone',
+        id: 'phone',
+        'aria-label': 'The list of today',
+        style: { width: 200 },
+      }),
+    )
+    expect(html).toContain('id="phone"')
+    expect(html).toContain('aria-label="The list of today"')
+    expect(html).toContain('width:200px')
+    expect(html).toContain('height:812px')
+  })
 })

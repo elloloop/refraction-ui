@@ -1,8 +1,77 @@
 import 'package:flutter/material.dart';
 import '../internal/label_tooltip.dart';
-import '../internal/pressable.dart';
+import '../internal/press_look.dart';
 import '../theme/refraction_category_colors.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+
+/// The look of a [RefractionColorChip]. Its colours are those of its category.
+///
+/// What a field leaves out comes from the theme's tokens.
+class RefractionColorChipStyle
+    extends RefractionComponentStyle<RefractionColorChipStyle> {
+  /// The corners.
+  final BorderRadius? borderRadius;
+
+  /// The room around the content.
+  final EdgeInsetsGeometry? padding;
+
+  /// The room between dot, label, hint and pencil.
+  final double? gap;
+
+  /// The width and height of the dot.
+  final double? dotSize;
+
+  /// The width and height of the pencil.
+  final double? iconSize;
+
+  /// The outline. There is none by default.
+  final Color? borderColor;
+
+  /// The outline of a chip that can be edited, under the pointer. Defaults to
+  /// a faint tone of the text; while it is held down, it is the text's.
+  final Color? hoverBorderColor;
+
+  /// The ring of a chip that has the keyboard's focus.
+  final Color? focusRingColor;
+
+  /// The label, on top of the theme's text.
+  final TextStyle? textStyle;
+
+  /// The hint, on top of the label.
+  final TextStyle? hintStyle;
+
+  /// Creates a style. Everything is optional.
+  const RefractionColorChipStyle({
+    this.borderRadius,
+    this.padding,
+    this.gap,
+    this.dotSize,
+    this.iconSize,
+    this.borderColor,
+    this.hoverBorderColor,
+    this.focusRingColor,
+    this.textStyle,
+    this.hintStyle,
+  });
+
+  @override
+  RefractionColorChipStyle merge(RefractionColorChipStyle? other) {
+    if (other == null) return this;
+    return RefractionColorChipStyle(
+      borderRadius: borderRadius ?? other.borderRadius,
+      padding: padding ?? other.padding,
+      gap: gap ?? other.gap,
+      dotSize: dotSize ?? other.dotSize,
+      iconSize: iconSize ?? other.iconSize,
+      borderColor: borderColor ?? other.borderColor,
+      hoverBorderColor: hoverBorderColor ?? other.hoverBorderColor,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+      textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
+      hintStyle: other.hintStyle?.merge(hintStyle) ?? hintStyle,
+    );
+  }
+}
 
 /// A label with a colour of its own, which tells one speaker or tag apart from
 /// the others: a dot on a pale surface.
@@ -43,6 +112,10 @@ class RefractionColorChip extends StatelessWidget {
   /// the tooltip off.
   final String? editTooltip;
 
+  /// The look of this one chip. What it leaves out comes from the
+  /// [RefractionColorChipStyle] of the theme, and then from its tokens.
+  final RefractionColorChipStyle? style;
+
   /// Creates a chip.
   const RefractionColorChip({
     super.key,
@@ -53,6 +126,7 @@ class RefractionColorChip extends StatelessWidget {
     this.onEdit,
     this.editLabel,
     this.editTooltip,
+    this.style,
   });
 
   static const double _minTapTarget = 44;
@@ -61,37 +135,54 @@ class RefractionColorChip extends StatelessWidget {
     BuildContext context, {
     bool hovered = false,
     bool focused = false,
+    bool pressed = false,
   }) {
     final theme = context.refractionTheme;
     final dot = this.dot ?? RefractionCategoryColors.categoryFor(label);
     final surface = RefractionCategoryColors.of(context, wash ?? dot);
     final hint = _hint;
-    final style = theme.textStyle.copyWith(
-      color: surface.foreground,
-      fontSize: 12,
-      fontWeight: FontWeight.w500,
-    );
+    final look = RefractionComponentStyle.resolve(context, style);
+    final radius =
+        look?.borderRadius ?? BorderRadius.circular(theme.radiusPill);
+    final dotSize = look?.dotSize ?? theme.spacingSm;
+    final text = theme.resolvedTypography.caption
+        .copyWith(
+          color: surface.foreground,
+          fontWeight: FontWeight.w500,
+          height: 4 / 3,
+        )
+        .merge(look?.textStyle);
+    final border = focused
+        ? look?.focusRingColor ?? theme.colors.ring
+        : pressed
+        ? surface.foreground
+        : hovered
+        ? look?.hoverBorderColor ?? surface.foreground.withValues(alpha: 0.4)
+        : look?.borderColor;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-      decoration: BoxDecoration(
-        color: surface.wash,
-        borderRadius: BorderRadius.circular(theme.radiusPill),
-      ),
+      padding:
+          look?.padding ??
+          EdgeInsets.symmetric(
+            horizontal: theme.spacingXs * 2.5,
+            vertical: theme.spacingXs * 0.75,
+          ),
+      decoration: BoxDecoration(color: surface.wash, borderRadius: radius),
       foregroundDecoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(theme.radiusPill),
-        border: focused
-            ? Border.all(color: theme.colors.ring, width: 2)
-            : hovered
-            ? Border.all(color: surface.foreground)
-            : null,
+        borderRadius: radius,
+        border: border == null
+            ? null
+            : Border.all(
+                color: border,
+                width: focused ? theme.focusRingWidth : 1,
+              ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
-        spacing: 6,
+        spacing: look?.gap ?? theme.spacingXs * 1.5,
         children: [
           Container(
-            width: 8,
-            height: 8,
+            width: dotSize,
+            height: dotSize,
             decoration: BoxDecoration(
               color: RefractionCategoryColors.of(context, dot).dot,
               shape: BoxShape.circle,
@@ -100,7 +191,7 @@ class RefractionColorChip extends StatelessWidget {
           Flexible(
             child: Text(
               label,
-              style: style,
+              style: text,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -109,7 +200,7 @@ class RefractionColorChip extends StatelessWidget {
             ExcludeSemantics(
               child: Text(
                 '·',
-                style: style.copyWith(
+                style: text.copyWith(
                   color: surface.foreground.withValues(alpha: 0.6),
                 ),
               ),
@@ -117,14 +208,20 @@ class RefractionColorChip extends StatelessWidget {
             Flexible(
               child: Text(
                 hint,
-                style: style.copyWith(fontWeight: FontWeight.w400),
+                style: text
+                    .copyWith(fontWeight: FontWeight.w400)
+                    .merge(look?.hintStyle),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
           ],
           if (onEdit != null)
-            Icon(Icons.edit_outlined, size: 12, color: surface.foreground),
+            Icon(
+              Icons.edit_outlined,
+              size: look?.iconSize ?? theme.spacingMd,
+              color: text.color,
+            ),
         ],
       ),
     );
@@ -145,10 +242,10 @@ class RefractionColorChip extends StatelessWidget {
     return LabelTooltip(
       label: tooltip,
       enabled: tooltip.isNotEmpty,
-      child: Pressable(
+      child: PressLook(
         onPressed: onEdit,
         semanticHint: description.isEmpty ? null : description,
-        builder: (context, hovered, focused) => Semantics(
+        builder: (context, hovered, focused, pressed) => Semantics(
           label: name,
           child: ExcludeSemantics(
             child: ConstrainedBox(
@@ -159,7 +256,12 @@ class RefractionColorChip extends StatelessWidget {
               child: Center(
                 widthFactor: 1,
                 heightFactor: 1,
-                child: _chip(context, hovered: hovered, focused: focused),
+                child: _chip(
+                  context,
+                  hovered: hovered,
+                  focused: focused,
+                  pressed: pressed,
+                ),
               ),
             ),
           ),

@@ -6,6 +6,8 @@ import 'package:refraction_ui/refraction_ui.dart';
 import 'package:refraction_ui/src/internal/clock_text.dart';
 import 'package:refraction_ui/src/internal/file_info.dart';
 
+import 'theme_sweep.dart';
+
 Widget app(
   Widget child, {
   TextDirection direction = TextDirection.ltr,
@@ -267,4 +269,138 @@ void main() {
       lessThan(120 + tester.getTopLeft(find.byType(RefractionFileCard)).dx),
     );
   });
+
+  testWidgets('shows all of a long reason', (tester) async {
+    const error =
+        'This file is larger than the 500 MB your plan allows. Remove it, or '
+        'ask an owner for more room.';
+    await tester.pumpWidget(
+      app(
+        const RefractionFileCard(
+          name: 'a.zip',
+          status: RefractionFileCardStatus.failed,
+          error: error,
+        ),
+        width: 240,
+      ),
+    );
+    final text = tester.widget<Text>(find.text(error));
+    expect(text.maxLines, isNull);
+    expect(text.overflow, isNull);
+    // The sign stands level with the first line, not in the middle of all.
+    final sign = tester.getCenter(find.byIcon(Icons.error_outline)).dy;
+    final lines = tester.getRect(find.text(error));
+    expect(sign, lessThan(lines.top + 14));
+    expect(lines.height, greaterThan(40));
+  });
+
+  testWidgets('the focus ring goes around the whole card', (tester) async {
+    await tester.pumpWidget(
+      app(RefractionFileCard(name: 'a.pdf', onOpen: () {}, onDownload: () {})),
+    );
+    Finder ring() => find.byWidgetPredicate(
+      (w) =>
+          w is DecoratedBox &&
+          w.position == DecorationPosition.foreground &&
+          (w.decoration as BoxDecoration).border?.top.color ==
+              RefractionThemeData.minimalLight().colors.ring,
+    );
+    expect(ring(), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(
+      tester.getRect(ring()),
+      tester.getRect(find.byType(RefractionFileCard)),
+    );
+  });
+
+  testWidgets('a style beats the theme style, which beats the tokens', (
+    tester,
+  ) async {
+    const theme = RefractionFileCardStyle(
+      background: Color(0xFF112233),
+      nameStyle: TextStyle(fontSize: 20),
+    );
+    Future<(Color?, TextStyle?)> pump(
+      List<RefractionComponentStyle<dynamic>> styles,
+      RefractionFileCardStyle? style,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RefractionTheme(
+            data: RefractionThemeData.minimalLight().copyWith(
+              componentStyles: styles,
+            ),
+            child: Align(
+              child: RefractionFileCard(name: 'a.pdf', style: style),
+            ),
+          ),
+        ),
+      );
+      final box = tester.widget<Container>(
+        find
+            .descendant(
+              of: find.byType(RefractionFileCard),
+              matching: find.byType(Container),
+            )
+            .first,
+      );
+      return (
+        (box.decoration! as BoxDecoration).color,
+        tester.widget<Text>(find.text('a.pdf')).style,
+      );
+    }
+
+    final tokens = RefractionThemeData.minimalLight();
+    final (plain, text) = await pump(const [], null);
+    expect(plain, tokens.colors.card);
+    expect(text!.fontSize, tokens.resolvedTypography.body.fontSize);
+    final (themed, large) = await pump(const [theme], null);
+    expect(themed, const Color(0xFF112233));
+    expect(large!.fontSize, 20);
+    final (own, green) = await pump(
+      const [theme],
+      const RefractionFileCardStyle(
+        background: Color(0xFF445566),
+        nameStyle: TextStyle(color: Color(0xFF00FF00)),
+      ),
+    );
+    expect(own, const Color(0xFF445566));
+    expect(green!.fontSize, 20);
+    expect(green.color, const Color(0xFF00FF00));
+    expect(theme.merge(null), same(theme));
+  });
+
+  expectReadableInEveryTheme(
+    'a file card in every state',
+    () => Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        spacing: 12,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          RefractionFileCard(
+            name: 'report.pdf',
+            sizeBytes: 2400000,
+            onOpen: () {},
+            onDownload: () {},
+          ),
+          RefractionFileCard(
+            name: 'interviews.mp4',
+            sizeBytes: 420000000,
+            status: RefractionFileCardStatus.uploading,
+            progress: 0.45,
+            onCancel: () {},
+          ),
+          RefractionFileCard(
+            name: 'whiteboard.heic',
+            sizeBytes: 3100000,
+            status: RefractionFileCardStatus.failed,
+            error: 'Connection lost. Check your network and try again.',
+            onRetry: () {},
+          ),
+        ],
+      ),
+    ),
+  );
 }

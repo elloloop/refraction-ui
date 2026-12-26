@@ -2,27 +2,33 @@ import * as React from 'react'
 import {
   createPricingCard,
   pricingCardVariants,
+  pricingCardHeadClass,
   pricingCardBadgeClass,
   pricingCardNameClass,
+  pricingCardPriceRowClass,
   pricingCardPriceClass,
   pricingCardPeriodClass,
   pricingCardDescriptionClass,
   pricingCardFeatureListClass,
   pricingCardFeatureRowClass,
   pricingCardFeatureTickClass,
+  pricingCardCtaRowClass,
   pricingCtaVariants,
   type PricingCtaVariant,
+  type PricingCardNameLevel,
 } from '@refraction-ui/pricing-card'
 import { cn } from '@refraction-ui/shared'
 
-export type { PricingCtaVariant }
+export type { PricingCtaVariant, PricingCardNameLevel }
 
 export interface PricingCardProps
   extends Omit<React.HTMLAttributes<HTMLDivElement>, 'content'> {
-  /** Optional badge label shown above the plan name (e.g. "Most popular"). */
+  /** Optional badge label shown beside the plan name (e.g. "Most popular"). */
   badge?: string
   /** Plan name (e.g. "Pro", "Starter"). */
   name: string
+  /** Heading element of the name, the level that fits the page outline. Left out, it is a paragraph. */
+  as?: PricingCardNameLevel
   /** Price string (e.g. "$29", "Free"). */
   price: string
   /** Billing period or qualifier (e.g. "/ month"). */
@@ -31,15 +37,15 @@ export interface PricingCardProps
   description?: string
   /** List of included features to render as a checklist. */
   features: string[]
-  /** CTA button/link label. */
-  cta: string
+  /** CTA button/link label. Leave it out for a plan with nothing to press, such as the current one. */
+  cta?: string
   /** Visual variant for the CTA. */
   ctaVariant?: PricingCtaVariant
   /** When provided, the CTA renders as an `<a>` tag. */
   ctaHref?: string
   /** Click handler for the CTA button (ignored when `ctaHref` is provided). */
   onCtaClick?: React.MouseEventHandler<HTMLButtonElement>
-  /** Highlights the card with a primary ring. */
+  /** Highlights the card with an outline in the primary colour. */
   featured?: boolean
 }
 
@@ -47,9 +53,9 @@ export interface PricingCardProps
  * PricingCard — a self-contained pricing plan card.
  *
  * Renders an optional badge, the plan name, price + optional period, optional
- * description, a feature checklist, and a full-width CTA (anchor when
- * `ctaHref` is set, button otherwise). The `featured` prop adds a primary-
- * colour ring to highlight the recommended plan. Logic and styles come from
+ * description, a feature checklist, and an optional full-width CTA (anchor when
+ * `ctaHref` is set, button otherwise). The `featured` prop outlines the
+ * recommended plan in the primary colour. Logic and styles come from
  * the headless `@refraction-ui/pricing-card` core.
  */
 export const PricingCard = React.forwardRef<HTMLDivElement, PricingCardProps>(
@@ -57,6 +63,7 @@ export const PricingCard = React.forwardRef<HTMLDivElement, PricingCardProps>(
     {
       badge,
       name,
+      as,
       price,
       period,
       description,
@@ -72,22 +79,25 @@ export const PricingCard = React.forwardRef<HTMLDivElement, PricingCardProps>(
     ref,
   ) {
     const { ariaProps, dataAttributes } = createPricingCard({ featured })
+    const Name = as ?? 'p'
 
     return (
       <div
         ref={ref}
+        aria-label={name}
         className={cn(pricingCardVariants({ featured: featured ? 'true' : 'false' }), className)}
         {...ariaProps}
         {...dataAttributes}
         {...props}
       >
-        {badge != null && (
-          <span className={pricingCardBadgeClass}>{badge}</span>
-        )}
+        <div className={pricingCardHeadClass}>
+          {badge != null && (
+            <span className={pricingCardBadgeClass}>{badge}</span>
+          )}
+          <Name className={pricingCardNameClass}>{name}</Name>
+        </div>
 
-        <p className={pricingCardNameClass}>{name}</p>
-
-        <div className="mt-4 flex items-baseline gap-1">
+        <div className={pricingCardPriceRowClass}>
           <span className={pricingCardPriceClass}>{price}</span>
           {period != null && (
             <span className={pricingCardPeriodClass}>{period}</span>
@@ -98,7 +108,7 @@ export const PricingCard = React.forwardRef<HTMLDivElement, PricingCardProps>(
           <p className={`mt-2 ${pricingCardDescriptionClass}`}>{description}</p>
         )}
 
-        <ul className={`mt-6 ${pricingCardFeatureListClass}`}>
+        <ul className={pricingCardFeatureListClass}>
           {features.map((feature) => (
             <li key={feature} className={pricingCardFeatureRowClass}>
               <svg
@@ -115,29 +125,31 @@ export const PricingCard = React.forwardRef<HTMLDivElement, PricingCardProps>(
                   strokeLinejoin="round"
                 />
               </svg>
-              {feature}
+              <span className="min-w-0">{feature}</span>
             </li>
           ))}
         </ul>
 
-        <div className="mt-6">
-          {ctaHref != null ? (
-            <a
-              href={ctaHref}
-              className={pricingCtaVariants({ variant: ctaVariant })}
-            >
-              {cta}
-            </a>
-          ) : (
-            <button
-              type="button"
-              className={pricingCtaVariants({ variant: ctaVariant })}
-              onClick={onCtaClick}
-            >
-              {cta}
-            </button>
-          )}
-        </div>
+        {cta && (
+          <div className={pricingCardCtaRowClass}>
+            {ctaHref != null ? (
+              <a
+                href={ctaHref}
+                className={pricingCtaVariants({ variant: ctaVariant })}
+              >
+                {cta}
+              </a>
+            ) : (
+              <button
+                type="button"
+                className={pricingCtaVariants({ variant: ctaVariant })}
+                onClick={onCtaClick}
+              >
+                {cta}
+              </button>
+            )}
+          </div>
+        )}
       </div>
     )
   },

@@ -3,8 +3,12 @@ import * as ReactDOM from 'react-dom'
 import {
   overlayStyles,
   dialogContentVariants,
+  dialogHeaderStyles,
+  dialogFooterStyles,
+  dialogTitleStyles,
+  dialogDescriptionStyles,
 } from '@refraction-ui/dialog'
-import { cn, createFocusTrap, devWarn } from '@refraction-ui/shared'
+import { cn, createFocusTrap, devWarn, keepInVisibleArea, lockScroll } from '@refraction-ui/shared'
 
 // ---------------------------------------------------------------------------
 // Context
@@ -22,6 +26,8 @@ interface DialogContextValue {
   hasDescription: boolean
   setHasTitle: (present: boolean) => void
   setHasDescription: (present: boolean) => void
+  /** The open panel, for the overlay to stay behind. */
+  contentRef: React.MutableRefObject<HTMLDivElement | null>
 }
 
 const DialogContext = React.createContext<DialogContextValue | null>(null)
@@ -78,6 +84,7 @@ export function Dialog({
   const descriptionId = `rfr-dialog-desc-${id}`
   const [hasTitle, setHasTitle] = React.useState(false)
   const [hasDescription, setHasDescription] = React.useState(false)
+  const contentRef = React.useRef<HTMLDivElement | null>(null)
 
   const ctx = React.useMemo<DialogContextValue>(
     () => ({
@@ -91,6 +98,7 @@ export function Dialog({
       hasDescription,
       setHasTitle,
       setHasDescription,
+      contentRef,
     }),
     [open, handleOpenChange, modal, contentId, titleId, descriptionId, hasTitle, hasDescription],
   )
@@ -112,7 +120,10 @@ export const DialogTrigger = React.forwardRef<HTMLButtonElement, DialogTriggerPr
 
     const handleClick = (event: React.MouseEvent<HTMLButtonElement>) => {
       onClick?.(event)
-      if (!event.defaultPrevented) onOpenChange(!open)
+      if (event.defaultPrevented) return
+      // The focus comes back to here, and Safari gives a clicked button none.
+      event.currentTarget.focus()
+      onOpenChange(!open)
     }
     const triggerProps = {
       type: 'button' as const,
@@ -169,9 +180,30 @@ export const DialogTrigger = React.forwardRef<HTMLButtonElement, DialogTriggerPr
 
 export interface DialogOverlayProps extends React.HTMLAttributes<HTMLDivElement> {}
 
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? React.useLayoutEffect : React.useEffect
+
+/**
+ * The shade over the page. It is drawn in `<body>`: beside the trigger, a
+ * margin or a transform of what is around it would keep it from covering the
+ * window. The panel may stand next to it or in it.
+ */
 export const DialogOverlay = React.forwardRef<HTMLDivElement, DialogOverlayProps>(
   function DialogOverlay({ className, onClick, ...props }, ref) {
-    const { open, onOpenChange } = useDialogContext()
+    const { open, onOpenChange, contentRef } = useDialogContext()
+    const overlayRef = React.useRef<HTMLDivElement | null>(null)
+    const setOverlayRef = React.useCallback((node: HTMLDivElement | null) => {
+      overlayRef.current = node
+      if (typeof ref === 'function') return ref(node)
+      if (ref) ref.current = node
+    }, [ref])
+
+    // A panel written inside the overlay reaches <body> first and would be under it.
+    useIsomorphicLayoutEffect(() => {
+      const overlay = overlayRef.current
+      const content = contentRef.current
+      if (!overlay || !content || overlay.parentNode !== content.parentNode) return
+      if (overlay.compareDocumentPosition(content) & Node.DOCUMENT_POSITION_PRECEDING) content.before(overlay)
+    }, [open, contentRef])
 
     if (!open) return null
 
@@ -183,13 +215,18 @@ export const DialogOverlay = React.forwardRef<HTMLDivElement, DialogOverlayProps
       onClick?.(e)
     }
 
-    return React.createElement('div', {
-      ref,
+    const overlay = React.createElement('div', {
+      ref: setOverlayRef,
       className: cn(overlayStyles, className),
       'data-state': open ? 'open' : 'closed',
       onClick: handleClick,
       ...props,
     })
+
+    if (typeof document !== 'undefined') return ReactDOM.createPortal(overlay, document.body)
+
+    // SSR fallback: render inline
+    return overlay
   },
 )
 
@@ -215,15 +252,14 @@ function containsElement(node: React.ReactNode, type: React.ElementType): boolea
 
 export const DialogContent = React.forwardRef<HTMLDivElement, DialogContentProps>(
   function DialogContent({ className, children, onKeyDown, onFocusCapture, ...props }, ref) {
-    const { open, onOpenChange, modal, contentId, titleId, descriptionId, hasTitle, hasDescription } =
+    const { open, onOpenChange, modal, contentId, titleId, descriptionId, hasTitle, hasDescription, contentRef } =
       useDialogContext()
-    const contentRef = React.useRef<HTMLDivElement>(null)
     const ownedFocus = React.useRef(new WeakSet<EventTarget>())
     const setContentRef = React.useCallback((node: HTMLDivElement | null) => {
       contentRef.current = node
       if (typeof ref === 'function') return ref(node)
       if (ref) ref.current = node
-    }, [ref])
+    }, [ref, contentRef])
 
     React.useEffect(() => {
       if (!open || !modal || !contentRef.current) return
@@ -234,7 +270,15 @@ export const DialogContent = React.forwardRef<HTMLDivElement, DialogContentProps
       })
       trap.activate()
       return () => trap.deactivate()
-    }, [open, modal])
+    }, [open, modal, contentRef])
+
+    React.useEffect(() => (open && modal ? lockScroll() : undefined), [open, modal])
+
+    // An on-screen keyboard would cover the lower part of a panel in the middle of the window.
+    React.useEffect(
+      () => (open && contentRef.current ? keepInVisibleArea(contentRef.current) : undefined),
+      [open, contentRef],
+    )
 
     const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
       onKeyDown?.(e)
@@ -292,7 +336,7 @@ export const DialogHeader = React.forwardRef<HTMLDivElement, DialogHeaderProps>(
   function DialogHeader({ className, ...props }, ref) {
     return React.createElement('div', {
       ref,
-      className: cn('flex flex-col space-y-1.5 text-center sm:text-left', className),
+      className: cn(dialogHeaderStyles, className),
       ...props,
     })
   },
@@ -308,10 +352,7 @@ export const DialogFooter = React.forwardRef<HTMLDivElement, DialogFooterProps>(
   function DialogFooter({ className, ...props }, ref) {
     return React.createElement('div', {
       ref,
-      className: cn(
-        'flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2',
-        className,
-      ),
+      className: cn(dialogFooterStyles, className),
       ...props,
     })
   },
@@ -334,7 +375,7 @@ export const DialogTitle = React.forwardRef<HTMLHeadingElement, DialogTitleProps
     return React.createElement('h2', {
       ref,
       id: titleId,
-      className: cn('text-lg font-semibold leading-none tracking-tight', className),
+      className: cn(dialogTitleStyles, className),
       ...props,
     })
   },
@@ -359,7 +400,7 @@ export const DialogDescription = React.forwardRef<
   return React.createElement('p', {
     ref,
     id: descriptionId,
-    className: cn('text-sm text-muted-foreground', className),
+    className: cn(dialogDescriptionStyles, className),
     ...props,
   })
 })

@@ -1,0 +1,10 @@
+---
+import Page from '../Page.astro'
+import { slugs } from '../examples'
+---
+
+<Page title="Astro adapters">
+  <ul>
+    {slugs.map((slug) => <li><a href={`/${slug}/`}>{slug}</a></li>)}
+  </ul>
+</Page>

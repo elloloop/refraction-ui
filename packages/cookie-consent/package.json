@@ -13,7 +13,9 @@
       "require": "./dist/index.cjs"
     }
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",
@@ -24,10 +26,19 @@
     "lint": "eslint src --ext .ts",
     "clean": "rm -rf dist"
   },
-  "dependencies": {},
+  "dependencies": {
+    "@refraction-ui/badge": "workspace:*",
+    "@refraction-ui/button": "workspace:*",
+    "@refraction-ui/shared": "workspace:*",
+    "@refraction-ui/switch": "workspace:*"
+  },
   "devDependencies": {},
   "sideEffects": false,
   "license": "MIT",
-  "repository": { "type": "git", "url": "https://github.com/elloloop/refraction-ui.git", "directory": "packages/cookie-consent" },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/elloloop/refraction-ui.git",
+    "directory": "packages/cookie-consent"
+  },
   "homepage": "https://elloloop.github.io/refraction-ui/"
 }

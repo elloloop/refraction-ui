@@ -57,8 +57,8 @@ export function resolvePaneHeaderHeight(height: PaneHeaderHeight | undefined): s
  */
 export function resolvePaneHeaderHeadingLevel(level: number | undefined): PaneHeaderHeadingLevel {
   if (level === undefined || !Number.isFinite(level)) return PANE_HEADER_DEFAULT_HEADING_LEVEL
-  const rounded = Math.round(level)
-  return Math.min(MAX_HEADING_LEVEL, Math.max(MIN_HEADING_LEVEL, rounded)) as PaneHeaderHeadingLevel
+  const whole = Math.round(level)
+  return Math.min(MAX_HEADING_LEVEL, Math.max(MIN_HEADING_LEVEL, whole)) as PaneHeaderHeadingLevel
 }
 
 /**

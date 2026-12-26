@@ -6,4 +6,19 @@ export {
   type SidebarAPI,
 } from './sidebar.js'
 
-export { sidebarVariants, sidebarItemVariants } from './sidebar.styles.js'
+export {
+  sidebarTokens,
+  sidebarVariants,
+  sidebarBodyClass,
+  sidebarHeadingClass,
+  sidebarListClass,
+  sidebarItemVariants,
+  sidebarParentItemClass,
+  sidebarItemRowClass,
+  sidebarToggleVariants,
+  sidebarToggleIconClass,
+  sidebarSublistClass,
+  sidebarIconClass,
+  sidebarLabelClass,
+  getSidebarInitial,
+} from './sidebar.styles.js'

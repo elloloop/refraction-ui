@@ -1,0 +1,143 @@
+---
+import {
+  DEFAULT_KANBAN_LABELS,
+  KANBAN_ADD_ICON,
+  KANBAN_OVER_ICON,
+  fillKanbanLabel,
+  isKanbanColumnOver,
+  kanbanAccentBarClass,
+  kanbanAddButtonClass,
+  kanbanButtonIconClass,
+  kanbanColumnBodyClass,
+  kanbanColumnCountClass,
+  kanbanColumnCountIconClass,
+  kanbanColumnCountOverClass,
+  kanbanColumnHeaderClass,
+  kanbanColumnScrollClass,
+  kanbanColumnTitleClass,
+  kanbanColumnVariants,
+  kanbanCountLabel,
+  kanbanHeadingTag,
+  kanbanNoteBarClass,
+  type KanbanColumnDef,
+  type KanbanLabels,
+} from '@refraction-ui/kanban-board'
+import { cn } from '@refraction-ui/shared'
+
+interface Props extends astroHTML.JSX.HTMLAttributes {
+  /** Column definition (id, title, accent, note, limit). */
+  def: KanbanColumnDef
+  /** Card count shown in the header badge. If omitted, the number of cards inside. */
+  count?: number
+  /** Heading level of the title, 1–6. Defaults to 3. */
+  headingLevel?: number
+  /** Lets the cards scroll under the title, once the column has a height. */
+  scrollCards?: boolean
+  /** Shows a button below the cards that dispatches `rfr-kanban-add` with `{ columnId }`. */
+  addCard?: boolean
+  /** Your own words, for a language other than English. */
+  labels?: Partial<KanbanLabels>
+  /** Set by a board whose cards move: the column takes them. */
+  movable?: boolean
+  /** Set by a board whose cards have buttons, which bring the keyboard to all of a list that scrolls. */
+  hasButtons?: boolean
+}
+
+const {
+  def,
+  count,
+  headingLevel,
+  scrollCards = false,
+  addCard = false,
+  labels,
+  movable = false,
+  hasButtons = false,
+  class: className,
+  style,
+  ...props
+} = Astro.props
+const cards = (await Astro.slots.render('default')) ?? ''
+const total = count ?? cards.split(' data-rfr-kanban-card').length - 1
+const own = def.accent && `--kanban-accent:${def.accent}`
+const words = { ...DEFAULT_KANBAN_LABELS, ...labels }
+const Heading = kanbanHeadingTag(headingLevel)
+const isOver = isKanbanColumnOver(total, def.limit)
+const list = scrollCards && !hasButtons ? { role: 'group', 'aria-label': def.title, tabindex: 0 } : {}
+---
+
+<div
+  class={cn(kanbanColumnVariants({ scroll: scrollCards ? 'true' : 'false', movable: movable ? 'true' : 'false' }), className)}
+  style={typeof style === 'string' ? [own, style].filter(Boolean).join(';') : { ...(def.accent && { '--kanban-accent': def.accent }), ...(style as object) }}
+  {...props}
+>
+  <div class={kanbanColumnHeaderClass}>
+    <Heading class={kanbanColumnTitleClass}>{def.title}</Heading>
+    {
+      def.limit === undefined ? (
+        <span data-rfr-kanban-badge class={kanbanColumnCountClass}>{total}</span>
+      ) : (
+        <span data-rfr-kanban-badge class={isOver ? kanbanColumnCountOverClass : kanbanColumnCountClass}>
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+            class={kanbanColumnCountIconClass}
+            hidden={!isOver}
+          >
+            <path d={KANBAN_OVER_ICON} />
+          </svg>
+          <span aria-hidden="true">{`${total}/${def.limit}`}</span>
+          <span class="sr-only">{kanbanCountLabel(total, def.limit, words)}</span>
+        </span>
+      )
+    }
+  </div>
+  <div class={kanbanAccentBarClass} aria-hidden="true"></div>
+  {def.note && <p class={kanbanNoteBarClass}>{def.note}</p>}
+  <div data-rfr-kanban-body class={scrollCards ? `${kanbanColumnBodyClass} ${kanbanColumnScrollClass}` : kanbanColumnBodyClass} {...list}><Fragment set:html={cards} /></div>
+  {
+    addCard && (
+      <button
+        type="button"
+        data-rfr-kanban-add={def.id}
+        class={kanbanAddButtonClass}
+        aria-label={fillKanbanLabel(words.addCardTo, { column: def.title })}
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+          class={kanbanButtonIconClass}
+        >
+          <path d={KANBAN_ADD_ICON} />
+        </svg>
+        {words.addCard}
+      </button>
+    )
+  }
+</div>
+
+<script>
+  function initKanbanAddButtons() {
+    document.querySelectorAll<HTMLElement>('[data-rfr-kanban-add]').forEach((button) => {
+      if (button.hasAttribute('data-rfr-kanban-add-init')) return
+      button.setAttribute('data-rfr-kanban-add-init', '')
+
+      button.addEventListener('click', () => {
+        const detail = { columnId: button.dataset.rfrKanbanAdd }
+        button.dispatchEvent(new CustomEvent('rfr-kanban-add', { detail, bubbles: true }))
+      })
+    })
+  }
+
+  initKanbanAddButtons()
+  document.addEventListener('astro:after-swap', initKanbanAddButtons)
+</script>

@@ -37,18 +37,18 @@ describe('createAuthShell — containerClasses', () => {
   it('left layout has justify-start and padding', () => {
     const api = createAuthShell({ position: 'left' })
     expect(api.containerClasses).toContain('justify-start')
-    expect(api.containerClasses).toContain('pl-8')
+    expect(api.containerClasses).toContain('sm:ps-16')
     expect(api.containerClasses).not.toContain('justify-center')
   })
 
   it('showBackground adds bg-muted', () => {
     const api = createAuthShell()
-    expect(api.containerClasses).toContain('bg-muted')
+    expect(api.containerClasses).toContain('--rfr-app-shell-auth-bg')
   })
 
   it('showBackground=false omits bg-muted', () => {
     const api = createAuthShell({ showBackground: false })
-    expect(api.containerClasses).not.toContain('bg-muted')
+    expect(api.containerClasses).not.toContain('--rfr-app-shell-auth-bg')
   })
 })
 
@@ -61,11 +61,11 @@ describe('createAuthShell — cardClasses', () => {
     const api = createAuthShell()
     expect(api.cardClasses).toContain('max-w-sm')
     expect(api.cardClasses).toContain('w-full')
-    expect(api.cardClasses).toContain('rounded-lg')
-    expect(api.cardClasses).toContain('border')
-    expect(api.cardClasses).toContain('bg-card')
-    expect(api.cardClasses).toContain('p-6')
-    expect(api.cardClasses).toContain('shadow-sm')
+    expect(api.cardClasses).toContain('rounded-[var(--rfr-app-shell-auth-card-radius')
+    expect(api.cardClasses).toContain('border-[length:var(--rfr-app-shell-border-width')
+    expect(api.cardClasses).toContain('bg-[var(--rfr-app-shell-auth-card-bg')
+    expect(api.cardClasses).toContain('p-[var(--rfr-app-shell-auth-card-padding')
+    expect(api.cardClasses).toContain('[box-shadow:var(--rfr-app-shell-auth-card-shadow')
   })
 
   it('xs card has max-w-xs', () => {

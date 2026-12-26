@@ -543,7 +543,6 @@ class _RefractionVirtualListState<T> extends State<RefractionVirtualList<T>> {
     return Semantics(
       container: true,
       explicitChildNodes: true,
-      label: widget.semanticLabel,
       child: Focus(
         canRequestFocus: false,
         skipTraversal: true,
@@ -552,6 +551,7 @@ class _RefractionVirtualListState<T> extends State<RefractionVirtualList<T>> {
         child: KeyboardScrollRegion(
           vertical: _scroll,
           focusNode: _focusNode,
+          semanticLabel: widget.semanticLabel,
           child: NotificationListener<ScrollMetricsNotification>(
             onNotification: (notification) {
               if (notification.depth == 0) _schedule();

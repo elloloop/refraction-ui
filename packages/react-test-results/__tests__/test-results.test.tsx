@@ -53,11 +53,11 @@ describe('TestResults (SSR)', () => {
   it('applies status-specific class tokens to rows', () => {
     const html = render({ results: mixedResults })
     // fail row contains destructive token class
-    expect(html).toContain('bg-destructive/5')
+    expect(html).toContain('--rfr-test-results-row-fail-bg')
     // pass row contains success token class
-    expect(html).toContain('bg-success/5')
+    expect(html).toContain('--rfr-test-results-row-pass-bg')
     // skip row contains muted token class
-    expect(html).toContain('bg-muted/5')
+    expect(html).toContain('--rfr-test-results-row-skip-bg')
   })
 
   it('shows fail count in summary when there are failures', () => {
@@ -74,5 +74,21 @@ describe('TestResults (SSR)', () => {
   it('renders duration when provided', () => {
     const html = render({ results: allPassResults })
     expect(html).toContain('5 ms')
+  })
+
+  it('reads as one sentence, with a space on both sides of each dot', () => {
+    const text = render({ results: mixedResults }).split(/<[^>]+>/).join('')
+    expect(text).toContain('1/3 passed · 1 failed · 1 skipped')
+  })
+
+  it('shows the actual value when nothing says what was expected', () => {
+    const html = render({ results: [{ id: '1', name: 'parses', status: 'fail', actual: 'null' }] })
+    expect(html).toContain('>actual</span>')
+    expect(html).toContain('>null</span>')
+    expect(html).not.toContain('>expected</span>')
+  })
+
+  it('draws no empty box without results', () => {
+    expect(render({ results: [] })).not.toContain('<ul')
   })
 })

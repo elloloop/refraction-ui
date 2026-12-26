@@ -28,6 +28,52 @@ describe('createResizableLayout', () => {
     expect(api.orientation).toBe('vertical')
   })
 
+  describe('with the keyboard', () => {
+    it('steps a divider along the layout and stops at its limits', () => {
+      const api = createResizableLayout({ defaultSizes: [40, 60], minSizes: [30, 20], maxSizes: [90, 100] })
+      expect(api.resizeWithKey(0, { key: 'ArrowRight' })).toBe(true)
+      expect(api.sizes).toEqual([45, 55])
+      for (let i = 0; i < 5; i++) api.resizeWithKey(0, { key: 'ArrowLeft' })
+      expect(api.sizes).toEqual([30, 70])
+      api.resizeWithKey(0, { key: 'End' })
+      expect(api.sizes).toEqual([80, 20])
+      api.resizeWithKey(0, { key: 'Home' })
+      expect(api.sizes).toEqual([30, 70])
+    })
+
+    it('follows the direction of the layout and of the writing', () => {
+      const upright = createResizableLayout({ orientation: 'vertical' })
+      expect(upright.resizeWithKey(0, { key: 'ArrowRight' })).toBe(false)
+      upright.resizeWithKey(0, { key: 'ArrowDown' })
+      expect(upright.sizes).toEqual([55, 45])
+      const rtl = createResizableLayout()
+      rtl.resizeWithKey(0, { key: 'ArrowRight' }, true)
+      expect(rtl.sizes).toEqual([45, 55])
+    })
+
+    it('leaves the keys of the browser and of other elements alone', () => {
+      const api = createResizableLayout()
+      expect(api.resizeWithKey(0, { key: 'ArrowLeft', altKey: true })).toBe(false)
+      expect(api.resizeWithKey(0, { key: 'Tab' })).toBe(false)
+      expect(api.resizeWithKey(1, { key: 'ArrowLeft' })).toBe(false)
+      expect(api.sizes).toEqual([50, 50])
+    })
+
+    it('tells where a divider stands and how far it goes', () => {
+      const api = createResizableLayout({ defaultSizes: [25, 50, 25], minSizes: [10, 20, 0], maxSizes: [100, 60] })
+      expect(api.getDividerAriaProps(0)).toEqual({
+        role: 'separator',
+        'aria-orientation': 'vertical',
+        'aria-valuenow': 25,
+        'aria-valuemin': 15,
+        'aria-valuemax': 55,
+      })
+      api.resizeWithKey(0, { key: 'ArrowRight' })
+      expect(api.getDividerAriaProps(0)['aria-valuenow']).toBe(30)
+      expect(api.getDividerAriaProps(2)).toEqual({ role: 'separator', 'aria-orientation': 'vertical' })
+    })
+  })
+
   describe('resize operations', () => {
     it('resizes two panes by a positive delta', () => {
       const api = createResizableLayout({ defaultSizes: [50, 50] })

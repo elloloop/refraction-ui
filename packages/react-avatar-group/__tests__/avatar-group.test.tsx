@@ -16,7 +16,15 @@ describe('AvatarGroup (React)', () => {
     const html = renderToString(React.createElement(AvatarGroup, { users }))
     expect(html).toContain('role="group"')
     expect(html).toContain('aria-label="4 users"')
-    expect(html).toContain('flex items-center -space-x-2')
+    expect(html).toContain('flex items-center [&amp;&gt;*+*]:[margin-inline-start:calc(var(--rfr-avatar-group-overlap,0.375rem)*-1)]')
+  })
+
+  it('is named by its caller', () => {
+    const own = renderToString(React.createElement(AvatarGroup, { users, 'aria-label': 'Guests' }))
+    expect(own).toContain('aria-label="Guests"')
+    expect(own).not.toContain('4 users')
+    const heading = renderToString(React.createElement(AvatarGroup, { users, 'aria-labelledby': 'guests' }))
+    expect(heading).toContain('aria-labelledby="guests"')
   })
 
   it('renders each visible user with role="img" and an accessible name', () => {
@@ -49,7 +57,7 @@ describe('AvatarGroup (React)', () => {
 
   it('renders a presence dot with the status class when status is set', () => {
     const html = renderToString(React.createElement(AvatarGroup, { users, max: 1 }))
-    expect(html).toContain('bg-success')
+    expect(html).toContain('bg-[var(--rfr-presence-indicator-online-bg,hsl(var(--success)))]')
   })
 
   it('caps visible avatars at max and renders an overflow badge', () => {
@@ -77,7 +85,7 @@ describe('AvatarGroup (React)', () => {
     expect(button).toContain('type="button"')
     expect(button).toContain('aria-label="2 more users"')
     expect(button).not.toContain('role=')
-    expect(button).toContain('focus-visible:ring-ring')
+    expect(button).toContain('focus-visible:[outline:2px_solid_var(--rfr-avatar-group-ring,hsl(var(--ring)))]')
   })
 
   it('renders no overflow badge when users fit within max', () => {
@@ -90,7 +98,8 @@ describe('AvatarGroup (React)', () => {
     const html = renderToString(React.createElement(AvatarGroup, { users, max: 1 }))
     const avatar = html.match(/<div class="([^"]*)" role="img" aria-label="Ada Lovelace \(online\)"/)?.[1]
     expect(avatar?.split(' ')).not.toContain('overflow-hidden')
-    expect(html).toMatch(/<span class="[^"]*absolute bottom-0 end-0 z-10[^"]*bg-success[^"]*"><\/span>/)
+    const dot = html.match(/<span class="([^"]*--rfr-presence-indicator-online-bg[^"]*)"><\/span>/)?.[1]
+    expect(dot?.split(' ')).toEqual(expect.arrayContaining(['absolute', 'bottom-0', 'end-0', 'z-10']))
   })
 
   it('takes its id from React, not a module counter, so hydration matches', () => {
@@ -101,12 +110,12 @@ describe('AvatarGroup (React)', () => {
 
   it('applies size classes to avatars', () => {
     const html = renderToString(React.createElement(AvatarGroup, { users, size: 'lg' }))
-    expect(html).toContain('h-12 w-12')
+    expect(html).toContain('size-[var(--rfr-avatar-size-lg,3rem)]')
   })
 
   it('appends a custom className to the group', () => {
     const html = renderToString(React.createElement(AvatarGroup, { users, className: 'my-group' }))
     expect(html).toContain('my-group')
-    expect(html).toContain('-space-x-2')
+    expect(html).toContain('[&amp;&gt;*+*]:[margin-inline-start:calc(var(--rfr-avatar-group-overlap,0.375rem)*-1)]')
   })
 })

@@ -9,12 +9,22 @@ beforeEach(() => {
 })
 
 describe('SearchBar (React)', () => {
-  it('renders an input with combobox role', () => {
+  it('is a plain search field without a list', () => {
     const html = renderToString(
-      React.createElement(SearchBar, { placeholder: 'Search...' }),
+      React.createElement(SearchBar, { placeholder: 'Search...', defaultValue: 'fee' }),
+    )
+    expect(html).toContain('role="searchbox"')
+    expect(html).toContain('placeholder="Search..."')
+    expect(html).not.toMatch(/aria-(?:expanded|controls|autocomplete)=/)
+  })
+
+  it('is a combobox with a list, before anything is typed too', () => {
+    const html = renderToString(
+      React.createElement(SearchBar, null, React.createElement(SearchResults)),
     )
     expect(html).toContain('role="combobox"')
-    expect(html).toContain('placeholder="Search..."')
+    expect(html).toContain('aria-expanded="false"')
+    expect(html).toContain('aria-autocomplete="list"')
   })
 
   it('renders search icon', () => {
@@ -59,9 +69,9 @@ describe('SearchBar (React)', () => {
     expect(html).toContain('aria-label="Loading"')
   })
 
-  it('input has aria-autocomplete list', () => {
+  it('input with a list has aria-autocomplete list', () => {
     const html = renderToString(
-      React.createElement(SearchBar, null),
+      React.createElement(SearchBar, { recentSearches: ['refund'] }),
     )
     expect(html).toContain('aria-autocomplete="list"')
   })
@@ -147,14 +157,14 @@ describe('SearchResultItem (React)', () => {
 describe('SearchBar – input ARIA (React)', () => {
   it('aria-expanded is false when the value is empty', () => {
     const html = renderToString(
-      React.createElement(SearchBar, { value: '' }),
+      React.createElement(SearchBar, { value: '', recentSearches: ['refund'] }),
     )
     expect(html).toContain('aria-expanded="false"')
   })
 
   it('aria-expanded is true when a value is present', () => {
     const html = renderToString(
-      React.createElement(SearchBar, { value: 'query' }),
+      React.createElement(SearchBar, { value: 'query' }, React.createElement(SearchResults, null)),
     )
     expect(html).toContain('aria-expanded="true"')
   })
@@ -190,14 +200,14 @@ describe('SearchBar – input ARIA (React)', () => {
 
   it('applies the md size classes by default', () => {
     const html = renderToString(React.createElement(SearchBar, null))
-    expect(html).toContain('h-10')
+    expect(html).toContain('h-[var(--rfr-search-bar-height,var(--input-height,2.5rem))]')
   })
 
-  it('wrapper includes border and rounded-md classes', () => {
+  it('wrapper draws the frame of a field', () => {
     const html = renderToString(React.createElement(SearchBar, null))
-    expect(html).toContain('rounded-md')
+    expect(html).toContain('rounded-[var(--rfr-search-bar-radius,calc(var(--radius)-2px))]')
     expect(html).toContain('border')
-    expect(html).toContain('bg-background')
+    expect(html).toContain('bg-[var(--rfr-search-bar-bg,hsl(var(--background)))]')
   })
 
   it('passes through native input attributes', () => {
@@ -312,10 +322,10 @@ describe('SearchResultItem – structure (React)', () => {
         ),
       ),
     )
-    expect(html).toContain('px-3')
-    expect(html).toContain('py-2')
+    expect(html).toContain('px-[var(--rfr-menu-item-padding-x,0.5rem)]')
+    expect(html).toContain('py-[var(--rfr-menu-item-padding-y,0.25rem)]')
     expect(html).toContain('cursor-pointer')
-    expect(html).toContain('hover:bg-accent')
+    expect(html).toContain('hover:bg-[var(--rfr-menu-item-bg-active,hsl(var(--accent)))]')
   })
 
   it('renders as an li element', () => {

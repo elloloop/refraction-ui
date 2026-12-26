@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:refraction_ui/refraction_ui.dart';
+
+import '../internal/centred_last_row.dart';
 import 'video_tile.dart';
 
 /// Layout modes for a [RefractionVideoGrid].
@@ -64,10 +67,41 @@ class RefractionVideoTileData {
   });
 }
 
+/// The look of a [RefractionVideoGrid]. What a field leaves out comes from the
+/// theme's tokens.
+class RefractionVideoGridStyle
+    extends RefractionComponentStyle<RefractionVideoGridStyle> {
+  /// The room between tiles.
+  final double? gap;
+
+  /// The width of a tile in the filmstrip.
+  final double? filmstripWidth;
+
+  /// The tiles.
+  final RefractionVideoTileStyle? tile;
+
+  /// Creates a style. Everything is optional.
+  const RefractionVideoGridStyle({this.gap, this.filmstripWidth, this.tile});
+
+  @override
+  RefractionVideoGridStyle merge(RefractionVideoGridStyle? other) {
+    if (other == null) return this;
+    return RefractionVideoGridStyle(
+      gap: gap ?? other.gap,
+      filmstripWidth: filmstripWidth ?? other.filmstripWidth,
+      tile: tile?.merge(other.tile) ?? other.tile,
+    );
+  }
+}
+
 /// A component that layouts video tiles dynamically.
 ///
 /// Supports automatic grid column calculation based on the participant count,
-/// or a spotlight speaker view with a horizontal filmstrip.
+/// or a spotlight speaker view with a horizontal filmstrip. A last row that is
+/// not full stands in the middle.
+///
+/// It fills a parent with a height, and the tiles then scroll. Without one, in
+/// a list for instance, it is as high as its tiles.
 class RefractionVideoGrid extends StatelessWidget {
   /// List of participant data to render as tiles.
   final List<RefractionVideoTileData> participants;
@@ -101,6 +135,10 @@ class RefractionVideoGrid extends StatelessWidget {
   /// The words the tiles show and say.
   final RefractionVideoTileLabels tileLabels;
 
+  /// The look of this one grid. What it leaves out comes from the
+  /// [RefractionVideoGridStyle] of the theme, and then from its tokens.
+  final RefractionVideoGridStyle? style;
+
   /// Creates a [RefractionVideoGrid].
   const RefractionVideoGrid({
     super.key,
@@ -110,13 +148,16 @@ class RefractionVideoGrid extends StatelessWidget {
     this.renderMedia,
     this.tileBuilder,
     this.tileLabels = const RefractionVideoTileLabels(),
+    this.style,
   });
 
   Widget _tile(
     BuildContext context,
     RefractionVideoTileData p,
-    RefractionVideoGridRegion region,
-  ) {
+    RefractionVideoGridRegion region, {
+    required RefractionVideoTileStyle? style,
+    bool fill = false,
+  }) {
     final tile = RefractionVideoTile(
       name: p.name,
       micState: p.micState,
@@ -126,9 +167,9 @@ class RefractionVideoGrid extends StatelessWidget {
       screenShare: p.screenShare,
       avatarUrl: p.avatarUrl,
       mediaSlot: renderMedia?.call(context, p, region),
-      // The layout sets the large tile's height.
-      fill: region == RefractionVideoGridRegion.spotlight,
+      fill: fill,
       labels: tileLabels,
+      style: style,
     );
     return KeyedSubtree(
       key: ValueKey(p.id),
@@ -148,6 +189,8 @@ class RefractionVideoGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final count = participants.length;
+    final look = RefractionComponentStyle.resolve(context, style);
+    final gap = look?.gap ?? context.refractionTheme.spacingSm;
 
     // Resolve effective layout
     final effectiveLayout = layout == RefractionVideoGridLayout.auto
@@ -156,68 +199,76 @@ class RefractionVideoGrid extends StatelessWidget {
               : RefractionVideoGridLayout.grid)
         : layout;
 
-    if (effectiveLayout == RefractionVideoGridLayout.speaker) {
-      if (participants.isEmpty) {
-        return const SizedBox.shrink();
-      }
-
-      final spotlightParticipant = participants.firstWhere(
-        (p) => p.id == spotlightId,
-        orElse: () => participants.first,
-      );
-
-      final filmstrip = participants
-          .where((p) => p.id != spotlightParticipant.id)
-          .toList();
-
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Spotlight Area
-          Expanded(
-            child: _tile(
-              context,
-              spotlightParticipant,
-              RefractionVideoGridRegion.spotlight,
-            ),
+    if (effectiveLayout == RefractionVideoGridLayout.grid) {
+      return LayoutBuilder(
+        builder: (context, constraints) => GridView.builder(
+          shrinkWrap: !constraints.hasBoundedHeight,
+          gridDelegate: CentredLastRow(
+            count: count,
+            crossAxisCount: _computeGridColumns(count),
+            crossAxisSpacing: gap,
+            mainAxisSpacing: gap,
+            childAspectRatio: 16 / 9,
           ),
-          // Filmstrip Area
-          if (filmstrip.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            SizedBox(
-              height: 81, // 144 * 9 / 16 aspect ratio height
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: filmstrip.length,
-                separatorBuilder: (context, index) => const SizedBox(width: 8),
-                itemBuilder: (context, index) => SizedBox(
-                  width: 144,
-                  child: _tile(
-                    context,
-                    filmstrip[index],
-                    RefractionVideoGridRegion.filmstrip,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ],
+          itemCount: count,
+          itemBuilder: (context, index) => _tile(
+            context,
+            participants[index],
+            RefractionVideoGridRegion.grid,
+            style: look?.tile,
+          ),
+        ),
       );
     }
 
-    // Grid view layout
-    final columns = _computeGridColumns(count);
+    if (participants.isEmpty) return const SizedBox.shrink();
 
-    return GridView.builder(
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: columns,
-        crossAxisSpacing: 8,
-        mainAxisSpacing: 8,
-        childAspectRatio: 16 / 9,
-      ),
-      itemCount: count,
-      itemBuilder: (context, index) =>
-          _tile(context, participants[index], RefractionVideoGridRegion.grid),
+    final spotlightParticipant = participants.firstWhere(
+      (p) => p.id == spotlightId,
+      orElse: () => participants.first,
+    );
+    final filmstrip = participants
+        .where((p) => p.id != spotlightParticipant.id)
+        .toList();
+    final width = look?.filmstripWidth ?? 144;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final fill = constraints.hasBoundedHeight;
+        final spotlight = _tile(
+          context,
+          spotlightParticipant,
+          RefractionVideoGridRegion.spotlight,
+          style: look?.tile,
+          fill: fill,
+        );
+        return Column(
+          mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: gap,
+          children: [
+            if (fill) Expanded(child: spotlight) else spotlight,
+            if (filmstrip.isNotEmpty)
+              SizedBox(
+                height: width * 9 / 16,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: filmstrip.length,
+                  separatorBuilder: (context, index) => SizedBox(width: gap),
+                  itemBuilder: (context, index) => SizedBox(
+                    width: width,
+                    child: _tile(
+                      context,
+                      filmstrip[index],
+                      RefractionVideoGridRegion.filmstrip,
+                      style: look?.tile,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }

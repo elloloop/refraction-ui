@@ -1,6 +1,9 @@
+import { isWithinPath } from '@refraction-ui/shared'
+
 export interface NavLink {
   label: string
   href: string
+  /** Drawn before the label: text, such as an emoji. */
   icon?: string
 }
 
@@ -22,8 +25,7 @@ export function createNavbar(props: NavbarProps = {}): NavbarAPI {
   const { currentPath = '/' } = props
 
   function isActive(href: string): boolean {
-    if (href === '/') return currentPath === '/'
-    return currentPath.startsWith(href)
+    return isWithinPath(currentPath, href)
   }
 
   function linkAriaProps(href: string): Record<string, string> {

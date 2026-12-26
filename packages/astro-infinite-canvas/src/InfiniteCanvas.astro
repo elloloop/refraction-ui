@@ -3,10 +3,21 @@ import {
   createInfiniteCanvas,
   transformToCss,
   infiniteCanvasVariants,
+  canvasGridStyle,
   canvasContentClass,
+  canvasControlsClass,
+  canvasZoomButtonVariants,
+  canvasZoomIconClass,
+  canvasIconPaths,
+  type Bounds,
 } from '@refraction-ui/infinite-canvas'
 import { cn } from '@refraction-ui/shared'
 
+/**
+ * A canvas with a `zoom`, `x` or `y` of its own is a still picture. Any other
+ * is moved by its reader, and tells of it with an `rfr-canvas-change` event,
+ * whose `detail` holds `zoom`, `x` and `y`.
+ */
 interface Props extends astroHTML.JSX.HTMLAttributes {
   /** Zoom level (default 1). */
   zoom?: number
@@ -14,30 +25,80 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   x?: number
   /** Pan offset y (default 0). */
   y?: number
+  /** Whether a drag, two fingers and the arrow keys move the canvas (default true). */
+  pan?: boolean
+  /** Minimum zoom level (default 0.25). */
+  minZoom?: number
+  /** Maximum zoom level (default 4). */
+  maxZoom?: number
   /** Show a dot-grid background. */
   showGrid?: boolean
+  /** Show the zoom-controls overlay (−, +, fit). */
+  showControls?: boolean
+  /** Content bounds used by the fit control. Measured from the content when left out. */
+  contentBounds?: Bounds
 }
 
 const {
-  zoom = 1,
-  x = 0,
-  y = 0,
+  zoom,
+  x,
+  y,
+  pan = true,
+  minZoom = 0.25,
+  maxZoom = 4,
   showGrid = false,
+  showControls = false,
+  contentBounds,
   class: className,
+  style,
   ...rest
 } = Astro.props
 
-const { ariaProps, dataAttributes } = createInfiniteCanvas({ zoom })
-const transform = transformToCss({ zoom, x, y })
+const still = zoom !== undefined || x !== undefined || y !== undefined
+const canPan = pan && !still
+const transform = { zoom: zoom ?? 1, x: x ?? 0, y: y ?? 0 }
+const { ariaProps, dataAttributes } = createInfiniteCanvas({ zoom: transform.zoom })
+const grid = showGrid ? { ...canvasGridStyle(transform) } : {}
+const controls = [
+  { name: 'out', label: 'Zoom out', icon: canvasIconPaths.zoomOut, disabled: transform.zoom <= minZoom },
+  { name: 'in', label: 'Zoom in', icon: canvasIconPaths.zoomIn, disabled: transform.zoom >= maxZoom },
+  { name: 'fit', label: 'Fit to content', icon: canvasIconPaths.fit, disabled: false },
+]
 ---
 
 <div
-  class={cn(infiniteCanvasVariants({ grid: showGrid ? 'true' : 'false' }), className)}
-  {...ariaProps}
-  {...dataAttributes}
-  {...rest}
+  class={cn(infiniteCanvasVariants({ grid: showGrid ? 'true' : 'false', pan: canPan ? 'true' : 'false' }), className)}
+  style={typeof style === 'string' ? [grid, style] : { ...grid, ...style }}
+  data-rfr-canvas={still ? undefined : JSON.stringify({ minZoom, maxZoom, contentBounds, showGrid, canPan })}
+  {...{ tabindex: canPan ? 0 : undefined, ...ariaProps, ...dataAttributes, ...rest }}
 >
-  <div class={canvasContentClass} style={`transform:${transform};transform-origin:0 0`}>
+  <div class={canvasContentClass} style={{ transform: transformToCss(transform), 'transform-origin': '0 0' }} data-rfr-canvas-content>
     <slot />
   </div>
+  {
+    showControls && (
+      <div class={canvasControlsClass} role="group" aria-label="Zoom controls" data-rfr-canvas-controls>
+        {controls.map(({ name, label, icon, disabled }) => (
+          <button
+            type="button"
+            class={canvasZoomButtonVariants()}
+            aria-label={label}
+            aria-disabled={disabled ? 'true' : undefined}
+            data-rfr-canvas-zoom={name}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class={canvasZoomIconClass}>
+              <path d={icon} />
+            </svg>
+          </button>
+        ))}
+      </div>
+    )
+  }
 </div>
+
+<script>
+  import { initInfiniteCanvases } from './infinite-canvas-client.js'
+
+  initInfiniteCanvases()
+  document.addEventListener('astro:after-swap', initInfiniteCanvases)
+</script>

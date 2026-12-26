@@ -19,9 +19,9 @@ const touchClasses = buttonTouchTargetStyles.split(/\s+/)
 
 describe('Button touchTarget (React)', () => {
   it.each([
-    ['icon', 'h-9'],
-    ['icon-sm', 'h-8'],
-    ['icon-xs', 'h-7'],
+    ['icon', '[:where(&)]:h-[var(--rfr-button-height,var(--input-height,2.5rem))]'],
+    ['icon-sm', '[:where(&)]:h-[var(--rfr-button-height-sm,max(1.5rem,calc(var(--input-height,2.5rem)-0.5rem)))]'],
+    ['icon-xs', '[:where(&)]:h-[var(--rfr-button-height-xs,max(1.5rem,calc(var(--input-height,2.5rem)-0.75rem)))]'],
   ] as const)('extends the %s hit area and keeps its %s visual height', (size, height) => {
     const html = renderToString(
       <Button size={size} touchTarget aria-label="Star">
@@ -64,7 +64,7 @@ describe('Button touchTarget (React)', () => {
     )
     const classes = classOf(html, 'a')
     expect(classes).toEqual(expect.arrayContaining(touchClasses))
-    expect(classes).toContain('h-8')
+    expect(classes).toContain('[:where(&)]:h-[var(--rfr-button-height-sm,max(1.5rem,calc(var(--input-height,2.5rem)-0.5rem)))]')
     expect(html).toMatch(/<a[^>]*data-touch-target=""/)
   })
 

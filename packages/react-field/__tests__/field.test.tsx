@@ -70,6 +70,70 @@ describe('Field (SSR)', () => {
     expect(attr(html, 'input', 'aria-describedby')).toBe('code-error code-hint')
   })
 
+  it('shows an error in place of the hint and ties it to the control', () => {
+    const html = render({
+      label: 'Email',
+      hint: 'For your receipts.',
+      error: 'Enter an address such as ada@example.com.',
+      children: <input id="email" />,
+    })
+    expect(attr(html, 'input', 'aria-invalid')).toBe('true')
+    expect(attr(html, 'input', 'aria-describedby')).toBe('email-error')
+    expect(html).toMatch(/<p[^>]*role="alert"[^>]*id="email-error"[^>]*>Enter an address/)
+    expect(html).not.toContain('For your receipts.')
+    expect(attr(html, 'div', 'data-invalid')).toBe('')
+  })
+
+  it.each([undefined, null, false, true, ''])('takes error={%s} for no error', (error) => {
+    const html = render({ label: 'Email', hint: 'For your receipts.', error, children: <input id="email" /> })
+    expect(html).not.toContain('aria-invalid')
+    expect(html).not.toContain('role="alert"')
+    expect(attr(html, 'input', 'aria-describedby')).toBe('email-hint')
+  })
+
+  it('marks a required field for the eye and for a screen reader', () => {
+    const html = render({ label: 'Email', required: true, children: <input /> })
+    expect(html).toMatch(/<label[^>]*>Email<span aria-hidden="true"[^>]*>\*<\/span><\/label>/)
+    expect(attr(html, 'input', 'aria-required')).toBe('true')
+  })
+
+  it('says that a field is optional, in the words given, but never of a required one', () => {
+    expect(render({ label: 'Phone', optional: true, children: <input /> })).toMatch(
+      /<label[^>]*>Phone<span[^>]*> \(optional\)<\/span><\/label>/,
+    )
+    expect(
+      render({ label: 'Telefon', optional: true, optionalLabel: '(freiwillig)', children: <input /> }),
+    ).toContain(' (freiwillig)')
+    expect(render({ label: 'Phone', optional: true, required: true, children: <input /> })).not.toContain('(optional)')
+  })
+
+  it('hands the error and the mark to a render-function child', () => {
+    const html = render({
+      label: 'Password',
+      error: 'Too short.',
+      required: true,
+      htmlFor: 'pw',
+      children: (control) => (
+        <span>
+          <input type="password" {...control} />
+        </span>
+      ),
+    })
+    expect(attr(html, 'input', 'aria-describedby')).toBe('pw-error')
+    expect(attr(html, 'input', 'aria-invalid')).toBe('true')
+    expect(attr(html, 'input', 'aria-required')).toBe('true')
+  })
+
+  it('keeps what the control says of itself', () => {
+    const html = render({
+      label: 'Email',
+      error: 'Taken.',
+      children: <input id="email" aria-invalid="spelling" aria-describedby="note" />,
+    })
+    expect(attr(html, 'input', 'aria-invalid')).toBe('spelling')
+    expect(attr(html, 'input', 'aria-describedby')).toBe('note email-error')
+  })
+
   it('renders no hint and no aria-describedby without a hint', () => {
     const html = render({ label: 'Email', children: <input /> })
     expect(html).not.toContain('aria-describedby')
@@ -124,6 +188,33 @@ describe('Field (SSR)', () => {
     expect(html.indexOf('<input')).toBeLessThan(html.indexOf('<label'))
     expect(html.indexOf('<label')).toBeLessThan(html.indexOf('<p'))
     expect(attr(html, 'p', 'class')).toContain('col-start-2')
+  })
+
+  it('puts the words at the start of a horizontal row and the control at its end', () => {
+    const html = render({
+      label: 'Weekly digest',
+      layout: 'horizontal',
+      hint: 'Every Monday morning.',
+      children: <input id="digest" type="checkbox" />,
+    })
+    expect(html).toContain('data-layout="horizontal"')
+    const order = ['data-slot="field-words"', '<label', 'data-slot="field-hint"', 'data-slot="field-control"', '<input']
+    const places = order.map((part) => html.indexOf(part))
+    expect(places).not.toContain(-1)
+    expect(places).toEqual([...places].sort((a, b) => a - b))
+    expect(attr(html, 'label', 'for')).toBe('digest')
+    expect(attr(html, 'input', 'aria-describedby')).toBe('digest-hint')
+  })
+
+  it('shows an error under the words of a horizontal row', () => {
+    const html = render({
+      label: 'Seats',
+      layout: 'horizontal',
+      error: 'Your plan has 5.',
+      children: <input id="seats" />,
+    })
+    expect(html.indexOf('id="seats-error"')).toBeLessThan(html.indexOf('data-slot="field-control"'))
+    expect(attr(html, 'input', 'aria-invalid')).toBe('true')
   })
 
   it('puts the label before the control in the stacked layout', () => {

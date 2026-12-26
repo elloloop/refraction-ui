@@ -9,7 +9,9 @@ export {
 } from './editor-status-bar.js'
 
 export {
+  editorStatusBarTokens,
   editorStatusBarVariants,
   statusBarGroupClass,
+  statusBarGroupEndClass,
   statusBarSegmentVariants,
 } from './editor-status-bar.styles.js'

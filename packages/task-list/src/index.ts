@@ -46,6 +46,7 @@ export {
 } from './task-list.js'
 
 export {
+  taskListTokens,
   taskListClass,
   taskListToolbarClass,
   taskListSelectAllLabelClass,
@@ -58,6 +59,7 @@ export {
   taskGroupBodyClass,
   taskGroupEmptyClass,
   taskRowVariants,
+  taskRowSelectClass,
   taskRowCheckClass,
   taskRowTitleVariants,
   taskRowUnseenDotClass,
@@ -65,6 +67,7 @@ export {
   taskRowSlotClass,
   taskSrOnlyClass,
   bulkActionBarClass,
+  bulkActionBarClosedClass,
   bulkActionBarCountClass,
   bulkActionBarActionsClass,
   bulkActionBarClearClass,

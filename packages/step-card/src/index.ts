@@ -20,10 +20,13 @@ export {
 } from './step-card.js'
 
 export {
+  stepCardTokens,
+  instructionListTokens,
   stepCardVariants,
   stepCardHeaderClass,
   stepCardIconClass,
   stepCardHeadingClass,
+  stepCardTitleRowClass,
   stepCardTitleClass,
   stepCardReasonClass,
   stepCardBodyClass,

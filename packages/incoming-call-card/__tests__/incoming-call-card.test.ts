@@ -12,6 +12,7 @@ import {
   incomingCallCardAvatarRingVariants,
   incomingCallCardActionVariants,
   incomingCallCardRingPulseClass,
+  incomingCallCardTokens,
 } from '../src/index.js'
 
 const ids = { titleId: 't', descriptionId: 'd' }
@@ -187,26 +188,46 @@ describe('labels and styles', () => {
   })
 
   it('shows a visible focus ring on the card and buttons', () => {
-    expect(incomingCallCardVariants()).toContain('focus-visible:ring-2')
-    expect(incomingCallCardActionVariants()).toContain('focus-visible:ring-2')
+    expect(incomingCallCardVariants()).toContain(
+      'focus-visible:[outline:2px_solid_var(--rfr-incoming-call-card-ring,hsl(var(--ring)))]',
+    )
+    expect(incomingCallCardActionVariants()).toContain(
+      'focus-visible:[outline:2px_solid_var(--rfr-incoming-call-card-ring,hsl(var(--ring)))]',
+    )
   })
 
   it('makes both actions at least 44px and uses tokens', () => {
     const accept = incomingCallCardActionVariants({ action: 'accept' })
     const decline = incomingCallCardActionVariants({ action: 'decline' })
-    expect(accept).toContain('min-h-11')
-    expect(accept).toContain('bg-success')
-    expect(decline).toContain('min-h-11')
-    expect(decline).toContain('bg-destructive')
+    expect(accept).toContain('min-h-[var(--rfr-incoming-call-card-button-height,2.75rem)]')
+    expect(accept).toContain('bg-[var(--rfr-incoming-call-card-button-accept-bg,hsl(var(--success)))]')
+    expect(decline).toContain('min-h-[var(--rfr-incoming-call-card-button-height,2.75rem)]')
+    expect(decline).toContain('bg-[var(--rfr-incoming-call-card-button-decline-bg,hsl(var(--destructive)))]')
   })
 
   it('stops the ring pulse under reduced motion', () => {
-    expect(incomingCallCardRingPulseClass).toContain('animate-ping')
+    expect(incomingCallCardRingPulseClass).toContain('animate-[ping_')
     expect(incomingCallCardRingPulseClass).toContain('motion-reduce:animate-none')
   })
 
   it('keeps a static halo whether or not it rings', () => {
-    expect(incomingCallCardAvatarRingVariants({ ringing: 'true' })).toContain('ring-primary/30')
-    expect(incomingCallCardAvatarRingVariants({ ringing: 'false' })).toContain('ring-border')
+    expect(incomingCallCardAvatarRingVariants({ ringing: 'true' })).toContain(
+      'var(--rfr-incoming-call-card-halo-border,hsl(var(--primary)/0.3))',
+    )
+    expect(incomingCallCardAvatarRingVariants({ ringing: 'false' })).toContain(
+      'var(--rfr-incoming-call-card-halo-border-idle,hsl(var(--border)))',
+    )
+  })
+
+  it('declares the custom properties it reads, with the same fallback', () => {
+    const { tokens } = incomingCallCardTokens
+    expect(tokens['button-height']).toMatchObject({
+      variable: '--rfr-incoming-call-card-button-height',
+      fallback: '2.75rem',
+    })
+    expect(tokens.width).toMatchObject({ variable: '--rfr-incoming-call-card-width', fallback: '22rem' })
+    expect(incomingCallCardVariants({ layout: 'overlay' })).toContain(
+      'max-w-[var(--rfr-incoming-call-card-width,22rem)]',
+    )
   })
 })

@@ -374,8 +374,8 @@ describe('determinism', () => {
 
 describe('highlightTextMarkClass', () => {
   it('uses the warning token pair and a non-colour cue', () => {
-    expect(highlightTextMarkClass).toContain('bg-warning')
-    expect(highlightTextMarkClass).toContain('text-warning-foreground')
-    expect(highlightTextMarkClass).toContain('font-semibold')
+    expect(highlightTextMarkClass).toContain('bg-[var(--rfr-highlight-text-bg,hsl(var(--warning)))]')
+    expect(highlightTextMarkClass).toContain('text-[color:var(--rfr-highlight-text-fg,hsl(var(--warning-foreground)))]')
+    expect(highlightTextMarkClass).toContain('[font-weight:var(--rfr-highlight-text-font-weight,600)]')
   })
 })

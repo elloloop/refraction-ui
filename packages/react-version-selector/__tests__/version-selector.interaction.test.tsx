@@ -129,9 +129,10 @@ describe('current version marking', () => {
   it('applies selected styling to the current option', () => {
     render(React.createElement(VersionSelector, { versions, value: '2.1.0' }))
     click(trigger())
-    expect(option('2.1.0').className).toContain('bg-accent/50')
+    expect(option('2.1.0').querySelector('svg')).not.toBeNull()
     expect(option('2.1.0').className).toContain('font-medium')
-    expect(option('3.0.0').className).not.toContain('bg-accent/50')
+    expect(option('3.0.0').querySelector('svg')).toBeNull()
+    expect(option('3.0.0').className.split(' ')).not.toContain('font-medium')
   })
 
   it('marks nothing when no value is selected', () => {

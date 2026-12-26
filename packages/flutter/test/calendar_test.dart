@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+import 'package:refraction_ui/src/theme/hsl_color.dart';
+
+import 'choice_helper.dart';
+import 'theme_sweep.dart';
+import 'widget_test_helper.dart';
 
 class TestCalendarWrapper extends StatefulWidget {
   final DateTime? initialMonth;
@@ -662,5 +668,555 @@ void main() {
       expect(range!.start.day, 25);
       expect(range!.end.day, 25);
     });
+  });
+
+  final june = DateTime(2024, 6);
+
+  /// The box that draws the day with this number in June 2024.
+  AnimatedContainer day(WidgetTester tester, int number) =>
+      drawnBox(tester, find.text('$number').first);
+
+  Color ink(WidgetTester tester, int number) =>
+      tester.widget<Text>(find.text('$number').first).style!.color!;
+
+  expectReadableInEveryTheme(
+    'a calendar',
+    () => Column(
+      children: [
+        SizedBox(
+          width: 300,
+          child: RefractionCalendar(
+            initialMonth: june,
+            selectedDate: DateTime(2024, 6, 12),
+          ),
+        ),
+        SizedBox(
+          width: 300,
+          child: RefractionCalendar(
+            initialMonth: june,
+            selectionMode: RefractionCalendarSelectionMode.range,
+            selectedRange: DateTimeRange(
+              start: DateTime(2024, 6, 11),
+              end: DateTime(2024, 6, 20),
+            ),
+          ),
+        ),
+      ],
+    ),
+    size: const Size(900, 900),
+  );
+
+  testWidgets('every day is readable in every theme', (tester) async {
+    final now = DateTime.now();
+    final start = DateTime(now.year, now.month, 11);
+    final end = DateTime(now.year, now.month, 20);
+    for (final MapEntry(key: name, value: data) in themeSweep.entries) {
+      await tester.pumpWidget(
+        themed(
+          RefractionCalendar(
+            key: ValueKey(name),
+            selectionMode: RefractionCalendarSelectionMode.range,
+            selectedRange: DateTimeRange(start: start, end: end),
+          ),
+          theme: data,
+          width: 300,
+        ),
+      );
+      final page = data.colors.background;
+      for (final text in find.byType(Text).evaluate()) {
+        final words = (text.widget as Text).data!;
+        final number = int.tryParse(words);
+        if (number == null) continue;
+        final box = look(drawnBox(tester, find.byWidget(text.widget)));
+        final color = (text.widget as Text).style!.color!;
+        final between = number > 11 && number < 20;
+        final fill = Color.alphaBlend(
+          box.color!,
+          between ? Color.alphaBlend(data.colors.accent, page) : page,
+        );
+        expect(
+          ColorMath.contrast(color, fill),
+          greaterThanOrEqualTo(4.5),
+          reason: '$name, $number',
+        );
+      }
+    }
+  });
+
+  testWidgets('its style goes before the theme, and that before the tokens', (
+    tester,
+  ) async {
+    const own = Color(0xff0f766e);
+    const app = Color(0xffb45309);
+    final theme = RefractionThemeData.minimalLight().copyWith(
+      componentStyles: [
+        const RefractionCalendarStyle(
+          selectedBackground: app,
+          selectedForeground: app,
+          daySize: 30,
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      themed(
+        RefractionCalendar(
+          initialMonth: june,
+          selectedDate: DateTime(2024, 6, 12),
+          style: const RefractionCalendarStyle(selectedBackground: own),
+        ),
+        theme: theme,
+        width: 300,
+      ),
+    );
+    expect(look(day(tester, 12)).color, own);
+    expect(ink(tester, 12), app);
+    expect(ink(tester, 13), theme.colors.foreground);
+    expect(tester.getSize(find.byWidget(day(tester, 12))), const Size(30, 30));
+  });
+
+  testWidgets('draws a surface only when it is given one', (tester) async {
+    Future<BoxDecoration> surface(RefractionCalendarStyle? style) async {
+      await tester.pumpWidget(
+        themed(
+          RefractionCalendar(initialMonth: june, style: style),
+          width: 300,
+        ),
+      );
+      return tester
+              .widget<Container>(
+                find
+                    .descendant(
+                      of: find.byType(RefractionCalendar),
+                      matching: find.byType(Container),
+                    )
+                    .first,
+              )
+              .decoration!
+          as BoxDecoration;
+    }
+
+    final bare = await surface(null);
+    expect(bare.color, isNull);
+    expect(bare.border, isNull);
+    const line = Color(0xff0f766e);
+    final drawn = await surface(
+      const RefractionCalendarStyle(
+        background: Color(0xfff0fdfa),
+        borderColor: line,
+      ),
+    );
+    expect(drawn.color, const Color(0xfff0fdfa));
+    expect((drawn.border! as Border).top.color, line);
+  });
+
+  testWidgets('a hover field left out follows the resting one it is set with', (
+    tester,
+  ) async {
+    const own = Color(0xff0f766e);
+    const app = Color(0xffb45309);
+    const style = RefractionCalendarStyle(selectedBackground: own);
+    final merged = style.merge(
+      const RefractionCalendarStyle(hoverSelectedBackground: app),
+    );
+    expect(merged.hoverSelectedBackground, own);
+  });
+
+  testWidgets('shows the day under the pointer, but not one it cannot choose', (
+    tester,
+  ) async {
+    final colors = RefractionThemeData.minimalLight().colors;
+    await tester.pumpWidget(
+      themed(
+        RefractionCalendar(
+          initialMonth: june,
+          minDate: DateTime(2024, 6, 10),
+          onDateSelected: (_) {},
+        ),
+        width: 300,
+      ),
+    );
+    final mouse = await hover(tester, find.text('12'));
+    expect(look(day(tester, 12)).color, colors.accent);
+    await mouse.moveTo(tester.getCenter(find.text('6').first));
+    await tester.pumpAndSettle();
+    expect(look(day(tester, 12)).color!.a, 0);
+    expect(look(day(tester, 6)).color!.a, 0);
+  });
+
+  testWidgets('a band joins both ends of a range, in either direction', (
+    tester,
+  ) async {
+    final accent = RefractionThemeData.minimalLight().colors.accent;
+    for (final direction in TextDirection.values) {
+      await tester.pumpWidget(
+        themed(
+          RefractionCalendar(
+            initialMonth: june,
+            selectionMode: RefractionCalendarSelectionMode.range,
+            selectedRange: DateTimeRange(
+              start: DateTime(2024, 6, 11),
+              end: DateTime(2024, 6, 13),
+            ),
+          ),
+          width: 280,
+          direction: direction,
+        ),
+      );
+      final bands = find.byWidgetPredicate(
+        (widget) =>
+            widget is DecoratedBox &&
+            widget.decoration is BoxDecoration &&
+            (widget.decoration as BoxDecoration).color == accent &&
+            (widget.decoration as BoxDecoration).borderRadius
+                is BorderRadiusDirectional,
+      );
+      expect(bands, findsNWidgets(3));
+      final all = [
+        for (final band in bands.evaluate())
+          tester.getRect(find.byWidget(band.widget)),
+      ].reduce((a, b) => a.expandToInclude(b));
+      // From the middle of the first day to the middle of the last.
+      final from = tester.getCenter(find.byWidget(day(tester, 11))).dx;
+      final to = tester.getCenter(find.byWidget(day(tester, 13))).dx;
+      expect(all.left, closeTo(from < to ? from : to, 0.01));
+      expect(all.right, closeTo(from < to ? to : from, 0.01));
+    }
+  });
+
+  testWidgets('the first day of a range alone has no band', (tester) async {
+    await tester.pumpWidget(
+      TestCalendarWrapper(
+        initialMonth: june,
+        selectionMode: RefractionCalendarSelectionMode.range,
+      ),
+    );
+    await tester.tap(find.text('11'));
+    await tester.pumpAndSettle();
+    expect(find.byType(FractionallySizedBox), findsNothing);
+  });
+
+  testWidgets('the days are one stop, and the arrows move between them', (
+    tester,
+  ) async {
+    DateTime? chosen;
+    await tester.pumpWidget(
+      themed(
+        RefractionCalendar(
+          initialMonth: june,
+          selectedDate: DateTime(2024, 6, 12),
+          maxDate: DateTime(2024, 6, 20),
+          onDateSelected: (date) => chosen = date,
+        ),
+        width: 300,
+      ),
+    );
+    int? focused() {
+      for (var number = 1; number <= 30; number++) {
+        if (ring(day(tester, number)) != null) return number;
+      }
+      return null;
+    }
+
+    // Past both arrows.
+    for (var i = 0; i < 3; i++) {
+      await press(tester, LogicalKeyboardKey.tab);
+    }
+    await tester.pumpAndSettle();
+    expect(focused(), 12);
+    for (final (key, to) in [
+      (LogicalKeyboardKey.arrowRight, 13),
+      (LogicalKeyboardKey.arrowDown, 20),
+      // The 21st is too late to choose.
+      (LogicalKeyboardKey.arrowRight, 20),
+      (LogicalKeyboardKey.home, 16),
+      (LogicalKeyboardKey.arrowUp, 9),
+    ]) {
+      await press(tester, key);
+      await tester.pumpAndSettle();
+      expect(focused(), to, reason: '$key');
+    }
+    await press(tester, LogicalKeyboardKey.enter);
+    expect(chosen, DateTime(2024, 6, 9));
+  });
+
+  group('the keys go on into other months', () {
+    final months = <DateTime>[];
+    setUp(months.clear);
+
+    Future<void> show(
+      WidgetTester tester,
+      DateTime selected, {
+      DateTime? minDate,
+      DateTime? maxDate,
+      bool showOutsideDays = true,
+      TextDirection direction = TextDirection.ltr,
+    }) async {
+      await tester.pumpWidget(
+        themed(
+          RefractionCalendar(
+            selectedDate: selected,
+            minDate: minDate,
+            maxDate: maxDate,
+            showOutsideDays: showOutsideDays,
+            onDateSelected: (_) {},
+            onMonthChanged: months.add,
+          ),
+          direction: direction,
+          width: 300,
+        ),
+      );
+      for (var i = 0; i < 3; i++) {
+        await press(tester, LogicalKeyboardKey.tab);
+      }
+      await tester.pumpAndSettle();
+    }
+
+    /// Presses [key] and expects the focus, with its ring, on [day].
+    Future<void> go(
+      WidgetTester tester,
+      LogicalKeyboardKey key,
+      String day, {
+      LogicalKeyboardKey? held,
+    }) async {
+      if (held != null) await tester.sendKeyDownEvent(held);
+      await press(tester, key);
+      if (held != null) await tester.sendKeyUpEvent(held);
+      await tester.pumpAndSettle();
+      final focused = primaryFocus!.context!;
+      final text = find.descendant(
+        of: find.byElementPredicate((element) => element == focused),
+        matching: find.byType(Text),
+      );
+      final name = tester.widget<Text>(text).semanticsLabel!;
+      expect(name, endsWith(day), reason: '$held $key');
+      expect(ring(drawnBox(tester, text)), isNotNull, reason: day);
+    }
+
+    const left = LogicalKeyboardKey.arrowLeft;
+    const right = LogicalKeyboardKey.arrowRight;
+    const up = LogicalKeyboardKey.arrowUp;
+    const down = LogicalKeyboardKey.arrowDown;
+    const home = LogicalKeyboardKey.home;
+    const end = LogicalKeyboardKey.end;
+    const pageUp = LogicalKeyboardKey.pageUp;
+    const pageDown = LogicalKeyboardKey.pageDown;
+    const shift = LogicalKeyboardKey.shiftLeft;
+    const control = LogicalKeyboardKey.controlLeft;
+
+    testWidgets('by a day, by a week and to the ends of a week', (
+      tester,
+    ) async {
+      await show(tester, DateTime(2024, 6, 29));
+      await go(tester, right, 'June 30, 2024');
+      await go(tester, right, 'July 1, 2024');
+      expect(find.text('July 2024'), findsOneWidget);
+      await go(tester, home, 'June 30, 2024');
+      await go(tester, end, 'July 6, 2024');
+      await go(tester, up, 'June 29, 2024');
+      await go(tester, down, 'July 6, 2024');
+      await go(tester, left, 'July 5, 2024');
+      expect(months, [
+        for (final month in [7, 6, 7, 6, 7]) DateTime(2024, month),
+      ]);
+    });
+
+    testWidgets('by a month and by a year, to its last day if it is shorter', (
+      tester,
+    ) async {
+      await show(tester, DateTime(2024, 1, 31));
+      await go(tester, pageDown, 'February 29, 2024');
+      await go(tester, pageDown, 'February 28, 2025', held: shift);
+      await go(tester, pageUp, 'January 28, 2025');
+      await go(tester, pageUp, 'December 28, 2024');
+      await go(tester, pageUp, 'December 28, 2023', held: shift);
+      await go(tester, home, 'December 1, 2023', held: control);
+      await go(tester, end, 'December 31, 2023', held: control);
+      await go(tester, right, 'January 1, 2024');
+    });
+
+    testWidgets('to a day in the same place of the grid', (tester) async {
+      // Both months start on a Wednesday.
+      await show(tester, DateTime(2023, 2, 14));
+      await go(tester, pageDown, 'March 14, 2023');
+      await go(tester, right, 'March 15, 2023');
+    });
+
+    testWidgets('no further than the days that can be chosen', (tester) async {
+      await show(
+        tester,
+        DateTime(2024, 6, 18),
+        minDate: DateTime(2024, 5, 20),
+        maxDate: DateTime(2024, 7, 10, 12),
+      );
+      await go(tester, pageDown, 'July 10, 2024');
+      await go(tester, right, 'July 10, 2024');
+      await go(tester, down, 'July 10, 2024');
+      await go(tester, end, 'July 10, 2024');
+      await go(tester, pageDown, 'July 10, 2024');
+      await go(tester, pageDown, 'July 10, 2024', held: shift);
+      await go(tester, pageUp, 'June 10, 2024');
+      await go(tester, pageUp, 'May 20, 2024');
+      await go(tester, home, 'May 20, 2024');
+      await go(tester, up, 'May 20, 2024');
+      expect(months, hasLength(3));
+    });
+
+    testWidgets('from right to left, and without the days around a month', (
+      tester,
+    ) async {
+      await show(
+        tester,
+        DateTime(2024, 6, 30),
+        showOutsideDays: false,
+        direction: TextDirection.rtl,
+      );
+      await go(tester, left, 'July 1, 2024');
+      await go(tester, right, 'June 30, 2024');
+    });
+
+    testWidgets('and the Tab key comes back to that day', (tester) async {
+      await show(tester, DateTime(2024, 6, 30));
+      await go(tester, right, 'July 1, 2024');
+      await go(tester, right, 'July 2, 2024');
+      await tester.sendKeyDownEvent(shift);
+      await press(tester, LogicalKeyboardKey.tab);
+      await tester.sendKeyUpEvent(shift);
+      await go(tester, LogicalKeyboardKey.tab, 'July 2, 2024');
+    });
+
+    testWidgets('while an arrow above the days keeps the focus itself', (
+      tester,
+    ) async {
+      await show(tester, DateTime(2024, 6, 30));
+      await tester.sendKeyDownEvent(shift);
+      await press(tester, LogicalKeyboardKey.tab);
+      await tester.sendKeyUpEvent(shift);
+      final next = primaryFocus;
+      await press(tester, LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.text('July 2024'), findsOneWidget);
+      expect(primaryFocus, next);
+    });
+  });
+
+  testWidgets('says the whole date, today and what is selected', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final now = DateTime.now();
+    await tester.pumpWidget(
+      themed(
+        RefractionCalendar(
+          selectedDate: DateTime(now.year, now.month, now.day),
+          onDateSelected: (_) {},
+        ),
+        width: 300,
+      ),
+    );
+    final words = const DefaultMaterialLocalizations();
+    expect(
+      tester.getSemantics(
+        find.bySemanticsLabel(
+          '${words.formatFullDate(now)}, ${words.currentDateLabel}',
+        ),
+      ),
+      matchesSemantics(
+        label: '${words.formatFullDate(now)}, ${words.currentDateLabel}',
+        isButton: true,
+        isFocusable: true,
+        hasSelectedState: true,
+        isSelected: true,
+        hasEnabledState: true,
+        isEnabled: true,
+        hasTapAction: true,
+        hasFocusAction: true,
+      ),
+    );
+    expect(find.bySemanticsLabel(words.nextMonthTooltip), findsOneWidget);
+    handle.dispose();
+  });
+
+  group('a week that starts on another day', () {
+    Widget calendar(int weekStartsOn) => themed(
+      RefractionCalendar(
+        initialMonth: june,
+        selectedDate: DateTime(2024, 6, 12),
+        weekStartsOn: weekStartsOn,
+        showOutsideDays: false,
+        onDateSelected: (_) {},
+      ),
+      width: 300,
+    );
+
+    testWidgets('has that day first, over its own dates', (tester) async {
+      double middle(String text) => tester.getCenter(find.text(text)).dx;
+      for (final (start, order) in [
+        (DateTime.monday, ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']),
+        (DateTime.saturday, ['Sa', 'Su', 'Mo', 'Tu', 'We', 'Th', 'Fr']),
+        (DateTime.sunday, ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']),
+      ]) {
+        await tester.pumpWidget(calendar(start));
+        await tester.pumpAndSettle();
+        for (var i = 1; i < 7; i++) {
+          expect(middle(order[i]), greaterThan(middle(order[i - 1])));
+        }
+        // The 3rd of June 2024 is a Monday, and the 9th a Sunday.
+        expect(middle('3'), moreOrLessEquals(middle('Mo'), epsilon: 0.01));
+        expect(middle('9'), moreOrLessEquals(middle('Su'), epsilon: 0.01));
+      }
+    });
+
+    testWidgets('has its ends for Home and End, and keeps the focus on a day', (
+      tester,
+    ) async {
+      await tester.pumpWidget(calendar(DateTime.sunday));
+      for (var i = 0; i < 3; i++) {
+        await press(tester, LogicalKeyboardKey.tab);
+      }
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(ring(day(tester, 19)), isNotNull);
+
+      await tester.pumpWidget(calendar(DateTime.monday));
+      await tester.pumpAndSettle();
+      expect(ring(day(tester, 19)), isNotNull);
+      await press(tester, LogicalKeyboardKey.home);
+      await tester.pumpAndSettle();
+      expect(ring(day(tester, 17)), isNotNull);
+      await press(tester, LogicalKeyboardKey.end);
+      await tester.pumpAndSettle();
+      expect(ring(day(tester, 23)), isNotNull);
+    });
+  });
+
+  testWidgets('today can be given, and moves on when it changes', (
+    tester,
+  ) async {
+    const words = DefaultMaterialLocalizations();
+    Iterable<String> marked() => tester
+        .widgetList<Text>(find.byType(Text))
+        .map((text) => text.semanticsLabel ?? '')
+        .where((label) => label.endsWith(words.currentDateLabel));
+
+    await tester.pumpWidget(
+      themed(RefractionCalendar(today: DateTime(2031, 3, 5, 14)), width: 300),
+    );
+    expect(find.text('March 2031'), findsOneWidget);
+    expect(marked().single, startsWith('Wednesday, March 5, 2031'));
+
+    await tester.pumpWidget(
+      themed(RefractionCalendar(today: DateTime(2031, 3, 6)), width: 300),
+    );
+    expect(marked().single, startsWith('Thursday, March 6, 2031'));
+  });
+
+  testWidgets('stands still when motion is off', (tester) async {
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(disableAnimations: true),
+        child: themed(RefractionCalendar(initialMonth: june), width: 300),
+      ),
+    );
+    expect(day(tester, 12).duration, Duration.zero);
   });
 }

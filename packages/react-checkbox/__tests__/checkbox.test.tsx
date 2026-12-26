@@ -68,37 +68,34 @@ describe('Checkbox (React)', () => {
     expect(html).toContain('M5 12h14')
   })
 
-  it('applies bg-primary when checked', () => {
+  it('applies the primary fill when checked', () => {
     const html = renderToString(React.createElement(Checkbox, { checked: true }))
-    expect(html).toContain('bg-primary')
+    expect(html).toContain('bg-[var(--rfr-checkbox-bg-checked,hsl(var(--primary)))]')
   })
 
-  it('applies bg-background when unchecked', () => {
+  it('applies the background fill when unchecked', () => {
     const html = renderToString(React.createElement(Checkbox, { checked: false }))
-    expect(html).toContain('bg-background')
+    expect(html).toContain('bg-[var(--rfr-checkbox-bg,hsl(var(--background)))]')
   })
 
-  it('applies bg-primary when indeterminate', () => {
+  it('applies the primary fill when indeterminate', () => {
     const html = renderToString(React.createElement(Checkbox, { checked: 'indeterminate' }))
-    expect(html).toContain('bg-primary')
+    expect(html).toContain('bg-[var(--rfr-checkbox-bg-checked,hsl(var(--primary)))]')
   })
 
-  it('default size has h-4 w-4', () => {
+  it('default size is 1rem', () => {
     const html = renderToString(React.createElement(Checkbox, { size: 'default' }))
-    expect(html).toContain('h-4')
-    expect(html).toContain('w-4')
+    expect(html).toContain('size-[var(--rfr-checkbox-size,1rem)]')
   })
 
-  it('sm size has h-3.5 w-3.5', () => {
+  it('sm size is 0.875rem', () => {
     const html = renderToString(React.createElement(Checkbox, { size: 'sm' }))
-    expect(html).toContain('h-3.5')
-    expect(html).toContain('w-3.5')
+    expect(html).toContain('size-[var(--rfr-checkbox-size-sm,0.875rem)]')
   })
 
-  it('lg size has h-5 w-5', () => {
+  it('lg size is 1.25rem', () => {
     const html = renderToString(React.createElement(Checkbox, { size: 'lg' }))
-    expect(html).toContain('h-5')
-    expect(html).toContain('w-5')
+    expect(html).toContain('size-[var(--rfr-checkbox-size-lg,1.25rem)]')
   })
 
   it('applies custom className', () => {
@@ -106,13 +103,13 @@ describe('Checkbox (React)', () => {
     expect(html).toContain('my-check')
   })
 
-  it('base classes include rounded-sm', () => {
+  it('base classes include the corners', () => {
     const html = renderToString(React.createElement(Checkbox))
-    expect(html).toContain('rounded-sm')
+    expect(html).toContain('rounded-[var(--rfr-checkbox-radius,')
   })
 
-  it('base classes include border-primary', () => {
+  it('base classes include the primary outline under the pointer', () => {
     const html = renderToString(React.createElement(Checkbox))
-    expect(html).toContain('border-primary')
+    expect(html).toContain('hover:border-[color:var(--rfr-checkbox-border-hover,hsl(var(--primary)))]')
   })
 })

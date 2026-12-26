@@ -1,0 +1,11 @@
+---
+import { createCodeBlockHeader, codeBlockHeaderVariants } from '@refraction-ui/code-block'
+import { cn } from '@refraction-ui/shared'
+
+interface Props extends astroHTML.JSX.HTMLAttributes {}
+
+const { class: className, ...props } = Astro.props
+const api = createCodeBlockHeader()
+---
+
+<div class={cn(codeBlockHeaderVariants(), className)} {...{ ...api.dataAttributes, ...props }}><slot /></div>

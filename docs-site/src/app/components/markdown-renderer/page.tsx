@@ -3,34 +3,61 @@ import { PropsTable } from '@/components/props-table'
 import { CodeBlock } from '@/components/code-block'
 import { InstallCommand } from '@/components/install-command'
 const markdownProps = [
-  { name: 'emojiArtwork', type: 'boolean', default: 'false', description: 'Enhance complete supported Unicode in display text. Code blocks, inline code, URLs and editing nodes are preserved.' },
-  { name: 'twemojiBaseUrl', type: 'string', description: 'Optional self-hosted Twemoji SVG directory.' },
-  { name: 'content', type: 'string', description: 'Markdown string to render.' },
+  { name: 'content', type: 'string', description: 'Markdown string to render. HTML in it is sanitized.' },
+  { name: 'size', type: "'sm' | 'default' | 'lg'", default: "'default'", description: 'Size of the text and of everything set by it.' },
+  { name: 'linkResolver', type: '(url: string) => string', description: 'Changes the address of each link, for example to a page of your own site.' },
+  { name: 'headingIds', type: 'boolean', default: 'false', description: 'Gives each heading an id made of its text, `what-to-pack` for “What to pack”, so that links can lead to it. For one document on a page: two with the same headings would have the same ids.' },
+  { name: 'components', type: 'Record<string, ComponentDef>', description: 'Patterns to look for in the text, each `{ type, pattern, props }`. What they match is listed by `createMarkdownRenderer(…).components`; the page still shows the text itself.' },
+  { name: 'emojiArtwork', type: 'boolean', default: 'false', description: 'Draws emoji as pictures, the same on every device. Emoji in code stay as characters.' },
+  { name: 'twemojiBaseUrl', type: 'string', default: 'a public CDN', description: 'The folder the emoji pictures come from, when you serve them yourself.' },
   { name: 'className', type: 'string', description: 'Additional CSS classes.' },
 ]
 const usageCode = `import { MarkdownRenderer } from '@refraction-ui/react'
-export function MyComponent() {
-  return <MarkdownRenderer content="# Hello **World**" />
+
+export function Article({ markdown }: { markdown: string }) {
+  return <MarkdownRenderer content={markdown} />
+}`
+const astroCode = `---
+import { MarkdownRenderer } from '@refraction-ui/astro'
+
+const markdown = \`## What to pack
+
+- A **warm layer**
+- A book you can finish in [one night](/books)\`
+---
+
+<MarkdownRenderer content={markdown} />`
+const contentsCode = `const article = useRef<HTMLDivElement>(null)
+
+<div ref={article}>
+  <MarkdownRenderer content={markdown} headingIds />
+</div>
+<TableOfContents containerRef={article} />`
+const brandCode = `/* On :root for every document, or on any element around one. */
+:root {
+  --rfr-markdown-renderer-heading-font-weight: 500;
+  --rfr-markdown-renderer-link: hsl(var(--foreground));
+  --rfr-markdown-renderer-quote-border: hsl(var(--primary));
+  --rfr-markdown-renderer-code-block-bg: hsl(var(--card));
+  --rfr-markdown-renderer-syntax-keyword: hsl(var(--info-text));
 }`
 export default function MarkdownRendererPage() {
   return (
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">Component</span>
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">Component</span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Markdown Renderer</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          Renders markdown content as styled HTML with prose typography.
-          Uses the headless <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">@refraction-ui/markdown-renderer</code> core.
+          Turns Markdown into a page that is easy to read, in the type and colours of your theme.
+          Any HTML in the text is cleaned before it is shown.
         </p>
       </div>
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Examples</h2>
-        <p className="text-sm text-muted-foreground">Rendered markdown with headings, lists, and code blocks.</p>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Example</h2>
+        <p className="text-sm text-muted-foreground">Headings, bold and italic text, links, lists, quotes, rules and code.</p>
         <MarkdownRendererExamples section="basic" />
-        <MarkdownRendererExamples section="unicode" />
-        <p>Artwork enhances sanitized display text after hydration. Unicode stays selectable and code stays literal. Message consumers use the same renderer; hosts updating Astro message DOM can invoke the shared display helper after rendering.</p>
       </section>
       {/* Install */}
       <section className="space-y-3">
@@ -38,7 +65,43 @@ export default function MarkdownRendererPage() {
         <InstallCommand frameworkPackages={{ react: '@refraction-ui/react', astro: '@refraction-ui/astro' }} />
       </section>
 
-      <section className="space-y-4"><h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2><CodeBlock frameworks={{ react: usageCode, astro: '<!-- Astro implementation pending -->' }} /></section>
+      <section className="space-y-4"><h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2><CodeBlock frameworks={{ react: usageCode, astro: astroCode }} /></section>
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Sizes</h2>
+        <p className="text-sm text-muted-foreground">
+          <code className="text-xs bg-muted px-1 rounded-sm">size</code> sets the text and everything measured by it:{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">sm</code> for a message or a side panel,{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">lg</code> for a long read.
+        </p>
+        <MarkdownRendererExamples section="sizes" />
+      </section>
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Links to headings</h2>
+        <p className="text-sm text-muted-foreground">
+          With <code className="text-xs bg-muted px-1 rounded-sm">headingIds</code> each heading has an address, for a
+          link in the text or a table of contents beside it.
+        </p>
+        <CodeBlock code={contentsCode} language="tsx" />
+      </section>
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Emoji artwork</h2>
+        <p className="text-sm text-muted-foreground">
+          With <code className="text-xs bg-muted px-1 rounded-sm">emojiArtwork</code>, emoji are drawn as pictures, so
+          they look the same on every device. The characters stay underneath: they can be selected and copied, and code
+          keeps them as they were written.
+        </p>
+        <MarkdownRendererExamples section="unicode" />
+      </section>
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          Every colour, weight and corner is a custom property. Each one left out follows the theme, and{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">markdownRendererTokens</code> lists them all. The{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">syntax</code> colours apply to code that Prism or
+          highlight.js has marked up; the renderer does not mark it up itself.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
+      </section>
       <section className="space-y-4"><h2 className="text-xl font-semibold tracking-tight text-foreground">Props</h2><PropsTable props={markdownProps} /></section>
     </div>
   )

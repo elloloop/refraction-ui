@@ -39,6 +39,7 @@ export {
 } from './shortcuts-dialog.js'
 
 export {
+  shortcutsDialogTokens,
   shortcutsDialogContentClass,
   shortcutsDialogHeaderClass,
   shortcutsDialogSearchClass,

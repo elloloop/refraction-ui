@@ -1,16 +1,23 @@
 ---
+import { collapsibleTriggerVariants } from '@refraction-ui/collapsible'
+import { cn } from '@refraction-ui/shared'
+
 interface Props extends astroHTML.JSX.HTMLAttributes {
   disabled?: boolean
 }
 
-const { disabled, class: className, ...props } = Astro.props
+// The attributes in front are read by collapsible-parts.ts, in this order.
+const { disabled, id, class: className, ...props } = Astro.props
 ---
 
 <button
-  type="button"
   data-rfr-collapsible-trigger
+  data-state="closed"
+  aria-expanded="false"
+  id={id}
+  type="button"
   disabled={disabled || undefined}
-  class={className}
+  class={cn(collapsibleTriggerVariants(), className)}
   {...props}
 >
   <slot />

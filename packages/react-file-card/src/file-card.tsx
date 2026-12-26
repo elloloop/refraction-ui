@@ -8,6 +8,7 @@ import {
   fileCardBodyClass,
   fileCardOpenControlClass,
   fileCardNameClass,
+  fileCardDetailsClass,
   fileCardMetaClass,
   fileCardStatusVariants,
   fileCardStatusIconClass,
@@ -179,7 +180,7 @@ function FileCardStatusLine({ api }: { api: FileCardAPI }) {
           <FileCardAlertIcon />
         </span>
       )}
-      <span className="truncate">{text}</span>
+      <span className="min-w-0">{text}</span>
     </p>
   )
 }
@@ -301,14 +302,16 @@ export const FileCard = React.forwardRef<HTMLDivElement, FileCardProps>(function
           rel={rel}
           onOpen={onOpen}
         />
-        <p id={metaId} className={fileCardMetaClass}>
-          {api.metaText}
-        </p>
-        {/* Always mounted so state changes are announced; empty when done. */}
-        <span id={statusId} role="status" className="sr-only">
-          {api.statusText}
-        </span>
-        {api.status !== 'done' && <FileCardStatusLine api={api} />}
+        <div className={fileCardDetailsClass}>
+          <p id={metaId} className={fileCardMetaClass}>
+            {api.metaText}
+          </p>
+          {/* Always mounted so state changes are announced; empty when done. */}
+          <span id={statusId} role="status" className="sr-only">
+            {api.statusText}
+          </span>
+          {api.status !== 'done' && <FileCardStatusLine api={api} />}
+        </div>
         {api.status === 'uploading' && <FileCardProgress api={api} />}
       </div>
       <FileCardActions

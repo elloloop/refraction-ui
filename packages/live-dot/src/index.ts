@@ -23,4 +23,5 @@ export {
   liveDotCoreVariants,
   liveDotHaloVariants,
   liveDotColorClasses,
+  liveDotTokens,
 } from './live-dot.styles.js'

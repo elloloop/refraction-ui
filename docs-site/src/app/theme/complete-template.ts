@@ -17,7 +17,7 @@ export const SIMPLE_THEME_TEMPLATE = `:root {
   --primary: 250 50% 50%;
   --primary-foreground: 0 0% 100%;
   --secondary: 240 5% 96%;
-  --secondary-foreground: 240 4% 44%;
+  --secondary-foreground: 240 4% 22%;
   --muted: 240 5% 96%;
   --muted-foreground: 240 4% 44%;
   --accent: 250 30% 95%;
@@ -49,14 +49,16 @@ export const ADVANCED_THEME_TEMPLATE = `:root {
   --foreground: 240 10% 10%;
   --primary: 250 50% 50%;
   --primary-foreground: 0 0% 100%;
+  --primary-text: 250 50% 50%;
   --secondary: 240 5% 96%;
-  --secondary-foreground: 240 4% 44%;
+  --secondary-foreground: 240 4% 22%;
   --muted: 240 5% 96%;
   --muted-foreground: 240 4% 44%;
   --accent: 250 30% 95%;
   --accent-foreground: 250 50% 40%;
   --destructive: 0 84% 50%;
   --destructive-foreground: 0 0% 100%;
+  --destructive-text: 0 84% 42%;
   --border: 240 6% 92%;
   --input: 240 6% 92%;
   --ring: 250 50% 50%;
@@ -68,10 +70,12 @@ export const ADVANCED_THEME_TEMPLATE = `:root {
   --card-foreground: 240 10% 10%;
   --popover: 0 0% 100%;
   --popover-foreground: 240 10% 10%;
-  --success: 142 71% 35%;
+  --success: 142 71% 31%;
   --success-foreground: 0 0% 100%;
+  --success-text: 142 71% 27%;
   --warning: 38 92% 50%;
   --warning-foreground: 240 10% 10%;
+  --warning-text: 38 92% 30%;
 
   /* ═══════════════════════════════════════════
      SIDEBAR COLORS
@@ -89,10 +93,10 @@ export const ADVANCED_THEME_TEMPLATE = `:root {
      CHART COLORS (colorblind-safe)
      ═══════════════════════════════════════════ */
   --chart-1: 250 50% 50%;
-  --chart-2: 173 80% 36%;
-  --chart-3: 38 92% 50%;
-  --chart-4: 330 65% 50%;
-  --chart-5: 201 96% 42%;
+  --chart-2: 171 88% 34%;
+  --chart-3: 33 87% 44%;
+  --chart-4: 331 65% 46%;
+  --chart-5: 202 96% 42%;
 
   /* ═══════════════════════════════════════════
      FONTS

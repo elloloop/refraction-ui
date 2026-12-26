@@ -10,6 +10,9 @@ export {
 } from './animated-text.js'
 
 export {
+  animatedTextTokens,
   animatedTextVariants,
   typewriterVariants,
+  typewriterRestClass,
+  typewriterStyles,
 } from './animated-text.styles.js'

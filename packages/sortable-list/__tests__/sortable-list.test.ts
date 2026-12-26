@@ -1,8 +1,12 @@
 import { describe, it, expect } from 'vitest'
+import * as exported from '../src/index.js'
 import {
   reorder,
   getNextOrderIndex,
   createSortableList,
+  sortableListRowVariants,
+  sortableListTokens,
+  sortableListVariants,
 } from '../src/index.js'
 
 describe('reorder', () => {
@@ -101,5 +105,28 @@ describe('createSortableList', () => {
   it('exposes data-component data attribute', () => {
     const { dataAttributes } = createSortableList()
     expect(dataAttributes['data-component']).toBe('sortable-list')
+  })
+})
+
+describe('styles', () => {
+  it('a dragged row looks like a place, not like a row', () => {
+    expect(sortableListRowVariants({ dragging: 'true' })).toContain('border-dashed')
+    expect(sortableListRowVariants()).not.toContain('border-dashed')
+  })
+
+  it('a disabled list fades by the theme\'s own amount', () => {
+    expect(sortableListVariants({ disabled: 'true' })).toContain('opacity-[var(--disabled-opacity,0.5)]')
+  })
+
+  it('reads every custom property it declares, with the fallback it declares', () => {
+    const classes = [
+      ...Object.values(exported).filter((value) => typeof value === 'string'),
+      sortableListVariants(),
+      sortableListRowVariants(),
+      sortableListRowVariants({ dragging: 'true' }),
+    ].join(' ')
+    for (const { variable, fallback } of Object.values(sortableListTokens.tokens)) {
+      expect(classes).toContain(`var(${variable},${fallback})`)
+    }
   })
 })

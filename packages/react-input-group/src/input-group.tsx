@@ -3,6 +3,7 @@ import {
   createInputGroup,
   inputGroupVariants,
   inputGroupAddonVariants,
+  inputGroupTextVariants,
   inputGroupButtonVariants,
   type InputGroupOrientation,
 } from '@refraction-ui/input-group'
@@ -13,14 +14,15 @@ export interface InputGroupProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 /**
- * InputGroup — flex container that visually groups inputs, addons, and buttons.
- * Handles border-radius clipping on first/last children.
+ * InputGroup — one frame around inputs, addons, and buttons. It draws the outline, the
+ * corners and the focus ring; an input inside gives up its own.
  */
 export const InputGroup = React.forwardRef<HTMLDivElement, InputGroupProps>(
   function InputGroup({ orientation = 'horizontal', className, children, ...props }, ref) {
+    const ownId = `rfr-input-group-${React.useId()}`
     const api = createInputGroup({
       orientation,
-      id: props.id,
+      id: props.id ?? ownId,
       'aria-label': props['aria-label'],
       'aria-labelledby': props['aria-labelledby'],
     })
@@ -51,6 +53,7 @@ export const InputGroupAddon = React.forwardRef<HTMLDivElement, InputGroupAddonP
     return (
       <div
         ref={ref}
+        data-slot="input-group-addon"
         className={cn(inputGroupAddonVariants({ orientation }), className)}
         {...props}
       >
@@ -70,7 +73,8 @@ export const InputGroupText = React.forwardRef<HTMLSpanElement, InputGroupTextPr
     return (
       <span
         ref={ref}
-        className={cn('flex items-center px-3 text-sm text-muted-foreground', className)}
+        data-slot="input-group-text"
+        className={cn(inputGroupTextVariants(), className)}
         {...props}
       >
         {children}
@@ -92,6 +96,7 @@ export const InputGroupButton = React.forwardRef<HTMLButtonElement, InputGroupBu
       <button
         ref={ref}
         type={props.type ?? 'button'}
+        data-slot="input-group-button"
         className={cn(inputGroupButtonVariants({ orientation }), className)}
         {...props}
       >

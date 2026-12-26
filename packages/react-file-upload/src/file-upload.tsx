@@ -1,97 +1,226 @@
 import * as React from 'react'
 import {
   createFileUpload,
+  formatAccept,
   formatFileSize,
   fileUploadDropZoneVariants,
+  fileUploadIconStyles,
+  fileUploadTitleStyles,
+  fileUploadHintStyles,
   fileUploadFileListStyles,
   fileUploadFileItemStyles,
+  fileUploadFileIconVariants,
+  fileUploadFileNameStyles,
+  fileUploadFileMetaStyles,
+  fileUploadFileErrorStyles,
   fileUploadProgressStyles,
   fileUploadProgressBarStyles,
+  fileUploadRetryButtonStyles,
   fileUploadRemoveButtonStyles,
+  fileUploadIconPaths,
   type FileEntry,
   type FileUploadError,
 } from '@refraction-ui/file-upload'
-import { cn } from '@refraction-ui/shared'
 
 export interface FileUploadProps {
   accept?: string
   maxSize?: number
   maxFiles?: number
   multiple?: boolean
+  /**
+   * The list, when the app keeps it: how far each file is, whether it is up,
+   * and why it failed. Without `onFilesChange` nothing can be removed from it.
+   */
+  files?: FileEntry[]
+  /** Called with the new list when files are added, one is removed, or one is tried again. */
+  onFilesChange?: (files: FileEntry[]) => void
+  /** Called with a failed file to upload again. Gives such a file its button. */
+  onRetry?: (file: FileEntry) => void
   onFilesSelected?: (files: FileEntry[]) => void
   onError?: (errors: FileUploadError[]) => void
   className?: string
   children?: React.ReactNode
 }
 
-export const FileUpload = React.forwardRef<HTMLDivElement, FileUploadProps>(
-  function FileUpload({ accept, maxSize, maxFiles, multiple = false, onFilesSelected, onError, className, children }, ref) {
-  const [files, setFiles] = React.useState<FileEntry[]>([])
+function Icon({ name }: { name: keyof typeof fileUploadIconPaths }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      data-icon={name}
+    >
+      {fileUploadIconPaths[name].map((d) => (
+        <path key={d} d={d} />
+      ))}
+    </svg>
+  )
+}
+
+const entriesOf = (files: FileList | null) =>
+  Array.from(files ?? []).map((file) => ({ name: file.name, size: file.size, type: file.type, file }))
+
+interface FileItemProps {
+  file: FileEntry
+  onRetry?: () => void
+  onRemove?: (row: HTMLElement) => void
+}
+
+function FileItem({ file, onRetry, onRemove }: FileItemProps) {
+  const uploading = file.status === 'uploading'
+  const row = React.useRef<HTMLLIElement>(null)
+  return (
+    <li ref={row} tabIndex={-1} className={fileUploadFileItemStyles} data-status={file.status}>
+      <span
+        className={fileUploadFileIconVariants({ status: file.status })}
+        {...(file.status === 'complete' && { role: 'img', 'aria-label': 'Uploaded' })}
+      >
+        <Icon name={file.status === 'complete' || file.status === 'error' ? file.status : 'file'} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className={fileUploadFileNameStyles} title={file.name}>
+          <bdi>{file.name}</bdi>
+        </div>
+        <div className={fileUploadFileMetaStyles}>
+          <span>{formatFileSize(file.size)}</span>
+          {uploading && <span aria-hidden="true">{`${Math.round(file.progress)}%`}</span>}
+        </div>
+        {uploading && (
+          <div
+            className={fileUploadProgressStyles}
+            role="progressbar"
+            aria-label={`Uploading ${file.name}`}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(file.progress)}
+          >
+            <div className={fileUploadProgressBarStyles} style={{ width: `${file.progress}%` }} />
+          </div>
+        )}
+        {file.error && (
+          <div role="alert" className={fileUploadFileErrorStyles}>
+            {file.error}
+          </div>
+        )}
+      </div>
+      {onRetry && file.status === 'error' && (
+        <button
+          type="button"
+          className={fileUploadRetryButtonStyles}
+          onClick={(e) => {
+            e.stopPropagation()
+            // This button goes away; the keyboard stays with the file.
+            row.current?.focus({ preventScroll: true })
+            onRetry()
+          }}
+          aria-label={`Retry ${file.name}`}
+        >
+          <Icon name="retry" />
+        </button>
+      )}
+      {onRemove && (
+        <button
+          type="button"
+          className={fileUploadRemoveButtonStyles}
+          onClick={(e) => {
+            e.stopPropagation()
+            onRemove(row.current!)
+          }}
+          aria-label={`Remove ${file.name}`}
+        >
+          <Icon name="remove" />
+        </button>
+      )}
+    </li>
+  )
+}
+
+export const FileUpload = React.forwardRef<HTMLDivElement, FileUploadProps>(function FileUpload(
+  {
+    accept,
+    maxSize,
+    maxFiles,
+    multiple = false,
+    files: givenFiles,
+    onFilesChange,
+    onFilesSelected,
+    onRetry,
+    onError,
+    className,
+    children,
+  },
+  ref,
+) {
+  const [ownFiles, setOwnFiles] = React.useState<FileEntry[]>([])
+  const controlled = givenFiles !== undefined
+  const files = givenFiles ?? ownFiles
   const [isDragging, setIsDragging] = React.useState(false)
   const inputRef = React.useRef<HTMLInputElement>(null)
+  const zoneRef = React.useRef<HTMLDivElement>(null)
+  const hintId = React.useId()
+  const hasHint = children == null && Boolean(accept || maxSize)
 
+  // Handlers written inline are new on every render. The list lives in the
+  // api, so a new api for each of them would forget the files chosen so far.
+  const handlers = React.useRef({ onFilesChange, onFilesSelected, onRetry, onError })
+  handlers.current = { onFilesChange, onFilesSelected, onRetry, onError }
+
+  const idPrefix = `rfr-file-upload-${React.useId()}`
   const api = React.useMemo(
     () =>
       createFileUpload({
+        idPrefix,
         accept,
         maxSize,
         maxFiles,
         multiple,
-        onFilesSelected: (newFiles) => {
-          setFiles(newFiles)
-          onFilesSelected?.(newFiles)
+        files: controlled ? [] : undefined,
+        onFilesChange: (next) => {
+          if (!controlled) setOwnFiles(next)
+          handlers.current.onFilesChange?.(next)
         },
-        onError,
+        onFilesSelected: (all) => handlers.current.onFilesSelected?.(all),
+        onRetry: (file) => handlers.current.onRetry?.(file),
+        onError: (errors) => handlers.current.onError?.(errors),
       }),
-    [accept, maxSize, maxFiles, multiple, onFilesSelected, onError],
+    [idPrefix, accept, maxSize, maxFiles, multiple, controlled],
   )
+  // What is added or removed next starts from the list on the screen.
+  api.setFiles(files)
 
-  const handleDragEnter = (e: React.DragEvent) => {
+  const stop = (e: React.DragEvent) => {
     e.preventDefault()
     e.stopPropagation()
-    setIsDragging(true)
   }
 
   const handleDragLeave = (e: React.DragEvent) => {
-    e.preventDefault()
-    e.stopPropagation()
-    setIsDragging(false)
-  }
-
-  const handleDragOver = (e: React.DragEvent) => {
-    e.preventDefault()
-    e.stopPropagation()
+    stop(e)
+    // Moving onto the text or the icon inside is not leaving.
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setIsDragging(false)
   }
 
   const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault()
-    e.stopPropagation()
+    stop(e)
     setIsDragging(false)
-    const droppedFiles = Array.from(e.dataTransfer.files).map((f) => ({
-      name: f.name,
-      size: f.size,
-      type: f.type,
-    }))
-    if (droppedFiles.length > 0) {
-      api.addFiles(droppedFiles)
-    }
+    const dropped = entriesOf(e.dataTransfer.files)
+    if (dropped.length > 0) api.addFiles(dropped)
   }
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const selectedFiles = Array.from(e.target.files || []).map((f) => ({
-      name: f.name,
-      size: f.size,
-      type: f.type,
-    }))
-    if (selectedFiles.length > 0) {
-      api.addFiles(selectedFiles)
-    }
+    const selected = entriesOf(e.target.files)
+    if (selected.length > 0) api.addFiles(selected)
     // Reset input so same file can be re-selected
     e.target.value = ''
   }
 
-  const handleRemove = (id: string) => {
-    setFiles((prev) => prev.filter((f) => f.id !== id))
+  const handleRemove = (id: string, row: HTMLElement) => {
+    // The button goes away with its row; the keyboard goes on from the next.
+    const next = row.nextElementSibling ?? row.previousElementSibling ?? zoneRef.current
+    ;(next as HTMLElement | null)?.focus({ preventScroll: true })
     api.removeFile(id)
   }
 
@@ -106,104 +235,54 @@ export const FileUpload = React.forwardRef<HTMLDivElement, FileUploadProps>(
     }
   }
 
-  return React.createElement(
-    'div',
-    { ref, className },
-    // Hidden file input
-    React.createElement('input', {
-      ref: inputRef,
-      ...api.inputProps,
-      onChange: handleInputChange,
-    }),
-    // Drop zone
-    React.createElement(
-      'div',
-      {
-        ...api.dropZoneProps,
-        className: fileUploadDropZoneVariants({
-          state: isDragging ? 'dragging' : 'idle',
-        }),
-        onClick: handleClick,
-        onKeyDown: handleKeyDown,
-        onDragEnter: handleDragEnter,
-        onDragLeave: handleDragLeave,
-        onDragOver: handleDragOver,
-        onDrop: handleDrop,
-      },
-      children ??
-        React.createElement(
-          React.Fragment,
-          null,
-          React.createElement('div', { className: 'text-2xl mb-2' }, '\u{1F4C1}'),
-          React.createElement(
-            'p',
-            { className: 'text-sm text-muted-foreground' },
-            'Drag & drop files here, or click to select',
-          ),
-          accept &&
-            React.createElement(
-              'p',
-              { className: 'text-xs text-muted-foreground mt-1' },
-              `Accepted: ${accept}`,
-            ),
-          maxSize &&
-            React.createElement(
-              'p',
-              { className: 'text-xs text-muted-foreground' },
-              `Max size: ${formatFileSize(maxSize)}`,
-            ),
-        ),
-    ),
-    // File list
-    files.length > 0 &&
-      React.createElement(
-        'div',
-        { className: fileUploadFileListStyles },
-        files.map((file) =>
-          React.createElement(
-            'div',
-            { key: file.id, className: fileUploadFileItemStyles },
-            React.createElement(
-              'div',
-              { className: 'flex-1 min-w-0' },
-              React.createElement('div', { className: 'font-medium truncate' }, file.name),
-              React.createElement(
-                'div',
-                { className: 'text-xs text-muted-foreground' },
-                formatFileSize(file.size),
-              ),
-              file.status === 'uploading' &&
-                React.createElement(
-                  'div',
-                  { className: cn(fileUploadProgressStyles, 'mt-1') },
-                  React.createElement('div', {
-                    className: fileUploadProgressBarStyles,
-                    style: { width: `${file.progress}%` },
-                  }),
-                ),
-              file.error &&
-                React.createElement(
-                  'div',
-                  { className: 'text-xs text-destructive mt-0.5' },
-                  file.error,
-                ),
-            ),
-            React.createElement(
-              'button',
-              {
-                type: 'button',
-                className: fileUploadRemoveButtonStyles,
-                onClick: (e: React.MouseEvent) => {
-                  e.stopPropagation()
-                  handleRemove(file.id)
-                },
-                'aria-label': `Remove ${file.name}`,
-              },
-              '\u00D7',
-            ),
-          ),
-        ),
-      ),
+  return (
+    <div ref={ref} className={className}>
+      {/* Hidden file input */}
+      <input ref={inputRef} {...api.inputProps} onChange={handleInputChange} />
+      <div
+        ref={zoneRef}
+        {...api.dropZoneProps}
+        aria-describedby={hasHint ? hintId : undefined}
+        className={fileUploadDropZoneVariants({ state: isDragging ? 'dragging' : 'idle' })}
+        onClick={handleClick}
+        onKeyDown={handleKeyDown}
+        onDragEnter={(e) => {
+          stop(e)
+          setIsDragging(true)
+        }}
+        onDragLeave={handleDragLeave}
+        onDragOver={stop}
+        onDrop={handleDrop}
+      >
+        {children ?? (
+          <>
+            <span className={fileUploadIconStyles}>
+              <Icon name="upload" />
+            </span>
+            <div>
+              <p className={fileUploadTitleStyles}>Drag &amp; drop files here, or click to select</p>
+              {hasHint && (
+                <p id={hintId} className={fileUploadHintStyles}>
+                  {accept && <span>{`Accepted: ${formatAccept(accept)}`}</span>}
+                  {maxSize ? <span>{`Max size: ${formatFileSize(maxSize)}`}</span> : null}
+                </p>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+      {files.length > 0 && (
+        <ul className={fileUploadFileListStyles}>
+          {files.map((file) => (
+            <FileItem
+              key={file.id}
+              file={file}
+              onRetry={onRetry && (() => api.retryFile(file.id))}
+              onRemove={controlled && !onFilesChange ? undefined : (row) => handleRemove(file.id, row)}
+            />
+          ))}
+        </ul>
+      )}
+    </div>
   )
-  },
-)
+})

@@ -27,7 +27,9 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@refraction-ui/shared": "workspace:*"
+    "@refraction-ui/calendar": "workspace:*",
+    "@refraction-ui/shared": "workspace:*",
+    "@refraction-ui/time-picker": "workspace:*"
   },
   "devDependencies": {},
   "sideEffects": false,

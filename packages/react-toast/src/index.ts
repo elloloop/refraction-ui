@@ -5,6 +5,9 @@ export {
   Toaster,
   type ToastProviderProps,
   type UseToastReturn,
+  type ToastEntry,
+  type ToastManagerAPI,
+  type ToastOptions,
   type ToastProps,
   type ToasterProps,
 } from './toast.js'
@@ -12,9 +15,7 @@ export {
 // Re-export headless types for convenience
 export {
   type ToastVariant,
-  type ToastEntry,
-  type ToastManagerAPI,
-  type ToastOptions,
   type ToastAction,
   toastVariants,
+  toastTokens,
 } from '@refraction-ui/toast'

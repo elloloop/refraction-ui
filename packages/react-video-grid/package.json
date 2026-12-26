@@ -26,7 +26,6 @@
   },
   "dependencies": {
     "@refraction-ui/video-grid": "workspace:*",
-    "@refraction-ui/video-tile": "workspace:*",
     "@refraction-ui/react-video-tile": "workspace:*",
     "@refraction-ui/shared": "workspace:*"
   },

@@ -3,6 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'choice_helper.dart';
+import 'theme_sweep.dart';
+import 'widget_test_helper.dart';
+
 void main() {
   final colors = RefractionThemeData.minimalLight().colors;
 
@@ -161,5 +165,99 @@ void main() {
       expect(find.bySemanticsLabel('A'), findsNothing);
       semantics.dispose();
     });
+  });
+
+  expectReadableInEveryTheme(
+    'a keycap',
+    () => Column(
+      children: [
+        for (final size in RefractionKeycapSize.values)
+          Row(
+            spacing: 8,
+            children: [
+              RefractionKeycap(
+                size: size,
+                legend: const RefractionKeyLegend('A'),
+              ),
+              RefractionKeycap(
+                size: size,
+                legend: const RefractionKeyLegend(
+                  'Shift',
+                  side: RefractionKeySide.left,
+                  show: RefractionKeyLegendShow.word,
+                ),
+              ),
+              RefractionKeycap(
+                size: size,
+                pressed: true,
+                legend: const RefractionKeyLegend('B'),
+              ),
+              RefractionKeycap(
+                size: size,
+                highlighted: true,
+                legend: const RefractionKeyLegend('C'),
+              ),
+            ],
+          ),
+      ],
+    ),
+  );
+
+  testWidgets('a style beats the theme style, which beats the tokens', (
+    tester,
+  ) async {
+    const own = Color(0xFF112233);
+    const brand = Color(0xFF445566);
+    final data = RefractionThemeData.light().copyWith(
+      componentStyles: const [
+        RefractionKeycapStyle(
+          background: brand,
+          sideColor: brand,
+          sizes: {RefractionKeycapSize.lg: RefractionKeycapStyle(height: 44)},
+        ),
+      ],
+    );
+    Future<(Color?, Color?, double)> show(
+      RefractionThemeData theme, [
+      RefractionKeycapStyle? style,
+      RefractionKeycapSize size = RefractionKeycapSize.lg,
+    ]) async {
+      await tester.pumpWidget(
+        themed(
+          RefractionKeycap(
+            size: size,
+            legend: const RefractionKeyLegend(
+              'Shift',
+              side: RefractionKeySide.left,
+            ),
+            style: style,
+          ),
+          theme: theme,
+        ),
+      );
+      await tester.pumpAndSettle();
+      return (
+        look(drawnBox(tester)).color,
+        tester.widget<Text>(find.text('Left')).style?.color,
+        tester.getSize(find.byType(AnimatedContainer)).height,
+      );
+    }
+
+    expect(await show(data), (brand, brand, 44));
+    expect(await show(data, null, RefractionKeycapSize.sm), (brand, brand, 20));
+    // What the key says about its legend counts for the legend too.
+    expect(
+      await show(
+        data,
+        const RefractionKeycapStyle(background: own, sideColor: own),
+      ),
+      (own, own, 44),
+    );
+    final plain = RefractionThemeData.light();
+    expect(await show(plain), (
+      plain.colors.card,
+      plain.colors.mutedForeground,
+      32,
+    ));
   });
 }

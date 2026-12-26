@@ -1,55 +1,156 @@
+import Link from 'next/link'
 import { CommandInputExamples } from './examples'
 import { PropsTable } from '@/components/props-table'
 import { CodeBlock } from '@/components/code-block'
 import { InstallCommand } from '@/components/install-command'
+
+const code = 'text-xs bg-muted px-1 rounded-sm'
+const partHeading = 'pt-2 text-base font-semibold tracking-tight text-foreground'
 
 const commandInputProps = [
   {
     name: 'value',
     type: 'string',
     default: "''",
-    description: 'Current text content of the input.',
+    description: 'The text in the field. Keep it in `onChange`.',
   },
   {
     name: 'onChange',
     type: '(value: string) => void',
-    description: 'Called with the raw text whenever the content changes.',
+    description: 'Called with the text whenever it changes.',
   },
   {
     name: 'triggers',
     type: 'Trigger[]',
     default: '[]',
     description:
-      'Characters that open the command popover, e.g. `[{ char: "@" }, { char: "/" }]`. Each trigger may also carry an optional `pattern` RegExp.',
+      'The characters to look for at the start of a word, such as `[{ char: "@" }]`. With a `pattern`, a RegExp, only words that match it count.',
   },
   {
     name: 'renderPopover',
-    type: '(props: { isOpen, trigger, search, close, position }) => ReactNode',
-    description:
-      'Render prop for the popover shown after a trigger fires. Receives the active trigger char, current search query, a `close()` callback, and caret position.',
+    type: '({ isOpen, trigger, search, position, replace, close }) => ReactNode',
+    description: 'Draws the list. It is called with what the table below says, also while there is nothing to show.',
+  },
+  {
+    name: 'placeholder',
+    type: 'string',
+    description: 'Shown while the field is empty.',
   },
   {
     name: 'className',
     type: 'string',
-    description: 'Additional CSS classes for the wrapper.',
+    description: 'Classes for the box around the field. The ref and every other prop, such as `aria-label`, go to the field.',
   },
 ]
 
-const usageCode = `import { CommandInput } from '@refraction-ui/react'
-import { useState } from 'react'
+const popoverProps = [
+  { name: 'isOpen', type: 'boolean', description: 'Whether the caret is in a word that starts with a trigger.' },
+  { name: 'trigger', type: 'string', description: 'The character it starts with.' },
+  { name: 'search', type: 'string', description: 'What stands between it and the caret.' },
+  {
+    name: 'position',
+    type: '{ top: number; left: number }',
+    description: 'The place just below the caret in pixels, from the top left of the box around the field.',
+  },
+  {
+    name: 'replace',
+    type: '(text: string) => void',
+    description: 'Puts text in place of the trigger and its word, with the caret after it, and closes the list.',
+  },
+  { name: 'close', type: '() => void', description: 'Closes the list and leaves the text as it is.' },
+]
 
-export function MentionField() {
-  const [value, setValue] = useState('')
+const usageCode = `import { useState } from 'react'
+import { StandaloneCommandInput } from '@refraction-ui/react'
+import { NameList } from './name-list'
+
+const people = ['Ada', 'Alan', 'Grace', 'Katherine']
+
+export function CommentField() {
+  const [comment, setComment] = useState('')
+
   return (
-    <CommandInput
-      value={value}
-      onChange={setValue}
+    <StandaloneCommandInput
+      aria-label="Comment"
+      placeholder="Write a comment…"
+      value={comment}
+      onChange={setComment}
       triggers={[{ char: '@' }]}
-      renderPopover={({ isOpen, trigger, search }) =>
-        isOpen ? <div>Mentioning {trigger} {search}</div> : null
-      }
+      renderPopover={({ isOpen, search, position, replace }) => {
+        const names = people.filter((name) => name.toLowerCase().startsWith(search.toLowerCase()))
+        if (!isOpen || names.length === 0) return null
+        return (
+          <NameList names={names} style={position} onPick={(name) => replace(\`@\${name} \`)} />
+        )
+      }}
     />
   )
+}`
+
+const listCode = `import { useEffect, useState } from 'react'
+import { menuContentVariants, menuItemVariants } from '@refraction-ui/react'
+
+interface NameListProps {
+  names: string[]
+  style: { top: number; left: number }
+  onPick: (name: string) => void
+}
+
+export function NameList({ names, style, onPick }: NameListProps) {
+  const [chosen, setChosen] = useState('')
+  const active = Math.max(names.indexOf(chosen), 0)
+
+  // The caret stays in the text, so the list takes its keys from the page.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'ArrowDown') setChosen(names[(active + 1) % names.length])
+      else if (event.key === 'ArrowUp') setChosen(names[(active + names.length - 1) % names.length])
+      else if (event.key === 'Enter') onPick(names[active])
+      else return
+      event.preventDefault()
+      event.stopPropagation()
+    }
+    document.addEventListener('keydown', onKeyDown, true)
+    return () => document.removeEventListener('keydown', onKeyDown, true)
+  })
+
+  return (
+    <div
+      role="listbox"
+      aria-label="People"
+      className={menuContentVariants({ className: 'absolute z-10 mt-1 w-48' })}
+      style={style}
+      onMouseDown={(event) => event.preventDefault()}
+    >
+      {names.map((name, index) => (
+        <div
+          key={name}
+          role="option"
+          aria-selected={index === active}
+          data-highlighted={index === active ? '' : undefined}
+          className={menuItemVariants()}
+          onClick={() => onPick(name)}
+        >
+          {name}
+        </div>
+      ))}
+    </div>
+  )
+}`
+
+const astroCode = `---
+import { StandaloneCommandInput } from '@refraction-ui/astro'
+---
+
+<!-- The field alone. Finding the word and listing what fits is up to your script. -->
+<StandaloneCommandInput aria-label="Comment" placeholder="Write a comment…" />`
+
+const brandCode = `:root {
+  --rfr-command-input-radius: 0;
+  --rfr-command-input-height: 3rem;
+  --rfr-command-input-padding-x: 1rem;
+  --rfr-command-input-border: hsl(var(--foreground));
+  --rfr-command-input-shadow: none;
 }`
 
 export default function CommandInputPage() {
@@ -57,35 +158,24 @@ export default function CommandInputPage() {
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Command Input</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          A contenteditable text field that detects trigger characters (like{' '}
+          A text field that notices words starting with a character you choose, such as{' '}
           <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">@</code> or{' '}
-          <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">/</code>) and surfaces a
-          popover for mentions, slash-commands, and autocomplete. Rendering of the popover is fully
-          delegated via a render prop.
+          <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">/</code>, and lets you list what fits
+          right under the caret: people to mention, commands to run.
         </p>
       </div>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Mentions</h2>
-        <p className="text-sm text-muted-foreground">
-          A single <code className="text-xs bg-muted px-1 rounded">@</code> trigger drives a mention popover.
-        </p>
         <CommandInputExamples section="mentions" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Multiple triggers</h2>
         <p className="text-sm text-muted-foreground">
-          Register any number of triggers — the active <code className="text-xs bg-muted px-1 rounded">trigger</code> char
-          is passed to <code className="text-xs bg-muted px-1 rounded">renderPopover</code> so you can branch on it.
+          The arrow keys move through the names, Enter puts one in and Esc puts the list away.
         </p>
-        <CommandInputExamples section="commands" />
       </section>
 
       <section className="space-y-3">
@@ -95,14 +185,56 @@ export default function CommandInputPage() {
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
-        <CodeBlock frameworks={{ react: usageCode, astro: '<!-- Astro implementation pending -->' }} />
+        <p className="text-sm text-muted-foreground">
+          It is exported as <code className={code}>StandaloneCommandInput</code>:{' '}
+          <code className={code}>CommandInput</code> is the search field of the{' '}
+          <Link href="/components/command" className="text-primary underline underline-offset-4">
+            command palette
+          </Link>
+          .
+        </p>
+        <CodeBlock frameworks={{ react: usageCode, astro: astroCode }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">The list</h2>
+        <p className="text-sm text-muted-foreground">
+          The field finds the word and the place; the list is yours, in React only. This one has the look every menu
+          has, works from the keyboard and leaves the caret where it is.
+        </p>
+        <CodeBlock frameworks={{ react: listCode }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">More than one trigger</h2>
+        <p className="text-sm text-muted-foreground">
+          Give as many <code className={code}>triggers</code> as you need;{' '}
+          <code className={code}>renderPopover</code> is told which one it is about.
+        </p>
+        <CommandInputExamples section="commands" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          The field looks like every other one. Colours, corners and sizes are custom properties, and each one left out
+          follows the theme; <code className={code}>commandInputTokens</code> lists them all.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <div className="h-px bg-border" />
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Props</h2>
+        <h3 className={partHeading}>StandaloneCommandInput</h3>
         <PropsTable props={commandInputProps} />
+        <p className="text-sm text-muted-foreground">
+          In Astro it takes <code className={code}>placeholder</code>, <code className={code}>class</code> and the
+          attributes of a <code className={code}>div</code>.
+        </p>
+        <h3 className={partHeading}>What renderPopover is given</h3>
+        <PropsTable props={popoverProps} />
       </section>
     </div>
   )

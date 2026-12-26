@@ -4,245 +4,104 @@ import { CodeBlock } from '@/components/code-block'
 import { InstallCommand } from '@/components/install-command'
 
 const callControlsProps = [
-  {
-    name: 'size',
-    type: "'sm' | 'md'",
-    default: "'md'",
-    description: 'Visual size of the toolbar and its buttons.',
-  },
-  {
-    name: 'className',
-    type: 'string',
-    description: 'Additional CSS classes to apply to the toolbar container.',
-  },
-  {
-    name: 'children',
-    type: 'React.ReactNode',
-    description:
-      'CallControlButton elements to render inside the toolbar. In the dock they are added after the panel toggles.',
-  },
-  {
-    name: 'mic',
-    type: 'CallControlsMediaToggle',
-    description:
-      'The microphone toggle, with an optional device menu slot. Passing any control turns on the dock. Never collapses.',
-  },
-  {
-    name: 'camera',
-    type: 'CallControlsMediaToggle',
-    description: 'The camera toggle, with an optional device menu slot. Never collapses.',
-  },
-  {
-    name: 'screenShare',
-    type: 'CallControlsToggle',
-    description: 'Share screen. Like every call action, it renders only when given and collapses into More controls under 600 px.',
-  },
-  {
-    name: 'hand',
-    type: 'CallControlsToggle',
-    description: 'Raise hand. A call action.',
-  },
-  {
-    name: 'reactions',
-    type: 'CallControlsReactions',
-    description: 'A trigger that opens your reaction picker. A call action.',
-  },
-  {
-    name: 'captions',
-    type: 'CallControlsToggle',
-    description: 'Captions. A call action.',
-  },
-  {
-    name: 'pip',
-    type: 'CallControlsToggle',
-    description: 'Picture in picture. A call action.',
-  },
-  {
-    name: 'record',
-    type: 'CallControlsToggle',
-    description: 'Record. A call action that turns red while it records.',
-  },
-  {
-    name: 'chat',
-    type: 'CallControlsToggle',
-    description: 'The chat panel toggle; count carries unread messages. Collapses under 600 px.',
-  },
-  {
-    name: 'people',
-    type: 'CallControlsToggle',
-    description: 'The participants panel toggle; count carries the people in the call. Collapses under 600 px.',
-  },
-  {
-    name: 'onLeave',
-    type: '() => void',
-    description: 'Leaves the call. The leave button renders only when this is given.',
-  },
-  {
-    name: 'labels',
-    type: 'Partial<CallControlsLabels>',
-    description:
-      'Replaces any string the dock renders: the toolbar and group names, each control, Leave call, More controls, and withCount(label, count).',
-  },
-  {
-    name: 'icons',
-    type: 'CallControlsIcons',
-    description:
-      'Replaces any built-in icon, by name: mic, micOff, camera, cameraOff, screenShare, hand, reactions, captions, pip, record, chat, people, leave, more, check.',
-  },
-  {
-    name: 'containerClassName',
-    type: 'string',
-    description: 'Classes for the full-width wrapper whose width decides when the dock collapses.',
-  },
+  { name: 'mic', type: 'CallControlsMediaToggle', description: 'The microphone. It is red with a struck-through icon while it is off, and always stays in the bar.' },
+  { name: 'camera', type: 'CallControlsMediaToggle', description: 'The camera, in the same way.' },
+  { name: 'screenShare', type: 'CallControlsToggle', description: 'Sharing your screen. This and the next five are the call actions: in a dock under 600 px they move into More controls.' },
+  { name: 'hand', type: 'CallControlsToggle', description: 'Raising your hand; `count` can say how many are up.' },
+  { name: 'reactions', type: 'CallControlsReactions', description: 'Opens your reaction picker.' },
+  { name: 'captions', type: 'CallControlsToggle', description: 'Live captions.' },
+  { name: 'pip', type: 'CallControlsToggle', description: 'Picture in picture. Leave it out where the browser has none.' },
+  { name: 'record', type: 'CallControlsToggle', description: 'Recording. It is red while it runs.' },
+  { name: 'chat', type: 'CallControlsToggle', description: 'The chat panel; `count` is for unread messages. This and `people` move into More controls too.' },
+  { name: 'people', type: 'CallControlsToggle', description: 'The panel of participants; `count` is for how many are in the call.' },
+  { name: 'onLeave', type: '() => void', description: 'Called to leave the call. Without it there is no leave button.' },
+  { name: 'children', type: 'ReactNode', description: 'Buttons of your own. In a dock they come after the panels. In Astro they are the only way to fill the bar, beside `controls`.' },
+  { name: 'controls', type: 'CallControlItem[]', description: 'Astro only: plain buttons as data, each with `id`, `label` and, if you like, `icon` (a character), `tone` and `pressed`.' },
+  { name: 'size', type: "'sm' | 'md'", default: "'md'", description: 'Size of the bar and of the buttons it draws.' },
+  { name: 'labels', type: 'Partial<CallControlsLabels>', default: 'English', description: 'Every name in the dock, for translation: `toolbar`, the groups `media`, `actions` and `panels`, each control by its prop, `leave`, `more`, and `withCount(label, count)`.' },
+  { name: 'icons', type: 'CallControlsIcons', description: 'Icons of your own, by control. There are also `micOff`, `cameraOff`, `leave`, `more` and `check`.' },
+  { name: 'className', type: 'string', description: 'Added to the classes of the bar. It is `class` in Astro.' },
+  { name: 'containerClassName', type: 'string', description: 'Added to the element around a dock. It is as wide as its place, and that width decides when the dock gets short.' },
 ]
 
 const toggleProps = [
-  {
-    name: 'active',
-    type: 'boolean',
-    description:
-      'Whether the control is on: mic live, camera on, sharing, hand raised, captions shown, recording, panel open. Exposed as aria-pressed.',
-  },
-  {
-    name: 'onToggle',
-    type: '() => void',
-    description: 'Called when the control is pressed, in the bar or in More controls.',
-  },
-  {
-    name: 'pending',
-    type: 'boolean',
-    description:
-      'A change is in flight. The control keeps focus and reports aria-disabled; presses are ignored until you clear it.',
-  },
-  {
-    name: 'count',
-    type: 'number',
-    description: 'Shown as a badge (99+ past 99) and read with the name, as in "Chat (3)".',
-  },
-  {
-    name: 'menu',
-    type: 'React.ReactNode',
-    description:
-      'mic and camera only. Rendered beside the toggle in one capsule, for a device menu trigger (see Device menus).',
-  },
+  { name: 'active', type: 'boolean', description: 'Whether it is on: the microphone live, the screen shared, the panel open. Required.' },
+  { name: 'onToggle', type: '() => void', description: 'Called when it is pressed, in the bar or in More controls. Required.' },
+  { name: 'pending', type: 'boolean', default: 'false', description: 'A change is on its way. The control is dimmed and does nothing, but keeps the focus.' },
+  { name: 'count', type: 'number', description: 'A number over the icon, 99+ from 100 on. It is read with the name, as in “Chat (3)”.' },
+  { name: 'menu', type: 'ReactNode', description: 'Only for `mic` and `camera`: the button of a device menu, joined to the control.' },
 ]
 
 const reactionsProps = [
-  {
-    name: 'onOpen',
-    type: '(anchor: HTMLElement) => void',
-    description:
-      'Opens your picker. anchor is the reactions button, or More controls when it was chosen from there.',
-  },
-  {
-    name: 'expanded',
-    type: 'boolean',
-    description: 'Whether your picker is open. Exposed as aria-expanded.',
-  },
-  {
-    name: 'pending',
-    type: 'boolean',
-    description: 'The control is temporarily unavailable.',
-  },
+  { name: 'onOpen', type: '(anchor: HTMLElement) => void', description: 'Opens your picker. `anchor` is the button to put it at: the one for reactions, or More controls in a short dock. Required.' },
+  { name: 'expanded', type: 'boolean', description: 'Whether your picker is open, for screen readers.' },
+  { name: 'pending', type: 'boolean', default: 'false', description: 'It cannot be used right now.' },
 ]
 
 const callControlButtonProps = [
-  {
-    name: 'label',
-    type: 'string',
-    description: 'Accessible label (aria-label) and screen-reader text.',
-  },
-  {
-    name: 'icon',
-    type: 'React.ReactNode',
-    description: 'Icon node rendered inside the button.',
-  },
-  {
-    name: 'tone',
-    type: "'default' | 'active' | 'destructive'",
-    default: "'default'",
-    description:
-      'Visual tone: default (neutral), active (on/highlighted), destructive (leave/muted).',
-  },
-  {
-    name: 'pressed',
-    type: 'boolean',
-    description:
-      'Toggleable state — adds aria-pressed. Omit for non-toggleable controls.',
-  },
-  {
-    name: 'size',
-    type: "'sm' | 'md'",
-    default: "'md'",
-    description: 'Visual size of the button.',
-  },
-  {
-    name: 'onClick',
-    type: '() => void',
-    description: 'Click handler.',
-  },
+  { name: 'label', type: 'string', description: 'The name of the button. It is shown when there is no icon. Required.' },
+  { name: 'icon', type: 'ReactNode', description: 'The icon, in a round button.' },
+  { name: 'tone', type: "'default' | 'active' | 'destructive'", default: "'default'", description: '`active` for something that is on, `destructive` for leaving and for a microphone or camera that is off.' },
+  { name: 'pressed', type: 'boolean', description: 'For a button that switches something: whether it is on. Leave it out for any other.' },
+  { name: 'size', type: "'sm' | 'md'", default: "'md'", description: 'Size of the button. Give it the size of its bar.' },
+  { name: '...props', type: 'ButtonHTMLAttributes', description: 'Everything else goes to the `<button>`, such as `onClick` and `disabled`.' },
 ]
 
-const usageCode = `import { CallControls, CallControlButton } from '@refraction-ui/react'
+const usageCode = `import { useState } from 'react'
+import { CallControls } from '@refraction-ui/react'
 
-export function MeetingBar() {
-  const [micOn, setMicOn] = React.useState(true)
+export function CallDock({ onLeave }: { onLeave: () => void }) {
+  const [mic, setMic] = useState(true)
+  const [camera, setCamera] = useState(false)
+  const [chat, setChat] = useState(false)
 
   return (
-    <CallControls>
-      <CallControlButton
-        label={micOn ? 'Mute mic' : 'Unmute mic'}
-        tone={micOn ? 'active' : 'destructive'}
-        pressed={micOn}
-        onClick={() => setMicOn(v => !v)}
-      />
-      <CallControlButton label="Share screen" />
-      <CallControlButton label="Leave" tone="destructive" />
-    </CallControls>
+    <CallControls
+      mic={{ active: mic, onToggle: () => setMic(!mic) }}
+      camera={{ active: camera, onToggle: () => setCamera(!camera) }}
+      chat={{ active: chat, onToggle: () => setChat(!chat), count: 3 }}
+      onLeave={onLeave}
+    />
   )
 }`
 
-const dockCode = `import { CallControls } from '@refraction-ui/react'
+const astroCode = `---
+import { CallControls, callControlButtonVariants } from '@refraction-ui/astro'
+import Microphone from '../icons/microphone.svg'
+---
 
-export const CallDock = ({ call }) => (
-  <CallControls
-    mic={{ active: call.micOn, onToggle: call.toggleMic }}
-    camera={{ active: call.cameraOn, onToggle: call.toggleCamera }}
-    screenShare={{ active: call.sharing, onToggle: call.toggleShare }}
-    hand={{ active: call.handUp, onToggle: call.toggleHand }}
-    reactions={{ onOpen: call.openReactions }}
-    captions={{ active: call.captions, onToggle: call.toggleCaptions }}
-    chat={{
-      active: call.chatOpen,
-      onToggle: call.toggleChat,
-      count: call.unread,
-    }}
-    people={{
-      active: call.peopleOpen,
-      onToggle: call.togglePeople,
-      count: call.size,
-    }}
-    onLeave={call.leave}
-  />
-)`
+<CallControls id="call">
+  <button type="button" aria-label="Microphone" aria-pressed="true" class={callControlButtonVariants()}>
+    <Microphone width="20" height="20" aria-hidden="true" />
+  </button>
+  <button
+    type="button"
+    data-leave
+    class={callControlButtonVariants({ tone: 'destructive', content: 'text' })}
+  >
+    Leave call
+  </button>
+</CallControls>
+
+<script>
+  document.querySelector('#call [data-leave]')?.addEventListener('click', () => {
+    window.location.assign('/')
+  })
+</script>`
 
 const devicesCode = `import {
   CallControls,
   callControlsMenuTriggerClass,
   DropdownMenu,
-  DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuTrigger,
 } from '@refraction-ui/react'
 
-const micMenu = (
+const microphoneMenu = (
   <DropdownMenu>
     <DropdownMenuTrigger asChild>
-      <button
-        type="button"
-        aria-label="Microphone options"
-        className={callControlsMenuTriggerClass}
-      >
+      <button type="button" aria-label="Microphone options" className={callControlsMenuTriggerClass}>
         <ChevronUpIcon />
       </button>
     </DropdownMenuTrigger>
@@ -251,8 +110,8 @@ const micMenu = (
         <DropdownMenuItem
           key={device.id}
           role="menuitemradio"
-          aria-checked={device.id === selectedId}
-          onSelect={() => selectMicrophone(device.id)}
+          aria-checked={device.id === selected}
+          onSelect={() => setSelected(device.id)}
         >
           {device.label}
         </DropdownMenuItem>
@@ -262,133 +121,52 @@ const micMenu = (
 )
 
 <CallControls
-  mic={{ active: micOn, onToggle: toggleMic, menu: micMenu }}
-  onLeave={leave}
+  mic={{ active: mic, onToggle: toggleMic, menu: microphoneMenu }}
+  camera={{ active: camera, onToggle: toggleCamera, menu: cameraMenu }}
 />`
+
+const buttonsCode = `<CallControls>
+  <CallControlButton
+    label="Microphone"
+    icon={mic ? <MicIcon /> : <MicOffIcon />}
+    tone={mic ? 'default' : 'destructive'}
+    pressed={mic}
+    onClick={toggleMic}
+  />
+  <CallControlButton label="Leave call" tone="destructive" onClick={leave} />
+</CallControls>`
+
+const brandCode = `/* Once for the whole app, or on any element around some of them. */
+.our-call {
+  --rfr-call-controls-bg: hsl(var(--foreground));
+  --rfr-call-controls-border: hsl(var(--background) / 0.2);
+  --rfr-call-controls-radius: 9999px;
+  --rfr-call-controls-button-bg: hsl(var(--background) / 0.16);
+  --rfr-call-controls-button-bg-hover: hsl(var(--background) / 0.28);
+  --rfr-call-controls-button-fg: hsl(var(--background));
+}`
 
 export default function CallControlsPage() {
   return (
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-            Component
-          </span>
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">Component</span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Call Controls</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          A meeting bottom toolbar with composable round control buttons — mic,
-          camera, screen-share, reactions, and a destructive leave/end button.
-          Fully accessible with role="toolbar", aria-label, and aria-pressed for
-          toggleable controls. Pass the controls as props instead and it becomes a
-          call dock: grouped, with counts, a leave button, device menu slots and a
-          More controls menu on narrow screens.
+          The bar at the bottom of a call: microphone and camera, the actions of the call, its panels, and a way out. It
+          shows the state your app gives it and tells you what was pressed.
         </p>
       </div>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Basic bar</h2>
-        <p className="text-sm text-muted-foreground">
-          Compose any set of <code className="text-xs bg-muted px-1 rounded">CallControlButton</code> elements
-          inside <code className="text-xs bg-muted px-1 rounded">CallControls</code>. The leave button uses
-          <code className="text-xs bg-muted px-1 rounded">tone="destructive"</code>.
-        </p>
-        <CallControlsExamples section="basic" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Toggled (muted) states</h2>
-        <p className="text-sm text-muted-foreground">
-          Pass <code className="text-xs bg-muted px-1 rounded">pressed</code> to mark a control as
-          toggled. Use <code className="text-xs bg-muted px-1 rounded">tone="active"</code> when on
-          and <code className="text-xs bg-muted px-1 rounded">tone="destructive"</code> when muted/off
-          to signal the disabled state with red.
-        </p>
-        <CallControlsExamples section="toggled" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">With leave button</h2>
-        <p className="text-sm text-muted-foreground">
-          The leave/end button always uses <code className="text-xs bg-muted px-1 rounded">tone="destructive"</code>.
-          It is not toggleable and therefore receives no <code className="text-xs bg-muted px-1 rounded">pressed</code> prop.
-        </p>
-        <CallControlsExamples section="leave" />
-      </section>
-
-      <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Call dock</h2>
         <p className="text-sm text-muted-foreground">
-          Pass the controls as props and <code className="text-xs bg-muted px-1 rounded">CallControls</code> draws them in three groups: the
-          microphone and camera, the call actions (share screen, raise hand, reactions, captions,
-          picture in picture, record) and the panel toggles (chat, participants), then a leave
-          button. A control renders only when you pass it, so the dock never shows a button that does
-          nothing. Each name stays the same and <code className="text-xs bg-muted px-1 rounded">aria-pressed</code> carries the state;
-          the microphone and camera turn red with a struck-through icon when they are off, recording
-          turns red while it runs, and the others light up while they are on.
+          Pass a control and it is there; leave it out and it is not. What is on lights up, a microphone or a camera that
+          is off is red with a struck-through icon, and a count sits over its icon.
         </p>
         <CallControlsExamples section="dock" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Narrow dock</h2>
-        <p className="text-sm text-muted-foreground">
-          When the dock&apos;s own width is under 600 px — a phone, or a call column narrowed by a
-          side panel — the call actions and panel toggles move into <code className="text-xs bg-muted px-1 rounded">More controls</code>,
-          which opens a panel of the same controls above the dock. The microphone, camera and leave
-          button stay in the bar. A dot on More controls means a collapsed control has a count.
-          The frame below is 360 px wide.
-        </p>
-        <CallControlsExamples section="narrow" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Device menus</h2>
-        <p className="text-sm text-muted-foreground">
-          The microphone and camera each take a <code className="text-xs bg-muted px-1 rounded">menu</code> slot that is joined to the
-          toggle into one capsule. Put a device picker&apos;s trigger there, styled with
-           <code className="text-xs bg-muted px-1 rounded">callControlsMenuTriggerClass</code> so it fills the capsule and takes its
-          colour. This example builds the picker from <code className="text-xs bg-muted px-1 rounded">DropdownMenu</code>.
-        </p>
-        <CallControlsExamples section="devices" />
-        <CodeBlock code={devicesCode} />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Accessibility</h2>
-        <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
-          <li>
-            The bar is a <code className="text-xs bg-muted px-1 rounded">toolbar</code> named &ldquo;Call controls&rdquo;. Every button
-            keeps its own tab stop, and the left and right arrows, Home and End move between them
-            too (reversed in a right-to-left layout). The dock&apos;s groups are named &ldquo;Audio
-            and video&rdquo;, &ldquo;Call actions&rdquo; and &ldquo;Panels&rdquo;.
-          </li>
-          <li>
-            Toggles keep one name — &ldquo;Microphone&rdquo;, &ldquo;Camera&rdquo;, &ldquo;Share
-            screen&rdquo;, &ldquo;Raise hand&rdquo; — and report on or off with
-             <code className="text-xs bg-muted px-1 rounded">aria-pressed</code>. A count is read with the name, as in
-            &ldquo;Chat (3)&rdquo;; the badge itself is hidden from assistive technology.
-          </li>
-          <li>
-            Off and recording are never colour alone: the microphone and camera switch to a
-            struck-through icon, and the More controls rows show a check mark for controls that
-            are on.
-          </li>
-          <li>
-            A pending control stays focusable and reports <code className="text-xs bg-muted px-1 rounded">aria-disabled</code>, so focus is
-            not lost while a device starts.
-          </li>
-          <li>
-            More controls reports <code className="text-xs bg-muted px-1 rounded">aria-expanded</code> and opens a named group of buttons
-            with focus on the first. Up and down arrows move between them; choosing one runs it,
-            closes the panel and returns focus to More controls, as does Escape. Pressing
-            outside or moving focus away also closes it.
-          </li>
-          <li>
-            The reactions trigger reports <code className="text-xs bg-muted px-1 rounded">aria-expanded</code> when you pass
-             <code className="text-xs bg-muted px-1 rounded">expanded</code>.
-          </li>
-        </ul>
       </section>
 
       <section className="space-y-3">
@@ -398,38 +176,83 @@ export default function CallControlsPage() {
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
-        <CodeBlock frameworks={{ react: usageCode, astro: '<!-- Astro implementation pending -->' }} />
+        <p className="text-sm text-muted-foreground">
+          The sound and the picture stay in your call library. In Astro the bar takes buttons of your own, because every
+          control of the dock needs a handler.
+        </p>
+        <CodeBlock frameworks={{ react: usageCode, astro: astroCode }} />
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage: call dock</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Narrow dock</h2>
         <p className="text-sm text-muted-foreground">
-          The dock is React only, because every control takes a handler. Media and devices stay in
-          your call SDK; the dock only shows their state and calls you back.
+          Where the dock has less than 600 px, on a phone or beside an open panel, the actions and panels move into More
+          controls, which opens above the bar. A dot on it says that one of them has a count.
         </p>
-        <CodeBlock code={dockCode} />
+        <CallControlsExamples section="narrow" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Device menus</h2>
+        <p className="text-sm text-muted-foreground">
+          The microphone and the camera take a <code className="text-xs bg-muted px-1 rounded-sm">menu</code>, joined to them into one capsule. Give its button{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">callControlsMenuTriggerClass</code>, and it fills its half and takes the colour of the control.
+        </p>
+        <CallControlsExamples section="devices" />
+        <CodeBlock code={devicesCode} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Buttons of your own</h2>
+        <p className="text-sm text-muted-foreground">
+          For another set of controls, fill the bar with <code className="text-xs bg-muted px-1 rounded-sm">CallControlButton</code>. With an icon it is
+          round, without one it shows its label. Keep the label the same while it is on and off;{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">pressed</code> says which.
+        </p>
+        <CallControlsExamples section="buttons" />
+        <CodeBlock code={buttonsCode} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Keyboard and screen readers</h2>
+        <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
+          <li>
+            The bar is a toolbar named “Call controls”, and its groups are named “Audio and video”, “Call actions” and
+            “Panels”. Every button is a stop for the Tab key. In React the left and right arrows, Home and End move
+            between them too.
+          </li>
+          <li>
+            A control keeps one name and says whether it is on. A count is read with the name, as in “Chat (3)”.
+          </li>
+          <li>
+            More controls opens with the focus on its first row, and the up and down arrows move from there. Choosing a
+            row or pressing Escape closes it and brings the focus back; a press outside closes it too.
+          </li>
+        </ul>
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          The bar, its buttons and its counts are custom properties. Each one left out follows the theme;{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">callControlsTokens</code> lists them all. More controls looks like
+          every other menu and follows <code className="text-xs bg-muted px-1 rounded-sm">menuTokens</code>.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <div className="h-px bg-border" />
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">CallControls props</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Props</h2>
+        <h3 className="text-sm font-semibold text-foreground">CallControls</h3>
         <PropsTable props={callControlsProps} />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">CallControlButton props</h2>
-        <PropsTable props={callControlButtonProps} />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">CallControlsToggle and CallControlsMediaToggle</h2>
+        <h3 className="text-sm font-semibold text-foreground">CallControlsToggle and CallControlsMediaToggle</h3>
         <PropsTable props={toggleProps} />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">CallControlsReactions</h2>
+        <h3 className="text-sm font-semibold text-foreground">CallControlsReactions</h3>
         <PropsTable props={reactionsProps} />
+        <h3 className="text-sm font-semibold text-foreground">CallControlButton</h3>
+        <PropsTable props={callControlButtonProps} />
       </section>
     </div>
   )

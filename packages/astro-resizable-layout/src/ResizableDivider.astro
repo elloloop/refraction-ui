@@ -1,7 +1,7 @@
 ---
 /**
  * ResizableDivider — draggable handle between two panes.
- * Pointer events are handled by the parent ResizableLayout script.
+ * The parent ResizableLayout's script moves it, and fills in where it stands.
  */
 import { resizableDividerVariants } from '@refraction-ui/resizable-layout'
 import { cn } from '@refraction-ui/shared'
@@ -18,10 +18,14 @@ const { index, orientation = 'horizontal', class: className, ...props } = Astro.
 ---
 
 <div
-  role="separator"
-  aria-orientation={orientation}
-  tabindex="0"
   class={cn(resizableDividerVariants({ orientation }), className)}
   data-rfr-divider-index={index}
-  {...props}
+  {...{
+    role: 'separator',
+    // The line stands upright between panes that are side by side.
+    'aria-orientation': orientation === 'horizontal' ? 'vertical' : 'horizontal',
+    tabindex: '0',
+    ...props,
+  }}
+  data-rfr-divider-value={index}
 />

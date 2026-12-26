@@ -40,7 +40,7 @@ void main() {
     // Now it should show the editor, toolbar buttons
     expect(find.text('Save'), findsOneWidget);
     expect(find.text('Cancel'), findsOneWidget);
-    expect(find.text('bold'), findsOneWidget);
+    expect(find.byTooltip('Bold'), findsOneWidget);
 
     // There should be a TextField
     expect(find.byType(TextField), findsOneWidget);
@@ -118,13 +118,13 @@ void main() {
     await tester.tap(find.text('Text'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('bold'));
+    await tester.tap(find.byTooltip('Bold'));
     await tester.pumpAndSettle();
 
     // The text field should now contain the syntax
     expect(find.text('Text**'), findsWidgets);
 
-    await tester.tap(find.text('heading'));
+    await tester.tap(find.byTooltip('Heading'));
     await tester.pumpAndSettle();
 
     expect(find.text('Text**# '), findsWidgets);

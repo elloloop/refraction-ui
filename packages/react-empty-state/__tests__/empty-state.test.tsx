@@ -15,6 +15,13 @@ describe('EmptyState (React)', () => {
     expect(html).toContain('Try a different search')
   })
 
+  it('writes its title as the heading level that is asked for, and as h3 without one', () => {
+    const heading = (html: string) => /<(h\d)[^>]*>No results<\/\1>/.exec(html)?.[1]
+    expect(heading(renderToString(<EmptyState title="No results" />))).toBe('h3')
+    expect(heading(renderToString(<EmptyState as="h1" title="No results" />))).toBe('h1')
+    expect(heading(renderToString(<ConfirmationCard as="h2" title="No results" />))).toBe('h2')
+  })
+
   it('renders the icon', () => {
     const html = renderToString(
       React.createElement(EmptyState, {
@@ -32,14 +39,14 @@ describe('EmptyState (React)', () => {
         icon: React.createElement('span', null, 'i'),
       }),
     )
-    expect(html).toContain('bg-muted')
+    expect(html).toContain('bg-[var(--rfr-empty-state-icon-bg,')
     expect(html).toContain('data-tone="neutral"')
   })
 
   it.each([
-    ['success', 'bg-success/10'],
-    ['warning', 'bg-warning/10'],
-    ['danger', 'bg-destructive/10'],
+    ['success', 'bg-[var(--rfr-empty-state-success-icon-bg,'],
+    ['warning', 'bg-[var(--rfr-empty-state-warning-icon-bg,'],
+    ['danger', 'bg-[var(--rfr-empty-state-danger-icon-bg,'],
   ] as const)('applies %s tone chip class', (tone, klass) => {
     const html = renderToString(
       React.createElement(EmptyState, {
@@ -65,14 +72,14 @@ describe('EmptyState (React)', () => {
     const html = renderToString(
       React.createElement(EmptyState, { title: 'Empty', bordered: true }),
     )
-    expect(html).toContain('border-border')
+    expect(html).toContain('border-[color:var(--rfr-empty-state-border,')
   })
 
   it('is not bordered by default', () => {
     const html = renderToString(
       React.createElement(EmptyState, { title: 'Empty' }),
     )
-    expect(html).not.toContain('border-border')
+    expect(html).not.toContain('border-[color:var(--rfr-empty-state-border,')
   })
 
   it('applies custom className', () => {
@@ -91,7 +98,7 @@ describe('ConfirmationCard (React)', () => {
     const html = renderToString(
       React.createElement(ConfirmationCard, { title: 'Check your email' }),
     )
-    expect(html).toContain('border-border')
+    expect(html).toContain('border-[color:var(--rfr-empty-state-border,')
     expect(html).toContain('Check your email')
   })
 
@@ -102,6 +109,6 @@ describe('ConfirmationCard (React)', () => {
         bordered: false,
       }),
     )
-    expect(html).not.toContain('border-border')
+    expect(html).not.toContain('border-[color:var(--rfr-empty-state-border,')
   })
 })

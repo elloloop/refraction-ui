@@ -1,5 +1,64 @@
 import 'package:flutter/material.dart';
+import '../internal/field_status.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import 'field.dart';
+
+/// The message under a [RefractionForm] whose submission failed, down to the
+/// pixel. What a form leaves out comes from the theme's tokens.
+class RefractionFormStyle
+    extends RefractionComponentStyle<RefractionFormStyle> {
+  /// The text and the icon.
+  final Color? errorColor;
+
+  /// The fill.
+  final Color? errorBackground;
+
+  /// The outline.
+  final Color? errorBorderColor;
+
+  /// The outline's width.
+  final double? borderWidth;
+
+  /// The corners.
+  final BorderRadius? borderRadius;
+
+  /// The room around the text and the icon.
+  final EdgeInsetsGeometry? padding;
+
+  /// The room between the form and the message.
+  final double? gap;
+
+  /// The text, on top of the theme's. Its color is [errorColor].
+  final TextStyle? textStyle;
+
+  /// Creates a style. Everything is optional.
+  const RefractionFormStyle({
+    this.errorColor,
+    this.errorBackground,
+    this.errorBorderColor,
+    this.borderWidth,
+    this.borderRadius,
+    this.padding,
+    this.gap,
+    this.textStyle,
+  });
+
+  @override
+  RefractionFormStyle merge(RefractionFormStyle? other) {
+    if (other == null) return this;
+    return RefractionFormStyle(
+      errorColor: errorColor ?? other.errorColor,
+      errorBackground: errorBackground ?? other.errorBackground,
+      errorBorderColor: errorBorderColor ?? other.errorBorderColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      borderRadius: borderRadius ?? other.borderRadius,
+      padding: padding ?? other.padding,
+      gap: gap ?? other.gap,
+      textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
+    );
+  }
+}
 
 /// An inherited widget that exposes the form state down the widget tree.
 class RefractionFormScope extends InheritedWidget {
@@ -34,6 +93,9 @@ class RefractionFormScope extends InheritedWidget {
 /// Use [RefractionForm] to group inputs and provide a unified submission process.
 /// It automatically catches errors thrown by [onSubmit], displays them using
 /// [RefractionTheme], and exposes [isLoading] to children (e.g. for buttons).
+///
+/// Its fields are a [RefractionTextFormField] for text and a
+/// [RefractionFormField] for any other value.
 class RefractionForm extends StatefulWidget {
   /// The future to execute when the form is submitted and valid.
   final Future<void> Function()? onSubmit;
@@ -57,6 +119,9 @@ class RefractionForm extends StatefulWidget {
   /// An optional key to use for the underlying [Form].
   final GlobalKey<FormState>? formKey;
 
+  /// The look of this one form's error message, before the theme's own style.
+  final RefractionFormStyle? style;
+
   /// Creates a [RefractionForm].
   const RefractionForm({
     super.key,
@@ -67,6 +132,7 @@ class RefractionForm extends StatefulWidget {
     this.onSuccess,
     this.showErrorMessage = true,
     this.formKey,
+    this.style,
   });
 
   /// The state from the closest instance of this class that encloses the given
@@ -89,6 +155,7 @@ class RefractionForm extends StatefulWidget {
   State<RefractionForm> createState() => RefractionFormState();
 }
 
+/// The state of a [RefractionForm]: it validates, submits and holds the error.
 class RefractionFormState extends State<RefractionForm> {
   late final GlobalKey<FormState> _formKey;
   bool _isLoading = false;
@@ -165,8 +232,6 @@ class RefractionFormState extends State<RefractionForm> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context);
-
     final form = Form(
       key: _formKey,
       autovalidateMode: widget.autovalidateMode,
@@ -176,41 +241,9 @@ class RefractionFormState extends State<RefractionForm> {
         children: [
           widget.child,
           if (widget.showErrorMessage && _errorMessage != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 16.0),
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: theme.colors.destructive.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(theme.borderRadius),
-                  border: Border.all(
-                    color: theme.colors.destructive.withValues(alpha: 0.2),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.error_outline,
-                      size: 16,
-                      color: theme.colors.destructive,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        _errorMessage!.replaceFirst(
-                          RegExp(r'^Exception: '),
-                          '',
-                        ),
-                        style: theme.data.textStyle.copyWith(
-                          color: theme.colors.destructive,
-                          fontSize: 14.0,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            _FormError(
+              message: _errorMessage!.replaceFirst(RegExp(r'^Exception: '), ''),
+              style: widget.style,
             ),
         ],
       ),
@@ -224,3 +257,297 @@ class RefractionFormState extends State<RefractionForm> {
     );
   }
 }
+
+/// A [RefractionField] in a [Form]: it holds a value, validates and saves it with
+/// the form, and shows what [validator] says under the control.
+///
+/// It fits every control that shows a value and tells a new one, such as a
+/// [RefractionSelect] or a [RefractionCheckbox]. Text goes in a
+/// [RefractionTextFormField].
+///
+/// ```dart
+/// RefractionFormField<String>(
+///   label: 'Country',
+///   required: true,
+///   validator: (country) => country == null ? 'Choose a country.' : null,
+///   onSaved: (country) => address.country = country!,
+///   builder: (field) => RefractionSelect<String>(
+///     value: field.value,
+///     items: countries,
+///     onChanged: field.didChange,
+///   ),
+/// )
+///
+/// RefractionFormField<bool>(
+///   label: 'I agree to the terms',
+///   layout: RefractionFieldLayout.inline,
+///   initialValue: false,
+///   validator: (agreed) => agreed! ? null : 'Agree to the terms to go on.',
+///   builder: (field) => RefractionCheckbox(
+///     value: field.value!,
+///     onChanged: field.didChange,
+///   ),
+/// )
+/// ```
+class RefractionFormField<T> extends FormField<T> {
+  /// The name of the control.
+  final String label;
+
+  /// A few words of help. An error takes their place.
+  final String? hint;
+
+  /// Whether the label says that a value is needed. The [validator] checks it.
+  final bool required;
+
+  /// Whether the label says that no value is needed.
+  final bool optional;
+
+  /// The words that mark an [optional] field.
+  final String optionalLabel;
+
+  /// Where the label is.
+  final RefractionFieldLayout layout;
+
+  /// How the label looks.
+  final RefractionFieldLabelTone labelTone;
+
+  /// The look of this one field, before the theme's own style.
+  final RefractionFieldStyle? style;
+
+  /// Creates a field whose [builder] shows `field.value` and hands a new one to
+  /// `field.didChange`.
+  RefractionFormField({
+    super.key,
+    required this.label,
+    required FormFieldBuilder<T> builder,
+    this.hint,
+    this.required = false,
+    this.optional = false,
+    this.optionalLabel = '(optional)',
+    this.layout = RefractionFieldLayout.stacked,
+    this.labelTone = RefractionFieldLabelTone.standard,
+    this.style,
+    super.initialValue,
+    super.validator,
+    super.onSaved,
+    super.onReset,
+    super.forceErrorText,
+    super.enabled,
+    super.autovalidateMode,
+  }) : super(
+         builder: (field) => RefractionField(
+           label: label,
+           hint: hint,
+           error: field.errorText,
+           required: required,
+           optional: optional,
+           optionalLabel: optionalLabel,
+           layout: layout,
+           labelTone: labelTone,
+           style: style,
+           child: builder(field),
+         ),
+       );
+
+  @override
+  FormFieldState<T> createState() => _RefractionFormFieldState<T>();
+}
+
+class _RefractionFormFieldState<T> extends FormFieldState<T> {
+  String? _said;
+
+  @override
+  bool validate() {
+    final valid = super.validate();
+    // A form that validates its fields says the first error by itself, and not
+    // the others: a person hears those on the way through the fields.
+    if (Form.maybeOf(context) != null) _said = errorText;
+    return valid;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!hasError) _said = null;
+    return FieldErrorIsSaid(error: _said, child: super.build(context));
+  }
+}
+
+/// A [RefractionFormField] for text, in a [RefractionInput], a
+/// [RefractionTextarea] or a [RefractionPasswordField].
+///
+/// The value is the text of the controller that the [builder] is given.
+///
+/// ```dart
+/// RefractionTextFormField(
+///   label: 'Work email',
+///   required: true,
+///   validator: (text) =>
+///       text!.contains('@') ? null : 'Enter an address such as ada@example.com.',
+///   onSaved: (text) => account.email = text!,
+///   builder: (context, controller) => RefractionInput(
+///     controller: controller,
+///     keyboardType: TextInputType.emailAddress,
+///     onSubmitted: (_) => RefractionForm.of(context)?.submit(),
+///   ),
+/// )
+/// ```
+class RefractionTextFormField extends RefractionFormField<String> {
+  /// Holds the text, to read or change it from outside. Its text at the start is
+  /// the one that a reset brings back.
+  final TextEditingController? controller;
+
+  /// Creates a field whose [builder] puts the controller in a text control. The
+  /// [initialValue] is for a field without a [controller].
+  RefractionTextFormField({
+    super.key,
+    required super.label,
+    required Widget Function(
+      BuildContext context,
+      TextEditingController controller,
+    )
+    builder,
+    this.controller,
+    String? initialValue,
+    super.hint,
+    super.required,
+    super.optional,
+    super.optionalLabel,
+    super.layout,
+    super.labelTone,
+    super.style,
+    super.validator,
+    super.onSaved,
+    super.onReset,
+    super.forceErrorText,
+    super.enabled,
+    super.autovalidateMode,
+  }) : assert(controller == null || initialValue == null),
+       super(
+         initialValue: controller?.text ?? initialValue ?? '',
+         builder: (field) => builder(
+           field.context,
+           (field as _RefractionTextFormFieldState)._controller,
+         ),
+       );
+
+  @override
+  FormFieldState<String> createState() => _RefractionTextFormFieldState();
+}
+
+class _RefractionTextFormFieldState extends _RefractionFormFieldState<String> {
+  late final String _first;
+  TextEditingController? _own;
+
+  TextEditingController get _controller =>
+      (widget as RefractionTextFormField).controller ?? _own!;
+
+  @override
+  void initState() {
+    super.initState();
+    _first = widget.initialValue!;
+    if ((widget as RefractionTextFormField).controller == null) {
+      _own = TextEditingController(text: _first);
+    }
+    _controller.addListener(_onText);
+  }
+
+  @override
+  void didUpdateWidget(RefractionTextFormField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final controller = (widget as RefractionTextFormField).controller;
+    if (controller == oldWidget.controller) return;
+    final old = oldWidget.controller ?? _own!;
+    old.removeListener(_onText);
+    _own?.dispose();
+    _own = controller == null ? TextEditingController(text: old.text) : null;
+    _controller.addListener(_onText);
+    setValue(_controller.text);
+  }
+
+  @override
+  void dispose() {
+    (widget as RefractionTextFormField).controller?.removeListener(_onText);
+    _own?.dispose();
+    super.dispose();
+  }
+
+  void _onText() {
+    // Also told of a move of the cursor.
+    if (_controller.text != value) didChange(_controller.text);
+  }
+
+  @override
+  void didChange(String? value) {
+    super.didChange(value);
+    if (_controller.text != value) _controller.text = value ?? '';
+  }
+
+  @override
+  void reset() {
+    _controller.text = _first;
+    super.reset();
+    setValue(_first);
+  }
+}
+
+/// What went wrong, right under the form.
+class _FormError extends StatelessWidget {
+  final String message;
+  final RefractionFormStyle? style;
+
+  const _FormError({required this.message, required this.style});
+
+  @override
+  Widget build(BuildContext context) {
+    final data = RefractionTheme.of(context).data;
+    final colors = data.colors;
+    final style = RefractionComponentStyle.resolve(context, this.style);
+    final color = style?.errorColor ?? colors.destructiveText;
+    final text = data.resolvedTypography.body
+        .copyWith(fontWeight: FontWeight.w500)
+        .merge(style?.textStyle)
+        .copyWith(color: color);
+    final line =
+        MediaQuery.textScalerOf(context).scale(text.fontSize!) *
+        (text.height ?? 1);
+
+    return Padding(
+      padding: EdgeInsets.only(top: style?.gap ?? data.spacingLg),
+      // A screen reader says it as soon as it is there.
+      child: Semantics(
+        container: true,
+        liveRegion: true,
+        child: Container(
+          padding: style?.padding ?? EdgeInsets.all(data.spacingMd),
+          decoration: BoxDecoration(
+            color:
+                style?.errorBackground ??
+                colors.destructiveText.withValues(alpha: 0.1),
+            borderRadius:
+                style?.borderRadius ?? BorderRadius.circular(data.radiusSm),
+            border: Border.all(
+              color:
+                  style?.errorBorderColor ??
+                  colors.destructiveText.withValues(alpha: 0.2),
+              width: style?.borderWidth ?? data.borderWidth,
+            ),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: data.spacingSm,
+            children: [
+              // In the middle of the first line.
+              SizedBox(
+                height: line,
+                child: Icon(Icons.error_outline, size: _iconSize, color: color),
+              ),
+              Expanded(child: Text(message, style: text)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+const double _iconSize = 16;

@@ -142,14 +142,15 @@ test.describe('split button', () => {
     await expect(caret).toBeFocused()
     const ring = await caret.evaluate((el) => {
       const style = getComputedStyle(el)
-      return { boxShadow: style.boxShadow, zIndex: style.zIndex, focusVisible: el.matches(':focus-visible') }
+      return { outlineStyle: style.outlineStyle, outlineWidth: parseFloat(style.outlineWidth), zIndex: style.zIndex, focusVisible: el.matches(':focus-visible') }
     })
     expect(ring.focusVisible).toBe(true)
-    expect(ring.boxShadow).not.toBe('none')
+    expect(ring.outlineStyle).toBe('solid')
+    expect(ring.outlineWidth).toBeGreaterThanOrEqual(2)
     expect(ring.zIndex).toBe('10')
     await page.keyboard.press('Shift+Tab')
     await expect(action).toBeFocused()
-    expect(await action.evaluate((el) => getComputedStyle(el).boxShadow)).not.toBe('none')
+    expect(await action.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid')
   })
 
   test('the caret is a square as tall as the action, joined to it with square inner corners', async ({ page }) => {
@@ -210,11 +211,16 @@ test.describe('split button', () => {
     const { group, action, caret } = basic(page)
     const menu = page.getByRole('menu', { name: 'More save options' })
 
+    // With room below; without it the menu opens above.
+    await group.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
     await caret.click()
     await expect(menu).toBeVisible()
+    // It grows into place; measure where it comes to rest.
+    const settled = () => menu.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)).then(() => undefined))
+    await settled()
     let [m, c] = await Promise.all([rect(menu), rect(caret)])
     expect(m.y).toBeGreaterThanOrEqual(c.bottom)
-    expect(m.x).toBeCloseTo(Math.max(0, c.right - m.width), 0)
+    expect(m.x).toBeCloseTo(Math.max(8, c.right - m.width), 0) // it keeps 8 px from the edge of the window
     await page.keyboard.press('Escape')
 
     await group.evaluate((el) => el.setAttribute('dir', 'rtl'))
@@ -225,6 +231,7 @@ test.describe('split button', () => {
     expect(await caret.evaluate((el) => getComputedStyle(el).borderTopRightRadius)).toBe('0px')
     await caret.click()
     await expect(menu).toBeVisible()
+    await settled()
     ;[m, c] = await Promise.all([rect(menu), rect(caret)])
     expect(m.x).toBeCloseTo(c.x, 0)
   })

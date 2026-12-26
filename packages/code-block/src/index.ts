@@ -9,4 +9,5 @@ export {
   codeBlockVariants,
   codeBlockHeaderVariants,
   codeBlockContentVariants,
+  codeBlockTokens,
 } from './code-block.styles.js'

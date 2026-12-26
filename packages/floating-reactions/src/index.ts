@@ -9,6 +9,7 @@ export {
 } from './floating-reactions.js'
 
 export {
+  floatingReactionsTokens,
   floatingReactionsVariants,
   floatingReactionItemClass,
   floatingReactionLabelClass,

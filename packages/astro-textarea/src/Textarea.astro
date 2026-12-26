@@ -11,8 +11,11 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   readonly?: boolean
   required?: boolean
   rows?: number
+  /** The text it starts with. */
+  value?: string
+  /** Grow with the text up to this many rows, then scroll. */
   maxRows?: number
-  'aria-invalid'?: boolean
+  'aria-invalid'?: boolean | 'true' | 'false'
 }
 
 const {
@@ -23,7 +26,9 @@ const {
   required,
   rows,
   maxRows,
+  value,
   'aria-invalid': ariaInvalid,
+  style,
   ...props
 } = Astro.props
 
@@ -33,10 +38,14 @@ const api = createTextarea({
   required,
   rows,
   maxRows,
-  'aria-invalid': ariaInvalid === true ? true : undefined,
+  'aria-invalid': String(ariaInvalid) === 'true' ? true : undefined,
 })
 
 const classes = cn(textareaVariants({ size }), className)
+
+// A style of the page's own comes last, as text or as an object.
+const css = Object.entries(api.style).map(([name, value]) => `${name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}:${value}`).join(';')
+const styles = !css ? style : typeof style === 'string' ? `${css};${style}` : { ...api.style, ...(style as Record<string, string> | undefined) }
 ---
 
 <textarea
@@ -45,7 +54,6 @@ const classes = cn(textareaVariants({ size }), className)
   readonly={readonly}
   required={required}
   rows={rows}
-  {...api.ariaProps}
-  {...api.dataAttributes}
-  {...props}
-><slot /></textarea>
+  style={styles}
+  {...{ ...api.ariaProps, ...api.dataAttributes, ...props }}
+><slot>{value}</slot></textarea>

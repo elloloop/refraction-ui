@@ -50,12 +50,20 @@ export function RecordingStatus({ recording }: { recording: boolean }) {
 
 const code = 'text-xs bg-muted px-1 rounded'
 
+const brandCode = `/* Once for the whole app, or on any element around some of them. */
+:root {
+  --rfr-live-dot-bg: hsl(var(--primary));
+  --rfr-live-dot-radius: 2px;
+  --rfr-live-dot-size: 0.75rem;
+  --rfr-live-dot-duration: 2.4s;
+}`
+
 export default function LiveDotPage() {
   return (
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
@@ -73,6 +81,16 @@ export default function LiveDotPage() {
           around the dot; set it to <code className={code}>false</code> for a plain dot.
         </p>
         <LiveDotExamples section="basic" />
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
+        <InstallCommand frameworkPackages={{ react: '@refraction-ui/react' }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
+        <CodeBlock frameworks={{ react: usageCode }} />
       </section>
 
       <section className="space-y-4">
@@ -133,14 +151,13 @@ export default function LiveDotPage() {
         </ul>
       </section>
 
-      <section className="space-y-3">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
-        <InstallCommand frameworkPackages={{ react: '@refraction-ui/react' }} />
-      </section>
-
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
-        <CodeBlock frameworks={{ react: usageCode }} />
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          The colours, sizes, corners and pace are custom properties. Each one left out follows the theme;{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">liveDotTokens</code> lists them all.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <div className="h-px bg-border" />

@@ -1,0 +1,34 @@
+---
+import {
+  createSpinner,
+  SPINNER_ARC,
+  spinnerArcClass,
+  spinnerDrawingClass,
+  spinnerLabelClass,
+  spinnerTrackClass,
+  spinnerVariants,
+  type SpinnerSize,
+} from '@refraction-ui/spinner'
+import { cn } from '@refraction-ui/shared'
+
+interface Props extends astroHTML.JSX.HTMLAttributes {
+  size?: SpinnerSize
+  /**
+   * What a screen reader says while it turns. Default: "Loading". An empty one
+   * hides the spinner from it, for a spinner beside words that say the same.
+   * An `aria-label` is treated the same way.
+   */
+  label?: string
+}
+
+const { size, label, 'aria-label': ariaLabel, class: className, ...props } = Astro.props
+const api = createSpinner({ label: (label || ariaLabel) ?? label })
+---
+
+<span class={cn(spinnerVariants({ size }), className)} {...{ ...api.ariaProps, ...api.dataAttributes, ...props }}>
+  <svg class={spinnerDrawingClass} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <circle class={spinnerTrackClass} cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+    <path class={spinnerArcClass} fill="currentColor" d={SPINNER_ARC}></path>
+  </svg>
+  {api.label && <span class={spinnerLabelClass}>{api.label}</span>}
+</span>

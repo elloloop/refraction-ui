@@ -1,6 +1,50 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+
+import 'theme_sweep.dart';
+
+/// Three open files that can be opened and closed, the first with unsaved
+/// changes.
+class _Files extends StatefulWidget {
+  const _Files({this.style});
+  final RefractionEditorTabsStyle? style;
+
+  @override
+  State<_Files> createState() => _FilesState();
+}
+
+class _FilesState extends State<_Files> {
+  var _files = ['one', 'two', 'three'];
+  var _open = 'one';
+
+  @override
+  Widget build(BuildContext context) => RefractionEditorTabs(
+    style: widget.style,
+    activeId: _open,
+    onSelect: (id) => setState(() => _open = id),
+    onClose: (id) => setState(() {
+      _files = [..._files]..remove(id);
+      if (_open == id && _files.isNotEmpty) _open = _files.first;
+    }),
+    tabs: [
+      for (final name in _files)
+        EditorTabData(
+          id: name,
+          label: name,
+          closable: true,
+          dirty: name == 'one',
+          icon: const Icon(Icons.code),
+        ),
+    ],
+  );
+}
+
+Color _colorOf(WidgetTester tester, String label) =>
+    tester.widget<Text>(find.text(label)).style!.color!;
 
 void main() {
   Widget buildTestApp(Widget child) {
@@ -49,10 +93,189 @@ void main() {
     expect(selectedTab, equals('t2'));
 
     // Trigger close on t2
-    // Since close button is Text('×'), we can tap it
-    await tester.tap(find.text('×'));
+    await tester.tap(find.byIcon(Icons.close));
     await tester.pumpAndSettle();
 
     expect(closedTab, equals('t2'));
+  });
+
+  testWidgets('Tab stops at the open file, and the arrow keys open the next', (
+    tester,
+  ) async {
+    await tester.pumpWidget(buildTestApp(const _Files()));
+    final colors = RefractionThemeData.minimalLight().colors;
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(_colorOf(tester, 'one'), colors.mutedForeground);
+    expect(_colorOf(tester, 'two'), colors.foreground);
+    await tester.sendKeyEvent(LogicalKeyboardKey.end);
+    await tester.pumpAndSettle();
+    expect(_colorOf(tester, 'three'), colors.foreground);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(_colorOf(tester, 'one'), colors.foreground);
+  });
+
+  testWidgets('Delete closes the file with the focus, which goes on to the '
+      'open one', (tester) async {
+    await tester.pumpWidget(buildTestApp(const _Files()));
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+    await tester.pumpAndSettle();
+    expect(find.text('two'), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(
+      _colorOf(tester, 'three'),
+      RefractionThemeData.minimalLight().colors.foreground,
+    );
+  });
+
+  testWidgets('Delete leaves a file that cannot be closed', (tester) async {
+    final closed = <String>[];
+    await tester.pumpWidget(
+      buildTestApp(
+        RefractionEditorTabs(
+          tabs: const [EditorTabData(id: 't1', label: 'File 1')],
+          activeId: 't1',
+          onSelect: (_) {},
+          onClose: closed.add,
+        ),
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+    expect(closed, isEmpty);
+  });
+
+  testWidgets('with a mouse the close button shows under the pointer, in the '
+      'place of the dot', (tester) async {
+    await tester.pumpWidget(buildTestApp(const _Files()));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(400, 400));
+    await tester.pumpAndSettle();
+    double shown(String label) => tester
+        .widget<AnimatedOpacity>(
+          find.descendant(
+            of: find.bySemanticsLabel('Close $label'),
+            matching: find.byType(AnimatedOpacity),
+          ),
+        )
+        .opacity;
+    // The open file has unsaved changes: its dot is there.
+    expect([shown('one'), shown('two'), shown('three')], [0, 0, 0]);
+    final before = tester.getRect(find.text('two'));
+    await mouse.moveTo(tester.getCenter(find.text('one')));
+    await tester.pumpAndSettle();
+    expect([shown('one'), shown('two'), shown('three')], [1, 0, 0]);
+    expect(tester.getRect(find.text('two')), before);
+
+    // Where the button is not to be seen, a finger opens the file.
+    await tester.tapAt(tester.getCenter(find.bySemanticsLabel('Close three')));
+    await tester.pumpAndSettle();
+    expect(find.text('three'), findsOneWidget);
+    expect(
+      _colorOf(tester, 'three'),
+      RefractionThemeData.minimalLight().colors.foreground,
+    );
+  });
+
+  testWidgets('no tab moves when another is opened', (tester) async {
+    await tester.pumpWidget(buildTestApp(const _Files()));
+    List<Rect> places() => [
+      for (final name in ['one', 'two', 'three'])
+        tester.getRect(find.text(name)),
+    ];
+    final before = places();
+    await tester.tap(find.text('two'));
+    await tester.pumpAndSettle();
+    expect(places(), before);
+  });
+
+  testWidgets('a screen reader hears tabs, unsaved changes and the close '
+      'button', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(buildTestApp(const _Files()));
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('one, unsaved changes')),
+      isSemantics(
+        role: SemanticsRole.tab,
+        isSelected: true,
+        hasTapAction: true,
+      ),
+    );
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('two')),
+      isSemantics(
+        role: SemanticsRole.tab,
+        isSelected: false,
+        hasTapAction: true,
+      ),
+    );
+    final close = tester.getSemantics(find.bySemanticsLabel('Close two'));
+    expect(close, isSemantics(isButton: true, hasTapAction: true));
+    close.owner!.performAction(close.id, SemanticsAction.tap);
+    await tester.pumpAndSettle();
+    expect(find.text('two'), findsNothing);
+    handle.dispose();
+  });
+
+  testWidgets('its own style wins over the theme, and the theme over the '
+      'tokens', (tester) async {
+    final light = RefractionThemeData.minimalLight();
+    Future<(Color, double)> look(
+      List<RefractionComponentStyle<dynamic>> themed, [
+      RefractionEditorTabsStyle? own,
+    ]) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RefractionTheme(
+            data: light.copyWith(componentStyles: themed),
+            child: Scaffold(
+              body: Column(children: [_Files(style: own)]),
+            ),
+          ),
+        ),
+      );
+      return (
+        _colorOf(tester, 'two'),
+        tester.getSize(find.byType(RefractionEditorTabs)).height,
+      );
+    }
+
+    expect(await look(const []), (light.colors.mutedForeground, 36.0));
+    const themed = <RefractionComponentStyle<dynamic>>[
+      RefractionEditorTabsStyle(foreground: Color(0xFF112233), height: 40),
+    ];
+    expect(await look(themed), (const Color(0xFF112233), 40.0));
+    expect(
+      await look(
+        themed,
+        const RefractionEditorTabsStyle(foreground: Color(0xFF445566)),
+      ),
+      (const Color(0xFF445566), 40.0),
+    );
+  });
+
+  expectReadableInEveryTheme('a bar of open files', () => const _Files());
+
+  testWidgets('it is as wide as its tabs where the room has no end', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        const Align(
+          alignment: Alignment.topLeft,
+          child: Row(children: [_Files()]),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.getSize(find.byType(RefractionEditorTabs)).width,
+      lessThan(700),
+    );
   });
 }

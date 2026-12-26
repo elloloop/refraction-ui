@@ -46,7 +46,11 @@ const tabbableIndex = selectedIndex === -1 ? 0 : selectedIndex
 const { ariaProps, dataAttributes } = createRatingScale({ value, size })
 ---
 
-<div class={cn(ratingScaleVariants({ size }), className)} {...ariaProps} {...dataAttributes} {...rest}>
+<div
+  class={cn(ratingScaleVariants({ size }), className)}
+  data-rfr-rating-scale
+  {...{ 'aria-disabled': disabled || undefined, ...ariaProps, ...dataAttributes, ...rest }}
+>
   {minLabel && <span class={ratingScaleLabelClass}>{minLabel}</span>}
   <div class={ratingScaleTrackClass}>
     {
@@ -61,6 +65,7 @@ const { ariaProps, dataAttributes } = createRatingScale({ value, size })
             tabindex={index === tabbableIndex ? 0 : -1}
             disabled={disabled}
             data-state={checked ? 'checked' : 'unchecked'}
+            data-rfr-rating-scale-value={point.value}
             class={ratingScaleItemVariants({ size, state: checked ? 'checked' : 'unchecked' })}
           >
             {point.label ?? point.value}
@@ -71,3 +76,44 @@ const { ariaProps, dataAttributes } = createRatingScale({ value, size })
   </div>
   {maxLabel && <span class={ratingScaleLabelClass}>{maxLabel}</span>}
 </div>
+
+<script>
+  import { getNextRatingIndex, ratingScaleItemVariants, type RatingScaleSize } from '@refraction-ui/rating-scale'
+
+  function initRatingScales() {
+    document.querySelectorAll<HTMLElement>('[data-rfr-rating-scale]').forEach((scale) => {
+      if (scale.hasAttribute('data-rfr-rating-scale-init')) return
+      scale.setAttribute('data-rfr-rating-scale-init', '')
+
+      const size = scale.dataset.size as RatingScaleSize
+      const points = Array.from(scale.querySelectorAll<HTMLButtonElement>('[data-rfr-rating-scale-value]'))
+
+      function select(chosen: HTMLButtonElement) {
+        for (const point of points) {
+          const state = point === chosen ? 'checked' : 'unchecked'
+          point.setAttribute('aria-checked', String(point === chosen))
+          point.tabIndex = point === chosen ? 0 : -1
+          point.dataset.state = state
+          point.className = ratingScaleItemVariants({ size, state })
+        }
+        const value = Number(chosen.dataset.rfrRatingScaleValue)
+        scale.dataset.value = String(value)
+        scale.dispatchEvent(new CustomEvent('rfr-value-change', { detail: { value }, bubbles: true }))
+      }
+
+      points.forEach((point, index) => {
+        point.addEventListener('click', () => select(point))
+        point.addEventListener('keydown', (event) => {
+          const next = getNextRatingIndex(index, event.key, points.length)
+          if (next === index) return
+          event.preventDefault()
+          select(points[next])
+          points[next].focus()
+        })
+      })
+    })
+  }
+
+  initRatingScales()
+  document.addEventListener('astro:after-swap', initRatingScales)
+</script>

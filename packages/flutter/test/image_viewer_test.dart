@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -6,6 +7,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+
+import 'theme_sweep.dart';
+
+/// An image that never comes.
+class _Never extends ImageProvider<_Never> {
+  @override
+  Future<_Never> obtainKey(ImageConfiguration configuration) =>
+      SynchronousFuture(this);
+
+  @override
+  ImageStreamCompleter loadImage(_Never key, ImageDecoderCallback decode) =>
+      OneFrameImageStreamCompleter(Completer<ImageInfo>().future);
+}
 
 /// An image that is there at once, or fails to be.
 class _Picture extends ImageProvider<_Picture> {
@@ -456,4 +470,164 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byIcon(Icons.restart_alt).hitTestable(), findsOneWidget);
   });
+
+  testWidgets('an image that cannot load is not zoomed', (tester) async {
+    await tester.pumpWidget(
+      app(
+        viewer(
+          images: [
+            RefractionImageViewerImage(
+              image: _Picture(null),
+              alt: 'A map',
+              size: const Size(20, 10),
+            ),
+            ...pictures(1),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await press(tester, Icons.zoom_in);
+    await key(tester, LogicalKeyboardKey.equal);
+    expect(zoom(tester), 1);
+    expect(find.text('100%'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    // The next one is.
+    await press(tester, Icons.chevron_right);
+    await press(tester, Icons.zoom_in);
+    expect(zoom(tester), 1.5);
+  });
+
+  testWidgets('an image that takes long shows a ring, which can keep still', (
+    tester,
+  ) async {
+    for (final still in [false, true]) {
+      await tester.pumpWidget(
+        app(
+          viewer(
+            images: [RefractionImageViewerImage(image: _Never(), alt: 'A map')],
+          ),
+          still: still,
+        ),
+      );
+      final ring = find.byType(CircularProgressIndicator);
+      double seen() => tester
+          .widget<Opacity>(
+            find.ancestor(of: ring, matching: find.byType(Opacity)).first,
+          )
+          .opacity;
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(seen(), still ? 1 : 0);
+      await tester.pump(const Duration(seconds: 1));
+      expect(seen(), 1);
+      expect(
+        tester.widget<CircularProgressIndicator>(ring).value,
+        still ? isNotNull : isNull,
+      );
+      expect(find.bySemanticsLabel('A map'), findsOneWidget);
+    }
+  });
+
+  testWidgets('on a phone it fills the screen, with no corners', (
+    tester,
+  ) async {
+    Material surface() => tester.widget<Material>(
+      find
+          .descendant(
+            of: find.byType(RefractionImageViewer),
+            matching: find.byType(Material),
+          )
+          .first,
+    );
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final (size, fills) in [
+      (const Size(390, 844), true),
+      (const Size(1200, 800), false),
+    ]) {
+      tester.view.physicalSize = size;
+      await tester.pumpWidget(
+        app(
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () =>
+                  RefractionImageViewer.show(context, images: pictures()),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      final shape = surface().shape! as RoundedRectangleBorder;
+      expect(shape.borderRadius == BorderRadius.zero, fills);
+      expect(shape.side == BorderSide.none, fills);
+      expect(tester.getSize(find.byType(RefractionImageViewer)) == size, fills);
+      await press(tester, Icons.close);
+    }
+  });
+
+  testWidgets('its own style comes first, then the theme, then the tokens', (
+    tester,
+  ) async {
+    final data = RefractionThemeData.light();
+    Future<void> show(
+      RefractionImageViewerStyle? style, {
+      List<RefractionComponentStyle> themed = const [],
+    }) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RefractionTheme(
+            data: data.copyWith(componentStyles: themed),
+            child: RefractionImageViewer(
+              images: pictures(1),
+              onClose: () {},
+              style: style,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Color? bar() => tester
+        .widget<Material>(
+          find
+              .descendant(
+                of: find.byType(RefractionImageViewer),
+                matching: find.byType(Material),
+              )
+              .first,
+        )
+        .color;
+    double? caption() => DefaultTextStyle.of(
+      tester.element(find.text('The first one')),
+    ).style.fontSize;
+
+    await show(null);
+    expect(bar(), data.colors.background);
+    const themed = [
+      RefractionImageViewerStyle(
+        barBackground: Colors.teal,
+        captionStyle: TextStyle(fontSize: 18),
+      ),
+    ];
+    await show(null, themed: themed);
+    expect(bar(), Colors.teal);
+    expect(caption(), 18);
+    await show(
+      const RefractionImageViewerStyle(barBackground: Colors.indigo),
+      themed: themed,
+    );
+    expect(bar(), Colors.indigo);
+    expect(caption(), 18);
+  });
+
+  expectReadableInEveryTheme(
+    'a set, with a caption',
+    () => SizedBox(
+      height: 400,
+      child: RefractionImageViewer(images: pictures(), onClose: () {}),
+    ),
+  );
 }

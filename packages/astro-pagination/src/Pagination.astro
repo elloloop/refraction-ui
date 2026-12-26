@@ -8,8 +8,10 @@ import {
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
-  /** Current page, 1-based. Clamped into `[1, totalPages]` (default 1). */
+  /** Current page, 1-based, for a page that draws the next one itself: a press only sends `rfr-page-change`. */
   page?: number
+  /** Page to start with where the pagination keeps it itself (default 1). */
+  defaultPage?: number
   /** Total number of pages (default 1). */
   totalPages?: number
   /** Pages shown on each side of the current page (default 1). */
@@ -19,7 +21,8 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
 }
 
 const {
-  page = 1,
+  page,
+  defaultPage = 1,
   totalPages = 1,
   siblingCount = 1,
   disabled = false,
@@ -27,16 +30,15 @@ const {
   ...props
 } = Astro.props
 
-const api = createPagination({ page, totalPages, siblingCount })
+const api = createPagination({ page: page ?? defaultPage, totalPages, siblingCount })
 ---
 
 <div
   data-rfr-pagination
   data-rfr-pagination-disabled={disabled ? '' : undefined}
+  data-rfr-pagination-siblings={page === undefined && !Astro.slots.has('default') ? siblingCount : undefined}
   class={cn(paginationVariants(), className)}
-  {...api.ariaProps}
-  {...api.dataAttributes}
-  {...props}
+  {...{ ...api.ariaProps, ...api.dataAttributes, ...props }}
 >
   {Astro.slots.has('default') ? (
     <slot />
@@ -78,25 +80,73 @@ const api = createPagination({ page, totalPages, siblingCount })
       >
         Next
       </button>
+      {page === undefined && (
+        <template data-rfr-pagination-gap set:html={`<span aria-hidden="true" class="${paginationEllipsisClass}">…</span>`} />
+      )}
     </>
   )}
 </div>
 
 <script>
-  document.querySelectorAll<HTMLElement>('[data-rfr-pagination]').forEach((root) => {
-    if (root.hasAttribute('data-rfr-pagination-init')) return
-    root.setAttribute('data-rfr-pagination-init', '')
+  import { createPagination, paginationItemVariants } from '@refraction-ui/pagination'
 
-    // SSR-static component: activation is delivered as a bubbling
-    // `rfr-page-change` CustomEvent; the consumer re-renders (or navigates)
-    // with the requested page. The DOM is never mutated here.
-    root.addEventListener('click', (e) => {
-      if (root.hasAttribute('data-rfr-pagination-disabled')) return
-      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-rfr-page]')
-      if (!btn || btn.disabled) return
-      const page = parseInt(btn.getAttribute('data-rfr-page') || '', 10)
-      if (Number.isNaN(page) || String(page) === root.getAttribute('data-page')) return
-      root.dispatchEvent(new CustomEvent('rfr-page-change', { detail: { page }, bubbles: true }))
+  function initPaginations() {
+    document.querySelectorAll<HTMLElement>('[data-rfr-pagination]').forEach((root) => {
+      if (root.hasAttribute('data-rfr-pagination-init')) return
+      root.setAttribute('data-rfr-pagination-init', '')
+
+      const gap = root.querySelector<HTMLTemplateElement>('[data-rfr-pagination-gap]')
+
+      function show(page: number) {
+        const api = createPagination({
+          page,
+          totalPages: Number(root.dataset.totalPages),
+          siblingCount: Number(root.dataset.rfrPaginationSiblings),
+        })
+        const focused = document.activeElement
+        const buttons = [...root.querySelectorAll<HTMLButtonElement>('[data-rfr-page]')]
+        const [previous, next] = [buttons.shift()!, buttons.pop()!]
+        const numbered = api.items.map((item) => {
+          if (item.type === 'ellipsis') return gap!.content.cloneNode(true)
+          const state = item.page === api.page ? 'current' : 'default'
+          const button =
+            buttons.find((one) => Number(one.dataset.rfrPage) === item.page) ?? (buttons[0].cloneNode() as HTMLButtonElement)
+          button.removeAttribute('aria-current')
+          for (const [name, value] of Object.entries(api.getPageAria(item.page))) button.setAttribute(name, String(value))
+          button.dataset.state = state
+          button.dataset.rfrPage = button.textContent = String(item.page)
+          button.className = paginationItemVariants({ state })
+          return button
+        })
+        previous.dataset.rfrPage = String(api.previousPage)
+        previous.disabled = !api.canGoPrevious
+        next.dataset.rfrPage = String(api.nextPage)
+        next.disabled = !api.canGoNext
+        root.dataset.page = String(api.page)
+        root.replaceChildren(previous, ...numbered, next, gap!)
+        // What is put in its place anew loses the focus.
+        if (focused instanceof HTMLElement && root.contains(focused)) focused.focus()
+      }
+
+      // From a script on the page: goes to a page, or takes another number of pages, and does not send it back.
+      if (gap) root.addEventListener('rfr-pagination-update', (e) => {
+        const { page, totalPages } = (e as CustomEvent<{ page?: number; totalPages?: number }>).detail
+        if (totalPages !== undefined) root.dataset.totalPages = String(totalPages)
+        show(page ?? Number(root.dataset.page))
+      })
+
+      root.addEventListener('click', (e) => {
+        if (root.hasAttribute('data-rfr-pagination-disabled')) return
+        const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-rfr-page]')
+        if (!btn || btn.disabled) return
+        const page = parseInt(btn.getAttribute('data-rfr-page') || '', 10)
+        if (Number.isNaN(page) || String(page) === root.getAttribute('data-page')) return
+        if (gap) show(page)
+        root.dispatchEvent(new CustomEvent('rfr-page-change', { detail: { page }, bubbles: true }))
+      })
     })
-  })
+  }
+
+  initPaginations()
+  document.addEventListener('astro:after-swap', initPaginations)
 </script>

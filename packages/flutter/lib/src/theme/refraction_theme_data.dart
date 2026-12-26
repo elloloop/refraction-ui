@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'refraction_colors.dart';
+import 'refraction_component_style.dart';
 import 'refraction_typography.dart';
 
 /// The full visual configuration for a Refraction UI app.
@@ -55,6 +56,25 @@ class RefractionThemeData {
   // them, and every derived default equals the value components already used,
   // so appearance is unchanged until a consumer opts in.
   // ---------------------------------------------------------------------------
+
+  /// Styles that correct one kind of component each; see
+  /// [RefractionComponentStyle]. At most one of each kind is read, the last.
+  final List<RefractionComponentStyle<dynamic>> componentStyles;
+
+  /// How long a change of state takes: a hover, a press, a toggle.
+  final Duration motionDuration;
+
+  /// The curve of a change of state.
+  final Curve motionCurve;
+
+  /// The width of a border.
+  final double borderWidth;
+
+  /// The width of the ring that shows keyboard focus.
+  final double focusRingWidth;
+
+  /// How strong a disabled component is drawn, from 0 to 1.
+  final double disabledOpacity;
 
   final List<BoxShadow>? _softShadow;
   final List<BoxShadow>? _heavyShadow;
@@ -155,6 +175,10 @@ class RefractionThemeData {
   RefractionTypography get resolvedTypography =>
       typography.resolveFontFamily(fontFamily);
 
+  /// The style of one kind of component in this theme, or `null`.
+  T? componentStyle<T extends RefractionComponentStyle<T>>() =>
+      componentStyles.whereType<T>().lastOrNull;
+
   /// Creates a [RefractionThemeData] from explicit tokens.
   ///
   /// Only [colors] is required; [borderRadius] defaults to `8.0`, the shadow
@@ -167,6 +191,12 @@ class RefractionThemeData {
     this.borderRadius = 8.0,
     this.fontFamily,
     this.typography = const RefractionTypography(),
+    this.componentStyles = const <RefractionComponentStyle<dynamic>>[],
+    this.motionDuration = const Duration(milliseconds: 200),
+    this.motionCurve = Curves.easeInOut,
+    this.borderWidth = 1.0,
+    this.focusRingWidth = 2.0,
+    this.disabledOpacity = 0.5,
     List<BoxShadow>? softShadow,
     List<BoxShadow>? heavyShadow,
     List<BoxShadow>? elevationSm,
@@ -408,6 +438,12 @@ class RefractionThemeData {
     double? borderRadius,
     String? fontFamily,
     RefractionTypography? typography,
+    List<RefractionComponentStyle<dynamic>>? componentStyles,
+    Duration? motionDuration,
+    Curve? motionCurve,
+    double? borderWidth,
+    double? focusRingWidth,
+    double? disabledOpacity,
     List<BoxShadow>? softShadow,
     List<BoxShadow>? heavyShadow,
     List<BoxShadow>? elevationSm,
@@ -434,6 +470,12 @@ class RefractionThemeData {
       borderRadius: borderRadius ?? this.borderRadius,
       fontFamily: fontFamily ?? this.fontFamily,
       typography: typography ?? this.typography,
+      componentStyles: componentStyles ?? this.componentStyles,
+      motionDuration: motionDuration ?? this.motionDuration,
+      motionCurve: motionCurve ?? this.motionCurve,
+      borderWidth: borderWidth ?? this.borderWidth,
+      focusRingWidth: focusRingWidth ?? this.focusRingWidth,
+      disabledOpacity: disabledOpacity ?? this.disabledOpacity,
       // Scale tokens carry their raw override state (never the derived
       // default) so an untouched tier keeps deriving from the base tokens.
       softShadow: softShadow ?? _softShadow,

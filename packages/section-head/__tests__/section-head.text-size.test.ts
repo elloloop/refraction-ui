@@ -9,6 +9,6 @@ const PIXEL_TEXT = /\btext-\[\d+(?:\.\d+)?px\]/
 describe('SectionHead text size', () => {
   it('sizes the kicker in rem', () => {
     expect(sectionHeadKickerClass).not.toMatch(PIXEL_TEXT)
-    expect(sectionHeadKickerClass).toContain('text-[0.6875rem]')
+    expect(sectionHeadKickerClass).toContain('text-[length:var(--rfr-section-head-kicker-font-size,0.6875rem)]')
   })
 })

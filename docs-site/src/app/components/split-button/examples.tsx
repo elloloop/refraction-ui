@@ -97,6 +97,7 @@ const variants: SplitButtonVariant[] = [
   'soft',
   'tertiary',
   'destructive',
+  'link',
 ]
 
 function VariantsExample() {
@@ -172,12 +173,12 @@ function IconExample() {
 
 // Outlines each part's invisible hit-area extender so the 44 px target is visible.
 const revealHitArea =
-  '[&_[data-split-button-hit-area]]:outline-dashed [&_[data-split-button-hit-area]]:outline-1 [&_[data-split-button-hit-area]]:outline-primary'
+  '[&_[data-split-button-hit-area]]:outline-dashed [&_[data-split-button-hit-area]]:outline-1 [&_[data-split-button-hit-area]]:outline-ring'
 
 function TapTargetExample() {
   return (
     <div className={`${frame} space-y-4`}>
-      <div className={`flex flex-wrap items-center gap-8 ${revealHitArea}`}>
+      <div className={`flex flex-wrap items-center gap-x-10 gap-y-6 ${revealHitArea}`}>
         <SplitButton size="xs" variant="outline" aria-label="Reply, 28 px visual">
           <SplitButtonAction>Reply</SplitButtonAction>
           <SplitButtonTrigger label="More reply options" />

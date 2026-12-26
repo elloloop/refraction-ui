@@ -83,6 +83,55 @@ export function isJumpToLatestAtEnd(
   })
 }
 
+// ---- following the end -------------------------------------------------------
+
+/** What rounding leaves between a scroller that is at its very end and that end, in px. */
+const END_ROUNDING = 1
+
+/** Whether the reader of a plain scroller follows its end, and where it stood last. */
+export interface JumpToLatestFollowState {
+  following: boolean
+  /** `null` before the first measurement, and while the scroller is not laid out. */
+  metrics: JumpToLatestScrollMetrics | null
+}
+
+/** Nothing measured yet: the first measurement says whether the reader is at the end. */
+export function createJumpToLatestFollowState(): JumpToLatestFollowState {
+  return { following: false, metrics: null }
+}
+
+/**
+ * Whether the reader follows the end now, so that content which grows without a
+ * new item (an answer that is still being written) can keep them there.
+ *
+ * Reaching the end starts it, and only scrolling up stops it. Content that grows
+ * moves the end away from the reader without moving the reader, so it changes
+ * nothing. The first pixel up counts, also within `threshold`: otherwise text
+ * that keeps growing would pull back everybody who starts to scroll up slowly.
+ */
+export function updateJumpToLatestFollow(
+  state: JumpToLatestFollowState,
+  { scrollTop, clientHeight, scrollHeight }: JumpToLatestScrollMetrics,
+  threshold: number = JUMP_TO_LATEST_DEFAULT_THRESHOLD,
+): JumpToLatestFollowState {
+  // Under `display: none` everything is 0. That says nothing about the reader.
+  if (clientHeight === 0 && scrollHeight === 0) return { following: state.following, metrics: null }
+
+  const metrics = { scrollTop, clientHeight, scrollHeight }
+  const before = state.metrics
+  const nearEnd = isJumpToLatestAtEnd(metrics, threshold)
+  if (!before) return { following: state.following || nearEnd, metrics }
+
+  const left = distanceToEnd(metrics)
+  if (left <= END_ROUNDING) return { following: true, metrics }
+  if (scrollTop < before.scrollTop && left > distanceToEnd(before)) return { following: false, metrics }
+  return { following: state.following || (scrollTop > before.scrollTop && nearEnd), metrics }
+}
+
+function distanceToEnd({ scrollTop, clientHeight, scrollHeight }: JumpToLatestScrollMetrics): number {
+  return scrollHeight - clientHeight - scrollTop
+}
+
 /** The behaviour a jump should use: smooth by default, instant under reduced motion. */
 export function resolveJumpToLatestScrollBehavior(
   prefersReducedMotion: boolean,

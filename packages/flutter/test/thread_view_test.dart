@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+
+import 'theme_sweep.dart';
+import 'widget_test_helper.dart';
 
 void main() {
   group('RefractionThreadView', () {
@@ -354,5 +358,129 @@ void main() {
       // Should show 'Z' as fallback
       expect(find.text('Z'), findsOneWidget);
     });
+  });
+
+  final thread = [
+    RefractionThreadMessageData(
+      id: '1',
+      author: const RefractionThreadMessageAuthor(id: 'u1', name: 'Ada'),
+      content: 'The plans',
+      timestamp: DateTime(2026, 1, 1, 10),
+      edited: true,
+      attachments: const [
+        RefractionThreadMessageAttachment(
+          id: 'f',
+          name: 'plans.pdf',
+          url: '',
+          type: 'application/pdf',
+          size: 2048,
+        ),
+      ],
+      reactions: const [
+        RefractionThreadMessageReaction(
+          emoji: '👍',
+          count: 2,
+          userReacted: true,
+        ),
+        RefractionThreadMessageReaction(
+          emoji: '🎉',
+          count: 1,
+          userReacted: false,
+        ),
+      ],
+      replies: [
+        RefractionThreadMessageData(
+          id: '2',
+          author: const RefractionThreadMessageAuthor(id: 'u2', name: 'Ben'),
+          content: 'Thanks',
+          timestamp: DateTime(2026, 1, 1, 10, 5),
+        ),
+      ],
+    ),
+  ];
+
+  expectReadableInEveryTheme(
+    'a thread',
+    () => RefractionThreadView(messages: thread, onReply: (_) {}),
+  );
+
+  testWidgets('its own style wins over the one of the theme, field by field', (
+    tester,
+  ) async {
+    const brand = Color(0xFF112233);
+    const own = Color(0xFF445566);
+    Future<void> show([RefractionThreadViewStyle? style]) => tester.pumpWidget(
+      themed(
+        RefractionThreadView(messages: thread, style: style),
+        theme: RefractionThemeData.light().copyWith(
+          componentStyles: const [
+            RefractionThreadViewStyle(
+              nameStyle: TextStyle(color: brand),
+              textStyle: TextStyle(color: brand, fontSize: 17),
+            ),
+          ],
+        ),
+      ),
+    );
+    TextStyle style(String text) => tester.widget<Text>(find.text(text)).style!;
+
+    await show();
+    expect(style('Ada').color, brand);
+    expect(style('The plans').color, brand);
+    expect(style('The plans').fontSize, 17);
+
+    await show(
+      const RefractionThreadViewStyle(textStyle: TextStyle(color: own)),
+    );
+    expect(style('Ada').color, brand);
+    expect(style('The plans').color, own);
+    expect(style('The plans').fontSize, 17);
+  });
+
+  testWidgets('Reply shows under the mouse, by keyboard and without a mouse', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(RefractionThreadView(messages: thread, onReply: (_) {})),
+    );
+    double shown() => tester
+        .widget<AnimatedOpacity>(
+          find.ancestor(
+            of: find.text('Reply'),
+            matching: find.byType(AnimatedOpacity),
+          ),
+        )
+        .opacity;
+    expect(shown(), 1, reason: 'nothing can hover');
+
+    final mouse = await hover(tester, find.text('The plans'));
+    expect(shown(), 1);
+    await mouse.moveTo(Offset.zero);
+    await tester.pumpAndSettle();
+    expect(shown(), 0);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(shown(), 1);
+  });
+
+  testWidgets('the replies are behind a button that says so', (tester) async {
+    await tester.pumpWidget(themed(RefractionThreadView(messages: thread)));
+    final toggle = find.text('1 reply');
+    expect(
+      tester.getSemantics(toggle),
+      isSemantics(isButton: true, hasExpandedState: true, isExpanded: false),
+    );
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSemantics(toggle),
+      isSemantics(isButton: true, hasExpandedState: true, isExpanded: true),
+    );
+    // The face of an answer stands under the words it answers.
+    expect(
+      tester.getTopLeft(find.byType(RefractionAvatar).last).dx,
+      tester.getTopLeft(find.text('The plans')).dx,
+    );
   });
 }

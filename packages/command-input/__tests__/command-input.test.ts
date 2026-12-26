@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { CommandInput } from '../src/command-input.js'
 import type { CommandInputOptions } from '../src/command-input.js'
+import { commandInputFieldClass, commandInputTokens } from '../src/command-input.styles.js'
 
 const slashTrigger = { char: '/' }
 
@@ -114,5 +115,28 @@ describe('CommandInput commit/cancel', () => {
     expect(onCommandCancel).toHaveBeenCalledTimes(1)
     expect(input.getState().activeTrigger).toBeNull()
     expect(input.getState().activeCommandText).toBeNull()
+  })
+})
+
+describe('CommandInput options', () => {
+  it('can change while a command is being typed', () => {
+    const before = vi.fn()
+    const after = vi.fn()
+    const input = makeInput({ onCommandCommit: before })
+    input.handleInput('/help', 5)
+    input.setOptions({ onCommandCommit: after })
+    input.handleKeyDown('Enter')
+
+    expect(before).not.toHaveBeenCalled()
+    expect(after).toHaveBeenCalledWith(slashTrigger, 'help')
+  })
+})
+
+describe('commandInputTokens', () => {
+  it('are all read by the field, with the declared fallback', () => {
+    const classes = commandInputFieldClass.replaceAll('_-_', ' - ')
+    for (const { variable, fallback } of Object.values(commandInputTokens.tokens)) {
+      expect(classes).toContain(`var(${variable},${fallback})`)
+    }
   })
 })

@@ -1,98 +1,118 @@
 'use client'
 
+import * as React from 'react'
 import { Input } from '@refraction-ui/react-input'
+import { Glyph } from '../cast'
 
 interface InputExamplesProps {
-  section: 'sizes' | 'types' | 'states'
+  section: 'form' | 'sizes' | 'types' | 'states'
+}
+
+const frame = 'rounded-[var(--card-radius,var(--radius))] border border-border bg-card p-6 sm:p-8'
+
+/** A name above an input and a line of help or an error below it. */
+function Labelled({ id, label, help, error, children }: {
+  id: string
+  label: string
+  help?: string
+  error?: string
+  children: React.ReactNode
+}) {
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-foreground">
+        {label}
+      </label>
+      {children}
+      {(help || error) && (
+        <p id={`${id}-help`} className={`mt-1.5 text-xs ${error ? 'text-destructive-text' : 'text-muted-foreground'}`}>
+          {error ?? help}
+        </p>
+      )}
+    </div>
+  )
 }
 
 export function InputExamples({ section }: InputExamplesProps) {
+  if (section === 'form') {
+    return (
+      <div className={frame}>
+        <div className="grid max-w-md gap-5">
+          <Labelled id="input-workspace" label="Workspace name" help="You can change it later.">
+            <Input id="input-workspace" defaultValue="Northwind Studio" aria-describedby="input-workspace-help" />
+          </Labelled>
+          <Labelled id="input-address" label="Web address" help="This address is free.">
+            <Input
+              id="input-address"
+              validationState="valid"
+              defaultValue="northwind.example.com"
+              aria-describedby="input-address-help"
+            />
+          </Labelled>
+          <Labelled id="input-billing" label="Billing email" error="The part after the @ is missing.">
+            <Input
+              id="input-billing"
+              type="email"
+              validationState="invalid"
+              defaultValue="accounts@"
+              aria-describedby="input-billing-help"
+            />
+          </Labelled>
+        </div>
+      </div>
+    )
+  }
+
   if (section === 'sizes') {
     return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <div className="space-y-4 max-w-md">
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-foreground">Small</label>
-            <Input size="sm" placeholder="Small input" />
-            <p className="text-xs text-muted-foreground">Compact size for dense layouts and inline forms.</p>
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-foreground">Default</label>
-            <Input size="default" placeholder="Default input" />
-            <p className="text-xs text-muted-foreground">Standard size for most form contexts.</p>
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-foreground">Large</label>
-            <Input size="lg" placeholder="Large input" />
-            <p className="text-xs text-muted-foreground">Larger touch target for primary actions or hero inputs.</p>
-          </div>
-        </div>
+      <div className={`grid items-end gap-5 sm:grid-cols-3 ${frame}`}>
+        <Labelled id="input-small" label="Small">
+          <Input id="input-small" size="sm" leadingIcon={<Glyph name="search" />} placeholder="Search" />
+        </Labelled>
+        <Labelled id="input-default" label="Default">
+          <Input id="input-default" leadingIcon={<Glyph name="search" />} placeholder="Search" />
+        </Labelled>
+        <Labelled id="input-large" label="Large">
+          <Input id="input-large" size="lg" leadingIcon={<Glyph name="search" />} placeholder="Search" />
+        </Labelled>
       </div>
     )
   }
 
   if (section === 'types') {
     return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <div className="grid gap-4 max-w-md">
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-foreground">Text</label>
-            <Input type="text" placeholder="Enter text" />
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-foreground">Email</label>
-            <Input type="email" placeholder="name@example.com" />
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-foreground">Password</label>
-            <Input type="password" placeholder="Enter password" />
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-foreground">Number</label>
-            <Input type="number" placeholder="0" />
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-foreground">Search</label>
-            <Input type="search" placeholder="Search..." />
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-foreground">URL</label>
-            <Input type="url" placeholder="https://example.com" />
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-foreground">Phone</label>
-            <Input type="tel" placeholder="+1 (555) 000-0000" />
-          </div>
-        </div>
+      <div className={`grid gap-5 sm:grid-cols-2 ${frame}`}>
+        <Labelled id="input-email" label="Email">
+          <Input id="input-email" type="email" placeholder="ada@example.com" />
+        </Labelled>
+        <Labelled id="input-password" label="Password">
+          <Input id="input-password" type="password" defaultValue="early ferry" autoComplete="off" />
+        </Labelled>
+        <Labelled id="input-phone" label="Phone">
+          <Input id="input-phone" type="tel" placeholder="+1 555 010 0199" />
+        </Labelled>
+        <Labelled id="input-website" label="Website">
+          <Input id="input-website" type="url" placeholder="https://example.com" />
+        </Labelled>
+        <Labelled id="input-seats" label="Seats">
+          <Input id="input-seats" type="number" min={1} defaultValue={12} />
+        </Labelled>
+        <Labelled id="input-recipes" label="Recipes">
+          <Input id="input-recipes" type="search" placeholder="Soup, bread, plum cake" />
+        </Labelled>
       </div>
     )
   }
 
   if (section === 'states') {
     return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <div className="space-y-4 max-w-md">
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-foreground">Disabled</label>
-            <Input disabled placeholder="Cannot edit this field" />
-            <p className="text-xs text-muted-foreground">Prevents user interaction entirely.</p>
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-foreground">Read-only</label>
-            <Input readOnly value="Read-only value" />
-            <p className="text-xs text-muted-foreground">Visible and selectable but not editable.</p>
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-foreground">Required</label>
-            <Input required placeholder="This field is required" />
-            <p className="text-xs text-muted-foreground">Browser enforces completion on form submit.</p>
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-destructive">Invalid</label>
-            <Input aria-invalid={true} placeholder="Invalid input" />
-            <p className="text-xs text-destructive/80">This field has a validation error.</p>
-          </div>
-        </div>
+      <div className={`grid items-start gap-5 sm:grid-cols-2 ${frame}`}>
+        <Labelled id="input-disabled" label="Coupon" help="Open once there is something in your cart.">
+          <Input id="input-disabled" disabled placeholder="SUMMER" aria-describedby="input-disabled-help" />
+        </Labelled>
+        <Labelled id="input-readonly" label="Customer number" help="You can copy it, but not change it.">
+          <Input id="input-readonly" readOnly value="NW-20418" aria-describedby="input-readonly-help" />
+        </Labelled>
       </div>
     )
   }

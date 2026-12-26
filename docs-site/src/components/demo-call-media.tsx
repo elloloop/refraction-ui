@@ -5,30 +5,12 @@ import * as React from 'react'
 /**
  * Stand-in media for the call component docs.
  *
- * `DemoCamera` and `DemoScreen` are static SVGs, so the docs pages screenshot
- * the same every run. `LiveDemoVideo` is a real `<video>` playing a
+ * `DemoScreen` is a static SVG, so the docs pages screenshot the same every
+ * run. `LiveDemoVideo` is a real `<video>` playing a
  * `MediaStream` drawn on a canvas — the same element a call app would attach a
  * participant's track to — and is used where pixels need not be locked
  * (Storybook).
  */
-
-/** A camera frame: a head-and-shoulders silhouette on a per-person backdrop. */
-export function DemoCamera({ hue = 210 }: { hue?: number }) {
-  const id = React.useId()
-  return (
-    <svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <defs>
-        <linearGradient id={`${id}-bg`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor={`hsl(${hue} 35% 42%)`} />
-          <stop offset="1" stopColor={`hsl(${(hue + 40) % 360} 30% 24%)`} />
-        </linearGradient>
-      </defs>
-      <rect width="320" height="180" fill={`url(#${id}-bg)`} />
-      <circle cx="160" cy="78" r="30" fill={`hsl(${hue} 20% 82%)`} />
-      <path d="M96 180c0-38 28-62 64-62s64 24 64 62Z" fill={`hsl(${hue} 18% 70%)`} />
-    </svg>
-  )
-}
 
 /** A shared screen: a slide with a title, bullet lines and a chart. */
 export function DemoScreen() {

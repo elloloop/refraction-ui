@@ -9,9 +9,9 @@ interface ChecklistExamplesProps {
 }
 
 const BASIC_ITEMS: ChecklistItemData[] = [
-  { id: '1', label: 'Schedule kick-off meeting', checked: true },
-  { id: '2', label: 'Prepare agenda', checked: false },
-  { id: '3', label: 'Invite stakeholders', checked: false },
+  { id: 'passport', label: 'Renew the passport', checked: true },
+  { id: 'insurance', label: 'Buy travel insurance' },
+  { id: 'seats', label: 'Choose seats' },
 ]
 
 const PROGRESS_ITEMS: ChecklistItemData[] = [
@@ -25,13 +25,13 @@ const DESCRIPTION_ITEMS: ChecklistItemData[] = [
   {
     id: '1',
     label: 'Send follow-up email',
-    description: 'Summarise action items from the meeting.',
+    description: 'Sum up what was decided and who does what.',
     checked: true,
   },
   {
     id: '2',
     label: 'Update project tracker',
-    description: 'Mark completed tasks and set due dates.',
+    description: 'Close what is done and give the rest a date.',
     checked: false,
   },
   {

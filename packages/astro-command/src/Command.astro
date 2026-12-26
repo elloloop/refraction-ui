@@ -1,6 +1,7 @@
 ---
 import { commandVariants } from '@refraction-ui/command'
 import { cn } from '@refraction-ui/shared'
+import { connectParts } from './command-parts.js'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
   /** Whether the command palette is open */
@@ -8,18 +9,16 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
 }
 
 const { open = true, class: className, ...props } = Astro.props
+const parts = connectParts((await Astro.slots.render('default')) ?? '')
 ---
 
 <div
   data-rfr-command
   data-rfr-command-open={open}
-  role="combobox"
-  aria-expanded={open}
-  aria-haspopup="listbox"
   class={cn(commandVariants(), className)}
-  {...props}
+  {...{ role: 'combobox', 'aria-expanded': open, 'aria-haspopup': 'listbox', 'aria-owns': parts.listId, ...props }}
 >
-  <slot />
+  <Fragment set:html={parts.html} />
 </div>
 
 <script>
@@ -35,23 +34,29 @@ const { open = true, class: className, ...props } = Astro.props
       let selectedIndex = 0
 
       function getItems(): HTMLElement[] {
-        return Array.from(root.querySelectorAll<HTMLElement>('[data-rfr-command-item]:not([data-disabled])'))
+        return Array.from(
+          root.querySelectorAll<HTMLElement>('[data-rfr-command-item]:not([data-disabled]):not([hidden])')
+        )
       }
 
       function getAllItems(): HTMLElement[] {
         return Array.from(root.querySelectorAll<HTMLElement>('[data-rfr-command-item]'))
       }
 
-      function updateSelection() {
-        const items = getItems()
-        items.forEach((item, i) => {
-          const isSelected = i === selectedIndex
-          item.setAttribute('aria-selected', String(isSelected))
-          item.setAttribute('data-selected', isSelected ? '' : 'false')
-          if (isSelected) {
-            item.scrollIntoView({ block: 'nearest' })
-          }
+      /** Marks the highlighted row; the list follows it only when the keyboard moved it. */
+      function updateSelection(follow = false) {
+        const selected = getItems()[selectedIndex]
+        getAllItems().forEach((item) => {
+          item.setAttribute('aria-selected', String(item === selected))
+          item.toggleAttribute('data-selected', item === selected)
         })
+        if (selected) input?.setAttribute('aria-activedescendant', selected.id)
+        else input?.removeAttribute('aria-activedescendant')
+        if (follow && selected) {
+          selected.scrollIntoView({ block: 'nearest' })
+          // The first row brings the heading above it along.
+          if (selectedIndex === 0 && list) list.scrollTop = 0
+        }
       }
 
       function filterItems() {
@@ -66,10 +71,8 @@ const { open = true, class: className, ...props } = Astro.props
           const value = (item.getAttribute('data-value') || item.textContent || '').toLowerCase()
           const matches = !query || value.includes(query)
           item.hidden = !matches
-          if (matches && !item.hasAttribute('data-disabled')) {
-            visibleCount++
-          }
           if (matches) {
+            visibleCount++
             const group = item.closest<HTMLElement>('[data-rfr-command-group]')
             if (group) groupsWithVisible.add(group)
           }
@@ -82,12 +85,14 @@ const { open = true, class: className, ...props } = Astro.props
 
         // Show/hide empty state
         if (emptyEl) {
-          emptyEl.hidden = visibleCount > 0 || !query
+          emptyEl.hidden = visibleCount > 0
         }
+
+        root.toggleAttribute('data-searching', query !== '')
 
         // Reset selection
         selectedIndex = 0
-        updateSelection()
+        updateSelection(true)
       }
 
       // Input filtering
@@ -105,7 +110,7 @@ const { open = true, class: className, ...props } = Astro.props
             e.preventDefault()
             if (items.length > 0) {
               selectedIndex = (selectedIndex + 1) % items.length
-              updateSelection()
+              updateSelection(true)
             }
             break
           }
@@ -113,7 +118,7 @@ const { open = true, class: className, ...props } = Astro.props
             e.preventDefault()
             if (items.length > 0) {
               selectedIndex = (selectedIndex - 1 + items.length) % items.length
-              updateSelection()
+              updateSelection(true)
             }
             break
           }
@@ -122,13 +127,8 @@ const { open = true, class: className, ...props } = Astro.props
             const items = getItems()
             const selected = items[selectedIndex]
             if (selected) {
+              // The click handler below reports the choice.
               selected.click()
-              root.dispatchEvent(
-                new CustomEvent('rfr-command-select', {
-                  detail: { value: selected.getAttribute('data-value') || selected.textContent?.trim() },
-                  bubbles: true,
-                })
-              )
             }
             break
           }
@@ -137,6 +137,18 @@ const { open = true, class: className, ...props } = Astro.props
             root.dispatchEvent(new CustomEvent('rfr-command-close', { bubbles: true }))
             break
           }
+        }
+      })
+
+      // The pointer moves the same highlight as the keyboard
+      root.addEventListener('mousemove', (e) => {
+        // A list that scrolls under a still pointer also reports a move, by nothing.
+        if (e.movementX === 0 && e.movementY === 0) return
+        const item = (e.target as HTMLElement).closest<HTMLElement>('[data-rfr-command-item]')
+        const index = item ? getItems().indexOf(item) : -1
+        if (index >= 0 && index !== selectedIndex) {
+          selectedIndex = index
+          updateSelection()
         }
       })
 
@@ -160,7 +172,7 @@ const { open = true, class: className, ...props } = Astro.props
       })
 
       // Initial state
-      if (emptyEl) emptyEl.hidden = true
+      if (emptyEl) emptyEl.hidden = getAllItems().length > 0
       updateSelection()
     })
   }

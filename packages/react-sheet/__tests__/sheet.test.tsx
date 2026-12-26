@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect, beforeEach } from 'vitest'
 import * as React from 'react'
 import { renderToString } from 'react-dom/server'
@@ -12,9 +13,8 @@ import {
   SheetTitle,
   SheetDescription,
   SheetClose,
-  sheetContentVariants,
-  sheetOverlayStyles,
 } from '../src/sheet.js'
+import { sheetContentVariants, sheetOverlayStyles } from '../src/sheet.styles.js'
 
 beforeEach(() => {
   resetIdCounter()
@@ -65,7 +65,12 @@ describe('Sheet (React SSR)', () => {
       React.createElement(
         Sheet,
         { open: true },
-        React.createElement(SheetContent, null, 'Hello Sheet'),
+        React.createElement(
+          SheetContent,
+          null,
+          React.createElement(SheetHeader, null, React.createElement(SheetTitle, null, 'Hello Sheet')),
+          React.createElement(SheetDescription, null, 'What it is for'),
+        ),
       ),
     )
     expect(html).toContain('role="dialog"')
@@ -74,6 +79,17 @@ describe('Sheet (React SSR)', () => {
     expect(html).toContain('aria-labelledby')
     expect(html).toContain('aria-describedby')
     expect(html).toContain('tabindex="-1"')
+  })
+
+  it('names no title and no description that is not there', () => {
+    const html = renderToString(
+      <Sheet open>
+        <SheetContent aria-label="Filters">Only a body</SheetContent>
+      </Sheet>,
+    )
+    expect(html).toContain('aria-label="Filters"')
+    expect(html).not.toContain('aria-labelledby')
+    expect(html).not.toContain('aria-describedby')
   })
 
   it('renders non-modal content', () => {
@@ -97,7 +113,7 @@ describe('Sheet (React SSR)', () => {
     )
     expect(html).toContain('data-side="right"')
     expect(html).toContain('right-0')
-    expect(html).toContain('slide-in-from-right')
+    expect(html).toContain('starting:translate-x-full')
   })
 
   it('side="left" renders left-edge slide classes', () => {
@@ -110,7 +126,7 @@ describe('Sheet (React SSR)', () => {
     )
     expect(html).toContain('data-side="left"')
     expect(html).toContain('left-0')
-    expect(html).toContain('slide-in-from-left')
+    expect(html).toContain('starting:-translate-x-full')
   })
 
   it('side="top" renders top-edge slide classes', () => {
@@ -123,7 +139,7 @@ describe('Sheet (React SSR)', () => {
     )
     expect(html).toContain('data-side="top"')
     expect(html).toContain('top-0')
-    expect(html).toContain('slide-in-from-top')
+    expect(html).toContain('starting:-translate-y-full')
   })
 
   it('side="bottom" renders bottom-edge slide classes', () => {
@@ -136,7 +152,7 @@ describe('Sheet (React SSR)', () => {
     )
     expect(html).toContain('data-side="bottom"')
     expect(html).toContain('bottom-0')
-    expect(html).toContain('slide-in-from-bottom')
+    expect(html).toContain('starting:translate-y-full')
   })
 
   it('SheetContent side prop overrides root side', () => {
@@ -148,7 +164,7 @@ describe('Sheet (React SSR)', () => {
       ),
     )
     expect(html).toContain('data-side="left"')
-    expect(html).toContain('slide-in-from-left')
+    expect(html).toContain('starting:-translate-x-full')
   })
 
   it('content carries data-state="open" when open', () => {
@@ -196,7 +212,7 @@ describe('Sheet (React SSR)', () => {
     // overlay div + content div both have data-state="open"
     const matches = html.match(/data-state="open"/g) ?? []
     expect(matches.length).toBeGreaterThanOrEqual(2)
-    expect(html).toContain('bg-black/80')
+    expect(html).toContain('bg-[var(--rfr-sheet-overlay-bg,')
   })
 
   it('SheetContent withOverlay={false} omits the implicit overlay', () => {
@@ -211,7 +227,7 @@ describe('Sheet (React SSR)', () => {
         ),
       ),
     )
-    expect(html).not.toContain('bg-black/80')
+    expect(html).not.toContain('bg-[var(--rfr-sheet-overlay-bg,')
     expect(html).toContain('role="dialog"')
   })
 
@@ -334,27 +350,27 @@ describe('sheetContentVariants', () => {
   it('produces right-side classes by default', () => {
     const cls = sheetContentVariants()
     expect(cls).toContain('right-0')
-    expect(cls).toContain('slide-in-from-right')
+    expect(cls).toContain('starting:translate-x-full')
   })
 
   it('produces side-specific classes for each edge', () => {
-    expect(sheetContentVariants({ side: 'top' })).toContain('slide-in-from-top')
-    expect(sheetContentVariants({ side: 'bottom' })).toContain('slide-in-from-bottom')
-    expect(sheetContentVariants({ side: 'left' })).toContain('slide-in-from-left')
-    expect(sheetContentVariants({ side: 'right' })).toContain('slide-in-from-right')
+    expect(sheetContentVariants({ side: 'top' })).toContain('starting:-translate-y-full')
+    expect(sheetContentVariants({ side: 'bottom' })).toContain('starting:translate-y-full')
+    expect(sheetContentVariants({ side: 'left' })).toContain('starting:-translate-x-full')
+    expect(sheetContentVariants({ side: 'right' })).toContain('starting:translate-x-full')
   })
 
   it('appends user className', () => {
     const cls = sheetContentVariants({ side: 'left', className: 'extra-thing' })
     expect(cls).toContain('extra-thing')
-    expect(cls).toContain('slide-in-from-left')
+    expect(cls).toContain('starting:-translate-x-full')
   })
 })
 
 describe('sheetOverlayStyles', () => {
   it('contains z-index and background classes', () => {
     expect(sheetOverlayStyles).toContain('z-50')
-    expect(sheetOverlayStyles).toContain('bg-black/80')
+    expect(sheetOverlayStyles).toContain('bg-[var(--rfr-sheet-overlay-bg,')
     expect(sheetOverlayStyles).toContain('fixed')
   })
 })

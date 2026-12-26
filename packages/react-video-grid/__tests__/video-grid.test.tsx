@@ -40,6 +40,13 @@ describe('VideoGrid (SSR)', () => {
     expect(html).toContain('grid-template-columns:repeat(2, 1fr)')
   })
 
+  it('moves a short last row to the middle, and only that', () => {
+    const three = render({ participants: makeParticipants(3), layout: 'grid' })
+    expect(three).toContain('--video-grid-shift:0.5')
+    expect(three).toContain('nth-last-child(-n+1)')
+    expect(render({ participants: makeParticipants(4), layout: 'grid' })).not.toContain('--video-grid-shift')
+  })
+
   it('renders spotlight and filmstrip in speaker mode', () => {
     const participants = makeParticipants(3)
     const html = render({

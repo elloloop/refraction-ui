@@ -20,7 +20,7 @@ import { cn } from '@refraction-ui/shared'
 import { Slot } from '@refraction-ui/react-slot'
 
 export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
-  /** Visual tone of the card. Defaults to `'default'` (issue #485). */
+  /** Visual tone of the card. Defaults to `'default'`. */
   variant?: CardVariant
   /** Built-in inner padding. Defaults to `'none'` (compose CardHeader/CardContent for spacing). */
   padding?: CardPadding
@@ -86,15 +86,17 @@ export const CardHeader = React.forwardRef<HTMLDivElement, React.HTMLAttributes<
 export interface CardTitleProps extends React.HTMLAttributes<HTMLHeadingElement> {
   /** Heading element. Defaults to `h3`; pick the level that fits the page outline. */
   as?: CardTitleLevel
+  /** Text size, whatever the heading level. Defaults to `'default'`. */
+  size?: 'sm' | 'default' | 'lg'
 }
 
 export const CardTitle = React.forwardRef<HTMLHeadingElement, CardTitleProps>(
-  function CardTitle({ className, as: Heading = 'h3', ...props }, ref) {
+  function CardTitle({ className, as: Heading = 'h3', size, ...props }, ref) {
     const api = createCardTitle()
     return (
       <Heading
         ref={ref}
-        className={cn(cardTitleVariants(), className)}
+        className={cn(cardTitleVariants({ size }), className)}
         {...api.dataAttributes}
         {...props}
       />

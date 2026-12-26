@@ -1,5 +1,11 @@
 ---
-import { installPromptVariants } from '@refraction-ui/install-prompt'
+import {
+  installPromptActionsClass,
+  installPromptDismissClass,
+  installPromptInstallClass,
+  installPromptMessageClass,
+  installPromptVariants,
+} from '@refraction-ui/install-prompt'
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
@@ -33,82 +39,89 @@ const classes = cn(installPromptVariants(), className)
   data-rfr-ip-delay={delay}
   data-rfr-ip-storage-key={storageKey}
   class={classes}
-  role="banner"
-  aria-label="Install application"
-  hidden
-  {...props}
+  {...{ role: 'banner', 'aria-label': 'Install application', hidden: true, ...props }}
 >
-  <span data-rfr-ip-message>{message}</span>
-  <div>
-    <button type="button" data-rfr-ip-install>
-      {installLabel}
-    </button>
-    <button type="button" data-rfr-ip-dismiss>
+  <span data-rfr-ip-message class={installPromptMessageClass}>{message}</span>
+  <div class={installPromptActionsClass}>
+    <button type="button" data-rfr-ip-dismiss class={installPromptDismissClass}>
       {dismissLabel}
+    </button>
+    <button type="button" data-rfr-ip-install class={installPromptInstallClass}>
+      {installLabel}
     </button>
   </div>
 </div>
 
 <script>
+  const PROMPT = '[data-rfr-install-prompt]'
+
+  /**
+   * What the browser offered. It does so once for a load, which a view
+   * transition is not, so a prompt on a later page shows the same offer.
+   */
+  let offer: (Event & { prompt(): void }) | undefined
+
+  const keyOf = (el: HTMLElement) => el.getAttribute('data-rfr-ip-storage-key') || 'rfr-install-dismissed'
+
+  function isDismissed(el: HTMLElement) {
+    try {
+      return localStorage.getItem(keyOf(el)) === 'true'
+    } catch {
+      return false
+    }
+  }
+
+  const tell = (el: HTMLElement, what: string) =>
+    el.dispatchEvent(new CustomEvent(`rfr-install-prompt-${what}`, { bubbles: true }))
+
+  /** Shows a prompt that has waited its time, once there is something to install. */
+  function show(el: HTMLElement) {
+    if (!offer || !el.isConnected || !el.hidden || !el.hasAttribute('data-rfr-ip-waited') || isDismissed(el)) return
+    el.hidden = false
+    tell(el, 'show')
+  }
+
+  function close(el: HTMLElement) {
+    el.hidden = true
+    el.removeAttribute('data-rfr-ip-waited')
+  }
+
   function initInstallPrompts() {
-    document.querySelectorAll<HTMLElement>('[data-rfr-install-prompt]').forEach((el) => {
+    document.querySelectorAll<HTMLElement>(PROMPT).forEach((el) => {
       if (el.hasAttribute('data-rfr-ip-init')) return
       el.setAttribute('data-rfr-ip-init', '')
 
-      const delay = Number(el.getAttribute('data-rfr-ip-delay') || 3000)
-      const storageKey = el.getAttribute('data-rfr-ip-storage-key') || 'rfr-install-dismissed'
+      setTimeout(() => {
+        el.setAttribute('data-rfr-ip-waited', '')
+        show(el)
+      }, Number(el.getAttribute('data-rfr-ip-delay') ?? 3000))
 
-      // Check if already dismissed
-      try {
-        if (localStorage.getItem(storageKey) === 'true') return
-      } catch { /* ignore */ }
-
-      let promptEvent: { prompt(): void } | null = null
-
-      const handleBeforeInstall = (e: Event) => {
-        e.preventDefault()
-        promptEvent = e as unknown as { prompt(): void }
-      }
-
-      window.addEventListener('beforeinstallprompt', handleBeforeInstall)
-
-      const timer = setTimeout(() => {
-        // Check dismissed again in case it changed
-        try {
-          if (localStorage.getItem(storageKey) === 'true') return
-        } catch { /* ignore */ }
-
-        if (promptEvent) {
-          el.hidden = false
-          el.dispatchEvent(new CustomEvent('rfr-install-prompt-show', { bubbles: true }))
-        }
-      }, delay)
-
-      // Install button
-      const installBtn = el.querySelector<HTMLElement>('[data-rfr-ip-install]')
-      installBtn?.addEventListener('click', () => {
-        promptEvent?.prompt()
-        el.hidden = true
-        el.dispatchEvent(new CustomEvent('rfr-install-prompt-install', { bubbles: true }))
+      el.querySelector('[data-rfr-ip-install]')?.addEventListener('click', () => {
+        // An offer is good for one time.
+        offer?.prompt()
+        offer = undefined
+        close(el)
+        tell(el, 'install')
       })
 
-      // Dismiss button
-      const dismissBtn = el.querySelector<HTMLElement>('[data-rfr-ip-dismiss]')
-      dismissBtn?.addEventListener('click', () => {
-        el.hidden = true
+      el.querySelector('[data-rfr-ip-dismiss]')?.addEventListener('click', () => {
+        close(el)
         try {
-          localStorage.setItem(storageKey, 'true')
+          localStorage.setItem(keyOf(el), 'true')
         } catch { /* ignore */ }
-        el.dispatchEvent(new CustomEvent('rfr-install-prompt-dismiss', { bubbles: true }))
+        tell(el, 'dismiss')
       })
-
-      // Cleanup
-      el.addEventListener('astro:before-swap', () => {
-        window.removeEventListener('beforeinstallprompt', handleBeforeInstall)
-        clearTimeout(timer)
-      }, { once: true })
     })
   }
+
+  window.addEventListener('beforeinstallprompt', (event) => {
+    offer = event as typeof offer
+    const prompts = [...document.querySelectorAll<HTMLElement>(PROMPT)].filter((el) => !isDismissed(el))
+    // Without a prompt that will ask, the browser asks in its own way.
+    if (prompts.length === 0) return
+    event.preventDefault()
+    prompts.forEach(show)
+  })
 
   initInstallPrompts()
   document.addEventListener('astro:after-swap', initInstallPrompts)

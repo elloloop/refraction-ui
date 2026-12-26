@@ -10,7 +10,11 @@ export {
   type FeedbackType,
   type FeedbackData,
   type FeedbackDialogAPI,
+  type FeedbackDialogLabels,
   type FeedbackFormState,
   type FeedbackDialogState,
+  FEEDBACK_DIALOG_DEFAULT_LABELS,
+  feedbackDialogTokens,
   feedbackDialogVariants,
+  feedbackDialogButtonVariants,
 } from '@refraction-ui/feedback-dialog'

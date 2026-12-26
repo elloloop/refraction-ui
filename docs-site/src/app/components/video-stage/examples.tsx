@@ -3,7 +3,8 @@
 import * as React from 'react'
 import { VideoStage, type VideoStageParticipant } from '@refraction-ui/react-video-stage'
 import { Button } from '@refraction-ui/react-button'
-import { DemoCamera, DemoScreen, LiveDemoVideo } from '../../../components/demo-call-media'
+import { DemoScreen, LiveDemoVideo } from '../../../components/demo-call-media'
+import { CameraPicture, type Person } from '../video-tile/pictures'
 
 export type VideoStageExampleSection =
   | 'grid'
@@ -12,6 +13,7 @@ export type VideoStageExampleSection =
   | 'pin-and-zoom'
   | 'active-speaker'
   | 'compact'
+  | 'branded'
   | 'live-stream'
 
 interface VideoStageExamplesProps {
@@ -19,29 +21,29 @@ interface VideoStageExamplesProps {
 }
 
 /** Your participant type: the stage's fields plus whatever your call SDK hands you. */
-type CallParticipant = VideoStageParticipant & { hue: number }
+type CallParticipant = VideoStageParticipant & { hue: number; person?: Person }
 
 const TEAM: CallParticipant[] = [
-  { id: 'nora', name: 'Nora Ali', hue: 200, local: true },
-  { id: 'owen', name: 'Owen Price', hue: 30, micState: 'muted' },
-  { id: 'pia', name: 'Pia Berg', hue: 300, handRaised: true },
-  { id: 'ravi', name: 'Ravi Shah', hue: 140 },
-  { id: 'sofia', name: 'Sofia Lund', hue: 260 },
-  { id: 'tomas', name: 'Tomás Rey', hue: 80, micState: 'muted' },
-  { id: 'uma', name: 'Uma Okafor', hue: 350 },
-  { id: 'viktor', name: 'Viktor Hale', hue: 170 },
-  { id: 'wen', name: 'Wen Zhao', hue: 230 },
+  { id: 'nora', name: 'Nora Ali', hue: 200, person: 'sky', local: true },
+  { id: 'owen', name: 'Owen Price', hue: 30, person: 'sand', micState: 'muted' },
+  { id: 'pia', name: 'Pia Berg', hue: 300, person: 'night', handRaised: true },
+  { id: 'ravi', name: 'Ravi Shah', hue: 140, person: 'leaf' },
+  { id: 'sofia', name: 'Sofia Lund', hue: 260, person: 'dusk' },
+  { id: 'tomas', name: 'Tomás Rey', hue: 80, person: 'clay', micState: 'muted' },
+  { id: 'uma', name: 'Uma Okafor', hue: 350, person: 'sky' },
+  { id: 'viktor', name: 'Viktor Hale', hue: 170, person: 'sand' },
+  { id: 'wen', name: 'Wen Zhao', hue: 230, person: 'night' },
 ]
 
 const SHARE: CallParticipant = { id: 'owen-screen', name: 'Owen Price', screenShare: true, hue: 0 }
 
 const renderDemoMedia = (p: CallParticipant) =>
-  p.screenShare ? <DemoScreen /> : <DemoCamera hue={p.hue} />
+  p.screenShare ? <DemoScreen /> : <CameraPicture person={p.person} />
 
 /** Example frame: the stage fills a box whose height the page sets. */
 function Frame({ children, className = 'h-80 sm:h-96' }: { children: React.ReactNode; className?: string }) {
   return (
-    <div className="rounded-xl border border-border bg-card p-4">
+    <div className="rounded-[var(--card-radius,var(--radius))] border border-border bg-card p-4">
       <div className={className}>{children}</div>
     </div>
   )
@@ -81,7 +83,7 @@ export function VideoStageExamples({ section }: VideoStageExamplesProps) {
 
   if (section === 'compact') {
     return (
-      <div className="rounded-xl border border-border bg-card p-4">
+      <div className="rounded-[var(--card-radius,var(--radius))] border border-border bg-card p-4">
         <div className="flex flex-wrap justify-center gap-4">
           <div className="h-[30rem] w-full max-w-[20rem]">
             <VideoStage
@@ -98,6 +100,31 @@ export function VideoStageExamples({ section }: VideoStageExamplesProps) {
             />
           </div>
         </div>
+      </div>
+    )
+  }
+
+  if (section === 'branded') {
+    return (
+      <div
+        style={
+          {
+            '--rfr-video-stage-gap': '0.875rem',
+            '--rfr-video-stage-control-bg': 'hsl(var(--primary))',
+            '--rfr-video-stage-control-fg': 'hsl(var(--primary-foreground))',
+            '--rfr-video-stage-control-radius': '0.5rem',
+            '--rfr-video-stage-scroll-thumb-bg': 'hsl(var(--primary))',
+            '--rfr-video-tile-radius': '1.25rem',
+          } as React.CSSProperties
+        }
+      >
+        <Frame>
+          <VideoStage
+            participants={TEAM.slice(3)}
+            renderMedia={renderDemoMedia}
+            aria-label="Call with a look of its own"
+          />
+        </Frame>
       </div>
     )
   }
@@ -167,7 +194,7 @@ function PinAndZoomExample() {
               <Button
                 variant="outline"
                 size="icon-xs"
-                className="rounded-full bg-background/80"
+                className="size-7 rounded-full bg-background/90"
                 aria-label={label}
                 title={label}
                 onClick={() => {

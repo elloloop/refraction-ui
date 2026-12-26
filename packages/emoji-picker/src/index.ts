@@ -1,5 +1,9 @@
 export {
   createEmojiPicker,
+  getNextEmojiIndex,
+  getNextEmojiTabIndex,
+  type EmojiCellPosition,
+  type EmojiGridKeyOptions,
   type EmojiPickerProps,
   type EmojiPickerState,
   type EmojiPickerAPI,
@@ -33,7 +37,10 @@ export {
 } from './stickers.js'
 
 export {
+  emojiPickerTokens,
   emojiPickerContainerStyles,
+  emojiPickerSearchRowStyles,
+  emojiPickerSearchIconStyles,
   emojiPickerSearchStyles,
   emojiPickerCategoryBarStyles,
   emojiPickerCategoryTabVariants,
@@ -41,7 +48,9 @@ export {
   emojiPickerEmojiButtonStyles,
   emojiPickerSectionLabelStyles,
   emojiPickerPanelStyles,
+  emojiPickerStickerGridStyles,
   emojiPickerStickerButtonStyles,
+  emojiPickerEmptyStyles,
 } from './emoji-picker.styles.js'
 
 export { unicodeEmojiRuns, unicodeEmojiHtml, hydrateUnicodeEmojiArtwork, enhanceUnicodeEmojiDisplay, type UnicodeEmojiRun } from './unicode-emoji.js'

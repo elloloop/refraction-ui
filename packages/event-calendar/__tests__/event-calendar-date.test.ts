@@ -153,4 +153,18 @@ describe('formatting', () => {
       }),
     ).toBe('Oct 11 – 17, 2026')
   })
+
+  it('writes a range the same whatever room the runtime leaves around the dash', () => {
+    const real = Intl.DateTimeFormat.prototype.formatRange
+    const options = { month: 'short', day: 'numeric', year: 'numeric' } as const
+    try {
+      const written = ['12–18 Oct 2026', '12 – 18 Oct 2026', '12\u2009–\u200918 Oct 2026'].map((text) => {
+        Intl.DateTimeFormat.prototype.formatRange = () => text
+        return formatEventCalendarDateRange('2026-10-12', '2026-10-18', 'en-GB', options)
+      })
+      expect(new Set(written)).toEqual(new Set(['12 – 18 Oct 2026']))
+    } finally {
+      Intl.DateTimeFormat.prototype.formatRange = real
+    }
+  })
 })

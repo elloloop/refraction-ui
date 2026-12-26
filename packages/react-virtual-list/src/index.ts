@@ -12,6 +12,7 @@ export {
   isVirtualListAtEnd,
   getVirtualListDistanceFromEnd,
   VIRTUAL_LIST_DEFAULT_AT_END_THRESHOLD,
+  virtualListTokens,
   type VirtualListAlign,
   type VirtualListAnchor,
   type VirtualListKey,

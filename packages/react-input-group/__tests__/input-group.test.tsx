@@ -58,7 +58,7 @@ describe('InputGroupAddon (React)', () => {
   it('renders addon with styling classes', () => {
     const html = renderToString(React.createElement(InputGroupAddon, null, '$'))
     expect(html).toContain('$')
-    expect(html).toContain('bg-muted')
+    expect(html).toContain('bg-[var(--rfr-input-group-addon-bg,hsl(var(--muted)))]')
   })
 
   it('applies custom className', () => {
@@ -90,5 +90,17 @@ describe('InputGroupButton (React)', () => {
       React.createElement(InputGroupButton, { type: 'submit' }, 'Submit'),
     )
     expect(html).toContain('type="submit"')
+  })
+})
+
+describe('the parts of a group (React)', () => {
+  // The group finds its parts by these names, to join them.
+  it.each([
+    ['input-group-addon', InputGroupAddon],
+    ['input-group-text', InputGroupText],
+    ['input-group-button', InputGroupButton],
+  ] as const)('%s names itself', (slot, Part) => {
+    const html = renderToString(React.createElement(Part as React.ElementType, null, 'x'))
+    expect(html).toContain(`data-slot="${slot}"`)
   })
 })

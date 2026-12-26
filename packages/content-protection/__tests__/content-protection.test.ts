@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { createContentProtection } from '../src/content-protection.js'
+import { createContentProtection, getWatermarkTile } from '../src/content-protection.js'
 import { contentProtectionVariants, watermarkVariants } from '../src/content-protection.styles.js'
 
 describe('createContentProtection', () => {
@@ -72,11 +72,42 @@ describe('createContentProtection', () => {
   })
 })
 
+describe('selectable', () => {
+  it('is true only while nothing keeps the content from being copied', () => {
+    expect(createContentProtection().selectable).toBe(false)
+    expect(createContentProtection({ enabled: false }).selectable).toBe(true)
+    expect(createContentProtection({ disableCopy: false }).selectable).toBe(true)
+  })
+})
+
+describe('getWatermarkTile', () => {
+  it('grows with the text, so that no text is cut', () => {
+    for (const text of ['A', 'Draft', 'CONFIDENTIAL', 'mina@example.com, 24 December 2026, 10:42']) {
+      // Half an em a letter is what a common sans serif needs on average.
+      expect(getWatermarkTile(text).width).toBeGreaterThan(text.length * 0.55)
+    }
+    expect(getWatermarkTile('社外秘').width).toBeGreaterThan(getWatermarkTile('abc').width)
+  })
+
+  it('moves every second row by half a tile, and lets what leaves it come back in', () => {
+    const { width, height, texts } = getWatermarkTile('Confidential')
+    const [first, ...second] = texts
+    expect(first.x).toBe(0)
+    expect(second.map(({ x }) => x)).toEqual([width / 2, -width / 2])
+    expect(new Set(second.map(({ y }) => y)).size).toBe(1)
+    for (const { y } of texts) expect(y).toBeLessThan(height)
+  })
+})
+
 describe('contentProtectionVariants', () => {
   it('returns base styles', () => {
     const classes = contentProtectionVariants()
     expect(classes).toContain('relative')
     expect(classes).toContain('select-none')
+  })
+
+  it('lets text be selected where it may be copied', () => {
+    expect(contentProtectionVariants({ selectable: 'true' })).not.toContain('select-none')
   })
 })
 

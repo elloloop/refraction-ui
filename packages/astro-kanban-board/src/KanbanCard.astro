@@ -1,0 +1,23 @@
+---
+import { kanbanCardVariants } from '@refraction-ui/kanban-board'
+import { cn } from '@refraction-ui/shared'
+
+interface Props extends astroHTML.JSX.HTMLAttributes {
+  /** Optional accent color for a top border treatment (CSS color value). */
+  accent?: string
+  /** Whether the card should show hover/click affordance. */
+  clickable?: boolean
+}
+
+const { accent, clickable = false, class: className, style, ...props } = Astro.props
+const own = accent && `--kanban-accent:${accent}`
+---
+
+<div
+  data-rfr-kanban-card
+  class={cn(kanbanCardVariants({ clickable: clickable ? 'true' : 'false', accent: accent ? 'true' : 'false' }), className)}
+  style={typeof style === 'string' ? [own, style].filter(Boolean).join(';') : { ...(accent && { '--kanban-accent': accent }), ...(style as object) }}
+  {...props}
+>
+  <slot />
+</div>

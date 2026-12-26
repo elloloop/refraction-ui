@@ -290,18 +290,18 @@ describe('createLinkPreview', () => {
 describe('styles', () => {
   it('card carries the focus-visible ring and stops motion under reduced motion', () => {
     const classes = linkPreviewCardVariants()
-    expect(classes).toContain('focus-visible:ring-2')
-    expect(classes).toContain('focus-visible:ring-ring')
+    expect(classes).toContain('focus-visible:[outline:2px_solid_var(--rfr-link-preview-ring,hsl(var(--ring)))]')
+    expect(classes).toContain('focus-visible:[outline-offset:2px]')
     expect(classes).toContain('motion-reduce:transition-none')
   })
 
   it('switches layout, clamp and padding by variant', () => {
     expect(linkPreviewCardVariants({ variant: 'compact' })).toContain('flex-row')
     expect(linkPreviewCardVariants({ variant: 'full' })).toContain('flex-col')
-    expect(linkPreviewMediaVariants({ variant: 'compact' })).toContain('w-16')
+    expect(linkPreviewMediaVariants({ variant: 'compact' })).toContain('w-[var(--rfr-link-preview-media-width,4rem)]')
     expect(linkPreviewTitleVariants({ variant: 'compact' })).toContain('line-clamp-1')
     expect(linkPreviewDescriptionVariants({ variant: 'full' })).toContain('line-clamp-3')
     expect(linkPreviewBodyVariants({ variant: 'compact', reserveDismissSpace: 'true' })).toContain('pe-12')
-    expect(linkPreviewBodyVariants({ variant: 'full' })).toContain('p-4')
+    expect(linkPreviewBodyVariants({ variant: 'full' })).toContain('p-[var(--rfr-link-preview-padding,1rem)]')
   })
 })

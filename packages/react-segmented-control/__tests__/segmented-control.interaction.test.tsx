@@ -342,3 +342,31 @@ describe('SegmentedControl (React) interaction - DOM contract', () => {
     expect(ref.current!.getAttribute('role')).toBe('radio')
   })
 })
+
+describe('SegmentedControl (React) interaction - disabled items and no selection', () => {
+  const Some = (props: React.ComponentProps<typeof SegmentedControl>) => (
+    <SegmentedControl {...props}>
+      <SegmentedControlItem value="day" disabled>day</SegmentedControlItem>
+      <SegmentedControlItem value="week">week</SegmentedControlItem>
+      <SegmentedControlItem value="month">month</SegmentedControlItem>
+    </SegmentedControl>
+  )
+
+  it('Tab stops at the first item that can be chosen when none is', () => {
+    render(<Some />)
+    expect(['day', 'week', 'month'].map((value) => item(value).tabIndex)).toEqual([-1, 0, -1])
+    click(item('month'))
+    expect(['day', 'week', 'month'].map((value) => item(value).tabIndex)).toEqual([-1, -1, 0])
+  })
+
+  it('the arrow keys, Home and End pass a disabled item', () => {
+    render(<Some defaultValue="month" />)
+    item('month').focus()
+    keyDown(item('month'), 'ArrowRight')
+    expect(checkedValue()).toBe('week')
+    expect(document.activeElement).toBe(item('week'))
+    keyDown(item('week'), 'End')
+    keyDown(item('month'), 'Home')
+    expect(checkedValue()).toBe('week')
+  })
+})

@@ -16,3 +16,21 @@ export {
   createMediaQueryAdapter,
   applyThemeToDOM,
 } from './dom-adapters.js'
+
+export {
+  themeModes,
+  themeModeForKey,
+  openThemeMenu,
+  type ThemeIcon,
+} from './theme-toggle.js'
+
+export {
+  themeToggleTokens,
+  themeToggleGroupClass,
+  themeToggleItemVariants,
+  themeToggleRootClass,
+  themeToggleTriggerClass,
+  themeToggleMenuClass,
+  themeToggleMenuItemClass,
+  themeToggleCheckClass,
+} from './theme-toggle.styles.js'

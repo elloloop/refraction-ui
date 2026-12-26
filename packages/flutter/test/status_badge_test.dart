@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'theme_sweep.dart';
+import 'widget_test_helper.dart';
+
 void main() {
   final theme = RefractionThemeData.minimalLight();
 
@@ -65,6 +68,21 @@ void main() {
     expect(dot(tester).color, theme.colors.info);
   });
 
+  testWidgets('a pulsing dot on a coloured fill has the label colour', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(
+        const RefractionStatusBadge(
+          label: 'Checking…',
+          variant: RefractionBadgeVariant.destructive,
+          pulsing: true,
+        ),
+      ),
+    );
+    expect(dot(tester).color, theme.colors.destructiveForeground);
+  });
+
   testWidgets('draws an icon in the label colour, in place of a still dot', (
     tester,
   ) async {
@@ -114,5 +132,69 @@ void main() {
     ).style;
     expect(style.fontFamily, 'Example Sans');
     expect(style.fontSize, 12);
+  });
+
+  expectReadableInEveryTheme(
+    'every status badge',
+    () => Wrap(
+      spacing: 8,
+      children: [
+        for (final variant in RefractionBadgeVariant.values) ...[
+          RefractionStatusBadge(label: 'Off', variant: variant),
+          RefractionStatusBadge(
+            label: 'Allowed',
+            variant: variant,
+            icon: const Icon(Icons.check),
+          ),
+          RefractionStatusBadge(
+            label: 'Checking…',
+            variant: variant,
+            pulsing: true,
+          ),
+        ],
+      ],
+    ),
+  );
+
+  testWidgets('a style beats the theme style, which beats the tokens', (
+    tester,
+  ) async {
+    final brand = RefractionThemeData.minimalLight().copyWith(
+      componentStyles: const [
+        RefractionStatusBadgeStyle(gap: 9, iconSize: 15, dotSize: 5),
+        RefractionBadgeStyle(padding: EdgeInsets.all(20)),
+      ],
+    );
+    Future<void> pump(RefractionStatusBadgeStyle? style, {Widget? icon}) =>
+        tester.pumpWidget(
+          themed(
+            RefractionStatusBadge(
+              label: 'On',
+              dotColor: brand.colors.success,
+              icon: icon,
+              style: style,
+            ),
+            theme: brand,
+          ),
+        );
+    double gap(Finder mark) =>
+        tester.getRect(find.text('On')).left - tester.getRect(mark).right;
+
+    await pump(null);
+    expect(dot(tester).size, 5);
+    expect(gap(find.byType(RefractionLiveDot)), 9);
+    // The padding of the theme's badges holds here too.
+    expect(
+      tester.getRect(find.byType(RefractionLiveDot)).left -
+          tester.getRect(find.byType(RefractionBadge)).left,
+      21,
+    );
+
+    await pump(const RefractionStatusBadgeStyle(gap: 3));
+    expect(dot(tester).size, 5);
+    expect(gap(find.byType(RefractionLiveDot)), 3);
+
+    await pump(null, icon: const Icon(Icons.check));
+    expect(tester.getSize(find.byIcon(Icons.check)), const Size(15, 15));
   });
 }

@@ -1,17 +1,28 @@
 import * as React from 'react'
+import type { Monaco } from '@monaco-editor/react'
 import {
   createDiffViewer,
+  diffFileStatusLabels,
+  diffFileStatusPaths,
   diffViewerVariants,
   sidebarVariants,
+  sidebarHeadingStyles,
   sidebarItemVariants,
+  sidebarItemFolderStyles,
   tabBarVariants,
   tabVariants,
   statusBarVariants,
+  fileStatusVariants,
+  addedCountStyles,
+  deletedCountStyles,
+  editorLoadingStyles,
   type DiffFile,
+  type DiffFileStatus,
   type DiffViewerTheme,
   type DiffViewMode,
 } from '@refraction-ui/diff-viewer'
 import { cn } from '@refraction-ui/shared'
+import { defineEditorTheme, useEditorLook } from './editor-look.js'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -26,11 +37,14 @@ export interface DiffViewerProps {
   modified?: string
   /** Language for syntax highlighting (auto-detected from file if omitted) */
   language?: string
-  /** Monaco theme name */
+  /** Name of a Monaco theme for the code. Without it the code takes the colours of the viewer. */
   monacoTheme?: string
-  /** Color theme */
+  /**
+   * `dark` draws in the dark palette of the theme, whatever the page uses; `light` in the palette of the page.
+   * Monaco has one theme for all the editors of a page, so viewers that are shown together need the same one.
+   */
   theme?: DiffViewerTheme
-  /** View mode */
+  /** Two columns, or one. Where the code has less than 560px it is one. */
   viewMode?: DiffViewMode
   /** Whether to show the file sidebar */
   showSidebar?: boolean
@@ -65,6 +79,34 @@ const MonacoDiffEditor = React.lazy(() =>
 )
 
 // ---------------------------------------------------------------------------
+// Parts
+// ---------------------------------------------------------------------------
+
+function FileStatus({ status }: { status: DiffFileStatus }) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      role="img"
+      aria-label={diffFileStatusLabels[status]}
+      className={fileStatusVariants({ status })}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={diffFileStatusPaths[status]} />
+    </svg>
+  )
+}
+
+const editorLoading = (
+  <div role="status" className={editorLoadingStyles}>
+    Loading editor...
+  </div>
+)
+
+// ---------------------------------------------------------------------------
 // Component
 // ---------------------------------------------------------------------------
 
@@ -75,7 +117,7 @@ export const DiffViewer = React.forwardRef<HTMLDivElement, DiffViewerProps>(
       original = '',
       modified = '',
       language,
-      monacoTheme = 'vs-dark',
+      monacoTheme,
       theme = 'dark',
       viewMode: controlledViewMode = 'side-by-side',
       showSidebar = true,
@@ -98,7 +140,18 @@ export const DiffViewer = React.forwardRef<HTMLDivElement, DiffViewerProps>(
 
     // Sync controlled props
     React.useEffect(() => setActiveIdx(controlledIndex), [controlledIndex])
+    React.useEffect(() => setSidebarOpen(showSidebar), [showSidebar])
     React.useEffect(() => setViewMode(controlledViewMode), [controlledViewMode])
+
+    const rootRef = React.useRef<HTMLDivElement>(null)
+    React.useImperativeHandle(ref, () => rootRef.current as HTMLDivElement)
+
+    const monacoRef = React.useRef<Monaco | null>(null)
+    const look = useEditorLook(rootRef)
+    const editorTheme = `refraction-diff-viewer-${theme}`
+    React.useEffect(() => {
+      if (look && monacoRef.current) defineEditorTheme(monacoRef.current, editorTheme, look)
+    }, [look, editorTheme])
 
     const api = React.useMemo(
       () =>
@@ -128,74 +181,60 @@ export const DiffViewer = React.forwardRef<HTMLDivElement, DiffViewerProps>(
     // Keyboard navigation
     React.useEffect(() => {
       function onKey(e: KeyboardEvent) {
-        if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
-        if (e.key === 'j') {
-          setActiveIdx((i) => {
-            const next = Math.min(i + 1, files.length - 1)
-            onFileSelect?.(next)
-            return next
-          })
-        } else if (e.key === 'k') {
-          setActiveIdx((i) => {
-            const prev = Math.max(i - 1, 0)
-            onFileSelect?.(prev)
-            return prev
-          })
-        } else if (e.key === 'b') {
-          setSidebarOpen((s) => !s)
-        }
+        // With a modifier these are the browser's or the page's shortcuts.
+        if (e.metaKey || e.ctrlKey || e.altKey) return
+        const target = e.target
+        if (target instanceof HTMLElement && (target.isContentEditable || target.matches('input, textarea, select'))) return
+        if (e.key === 'j') api.nextFile()
+        else if (e.key === 'k') api.prevFile()
+        else if (e.key === 'b') api.toggleSidebar()
       }
       window.addEventListener('keydown', onKey)
       return () => window.removeEventListener('keydown', onKey)
-    }, [files.length, onFileSelect])
+    }, [api])
 
     return (
       <div
-        ref={ref}
+        ref={rootRef}
         className={cn(diffViewerVariants({ theme, fullscreen: 'true' }), className)}
         {...api.ariaProps}
         {...api.dataAttributes}
       >
         {/* Main area: sidebar + editor */}
-        <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
+        <div className="flex min-h-0 flex-1">
           {/* File sidebar */}
           {sidebarOpen && (
             <div className={sidebarVariants({ theme })} style={{ width: sidebarWidth }}>
-              <div className="px-2.5 py-2 text-[0.6875rem] font-semibold uppercase tracking-wider text-muted-foreground">
-                {`Files (${files.length})`}
-              </div>
+              <div className={sidebarHeadingStyles}>{`Files (${files.length})`}</div>
               {files.map((f, i) => {
                 const active = i === activeIdx
                 const fname = f.path.split('/').pop() || f.path
                 const dir = f.path.split('/').slice(0, -1).join('/')
                 return (
-                  <div
+                  <button
                     key={f.path}
-                    onClick={() => {
-                      setActiveIdx(i)
-                      onFileSelect?.(i)
-                    }}
+                    type="button"
+                    aria-current={active || undefined}
+                    onClick={() => api.selectFile(i)}
                     className={sidebarItemVariants({ active: active ? 'true' : 'false', theme })}
                   >
-                    <div className="flex items-center gap-1">
-                      <span className="text-[0.625rem]">{api.getFileStatusIcon(f.status)}</span>
-                      <span className={active ? '' : 'opacity-70'}>{fname}</span>
-                      <span className="ml-auto text-[0.625rem]">
-                        <span className="text-green-500">{`+${f.additions}`}</span>
-                        {f.deletions > 0 && <span className="text-red-500">{`-${f.deletions}`}</span>}
+                    <span className="flex items-center gap-1.5">
+                      <FileStatus status={f.status} />
+                      <span className="min-w-0 flex-1 truncate">{fname}</span>
+                      <span className="flex shrink-0 gap-1.5 tabular-nums">
+                        {(f.additions > 0 || f.deletions === 0) && <span className={addedCountStyles}>{`+${f.additions}`}</span>}
+                        {f.deletions > 0 && <span className={deletedCountStyles}>{`-${f.deletions}`}</span>}
                       </span>
-                    </div>
-                    {dir && (
-                      <div className="text-[0.625rem] opacity-50 mt-0.5 pl-4">{dir}</div>
-                    )}
-                  </div>
+                    </span>
+                    {dir && <span className={sidebarItemFolderStyles}>{dir}</span>}
+                  </button>
                 )
               })}
             </div>
           )}
 
           {/* Editor area */}
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+          <div className="flex min-w-0 flex-1 flex-col">
             {/* Tab bar */}
             {showTabs && activeFile && (
               <div className={tabBarVariants({ theme })}>
@@ -203,57 +242,64 @@ export const DiffViewer = React.forwardRef<HTMLDivElement, DiffViewerProps>(
                   const active = i === activeIdx
                   const fname = f.path.split('/').pop() || f.path
                   return (
-                    <div
+                    <button
                       key={f.path}
-                      onClick={() => {
-                        setActiveIdx(i)
-                        onFileSelect?.(i)
-                      }}
+                      type="button"
+                      aria-current={active || undefined}
+                      onClick={() => api.selectFile(i)}
                       className={tabVariants({ active: active ? 'true' : 'false', theme })}
                     >
-                      <span className="text-[0.5625rem]">{api.getFileStatusIcon(f.status)}</span>
+                      <FileStatus status={f.status} />
                       {fname}
-                    </div>
+                    </button>
                   )
                 })}
               </div>
             )}
 
             {/* Monaco DiffEditor */}
-            <div style={{ flex: 1 }}>
-              <React.Suspense
-                fallback={
-                  <div className="flex items-center justify-center h-full text-xs opacity-50">
-                    Loading editor...
-                  </div>
-                }
-              >
-                <MonacoDiffEditor
-                  original={original}
-                  modified={modified}
-                  language={detectedLang}
-                  theme={monacoTheme}
-                  options={{
-                    readOnly: true,
-                    renderSideBySide: viewMode === 'side-by-side',
-                    minimap: { enabled: true, scale: 1, showSlider: 'mouseover' },
-                    fontSize: 13,
-                    lineHeight: 20,
-                    fontFamily: "'JetBrains Mono', 'Fira Code', 'SF Mono', Menlo, monospace",
-                    fontLigatures: true,
-                    scrollBeyondLastLine: false,
-                    renderOverviewRuler: true,
-                    scrollbar: { verticalScrollbarSize: 10, horizontalScrollbarSize: 10 },
-                    padding: { top: 8, bottom: 8 },
-                    renderWhitespace: 'selection',
-                    bracketPairColorization: { enabled: true },
-                    guides: { indentation: true },
-                    smoothScrolling: true,
-                    cursorBlinking: 'smooth',
-                    ...editorOptions,
-                  }}
-                />
-              </React.Suspense>
+            <div className="min-h-0 flex-1">
+              {/* The editor waits for its colours. They are known in the browser only, so a server draws the wait. */}
+              {look ? (
+                <React.Suspense fallback={editorLoading}>
+                  <MonacoDiffEditor
+                    original={original}
+                    modified={modified}
+                    language={detectedLang}
+                    theme={monacoTheme ?? editorTheme}
+                    loading={editorLoading}
+                    beforeMount={(monaco) => {
+                      monacoRef.current = monaco
+                      defineEditorTheme(monaco, editorTheme, look)
+                    }}
+                    options={{
+                      readOnly: true,
+                      renderSideBySide: viewMode === 'side-by-side',
+                      // Monaco turns to one column below 900px, which a viewer with a sidebar rarely has.
+                      renderSideBySideInlineBreakpoint: 560,
+                      lineNumbersMinChars: 3,
+                      minimap: { enabled: true, scale: 1, showSlider: 'mouseover' },
+                      fontSize: look.fontSize ?? 13,
+                      lineHeight: look.lineHeight ?? 20,
+                      fontFamily: look.fontFamily,
+                      fontLigatures: true,
+                      renderLineHighlight: 'none',
+                      scrollBeyondLastLine: false,
+                      renderOverviewRuler: true,
+                      scrollbar: { verticalScrollbarSize: 10, horizontalScrollbarSize: 10 },
+                      padding: { top: 8, bottom: 8 },
+                      renderWhitespace: 'selection',
+                      bracketPairColorization: { enabled: true },
+                      guides: { indentation: true },
+                      smoothScrolling: !look.still,
+                      cursorBlinking: look.still ? 'solid' : 'smooth',
+                      ...editorOptions,
+                    }}
+                  />
+                </React.Suspense>
+              ) : (
+                editorLoading
+              )}
             </div>
           </div>
         </div>
@@ -262,10 +308,8 @@ export const DiffViewer = React.forwardRef<HTMLDivElement, DiffViewerProps>(
         {showStatusBar && (
           <div className={statusBarVariants({ theme })}>
             {statusBarTitle && <span>{statusBarTitle}</span>}
-            {activeFile && <span>{activeFile.path}</span>}
-            <span style={{ marginLeft: 'auto' }}>
-              {`+${api.totalAdditions()} -${api.totalDeletions()}`}
-            </span>
+            {activeFile && <span className="min-w-0 truncate">{activeFile.path}</span>}
+            <span className="ml-auto">{`+${api.totalAdditions()} -${api.totalDeletions()}`}</span>
             {statusBarStatus && <span>{statusBarStatus}</span>}
             <span>
               {`${files.length} ${files.length === 1 ? 'file' : 'files'}`}

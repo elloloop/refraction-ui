@@ -4,24 +4,23 @@ import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {}
 
+// mobile-nav-parts.ts reads the trigger and its icons from their first attributes on.
 const { class: className, ...props } = Astro.props
 const hasChildren = Astro.slots.has('default')
 ---
 
 <button
-  type="button"
   data-rfr-mobile-nav-trigger
   aria-expanded="false"
-  aria-label="Toggle menu"
   class={cn(mobileNavTriggerVariants(), className)}
-  {...props}
+  {...{ type: 'button', 'aria-label': 'Toggle menu', ...props }}
 >
   {hasChildren ? (
     <slot />
   ) : (
     <Fragment>
       <svg
-        data-rfr-mobile-nav-icon-closed
+        data-rfr-mobile-nav-icon="closed"
         width="24"
         height="24"
         viewBox="0 0 24 24"
@@ -37,7 +36,7 @@ const hasChildren = Astro.slots.has('default')
         <line x1="4" y1="18" x2="20" y2="18" />
       </svg>
       <svg
-        data-rfr-mobile-nav-icon-open
+        data-rfr-mobile-nav-icon="open"
         hidden
         width="24"
         height="24"

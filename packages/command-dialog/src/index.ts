@@ -28,16 +28,14 @@ export {
 } from './command-dialog.js'
 
 export {
+  commandDialogTokens,
   commandDialogContentClass,
   commandDialogInputRowClass,
-  commandDialogInputClass,
   commandDialogFiltersClass,
   commandDialogFilterChipVariants,
-  commandDialogListClass,
   commandDialogItemTextClass,
   commandDialogItemDescriptionClass,
   commandDialogItemIconClass,
   commandDialogLoadingClass,
   commandDialogSpinnerClass,
-  commandDialogEmptyClass,
 } from './command-dialog.styles.js'

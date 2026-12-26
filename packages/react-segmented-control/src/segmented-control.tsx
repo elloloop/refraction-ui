@@ -14,8 +14,10 @@ interface SegmentedControlContextValue {
   value: string | undefined
   size: SegmentedControlSize
   select: (value: string) => void
-  /** Register an item's value + focus handler; returns an unregister fn. */
-  register: (value: string, focus: () => void) => () => void
+  /** The item Tab stops at while none that can be chosen is. */
+  tabStop: string | undefined
+  /** Register an item's value + button; returns an unregister fn. */
+  register: (value: string, button: () => HTMLButtonElement | null) => () => void
   /** Move selection/focus relative to the given item value via a keyboard key. */
   move: (from: string, key: string) => void
 }
@@ -48,7 +50,7 @@ export interface SegmentedControlProps
 
 interface ItemRegistration {
   value: string
-  focus: () => void
+  button: () => HTMLButtonElement | null
 }
 
 /**
@@ -93,8 +95,8 @@ export const SegmentedControl = React.forwardRef<
       [isControlled, onValueChange],
     )
 
-    const register = React.useCallback((itemValue: string, focus: () => void) => {
-      const entry: ItemRegistration = { value: itemValue, focus }
+    const register = React.useCallback((itemValue: string, button: () => HTMLButtonElement | null) => {
+      const entry: ItemRegistration = { value: itemValue, button }
       itemsRef.current.push(entry)
       return () => {
         itemsRef.current = itemsRef.current.filter((e) => e !== entry)
@@ -103,7 +105,7 @@ export const SegmentedControl = React.forwardRef<
 
     const move = React.useCallback(
       (from: string, key: string) => {
-        const items = itemsRef.current
+        const items = itemsRef.current.filter((e) => !e.button()?.disabled)
         const currentIndex = items.findIndex((e) => e.value === from)
         if (currentIndex === -1) return
 
@@ -112,14 +114,22 @@ export const SegmentedControl = React.forwardRef<
 
         const target = items[targetIndex]
         select(target.value)
-        target.focus()
+        target.button()?.focus()
       },
       [select],
     )
 
+    // Tab stops at the chosen item. With none chosen it needs another, or the
+    // control cannot be reached from the keyboard.
+    const [tabStop, setTabStop] = React.useState<string>()
+    React.useEffect(() => {
+      const enabled = itemsRef.current.filter((e) => !e.button()?.disabled)
+      setTabStop(enabled.some((e) => e.value === value) ? undefined : enabled[0]?.value)
+    })
+
     const ctx = React.useMemo<SegmentedControlContextValue>(
-      () => ({ value, size, select, register, move }),
-      [value, size, select, register, move],
+      () => ({ value, size, tabStop, select, register, move }),
+      [value, size, tabStop, select, register, move],
     )
 
     const api = createSegmentedControl({ value, size })
@@ -171,7 +181,7 @@ export const SegmentedControlItem = React.forwardRef<
   )
 
   React.useEffect(() => {
-    return ctx.register(value, () => internalRef.current?.focus())
+    return ctx.register(value, () => internalRef.current)
   }, [ctx, value])
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
@@ -208,7 +218,7 @@ export const SegmentedControlItem = React.forwardRef<
       type="button"
       role="radio"
       aria-checked={selected}
-      tabIndex={selected ? 0 : -1}
+      tabIndex={selected || ctx.tabStop === value ? 0 : -1}
       data-state={selected ? 'checked' : 'unchecked'}
       className={cn(
         segmentedControlItemVariants({

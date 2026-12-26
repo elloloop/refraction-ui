@@ -26,6 +26,7 @@ export {
 } from './reaction-tray.js'
 
 export {
+  reactionTrayTokens,
   reactionTrayClass,
   reactionTrayRowClass,
   reactionTrayGridCellClass,

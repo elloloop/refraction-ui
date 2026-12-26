@@ -6,6 +6,19 @@ import {
   getPrevIndex,
   canAdvance,
   wizardProgress,
+  wizardConnectorVariants,
+  wizardContentClass,
+  wizardFooterClass,
+  wizardPrimaryButtonVariants,
+  wizardRailVariants,
+  wizardSecondaryButtonVariants,
+  wizardStepIndicatorVariants,
+  wizardStepItemVariants,
+  wizardStepLabelVariants,
+  wizardStepOptionalClass,
+  wizardStepTextVariants,
+  wizardTokens,
+  wizardVariants,
   type WizardStep,
 } from '../src/index.js'
 
@@ -136,5 +149,43 @@ describe('createWizard', () => {
   it('omits data-count when count is 0 (unset)', () => {
     const { dataAttributes } = createWizard({ currentIndex: 0 })
     expect(dataAttributes['data-count']).toBeUndefined()
+  })
+})
+
+describe('the look of a wizard', () => {
+  const orientations = ['vertical', 'horizontal'] as const
+  const statuses = ['complete', 'current', 'upcoming'] as const
+  const everyClass = [
+    ...orientations.flatMap((orientation) => [
+      wizardVariants({ orientation }),
+      wizardRailVariants({ orientation }),
+      wizardStepItemVariants({ orientation }),
+      wizardStepTextVariants({ orientation }),
+      wizardConnectorVariants({ orientation, complete: 'true' }),
+      wizardConnectorVariants({ orientation, complete: 'false' }),
+    ]),
+    ...statuses.flatMap((status) => [wizardStepIndicatorVariants({ status }), wizardStepLabelVariants({ status })]),
+    wizardStepOptionalClass,
+    wizardContentClass,
+    wizardFooterClass,
+  ].join(' ')
+
+  it('reads every custom property it declares, with the fallback it declares', () => {
+    for (const { variable, fallback } of Object.values(wizardTokens.tokens)) {
+      expect(everyClass).toContain(`var(${variable},${fallback.replaceAll(' ', '_')})`)
+    }
+  })
+
+  it('colours the line after a complete step', () => {
+    expect(wizardConnectorVariants({ complete: 'true' })).toContain('--rfr-wizard-connector-bg-complete')
+    expect(wizardConnectorVariants({ complete: 'false' })).not.toContain('--rfr-wizard-connector-bg-complete')
+  })
+
+  it('gives its buttons the look a brand gives every button', () => {
+    for (const classes of [wizardPrimaryButtonVariants(), wizardSecondaryButtonVariants()]) {
+      expect(classes).toContain('rounded-[var(--rfr-button-radius,')
+      expect(classes).toContain('h-[var(--rfr-button-height,')
+      expect(classes).toContain('focus-visible:[outline:')
+    }
   })
 })

@@ -4,7 +4,7 @@ const meta = {
   title: 'Astro/Skeleton',
   component: Component,
   argTypes: {
-    shape: { control: 'text' },
+    shape: { control: 'select', options: ['text', 'circular', 'rectangular', 'rounded'] },
     width: { control: 'number' },
     height: { control: 'number' },
     animate: { control: 'boolean' },
@@ -15,9 +15,9 @@ export default meta
 
 export const Default = {
   args: {
-    shape: '',
-    width: 0,
-    height: 0,
-    animate: false,
+    shape: 'rounded',
+    width: 240,
+    height: 96,
+    animate: true,
   },
 }

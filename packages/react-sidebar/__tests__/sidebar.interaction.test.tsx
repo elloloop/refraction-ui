@@ -59,7 +59,7 @@ describe('Sidebar interaction – collapse toggle', () => {
   it('switches between expanded and collapsed layouts', () => {
     render(React.createElement(Sidebar, { sections, collapsed: false }))
 
-    expect(aside().className).toContain('w-64')
+    expect(aside().className).toContain('w-[var(--rfr-sidebar-width,16rem)]')
     expect(container.textContent).toContain('Dashboard')
     expect(container.textContent).toContain('Main')
 
@@ -68,7 +68,7 @@ describe('Sidebar interaction – collapse toggle', () => {
       root.render(React.createElement(Sidebar, { sections, collapsed: true }))
     })
 
-    expect(aside().className).toContain('w-16')
+    expect(aside().className).toContain('w-[var(--rfr-sidebar-width-collapsed,4rem)]')
     expect(container.textContent).not.toContain('Dashboard')
     expect(container.textContent).not.toContain('Main')
     // Icons stay visible while collapsed.
@@ -78,7 +78,7 @@ describe('Sidebar interaction – collapse toggle', () => {
       root.render(React.createElement(Sidebar, { sections, collapsed: false }))
     })
 
-    expect(aside().className).toContain('w-64')
+    expect(aside().className).toContain('w-[var(--rfr-sidebar-width,16rem)]')
     expect(container.textContent).toContain('Dashboard')
   })
 })
@@ -138,5 +138,75 @@ describe('Sidebar interaction – mobile behavior', () => {
 
     expect(aside().className).toContain('hidden')
     expect(aside().className).toContain('md:flex')
+  })
+})
+
+describe('Sidebar interaction – the children of an item', () => {
+  const nested = [
+    {
+      items: [
+        {
+          label: 'Projects',
+          href: '/projects',
+          icon: 'P',
+          children: [
+            { label: 'Archive', href: '/projects/archive' },
+            { label: 'Templates', href: '/templates' },
+          ],
+        },
+        { label: 'People', href: '/people', icon: 'M' },
+      ],
+    },
+  ]
+  const button = () => container.querySelector<HTMLButtonElement>('button')!
+  const list = () => document.getElementById(button().getAttribute('aria-controls')!)!
+  const at = (currentPath: string) => render(<Sidebar sections={nested} currentPath={currentPath} />)
+  const press = () => act(() => button().click())
+
+  it('shows and hides them with a button named after the item', () => {
+    at('/people')
+    expect(button().getAttribute('aria-label')).toBe('Projects')
+    expect(button().getAttribute('aria-expanded')).toBe('false')
+    expect(list().hidden).toBe(true)
+    press()
+    expect(button().getAttribute('aria-expanded')).toBe('true')
+    expect(list().hidden).toBe(false)
+    expect(Array.from(list().querySelectorAll('a'), (link) => link.getAttribute('href'))).toEqual(['/projects/archive', '/templates'])
+    press()
+    expect(list().hidden).toBe(true)
+  })
+
+  it('shows them when the page is among them, and marks the child and not the item', () => {
+    at('/people')
+    at('/templates')
+    expect(list().hidden).toBe(false)
+    expect(activeLinks().map((link) => link.getAttribute('href'))).toEqual(['/templates'])
+    press()
+    at('/projects/archive')
+    // The reader hid them, and is still there.
+    expect(list().hidden).toBe(true)
+    at('/projects')
+    expect(activeLinks().map((link) => link.getAttribute('href'))).toEqual(['/projects'])
+  })
+
+  it('has one icon for the item and its children while collapsed', () => {
+    render(<Sidebar sections={nested} currentPath="/templates" collapsed />)
+    expect(container.querySelector('button')).toBeNull()
+    expect(container.querySelectorAll('a')).toHaveLength(2)
+    expect(activeLinks().map((link) => link.getAttribute('aria-label'))).toEqual(['Projects'])
+  })
+
+  it('draws the links of a router with everything a link has', () => {
+    render(
+      <Sidebar
+        sections={nested}
+        currentPath="/people"
+        renderLink={({ href, ...props }) => <a data-router="" href={`/en${href}`} {...props} />}
+      />,
+    )
+    const links = Array.from(container.querySelectorAll('a'))
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/en/projects', '/en/projects/archive', '/en/templates', '/en/people'])
+    expect(links.every((link) => link.hasAttribute('data-router') && link.className !== '')).toBe(true)
+    expect(activeLinks().map((link) => link.textContent)).toEqual(['MPeople'])
   })
 })

@@ -17,8 +17,8 @@ export interface MarqueeStripAPI {
  *
  * Returns `role="group"` plus a `data-scroll` attribute. Adapters spread these
  * onto their container and render the label and items themselves. In scroll mode
- * the adapter is responsible for duplicating items once to achieve a seamless
- * loop (the CSS `marquee` keyframe translates from 0 to –50%).
+ * the adapter renders the items twice for a seamless loop, the second time
+ * hidden from screen readers, together with `marqueeStripStyles`.
  */
 export function createMarqueeStrip(props: MarqueeStripProps = {}): MarqueeStripAPI {
   const { scroll = false } = props

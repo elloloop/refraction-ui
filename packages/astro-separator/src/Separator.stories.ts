@@ -4,7 +4,8 @@ const meta = {
   title: 'Astro/Separator',
   component: Component,
   argTypes: {
-    orientation: { control: 'text' },
+    orientation: { control: 'select', options: ['horizontal', 'vertical'] },
+    tone: { control: 'select', options: ['default', 'subtle'] },
     label: { control: 'text' },
     decorative: { control: 'boolean' },
     default: { control: 'text' },
@@ -15,9 +16,9 @@ export default meta
 
 export const Default = {
   args: {
-    orientation: '',
-    label: '',
-    decorative: false,
-    default: '<span>default content</span>',
+    orientation: 'horizontal',
+    tone: 'default',
+    label: 'or',
+    decorative: true,
   }
 }

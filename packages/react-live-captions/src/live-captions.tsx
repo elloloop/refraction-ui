@@ -32,7 +32,8 @@ export interface LiveCaptionsProps
  *
  * Renders `role="log"` with `aria-live="polite"` so screen readers announce
  * incoming cues without replaying the full history. Only the last `maxLines`
- * cues are shown; non-final (interim) cues are rendered dimmed and italic.
+ * cues are shown; non-final (interim) cues are muted and italic. With no cues
+ * the region stays in the page and draws nothing.
  * Logic and styles come from the headless `@refraction-ui/live-captions` core.
  */
 export const LiveCaptions = React.forwardRef<HTMLDivElement, LiveCaptionsProps>(
@@ -43,7 +44,10 @@ export const LiveCaptions = React.forwardRef<HTMLDivElement, LiveCaptionsProps>(
     return (
       <div
         ref={ref}
-        className={cn(liveCaptionsVariants({ position }), className)}
+        className={cn(
+          liveCaptionsVariants({ position, empty: shown.length === 0 ? 'true' : 'false' }),
+          className,
+        )}
         {...ariaProps}
         {...dataAttributes}
         {...props}

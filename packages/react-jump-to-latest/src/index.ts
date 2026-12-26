@@ -23,6 +23,7 @@ export {
   jumpToLatestReducer,
   formatJumpToLatestNewCount,
   getJumpToLatestLabel,
+  jumpToLatestTokens,
   jumpToLatestVariants,
   type JumpToLatestState,
   type JumpToLatestAction,

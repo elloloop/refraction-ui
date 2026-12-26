@@ -1,0 +1,14 @@
+---
+import { feedbackButtonStyles } from '@refraction-ui/feedback-dialog'
+import { cn } from '@refraction-ui/shared'
+
+interface Props extends astroHTML.JSX.ButtonHTMLAttributes {}
+
+const { class: className, ...props } = Astro.props
+// Text of the caller is the name; a second one would hide it from who asks for it by voice.
+const label = Astro.slots.has('default') ? undefined : 'Send feedback'
+---
+
+<button class={cn(feedbackButtonStyles, className)} {...{ type: 'button', 'aria-label': label, ...props }}>
+  <slot>Feedback</slot>
+</button>

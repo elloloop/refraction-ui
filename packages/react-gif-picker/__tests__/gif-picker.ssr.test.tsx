@@ -171,9 +171,9 @@ describe('GifPicker (SSR)', () => {
   it('gives every interactive part the focus-visible ring and 44px action targets', () => {
     const html = render({ hasMore: true, onLoadMore: () => {} })
     for (const button of buttons(html)) {
-      expect(button).toContain('focus-visible:ring-2')
+      expect(button).toContain('focus-visible:[outline:2px_solid_')
     }
-    expect(html).toMatch(/<button[^>]*min-h-11[^>]*>Load more/)
-    expect(html).toMatch(/<input[^>]*focus-visible:ring-2/)
+    expect(html).toMatch(/<button[^>]*after:min-h-\[max\(44px,2\.75rem\)\][^>]*>Load more/)
+    expect(html).toMatch(/<input[^>]*focus-visible:\[outline:2px_solid_/)
   })
 })

@@ -35,6 +35,8 @@ export {
   compareEventCalendarEvents,
   sortEventCalendarEvents,
   splitEventCalendarEvents,
+  widenEventCalendarDay,
+  getEventCalendarPlaceholders,
   layoutEventCalendarLanes,
   layoutEventCalendarDay,
   stackEventCalendarSpans,
@@ -55,6 +57,7 @@ export {
   type EventCalendarSpanStack,
   type EventCalendarMonthItem,
   type EventCalendarOverflow,
+  type EventCalendarPlaceholder,
 } from './event-calendar-layout.js'
 
 export {
@@ -105,6 +108,7 @@ export {
 } from './event-calendar.js'
 
 export {
+  eventCalendarTokens,
   eventCalendarVariants,
   eventCalendarHeaderClass,
   eventCalendarNavClass,
@@ -113,16 +117,24 @@ export {
   eventCalendarTimeGridClass,
   eventCalendarTimeGridHeadClass,
   eventCalendarRowClass,
+  eventCalendarSlotRowClass,
   eventCalendarGutterClass,
+  eventCalendarHourLabelClass,
+  eventCalendarGridStartClass,
   eventCalendarColumnHeaderVariants,
   eventCalendarDayNumberVariants,
   eventCalendarAllDayCellVariants,
   eventCalendarSlotVariants,
   eventCalendarEventVariants,
+  eventCalendarEventBodyClass,
   eventCalendarEventTitleClass,
+  eventCalendarChipMetaClass,
   eventCalendarEventMetaClass,
+  eventCalendarEventLeadClass,
   eventCalendarNowLineClass,
   eventCalendarPreviewClass,
+  eventCalendarTimedPlaceholderClass,
+  eventCalendarChipPlaceholderClass,
   eventCalendarMonthGridClass,
   eventCalendarMonthHeadClass,
   eventCalendarMonthColumnHeaderClass,

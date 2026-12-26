@@ -5,6 +5,7 @@ import {
   deriveVoiceNoteState,
   formatVoiceNotePlaybackRate,
   getNextVoiceNotePlaybackRate,
+  getVoiceNoteBars,
   getVoiceNoteClockText,
   getVoiceNotePrimaryAction,
   getVoiceNoteProgressPercent,
@@ -184,6 +185,7 @@ export const VoiceNote = React.forwardRef<HTMLDivElement, VoiceNoteProps>(functi
   const action = getVoiceNotePrimaryAction(state)
   const statusMessage = getVoiceNoteStatusMessage(state, labels)
   const percent = getVoiceNoteProgressPercent(currentTime, duration)
+  const bars = React.useMemo(() => getVoiceNoteBars(peaks), [peaks])
 
   const syncTimes = React.useCallback((audio: HTMLAudioElement) => {
     setCurrentTime(audio.currentTime)
@@ -331,7 +333,7 @@ export const VoiceNote = React.forwardRef<HTMLDivElement, VoiceNoteProps>(functi
             style={{ height: VOICE_NOTE_WAVEFORM_HEIGHT_PX }}
           >
             <Waveform
-              samples={peaks}
+              samples={bars}
               paused
               color={VOICE_NOTE_WAVEFORM_COLOR}
               height={VOICE_NOTE_WAVEFORM_HEIGHT_PX}
@@ -343,22 +345,24 @@ export const VoiceNote = React.forwardRef<HTMLDivElement, VoiceNoteProps>(functi
               data-voice-note-played=""
             >
               <Waveform
-                samples={peaks}
+                samples={bars}
                 paused
                 color={VOICE_NOTE_WAVEFORM_COLOR}
                 height={VOICE_NOTE_WAVEFORM_HEIGHT_PX}
               />
             </div>
-            <span
-              className={voiceNotePlayheadClass}
-              style={{ left: `${percent}%` }}
-              data-voice-note-playhead=""
-            />
+            {!isError && (
+              <span
+                className={voiceNotePlayheadClass}
+                style={{ left: `${percent}%` }}
+                data-voice-note-playhead=""
+              />
+            )}
           </div>
         </div>
         <div className={voiceNoteMetaClass}>
           {statusMessage === null && (
-            <span className="text-muted-foreground" data-voice-note-clock="">
+            <span className={voiceNoteStatusVariants({ tone: 'muted' })} data-voice-note-clock="">
               {getVoiceNoteClockText(currentTime, duration)}
             </span>
           )}

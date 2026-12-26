@@ -3,9 +3,10 @@
  * Circles — circle markers for scatter/bubble chart overlays.
  * Accepts pre-computed x/y value arrays.
  */
-import { createLinearScale, computeExtent } from '@refraction-ui/charts'
+import { formatChartValue, DEFAULT_SERIES_COLOR } from '@refraction-ui/charts'
+import { drawPart, type ChartPart } from './charts-svg.js'
 
-interface Props {
+interface Props extends astroHTML.JSX.HTMLAttributes {
   /** X values for each data point */
   xValues: number[]
   /** Y values for each data point */
@@ -14,10 +15,21 @@ interface Props {
   boundedWidth: number
   /** Bounded height of the chart area */
   boundedHeight: number
+  /**
+   * The least and the greatest value of the plot; those of the data by default.
+   * Set it to end the axis on a round number, or for two series on one scale.
+   */
+  yDomain?: [number, number]
   /** Circle radius (default 4) */
   r?: number
-  /** Fill color (default 'currentColor') */
+  /** Fill color (default: the theme's first chart color) */
   fill?: string
+  /** What the points are of, where a chart has more than one series. It is said with their values. */
+  name?: string
+  /** What each point is the value of; its x value by default. */
+  labels?: string[]
+  /** What a value says beside its point and to a screen reader. */
+  formatValue?: (value: number) => string
 }
 
 const {
@@ -25,24 +37,31 @@ const {
   yValues,
   boundedWidth,
   boundedHeight,
+  yDomain,
   r = 4,
-  fill = 'currentColor',
+  fill = DEFAULT_SERIES_COLOR,
+  name,
+  labels = xValues.map((value) => formatChartValue(value)),
+  formatValue = formatChartValue,
+  class: className,
+  ...props
 } = Astro.props
 
-const [xMin, xMax] = computeExtent(xValues)
-const [yMin, yMax] = computeExtent(yValues)
-
-const xScale = createLinearScale([xMin, xMax], [0, boundedWidth])
-const yScale = createLinearScale([yMin, yMax], [boundedHeight, 0])
+const part: ChartPart = {
+  kind: 'circles',
+  xValues,
+  yValues,
+  labels,
+  texts: yValues.map((value) => formatValue(value)),
+  width: boundedWidth,
+  height: boundedHeight,
+  yDomain,
+  r,
+  fill,
+  name,
+}
 ---
 
-<g data-rfr-chart-circles>
-  {xValues.map((xv, i) => (
-    <circle
-      cx={xScale(xv)}
-      cy={yScale(yValues[i])}
-      r={r}
-      fill={fill}
-    />
-  ))}
+<g data-rfr-chart-circles data-rfr-chart-part={JSON.stringify(part)} class={className} {...props}>
+  <Fragment set:html={drawPart(part).html} />
 </g>

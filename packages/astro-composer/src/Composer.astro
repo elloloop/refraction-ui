@@ -1,6 +1,8 @@
 ---
 import {
+  composerActionsClass,
   composerFieldClass,
+  composerPlaceholderClass,
   composerPrimaryActionVariants,
   composerSurfaceVariants,
 } from '@refraction-ui/composer'
@@ -40,12 +42,12 @@ const hasContent = Astro.slots.has('default')
 {/* Static SSR composer shell: the interactive composer needs a client
     runtime, so on Astro this renders the pill read-only — placeholder or
     slotted content plus a disabled send button. */}
-<div role="form" aria-label={label} class={cn('relative', className)} {...rest}>
+<div class={cn('relative', className)} {...{ role: 'form', 'aria-label': label, ...rest }}>
   <div class={composerSurfaceVariants({ disabled: disabled ? 'true' : 'false' })}>
     <div class={cn(composerFieldClass, 'min-h-[3rem] whitespace-pre-wrap break-words')}>
-      {hasContent ? <slot /> : value ? (emojiArtwork ? <Fragment set:html={unicodeEmojiHtml(value, twemojiBaseUrl)} /> : value) : <span class="text-muted-foreground">{placeholder}</span>}
+      {hasContent ? <slot /> : value ? (emojiArtwork ? <Fragment set:html={unicodeEmojiHtml(value, twemojiBaseUrl)} /> : value) : <span class={composerPlaceholderClass}>{placeholder}</span>}
     </div>
-    <div class="flex items-center gap-0.5 px-2 pb-2">
+    <div class={composerActionsClass}>
       <slot name="leading" />
       <div class="flex-1" />
       <slot name="trailing" />

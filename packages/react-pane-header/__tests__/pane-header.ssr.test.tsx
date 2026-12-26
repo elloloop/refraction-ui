@@ -106,7 +106,7 @@ describe('PaneHeader (SSR)', () => {
 
   it('gives the tappable title block a focus-visible ring and 44px target', () => {
     const html = render({ onTitleTap: () => {} })
-    expect(html).toContain('focus-visible:ring-2')
+    expect(html).toContain('focus-visible:[outline:2px_solid_var(--rfr-pane-header-ring,hsl(var(--ring)))]')
     expect(html).toContain('min-h-11')
   })
 

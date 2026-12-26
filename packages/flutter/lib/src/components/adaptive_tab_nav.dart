@@ -1,6 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
-import '../internal/pressable.dart';
+import '../internal/docked_bar.dart';
+import '../internal/nav_look.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import 'badge.dart';
+import 'nav_item.dart';
 
 /// One section of an app in a [RefractionAdaptiveTabNav].
 @immutable
@@ -14,12 +20,93 @@ class RefractionAdaptiveTabItem<T> {
   /// Drawn before the name, or above it at the bottom of the screen.
   final Widget? icon;
 
+  /// How many things wait there. Zero or less draws no badge.
+  final int count;
+
+  /// Words the count for a screen reader. Defaults to "2 unread".
+  final RefractionNavCountLabel countLabel;
+
   /// Creates a section.
   const RefractionAdaptiveTabItem({
     required this.value,
     required this.label,
     this.icon,
+    this.count = 0,
+    this.countLabel = navUnread,
   });
+}
+
+/// The look of a [RefractionAdaptiveTabNav]. What a field leaves out comes from the
+/// theme's tokens.
+class RefractionAdaptiveTabNavStyle
+    extends RefractionComponentStyle<RefractionAdaptiveTabNavStyle> {
+  /// The colours, corners and text of the tabs, which every navigation
+  /// entry has.
+  final RefractionNavStyle? entry;
+
+  /// The fill of the bar at the bottom of the screen; at the top there is none.
+  final Color? background;
+
+  /// The line between the bar and the page.
+  final Color? borderColor;
+
+  /// The width of that line. Zero leaves it out.
+  final double? borderWidth;
+
+  /// The shadow of the bar.
+  final List<BoxShadow>? shadow;
+
+  /// The room around the tabs of the bar at the bottom.
+  final EdgeInsetsGeometry? padding;
+
+  /// The room between the tabs.
+  final double? spacing;
+
+  /// The least height of a tab.
+  final double? tabHeight;
+
+  /// The corners of a tab in a bar at the top. At the bottom of the screen it
+  /// has those of [entry].
+  final BorderRadius? pillBorderRadius;
+
+  /// The room around the content of a tab in a bar at the top.
+  final EdgeInsetsGeometry? pillPadding;
+
+  /// The count of a tab, on top of the look of every badge.
+  final RefractionBadgeStyle? badge;
+
+  /// Creates a style. Everything is optional.
+  const RefractionAdaptiveTabNavStyle({
+    this.entry,
+    this.background,
+    this.borderColor,
+    this.borderWidth,
+    this.shadow,
+    this.padding,
+    this.spacing,
+    this.tabHeight,
+    this.pillBorderRadius,
+    this.pillPadding,
+    this.badge,
+  });
+
+  @override
+  RefractionAdaptiveTabNavStyle merge(RefractionAdaptiveTabNavStyle? other) {
+    if (other == null) return this;
+    return RefractionAdaptiveTabNavStyle(
+      entry: entry?.merge(other.entry) ?? other.entry,
+      background: background ?? other.background,
+      borderColor: borderColor ?? other.borderColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      shadow: shadow ?? other.shadow,
+      padding: padding ?? other.padding,
+      spacing: spacing ?? other.spacing,
+      tabHeight: tabHeight ?? other.tabHeight,
+      pillBorderRadius: pillBorderRadius ?? other.pillBorderRadius,
+      pillPadding: pillPadding ?? other.pillPadding,
+      badge: badge?.merge(other.badge) ?? other.badge,
+    );
+  }
 }
 
 /// The navigation between the few main sections of an app: a row of pills in
@@ -67,6 +154,10 @@ class RefractionAdaptiveTabNav<T> extends StatelessWidget {
   /// The name of the navigation for a screen reader.
   final String? semanticLabel;
 
+  /// The look of this one navigation. What it leaves out comes from the
+  /// [RefractionAdaptiveTabNavStyle] of the theme, and then from its tokens.
+  final RefractionAdaptiveTabNavStyle? style;
+
   /// Creates the navigation between the sections of an app.
   RefractionAdaptiveTabNav({
     super.key,
@@ -75,6 +166,7 @@ class RefractionAdaptiveTabNav<T> extends StatelessWidget {
     required this.onSelected,
     this.docked,
     this.semanticLabel,
+    this.style,
   }) : assert(
          {for (final item in items) item.value}.length == items.length,
          'two items have the same value',
@@ -86,16 +178,33 @@ class RefractionAdaptiveTabNav<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.refractionColors;
+    final theme = context.refractionTheme;
+    final style = RefractionComponentStyle.resolve(context, this.style);
+    final look = NavLook.of(context, style?.entry);
     final docked = this.docked ?? isDocked(context);
+    final line = style?.borderWidth ?? math.max(1.0, theme.borderWidth);
+    final background = style?.background ?? theme.colors.card;
     final tabs = Row(
       mainAxisSize: docked ? MainAxisSize.max : MainAxisSize.min,
-      spacing: docked ? 6 : 4,
+      spacing: style?.spacing ?? theme.spacingXs,
       children: [
         for (final item in items)
           docked
-              ? Expanded(child: _tab(context, item, docked: true))
-              : Flexible(child: _tab(context, item, docked: false)),
+              ? Expanded(
+                  child: NavTabEntry(
+                    look: look,
+                    label: item.label,
+                    icon: item.icon,
+                    count: item.count,
+                    countLabel: item.countLabel,
+                    badge: style?.badge,
+                    surface: background,
+                    selected: item.value == active,
+                    minHeight: style?.tabHeight ?? 52,
+                    onPressed: () => onSelected(item.value),
+                  ),
+                )
+              : Flexible(child: _pill(context, item, look, style)),
       ],
     );
     return Semantics(
@@ -104,93 +213,79 @@ class RefractionAdaptiveTabNav<T> extends StatelessWidget {
       label: semanticLabel,
       child: !docked
           ? tabs
-          : DecoratedBox(
-              decoration: BoxDecoration(
-                color: colors.card,
-                border: Border(top: BorderSide(color: colors.border)),
-              ),
-              child: SafeArea(
-                top: false,
-                minimum: const EdgeInsets.only(bottom: 12),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(10, 9, 10, 0),
-                  child: tabs,
+          : DockedBar(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: background,
+                  border: line == 0
+                      ? null
+                      : Border(
+                          top: BorderSide(
+                            color: style?.borderColor ?? theme.colors.border,
+                            width: line,
+                          ),
+                        ),
+                  boxShadow: style?.shadow,
+                ),
+                child: SafeArea(
+                  top: false,
+                  minimum: EdgeInsets.only(bottom: theme.spacingMd),
+                  child: Padding(
+                    padding:
+                        style?.padding ??
+                        EdgeInsets.fromLTRB(
+                          theme.spacingSm,
+                          theme.spacingXs * 1.5,
+                          theme.spacingSm,
+                          0,
+                        ),
+                    child: tabs,
+                  ),
                 ),
               ),
             ),
     );
   }
 
-  Widget _tab(
+  Widget _pill(
     BuildContext context,
-    RefractionAdaptiveTabItem<T> item, {
-    required bool docked,
-  }) {
+    RefractionAdaptiveTabItem<T> item,
+    NavLook look,
+    RefractionAdaptiveTabNavStyle? style,
+  ) {
     final theme = context.refractionTheme;
-    final colors = theme.colors;
-    final selected = item.value == active;
-    final foreground = selected
-        ? colors.primarySoftForeground
-        : colors.foreground;
-    final radius = BorderRadius.circular(docked ? 16 : theme.radiusPill);
-    final content = [
-      if (item.icon != null)
-        ExcludeSemantics(
-          child: IconTheme.merge(
-            data: IconThemeData(size: 20, color: foreground),
-            child: item.icon!,
-          ),
-        ),
-      Flexible(
-        child: Text(
-          item.label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textStyle.copyWith(
-            color: foreground,
-            fontSize: docked ? 12 : 14,
-            fontWeight: FontWeight.w500,
-            height: 1.2,
-          ),
-        ),
-      ),
-    ];
-    return Pressable(
+    return NavEntry(
+      look: look,
+      selected: item.value == active,
       onPressed: () => onSelected(item.value),
-      builder: (context, hovered, focused) => Semantics(
-        selected: selected,
-        child: AnimatedContainer(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 150),
-          constraints: const BoxConstraints(minHeight: 44),
-          padding: EdgeInsets.symmetric(
-            horizontal: docked ? 4 : 16,
-            vertical: 4,
-          ),
-          decoration: BoxDecoration(
-            color: selected
-                ? colors.primarySoft
-                : colors.muted.withValues(alpha: hovered ? 1 : 0),
-            borderRadius: radius,
-          ),
-          foregroundDecoration: BoxDecoration(
-            borderRadius: radius,
-            border: focused ? Border.all(color: colors.ring, width: 2) : null,
-          ),
-          child: docked
-              ? Column(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  spacing: 4,
-                  children: content,
-                )
-              : Row(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  spacing: 8,
-                  children: content,
+      label: navCountName(item.label, item.count, item.countLabel),
+      borderRadius:
+          style?.pillBorderRadius ?? BorderRadius.circular(theme.radiusPill),
+      builder: (context, text) => ConstrainedBox(
+        constraints: BoxConstraints(
+          minHeight: style?.tabHeight ?? theme.controlHeightLg,
+        ),
+        child: Padding(
+          padding:
+              style?.pillPadding ??
+              EdgeInsets.symmetric(horizontal: theme.spacingLg),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            spacing: theme.spacingSm,
+            children: [
+              ?item.icon,
+              Flexible(
+                child: NavLabel(look: look, label: item.label, style: text),
+              ),
+              if (item.count > 0)
+                NavCount(
+                  navCountText(item.count),
+                  onIcon: false,
+                  style: style?.badge,
                 ),
+            ],
+          ),
         ),
       ),
     );

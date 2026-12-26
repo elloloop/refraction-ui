@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+import 'package:flutter/services.dart';
+import 'theme_sweep.dart';
+import 'widget_test_helper.dart';
 
 void main() {
   Widget buildTestApp(Widget child) {
@@ -24,12 +27,7 @@ void main() {
     ];
 
     await tester.pumpWidget(
-      buildTestApp(
-        RefractionTerminal(
-          lines: lines,
-          promptSymbol: '❯',
-        ),
-      ),
+      buildTestApp(RefractionTerminal(lines: lines, promptSymbol: '❯')),
     );
 
     expect(find.text('Starting...'), findsOneWidget);
@@ -39,10 +37,135 @@ void main() {
 
     // Verify that the command line renders with the prompt symbol inside a RichText
     expect(
-      find.byWidgetPredicate((widget) =>
-          widget is RichText &&
-          widget.text.toPlainText().contains('echo hello')),
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is RichText &&
+            widget.text.toPlainText().contains('echo hello'),
+      ),
       findsOneWidget,
     );
   });
+
+  const run = [
+    TerminalLine(kind: TerminalLineKind.command, text: 'tide build'),
+    TerminalLine(kind: TerminalLineKind.stdout, text: 'Reading 214 stations'),
+    TerminalLine(kind: TerminalLineKind.stdout, text: ''),
+    TerminalLine(kind: TerminalLineKind.stderr, text: 'Lerwick: no reading'),
+    TerminalLine(kind: TerminalLineKind.success, text: 'Built 213 tables'),
+    TerminalLine(kind: TerminalLineKind.command, text: 'tide check'),
+    TerminalLine(kind: TerminalLineKind.info, text: 'Done in 2.4 s'),
+  ];
+
+  testWidgets('An empty line keeps its height, an empty terminal one line', (
+    tester,
+  ) async {
+    Future<double> height(List<TerminalLine> lines) async {
+      await tester.pumpWidget(themed(RefractionTerminal(lines: lines)));
+      return tester.getSize(find.byType(RefractionTerminal)).height;
+    }
+
+    const blank = TerminalLine(kind: TerminalLineKind.stdout, text: '');
+    const word = TerminalLine(kind: TerminalLineKind.stdout, text: 'word');
+    expect(await height([word, blank, word]), await height([word, word, word]));
+    expect(await height([]), await height([word]));
+  });
+
+  testWidgets('Arrow keys scroll what does not fit', (tester) async {
+    await tester.pumpWidget(
+      themed(
+        const RefractionTerminal(
+          lines: [...run, ...run, ...run],
+          maxHeight: TerminalMaxHeight.sm,
+        ),
+      ),
+    );
+    await tester.pump();
+    final scroll = tester.widget<SingleChildScrollView>(
+      find.byType(SingleChildScrollView),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    expect(scroll.controller!.offset, greaterThan(0));
+  });
+
+  testWidgets('Fits beside something that does not limit its width', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(const Row(children: [RefractionTerminal(lines: run)])),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'Its style beats the style of the theme, which beats the tokens',
+    (tester) async {
+      Color? fill() =>
+          (tester.widget<Container>(find.byType(Container).first).decoration!
+                  as BoxDecoration)
+              .color;
+      TextStyle passed() =>
+          tester.widget<Text>(find.text('Built 213 tables')).style!;
+      const red = Color(0xFFAA0000);
+      const blue = Color(0xFF0000AA);
+      final tokens = RefractionThemeData.light();
+
+      await tester.pumpWidget(
+        themed(const RefractionTerminal(lines: run), theme: tokens),
+      );
+      expect(fill(), tokens.colors.card);
+      expect(passed().color, tokens.colors.successText);
+
+      final theme = tokens.copyWith(
+        componentStyles: const [
+          RefractionTerminalStyle(
+            background: red,
+            borderRadius: BorderRadius.zero,
+            successStyle: TextStyle(color: red, fontSize: 18),
+          ),
+        ],
+      );
+      await tester.pumpWidget(
+        themed(const RefractionTerminal(lines: run), theme: theme),
+      );
+      expect(fill(), red);
+      expect(passed().color, red);
+
+      await tester.pumpWidget(
+        themed(
+          const RefractionTerminal(
+            lines: run,
+            style: RefractionTerminalStyle(
+              background: blue,
+              successStyle: TextStyle(color: blue),
+            ),
+          ),
+          theme: theme,
+        ),
+      );
+      expect(fill(), blue);
+      expect(passed().color, blue);
+      expect(passed().fontSize, 18);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  expectReadableInEveryTheme(
+    'A terminal',
+    () => Column(
+      children: [
+        const RefractionTerminal(lines: run),
+        RefractionTerminal(
+          promptSymbol: '~/almanac ❯',
+          lines: [
+            TerminalLine(
+              kind: TerminalLineKind.command,
+              text: 'tide publish --to=https://example.com/${'winter/' * 12}',
+            ),
+          ],
+        ),
+      ],
+    ),
+    size: const Size(360, 700),
+  );
 }

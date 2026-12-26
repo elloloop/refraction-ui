@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { resetIdCounter } from '@refraction-ui/shared'
 import { createTabs, getNextTabIndex } from '../src/tabs.js'
-import { tabsListVariants, tabsTriggerVariants } from '../src/tabs.styles.js'
+import { tabsContentVariants, tabsListVariants, tabsTokens, tabsTriggerVariants } from '../src/tabs.styles.js'
 
 beforeEach(() => {
   resetIdCounter()
@@ -301,16 +301,39 @@ describe('tabs styles', () => {
     const classes = tabsListVariants()
     expect(classes).toContain('inline-flex')
     expect(classes).toContain('items-center')
-    expect(classes).toContain('rounded-lg')
-    expect(classes).toContain('bg-muted')
+    expect(classes).toContain('rounded-[var(--rfr-tabs-radius,var(--radius))]')
+    expect(classes).toContain('bg-[var(--rfr-tabs-bg,hsl(var(--muted)))]')
   })
 
   it('exports tab trigger variant styles', () => {
     const classes = tabsTriggerVariants()
     expect(classes).toContain('inline-flex')
-    expect(classes).toContain('rounded-md')
-    expect(classes).toContain('text-sm')
-    expect(classes).toContain('font-medium')
+    expect(classes).toContain('rounded-[var(--rfr-tabs-trigger-radius,')
+    expect(classes).toContain('text-[length:var(--rfr-tabs-trigger-font-size,var(--font-size-sm,0.875rem))]')
+    expect(classes).toContain('[font-weight:var(--rfr-tabs-trigger-font-weight,500)]')
+  })
+})
+
+describe('tabs look', () => {
+  it('stands the tabs under each other in a vertical list', () => {
+    expect(tabsListVariants({ orientation: 'vertical' }).split(' ')).toContain('flex-col')
+    expect(tabsListVariants().split(' ')).not.toContain('flex-col')
+  })
+
+  it('reads every custom property it declares, with the fallback it declares', () => {
+    const classes = [tabsListVariants(), tabsTriggerVariants(), tabsContentVariants()].join(' ')
+    for (const { variable, fallback } of Object.values(tabsTokens.tokens)) {
+      // A class writes a space of the value as an underscore.
+      expect(classes).toContain(`var(${variable},${fallback.replaceAll(' ', '_')})`)
+    }
+  })
+
+  it('lifts the chosen tab off the track in dark mode, where the page is darker than the track', () => {
+    const classes = tabsTriggerVariants()
+    expect(classes).toContain(
+      '[:is(.dark,[data-theme=dark])_&]:[--tabs-raised:color-mix(in_srgb,var(--rfr-tabs-bg,hsl(var(--muted))),white_14%)]',
+    )
+    expect(classes).toContain('data-[state=active]:bg-[var(--rfr-tabs-trigger-bg-active,var(--tabs-raised,hsl(var(--background))))]')
   })
 })
 

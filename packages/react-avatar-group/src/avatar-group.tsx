@@ -2,7 +2,7 @@ import * as React from 'react'
 import {
   createAvatarGroup,
   getAvatarImageStatus,
-  avatarGroupStyles,
+  avatarGroupVariants,
   avatarVariants,
   avatarOverflowBadgeVariants,
   avatarOverflowButtonStyles,
@@ -16,6 +16,10 @@ import {
 import { cn } from '@refraction-ui/shared'
 
 export interface AvatarGroupProps {
+  /** Names the group, such as "Guests". Default: "5 users". */
+  'aria-label'?: string
+  /** Id of the heading that names the group. */
+  'aria-labelledby'?: string
   users: AvatarUser[]
   max?: number
   size?: AvatarSize
@@ -83,7 +87,18 @@ function GroupAvatar({ user, size, initials, ariaProps }: GroupAvatarProps) {
 }
 
 export const AvatarGroup = React.forwardRef<HTMLDivElement, AvatarGroupProps>(
-  function AvatarGroup({ users, max, size = 'md', className, onOverflowClick }, ref) {
+  function AvatarGroup(
+    {
+      users,
+      max,
+      size = 'md',
+      className,
+      onOverflowClick,
+      'aria-label': ariaLabel,
+      'aria-labelledby': ariaLabelledBy,
+    },
+    ref,
+  ) {
     const idPrefix = `rfr-avatar-group-${React.useId()}`
     const overflowInteractive = Boolean(onOverflowClick)
     const api = createAvatarGroup({ users, max, size, overflowInteractive, idPrefix })
@@ -93,7 +108,13 @@ export const AvatarGroup = React.forwardRef<HTMLDivElement, AvatarGroupProps>(
     )
 
     return (
-      <div ref={ref} {...api.ariaProps} className={cn(avatarGroupStyles, className)}>
+      <div
+        ref={ref}
+        {...api.ariaProps}
+        {...(ariaLabel && { 'aria-label': ariaLabel })}
+        aria-labelledby={ariaLabelledBy}
+        className={cn(avatarGroupVariants({ size }), className)}
+      >
         {api.visibleUsers.map((user) => (
           <GroupAvatar
             key={user.id}

@@ -206,9 +206,9 @@ describe('preset styles', () => {
   })
 
   it('gives each preset a visible focus ring and a disabled look', () => {
-    expect(datePickerPresetStyles).toContain('focus-visible:ring-2')
-    expect(datePickerPresetStyles).toContain('focus-visible:ring-ring')
-    expect(datePickerPresetStyles).toContain('disabled:opacity-50')
+    expect(datePickerPresetStyles).toContain('focus-visible:[outline:2px_solid_')
+    expect(datePickerPresetStyles).toContain('var(--rfr-button-ring,hsl(var(--ring)))')
+    expect(datePickerPresetStyles).toContain('disabled:opacity-[var(--rfr-button-disabled-opacity,')
     expect(datePickerPresetStyles).toContain('motion-reduce:transition-none')
   })
 })

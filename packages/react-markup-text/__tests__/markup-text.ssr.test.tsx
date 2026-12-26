@@ -33,14 +33,14 @@ describe('MarkupText (SSR) — markup mode', () => {
 
   it('renders bold runs as one <strong> per run with strongClassName', () => {
     const out = html(<MarkupText text="Open **Settings** now" strongClassName="text-primary" />)
-    expect(out).toContain('Open <strong class="font-semibold text-primary">Settings</strong> now')
+    expect(out).toContain('Open <strong class="text-[color:var(--rfr-markup-text-strong-fg,inherit)] [font-weight:var(--rfr-markup-text-strong-font-weight,600)] text-primary">Settings</strong> now')
   })
 
   it('replaces tokens with inline nodes, inside bold runs too', () => {
     const out = html(
       <MarkupText text="**Press {key}** to save" inline={{ key: <kbd>⌘S</kbd> }} />,
     )
-    expect(out).toContain('<strong class="font-semibold">Press <kbd>⌘S</kbd></strong> to save')
+    expect(out).toContain('<strong class="text-[color:var(--rfr-markup-text-strong-fg,inherit)] [font-weight:var(--rfr-markup-text-strong-font-weight,600)]">Press <kbd>⌘S</kbd></strong> to save')
   })
 
   it('accepts string and null inline nodes without reporting them missing', () => {
@@ -145,7 +145,7 @@ describe('MarkupText (SSR) — message mode', () => {
     const out = html(
       <MarkupText mode="message" text="hi @ann" mentions={[{ id: 'u1', start: 3, end: 7, type: 'user' }]} />,
     )
-    expect(out).toMatch(/<span class="[^"]*bg-accent[^"]*" data-slot="markup-text-mention" data-mention-id="u1" data-mention-type="user">@ann<\/span>/)
+    expect(out).toMatch(/<span class="[^"]*bg-\[var\(--rfr-markup-text-mention-bg,hsl\(var\(--accent\)\)\)\][^"]*" data-slot="markup-text-mention" data-mention-id="u1" data-mention-type="user">@ann<\/span>/)
     expect(out).not.toContain('<button')
   })
 
@@ -158,7 +158,7 @@ describe('MarkupText (SSR) — message mode', () => {
         onMentionClick={() => undefined}
       />,
     )
-    expect(out).toMatch(/<button type="button" class="[^"]*focus-visible:ring-2[^"]*"[^>]*>@ann<\/button>/)
+    expect(out).toMatch(/<button type="button" class="[^"]*focus-visible:\[outline:2px_solid_var\(--rfr-markup-text-ring,[^"]*"[^>]*>@ann<\/button>/)
   })
 
   it('does not interpret braces as tokens in message mode', () => {

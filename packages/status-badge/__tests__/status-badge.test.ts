@@ -7,6 +7,8 @@ import {
   resolveStatusBadgeLeading,
   statusBadgeVariants,
   statusBadgeIconClasses,
+  statusBadgeLabelClasses,
+  statusBadgeTokens,
   STATUS_BADGE_DEFAULT_VARIANT,
   STATUS_BADGE_PULSING_DOT_COLOR,
   STATUS_BADGE_DOT_SIZE,
@@ -130,19 +132,39 @@ describe('statusBadgeVariants', () => {
 
   it('uses rem-based text, never the pixel sm size', () => {
     const classes = statusBadgeVariants({ variant: 'success' })
-    expect(classes).toContain('text-xs')
+    expect(classes).toContain('text-[length:var(--rfr-badge-font-size,var(--font-size-xs,0.75rem))]')
     expect(classes).not.toContain('text-[10px]')
+  })
+
+  it('gives a pulsing dot on a coloured fill the colour of the words', () => {
+    const own = '[--rfr-live-dot-pending-bg:currentColor]'
+    expect(statusBadgeVariants({ variant: 'warning' })).toContain(own)
+    expect(statusBadgeVariants({ variant: 'destructive' })).toContain(own)
+    expect(statusBadgeVariants()).not.toContain(own)
+    expect(statusBadgeVariants({ variant: 'secondary' })).not.toContain(own)
   })
 
   it('adds spacing for the leading mark and appends className', () => {
     const classes = statusBadgeVariants({ className: 'ml-2' })
-    expect(classes).toContain('gap-1.5')
+    expect(classes).toContain('gap-[var(--rfr-status-badge-gap,0.375rem)]')
     expect(classes).toContain('whitespace-nowrap')
     expect(classes.endsWith('ml-2')).toBe(true)
   })
 
   it('sizes an svg icon child', () => {
-    expect(statusBadgeIconClasses).toContain('[&>svg]:size-3')
+    expect(statusBadgeIconClasses).toContain('[&>svg]:size-[var(--rfr-status-badge-icon-size,0.75rem)]')
     expect(statusBadgeIconClasses).toContain('shrink-0')
+  })
+
+  it('keeps a long label on one line, inside its container', () => {
+    expect(statusBadgeVariants()).toContain('max-w-full')
+    expect(statusBadgeLabelClasses).toContain('truncate')
+  })
+
+  it('reads every custom property it declares, with the declared fallback', () => {
+    const all = [statusBadgeVariants(), statusBadgeIconClasses].join(' ')
+    for (const { variable, fallback } of Object.values(statusBadgeTokens.tokens)) {
+      expect(all).toContain(`var(${variable},${fallback})`)
+    }
   })
 })

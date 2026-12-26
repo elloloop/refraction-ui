@@ -1,13 +1,19 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import '../internal/announce.dart';
+import '../internal/menu_look.dart';
 import '../internal/pressable.dart';
 import '../internal/roving_grid.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import '../theme/refraction_theme_data.dart';
+import 'badge.dart';
 import 'button.dart';
+import 'dropdown_menu.dart';
 import 'input.dart';
 import 'segmented_control.dart';
 import 'skeleton.dart';
@@ -179,6 +185,71 @@ class RefractionGifPickerLabels {
   static String _resultCount(int count) => count == 1 ? '1 GIF' : '$count GIFs';
 }
 
+/// The look of a [RefractionGifPicker]. The picker is a menu with a search
+/// field: what [menu] leaves out comes from the theme's [RefractionMenuStyle],
+/// what [search] leaves out from its [RefractionInputStyle], and the rest from
+/// its tokens.
+///
+/// ```dart
+/// RefractionGifPickerStyle(
+///   itemGap: 8,
+///   itemBorderRadius: BorderRadius.circular(12),
+/// )
+/// ```
+class RefractionGifPickerStyle
+    extends RefractionComponentStyle<RefractionGifPickerStyle> {
+  /// The surface, and the words shown when there are no GIFs.
+  final RefractionMenuStyle? menu;
+
+  /// The search field.
+  final RefractionInputStyle? search;
+
+  /// The note on a GIF, such as "In review".
+  final RefractionBadgeStyle? badge;
+
+  /// The room between the edge and the content, and between the parts.
+  final double? padding;
+
+  /// The room between two GIFs.
+  final double? itemGap;
+
+  /// The corners of a GIF.
+  final BorderRadius? itemBorderRadius;
+
+  /// The veil over the GIF under the pointer.
+  final Color? hoverColor;
+
+  /// The fill of a GIF that is still loading.
+  final Color? placeholderColor;
+
+  /// Creates a style. Everything is optional.
+  const RefractionGifPickerStyle({
+    this.menu,
+    this.search,
+    this.badge,
+    this.padding,
+    this.itemGap,
+    this.itemBorderRadius,
+    this.hoverColor,
+    this.placeholderColor,
+  });
+
+  @override
+  RefractionGifPickerStyle merge(RefractionGifPickerStyle? other) {
+    if (other == null) return this;
+    return RefractionGifPickerStyle(
+      menu: menu?.merge(other.menu) ?? other.menu,
+      search: search?.merge(other.search) ?? other.search,
+      badge: badge?.merge(other.badge) ?? other.badge,
+      padding: padding ?? other.padding,
+      itemGap: itemGap ?? other.itemGap,
+      itemBorderRadius: itemBorderRadius ?? other.itemBorderRadius,
+      hoverColor: hoverColor ?? other.hoverColor,
+      placeholderColor: placeholderColor ?? other.placeholderColor,
+    );
+  }
+}
+
 /// A search for GIFs, with the results in a grid.
 ///
 /// It loads nothing itself. [onSearch] tells what to look for, and the app
@@ -262,6 +333,10 @@ class RefractionGifPicker extends StatefulWidget {
   /// The height of the results at most.
   final double maxResultsHeight;
 
+  /// The look of this one picker. What it leaves out comes from the
+  /// [RefractionGifPickerStyle] of the theme, and then from its tokens.
+  final RefractionGifPickerStyle? style;
+
   /// Creates a search for GIFs.
   const RefractionGifPicker({
     super.key,
@@ -283,6 +358,7 @@ class RefractionGifPicker extends StatefulWidget {
     this.attribution,
     this.size = RefractionGifPickerSize.md,
     this.maxResultsHeight = 320,
+    this.style,
   }) : assert(tabs.length > 0, 'a picker needs a tab'),
        assert(columns > 0, 'a picker needs a column');
 
@@ -291,8 +367,13 @@ class RefractionGifPicker extends StatefulWidget {
 }
 
 class _RefractionGifPickerState extends State<RefractionGifPicker> {
-  static const double _gap = 4;
   static const _skeletonRows = 2;
+
+  /// The room around the GIFs, so that a focus ring is not cut off.
+  static const double _ringRoom = 2;
+
+  /// The least height of the results, so that little moves when there are none.
+  static const double _minResultsHeight = 160;
 
   late final _query = TextEditingController(text: widget.initialQuery);
   final _scroll = ScrollController();
@@ -394,8 +475,16 @@ class _RefractionGifPickerState extends State<RefractionGifPicker> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = context.refractionTheme;
-    final colors = theme.colors;
+    final style = RefractionComponentStyle.resolve(context, widget.style);
+    return MenuStyleScope(
+      style: style?.menu,
+      child: Builder(
+        builder: (context) => _picker(_Look(MenuLook.of(context), style)),
+      ),
+    );
+  }
+
+  Widget _picker(_Look look) {
     final labels = widget.labels;
 
     return Semantics(
@@ -405,16 +494,12 @@ class _RefractionGifPickerState extends State<RefractionGifPicker> {
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: widget.size.maxWidth),
         child: Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: colors.popover,
-            borderRadius: BorderRadius.circular(theme.radiusLg),
-            border: Border.all(color: colors.border),
-          ),
+          padding: EdgeInsets.all(look.padding),
+          decoration: look.menu.surface(),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 8,
+            spacing: look.padding,
             children: [
               MergeSemantics(
                 child: Semantics(
@@ -423,6 +508,7 @@ class _RefractionGifPickerState extends State<RefractionGifPicker> {
                     controller: _query,
                     placeholder: labels.searchPlaceholder,
                     leadingIcon: const Icon(Icons.search),
+                    style: look.style?.search,
                     onChanged: _onTyped,
                     onSubmitted: (_) => _searchNow(_shownTab),
                   ),
@@ -449,16 +535,20 @@ class _RefractionGifPickerState extends State<RefractionGifPicker> {
                 value: _statusText(widget),
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
+                    minHeight: math.min(
+                      _minResultsHeight,
+                      widget.maxResultsHeight,
+                    ),
                     maxHeight: widget.maxResultsHeight,
                   ),
-                  child: _body(),
+                  child: _body(look),
                 ),
               ),
               if (widget.attribution != null)
                 Align(
                   alignment: AlignmentDirectional.centerEnd,
                   child: DefaultTextStyle(
-                    style: _small,
+                    style: look.quiet,
                     child: widget.attribution!,
                   ),
                 ),
@@ -469,82 +559,84 @@ class _RefractionGifPickerState extends State<RefractionGifPicker> {
     );
   }
 
-  TextStyle get _small {
-    final theme = context.refractionTheme;
-    return theme.textStyle.copyWith(
-      color: theme.colors.mutedForeground,
-      fontSize: 12,
-    );
-  }
-
-  Widget _body() {
-    if (_items.isNotEmpty) return _results();
+  Widget _body(_Look look) {
+    if (_items.isNotEmpty) return _results(look);
     return switch (widget.status) {
       RefractionGifStatus.loading => ExcludeSemantics(
-        child: ListView(
+        child: GridView.count(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(2),
+          padding: const EdgeInsets.all(_ringRoom),
+          crossAxisCount: widget.columns,
+          mainAxisSpacing: look.itemGap,
+          crossAxisSpacing: look.itemGap,
           children: [
-            for (var row = 0; row < _skeletonRows; row++)
-              _row([
-                for (var i = 0; i < widget.columns; i++)
-                  AspectRatio(
-                    aspectRatio: 1,
-                    child: RefractionSkeleton(
-                      animate: !MediaQuery.disableAnimationsOf(context),
-                      // Shows on the picker in every theme.
-                      color: context.refractionColors.foreground.withValues(
-                        alpha: 0.12,
-                      ),
-                    ),
-                  ),
-              ]),
+            for (var i = 0; i < _skeletonRows * widget.columns; i++)
+              RefractionSkeleton(
+                animate: !MediaQuery.disableAnimationsOf(context),
+                color: look.placeholderColor,
+                style: RefractionSkeletonStyle(
+                  borderRadius: look.itemBorderRadius,
+                ),
+              ),
           ],
         ),
       ),
       RefractionGifStatus.error => _message(
-        _line(widget.labels.error, context.refractionColors.foreground),
+        _line(widget.labels.error, look.menu.itemTextStyle),
         action: _retry(),
       ),
       RefractionGifStatus.ready => _message(
         widget.emptyState ??
-            _line(_emptyText, context.refractionColors.mutedForeground),
+            _line(
+              _emptyText,
+              look.menu.itemTextStyle.copyWith(
+                color: look.theme.colors.mutedForeground,
+              ),
+            ),
       ),
     };
   }
 
-  Widget _line(String text, Color color) => ExcludeSemantics(
+  Widget _line(String text, TextStyle style) => ExcludeSemantics(
     // The results already say it.
-    child: Text(
-      text,
-      textAlign: TextAlign.center,
-      style: context.refractionTheme.textStyle.copyWith(
-        color: color,
-        fontSize: 14,
-      ),
-    ),
+    child: Text(text, textAlign: TextAlign.center, style: style),
   );
 
-  Widget _message(Widget message, {Widget? action}) => SingleChildScrollView(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 32),
-    child: Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 8,
-        children: [message, ?action],
+  Widget _message(Widget message, {Widget? action}) {
+    final theme = context.refractionTheme;
+    return Center(
+      heightFactor: 1,
+      child: SingleChildScrollView(
+        padding: EdgeInsets.symmetric(
+          horizontal: theme.spacingLg,
+          vertical: theme.spacingXl,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: theme.spacingMd,
+          children: [message, ?action],
+        ),
       ),
-    ),
-  );
+    );
+  }
 
-  Widget _button(String label, VoidCallback? onPressed) => ConstrainedBox(
-    constraints: const BoxConstraints(minHeight: 44),
-    child: IntrinsicWidth(
-      child: RefractionButton(
-        variant: RefractionButtonVariant.outline,
-        size: RefractionButtonSize.sm,
-        onPressed: onPressed,
-        child: Text(label),
+  /// A small button that a finger can press as if it were 44 pixels high.
+  Widget _button(String label, VoidCallback? onPressed) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    excludeFromSemantics: true,
+    onTap: onPressed,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 44),
+      child: Center(
+        widthFactor: 1,
+        heightFactor: 1,
+        child: RefractionButton(
+          variant: RefractionButtonVariant.outline,
+          size: RefractionButtonSize.sm,
+          onPressed: onPressed,
+          child: Text(label),
+        ),
       ),
     ),
   );
@@ -553,28 +645,16 @@ class _RefractionGifPickerState extends State<RefractionGifPicker> {
       ? null
       : _button(widget.labels.retry, widget.onRetry);
 
-  Widget _row(List<Widget> cells) => Padding(
-    padding: const EdgeInsets.only(bottom: _gap),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: _gap,
-      children: [
-        for (var i = 0; i < widget.columns; i++)
-          Expanded(child: i < cells.length ? cells[i] : const SizedBox()),
-      ],
-    ),
-  );
-
-  Widget _results() {
+  Widget _results(_Look look) {
     final labels = widget.labels;
     final status = widget.status;
     final direction = Directionality.of(context);
-    final rows = (_items.length / widget.columns).ceil();
+    final spacing = look.theme.spacingSm;
     final footer = [
       if (status == RefractionGifStatus.loading)
-        Text(labels.loadingMore, style: _small),
+        Text(labels.loadingMore, style: look.quiet),
       if (status == RefractionGifStatus.error) ...[
-        Text(labels.error, style: _small),
+        Text(labels.error, style: look.quiet),
         ?_retry(),
       ] else if (widget.hasMore && widget.onLoadMore != null)
         _button(
@@ -597,32 +677,46 @@ class _RefractionGifPickerState extends State<RefractionGifPicker> {
               direction: direction,
               reveal: _reveal,
             ),
-      child: ListView.builder(
+      child: CustomScrollView(
         controller: _scroll,
         shrinkWrap: true,
-        padding: const EdgeInsets.all(2),
-        // The next row is always built, however tall this one is.
+        // The GIF below is always built, however tall this one is.
         scrollCacheExtent: ScrollCacheExtent.pixels(
           math.max(widget.maxResultsHeight * 2, 640),
         ),
-        itemCount: rows + (footer.isEmpty ? 0 : 1),
-        itemBuilder: (context, row) {
-          if (row == rows) {
-            return Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Wrap(
-                alignment: WrapAlignment.center,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                runSpacing: 8,
-                children: footer,
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.all(_ringRoom),
+            sliver: SliverGrid(
+              gridDelegate: _GifColumns(
+                columns: widget.columns,
+                gap: look.itemGap,
+                ratios: [for (final item in _items) item._aspectRatio],
               ),
-            );
-          }
-          final start = row * widget.columns;
-          final end = math.min(start + widget.columns, _items.length);
-          return _row([for (var i = start; i < end; i++) _cell(i)]);
-        },
+              delegate: SliverChildBuilderDelegate(
+                childCount: _items.length,
+                (context, index) => Padding(
+                  key: ValueKey(_items[index].id),
+                  padding: EdgeInsets.only(bottom: look.itemGap),
+                  child: _cell(look, index),
+                ),
+              ),
+            ),
+          ),
+          if (footer.isNotEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.symmetric(vertical: look.theme.spacingXs),
+                child: Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: spacing,
+                  runSpacing: spacing,
+                  children: footer,
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -636,92 +730,187 @@ class _RefractionGifPickerState extends State<RefractionGifPicker> {
     return badge.isEmpty ? name : '$name ($badge)';
   }
 
-  Widget _cell(int index) {
-    final theme = context.refractionTheme;
-    final colors = theme.colors;
+  Widget _cell(_Look look, int index) {
     final item = _items[index];
     final badge = item.badge?.trim() ?? '';
-    final radius = BorderRadius.circular(theme.radiusMd);
+    final room = look.theme.spacingXs;
     final image = MediaQuery.disableAnimationsOf(context)
         ? item.preview
         : item.animated ?? item.preview;
 
-    return LayoutBuilder(
-      key: ValueKey(item.id),
-      builder: (context, constraints) => Pressable(
-        focusNode: _focus[index],
-        onPressed: () => widget.onSelected(item),
-        builder: (context, hovered, focused) => Semantics(
-          label: _name(item),
-          image: true,
-          child: Container(
-            // A finger needs 44 pixels, however wide the GIF is.
-            height: math.max(44, constraints.maxWidth / item._aspectRatio),
-            width: constraints.maxWidth,
-            clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(
-              color: colors.muted,
-              borderRadius: radius,
-            ),
-            foregroundDecoration: BoxDecoration(
-              borderRadius: radius,
-              border: hovered || focused
-                  ? Border.all(
-                      color: focused ? colors.ring : colors.primary,
-                      width: 2,
-                    )
-                  : null,
-            ),
-            child: ExcludeSemantics(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  Image(
-                    image: image,
-                    fit: BoxFit.cover,
-                    gaplessPlayback: true,
-                    errorBuilder: (_, _, _) => Icon(
-                      Icons.broken_image_outlined,
-                      size: 20,
-                      color: colors.mutedForeground,
-                    ),
+    return Pressable(
+      focusNode: _focus[index],
+      onPressed: () => widget.onSelected(item),
+      builder: (context, hovered, focused) => Semantics(
+        label: _name(item),
+        image: true,
+        child: Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: look.placeholderColor,
+            borderRadius: look.itemBorderRadius,
+          ),
+          foregroundDecoration: BoxDecoration(
+            color: hovered ? look.hoverColor : null,
+            borderRadius: look.itemBorderRadius,
+            border: focused
+                ? Border.all(
+                    color: look.menu.ringColor,
+                    width: look.theme.focusRingWidth,
+                    strokeAlign: BorderSide.strokeAlignOutside,
+                  )
+                : null,
+          ),
+          child: ExcludeSemantics(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Image(
+                  image: image,
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
+                  errorBuilder: (_, _, _) => Icon(
+                    Icons.broken_image_outlined,
+                    size: 20,
+                    color: look.theme.colors.mutedForeground,
                   ),
-                  if (badge.isNotEmpty)
-                    PositionedDirectional(
-                      start: 4,
-                      bottom: 4,
-                      end: 4,
-                      child: Align(
-                        alignment: AlignmentDirectional.bottomStart,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: colors.background.withValues(alpha: 0.9),
-                            borderRadius: BorderRadius.circular(theme.radiusSm),
-                            border: Border.all(color: colors.border),
-                          ),
-                          child: Text(
-                            badge,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textStyle.copyWith(
-                              color: colors.foreground,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
+                ),
+                if (badge.isNotEmpty)
+                  PositionedDirectional(
+                    start: room,
+                    bottom: room,
+                    end: room,
+                    child: Align(
+                      alignment: AlignmentDirectional.bottomStart,
+                      child: RefractionBadge(
+                        variant: RefractionBadgeVariant.outline,
+                        style: look.badge,
+                        child: Text(
+                          badge,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                     ),
-                ],
-              ),
+                  ),
+              ],
             ),
           ),
         ),
       ),
     );
   }
+}
+
+/// What a picker is drawn with.
+class _Look {
+  _Look(this.menu, this.style);
+
+  final MenuLook menu;
+  final RefractionGifPickerStyle? style;
+
+  RefractionThemeData get theme => menu.theme;
+  double get padding => style?.padding ?? theme.spacingSm;
+  double get itemGap => style?.itemGap ?? theme.spacingXs;
+  BorderRadius get itemBorderRadius =>
+      style?.itemBorderRadius ?? BorderRadius.circular(theme.radiusMd);
+  Color get hoverColor =>
+      style?.hoverColor ?? theme.colors.foreground.withValues(alpha: 0.09);
+
+  /// It shows on the picker in every theme.
+  Color get placeholderColor =>
+      style?.placeholderColor ??
+      theme.componentStyle<RefractionSkeletonStyle>()?.color ??
+      theme.colors.mutedForeground.withValues(alpha: 0.14);
+
+  /// Small words around the GIFs.
+  TextStyle get quiet => theme.resolvedTypography.caption.copyWith(
+    color: theme.colors.mutedForeground,
+  );
+
+  /// A note must be read on any picture, so it has a fill of its own.
+  RefractionBadgeStyle get badge {
+    final own = RefractionBadgeStyle(
+      background: theme.colors.background,
+      foreground: theme.colors.foreground,
+    );
+    return style?.badge?.merge(own) ?? own;
+  }
+}
+
+/// Lays each column out as a stack of its own, so that GIFs of different shapes
+/// leave no holes. The order stays row by row: the GIF above or below another
+/// is the one an arrow key goes to.
+class _GifColumns extends SliverGridDelegate {
+  const _GifColumns({
+    required this.columns,
+    required this.gap,
+    required this.ratios,
+  });
+
+  final int columns;
+  final double gap;
+
+  /// The width of each GIF, for a height of one.
+  final List<double> ratios;
+
+  @override
+  SliverGridLayout getLayout(SliverConstraints constraints) {
+    final width = math.max<double>(
+      0,
+      (constraints.crossAxisExtent - gap * (columns - 1)) / columns,
+    );
+    final ends = List<double>.filled(columns, 0);
+    final reversed = axisDirectionIsReversed(constraints.crossAxisDirection);
+    return _GifLayout([
+      for (final (index, ratio) in ratios.indexed)
+        () {
+          final column = index % columns;
+          final start = ends[column];
+          // A finger needs 44 pixels, however wide the GIF is.
+          final height = math.max<double>(44, width / ratio) + gap;
+          ends[column] = start + height;
+          return SliverGridGeometry(
+            scrollOffset: start,
+            crossAxisOffset:
+                (reversed ? columns - 1 - column : column) * (width + gap),
+            // With the gap in it, a column has no place without a GIF.
+            mainAxisExtent: height,
+            crossAxisExtent: width,
+          );
+        }(),
+    ]);
+  }
+
+  @override
+  bool shouldRelayout(_GifColumns old) =>
+      columns != old.columns ||
+      gap != old.gap ||
+      !listEquals(ratios, old.ratios);
+}
+
+class _GifLayout extends SliverGridLayout {
+  const _GifLayout(this.places);
+
+  final List<SliverGridGeometry> places;
+
+  @override
+  int getMinChildIndexForScrollOffset(double scrollOffset) => math.max(
+    0,
+    places.indexWhere((place) => place.trailingScrollOffset > scrollOffset),
+  );
+
+  @override
+  int getMaxChildIndexForScrollOffset(double scrollOffset) => math.max(
+    0,
+    places.lastIndexWhere((place) => place.scrollOffset < scrollOffset),
+  );
+
+  @override
+  SliverGridGeometry getGeometryForChildIndex(int index) => places[index];
+
+  @override
+  double computeMaxScrollOffset(int childCount) => places
+      .take(childCount)
+      .fold(0, (end, place) => math.max(end, place.trailingScrollOffset));
 }

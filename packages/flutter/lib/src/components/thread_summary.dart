@@ -1,9 +1,14 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import '../internal/pressable.dart';
+import '../internal/focus_ring.dart';
+import '../internal/press_look.dart';
+import '../theme/hsl_color.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import '../theme/refraction_theme_data.dart';
 import 'avatar.dart';
+import 'avatar_group.dart';
 
 /// A person who wrote in a thread, for a [RefractionThreadSummary].
 @immutable
@@ -16,11 +21,84 @@ class RefractionThreadParticipant {
 
   /// Creates a person who wrote in a thread.
   const RefractionThreadParticipant({required this.name, this.imageUrl});
+}
 
-  String get _initials => [
-    for (final word in name.trim().split(RegExp(r'\s+')).take(2))
-      if (word.isNotEmpty) word.characters.first,
-  ].join();
+/// The look of a [RefractionThreadSummary].
+///
+/// Its faces take a [RefractionAvatarStyle] and a [RefractionAvatarGroupStyle],
+/// as every avatar does. What a field leaves out comes from the theme's tokens.
+class RefractionThreadSummaryStyle
+    extends RefractionComponentStyle<RefractionThreadSummaryStyle> {
+  /// The fill. Defaults to none.
+  final Color? background;
+
+  /// The fill under the pointer, also between the faces.
+  final Color? hoverBackground;
+
+  /// The fill while it is held down.
+  final Color? pressedBackground;
+
+  /// The corners.
+  final BorderRadius? borderRadius;
+
+  /// The least height.
+  final double? minHeight;
+
+  /// The room between the edge and the words.
+  final EdgeInsetsGeometry? padding;
+
+  /// The room between the faces, the label and the detail.
+  final double? gap;
+
+  /// The width and height of a face.
+  final double? avatarSize;
+
+  /// The label.
+  final Color? foreground;
+
+  /// The label, on top of the theme's caption. Its color is [foreground].
+  final TextStyle? labelStyle;
+
+  /// The detail, on top of the theme's caption.
+  final TextStyle? detailStyle;
+
+  /// The focus ring.
+  final Color? focusRingColor;
+
+  /// Creates a style. Everything is optional.
+  const RefractionThreadSummaryStyle({
+    this.background,
+    this.hoverBackground,
+    this.pressedBackground,
+    this.borderRadius,
+    this.minHeight,
+    this.padding,
+    this.gap,
+    this.avatarSize,
+    this.foreground,
+    this.labelStyle,
+    this.detailStyle,
+    this.focusRingColor,
+  });
+
+  @override
+  RefractionThreadSummaryStyle merge(RefractionThreadSummaryStyle? other) {
+    if (other == null) return this;
+    return RefractionThreadSummaryStyle(
+      background: background ?? other.background,
+      hoverBackground: hoverBackground ?? other.hoverBackground,
+      pressedBackground: pressedBackground ?? other.pressedBackground,
+      borderRadius: borderRadius ?? other.borderRadius,
+      minHeight: minHeight ?? other.minHeight,
+      padding: padding ?? other.padding,
+      gap: gap ?? other.gap,
+      avatarSize: avatarSize ?? other.avatarSize,
+      foreground: foreground ?? other.foreground,
+      labelStyle: other.labelStyle?.merge(labelStyle) ?? labelStyle,
+      detailStyle: other.detailStyle?.merge(detailStyle) ?? detailStyle,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+    );
+  }
 }
 
 /// The line under a message that opens its thread: who answered, how many
@@ -59,6 +137,10 @@ class RefractionThreadSummary extends StatelessWidget {
   /// What a screen reader says in place of [label] and [detail].
   final String? semanticLabel;
 
+  /// The look of this one line. What it leaves out comes from the
+  /// [RefractionThreadSummaryStyle] of the theme, and then from its tokens.
+  final RefractionThreadSummaryStyle? style;
+
   /// Creates the line that opens a thread.
   const RefractionThreadSummary({
     super.key,
@@ -68,46 +150,29 @@ class RefractionThreadSummary extends StatelessWidget {
     this.participants = const [],
     this.maxAvatars = 3,
     this.semanticLabel,
+    this.style,
   }) : assert(maxAvatars >= 0, 'maxAvatars must not be negative');
-
-  static const double _avatarSize = 20;
-  static const double _ring = 2;
-  static const double _overlap = 6;
-
-  Widget _avatars(Color background) {
-    final shown = participants.take(maxAvatars).toList();
-    const size = _avatarSize + 2 * _ring;
-    const step = size - _overlap;
-    return SizedBox(
-      width: size + step * (shown.length - 1),
-      height: size,
-      child: Stack(
-        children: [
-          for (final (index, person) in shown.indexed)
-            PositionedDirectional(
-              start: step * index,
-              child: Container(
-                padding: const EdgeInsets.all(_ring),
-                decoration: BoxDecoration(
-                  color: background,
-                  shape: BoxShape.circle,
-                ),
-                child: RefractionAvatar(
-                  imageUrl: person.imageUrl,
-                  fallbackText: person._initials,
-                  size: _avatarSize,
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
     final theme = context.refractionTheme;
-    final colors = theme.colors;
+    final RefractionThemeData(:colors) = theme;
+    final caption = theme.resolvedTypography.caption;
+    final style = RefractionComponentStyle.resolve(context, this.style);
+    final faces = theme.componentStyle<RefractionAvatarGroupStyle>();
+
+    final page = colors.background;
+    final hoverFill = style?.hoverBackground ?? colors.muted;
+    final pressedFill =
+        style?.pressedBackground ??
+        PressLook.fill(hoverFill, colors.foreground);
+    final surfaces = [style?.background ?? page, hoverFill, pressedFill];
+    final ink =
+        style?.foreground ?? ColorMath.readableOn(colors.primaryText, surfaces);
+    final quiet = ColorMath.readableOn(colors.mutedForeground, surfaces);
+    final radius = style?.borderRadius ?? BorderRadius.circular(theme.radiusSm);
+    final gap = style?.gap ?? theme.spacingSm;
+
     final detail = this.detail?.trim() ?? '';
     final name =
         semanticLabel ??
@@ -116,56 +181,90 @@ class RefractionThreadSummary extends StatelessWidget {
             if (part.isNotEmpty) part,
         ].join(', ');
 
-    return Pressable(
+    return PressLook(
       onPressed: onPressed,
-      builder: (context, hovered, focused) => Semantics(
+      builder: (context, hovered, focused, pressed) => Semantics(
         label: name,
         child: ExcludeSemantics(
           child: Opacity(
-            opacity: onPressed == null ? 0.5 : 1,
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 32),
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            opacity: onPressed == null ? theme.disabledOpacity : 1,
+            child: AnimatedContainer(
+              duration: motionOf(context),
+              curve: theme.motionCurve,
+              constraints: BoxConstraints(minHeight: style?.minHeight ?? 32),
+              padding:
+                  style?.padding ??
+                  EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: theme.spacingXs,
+                  ),
               decoration: BoxDecoration(
-                color: hovered ? colors.accent : null,
-                borderRadius: BorderRadius.circular(theme.radiusMd),
+                color: pressed
+                    ? pressedFill
+                    : hovered
+                    ? hoverFill
+                    : style?.background ?? hoverFill.withValues(alpha: 0),
+                borderRadius: radius,
               ),
-              foregroundDecoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(theme.radiusMd),
-                border: focused
-                    ? Border.all(color: colors.ring, width: 2)
-                    : null,
+              foregroundDecoration: focusRing(
+                shown: focused,
+                color: style?.focusRingColor ?? colors.ring,
+                width: theme.focusRingWidth,
+                borderRadius: radius,
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
-                spacing: 8,
+                spacing: gap,
                 children: [
                   if (math.min(participants.length, maxAvatars) > 0)
-                    _avatars(hovered ? colors.accent : colors.background),
+                    RefractionAvatarGroup(
+                      avatars: [
+                        for (final person in participants.take(maxAvatars))
+                          RefractionAvatar(
+                            imageUrl: person.imageUrl,
+                            fallbackText: person.name,
+                          ),
+                      ],
+                      max: maxAvatars,
+                      size: style?.avatarSize ?? 20,
+                      style: RefractionAvatarGroupStyle(
+                        overlap: faces?.overlap ?? 2,
+                        gapColor: pressed
+                            ? pressedFill
+                            : hovered
+                            ? hoverFill
+                            : style?.background ?? faces?.gapColor ?? page,
+                      ),
+                    ),
                   Flexible(
                     child: Wrap(
-                      spacing: 8,
+                      spacing: gap,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
                           label,
-                          style: theme.textStyle.copyWith(
-                            color: colors.primary,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            decoration: hovered
-                                ? TextDecoration.underline
-                                : null,
-                            decorationColor: colors.primary,
-                          ),
+                          style: caption
+                              .copyWith(
+                                fontWeight: FontWeight.w500,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              )
+                              .merge(style?.labelStyle)
+                              .copyWith(
+                                color: ink,
+                                decoration: hovered || pressed
+                                    ? TextDecoration.underline
+                                    : null,
+                                decorationColor: ink,
+                              ),
                         ),
                         if (detail.isNotEmpty)
                           Text(
                             detail,
-                            style: theme.textStyle.copyWith(
-                              color: colors.mutedForeground,
-                              fontSize: 12,
-                            ),
+                            style: caption
+                                .copyWith(color: quiet)
+                                .merge(style?.detailStyle),
                           ),
                       ],
                     ),

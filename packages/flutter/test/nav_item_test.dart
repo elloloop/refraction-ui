@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'theme_sweep.dart';
+
 void main() {
   final colors = RefractionThemeData.minimalLight().colors;
 
@@ -185,5 +187,117 @@ void main() {
     await tester.pumpAndSettle();
     expect(FocusManager.instance.primaryFocus, focus);
     expect(find.text('Chats'), findsOneWidget);
+  });
+
+  testWidgets('its own style wins over the theme, and the theme over the '
+      'tokens', (tester) async {
+    Future<(Color?, double)> look(
+      List<RefractionComponentStyle<dynamic>> themed, [
+      RefractionNavItemStyle? own,
+    ]) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RefractionTheme(
+            data: RefractionThemeData.minimalLight().copyWith(
+              componentStyles: themed,
+            ),
+            child: Scaffold(
+              body: Center(
+                child: RefractionNavItem(
+                  label: 'Chats',
+                  onTap: () {},
+                  style: own,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      return (
+        tester.widget<Text>(find.text('Chats')).style!.color,
+        tester.getSize(item).height,
+      );
+    }
+
+    expect(await look(const []), (colors.mutedForeground, 44.0));
+    const themed = <RefractionComponentStyle<dynamic>>[
+      RefractionNavStyle(foreground: Color(0xFF112233)),
+      RefractionNavItemStyle(height: 50),
+    ];
+    expect(await look(themed), (const Color(0xFF112233), 50.0));
+    expect(
+      await look(
+        themed,
+        const RefractionNavItemStyle(
+          entry: RefractionNavStyle(foreground: Color(0xFF445566)),
+          height: 60,
+        ),
+      ),
+      (const Color(0xFF445566), 60.0),
+    );
+  });
+
+  testWidgets('it lights up under the pointer, and more while pressed', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(chats()));
+    Color? fill() =>
+        (tester
+                    .widget<AnimatedContainer>(
+                      find.descendant(
+                        of: item,
+                        matching: find.byType(AnimatedContainer),
+                      ),
+                    )
+                    .decoration
+                as BoxDecoration?)
+            ?.color;
+    expect(fill()!.a, 0);
+    final mouse = await hover(tester, item);
+    expect(fill(), colors.muted);
+    await mouse.down(tester.getCenter(item));
+    await tester.pump();
+    expect(fill(), isNot(colors.muted));
+    await mouse.up();
+    await tester.pump();
+    expect(fill(), colors.muted);
+  });
+
+  expectReadableInEveryTheme(
+    'nav items',
+    () => Column(
+      children: [
+        for (final selected in [false, true])
+          RefractionNavItem(
+            label: selected ? 'Chats' : 'Calls',
+            icon: const Icon(Icons.chat_bubble_outline),
+            selected: selected,
+            onTap: () {},
+          ),
+        // Each text on its own, so that the count is measured too.
+        const RefractionBadge(child: Text('99+')),
+      ],
+    ),
+  );
+
+  test('an entry under the pointer or pressed is readable in every theme', () {
+    double contrast(Color a, Color b) {
+      final (x, y) = (a.computeLuminance() + 0.05, b.computeLuminance() + 0.05);
+      return x > y ? x / y : y / x;
+    }
+
+    for (final MapEntry(key: name, value: data) in themeSweep.entries) {
+      final colors = data.colors;
+      for (final fill in [
+        colors.muted,
+        Color.lerp(colors.muted, colors.foreground, 0.06)!,
+      ]) {
+        expect(
+          contrast(colors.foreground, fill),
+          greaterThanOrEqualTo(4.5),
+          reason: name,
+        );
+      }
+    }
   });
 }

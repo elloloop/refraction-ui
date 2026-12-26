@@ -217,7 +217,16 @@ void main() {
           ),
         ),
       );
-      expect(find.text('Continue with Apple'), findsNothing);
+      // Still there without being seen, so that the button keeps its width.
+      final label = find.text('Continue with Apple');
+      expect(
+        tester
+            .widget<Opacity>(
+              find.ancestor(of: label, matching: find.byType(Opacity)).first,
+            )
+            .opacity,
+        0,
+      );
       await tester.tap(find.byType(RefractionSocialAuthButton));
       expect(taps, 0);
     });

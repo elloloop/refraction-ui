@@ -1,9 +1,9 @@
 const fs = require('fs');
 const path = require('path');
 
+// The web docs read docs-site/src/app/components/catalog.json and need no script.
 const pagePaths = [
-  path.join(__dirname, '../packages/flutter-docs-site/src/app/components/page.tsx'),
-  path.join(__dirname, '../docs-site/src/app/components/page.tsx')
+  path.join(__dirname, '../packages/flutter-docs-site/src/app/components/page.tsx')
 ];
 
 const newComponents = [

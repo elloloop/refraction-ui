@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import * as React from 'react'
 import { renderToString } from 'react-dom/server'
@@ -69,7 +70,9 @@ describe('SplitButton (SSR)', () => {
   })
 
   it('hides the default chevron from assistive tech, and lets children replace it', () => {
-    expect(render()).toMatch(/<svg aria-hidden="true" class="pointer-events-none h-4 w-4 shrink-0"/)
+    expect(render()).toMatch(
+      /<svg aria-hidden="true" class="pointer-events-none h-\[var\(--rfr-split-button-caret-size,1rem\)\] w-\[var\(--rfr-split-button-caret-size,1rem\)\] shrink-0"/,
+    )
     const custom = render({}, { trigger: { children: <span data-glyph="up" /> } })
     expect(custom).toContain('data-glyph="up"')
     expect(custom).not.toContain('<svg')
@@ -77,10 +80,19 @@ describe('SplitButton (SSR)', () => {
 
   it('gives both parts the same Button variant and size', () => {
     for (const [props, expected] of [
-      [{}, ['bg-primary', 'h-9']],
-      [{ variant: 'secondary', size: 'lg' }, ['bg-secondary', 'h-10']],
-      [{ variant: 'primary', size: 'sm' }, ['bg-primary', 'h-8']],
-      [{ variant: 'ghost', size: 'xs' }, ['hover:bg-accent', 'h-7']],
+      [{}, ['bg-[var(--rfr-button-bg,hsl(var(--primary)))]', '[:where(&amp;)]:h-[var(--rfr-button-height,var(--input-height,2.5rem))]']],
+      [
+        { variant: 'secondary', size: 'lg' },
+        ['bg-[var(--rfr-button-secondary-bg,hsl(var(--secondary)))]', '[:where(&amp;)]:h-[var(--rfr-button-height-lg,calc(var(--input-height,2.5rem)+0.25rem))]'],
+      ],
+      [
+        { variant: 'primary', size: 'sm' },
+        ['bg-[var(--rfr-button-bg,hsl(var(--primary)))]', '[:where(&amp;)]:h-[var(--rfr-button-height-sm,max(1.5rem,calc(var(--input-height,2.5rem)-0.5rem)))]'],
+      ],
+      [
+        { variant: 'ghost', size: 'xs' },
+        ['hover:bg-[var(--rfr-button-ghost-bg-hover,hsl(var(--accent)))]', '[:where(&amp;)]:h-[var(--rfr-button-height-xs,max(1.5rem,calc(var(--input-height,2.5rem)-0.75rem)))]'],
+      ],
     ] as const) {
       const [action, caret] = buttons(render(props))
       expect(classList(action)).toEqual(expect.arrayContaining([...expected]))
@@ -100,20 +112,22 @@ describe('SplitButton (SSR)', () => {
   })
 
   it('shares the border of the outline variant and draws a hairline otherwise', () => {
-    expect(classList(buttons(render({ variant: 'outline' }))[1])).toContain('-ms-px')
-    expect(classList(buttons(render({ variant: 'outline' }))[1])).not.toContain('border-s-current/25')
+    const outline = classList(buttons(render({ variant: 'outline' }))[1]).join(' ')
+    expect(outline).toContain('[margin-inline-start:calc(-1*var(--rfr-button-border-width,')
+    expect(outline).not.toContain('before:')
     expect(classList(buttons(render({ variant: 'destructive' }))[1])).toEqual(
-      expect.arrayContaining(['border-s', 'border-s-current/25']),
+      expect.arrayContaining(['before:w-[var(--rfr-split-button-divider-width,1px)]', 'before:inset-y-0']),
     )
+    // No fill to run across, so the line is a short one.
+    expect(classList(buttons(render({ variant: 'ghost' }))[1])).toContain('before:inset-y-1/4')
   })
 
   it('renders a visible token focus ring on both parts', () => {
     for (const part of buttons(render())) {
       expect(classList(part)).toEqual(
         expect.arrayContaining([
-          'focus-visible:ring-2',
-          'focus-visible:ring-ring',
-          'focus-visible:ring-offset-background',
+          'focus-visible:[outline:2px_solid_var(--rfr-split-button-ring,var(--rfr-button-ring,hsl(var(--ring))))]',
+          'focus-visible:[outline-offset:2px]',
           'focus-visible:z-10',
         ]),
       )

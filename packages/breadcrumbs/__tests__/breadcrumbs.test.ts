@@ -51,6 +51,20 @@ describe('createBreadcrumbs', () => {
     expect(api.itemAriaProps(0)).toEqual({})
   })
 
+  it('shows an encoded segment as it reads, and links to it as it is', () => {
+    const api = createBreadcrumbs({ pathname: '/men%C3%BC/caf%C3%A9-cr%C3%A8me/100%' })
+    expect(api.items.slice(1)).toEqual([
+      { label: 'Menü', href: '/men%C3%BC' },
+      { label: 'Café Crème', href: '/men%C3%BC/caf%C3%A9-cr%C3%A8me' },
+      { label: '100%', href: '/men%C3%BC/caf%C3%A9-cr%C3%A8me/100%' },
+    ])
+  })
+
+  it('finds the label of an encoded segment by its name', () => {
+    const { items } = createBreadcrumbs({ pathname: '/men%C3%BC', labels: { menü: 'Speisekarte' } })
+    expect(items[1]).toEqual({ label: 'Speisekarte', href: '/men%C3%BC' })
+  })
+
   it('truncates with ellipsis when maxItems exceeded', () => {
     const api = createBreadcrumbs({ pathname: '/a/b/c/d/e', maxItems: 3 })
     expect(api.items.length).toBeLessThanOrEqual(4) // first + ... + last 2
@@ -166,22 +180,22 @@ describe('breadcrumbsVariants', () => {
     expect(classes).toContain('items-center')
   })
 
-  it('includes text-sm', () => {
-    expect(breadcrumbsVariants()).toContain('text-sm')
+  it('includes the small text size', () => {
+    expect(breadcrumbsVariants()).toContain('text-[length:var(--rfr-breadcrumbs-font-size,var(--font-size-sm,0.875rem))]')
   })
 })
 
 describe('breadcrumbItemVariants', () => {
-  it('active item has font-medium', () => {
-    expect(breadcrumbItemVariants({ active: 'true' })).toContain('font-medium')
+  it('active item has the heavier weight', () => {
+    expect(breadcrumbItemVariants({ active: 'true' })).toContain('[font-weight:var(--rfr-breadcrumbs-current-font-weight,500)]')
   })
 
   it('inactive item has hover style', () => {
-    expect(breadcrumbItemVariants({ active: 'false' })).toContain('hover:text-foreground')
+    expect(breadcrumbItemVariants({ active: 'false' })).toContain('hover:text-[color:var(--rfr-breadcrumbs-fg-hover,hsl(var(--foreground)))]')
   })
 
   it('default is inactive', () => {
-    expect(breadcrumbItemVariants()).toContain('hover:text-foreground')
+    expect(breadcrumbItemVariants()).toContain('hover:text-[color:var(--rfr-breadcrumbs-fg-hover,hsl(var(--foreground)))]')
   })
 
   it('base includes transition-colors', () => {

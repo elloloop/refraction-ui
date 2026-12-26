@@ -3,29 +3,85 @@ import { PropsTable } from '@/components/props-table'
 import { CodeBlock } from '@/components/code-block'
 import { InstallCommand } from '@/components/install-command'
 
+const code = 'rounded-sm bg-muted px-1 font-mono text-xs'
+
 const langSelectorProps = [
-  { name: 'value', type: 'string | string[]', description: 'Selected language value(s).' },
-  { name: 'onValueChange', type: '(value: string | string[]) => void', description: 'Callback when selection changes.' },
-  { name: 'options', type: 'LanguageOption[]', description: 'Array of { value, label, group? }.' },
-  { name: 'multiple', type: 'boolean', default: 'false', description: 'Allow multiple selections.' },
-  { name: 'placeholder', type: 'string', default: "'Select language...'", description: 'Placeholder text.' },
-  { name: 'className', type: 'string', description: 'Additional CSS classes.' },
+  { name: 'options', type: 'LanguageOption[]', description: 'The languages, in the order they are listed: `{ value, label, group? }`. Those with the same `group` stand under its name.' },
+  { name: 'value', type: 'string | string[]', description: 'The chosen language, or a list of them with `multiple`.' },
+  { name: 'onValueChange', type: '(value: string | string[]) => void', description: 'React only. Called with the new choice, a list with `multiple`. In Astro the element sends a `change` event with `detail.value`.' },
+  { name: 'multiple', type: 'boolean', default: 'false', description: 'Lets people choose several. The list stays open while they do.' },
+  { name: 'placeholder', type: 'string', default: "'Select language...'", description: 'Shown while none is chosen.' },
+  { name: 'aria-label', type: 'string', default: "'Language'", description: 'Names the field and its list for assistive technology.' },
+  { name: 'aria-labelledby', type: 'string', description: 'The id of a visible label that names them instead.' },
+  { name: 'className', type: 'string', description: 'Classes of the element around it. Give it a width here. In Astro it is `class`.' },
 ]
 
-const usageCode = `import { LanguageSelector } from '@refraction-ui/react'
+const usageCode = `import { useState } from 'react'
+import { LanguageSelector } from '@refraction-ui/react'
 
-export function MyComponent() {
-  const [lang, setLang] = useState('en')
+const languages = [
+  { value: 'en', label: 'English' },
+  { value: 'es', label: 'Español' },
+  { value: 'fr', label: 'Français' },
+]
+
+export function SiteLanguage() {
+  const [language, setLanguage] = useState('en')
   return (
     <LanguageSelector
-      value={lang}
-      onValueChange={setLang}
-      options={[
-        { value: 'en', label: 'English' },
-        { value: 'es', label: 'Spanish' },
-      ]}
+      value={language}
+      onValueChange={(next) => setLanguage(String(next))}
+      options={languages}
     />
   )
+}`
+
+const astroCode = `---
+import { LanguageSelector } from '@refraction-ui/astro'
+
+const languages = [
+  { value: 'en', label: 'English' },
+  { value: 'es', label: 'Español' },
+  { value: 'fr', label: 'Français' },
+]
+---
+
+<LanguageSelector id="site-language" value="en" options={languages} />
+
+<script>
+  document.getElementById('site-language')?.addEventListener('change', (event) => {
+    location.href = \`/\${(event as CustomEvent).detail.value}/\`
+  })
+</script>`
+
+const multipleCode = `const languages = [
+  { value: 'en', label: 'English', group: 'Europe' },
+  { value: 'fr', label: 'Français', group: 'Europe' },
+  { value: 'hi', label: 'हिन्दी', group: 'Asia' },
+]
+
+<LanguageSelector
+  multiple
+  value={spoken}
+  onValueChange={(next) => setSpoken([next].flat())}
+  options={languages}
+  placeholder="Choose languages"
+/>`
+
+const brandCode = `/* Once for the whole app, or on any element around it. */
+:root {
+  --rfr-language-selector-radius: 0px;
+  --rfr-language-selector-height: 3rem;
+  --rfr-language-selector-padding-x: 1rem;
+  --rfr-language-selector-border: hsl(var(--foreground));
+  --rfr-language-selector-ring: hsl(var(--primary));
+  --rfr-language-selector-shadow: none;
+
+  /* The list looks like every other menu. */
+  --rfr-menu-radius: 0px;
+  --rfr-menu-item-height: 2.5rem;
+  --rfr-menu-item-bg-active: hsl(var(--primary));
+  --rfr-menu-item-fg-active: hsl(var(--primary-foreground));
 }`
 
 export default function LanguageSelectorPage() {
@@ -33,17 +89,19 @@ export default function LanguageSelectorPage() {
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">Component</span>
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">Component</span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Language Selector</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          A dropdown language selector with single and multi-select support. Groups options by category.
-          Uses the headless <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">@refraction-ui/language-selector</code> core.
+          A list to pick a language from, or several, each written the way its own speakers write it.
         </p>
       </div>
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Examples</h2>
-        <p className="text-sm text-muted-foreground">Select a language from the dropdown.</p>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Example</h2>
+        <p className="text-sm text-muted-foreground">
+          Pick a language and the text follows. The arrow keys, Home and End move through the list, Enter picks and
+          Escape closes it.
+        </p>
         <LanguageSelectorExamples section="basic" />
       </section>
       {/* Install */}
@@ -54,7 +112,36 @@ export default function LanguageSelectorPage() {
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
-        <CodeBlock frameworks={{ react: usageCode, astro: '<!-- Astro implementation pending -->' }} />
+        <CodeBlock frameworks={{ react: usageCode, astro: astroCode }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Several languages</h2>
+        <p className="text-sm text-muted-foreground">
+          With <code className={code}>multiple</code> the list stays open while people choose. A{' '}
+          <code className={code}>group</code> puts languages under a heading.
+        </p>
+        <LanguageSelectorExamples section="multiple" />
+        <CodeBlock code={multipleCode} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">The open list</h2>
+        <p className="text-sm text-muted-foreground">
+          One chosen, and several under headings. The check marks what is chosen, the fill is where the keyboard or the
+          pointer is.
+        </p>
+        <LanguageSelectorExamples section="open" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          Fill, outline, corners, height, type and shadow of the field are custom properties, and so is the look of its list. Each one left out follows the theme;{' '}
+          <code className={code}>languageSelectorTokens</code> lists those of the field, and{' '}
+          <code className={code}>menuTokens</code> those of every list.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <div className="h-px bg-border" />
