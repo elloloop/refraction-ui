@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import * as React from 'react'
 import { renderToString } from 'react-dom/server'
 import { DiffViewer } from '../src/DiffViewer.js'
-import type { DiffFile } from '@refraction-ui/diff-viewer'
+import { addedCountStyles, deletedCountStyles, type DiffFile } from '@refraction-ui/diff-viewer'
 
 // SSR suite — structure and ARIA only. The Monaco editor is lazy-loaded, so
 // SSR renders the Suspense fallback; editor behavior, keyboard navigation
@@ -71,8 +71,8 @@ describe('DiffViewer (React)', () => {
     // Directory shown for nested paths.
     expect(html).toContain('src/deep')
     // Per-file stat spans: additions for all 3 files, deletions only where > 0.
-    expect(html.match(/text-green-500/g)?.length).toBe(3)
-    expect(html.match(/text-red-500/g)?.length).toBe(2)
+    expect(html.split(`<span class="${addedCountStyles}">`).length - 1).toBe(3)
+    expect(html.split(`<span class="${deletedCountStyles}">`).length - 1).toBe(2)
   })
 
   it('renders per-file stats as contiguous strings', () => {

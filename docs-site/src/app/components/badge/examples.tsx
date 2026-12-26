@@ -1,89 +1,91 @@
 'use client'
 
-import { Badge } from '@refraction-ui/react-badge'
+import type { ReactNode } from 'react'
+import { Badge, type BadgeVariant } from '@refraction-ui/react-badge'
+import { Glyph } from '../cast'
 
 interface BadgeExamplesProps {
-  section: 'variants' | 'sizes' | 'semantic'
+  section: 'variants' | 'sizes' | 'semantic' | 'content'
+}
+
+/** Each variant with a word it suits. */
+const VARIANTS: { variant: BadgeVariant; label: string }[] = [
+  { variant: 'default', label: 'New' },
+  { variant: 'secondary', label: 'Draft' },
+  { variant: 'outline', label: 'Read only' },
+  { variant: 'success', label: 'Paid' },
+  { variant: 'warning', label: 'Due soon' },
+  { variant: 'destructive', label: 'Overdue' },
+]
+
+const ROLES: { variant: BadgeVariant; label: string }[] = [
+  { variant: 'tertiary', label: 'Beta' },
+  { variant: 'positive', label: 'On track' },
+  { variant: 'caution', label: 'At risk' },
+  { variant: 'done', label: 'Shipped' },
+]
+
+function Row({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-end gap-6 rounded-[var(--card-radius,var(--radius))] border border-border bg-card p-4 sm:p-8">
+      {children}
+    </div>
+  )
+}
+
+function Example({ caption, children }: { caption: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center gap-2.5">
+      {children}
+      <span className="text-xs font-medium text-muted-foreground">{caption}</span>
+    </div>
+  )
 }
 
 export function BadgeExamples({ section }: BadgeExamplesProps) {
-  // Issue #485 — second brand accent + extended status roles.
-  if (section === 'semantic') {
+  if (section === 'variants' || section === 'semantic') {
     return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <div className="flex flex-wrap items-start gap-5">
-          <div className="flex flex-col items-center gap-2.5">
-            <Badge variant="tertiary">Tertiary</Badge>
-            <span className="text-xs text-muted-foreground font-medium">tertiary</span>
-          </div>
-          <div className="flex flex-col items-center gap-2.5">
-            <Badge variant="positive">Positive</Badge>
-            <span className="text-xs text-muted-foreground font-medium">positive</span>
-          </div>
-          <div className="flex flex-col items-center gap-2.5">
-            <Badge variant="caution">Caution</Badge>
-            <span className="text-xs text-muted-foreground font-medium">caution</span>
-          </div>
-          <div className="flex flex-col items-center gap-2.5">
-            <Badge variant="done">Done</Badge>
-            <span className="text-xs text-muted-foreground font-medium">done</span>
-          </div>
-        </div>
-      </div>
+      <Row>
+        {(section === 'variants' ? VARIANTS : ROLES).map(({ variant, label }) => (
+          <Example key={variant} caption={variant}>
+            <Badge variant={variant}>{label}</Badge>
+          </Example>
+        ))}
+      </Row>
     )
   }
 
-  if (section === 'variants') {
+  if (section === 'content') {
     return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <div className="flex flex-wrap items-start gap-5">
-          <div className="flex flex-col items-center gap-2.5">
-            <Badge variant="default">Default</Badge>
-            <span className="text-xs text-muted-foreground font-medium">default</span>
-          </div>
-          <div className="flex flex-col items-center gap-2.5">
-            <Badge variant="primary">Primary</Badge>
-            <span className="text-xs text-muted-foreground font-medium">primary</span>
-          </div>
-          <div className="flex flex-col items-center gap-2.5">
-            <Badge variant="secondary">Secondary</Badge>
-            <span className="text-xs text-muted-foreground font-medium">secondary</span>
-          </div>
-          <div className="flex flex-col items-center gap-2.5">
-            <Badge variant="destructive">Destructive</Badge>
-            <span className="text-xs text-muted-foreground font-medium">destructive</span>
-          </div>
-          <div className="flex flex-col items-center gap-2.5">
-            <Badge variant="outline">Outline</Badge>
-            <span className="text-xs text-muted-foreground font-medium">outline</span>
-          </div>
-          <div className="flex flex-col items-center gap-2.5">
-            <Badge variant="success">Success</Badge>
-            <span className="text-xs text-muted-foreground font-medium">success</span>
-          </div>
-          <div className="flex flex-col items-center gap-2.5">
-            <Badge variant="warning">Warning</Badge>
-            <span className="text-xs text-muted-foreground font-medium">warning</span>
-          </div>
-        </div>
-      </div>
+      <Row>
+        <Example caption="An icon">
+          <Badge variant="success">
+            <Glyph name="check" className="size-3" />
+            Verified
+          </Badge>
+        </Example>
+        <Example caption="A count">
+          <Badge>8</Badge>
+        </Example>
+        <Example caption="A link">
+          <Badge variant="outline" asChild>
+            <a href="#props">Release notes</a>
+          </Badge>
+        </Example>
+      </Row>
     )
   }
 
   if (section === 'sizes') {
     return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <div className="flex flex-wrap items-end gap-5">
-          <div className="flex flex-col items-center gap-2.5">
-            <Badge size="sm" variant="primary">Small</Badge>
-            <span className="text-xs text-muted-foreground font-medium">sm</span>
-          </div>
-          <div className="flex flex-col items-center gap-2.5">
-            <Badge size="md" variant="primary">Medium</Badge>
-            <span className="text-xs text-muted-foreground font-medium">md (default)</span>
-          </div>
-        </div>
-      </div>
+      <Row>
+        <Example caption="sm">
+          <Badge size="sm">New</Badge>
+        </Example>
+        <Example caption="md">
+          <Badge size="md">New</Badge>
+        </Example>
+      </Row>
     )
   }
 

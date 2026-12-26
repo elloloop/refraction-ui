@@ -6,7 +6,7 @@ import {
   sortableListGripClass,
   sortableListContentClass,
 } from '@refraction-ui/sortable-list'
-import { cn } from '@refraction-ui/shared'
+import { cn, generateId } from '@refraction-ui/shared'
 
 interface Item {
   /** Unique key for the item. */
@@ -15,10 +15,11 @@ interface Item {
   label: string
 }
 
+/** The list tells of a new order with an `rfr-reorder` event, whose `detail.ids` are the ids from top to bottom. */
 interface Props extends astroHTML.JSX.HTMLAttributes {
   /** The ordered list of items to render. */
   items: Item[]
-  /** Disables drag affordances visually. */
+  /** Nothing can be moved. */
   disabled?: boolean
 }
 
@@ -30,39 +31,105 @@ const {
 } = Astro.props
 
 const { ariaProps, dataAttributes } = createSortableList()
+const listId = generateId('rfr-sortable-list')
 ---
 
 <div
   class={cn(sortableListVariants({ disabled: disabled ? 'true' : 'false' }), className)}
-  {...ariaProps}
-  {...dataAttributes}
-  {...rest}
+  data-rfr-sortable-list
+  {...{ ...ariaProps, ...dataAttributes, 'data-disabled': disabled ? 'true' : undefined, ...rest }}
 >
   {
-    items.map((item) => (
-      <div
-        role="listitem"
-        class={sortableListRowVariants({ dragging: 'false' })}
-      >
-        {/* Grip handle — static in SSR; interactivity is React-only */}
-        <span class={sortableListGripClass} aria-hidden="true">
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 16 16"
-            fill="none"
-            aria-hidden="true"
-          >
-            <path
-              d="M2 4h12M2 8h12M2 12h12"
-              stroke="currentColor"
-              stroke-width="1.5"
-              stroke-linecap="round"
-            />
+    items.map((item, index) => (
+      <div role="listitem" class={sortableListRowVariants({ dragging: 'false' })} data-rfr-sortable-id={item.id}>
+        <button
+          type="button"
+          role="button"
+          id={`${listId}-grip-${index}`}
+          aria-label="Reorder item"
+          aria-labelledby={`${listId}-grip-${index} ${listId}-content-${index}`}
+          tabindex="0"
+          class={sortableListGripClass}
+          draggable={disabled ? 'false' : 'true'}
+          disabled={disabled}
+        >
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
           </svg>
-        </span>
-        <span class={sortableListContentClass}>{item.label}</span>
+        </button>
+        <div id={`${listId}-content-${index}`} class={sortableListContentClass}>{item.label}</div>
       </div>
     ))
   }
 </div>
+
+<script>
+  import { getNextOrderIndex, sortableListRowVariants } from '@refraction-ui/sortable-list'
+
+  function initSortableLists() {
+    document.querySelectorAll<HTMLElement>('[data-rfr-sortable-list]').forEach((list) => {
+      if (list.hasAttribute('data-rfr-sortable-list-init')) return
+      list.setAttribute('data-rfr-sortable-list-init', '')
+      if (list.hasAttribute('data-disabled')) return
+
+      const rows = () => Array.from(list.children) as HTMLElement[]
+      const rowOf = (event: Event) => rows().find((row) => row.contains(event.target as Node))
+      let dragged: HTMLElement | undefined
+
+      function move(row: HTMLElement, to: number) {
+        const from = rows().indexOf(row)
+        if (to === from) return
+        rows()[to][to > from ? 'after' : 'before'](row)
+        const ids = rows().map((one) => one.dataset.rfrSortableId)
+        list.dispatchEvent(new CustomEvent('rfr-reorder', { detail: { ids }, bubbles: true }))
+      }
+
+      const show = (row: HTMLElement, dragging: 'true' | 'false') => {
+        row.className = sortableListRowVariants({ dragging })
+      }
+
+      list.addEventListener('dragstart', (event) => {
+        const grip = (event.target as Element).closest('button[draggable=true]')
+        const row = rowOf(event)
+        if (!grip || !row || !event.dataTransfer) return
+        dragged = row
+        // The browser takes its picture of the row now. A frame later the row may
+        // change into the place that is left behind.
+        requestAnimationFrame(() => dragged === row && show(row, 'true'))
+        event.dataTransfer.effectAllowed = 'move'
+        event.dataTransfer.setData('text/plain', row.dataset.rfrSortableId ?? '')
+        // The whole row follows the pointer, not only its grip.
+        const box = row.getBoundingClientRect()
+        event.dataTransfer.setDragImage(row, event.clientX - box.left, event.clientY - box.top)
+      })
+      list.addEventListener('dragenter', (event) => {
+        const over = rowOf(event)
+        if (!dragged || !over) return
+        event.preventDefault()
+        move(dragged, rows().indexOf(over))
+      })
+      for (const type of ['dragover', 'drop'] as const)
+        list.addEventListener(type, (event) => dragged && event.preventDefault())
+      list.addEventListener('dragend', () => {
+        if (dragged) show(dragged, 'false')
+        dragged = undefined
+      })
+
+      list.addEventListener('keydown', (event) => {
+        const grip = (event.target as Element).closest<HTMLElement>('button[draggable=true]')
+        const row = rowOf(event)
+        if (!grip || !row) return
+        const from = rows().indexOf(row)
+        const to = getNextOrderIndex(from, event.key, rows().length)
+        if (to === from) return
+        event.preventDefault()
+        move(row, to)
+        // A row that is put elsewhere loses the focus.
+        grip.focus()
+      })
+    })
+  }
+
+  initSortableLists()
+  document.addEventListener('astro:after-swap', initSortableLists)
+</script>

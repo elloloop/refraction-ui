@@ -119,10 +119,13 @@ export const ReactionTray = React.forwardRef<HTMLDivElement, ReactionTrayProps>(
     const focusIndex = clampReactionTrayIndex(rovingIndex, layout.cells.length)
     const api = createReactionTray({ ariaLabel, expanded, hasOverflow: layout.hasOverflow })
 
+    // Without a size of its own the tray has the size the styles give it, which a brand can set.
     const cellPx = resolveReactionTrayCellSize(cellSize)
-    const cellStyle = { width: reactionTrayPxToRem(cellPx), height: reactionTrayPxToRem(cellPx) }
+    const cellRem = reactionTrayPxToRem(cellPx)
+    const cellStyle = cellSize === undefined ? undefined : { width: cellRem, height: cellRem }
     const glyphRem = reactionTrayPxToRem(resolveReactionTrayGlyphSize(glyphSize, cellPx))
-    const glyphStyle = { fontSize: glyphRem, width: glyphRem, height: glyphRem }
+    const glyphStyle =
+      glyphSize === undefined ? undefined : { fontSize: glyphRem, width: glyphRem, height: glyphRem }
 
     React.useEffect(() => () => clearTimeout(popTimer.current), [])
 

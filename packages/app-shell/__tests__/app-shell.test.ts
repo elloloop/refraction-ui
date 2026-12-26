@@ -171,6 +171,27 @@ describe('createAppShell — breakpoint', () => {
     expect(api.state.sidebarOpen).toBe(false)
   })
 
+  it('narrows the sidebar on a tablet when asked, and gives back what it was', () => {
+    const api = createAppShell({ sidebarCollapsedOnTablet: true })
+    api.setBreakpoint('tablet')
+    expect(api.state.sidebarCollapsed).toBe(true)
+    api.toggleSidebar()
+    expect(api.state.sidebarCollapsed).toBe(false)
+    api.setBreakpoint('desktop')
+    expect(api.state.sidebarCollapsed).toBe(false)
+    api.collapseSidebar()
+    api.setBreakpoint('tablet')
+    api.expandSidebar()
+    api.setBreakpoint('mobile')
+    expect(api.state.sidebarCollapsed).toBe(true)
+  })
+
+  it('leaves the sidebar as it is on a tablet otherwise', () => {
+    const api = createAppShell()
+    api.setBreakpoint('tablet')
+    expect(api.state.sidebarCollapsed).toBe(false)
+  })
+
   it('does not notify when breakpoint does not change', () => {
     const api = createAppShell()
     const fn = vi.fn()

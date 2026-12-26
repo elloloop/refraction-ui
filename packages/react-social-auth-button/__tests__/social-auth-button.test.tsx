@@ -34,7 +34,7 @@ describe('SocialAuthButton (React)', () => {
     const html = renderToString(
       React.createElement(SocialAuthButton, { provider: 'google' }),
     )
-    expect(html).toContain('border border-input')
+    expect(html).toContain('border-[color:var(--rfr-button-border,hsl(var(--input)))]')
   })
 
   it('renders the "Last used" badge when lastUsed is set', () => {
@@ -42,8 +42,19 @@ describe('SocialAuthButton (React)', () => {
       React.createElement(SocialAuthButton, { provider: 'google', lastUsed: true }),
     )
     expect(html).toContain('Last used')
-    expect(html).toContain('-top-2')
-    expect(html).toContain('bg-primary')
+    expect(html).toContain('top-0 -translate-y-1/2')
+    expect(html).toContain('hsl(var(--primary))')
+  })
+
+  it('lifts the badge on the two small sizes only', () => {
+    const badge = (size?: 'xs' | 'sm' | 'lg') =>
+      renderToString(
+        React.createElement(SocialAuthButton, { provider: 'google', lastUsed: true, size }),
+      )
+    expect(badge('xs')).toContain('top-0 -translate-y-3/4')
+    expect(badge('sm')).toContain('top-0 -translate-y-3/4')
+    expect(badge('lg')).toContain('top-0 -translate-y-1/2')
+    expect(badge()).toContain('h-[var(--rfr-button-height,')
   })
 
   it('does not render the badge by default', () => {
@@ -53,11 +64,13 @@ describe('SocialAuthButton (React)', () => {
     expect(html).not.toContain('Last used')
   })
 
-  it('disables the button when loading', () => {
+  it('is busy, and keeps the keyboard focus, when loading', () => {
     const html = renderToString(
       React.createElement(SocialAuthButton, { provider: 'github', loading: true }),
     )
-    expect(html).toContain('disabled')
+    expect(html).toContain('aria-disabled="true"')
+    expect(html).toContain('aria-busy="true"')
+    expect(html).not.toMatch(/\sdisabled=/)
     expect(html).toContain('animate-spin')
   })
 
@@ -65,7 +78,7 @@ describe('SocialAuthButton (React)', () => {
     const html = renderToString(
       React.createElement(SocialAuthButton, { provider: 'apple', disabled: true }),
     )
-    expect(html).toContain('disabled')
+    expect(html).toMatch(/\sdisabled=/)
   })
 
   it('applies a custom className to the button', () => {
@@ -81,9 +94,9 @@ describe('SocialAuthRow (React)', () => {
     const html = renderToString(
       React.createElement(SocialAuthRow, null, 'child'),
     )
-    expect(html).toContain('grid-cols-1')
-    expect(html).toContain('sm:grid-cols-2')
-    expect(html).toContain('gap-3')
+    expect(html).toContain('grid-cols-[repeat(auto-fill,')
+    expect(html).not.toContain('sm:grid-cols-2')
+    expect(html).toContain('gap-[var(--rfr-social-auth-button-row-gap,0.75rem)]')
   })
 
   it('renders children', () => {
@@ -117,7 +130,18 @@ describe('SocialAuthButton – brand icons (React)', () => {
       React.createElement(SocialAuthButton, { provider: 'google' }),
     )
     expect(html).toContain('fill="#4285F4"')
+    expect(html).toContain('fill="#34A853"')
     expect(html).toContain('fill="#FBBC05"')
+    expect(html).toContain('fill="#EA4335"')
+    // Every part of it is visible.
+    expect(html).not.toMatch(/<path[^>]*opacity/)
+  })
+
+  it('says which marks keep the colours of their brand', () => {
+    for (const provider of PROVIDERS) {
+      const html = renderToString(React.createElement(SocialAuthButton, { provider }))
+      expect(html.includes('data-brand-colour=""')).toBe(provider === 'google' || provider === 'microsoft')
+    }
   })
 
   it('renders the GitHub mark monochrome', () => {
@@ -193,8 +217,8 @@ describe('SocialAuthButton – button semantics (React)', () => {
       React.createElement(SocialAuthButton, { provider: 'apple', lastUsed: true }),
     )
     expect(html).toContain('absolute')
-    expect(html).toContain('-right-2')
-    expect(html).toContain('rounded-full')
-    expect(html).toContain('text-[0.625rem]')
+    expect(html).toContain('end-3')
+    expect(html).toContain('var(--badge-radius,9999px)')
+    expect(html).toContain('[--rfr-badge-font-size-sm:var(--rfr-social-auth-button-badge-font-size,0.6875rem)]')
   })
 })

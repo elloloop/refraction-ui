@@ -26,4 +26,5 @@ export {
   type DialogState,
   overlayStyles,
   dialogContentVariants,
+  dialogTokens,
 } from '@refraction-ui/dialog'

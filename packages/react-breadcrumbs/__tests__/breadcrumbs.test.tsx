@@ -89,7 +89,7 @@ describe('Breadcrumbs (React)', () => {
       { label: 'Current' },
     ]
     const html = renderToString(React.createElement(Breadcrumbs, { items }))
-    expect(html).toContain('font-medium')
+    expect(html).toContain('[font-weight:var(--rfr-breadcrumbs-current-font-weight,500)]')
   })
 
   it('applies custom className', () => {

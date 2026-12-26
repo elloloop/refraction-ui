@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
-import '../theme/refraction_theme.dart';
+import '../internal/select_field.dart';
+import '../theme/refraction_component_style.dart';
+import 'dropdown_menu.dart';
 
 /// Represents a single selectable language option.
 class LanguageOption {
@@ -16,11 +18,118 @@ class LanguageOption {
   const LanguageOption({required this.value, required this.label, this.group});
 }
 
-/// A themed dropdown specifically for selecting languages.
+/// The look of a [RefractionLanguageSelector], down to the pixel. What a field
+/// leaves out comes from the theme's tokens.
+class RefractionLanguageSelectorStyle
+    extends RefractionComponentStyle<RefractionLanguageSelectorStyle>
+    implements SelectFieldStyle {
+  /// The fill of the field.
+  @override
+  final Color? background;
+
+  /// The languages chosen.
+  @override
+  final Color? foreground;
+
+  /// The words shown while nothing is chosen.
+  @override
+  final Color? placeholderColor;
+
+  /// The arrow at the end.
+  @override
+  final Color? iconColor;
+
+  /// The outline.
+  @override
+  final Color? borderColor;
+
+  /// The outline under the pointer. Defaults to [borderColor].
+  @override
+  final Color? hoverBorderColor;
+
+  /// The ring while the field is open or has the keyboard's focus.
+  @override
+  final Color? focusRingColor;
+
+  /// The width of the outline.
+  @override
+  final double? borderWidth;
+
+  /// The corners.
+  @override
+  final BorderRadius? borderRadius;
+
+  /// The least height.
+  @override
+  final double? height;
+
+  /// The room inside the field.
+  @override
+  final EdgeInsetsGeometry? padding;
+
+  /// The text, over the theme's body text.
+  @override
+  final TextStyle? textStyle;
+
+  /// The shadows under the field.
+  @override
+  final List<BoxShadow>? shadow;
+
+  /// The list, before the theme's menu style.
+  @override
+  final RefractionMenuStyle? menu;
+
+  /// Creates a style. Everything is optional.
+  const RefractionLanguageSelectorStyle({
+    this.background,
+    this.foreground,
+    this.placeholderColor,
+    this.iconColor,
+    this.borderColor,
+    this.hoverBorderColor,
+    this.focusRingColor,
+    this.borderWidth,
+    this.borderRadius,
+    this.height,
+    this.padding,
+    this.textStyle,
+    this.shadow,
+    this.menu,
+  });
+
+  @override
+  RefractionLanguageSelectorStyle merge(
+    RefractionLanguageSelectorStyle? other,
+  ) {
+    if (other == null) return this;
+    return RefractionLanguageSelectorStyle(
+      background: background ?? other.background,
+      foreground: foreground ?? other.foreground,
+      placeholderColor: placeholderColor ?? other.placeholderColor,
+      iconColor: iconColor ?? other.iconColor,
+      borderColor: borderColor ?? other.borderColor,
+      hoverBorderColor:
+          hoverBorderColor ?? borderColor ?? other.hoverBorderColor,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      borderRadius: borderRadius ?? other.borderRadius,
+      height: height ?? other.height,
+      padding: padding ?? other.padding,
+      textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
+      shadow: shadow ?? other.shadow,
+      menu: menu?.merge(other.menu) ?? other.menu,
+    );
+  }
+}
+
+/// A field to choose a language from a list, or several with [multiple].
 ///
-/// Mirrors the headless logic and styling of the web `language-selector` component.
-/// Supports both single and multiple selection.
-class RefractionLanguageSelector extends StatefulWidget {
+/// It is as wide as its text, or as the box it is in, and lines up with a
+/// `RefractionInput` beside it. A press, Down, Up, Enter or Space opens the
+/// list; there the arrows, Home and End move, Enter and Space choose, and
+/// Escape or a press anywhere else closes it. With [multiple] it stays open for
+/// the next one.
+class RefractionLanguageSelector extends StatelessWidget {
   /// The available language options to choose from.
   final List<LanguageOption> options;
 
@@ -36,6 +145,9 @@ class RefractionLanguageSelector extends StatefulWidget {
   /// The placeholder text to show when no language is selected.
   final String placeholder;
 
+  /// The look of this one selector, before the theme's own style.
+  final RefractionLanguageSelectorStyle? style;
+
   /// Creates a [RefractionLanguageSelector].
   const RefractionLanguageSelector({
     super.key,
@@ -44,300 +156,65 @@ class RefractionLanguageSelector extends StatefulWidget {
     this.onChanged,
     this.multiple = false,
     this.placeholder = 'Select language...',
+    this.style,
   });
 
-  @override
-  State<RefractionLanguageSelector> createState() =>
-      _RefractionLanguageSelectorState();
-}
-
-class _RefractionLanguageSelectorState
-    extends State<RefractionLanguageSelector> {
-  final LayerLink _layerLink = LayerLink();
-  OverlayEntry? _overlayEntry;
-  bool _isOpen = false;
-  bool _isHovered = false;
-
-  void _togglePopover() {
-    if (_isOpen) {
-      _closePopover();
-    } else {
-      _showPopover();
-    }
-  }
-
-  void _showPopover() {
-    if (_isOpen) return;
-
-    final RenderBox renderBox = context.findRenderObject() as RenderBox;
-    final size = renderBox.size;
-    final theme = RefractionTheme.of(context).data;
-
-    _overlayEntry = OverlayEntry(
-      builder: (context) => RefractionTheme(
-        data: theme,
-        child: _LanguageSelectorDropdown(
-          layerLink: _layerLink,
-          targetSize: size,
-          options: widget.options,
-          value: widget.value ?? [],
-          multiple: widget.multiple,
-          onClose: _closePopover,
-          onToggle: _handleToggle,
-        ),
-      ),
+  void _choose(String chosen) {
+    final now = value ?? const [];
+    onChanged?.call(
+      !multiple
+          ? [chosen]
+          : now.contains(chosen)
+          ? [
+              for (final language in now)
+                if (language != chosen) language,
+            ]
+          : [...now, chosen],
     );
-
-    Overlay.of(context).insert(_overlayEntry!);
-    setState(() => _isOpen = true);
   }
 
-  void _closePopover({bool fromDispose = false}) {
-    _overlayEntry?.remove();
-    _overlayEntry = null;
-    if (mounted && !fromDispose) {
-      setState(() => _isOpen = false);
-    } else {
-      _isOpen = false;
+  /// Those of one group together, in the order the groups come in, and at the
+  /// end those without one.
+  List<LanguageOption> get _inGroups {
+    final groups = <String, List<LanguageOption>>{};
+    for (final option in options) {
+      groups.putIfAbsent(option.group ?? '', () => []).add(option);
     }
-  }
-
-  void _handleToggle(String val) {
-    final currentValues = List<String>.from(widget.value ?? []);
-
-    if (widget.multiple) {
-      if (currentValues.contains(val)) {
-        currentValues.remove(val);
-      } else {
-        currentValues.add(val);
-      }
-      widget.onChanged?.call(currentValues);
-    } else {
-      widget.onChanged?.call([val]);
-      _closePopover();
-    }
-  }
-
-  @override
-  void dispose() {
-    _closePopover(fromDispose: true);
-    super.dispose();
+    final loose = groups.remove('');
+    return [for (final group in groups.values) ...group, ...?loose];
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context);
-    final colors = theme.colors;
-
-    final selectedValues = widget.value ?? [];
-
-    String displayLabel = widget.placeholder;
-    if (selectedValues.isNotEmpty) {
-      final selectedOptions = widget.options
-          .where((opt) => selectedValues.contains(opt.value))
-          .map((opt) => opt.label)
-          .toList();
-      if (selectedOptions.isNotEmpty) {
-        displayLabel = selectedOptions.join(', ');
-      }
+    final now = value ?? const [];
+    final names = [
+      for (final option in options)
+        if (now.contains(option.value)) option.label,
+    ];
+    final choices = <SelectChoice>[];
+    String? group;
+    for (final option in _inGroups) {
+      final chosen = now.contains(option.value);
+      final own = option.group ?? '';
+      choices.add(
+        SelectChoice(
+          heading: own.isNotEmpty && own != group ? own : null,
+          chosen: chosen,
+          onChosen: () => _choose(option.value),
+          build: (_) => ChoiceLabel(option.label, chosen: chosen),
+        ),
+      );
+      group = own;
     }
-
-    final borderColor = _isOpen || _isHovered ? colors.ring : colors.input;
-
-    return CompositedTransformTarget(
-      link: _layerLink,
-      child: Semantics(
-        button: true,
-        expanded: _isOpen,
-        child: MouseRegion(
-          onEnter: (_) => setState(() => _isHovered = true),
-          onExit: (_) => setState(() => _isHovered = false),
-          child: GestureDetector(
-            onTap: _togglePopover,
-            child: Container(
-              height: 40,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: BoxDecoration(
-                color: colors.background,
-                border: Border.all(color: borderColor),
-                borderRadius: BorderRadius.circular(theme.borderRadius),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    displayLabel,
-                    style: theme.data.textStyle.copyWith(
-                      color: selectedValues.isNotEmpty
-                          ? colors.foreground
-                          : colors.mutedForeground,
-                      fontSize: 14,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Icon(
-                    Icons.arrow_drop_down,
-                    color: colors.foreground,
-                    size: 20,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _LanguageSelectorDropdown extends StatelessWidget {
-  final LayerLink layerLink;
-  final Size targetSize;
-  final List<LanguageOption> options;
-  final List<String> value;
-  final bool multiple;
-  final VoidCallback onClose;
-  final ValueChanged<String> onToggle;
-
-  const _LanguageSelectorDropdown({
-    required this.layerLink,
-    required this.targetSize,
-    required this.options,
-    required this.value,
-    required this.multiple,
-    required this.onClose,
-    required this.onToggle,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context);
-    final colors = theme.colors;
-
-    // Group options
-    final Map<String, List<LanguageOption>> grouped = {};
-    final List<LanguageOption> ungrouped = [];
-
-    for (final opt in options) {
-      if (opt.group != null && opt.group!.isNotEmpty) {
-        grouped.putIfAbsent(opt.group!, () => []).add(opt);
-      } else {
-        ungrouped.add(opt);
-      }
-    }
-
-    return Stack(
-      children: [
-        // Invisible dismiss barrier
-        GestureDetector(
-          behavior: HitTestBehavior.translucent,
-          onTap: onClose,
-          child: Container(color: Colors.transparent),
-        ),
-        Positioned(
-          width: targetSize.width > 200 ? targetSize.width : 200,
-          child: CompositedTransformFollower(
-            link: layerLink,
-            showWhenUnlinked: false,
-            offset: Offset(0, targetSize.height + 4),
-            child: Material(
-              color: Colors.transparent,
-              child: TweenAnimationBuilder<double>(
-                duration: const Duration(milliseconds: 150),
-                curve: Curves.easeOutCubic,
-                tween: Tween(begin: 0.95, end: 1.0),
-                builder: (context, scale, child) {
-                  return Transform.scale(
-                    scale: scale,
-                    alignment: Alignment.topCenter,
-                    child: Opacity(
-                      opacity: ((scale - 0.95) * 20).clamp(0.0, 1.0),
-                      child: Container(
-                        constraints: const BoxConstraints(maxHeight: 240),
-                        decoration: BoxDecoration(
-                          color: colors.popover,
-                          borderRadius: BorderRadius.circular(
-                            theme.borderRadius,
-                          ),
-                          border: Border.all(color: colors.border),
-                          boxShadow: theme.data.heavyShadow,
-                        ),
-                        child: SingleChildScrollView(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              for (final entry in grouped.entries) ...[
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 8,
-                                  ),
-                                  child: Text(
-                                    entry.key.toUpperCase(),
-                                    style: theme.data.textStyle.copyWith(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: colors.mutedForeground,
-                                    ),
-                                  ),
-                                ),
-                                ...entry.value.map(
-                                  (opt) => _buildOption(context, opt),
-                                ),
-                              ],
-                              if (ungrouped.isNotEmpty)
-                                ...ungrouped.map(
-                                  (opt) => _buildOption(context, opt),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildOption(BuildContext context, LanguageOption opt) {
-    final theme = RefractionTheme.of(context);
-    final colors = theme.colors;
-    final isSelected = value.contains(opt.value);
-
-    return InkWell(
-      onTap: () => onToggle(opt.value),
-      hoverColor: colors.accent,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        color: isSelected ? colors.accent.withValues(alpha: 0.5) : null,
-        child: Row(
-          children: [
-            if (isSelected)
-              Icon(Icons.check, size: 16, color: colors.foreground)
-            else
-              const SizedBox(width: 16),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                opt.label,
-                style: theme.data.textStyle.copyWith(
-                  color: colors.foreground,
-                  fontWeight: isSelected ? FontWeight.w500 : FontWeight.normal,
-                  fontSize: 14,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+    final look = RefractionComponentStyle.resolve(context, style);
+    return SelectField(
+      style: look,
+      fills: false,
+      staysOpen: multiple,
+      listWidth: 200,
+      empty: names.isEmpty,
+      choices: choices,
+      child: Text(names.isEmpty ? placeholder : names.join(', ')),
     );
   }
 }

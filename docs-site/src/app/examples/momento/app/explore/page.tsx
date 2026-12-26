@@ -1,5 +1,6 @@
 'use client'
 
+import { siteFile } from '@/app/components/site-files'
 import { useState } from 'react'
 import Link from 'next/link'
 import { AppShell } from '@refraction-ui/react-app-shell'
@@ -58,7 +59,7 @@ export default function ExplorePage() {
                   key={idx}
                   className={`${item.span} bg-gradient-to-br ${item.color} flex items-center justify-center cursor-pointer hover:opacity-80 transition-opacity relative group overflow-hidden`}
                 >
-                  <img src={`/assets/scenes/scene-${['cafe','campus','kitchen','office','park','clinic','hotel-lobby','store'][idx % 8]}.jpg`} alt="" className="absolute inset-0 w-full h-full object-cover mix-blend-overlay opacity-80" />
+                  <img src={siteFile(`assets/scenes/scene-${['cafe','campus','kitchen','office','park','clinic','hotel-lobby','store'][idx % 8]}.jpg`)} alt="" className="absolute inset-0 w-full h-full object-cover mix-blend-overlay opacity-80" />
                   <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" strokeWidth={1} stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" d="m2.25 15.75 5.159-5.159a2.25 2.25 0 0 1 3.182 0l5.159 5.159m-1.5-1.5 1.409-1.409a2.25 2.25 0 0 1 3.182 0l2.909 2.909M3.75 21h16.5A2.25 2.25 0 0 0 22.5 18.75V5.25A2.25 2.25 0 0 0 20.25 3H3.75A2.25 2.25 0 0 0 1.5 5.25v13.5A2.25 2.25 0 0 0 3.75 21Z" />
                   </svg>
@@ -75,13 +76,13 @@ export default function ExplorePage() {
                         <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
                           <path d="m11.645 20.91-.007-.003-.022-.012a15.247 15.247 0 0 1-.383-.218 25.18 25.18 0 0 1-4.244-3.17C4.688 15.36 2.25 12.174 2.25 8.25 2.25 5.322 4.714 3 7.688 3A5.5 5.5 0 0 1 12 5.052 5.5 5.5 0 0 1 16.313 3c2.973 0 5.437 2.322 5.437 5.25 0 3.925-2.438 7.111-4.739 9.256a25.175 25.175 0 0 1-4.244 3.17 15.247 15.247 0 0 1-.383.219l-.022.012-.007.004-.003.001a.752.752 0 0 1-.704 0l-.003-.001Z" />
                         </svg>
-                        {Math.floor(Math.random() * 8000 + 500)}
+                        {500 + ((idx * 2657) % 8000)}
                       </span>
                       <span className="flex items-center gap-1">
                         <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
                           <path fillRule="evenodd" d="M4.804 21.644A6.707 6.707 0 0 0 6 21.75a6.721 6.721 0 0 0 3.583-1.029c.774.182 1.584.279 2.417.279 5.322 0 9.75-3.97 9.75-9 0-5.03-4.428-9-9.75-9s-9.75 3.97-9.75 9c0 2.409 1.025 4.587 2.674 6.192.232.226.277.428.254.543a3.73 3.73 0 0 1-.814 1.686.75.75 0 0 0 .44 1.223ZM8.25 10.875a1.125 1.125 0 1 0 0 2.25 1.125 1.125 0 0 0 0-2.25ZM10.875 12a1.125 1.125 0 1 1 2.25 0 1.125 1.125 0 0 1-2.25 0Zm4.875-1.125a1.125 1.125 0 1 0 0 2.25 1.125 1.125 0 0 0 0-2.25Z" clipRule="evenodd" />
                         </svg>
-                        {Math.floor(Math.random() * 300 + 10)}
+                        {10 + ((idx * 97) % 300)}
                       </span>
                     </div>
                   </div>

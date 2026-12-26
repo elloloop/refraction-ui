@@ -32,7 +32,7 @@ export interface TimelineItemProps {
 /** A single event entry inside a Timeline. */
 export const TimelineItem = React.forwardRef<HTMLLIElement, TimelineItemProps>(
   function TimelineItem({ item, orientation, isLast }, ref) {
-    const itemAria = getTimelineItemAria()
+    const itemAria = getTimelineItemAria(item.status)
     return (
       <li
         ref={ref}
@@ -44,7 +44,7 @@ export const TimelineItem = React.forwardRef<HTMLLIElement, TimelineItemProps>(
         <div className={timelineGutterClass}>
           <div className={timelineMarkerVariants({ status: item.status })} />
           {!isLast && (
-            <div className={timelineConnectorVariants({ orientation })} />
+            <div className={timelineConnectorVariants({ orientation, status: item.status })} />
           )}
         </div>
 

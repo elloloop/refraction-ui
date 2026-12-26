@@ -62,7 +62,12 @@ test('actual React conversation message consumes the shared artwork renderer', a
     await route.fulfill({ path: path.resolve('packages/flutter/assets/twemoji', filename), contentType: 'image/svg+xml' })
   })
   await page.goto('/components/conversation', { waitUntil: 'domcontentloaded' })
-  const message = page.locator('[data-message-id="m1"]').first()
+  const seeded = page.locator('[data-message-id="m1"]').first()
+  await expect(seeded.locator('[data-rfr-emoji-art]')).toHaveCount(1)
+  // Send the emoji that are hard to draw: joined, with a skin tone, a flag, a keycap, in text style and in code.
+  await page.getByPlaceholder('Send a message…').first().fill('Keyboard **🔥 ❤️‍🔥 👨‍👩‍👧‍👦 🇬🇧 1️⃣** · native 👍🏽 ✈︎ · `code 🔥`')
+  await page.getByRole('button', { name: 'Send', exact: true }).first().click()
+  const message = page.locator('[data-message-id]', { hasText: /Keyboard .* native/ }).first()
   await message.scrollIntoViewIfNeeded()
   await expect(message.locator('[data-rfr-emoji-art]')).toHaveCount(5)
   await expect.poll(() => message.locator('[data-rfr-emoji-art]').evaluateAll(nodes => nodes.every(node => getComputedStyle(node).opacity === '1'))).toBe(true)

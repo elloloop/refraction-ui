@@ -378,7 +378,7 @@ describe('FloatingPanel reduced motion (jsdom)', () => {
     pointer('pointerup', 150, 100)
     expect(panel().getAttribute('data-motion')).toBe('instant')
     expect(panel().className).toContain('transition-none')
-    expect(panel().className).not.toContain('duration-200')
+    expect(panel().className).not.toContain('duration-[')
 
     press('ArrowDown')
     expect(panel().getAttribute('data-motion')).toBe('instant')
@@ -389,7 +389,7 @@ describe('FloatingPanel reduced motion (jsdom)', () => {
     render(<FloatingPanel label="Call">Video</FloatingPanel>)
     press('ArrowUp')
     expect(panel().getAttribute('data-motion')).toBe('animated')
-    expect(panel().className).toContain('duration-200')
+    expect(panel().className).toContain('duration-[var(--rfr-floating-panel-duration,200ms)]')
   })
 })
 

@@ -5,6 +5,7 @@ import {
   presenceDotVariants,
   presenceContainerStyles,
   presenceLabelStyles,
+  presenceIndicatorTokens,
 } from '../src/presence-indicator.styles.js'
 
 describe('createPresence', () => {
@@ -126,29 +127,45 @@ describe('styles', () => {
   })
 
   it('exports label styles', () => {
-    expect(presenceLabelStyles).toContain('text-sm')
+    expect(presenceLabelStyles).toContain('text-[length:var(--rfr-presence-indicator-font-size,var(--font-size-sm,0.875rem))]')
   })
 
   it('exports online dot variant', () => {
     const classes = presenceDotVariants({ status: 'online' })
-    expect(classes).toContain('bg-success')
+    expect(classes).toContain('bg-[var(--rfr-presence-indicator-online-bg,hsl(var(--success)))]')
   })
 
   it('exports offline dot variant', () => {
     const classes = presenceDotVariants({ status: 'offline' })
-    expect(classes).toContain('bg-neutral')
+    expect(classes).toContain('bg-[var(--rfr-presence-indicator-offline-bg,hsl(var(--neutral)))]')
   })
 
   it('exports away dot variant', () => {
     const classes = presenceDotVariants({ status: 'away' })
-    expect(classes).toContain('bg-warning')
+    expect(classes).toContain('bg-[var(--rfr-presence-indicator-away-bg,hsl(var(--warning)))]')
   })
 
   it('fills each status dot from the shared colour map', () => {
     for (const [status, color] of Object.entries(presenceDotColorClasses)) {
       expect(presenceDotVariants({ status: status as keyof typeof presenceDotColorClasses })).toContain(color)
     }
-    expect(presenceDotColorClasses.busy).toBe('bg-destructive')
-    expect(presenceDotColorClasses.dnd).toBe('bg-destructive')
+    expect(presenceDotColorClasses.busy).toBe('bg-[var(--rfr-presence-indicator-busy-bg,hsl(var(--destructive-text,var(--destructive))))]')
+    expect(presenceDotColorClasses.dnd).toBe('bg-[var(--rfr-presence-indicator-dnd-bg,hsl(var(--destructive-text,var(--destructive))))]')
+  })
+
+  it('never lets the dot shrink beside a long label', () => {
+    expect(presenceDotVariants()).toContain('shrink-0')
+  })
+
+  it('reads every custom property it declares, with the declared fallback', () => {
+    const all = [
+      presenceContainerStyles,
+      presenceLabelStyles,
+      ...Object.values(presenceDotColorClasses),
+      ...(['sm', 'md', 'lg'] as const).map((size) => presenceDotVariants({ size })),
+    ].join(' ')
+    for (const { variable, fallback } of Object.values(presenceIndicatorTokens.tokens)) {
+      expect(all).toContain(`var(${variable},${fallback})`)
+    }
   })
 })

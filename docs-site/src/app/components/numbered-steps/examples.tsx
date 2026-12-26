@@ -7,61 +7,45 @@ interface NumberedStepsExamplesProps {
   section: 'four-steps' | 'three-steps' | 'custom-columns'
 }
 
-const FOUR_STEPS = [
-  {
-    title: 'Create an account',
-    body: 'Sign up with your email address to get started in seconds.',
-  },
-  {
-    title: 'Configure settings',
-    body: 'Choose your preferences and connect the tools you already use.',
-  },
-  {
-    title: 'Invite your team',
-    body: 'Add teammates to your workspace and assign roles.',
-  },
-  {
-    title: 'Start building',
-    body: 'Use our API and components to ship your first feature.',
-  },
+const THREE_STEPS = [
+  { title: 'Book a time', body: 'Pick a day and an hour. We confirm by message.' },
+  { title: 'Bring the bike', body: 'We look it over with you and agree on a price.' },
+  { title: 'Ride home', body: 'Most repairs are done the same day.' },
 ]
 
-const THREE_STEPS = [
-  {
-    title: 'Install the package',
-    body: 'Add @refraction-ui/react to your project with your package manager.',
-  },
-  {
-    title: 'Import components',
-    body: 'Import the components you need directly from the package.',
-  },
-  {
-    title: 'Ship it',
-    body: 'Build accessible, themeable UIs with zero configuration.',
-  },
+const FOUR_STEPS = [
+  { title: 'Invite the team', body: 'Send a link, or add people by email.' },
+  { title: 'Import your work', body: 'Bring boards, files and comments across.' },
+  { title: 'Agree on a rhythm', body: 'Pick the day on which the week is planned.' },
+  { title: 'Share the plan', body: 'Everyone sees what comes next.' },
 ]
+
+const frame = 'rounded-[var(--card-radius,var(--radius))] border border-border bg-background p-4 sm:p-8'
 
 export function NumberedStepsExamples({ section }: NumberedStepsExamplesProps) {
-  if (section === 'four-steps') {
+  if (section === 'three-steps') {
     return (
-      <div className="rounded-xl border border-border bg-muted/30 p-8">
-        <NumberedSteps items={FOUR_STEPS} />
+      <div className={frame}>
+        <NumberedSteps items={THREE_STEPS} />
       </div>
     )
   }
 
-  if (section === 'three-steps') {
+  if (section === 'four-steps') {
     return (
-      <div className="rounded-xl border border-border bg-muted/30 p-8">
-        <NumberedSteps items={THREE_STEPS} />
+      <div className={frame}>
+        <NumberedSteps
+          items={FOUR_STEPS}
+          style={{ '--rfr-numbered-steps-min-width': '10rem' } as React.CSSProperties}
+        />
       </div>
     )
   }
 
   if (section === 'custom-columns') {
     return (
-      <div className="rounded-xl border border-border bg-muted/30 p-8">
-        <NumberedSteps items={THREE_STEPS} columns={2} />
+      <div className={frame}>
+        <NumberedSteps items={FOUR_STEPS} columns={2} />
       </div>
     )
   }

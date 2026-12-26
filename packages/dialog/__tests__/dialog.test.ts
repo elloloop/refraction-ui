@@ -1,7 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { resetIdCounter, FOCUSABLE_SELECTOR } from '@refraction-ui/shared'
 import { createDialog } from '../src/dialog.js'
-import { overlayStyles, dialogContentVariants } from '../src/dialog.styles.js'
+import {
+  overlayStyles,
+  dialogContentVariants,
+  dialogDescriptionStyles,
+  dialogFooterStyles,
+  dialogHeaderStyles,
+  dialogTitleStyles,
+  dialogTokens,
+} from '../src/dialog.styles.js'
 
 beforeEach(() => {
   resetIdCounter()
@@ -130,14 +138,14 @@ describe('dialog styles', () => {
   it('exports overlay styles', () => {
     expect(overlayStyles).toContain('fixed')
     expect(overlayStyles).toContain('z-50')
-    expect(overlayStyles).toContain('bg-black/80')
+    expect(overlayStyles).toContain('bg-[var(--rfr-dialog-overlay-bg,')
   })
 
   it('exports content variant styles', () => {
     const classes = dialogContentVariants()
     expect(classes).toContain('fixed')
     expect(classes).toContain('z-50')
-    expect(classes).toContain('sm:rounded-lg')
+    expect(classes).toContain('rounded-[var(--rfr-dialog-radius,')
   })
 })
 
@@ -254,5 +262,35 @@ describe('createDialog - focusTrapConfig', () => {
     expect(FOCUSABLE_SELECTOR).toContain('a[href]')
     expect(FOCUSABLE_SELECTOR).toContain('input:not([disabled])')
     expect(FOCUSABLE_SELECTOR).toContain('[tabindex]:not([tabindex="-1"])')
+  })
+})
+
+describe('dialogTokens', () => {
+  const classes = [
+    overlayStyles,
+    dialogContentVariants(),
+    dialogHeaderStyles,
+    dialogFooterStyles,
+    dialogTitleStyles,
+    dialogDescriptionStyles,
+  ].join(' ')
+
+  it.each(Object.entries(dialogTokens.tokens))('%s is read with the fallback it declares', (_, token) => {
+    expect(classes).toContain(`var(${token.variable},${token.fallback})`)
+  })
+})
+
+describe('dialog panel', () => {
+  it('leaves its size, padding and scrolling to a class of the consumer', () => {
+    const own = dialogContentVariants().split(' ')
+    for (const utility of ['w-', 'max-w-', 'max-h-', 'gap-', 'px-', 'py-', 'overflow-']) {
+      expect(own.some((name) => name.startsWith(utility))).toBe(false)
+      expect(own.some((name) => name.startsWith('[:where(&') && name.includes(`]:${utility}`))).toBe(true)
+    }
+  })
+
+  it('appears without motion when the reader asks for less', () => {
+    expect(overlayStyles).toContain('motion-reduce:transition-none')
+    expect(dialogContentVariants()).toContain('motion-reduce:transition-none')
   })
 })

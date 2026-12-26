@@ -12,8 +12,9 @@ import { Select, SelectTrigger, SelectContent, SelectItem, SelectValue } from '.
 //
 // Known scope limits (no false coverage): the adapter implements Enter/Space
 // toggle, ArrowDown/ArrowUp to open, option arrow navigation (with wrap),
-// Escape to close + refocus trigger, and Enter/Space/click to select. It does
-// NOT implement Home/End or typeahead — those are intentionally untested.
+// Escape to close + refocus trigger, and Enter/Space/click to select. Home, End,
+// Tab and where the list goes are in select.list.test.tsx. It does NOT implement
+// typeahead — that is intentionally untested.
 
 // React 19 expects this flag when running outside a browser bundler.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

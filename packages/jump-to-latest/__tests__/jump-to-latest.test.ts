@@ -5,6 +5,7 @@ import {
   JUMP_TO_LATEST_DEFAULT_LATEST_LABEL,
   JUMP_TO_LATEST_DEFAULT_THRESHOLD,
   createJumpToLatestAnnouncer,
+  createJumpToLatestFollowState,
   createJumpToLatestState,
   formatJumpToLatestNewCount,
   getJumpToLatestAppendedKeys,
@@ -19,6 +20,7 @@ import {
   jumpToLatestReducer,
   jumpToLatestVariants,
   resolveJumpToLatestScrollBehavior,
+  updateJumpToLatestFollow,
   type JumpToLatestAction,
   type JumpToLatestState,
   type JumpToLatestTimers,
@@ -52,6 +54,57 @@ describe('isJumpToLatestAtEnd', () => {
 
   it('treats content shorter than the viewport as at the end', () => {
     expect(isJumpToLatestAtEnd({ scrollTop: 0, clientHeight: 200, scrollHeight: 50 })).toBe(true)
+  })
+})
+
+describe('updateJumpToLatestFollow', () => {
+  const VIEWPORT = 200
+  const at = (scrollTop: number, scrollHeight = 1000, clientHeight = VIEWPORT) => ({
+    scrollTop,
+    clientHeight,
+    scrollHeight,
+  })
+  const follow = (...measurements: ReturnType<typeof at>[]) =>
+    measurements.reduce(
+      (state, metrics) => updateJumpToLatestFollow(state, metrics),
+      createJumpToLatestFollowState(),
+    ).following
+
+  it('starts by where the reader is', () => {
+    expect(follow(at(800))).toBe(true)
+    expect(follow(at(0))).toBe(false)
+  })
+
+  it('goes on while content grows below the reader, however much', () => {
+    expect(follow(at(800), at(800, 1020), at(800, 1500))).toBe(true)
+  })
+
+  it('stops at the first pixel up, also within the threshold', () => {
+    expect(follow(at(800), at(799))).toBe(true) // rounding, not a reader
+    expect(follow(at(800), at(798))).toBe(false)
+    expect(follow(at(800), at(798), at(798, 1020))).toBe(false)
+  })
+
+  it('stops for a reader who scrolls up in the moment the content grows', () => {
+    expect(follow(at(800), at(790, 1100))).toBe(false)
+  })
+
+  it('starts again once the reader comes back near the end, not by merely moving down', () => {
+    expect(follow(at(800), at(300), at(500))).toBe(false)
+    expect(follow(at(800), at(300), at(800 - JUMP_TO_LATEST_DEFAULT_THRESHOLD))).toBe(true)
+  })
+
+  it('goes on when the end comes nearer or the scroller changes its height', () => {
+    expect(follow(at(800), at(600, 800))).toBe(true) // the last item was removed
+    expect(follow(at(800), at(800, 1000, 120))).toBe(true) // a keyboard opened
+    expect(follow(at(800), at(600, 1000, 400))).toBe(true) // and closed again
+  })
+
+  it('learns nothing from a scroller that is not laid out', () => {
+    const hidden = at(0, 0, 0)
+    expect(follow(at(800), hidden, at(0, 1200))).toBe(true)
+    expect(follow(at(800), at(300), hidden, at(300))).toBe(false)
+    expect(updateJumpToLatestFollow(createJumpToLatestFollowState(), hidden).metrics).toBeNull()
   })
 })
 
@@ -279,9 +332,9 @@ describe('visibility and ARIA', () => {
 
   it('styles the pill with tokens, a focus ring, a 44px target and reduced motion', () => {
     const shown = jumpToLatestVariants({ visible: 'true' })
-    expect(shown).toContain('min-h-11')
-    expect(shown).toContain('bg-primary')
-    expect(shown).toContain('focus-visible:ring-ring')
+    expect(shown).toContain('min-h-[var(--rfr-jump-to-latest-height,2.75rem)]')
+    expect(shown).toContain('bg-[var(--rfr-jump-to-latest-bg,var(--rfr-button-bg,hsl(var(--primary))))]')
+    expect(shown).toContain('focus-visible:[outline:2px_solid_var(--rfr-jump-to-latest-ring,var(--rfr-button-ring,hsl(var(--ring))))]')
     expect(shown).toContain('motion-reduce:transition-none')
     expect(shown).toContain('opacity-100')
     expect(jumpToLatestVariants()).toContain('pointer-events-none')

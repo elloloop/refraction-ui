@@ -2,8 +2,9 @@ import * as React from 'react'
 import {
   createContentProtection,
   contentProtectionVariants,
+  getWatermarkTile,
   watermarkVariants,
-  type ContentProtectionProps as CoreContentProtectionProps,
+  type WatermarkConfig,
 } from '@refraction-ui/content-protection'
 import { cn } from '@refraction-ui/shared'
 
@@ -16,6 +17,35 @@ export interface ContentProtectionProps extends React.HTMLAttributes<HTMLDivElem
   disableContextMenu?: boolean
   /** Watermark text overlay */
   watermarkText?: string
+}
+
+/** The text all over the content, too faint to get in the way of reading. */
+function Watermark({ config }: { config: WatermarkConfig }) {
+  // A page can hold several watermarks, and a pattern is found by its id.
+  const id = `rfr-watermark-${React.useId().replace(/[^\w-]/g, '')}`
+  const tile = getWatermarkTile(config.text)
+  return (
+    <div className={watermarkVariants()} aria-hidden="true">
+      <svg width="100%" height="100%">
+        <defs>
+          <pattern
+            id={id}
+            width={`${tile.width}em`}
+            height={`${tile.height}em`}
+            patternUnits="userSpaceOnUse"
+            patternTransform={`rotate(${config.angle})`}
+          >
+            {tile.texts.map(({ x, y }) => (
+              <text key={`${x} ${y}`} x={`${x}em`} y={`${y}em`} fill="currentColor">
+                {config.text}
+              </text>
+            ))}
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill={`url(#${id})`} />
+      </svg>
+    </div>
+  )
 }
 
 /**
@@ -44,62 +74,18 @@ export const ContentProtection = React.forwardRef<HTMLDivElement, ContentProtect
       watermarkText,
     })
 
-    const classes = cn(contentProtectionVariants(), className)
-
     return (
       <div
         ref={ref}
-        className={classes}
+        className={cn(contentProtectionVariants({ selectable: api.selectable ? 'true' : 'false' }), className)}
         {...api.dataAttributes}
         onCopy={api.eventHandlers.onCopy as React.ClipboardEventHandler}
         onCut={api.eventHandlers.onCut as React.ClipboardEventHandler}
         onContextMenu={api.eventHandlers.onContextMenu as React.MouseEventHandler}
-        onSelect={api.eventHandlers.onSelectStart as React.ReactEventHandler}
         {...props}
       >
         {children}
-        {api.watermarkConfig && (
-          <div
-            className={watermarkVariants()}
-            aria-hidden="true"
-            style={{
-              opacity: api.watermarkConfig.opacity,
-              transform: `rotate(${api.watermarkConfig.angle}deg)`,
-              backgroundImage: `repeating-linear-gradient(
-                ${api.watermarkConfig.angle}deg,
-                transparent,
-                transparent 80px,
-                currentColor 80px,
-                currentColor 80px
-              )`,
-            }}
-          >
-            <svg width="100%" height="100%">
-              <defs>
-                <pattern
-                  id="rfr-watermark"
-                  x="0"
-                  y="0"
-                  width="200"
-                  height="200"
-                  patternUnits="userSpaceOnUse"
-                  patternTransform={`rotate(${api.watermarkConfig.angle})`}
-                >
-                  <text
-                    x="0"
-                    y="100"
-                    fill="currentColor"
-                    fontSize="16"
-                    fontFamily="sans-serif"
-                  >
-                    {api.watermarkConfig.text}
-                  </text>
-                </pattern>
-              </defs>
-              <rect width="100%" height="100%" fill="url(#rfr-watermark)" />
-            </svg>
-          </div>
-        )}
+        {api.watermarkConfig && <Watermark config={api.watermarkConfig} />}
       </div>
     )
   },

@@ -4,6 +4,15 @@ import {
   slideViewerVariants,
   progressBarVariants,
   slideTypeBadgeVariants,
+  slideViewerBookmarkVariants,
+  slideViewerContentClass,
+  slideViewerCounterClass,
+  slideViewerEmptyClass,
+  slideViewerFooterClass,
+  slideViewerHeaderClass,
+  slideViewerNavButtonVariants,
+  slideViewerProgressFillClass,
+  slideViewerProseClass,
   type SlideData,
 } from '@refraction-ui/slide-viewer'
 import { cn } from '@refraction-ui/shared'
@@ -27,29 +36,39 @@ const currentSlide = slides[api.state.currentSlide]
 const slideAriaProps = api.getSlideAriaProps()
 const isBookmarked = api.state.bookmarks.has(api.state.currentSlide)
 const isLastSlide = api.state.currentSlide === api.state.totalSlides - 1
+const isEmpty = slides.length === 0
+
+// The script below swaps these, so that no class is written in two places.
+const badgeClasses = Object.fromEntries(
+  slides.map((slide) => [slide.type, slideTypeBadgeVariants({ type: slide.type })]),
+)
+const bookmarkClasses = {
+  on: slideViewerBookmarkVariants({ bookmarked: 'true' }),
+  off: slideViewerBookmarkVariants({ bookmarked: 'false' }),
+}
 ---
 
 <div
   class={cn(slideViewerVariants({ size }), className)}
-  tabindex="0"
   data-rfr-slide-viewer
   data-rfr-slide-current={api.state.currentSlide}
   data-rfr-slide-total={api.state.totalSlides}
   data-rfr-slides={JSON.stringify(slides)}
-  {...props}
+  data-rfr-slide-badge-classes={JSON.stringify(badgeClasses)}
+  {...{ tabindex: '0', ...props }}
 >
-  <!-- Progress bar -->
-  <div class={progressBarVariants({ position: 'top' })}>
+  <!-- Progress bar: the counter below says the same in words. -->
+  <div class={progressBarVariants({ position: 'top' })} aria-hidden="true">
     <div
-      class="h-full bg-primary transition-all duration-300"
+      class={slideViewerProgressFillClass}
       style={`width: ${api.progress * 100}%`}
       data-rfr-slide-progress
-    />
+    ></div>
   </div>
 
   <!-- Header with type badge and bookmark -->
-  <div class="flex items-center justify-between px-4 py-2 border-b">
-    <div class="flex items-center gap-2">
+  <div class={slideViewerHeaderClass}>
+    <div class="flex items-center gap-2.5">
       {currentSlide && (
         <span
           class={slideTypeBadgeVariants({ type: currentSlide.type })}
@@ -58,45 +77,56 @@ const isLastSlide = api.state.currentSlide === api.state.totalSlides - 1
           {currentSlide.type}
         </span>
       )}
-      <span class="text-sm text-muted-foreground" data-rfr-slide-counter>
-        {api.state.currentSlide + 1} / {api.state.totalSlides}
+      <span class={slideViewerCounterClass} data-rfr-slide-counter>
+        {isEmpty ? 0 : api.state.currentSlide + 1} / {api.state.totalSlides}
       </span>
     </div>
     <button
       type="button"
-      class={cn(
-        'px-2 py-1 rounded text-xs transition-colors',
-        isBookmarked
-          ? 'bg-yellow-100 text-yellow-800'
-          : 'hover:bg-muted text-muted-foreground',
-      )}
-      aria-pressed={isBookmarked}
+      disabled={isEmpty}
+      class={isBookmarked ? bookmarkClasses.on : bookmarkClasses.off}
+      aria-pressed={isBookmarked ? 'true' : 'false'}
       aria-label="Toggle bookmark"
       data-rfr-slide-bookmark
+      data-class-on={bookmarkClasses.on}
+      data-class-off={bookmarkClasses.off}
     >
+      <svg
+        viewBox="0 0 24 24"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M18 21l-6-4-6 4V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"></path>
+      </svg>
       {isBookmarked ? 'Bookmarked' : 'Bookmark'}
     </button>
   </div>
 
   <!-- Slide content -->
   <div
-    class="flex-1 overflow-auto p-6"
+    class={slideViewerContentClass}
     role={slideAriaProps.role}
     aria-roledescription={slideAriaProps['aria-roledescription']}
     aria-label={slideAriaProps['aria-label'] as string}
     aria-live={slideAriaProps['aria-live'] as any}
     data-rfr-slide-content
   >
-    {currentSlide && <Fragment set:html={currentSlide.content} />}
+    {currentSlide && (
+      <div class={slideViewerProseClass} data-rfr-slide-html set:html={currentSlide.content} />
+    )}
+    {isEmpty && !Astro.slots.has('default') && <p class={slideViewerEmptyClass}>No slides</p>}
     <slot />
   </div>
 
   <!-- Navigation buttons -->
-  <div class="flex items-center justify-between px-4 py-3 border-t">
+  <div class={slideViewerFooterClass}>
     <button
       type="button"
       disabled={api.state.currentSlide === 0}
-      class="px-4 py-2 rounded text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed hover:bg-muted transition-colors"
+      class={slideViewerNavButtonVariants({ variant: 'outline' })}
       aria-label="Previous slide"
       data-rfr-slide-prev
     >
@@ -104,7 +134,8 @@ const isLastSlide = api.state.currentSlide === api.state.totalSlides - 1
     </button>
     <button
       type="button"
-      class="px-4 py-2 rounded text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
+      disabled={isEmpty}
+      class={slideViewerNavButtonVariants({ variant: 'primary' })}
       aria-label={isLastSlide ? 'Complete' : 'Next slide'}
       data-rfr-slide-next
     >
@@ -114,118 +145,132 @@ const isLastSlide = api.state.currentSlide === api.state.totalSlides - 1
 </div>
 
 <script>
-  document.querySelectorAll<HTMLElement>('[data-rfr-slide-viewer]').forEach((root) => {
-    const slides: Array<{ id: string; type: string; content: string }> = JSON.parse(
-      root.getAttribute('data-rfr-slides') || '[]',
-    )
-    const totalSlides = slides.length
-    let currentSlide = parseInt(root.getAttribute('data-rfr-slide-current') || '0', 10)
-    const bookmarks = new Set<number>()
+  function initSlideViewers() {
+    document.querySelectorAll<HTMLElement>('[data-rfr-slide-viewer]').forEach((root) => {
+      if (root.hasAttribute('data-rfr-slide-viewer-init')) return
+      root.setAttribute('data-rfr-slide-viewer-init', '')
+      const slides: Array<{ id: string; type: string; content: string }> = JSON.parse(
+        root.getAttribute('data-rfr-slides') || '[]',
+      )
+      const badgeClasses: Record<string, string> = JSON.parse(
+        root.getAttribute('data-rfr-slide-badge-classes') || '{}',
+      )
+      const totalSlides = slides.length
+      let currentSlide = parseInt(root.getAttribute('data-rfr-slide-current') || '0', 10)
+      const bookmarks = new Set<number>()
 
-    const progressBar = root.querySelector<HTMLElement>('[data-rfr-slide-progress]')
-    const counter = root.querySelector<HTMLElement>('[data-rfr-slide-counter]')
-    const typeBadge = root.querySelector<HTMLElement>('[data-rfr-slide-type-badge]')
-    const contentArea = root.querySelector<HTMLElement>('[data-rfr-slide-content]')
-    const bookmarkBtn = root.querySelector<HTMLButtonElement>('[data-rfr-slide-bookmark]')
-    const prevBtn = root.querySelector<HTMLButtonElement>('[data-rfr-slide-prev]')
-    const nextBtn = root.querySelector<HTMLButtonElement>('[data-rfr-slide-next]')
+      const progressBar = root.querySelector<HTMLElement>('[data-rfr-slide-progress]')
+      const counter = root.querySelector<HTMLElement>('[data-rfr-slide-counter]')
+      const typeBadge = root.querySelector<HTMLElement>('[data-rfr-slide-type-badge]')
+      const contentArea = root.querySelector<HTMLElement>('[data-rfr-slide-content]')
+      const slideHtml = root.querySelector<HTMLElement>('[data-rfr-slide-html]')
+      const bookmarkBtn = root.querySelector<HTMLButtonElement>('[data-rfr-slide-bookmark]')
+      const prevBtn = root.querySelector<HTMLButtonElement>('[data-rfr-slide-prev]')
+      const nextBtn = root.querySelector<HTMLButtonElement>('[data-rfr-slide-next]')
 
-    function getProgress() {
-      if (totalSlides <= 1) return 1
-      return currentSlide / (totalSlides - 1)
-    }
-
-    function updateUI() {
-      const slide = slides[currentSlide]
-      const progress = getProgress()
-      const isLast = currentSlide === totalSlides - 1
-      const isFirst = currentSlide === 0
-      const isMarked = bookmarks.has(currentSlide)
-
-      if (progressBar) {
-        progressBar.style.width = `${progress * 100}%`
+      function getProgress() {
+        if (totalSlides <= 1) return 1
+        return currentSlide / (totalSlides - 1)
       }
 
-      if (counter) {
-        counter.textContent = `${currentSlide + 1} / ${totalSlides}`
+      function updateUI() {
+        const slide = slides[currentSlide]
+        const progress = getProgress()
+        const isLast = currentSlide === totalSlides - 1
+        const isFirst = currentSlide === 0
+        const isMarked = bookmarks.has(currentSlide)
+
+        if (progressBar) {
+          progressBar.style.width = `${progress * 100}%`
+        }
+
+        if (counter) {
+          counter.textContent = `${currentSlide + 1} / ${totalSlides}`
+        }
+
+        if (typeBadge && slide) {
+          typeBadge.textContent = slide.type
+          typeBadge.className = badgeClasses[slide.type] ?? typeBadge.className
+        }
+
+        if (contentArea && slide) {
+          contentArea.setAttribute(
+            'aria-label',
+            `Slide ${currentSlide + 1} of ${totalSlides}: ${slide.type} slide`,
+          )
+          // Only the slide's own HTML changes: what came in the slot stays.
+          if (slideHtml) slideHtml.innerHTML = slide.content
+          contentArea.scrollTop = 0
+        }
+
+        if (bookmarkBtn) {
+          // The word after the icon.
+          if (bookmarkBtn.lastChild) bookmarkBtn.lastChild.textContent = isMarked ? 'Bookmarked' : 'Bookmark'
+          bookmarkBtn.setAttribute('aria-pressed', String(isMarked))
+          bookmarkBtn.className =
+            bookmarkBtn.getAttribute(isMarked ? 'data-class-on' : 'data-class-off') ?? bookmarkBtn.className
+        }
+
+        if (prevBtn) {
+          // Turned off it would drop the focus, and with it the arrow keys.
+          if (isFirst && document.activeElement === prevBtn) root.focus({ preventScroll: true })
+          prevBtn.disabled = isFirst
+        }
+
+        if (nextBtn) {
+          nextBtn.textContent = isLast ? 'Complete' : 'Next'
+          nextBtn.setAttribute('aria-label', isLast ? 'Complete' : 'Next slide')
+        }
+
+        root.setAttribute('data-rfr-slide-current', String(currentSlide))
+        root.dispatchEvent(new CustomEvent('slidechange', { detail: { index: currentSlide } }))
       }
 
-      if (typeBadge && slide) {
-        typeBadge.textContent = slide.type
-      }
-
-      if (contentArea && slide) {
-        contentArea.setAttribute(
-          'aria-label',
-          `Slide ${currentSlide + 1} of ${totalSlides}: ${slide.type} slide`,
-        )
-        // Only update innerHTML for data-driven content (preserve slot content)
-        const slotContent = contentArea.querySelector('[data-astro-slot]')
-        if (!slotContent) {
-          contentArea.innerHTML = slide.content
+      function goNext() {
+        if (currentSlide < totalSlides - 1) {
+          currentSlide++
+          updateUI()
+        } else if (totalSlides > 0) {
+          root.dispatchEvent(new CustomEvent('complete'))
         }
       }
 
-      if (bookmarkBtn) {
-        bookmarkBtn.textContent = isMarked ? 'Bookmarked' : 'Bookmark'
-        bookmarkBtn.setAttribute('aria-pressed', String(isMarked))
-        if (isMarked) {
-          bookmarkBtn.className = 'px-2 py-1 rounded text-xs transition-colors bg-yellow-100 text-yellow-800'
+      function goPrev() {
+        if (currentSlide > 0) {
+          currentSlide--
+          updateUI()
+        }
+      }
+
+      function toggleBookmark() {
+        if (bookmarks.has(currentSlide)) {
+          bookmarks.delete(currentSlide)
         } else {
-          bookmarkBtn.className = 'px-2 py-1 rounded text-xs transition-colors hover:bg-muted text-muted-foreground'
+          bookmarks.add(currentSlide)
         }
-      }
-
-      if (prevBtn) {
-        prevBtn.disabled = isFirst
-      }
-
-      if (nextBtn) {
-        nextBtn.textContent = isLast ? 'Complete' : 'Next'
-        nextBtn.setAttribute('aria-label', isLast ? 'Complete' : 'Next slide')
-      }
-
-      root.setAttribute('data-rfr-slide-current', String(currentSlide))
-      root.dispatchEvent(new CustomEvent('slidechange', { detail: { index: currentSlide } }))
-    }
-
-    function goNext() {
-      if (currentSlide < totalSlides - 1) {
-        currentSlide++
-        updateUI()
-      } else {
-        root.dispatchEvent(new CustomEvent('complete'))
-      }
-    }
-
-    function goPrev() {
-      if (currentSlide > 0) {
-        currentSlide--
         updateUI()
       }
-    }
 
-    function toggleBookmark() {
-      if (bookmarks.has(currentSlide)) {
-        bookmarks.delete(currentSlide)
-      } else {
-        bookmarks.add(currentSlide)
-      }
-      updateUI()
-    }
+      if (prevBtn) prevBtn.addEventListener('click', goPrev)
+      if (nextBtn) nextBtn.addEventListener('click', goNext)
+      if (bookmarkBtn) bookmarkBtn.addEventListener('click', toggleBookmark)
 
-    if (prevBtn) prevBtn.addEventListener('click', goPrev)
-    if (nextBtn) nextBtn.addEventListener('click', goNext)
-    if (bookmarkBtn) bookmarkBtn.addEventListener('click', toggleBookmark)
-
-    root.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowRight') {
-        e.preventDefault()
-        goNext()
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault()
-        goPrev()
-      }
+      root.addEventListener('keydown', (e) => {
+        if (e.altKey || e.ctrlKey || e.metaKey) return
+        // A field, a video or a sound inside a slide keeps its own arrow keys.
+        const target = e.target as HTMLElement
+        if (target.isContentEditable || target.matches('input,textarea,select,audio,video')) return
+        if (e.key === 'ArrowRight') {
+          e.preventDefault()
+          goNext()
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault()
+          goPrev()
+        }
+      })
     })
-  })
+  }
+
+  initSlideViewers()
+  document.addEventListener('astro:after-swap', initSlideViewers)
 </script>

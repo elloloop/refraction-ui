@@ -62,7 +62,7 @@ export default function InsightIQLanding() {
           <p className="text-center text-xs font-medium uppercase tracking-wider text-muted-foreground">Trusted by 2,000+ teams worldwide</p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-x-12 gap-y-4">
             {trustedByLogos.map((name) => (
-              <span key={name} className="text-lg font-semibold text-muted-foreground/50">{name}</span>
+              <span key={name} className="text-lg font-semibold text-muted-foreground">{name}</span>
             ))}
           </div>
         </div>

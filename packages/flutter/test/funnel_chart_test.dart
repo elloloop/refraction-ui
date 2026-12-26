@@ -3,6 +3,9 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 import 'package:refraction_ui/src/internal/funnel_math.dart';
+import 'package:refraction_ui/src/theme/hsl_color.dart';
+
+import 'theme_sweep.dart';
 
 void main() {
   const steps = [
@@ -162,6 +165,64 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('numbers its steps, and has nothing that looks like a button', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    for (final textScale in [1.0, 2.0]) {
+      await tester.pumpWidget(
+        app(const RefractionFunnelChart(steps: steps), textScale: textScale),
+      );
+      expect(find.byType(Icon), findsNothing);
+      final names = <double>{};
+      for (final (i, step) in steps.indexed) {
+        final number = find.text('${i + 1}');
+        final name = tester.getRect(find.text(step.label));
+        expect(tester.getRect(number).right, lessThan(name.left));
+        expect(
+          tester.widget<Text>(number).style!.color,
+          RefractionThemeData.minimalLight().colors.primaryText,
+        );
+        names.add(name.left);
+      }
+      names.add(tester.getRect(find.text('25.0% continue')).left);
+      expect(names, hasLength(1));
+      // A screen reader hears the place from the list, not twice.
+      expect(find.bySemanticsLabel(RegExp(r'^1($|\n)')), findsNothing);
+    }
+    semantics.dispose();
+  });
+
+  testWidgets('the number of a step is readable on its bar', (tester) async {
+    for (final MapEntry(key: name, value: data) in themeSweep.entries) {
+      await tester.pumpWidget(
+        MaterialApp(
+          key: ValueKey(name),
+          home: RefractionTheme(
+            data: data,
+            child: const Center(child: RefractionFunnelChart(steps: steps)),
+          ),
+        ),
+      );
+      final bar = tester.widget<DecoratedBox>(
+        find.descendant(
+          of: find.byType(FractionallySizedBox).first,
+          matching: find.byType(DecoratedBox),
+        ),
+      );
+      final behind = Color.alphaBlend(
+        (bar.decoration as BoxDecoration).color!,
+        data.colors.card,
+      );
+      final number = tester.widget<Text>(find.text('1')).style!.color!;
+      expect(
+        ColorMath.contrast(number, behind),
+        greaterThanOrEqualTo(4.5),
+        reason: name,
+      );
+    }
+  });
+
   testWidgets('does not overflow when narrow with large text', (tester) async {
     await tester.pumpWidget(
       app(
@@ -177,4 +238,117 @@ void main() {
     await tester.pumpWidget(app(const RefractionFunnelChart(steps: [])));
     expect(find.byType(Text), findsNothing);
   });
+
+  testWidgets('does not count nothing lost as a loss', (tester) async {
+    await tester.pumpWidget(
+      app(
+        const RefractionFunnelChart(
+          steps: [
+            RefractionFunnelStep(label: 'a', value: 3),
+            RefractionFunnelStep(label: 'b', value: 3),
+          ],
+        ),
+      ),
+    );
+    final colors = RefractionThemeData.minimalLight().colors;
+    expect(
+      tester.widget<Text>(find.text('0 dropped')).style!.color,
+      colors.mutedForeground,
+    );
+  });
+
+  testWidgets('the style beats that of the theme, which beats the tokens', (
+    tester,
+  ) async {
+    const own = Color(0xFF112233);
+    const themed = Color(0xFF445566);
+    final data = RefractionThemeData.minimalLight().copyWith(
+      componentStyles: const [
+        RefractionFunnelChartStyle(
+          barColor: themed,
+          gap: 20,
+          labelStyle: TextStyle(color: themed, fontSize: 18),
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: data,
+          child: const Center(
+            child: SizedBox(
+              width: 400,
+              child: RefractionFunnelChart(
+                steps: steps,
+                style: RefractionFunnelChartStyle(
+                  barColor: own,
+                  labelStyle: TextStyle(color: own),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final bar = tester.widget<DecoratedBox>(
+      find
+          .descendant(
+            of: find.byType(FractionallySizedBox).first,
+            matching: find.byType(DecoratedBox),
+          )
+          .first,
+    );
+    expect((bar.decoration as BoxDecoration).color, own);
+    final label = tester.widget<Text>(find.text('Sign-ups')).style!;
+    expect(label.color, own);
+    expect(label.fontSize, 18);
+    expect(label.fontWeight, FontWeight.w600);
+    expect(
+      tester.widget<Text>(find.text('−750 dropped')).style!.color,
+      data.colors.destructiveText,
+    );
+    // What is between two steps starts under the name, with the theme's gap.
+    expect(
+      tester.getTopLeft(find.text('25.0% continue')).dx,
+      tester.getTopLeft(find.text('Sign-ups')).dx,
+    );
+    expect(
+      tester.getTopLeft(find.text('Sign-ups')).dx -
+          tester.getTopRight(find.text('2')).dx,
+      20,
+    );
+  });
+
+  testWidgets('the figures of every step end at the edge', (tester) async {
+    await tester.pumpWidget(
+      app(const RefractionFunnelChart(steps: steps), width: 700),
+    );
+    final ends = [
+      for (final value in ['1,000', '250', '20'])
+        tester.getRect(find.text(value)).right,
+    ];
+    expect(ends.toSet(), hasLength(1));
+    final chart = tester.getRect(find.byType(RefractionFunnelChart));
+    expect(chart.right - ends.first, lessThan(24));
+  });
+
+  expectReadableInEveryTheme(
+    'a funnel that falls, stays and grows',
+    () => const RefractionFunnelChart(
+      steps: [
+        RefractionFunnelStep(
+          label: 'Visitors',
+          value: 1000,
+          description: 'All pages',
+        ),
+        RefractionFunnelStep(
+          label: 'Sign-ups',
+          value: 250,
+          description: 'A long description that runs past the end of its bar',
+        ),
+        RefractionFunnelStep(label: 'Trials', value: 250),
+        RefractionFunnelStep(label: 'Purchases', value: 400),
+      ],
+    ),
+  );
 }

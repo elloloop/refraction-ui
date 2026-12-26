@@ -19,6 +19,8 @@ export interface HierarchyGeometry {
   siblingGap: number;
   levelGap: number;
   padding: number;
+  /** How round the corners of the lines are; 0 makes them sharp. */
+  cornerRadius?: number;
 }
 export const HIERARCHY_GEOMETRY: HierarchyGeometry = {
   width: 248,
@@ -26,6 +28,7 @@ export const HIERARCHY_GEOMETRY: HierarchyGeometry = {
   siblingGap: 24,
   levelGap: 64,
   padding: 24,
+  cornerRadius: 8,
 };
 
 function indexHierarchy(items: HierarchyItem[]) {
@@ -91,7 +94,7 @@ function hierarchyEdges(
   orientation: HierarchyOrientation,
   geometry: HierarchyGeometry,
 ) {
-  const { width, height, levelGap } = geometry;
+  const { width, height, levelGap, cornerRadius = 0 } = geometry;
   const edges: HierarchyEdge[] = [];
   for (const item of items) {
     const parent = coordinates.get(item.parentId ?? '');
@@ -99,11 +102,57 @@ function hierarchyEdges(
     if (!parent || !child) continue;
     const path =
       orientation === 'vertical'
-        ? `M ${parent.x + width / 2} ${parent.y + height} V ${parent.y + height + levelGap / 2} H ${child.x + width / 2} V ${child.y}`
-        : `M ${parent.x + width} ${parent.y + height / 2} H ${parent.x + width + levelGap / 2} V ${child.y + height / 2} H ${child.x}`;
+        ? elbow(
+            parent.y + height,
+            parent.x + width / 2,
+            child.y,
+            child.x + width / 2,
+            levelGap / 2,
+            cornerRadius,
+            (along, across) => `${across} ${along}`,
+          )
+        : elbow(
+            parent.x + width,
+            parent.y + height / 2,
+            child.x,
+            child.y + height / 2,
+            levelGap / 2,
+            cornerRadius,
+            (along, across) => `${along} ${across}`,
+          );
     edges.push({ from: parent.id, to: child.id, path });
   }
   return edges;
+}
+
+/**
+ * A line that leaves a card, turns `turn` px further on, and turns back towards
+ * the next card. `along` is the way the levels follow each other.
+ */
+function elbow(
+  fromAlong: number,
+  fromAcross: number,
+  toAlong: number,
+  toAcross: number,
+  turn: number,
+  cornerRadius: number,
+  at: (along: number, across: number) => string,
+) {
+  const start = `M ${at(fromAlong, fromAcross)}`;
+  const end = `L ${at(toAlong, toAcross)}`;
+  const shift = toAcross - fromAcross;
+  if (shift === 0) return `${start} ${end}`;
+  const middle = fromAlong + turn;
+  const radius = Math.min(cornerRadius, turn, Math.abs(shift) / 2);
+  const side = Math.sign(shift) * radius;
+  return [
+    start,
+    `L ${at(middle - radius, fromAcross)}`,
+    `Q ${at(middle, fromAcross)} ${at(middle, fromAcross + side)}`,
+    `L ${at(middle, toAcross - side)}`,
+    `Q ${at(middle, toAcross)} ${at(middle + radius, toAcross)}`,
+    end,
+  ].join(' ');
 }
 
 function validateGeometry(geometry: HierarchyGeometry) {

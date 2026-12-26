@@ -5,6 +5,7 @@ export {
 } from './audience-feature-card.js'
 
 export {
+  audienceFeatureCardTokens,
   audienceFeatureCardVariants,
   audienceFeatureCardKickerClass,
   audienceFeatureCardTitleClass,

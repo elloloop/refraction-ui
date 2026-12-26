@@ -50,8 +50,8 @@ describe('ListItem (SSR) — slots', () => {
     const html = renderToString(<ListItem title="Ada" density="compact" emphasized />)
     expect(html).toContain('data-density="compact"')
     expect(html).toContain('data-emphasized=""')
-    expect(html).toContain('min-h-11')
-    expect(html).toMatch(/class="[^"]*font-bold[^"]*" data-slot="list-item-title"/)
+    expect(html).toContain('--rfr-list-item-height-compact')
+    expect(html).toMatch(/class="[^"]*--rfr-list-item-font-weight-emphasized[^"]*" data-slot="list-item-title"/)
   })
 })
 
@@ -174,12 +174,26 @@ describe('ListItem (SSR) — listbox context', () => {
   })
 })
 
+describe('ListItem (SSR) — looks', () => {
+  it('a row that does nothing does not light up under the pointer', () => {
+    expect(renderToString(<ListItem title="Ada" />)).not.toContain('hover:bg-')
+    expect(renderToString(<ListItem title="Ada" onTap={() => {}} />)).toContain('hover:bg-')
+  })
+
+  it('the quiet lines of the selected row have the colour of its fill', () => {
+    const html = renderToString(<ListItem title="Ada" subtitle="Preview" meta="Now" trailing="3" selected />)
+    expect(html).toMatch(/--rfr-list-item-subtitle-fg-selected[^"]*" data-slot="list-item-subtitle"/)
+    expect(html).toMatch(/--rfr-list-item-meta-fg-selected[^"]*" data-slot="list-item-meta"/)
+    expect(html).toMatch(/--rfr-list-item-meta-fg-selected[^"]*" data-slot="list-item-trailing"/)
+  })
+})
+
 describe('ListItemAction (SSR)', () => {
   it('is a 44px type="button" with an accessible name and focus ring', () => {
     const html = renderToString(<ListItemAction aria-label="More">…</ListItemAction>)
     expect(html).toContain('type="button"')
     expect(html).toContain('aria-label="More"')
-    expect(html).toContain('size-11')
-    expect(html).toContain('focus-visible:ring-2')
+    expect(html).toContain('--rfr-list-item-action-size,2.75rem')
+    expect(html).toContain('focus-visible:[outline:2px_solid')
   })
 })

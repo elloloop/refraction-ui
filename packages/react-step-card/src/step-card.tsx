@@ -14,6 +14,7 @@ import {
   stepCardHeaderClass,
   stepCardIconClass,
   stepCardHeadingClass,
+  stepCardTitleRowClass,
   stepCardTitleClass,
   stepCardReasonClass,
   stepCardBodyClass,
@@ -283,12 +284,14 @@ export const StepCard = React.forwardRef<HTMLDivElement, StepCardProps>(function
           </span>
         )}
         <div className={stepCardHeadingClass}>
-          <h3 id={titleId} className={stepCardTitleClass}>
-            {title}
-          </h3>
+          <div className={stepCardTitleRowClass}>
+            <h3 id={titleId} className={stepCardTitleClass}>
+              {title}
+            </h3>
+            <StepStatusPill status={status} label={label} />
+          </div>
           {reason != null && <p className={stepCardReasonClass}>{reason}</p>}
         </div>
-        <StepStatusPill status={status} label={label} />
       </div>
 
       {showLiveHint && (

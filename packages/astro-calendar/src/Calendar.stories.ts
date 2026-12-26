@@ -9,10 +9,10 @@ export default meta
 
 export const Default = {
   args: {
-    value: '2026-06-15T00:00:00.000Z',
-    minDate: '2026-01-01T00:00:00.000Z',
-    maxDate: '2026-12-31T00:00:00.000Z',
-    disabled: false,
-    showOutsideDays: false
-  }
+    today: '2026-06-10T12:00:00',
+    value: '2026-06-18T12:00:00',
+    minDate: '2026-06-04T12:00:00',
+    maxDate: '2026-08-21T12:00:00',
+    disabledDates: ['2026-06-16T12:00:00', '2026-06-17T12:00:00'],
+  },
 }

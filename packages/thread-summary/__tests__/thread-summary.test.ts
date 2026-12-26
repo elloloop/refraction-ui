@@ -112,12 +112,12 @@ describe('styles', () => {
   it('wraps instead of overflowing and shows a focus-visible ring', () => {
     expect(threadSummaryClass).toContain('flex-wrap')
     expect(threadSummaryClass).toContain('max-w-full')
-    expect(threadSummaryClass).toContain('focus-visible:ring-2')
+    expect(threadSummaryClass).toContain('focus-visible:[outline:2px_solid_var(--rfr-thread-summary-ring,hsl(var(--ring)))]')
     expect(threadSummaryClass).toContain('motion-reduce:transition-none')
   })
 
   it('does not convey the link by colour alone', () => {
-    expect(threadSummaryLabelClass).toContain('font-medium')
+    expect(threadSummaryLabelClass).toContain('[font-weight:var(--rfr-thread-summary-label-font-weight,500)]')
     expect(threadSummaryLabelClass).toContain('group-hover:underline')
   })
 })

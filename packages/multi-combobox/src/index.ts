@@ -47,4 +47,5 @@ export {
   multiComboboxCheckClass,
   multiComboboxStatusClass,
   multiComboboxSpinnerClass,
+  multiComboboxTokens,
 } from './multi-combobox.styles.js'

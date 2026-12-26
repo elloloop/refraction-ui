@@ -1,6 +1,11 @@
 import * as React from 'react'
 import { Input, type InputProps } from '@refraction-ui/react-input'
-import { createPasswordInput, passwordToggleVariants } from '@refraction-ui/password-input'
+import {
+  createPasswordInput,
+  passwordInputVariants,
+  passwordToggleVariants,
+  passwordWrapperVariants,
+} from '@refraction-ui/password-input'
 import { cn } from '@refraction-ui/shared'
 
 export interface PasswordInputProps extends Omit<InputProps, 'type' | 'leadingIcon'> {
@@ -69,12 +74,16 @@ export const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputPro
       hideLabel,
     })
 
+    const ariaInvalid = props['aria-invalid']
+    // An input marked invalid shows no check, whatever its `validationState`.
+    const checked = props.validationState === 'valid' && ariaInvalid !== true && ariaInvalid !== 'true'
+
     return (
-      <div className="relative">
+      <div className={passwordWrapperVariants({ checked: checked ? 'true' : 'false' })}>
         <Input
           ref={ref}
           type={inputType}
-          className={cn('pr-10', className)}
+          className={cn(passwordInputVariants(), className)}
           {...props}
         />
         <button

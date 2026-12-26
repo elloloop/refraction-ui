@@ -58,7 +58,12 @@ const colorChipProps = [
 
 const usageCode = `import { ColorChip, colorFor } from '@refraction-ui/react'
 
-export function SpeakerChip({ speaker, onRename }) {
+interface SpeakerChipProps {
+  speaker: { id: string; name: string; fromCalendar: boolean }
+  onRename: () => void
+}
+
+export function SpeakerChip({ speaker, onRename }: SpeakerChipProps) {
   return (
     <ColorChip
       label={speaker.name}
@@ -71,36 +76,54 @@ export function SpeakerChip({ speaker, onRename }) {
   )
 }`
 
+const brandCode = `/* Once for the whole app, or on any element around some of them. */
+:root {
+  --rfr-color-chip-radius: 4px;
+  --rfr-color-chip-font-weight: 600;
+  --rfr-color-chip-border: color-mix(in srgb, currentColor 35%, transparent);
+  --rfr-color-chip-dot-radius: 2px;
+  --rfr-color-chip-1-bg: hsl(var(--primary) / 0.12);
+  --rfr-color-chip-1-fg: hsl(var(--primary-text));
+  --rfr-color-chip-dot-1-bg: hsl(var(--primary));
+}`
+
 export default function ColorChipPage() {
   return (
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Color Chip</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          A label with a stable categorical colour — a dot on a pale wash — and an optional hint,
-          for telling speakers in a transcript or tags on a row apart. When editable, the whole
-          chip is one button with its own label and tooltip.
+          A small label with a colour of its own, for telling speakers in a transcript or tags in a row apart. It can carry
+          a hint, and it can be a button for changing it.
         </p>
       </div>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Basic</h2>
-        <p className="text-sm text-muted-foreground">
-          Without <code className={code}>dot</code>, the colour comes from{' '}
-          <code className={code}>colorFor(label)</code>: the same text always gets the same colour.
-        </p>
         <ColorChipExamples section="basic" />
+        <p className="text-sm text-muted-foreground">
+          Each colour comes from the text itself, so the same name is the same colour everywhere.
+        </p>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
+        <InstallCommand frameworkPackages={{ react: '@refraction-ui/react' }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
+        <CodeBlock frameworks={{ react: usageCode }} />
       </section>
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Hint</h2>
         <p className="text-sm text-muted-foreground">
-          <code className={code}>hint</code> adds secondary text after the label in a lighter
+          <code className={code}>hint</code> says a little more after the label, in a lighter
           weight.
         </p>
         <ColorChipExamples section="hint" />
@@ -119,12 +142,10 @@ export default function ColorChipPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Palette</h2>
         <p className="text-sm text-muted-foreground">
-          Eight categorical tokens, each a triple —{' '}
-          <code className={code}>--category-N</code> (dot),{' '}
-          <code className={code}>--category-N-wash</code> and{' '}
-          <code className={code}>--category-N-foreground</code> — defined for light and dark in
-          every theme. Text on wash meets WCAG AA (4.5:1) and the dot is at least 3:1 against
-          the wash and the page.
+          Eight colours, set for light and dark in every theme. Each has three custom properties:{' '}
+          <code className={code}>--category-1</code> for the dot, <code className={code}>--category-1-wash</code> for
+          the background and <code className={code}>--category-1-foreground</code> for the text, and so on to 8. The
+          text keeps a contrast of 4.5:1 on its background, and the dot 3:1.
         </p>
         <ColorChipExamples section="palette" />
       </section>
@@ -132,22 +153,10 @@ export default function ColorChipPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">In a transcript</h2>
         <p className="text-sm text-muted-foreground">
-          Key the colour on a stable id with <code className={code}>colorFor(id)</code> so a
-          speaker keeps their colour when renamed, across sessions and platforms.{' '}
-          <code className={code}>colorFor</code> is a 32-bit FNV-1a hash of the key&apos;s UTF-16
-          code units, modulo 8.
+          Take the colour from an id with <code className={code}>dot={'{colorFor(id)}'}</code>, and a person keeps their
+          colour when their name changes.
         </p>
         <ColorChipExamples section="transcript" />
-      </section>
-
-      <section className="space-y-3">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
-        <InstallCommand frameworkPackages={{ react: '@refraction-ui/react' }} />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
-        <CodeBlock frameworks={{ react: usageCode }} />
       </section>
 
       <section className="space-y-4">
@@ -178,6 +187,15 @@ export default function ColorChipPage() {
             rem-based, and a transparent border becomes visible in forced-colours mode.
           </li>
         </ul>
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          The colours of each category, the corners, room, type and outline are custom properties. Each one left out follows the theme;{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">colorChipTokens</code> lists them all.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <div className="h-px bg-border" />

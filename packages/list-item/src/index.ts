@@ -18,6 +18,7 @@ export {
 } from './list-item.js'
 
 export {
+  listItemTokens,
   listItemFocusRingClass,
   listItemGroupClass,
   listItemVariants,
@@ -28,6 +29,7 @@ export {
   listItemTitleVariants,
   listItemMetaVariants,
   listItemSubtitleVariants,
+  listItemTrailingVariants,
   listItemTrailingClass,
   listItemActionSlotClass,
   listItemActionButtonClass,

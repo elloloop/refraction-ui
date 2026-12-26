@@ -4,14 +4,15 @@ import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {}
 
-const { class: className, ...props } = Astro.props
+// search-bar-parts.ts reads the list from its first attribute on.
+const { id, class: className, ...props } = Astro.props
 ---
 
 <ul
-  role="listbox"
   data-rfr-search-results
+  id={id}
   class={cn(searchResultVariants(), className)}
-  {...props}
+  {...{ role: 'listbox', ...props }}
 >
   <slot />
 </ul>

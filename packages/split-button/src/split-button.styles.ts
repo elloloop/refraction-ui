@@ -1,4 +1,24 @@
 import { cva } from '@refraction-ui/shared'
+import type { TokenContract } from '@refraction-ui/shared'
+
+/**
+ * Every custom property a split button reads on top of Button's own
+ * (`--rfr-button-*`: fill, text, outline, height and type of each variant and
+ * size). Corners and focus follow Button until a brand sets them here.
+ */
+export const splitButtonTokens: TokenContract = {
+  name: 'split-button',
+  tokens: {
+    radius: { variable: '--rfr-split-button-radius', fallback: 'var(--rfr-button-radius,var(--button-radius,calc(var(--radius) - 2px)))', description: 'Outer corners' },
+    ring: { variable: '--rfr-split-button-ring', fallback: 'var(--rfr-button-ring,hsl(var(--ring)))', description: 'Focus ring' },
+    'ring-gap-bg': { variable: '--rfr-split-button-ring-gap-bg', fallback: 'hsl(var(--background))', description: 'Gap between a focused part and its ring, which parts the ring from the other part' },
+    'divider-bg': { variable: '--rfr-split-button-divider-bg', fallback: 'color-mix(in srgb,currentColor 25%,transparent)', description: 'Line between the parts' },
+    'divider-width': { variable: '--rfr-split-button-divider-width', fallback: '1px', description: 'Width of that line' },
+    'caret-width': { variable: '--rfr-split-button-caret-width', fallback: 'auto', description: 'Width of the caret part; as wide as it is high by default' },
+    'caret-size': { variable: '--rfr-split-button-caret-size', fallback: '1rem', description: 'Chevron' },
+    'caret-bg-open': { variable: '--rfr-split-button-caret-bg-open', fallback: 'color-mix(in srgb,currentColor 12%,transparent)', description: 'Tint over the caret part while its menu is open' },
+  },
+}
 
 /**
  * The wrapper. `isolate` keeps the focused part's raised `z-index` inside this
@@ -8,32 +28,53 @@ export const splitButtonGroupClass = 'relative isolate inline-flex items-stretch
 
 /**
  * Shared by both parts, layered on Button's `buttonVariants` output. The
- * focused part rises above its neighbour so its whole ring stays visible;
- * colour transitions stop under `prefers-reduced-motion`.
+ * focused part rises above its neighbour so its whole ring stays visible, and
+ * the gap inside the ring is painted: a ring in the neighbour's own fill colour
+ * would vanish into it. Colour transitions stop under `prefers-reduced-motion`.
+ * Where a class sets the same thing as one of Button's, it uses the same
+ * utility: Tailwind orders those by name, and `--rfr-split-button` comes after
+ * `--rfr-button`.
  */
 const splitButtonPartClass =
-  'shrink-0 focus-visible:z-10 focus-visible:ring-ring focus-visible:ring-offset-background motion-reduce:transition-none'
+  'shrink-0 focus-visible:z-10 focus-visible:[outline:2px_solid_var(--rfr-split-button-ring,var(--rfr-button-ring,hsl(var(--ring))))] focus-visible:[box-shadow:0_0_0_2px_var(--rfr-split-button-ring-gap-bg,hsl(var(--background)))] motion-reduce:transition-none'
 
 /** The primary action: square corners where it meets the caret. */
-export const splitButtonActionClass = `${splitButtonPartClass} rounded-e-none`
+export const splitButtonActionClass = `${splitButtonPartClass} rounded-s-[var(--rfr-split-button-radius,var(--rfr-button-radius,var(--button-radius,calc(var(--radius)-2px))))] rounded-e-none`
 
 /**
  * The caret: as tall as the action (same Button size), square, with square
  * corners where it meets the action. `ps-0 pe-0` drop the size's horizontal
  * padding (they sort after Button's `px-*`, so they win); the chevron sits
- * centred in the square. `relative` anchors the hit-area extender: the caret
- * is DropdownMenu's own trigger button, not a `Button`, which adds it itself.
+ * centred in the square. `relative` anchors the divider and the hit-area
+ * extender: the caret is DropdownMenu's own trigger button, not a `Button`,
+ * which adds it itself. While the menu is open a tint of the text colour lies
+ * over the fill, whatever the variant's fill is.
  */
 export const splitButtonTriggerVariants = cva({
-  base: `${splitButtonPartClass} relative aspect-square ps-0 pe-0 rounded-s-none`,
+  base: `${splitButtonPartClass} relative aspect-square w-[var(--rfr-split-button-caret-width,auto)] ps-0 pe-0 rounded-s-none rounded-e-[var(--rfr-split-button-radius,var(--rfr-button-radius,var(--button-radius,calc(var(--radius)-2px))))] data-[state=open]:[background-image:linear-gradient(var(--rfr-split-button-caret-bg-open,color-mix(in_srgb,currentColor_12%,transparent))_0_0)]`,
   variants: {
     divider: {
-      'shared-border': '-ms-px',
-      hairline: 'border-s border-s-current/25',
+      // The caret's own border lies exactly over the action's, however wide a
+      // theme makes it.
+      'shared-border':
+        '[margin-inline-start:calc(-1*var(--rfr-button-border-width,max(1px,var(--border-width,1px))))]',
+      hairline:
+        "before:absolute before:start-0 before:w-[var(--rfr-split-button-divider-width,1px)] before:bg-[var(--rfr-split-button-divider-bg,color-mix(in_srgb,currentColor_25%,transparent))] before:content-['']",
+    },
+    // A variant without a fill has no edges for the line to run between, so it
+    // gets a short one between the two parts.
+    filled: {
+      true: '',
+      false: '',
     },
   },
+  compoundVariants: [
+    { divider: 'hairline', filled: 'true', class: 'before:inset-y-0' },
+    { divider: 'hairline', filled: 'false', class: 'before:inset-y-1/4' },
+  ],
   defaultVariants: {
     divider: 'hairline',
+    filled: 'true',
   },
 })
 
@@ -57,4 +98,5 @@ export const splitButtonHitAreaVariants = cva({
 })
 
 /** The default chevron glyph. */
-export const splitButtonCaretClass = 'pointer-events-none h-4 w-4 shrink-0'
+export const splitButtonCaretClass =
+  'pointer-events-none h-[var(--rfr-split-button-caret-size,1rem)] w-[var(--rfr-split-button-caret-size,1rem)] shrink-0'

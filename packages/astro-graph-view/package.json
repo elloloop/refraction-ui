@@ -9,6 +9,7 @@
     "src"
   ],
   "dependencies": {
+    "@refraction-ui/astro-infinite-canvas": "workspace:*",
     "@refraction-ui/graph-view": "workspace:*",
     "@refraction-ui/shared": "workspace:*"
   },

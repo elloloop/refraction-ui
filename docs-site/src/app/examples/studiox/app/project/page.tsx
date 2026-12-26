@@ -103,12 +103,12 @@ export default function CaseStudy() {
           <div className="grid gap-4 grid-cols-3">
             {[1, 2, 3].map((i) => (
               <div key={i} className="aspect-square rounded-[var(--card-radius)] bg-gradient-to-br from-muted to-card border border-border flex items-center justify-center">
-                <span className="text-sm text-muted-foreground/30">Gallery {i}</span>
+                <span className="text-sm text-muted-foreground">Gallery {i}</span>
               </div>
             ))}
           </div>
           <div className="aspect-[21/9] rounded-[var(--card-radius)] bg-gradient-to-r from-primary/10 via-[hsl(var(--chart-2))]/10 to-[hsl(var(--chart-4))]/10 border border-border flex items-center justify-center">
-            <span className="text-lg text-muted-foreground/20">Wide Format</span>
+            <span className="text-lg text-muted-foreground">Wide Format</span>
           </div>
 
           {/* Result */}

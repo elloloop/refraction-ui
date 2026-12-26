@@ -1,11 +1,19 @@
 import { describe, it, expect } from 'vitest'
-import { createProgressDisplay } from '../src/progress-display.js'
+import { createProgressBar, createProgressDisplay, statCardColor } from '../src/progress-display.js'
 import {
   statsGridVariants,
   statCardVariants,
   badgeGridVariants,
   badgeItemVariants,
   progressBarVariants,
+  progressBarFillClass,
+  progressDisplayTokens,
+  statCardIconClass,
+  statCardLabelClass,
+  statCardValueClass,
+  badgeIconVariants,
+  badgeNameClass,
+  badgeStatusClass,
 } from '../src/progress-display.styles.js'
 
 describe('createProgressDisplay', () => {
@@ -68,18 +76,18 @@ describe('progress-display styles', () => {
   it('statsGridVariants returns grid classes', () => {
     const classes = statsGridVariants()
     expect(classes).toContain('grid')
-    expect(classes).toContain('gap-4')
+    expect(classes).toContain('--rfr-progress-display-gap')
   })
 
   it('statCardVariants returns default color classes', () => {
     const classes = statCardVariants()
-    expect(classes).toContain('bg-card')
-    expect(classes).toContain('rounded-lg')
+    expect(classes).toContain('--rfr-progress-display-stat-bg')
+    expect(classes).toContain('--rfr-progress-display-stat-radius')
   })
 
   it('statCardVariants returns success color classes', () => {
     const classes = statCardVariants({ color: 'success' })
-    expect(classes).toContain('bg-success/10')
+    expect(classes).toContain('--rfr-progress-display-stat-success-bg')
   })
 
   it('badgeGridVariants returns grid classes', () => {
@@ -89,23 +97,89 @@ describe('progress-display styles', () => {
 
   it('badgeItemVariants returns unlocked state classes', () => {
     const classes = badgeItemVariants({ state: 'unlocked' })
-    expect(classes).toContain('opacity-100')
+    expect(classes).toContain('--rfr-progress-display-badge-bg')
   })
 
   it('badgeItemVariants returns locked state classes', () => {
-    const classes = badgeItemVariants({ state: 'locked' })
-    expect(classes).toContain('opacity-50')
+    expect(badgeItemVariants({ state: 'locked' })).toContain('--rfr-progress-display-badge-locked-bg')
+    const classes = badgeIconVariants({ state: 'locked' })
+    expect(classes).toContain('--rfr-progress-display-badge-locked-icon-opacity')
     expect(classes).toContain('grayscale')
+    expect(badgeIconVariants({ state: 'unlocked' })).not.toContain('grayscale')
   })
 
   it('progressBarVariants returns default classes', () => {
     const classes = progressBarVariants()
-    expect(classes).toContain('rounded-full')
-    expect(classes).toContain('h-2')
+    expect(classes).toContain('--rfr-progress-display-bar-radius')
+    expect(classes).toContain('--rfr-progress-display-bar-height,')
   })
 
   it('progressBarVariants returns lg size', () => {
     const classes = progressBarVariants({ size: 'lg' })
-    expect(classes).toContain('h-3')
+    expect(classes).toContain('--rfr-progress-display-bar-height-lg')
+  })
+})
+
+describe('statCardColor', () => {
+  it('keeps the colours it knows and draws any other as default', () => {
+    expect(statCardColor('success')).toBe('success')
+    expect(statCardColor('tomato')).toBe('default')
+    expect(statCardColor()).toBe('default')
+  })
+})
+
+describe('getBadgeAriaProps', () => {
+  it('names a badge without a description by its name alone', () => {
+    const { getBadgeAriaProps } = createProgressDisplay({ stats: [], badges: [] })
+    const badge = { name: 'Pioneer', icon: '*' }
+    expect(getBadgeAriaProps({ ...badge, isUnlocked: true })['aria-label']).toBe('Pioneer')
+    expect(getBadgeAriaProps({ ...badge, isUnlocked: false })['aria-label']).toBe('Pioneer (locked)')
+  })
+})
+
+describe('createProgressBar', () => {
+  it.each([
+    [{ value: 30 }, 30, 30],
+    [{ value: 3, max: 12 }, 25, 3],
+    [{ value: 150 }, 100, 100],
+    [{ value: -5 }, 0, 0],
+    [{ value: Number.NaN }, 0, 0],
+    [{ value: 0, max: 0 }, 0, 0],
+  ])('%o fills %d%% and says %d', (options, percent, now) => {
+    const bar = createProgressBar(options)
+    expect(bar.percent).toBe(percent)
+    expect(bar.ariaProps).toEqual({
+      role: 'progressbar',
+      'aria-valuenow': now,
+      'aria-valuemin': 0,
+      'aria-valuemax': options.max ?? 100,
+    })
+  })
+})
+
+describe('progressDisplayTokens', () => {
+  const classes = [
+    statsGridVariants(),
+    ...(['default', 'primary', 'success', 'warning', 'destructive'] as const).map((color) =>
+      statCardVariants({ color }),
+    ),
+    statCardIconClass,
+    statCardValueClass,
+    statCardLabelClass,
+    badgeGridVariants(),
+    ...(['unlocked', 'locked'] as const).flatMap((state) => [
+      badgeItemVariants({ state }),
+      badgeIconVariants({ state }),
+    ]),
+    badgeNameClass,
+    badgeStatusClass,
+    ...(['sm', 'md', 'lg'] as const).map((size) => progressBarVariants({ size })),
+    progressBarFillClass,
+  ].join(' ')
+
+  it.each(Object.entries(progressDisplayTokens.tokens))('%s is read with the fallback it declares', (_, token) => {
+    expect(token.variable).toMatch(/^--rfr-progress-display-/)
+    expect(token.description).toBeTruthy()
+    expect(classes).toContain(`var(${token.variable},${token.fallback.replaceAll(' ', '_')})`)
   })
 })

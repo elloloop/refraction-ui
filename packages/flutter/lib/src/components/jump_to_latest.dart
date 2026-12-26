@@ -1,11 +1,19 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../internal/announce.dart';
+import '../internal/button_colors.dart';
+import '../internal/button_look.dart';
+import '../internal/focus_ring.dart';
 import '../internal/frame_safe_notifier.dart';
-import '../internal/pressable.dart';
+import '../internal/press_look.dart';
+import '../theme/hsl_color.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import '../theme/refraction_theme_data.dart';
+import 'button.dart';
 
 /// Scrolls a list to one of its items: the one with [key], or the one at
 /// [index] when the list has no keys.
@@ -45,8 +53,9 @@ class RefractionJumpToLatestController extends FrameSafeNotifier {
   /// How far from the newest item, in pixels, still counts as being at it.
   final double threshold;
 
-  /// Whether a list that is at its newest item goes on to the next one that
-  /// comes in. A `reverse` list does so by itself.
+  /// Whether a list that is at its end stays there: as items come in, and as
+  /// the newest one grows while it is being written. A reader who scrolls up is
+  /// never pulled back. A `reverse` list does so by itself.
   final bool stickToEnd;
 
   /// How the list goes to one item. [jumpToFirstUnread] needs it; without it,
@@ -65,7 +74,7 @@ class RefractionJumpToLatestController extends FrameSafeNotifier {
        _keys = keys == null ? null : List.of(keys),
        _count = keys?.length ?? count {
     scrollController.addListener(measure);
-    _measureAfterFrame();
+    _watch();
   }
 
   static const _duration = Duration(milliseconds: 300);
@@ -75,6 +84,12 @@ class RefractionJumpToLatestController extends FrameSafeNotifier {
   List<Object> _unread = const [];
   bool _atEnd = true;
   int _newCount = 0;
+
+  /// Whether the reader is with the end of the list, wherever that goes.
+  bool _following = false;
+
+  /// Where the list was when it was last looked at.
+  double? _pixels;
 
   /// Whether the newest item is in view.
   bool get atEnd => _atEnd;
@@ -131,15 +146,27 @@ class RefractionJumpToLatestController extends FrameSafeNotifier {
   void _itemsChanged() {
     notifyListeners();
     if (_atEnd && stickToEnd) {
+      _following = true;
       _settle();
-    } else {
-      _measureAfterFrame();
     }
   }
 
-  void _measureAfterFrame() {
+  /// Looks at the list after every frame, because it does not tell when it
+  /// changes its height. This asks for no frame of its own.
+  void _watch() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!isDisposed) measure();
+      if (isDisposed) return;
+      if (_position case final position?) {
+        _track(position);
+        if (stickToEnd &&
+            _following &&
+            _distance(position, position.pixels) > 0 &&
+            !position.isScrollingNotifier.value) {
+          position.jumpTo(_end(position));
+        }
+        measure();
+      }
+      _watch();
     });
   }
 
@@ -156,12 +183,37 @@ class RefractionJumpToLatestController extends FrameSafeNotifier {
       ? position.minScrollExtent
       : position.maxScrollExtent;
 
-  /// Looks again whether the newest item is in view. Scrolling and new items do
-  /// this by themselves; a list that changes its height does not.
+  /// How much of the list comes after the view when it is at [pixels]. Nothing
+  /// does while the list is pulled past its end.
+  static double _distance(ScrollPosition position, double pixels) => math.max(
+    0,
+    axisDirectionIsReversed(position.axisDirection)
+        ? pixels - _end(position)
+        : _end(position) - pixels,
+  );
+
+  /// Scrolling up ends the following at once, and coming near the end starts
+  /// it again. A list that grows under a reader who holds still changes
+  /// nothing.
+  void _track(ScrollPosition position) {
+    final before = _pixels;
+    final distance = _distance(position, position.pixels);
+    _pixels = position.pixels;
+    if (distance <= 1) {
+      _following = true;
+    } else if (before != position.pixels) {
+      final nearer = before == null || distance < _distance(position, before);
+      _following = nearer && (_following || distance <= threshold);
+    }
+  }
+
+  /// Looks again whether the newest item is in view. It does this by itself
+  /// when the list scrolls and after every frame.
   void measure() {
     final position = _position;
     if (position == null) return;
-    final atEnd = (_end(position) - position.pixels).abs() <= threshold;
+    _track(position);
+    final atEnd = _distance(position, position.pixels) <= threshold;
     if (atEnd == _atEnd && !(atEnd && _newCount > 0)) return;
     _atEnd = atEnd;
     if (atEnd) _markRead();
@@ -177,12 +229,16 @@ class RefractionJumpToLatestController extends FrameSafeNotifier {
   Future<void> jump({bool animate = true}) async {
     final position = _position;
     if (position == null) return;
+    _following = true;
     if (animate) {
-      await position.animateTo(
-        _end(position),
-        duration: _duration,
-        curve: Curves.easeOut,
-      );
+      final end = _end(position);
+      await position.animateTo(end, duration: _duration, curve: Curves.easeOut);
+      // The reader took hold of the list on its way.
+      if (position.pixels != end &&
+          _distance(position, position.pixels) > threshold) {
+        _following = false;
+        return;
+      }
     }
     if (!isDisposed) _settle();
   }
@@ -193,7 +249,7 @@ class RefractionJumpToLatestController extends FrameSafeNotifier {
     WidgetsBinding.instance
       ..addPostFrameCallback((_) {
         final position = isDisposed ? null : _position;
-        if (position == null) return;
+        if (position == null || !_following) return;
         final end = _end(position);
         if (position.pixels != end && frames > 0) {
           position.jumpTo(end);
@@ -216,7 +272,6 @@ class RefractionJumpToLatestController extends FrameSafeNotifier {
     scrollToItem(firstUnreadKey, index, animate: animate);
     _markRead();
     notifyListeners();
-    _measureAfterFrame();
   }
 
   @override
@@ -233,6 +288,90 @@ enum RefractionJumpTarget {
 
   /// To the first item that came in while the reader was elsewhere.
   firstUnread,
+}
+
+/// The look of a [RefractionJumpToLatest].
+///
+/// What a field leaves out comes from the theme's primary button, and then from
+/// its tokens.
+class RefractionJumpToLatestStyle
+    extends RefractionComponentStyle<RefractionJumpToLatestStyle> {
+  /// The fill.
+  final Color? background;
+
+  /// The fill under the pointer. Messages run under the button, so it should
+  /// not be see-through.
+  final Color? hoverBackground;
+
+  /// The fill while it is held down. It should not be see-through either.
+  final Color? pressedBackground;
+
+  /// The text and the arrow.
+  final Color? foreground;
+
+  /// The outline. There is none unless it is set here or for buttons.
+  final Color? borderColor;
+
+  /// The outline's width.
+  final double? borderWidth;
+
+  /// The corners.
+  final BorderRadius? borderRadius;
+
+  /// The shadow.
+  final List<BoxShadow>? shadow;
+
+  /// The least height. Text that is scaled up may need more.
+  final double? height;
+
+  /// The room around the arrow and the text.
+  final EdgeInsetsGeometry? padding;
+
+  /// The size of the arrow.
+  final double? iconSize;
+
+  /// The text, on top of the theme's. Its color is [foreground].
+  final TextStyle? textStyle;
+
+  /// The focus ring.
+  final Color? focusRingColor;
+
+  /// Creates a style. Everything is optional.
+  const RefractionJumpToLatestStyle({
+    this.background,
+    this.hoverBackground,
+    this.pressedBackground,
+    this.foreground,
+    this.borderColor,
+    this.borderWidth,
+    this.borderRadius,
+    this.shadow,
+    this.height,
+    this.padding,
+    this.iconSize,
+    this.textStyle,
+    this.focusRingColor,
+  });
+
+  @override
+  RefractionJumpToLatestStyle merge(RefractionJumpToLatestStyle? other) {
+    if (other == null) return this;
+    return RefractionJumpToLatestStyle(
+      background: background ?? other.background,
+      hoverBackground: hoverBackground ?? other.hoverBackground,
+      pressedBackground: pressedBackground ?? other.pressedBackground,
+      foreground: foreground ?? other.foreground,
+      borderColor: borderColor ?? other.borderColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      borderRadius: borderRadius ?? other.borderRadius,
+      shadow: shadow ?? other.shadow,
+      height: height ?? other.height,
+      padding: padding ?? other.padding,
+      iconSize: iconSize ?? other.iconSize,
+      textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+    );
+  }
 }
 
 /// A button over a list that goes back to its newest item, with the number of
@@ -260,6 +399,11 @@ class RefractionJumpToLatest extends StatefulWidget {
   /// How long new items are collected before a screen reader says how many.
   final Duration announceDelay;
 
+  /// The look of this one button. What it leaves out comes from the
+  /// [RefractionJumpToLatestStyle] of the theme, and then from its button and
+  /// its tokens.
+  final RefractionJumpToLatestStyle? style;
+
   /// Creates a button that goes to the newest item of a list.
   const RefractionJumpToLatest({
     super.key,
@@ -269,6 +413,7 @@ class RefractionJumpToLatest extends StatefulWidget {
     this.formatNewCount = _newMessages,
     this.formatAnnouncement,
     this.announceDelay = const Duration(seconds: 1),
+    this.style,
   });
 
   static String _newMessages(int count) =>
@@ -278,8 +423,7 @@ class RefractionJumpToLatest extends StatefulWidget {
   State<RefractionJumpToLatest> createState() => _RefractionJumpToLatestState();
 }
 
-class _RefractionJumpToLatestState extends State<RefractionJumpToLatest>
-    with WidgetsBindingObserver {
+class _RefractionJumpToLatestState extends State<RefractionJumpToLatest> {
   Timer? _announcement;
   late int _heard;
 
@@ -288,7 +432,6 @@ class _RefractionJumpToLatestState extends State<RefractionJumpToLatest>
     super.initState();
     _heard = widget.controller.newCount;
     widget.controller.addListener(_onChange);
-    WidgetsBinding.instance.addObserver(this);
   }
 
   @override
@@ -302,11 +445,7 @@ class _RefractionJumpToLatestState extends State<RefractionJumpToLatest>
   }
 
   @override
-  void didChangeMetrics() => widget.controller._measureAfterFrame();
-
-  @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     _announcement?.cancel();
     widget.controller.removeListener(_onChange);
     super.dispose();
@@ -339,11 +478,44 @@ class _RefractionJumpToLatestState extends State<RefractionJumpToLatest>
   @override
   Widget build(BuildContext context) {
     final theme = context.refractionTheme;
-    final colors = theme.colors;
+    final RefractionThemeData(:colors) = theme;
+    final style = RefractionComponentStyle.resolve(context, widget.style);
+    final button = buttonLook(
+      theme,
+      const [],
+      RefractionButtonVariant.primary,
+      RefractionButtonSize.defaultSize,
+    );
+    final face = buttonColors(
+      RefractionButtonVariant.primary,
+      theme,
+      hovered: false,
+      enabled: true,
+      style: button,
+    );
+    final background = style?.background ?? face.background;
+    // Not the see-through hover of a button: messages run under this one.
+    final hoverBackground =
+        style?.hoverBackground ??
+        button?.hoverBackground ??
+        Color.lerp(background, colors.background, 0.1)!;
+    final foreground = style?.foreground ?? face.foreground;
+    // Nearer to the page, or away from it where that is hard to read.
+    final faded = Color.lerp(background, colors.background, 0.2)!;
+    final pressedBackground =
+        style?.pressedBackground ??
+        (ColorMath.contrast(foreground, faded) >= ColorMath.textContrast
+            ? faded
+            : Color.lerp(background, colors.foreground, 0.2)!);
+    final borderColor = style?.borderColor ?? face.border;
+    final borderWidth =
+        style?.borderWidth ?? button?.borderWidth ?? theme.borderWidth;
+    final ringColor =
+        style?.focusRingColor ?? button?.focusRingColor ?? colors.ring;
     final count = widget.controller.newCount;
     final visible = !widget.controller.atEnd;
     final still = MediaQuery.disableAnimationsOf(context);
-    final duration = still ? Duration.zero : const Duration(milliseconds: 200);
+    final duration = motionOf(context);
 
     return IgnorePointer(
       ignoring: !visible,
@@ -354,28 +526,44 @@ class _RefractionJumpToLatestState extends State<RefractionJumpToLatest>
           child: AnimatedSlide(
             offset: Offset(0, visible || still ? 0 : 0.2),
             duration: duration,
-            curve: Curves.easeOut,
+            curve: theme.motionCurve,
             child: AnimatedOpacity(
               opacity: visible ? 1 : 0,
               duration: duration,
-              curve: Curves.easeOut,
-              child: Pressable(
+              curve: theme.motionCurve,
+              child: PressLook(
                 onPressed: _jump,
-                builder: (context, hovered, focused) => Semantics(
+                builder: (context, hovered, focused, pressed) => Semantics(
                   liveRegion: count > 0 && needsLiveRegion(context),
                   child: Container(
-                    constraints: const BoxConstraints(minHeight: 44),
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    constraints: BoxConstraints(minHeight: style?.height ?? 44),
+                    // The arrow is lighter than the text, so a little less room
+                    // before it looks the same.
+                    padding:
+                        style?.padding ??
+                        EdgeInsetsDirectional.only(
+                          start: theme.spacingLg - 2,
+                          end: theme.spacingLg,
+                        ),
                     decoration: BoxDecoration(
-                      color: hovered
-                          ? Color.lerp(colors.primary, colors.background, 0.1)
-                          : colors.primary,
-                      borderRadius: BorderRadius.circular(theme.radiusPill),
-                      border: Border.all(color: colors.border),
+                      color: pressed
+                          ? pressedBackground
+                          : hovered
+                          ? hoverBackground
+                          : background,
+                      borderRadius:
+                          style?.borderRadius ??
+                          BorderRadius.circular(theme.radiusPill),
+                      border: borderColor != null && borderWidth > 0
+                          ? Border.all(color: borderColor, width: borderWidth)
+                          : null,
                       boxShadow: [
-                        ...?theme.elevationMd,
+                        ...?style?.shadow ?? theme.elevationMd,
                         if (focused) ...[
-                          BoxShadow(color: colors.ring, spreadRadius: 4),
+                          BoxShadow(
+                            color: ringColor,
+                            spreadRadius: theme.focusRingWidth + 2,
+                          ),
                           BoxShadow(color: colors.background, spreadRadius: 2),
                         ],
                       ],
@@ -383,12 +571,12 @@ class _RefractionJumpToLatestState extends State<RefractionJumpToLatest>
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       mainAxisAlignment: MainAxisAlignment.center,
-                      spacing: 8,
+                      spacing: 6,
                       children: [
                         Icon(
                           Icons.arrow_downward,
-                          size: 16,
-                          color: colors.primaryForeground,
+                          size: style?.iconSize ?? button?.iconSize ?? 16,
+                          color: foreground,
                         ),
                         Flexible(
                           child: Text(
@@ -397,14 +585,17 @@ class _RefractionJumpToLatestState extends State<RefractionJumpToLatest>
                                 : widget.latestLabel,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: theme.textStyle.copyWith(
-                              color: colors.primaryForeground,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w500,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                            ),
+                            style: theme.resolvedTypography.body
+                                .copyWith(
+                                  fontWeight:
+                                      theme.resolvedTypography.label.fontWeight,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                )
+                                .merge(button?.textStyle)
+                                .merge(style?.textStyle)
+                                .copyWith(color: foreground),
                           ),
                         ),
                       ],

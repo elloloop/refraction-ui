@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
 
 void main() {
@@ -30,9 +31,13 @@ void main() {
     TextDirection direction = TextDirection.ltr,
     bool still = false,
     bool empty = false,
+    RefractionCollapsibleRailStyle? style,
+    List<RefractionComponentStyle<dynamic>> themed = const [],
   }) => MaterialApp(
     home: RefractionTheme(
-      data: RefractionThemeData.minimalLight(),
+      data: RefractionThemeData.minimalLight().copyWith(
+        componentStyles: themed,
+      ),
       child: Builder(
         builder: (context) => MediaQuery(
           data: MediaQuery.of(context).copyWith(disableAnimations: still),
@@ -42,6 +47,7 @@ void main() {
               controller: controller ?? rail,
               tone: tone,
               showEdgeToggle: !empty,
+              style: style,
               railBuilder: (context) => Material(
                 key: const Key('rail content'),
                 child: empty
@@ -69,6 +75,11 @@ void main() {
         ),
       ),
     ),
+  );
+
+  final arrow = find.byType(Icon);
+  AnimatedContainer button(WidgetTester tester) => tester.widget(
+    find.ancestor(of: arrow, matching: find.byType(AnimatedContainer)),
   );
 
   Rect railRect(WidgetTester tester) =>
@@ -233,25 +244,14 @@ void main() {
     window(tester, 1000);
     final colors = RefractionThemeData.minimalLight().colors;
     Color? color(WidgetTester tester) =>
-        (tester
-                    .widget<Container>(
-                      find
-                          .descendant(
-                            of: find.byType(AnimatedScale),
-                            matching: find.byType(Container),
-                          )
-                          .first,
-                    )
-                    .decoration!
-                as BoxDecoration)
-            .color;
+        (button(tester).decoration! as BoxDecoration).color;
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();
     expect(color(tester), colors.card);
     await tester.pumpWidget(app(tone: RefractionRailTone.tertiary));
     await tester.pumpAndSettle();
     expect(color(tester), colors.tertiary);
-    await hover(tester, find.byType(AnimatedScale));
+    await hover(tester, arrow);
     expect(color(tester), colors.primary);
   });
 
@@ -261,25 +261,16 @@ void main() {
     window(tester, 1000);
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();
-    Border border() =>
-        (tester
-                        .widget<Container>(
-                          find
-                              .descendant(
-                                of: find.byType(AnimatedScale),
-                                matching: find.byType(Container),
-                              )
-                              .first,
-                        )
-                        .decoration!
-                    as BoxDecoration)
-                .border!
-            as Border;
-    expect(border().top.width, 1);
-    while (border().top.width == 1) {
+    Decoration? ring() => button(tester).foregroundDecoration;
+    expect(ring(), isNull);
+    while (ring() == null) {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
     }
+    expect(
+      ((ring()! as BoxDecoration).border! as Border).top.color,
+      RefractionThemeData.minimalLight().colors.ring,
+    );
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(rail.isCollapsed, isTrue);
@@ -297,4 +288,79 @@ void main() {
     await tester.pumpAndSettle();
     expect(railRect(tester).width, 224);
   });
+
+  testWidgets('its own style wins over the theme, and the theme over the '
+      'tokens', (tester) async {
+    window(tester, 500);
+    rail
+      ..toggle()
+      ..open();
+    Future<(Color?, Color?, Color?)> look([
+      List<RefractionComponentStyle<dynamic>> themed = const [],
+      RefractionCollapsibleRailStyle? own,
+    ]) async {
+      await tester.pumpWidget(app(themed: themed, style: own));
+      rail.open();
+      await tester.pumpAndSettle();
+      final barrier = tester.widget<ModalBarrier>(
+        find.descendant(
+          of: find.byType(RefractionCollapsibleRail),
+          matching: find.byType(ModalBarrier),
+        ),
+      );
+      return (
+        barrier.color,
+        (button(tester).decoration! as BoxDecoration).color,
+        tester.widget<Icon>(arrow).color,
+      );
+    }
+
+    final colors = RefractionThemeData.minimalLight().colors;
+    expect(await look(), (
+      colors.foreground.withValues(alpha: 0.5),
+      colors.card,
+      colors.mutedForeground,
+    ));
+    const themed = <RefractionComponentStyle<dynamic>>[
+      RefractionCollapsibleRailStyle(
+        scrimColor: Color(0x66112233),
+        toggleBackground: Color(0xFFEEEEEE),
+      ),
+    ];
+    expect(await look(themed), (
+      const Color(0x66112233),
+      const Color(0xFFEEEEEE),
+      colors.mutedForeground,
+    ));
+    expect(
+      await look(
+        themed,
+        const RefractionCollapsibleRailStyle(
+          toggleBackground: Color(0xFFDDDDDD),
+          toggleForeground: Color(0xFF111111),
+        ),
+      ),
+      (
+        const Color(0x66112233),
+        const Color(0xFFDDDDDD),
+        const Color(0xFF111111),
+      ),
+    );
+  });
+
+  for (final tone in RefractionRailTone.values) {
+    expectReadableInEveryTheme(
+      'a rail in the ${tone.name} tone',
+      () => SizedBox(
+        height: 300,
+        child: RefractionCollapsibleRail(
+          controller: rail,
+          tone: tone,
+          railBuilder: (context) => const SizedBox.expand(),
+          child: const Center(child: Text('Page')),
+        ),
+      ),
+      size: const Size(900, 600),
+    );
+  }
 }

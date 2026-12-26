@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'theme_sweep.dart';
+
 void main() {
   Widget buildTestApp(Widget child) {
     return MaterialApp(
@@ -11,9 +13,7 @@ void main() {
           body: SizedBox(
             width: 500,
             height: 500,
-            child: Stack(
-              children: [child],
-            ),
+            child: Stack(children: [child]),
           ),
         ),
       ),
@@ -24,14 +24,18 @@ void main() {
     WidgetTester tester,
   ) async {
     final cursors = [
-      const CursorData(id: 'c1', name: 'Alice', x: 50, y: 100, color: Colors.purple),
+      const CursorData(
+        id: 'c1',
+        name: 'Alice',
+        x: 50,
+        y: 100,
+        color: Colors.purple,
+      ),
       const CursorData(id: 'c2', name: 'Bob', x: 150, y: 200),
     ];
 
     await tester.pumpWidget(
-      buildTestApp(
-        RefractionLiveCursors(cursors: cursors),
-      ),
+      buildTestApp(RefractionLiveCursors(cursors: cursors)),
     );
 
     // Verify name labels are rendered
@@ -40,12 +44,66 @@ void main() {
 
     // Verify correct positioning coordinates
     final Positioned alicePositioned = tester.widget(
-      find.ancestor(
-        of: find.text('Alice'),
-        matching: find.byType(Positioned),
-      ).first,
+      find
+          .ancestor(of: find.text('Alice'), matching: find.byType(Positioned))
+          .first,
     );
     expect(alicePositioned.left, equals(50));
     expect(alicePositioned.top, equals(100));
+  });
+
+  expectReadableInEveryTheme(
+    'the name on every cursor color',
+    () => SizedBox(
+      height: 640,
+      child: Stack(
+        children: [
+          RefractionLiveCursors(
+            cursors: [
+              for (final (index, _) in cursorColors.indexed)
+                CursorData(
+                  id: '$index',
+                  name: 'Person $index',
+                  x: 40,
+                  y: 70.0 * index,
+                ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+
+  testWidgets('a style beats the theme style, which beats the tokens', (
+    tester,
+  ) async {
+    const own = Color(0xFF112233);
+    const themed = Color(0xFF445566);
+    final data = RefractionThemeData.minimalLight().copyWith(
+      componentStyles: const [
+        RefractionLiveCursorsStyle(foreground: themed, maxWidth: 60),
+      ],
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: data,
+          child: const Stack(
+            children: [
+              RefractionLiveCursors(
+                cursors: [
+                  CursorData(id: 'a', name: 'A name far too long', x: 0, y: 0),
+                ],
+                style: RefractionLiveCursorsStyle(foreground: own),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final name = find.text('A name far too long');
+    expect(tester.widget<Text>(name).style!.color, own);
+    // 60 less the room of 8 on both sides, from the theme's tokens.
+    expect(tester.getSize(name).width, 44);
   });
 }

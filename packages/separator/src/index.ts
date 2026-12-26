@@ -6,6 +6,7 @@ export {
 } from './separator.js'
 
 export {
+  separatorTokens,
   separatorVariants,
   separatorLineClass,
   separatorSubtleLineClass,

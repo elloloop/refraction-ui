@@ -7,6 +7,7 @@ export {
 } from './terminal.js'
 
 export {
+  terminalTokens,
   terminalVariants,
   terminalLineVariants,
   terminalPromptClass,

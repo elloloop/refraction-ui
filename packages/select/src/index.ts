@@ -10,6 +10,8 @@ export {
   selectContentVariants,
   selectRootClass,
   selectValueClass,
+  selectIconClass,
+  selectItemCheckClass,
   selectItemVariants,
   selectTokens,
 } from './select.styles.js'

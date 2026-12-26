@@ -6,5 +6,9 @@ export {
   type CodeEditorState,
   type CodeEditorTheme,
   codeEditorVariants,
+  codeEditorHeaderStyles,
+  codeEditorActionsStyles,
+  codeEditorActionStyles,
+  codeEditorInputStyles,
   codeEditorTokens,
 } from '@refraction-ui/code-editor'

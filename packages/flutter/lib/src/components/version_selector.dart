@@ -1,5 +1,11 @@
 import 'package:flutter/material.dart';
+import '../internal/menu_look.dart';
+import '../internal/select_field.dart';
+import '../theme/hsl_color.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import 'badge.dart';
+import 'dropdown_menu.dart';
 
 /// An option representing a selectable version.
 class RefractionVersionOption {
@@ -19,13 +25,133 @@ class RefractionVersionOption {
   });
 }
 
-/// A themed dropdown specifically designed to display and select software versions.
+/// The look of a [RefractionVersionSelector], down to the pixel. What a field
+/// leaves out comes from the theme's tokens.
+class RefractionVersionSelectorStyle
+    extends RefractionComponentStyle<RefractionVersionSelectorStyle>
+    implements SelectFieldStyle {
+  /// The fill of the field.
+  @override
+  final Color? background;
+
+  /// The version chosen.
+  @override
+  final Color? foreground;
+
+  /// The words shown while nothing is chosen.
+  @override
+  final Color? placeholderColor;
+
+  /// The arrow at the end.
+  @override
+  final Color? iconColor;
+
+  /// The outline.
+  @override
+  final Color? borderColor;
+
+  /// The outline under the pointer. Defaults to [borderColor].
+  @override
+  final Color? hoverBorderColor;
+
+  /// The ring while the field is open or has the keyboard's focus.
+  @override
+  final Color? focusRingColor;
+
+  /// The width of the outline.
+  @override
+  final double? borderWidth;
+
+  /// The corners.
+  @override
+  final BorderRadius? borderRadius;
+
+  /// The least height.
+  @override
+  final double? height;
+
+  /// The room inside the field.
+  @override
+  final EdgeInsetsGeometry? padding;
+
+  /// The text, over the theme's body text.
+  @override
+  final TextStyle? textStyle;
+
+  /// The shadows under the field.
+  @override
+  final List<BoxShadow>? shadow;
+
+  /// The fill of the "Latest" badge.
+  final Color? badgeBackground;
+
+  /// The text of the "Latest" badge.
+  final Color? badgeForeground;
+
+  /// The corners of the "Latest" badge.
+  final BorderRadius? badgeBorderRadius;
+
+  /// The list, before the theme's menu style.
+  @override
+  final RefractionMenuStyle? menu;
+
+  /// Creates a style. Everything is optional.
+  const RefractionVersionSelectorStyle({
+    this.background,
+    this.foreground,
+    this.placeholderColor,
+    this.iconColor,
+    this.borderColor,
+    this.hoverBorderColor,
+    this.focusRingColor,
+    this.borderWidth,
+    this.borderRadius,
+    this.height,
+    this.padding,
+    this.textStyle,
+    this.shadow,
+    this.badgeBackground,
+    this.badgeForeground,
+    this.badgeBorderRadius,
+    this.menu,
+  });
+
+  @override
+  RefractionVersionSelectorStyle merge(RefractionVersionSelectorStyle? other) {
+    if (other == null) return this;
+    return RefractionVersionSelectorStyle(
+      background: background ?? other.background,
+      foreground: foreground ?? other.foreground,
+      placeholderColor: placeholderColor ?? other.placeholderColor,
+      iconColor: iconColor ?? other.iconColor,
+      borderColor: borderColor ?? other.borderColor,
+      hoverBorderColor:
+          hoverBorderColor ?? borderColor ?? other.hoverBorderColor,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      borderRadius: borderRadius ?? other.borderRadius,
+      height: height ?? other.height,
+      padding: padding ?? other.padding,
+      textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
+      shadow: shadow ?? other.shadow,
+      badgeBackground: badgeBackground ?? other.badgeBackground,
+      badgeForeground: badgeForeground ?? other.badgeForeground,
+      badgeBorderRadius: badgeBorderRadius ?? other.badgeBorderRadius,
+      menu: menu?.merge(other.menu) ?? other.menu,
+    );
+  }
+}
+
+/// A field to choose one of the [versions] of something, with a "Latest" badge
+/// beside the newest.
 ///
 /// `RefractionVersionSelector` is the Flutter sibling of the `VersionSelector`
-/// component from the React and Astro Refraction UI packages. It displays the
-/// currently selected version and allows the user to select from a list of [versions].
-/// It supports displaying a 'Latest' badge next to the appropriate version.
-class RefractionVersionSelector extends StatefulWidget {
+/// component from the React and Astro Refraction UI packages. It is as wide as
+/// its text, or as the box it is in, and lines up with a `RefractionInput`
+/// beside it. A press, Down, Up, Enter or Space opens the list; there the
+/// arrows, Home and End move, Enter and Space choose, and Escape or a press
+/// anywhere else closes it.
+class RefractionVersionSelector extends StatelessWidget {
   /// The options exposed by the dropdown.
   final List<RefractionVersionOption> versions;
 
@@ -41,6 +167,9 @@ class RefractionVersionSelector extends StatefulWidget {
   /// When `true`, the control is rendered with reduced opacity and ignores taps.
   final bool disabled;
 
+  /// The look of this one selector, before the theme's own style.
+  final RefractionVersionSelectorStyle? style;
+
   const RefractionVersionSelector({
     super.key,
     required this.versions,
@@ -48,280 +177,95 @@ class RefractionVersionSelector extends StatefulWidget {
     this.onChanged,
     this.placeholder = 'Select version...',
     this.disabled = false,
-  });
-
-  @override
-  State<RefractionVersionSelector> createState() =>
-      _RefractionVersionSelectorState();
-}
-
-class _RefractionVersionSelectorState extends State<RefractionVersionSelector> {
-  final LayerLink _layerLink = LayerLink();
-  OverlayEntry? _overlayEntry;
-  bool _isOpen = false;
-  bool _isHovered = false;
-
-  void _togglePopover() {
-    if (widget.disabled) return;
-    if (_isOpen) {
-      _closePopover();
-    } else {
-      _showPopover();
-    }
-  }
-
-  void _showPopover() {
-    final RenderBox renderBox = context.findRenderObject() as RenderBox;
-    final size = renderBox.size;
-
-    _overlayEntry = OverlayEntry(
-      builder: (context) => _VersionSelectorDropdown(
-        layerLink: _layerLink,
-        targetSize: size,
-        options: widget.versions,
-        value: widget.value,
-        onClose: _closePopover,
-        onSelect: (val) {
-          widget.onChanged?.call(val);
-          _closePopover();
-        },
-      ),
-    );
-
-    Overlay.of(context).insert(_overlayEntry!);
-    setState(() => _isOpen = true);
-  }
-
-  void _closePopover({bool fromDispose = false}) {
-    _overlayEntry?.remove();
-    _overlayEntry = null;
-    if (mounted && !fromDispose) {
-      setState(() => _isOpen = false);
-    } else {
-      _isOpen = false;
-    }
-  }
-
-  @override
-  void dispose() {
-    _closePopover(fromDispose: true);
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context);
-    final colors = theme.colors;
-
-    final backgroundColor = widget.disabled ? colors.muted : colors.background;
-    final borderColor = _isOpen || (_isHovered && !widget.disabled)
-        ? colors.ring
-        : colors.border;
-
-    RefractionVersionOption? selectedOpt;
-    if (widget.value != null) {
-      final matches = widget.versions.where((v) => v.value == widget.value);
-      if (matches.isNotEmpty) {
-        selectedOpt = matches.first;
-      }
-    }
-
-    final displayLabel = selectedOpt?.label ?? widget.placeholder;
-
-    return CompositedTransformTarget(
-      link: _layerLink,
-      child: Semantics(
-        button: true,
-        enabled: !widget.disabled,
-        expanded: _isOpen,
-        child: MouseRegion(
-          onEnter: (_) => setState(() => _isHovered = true),
-          onExit: (_) => setState(() => _isHovered = false),
-          child: GestureDetector(
-            onTap: _togglePopover,
-            child: Opacity(
-              opacity: widget.disabled ? 0.5 : 1.0,
-              child: Container(
-                height: 40,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: BoxDecoration(
-                  color: backgroundColor,
-                  border: Border.all(color: borderColor),
-                  borderRadius: BorderRadius.circular(theme.borderRadius),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        displayLabel,
-                        style: theme.data.textStyle.copyWith(
-                          color: colors.foreground,
-                          fontSize: 14,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    if (selectedOpt?.isLatest ?? false) ...[
-                      const SizedBox(width: 8),
-                      const _LatestBadge(),
-                    ],
-                    const SizedBox(width: 8),
-                    Icon(
-                      Icons.arrow_drop_down,
-                      color: colors.foreground,
-                      size: 20,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _VersionSelectorDropdown extends StatelessWidget {
-  final LayerLink layerLink;
-  final Size targetSize;
-  final List<RefractionVersionOption> options;
-  final String? value;
-  final VoidCallback onClose;
-  final ValueChanged<String> onSelect;
-
-  const _VersionSelectorDropdown({
-    required this.layerLink,
-    required this.targetSize,
-    required this.options,
-    required this.value,
-    required this.onClose,
-    required this.onSelect,
+    this.style,
   });
 
   @override
   Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context);
-    final colors = theme.colors;
-
-    return Stack(
-      children: [
-        // Invisible dismiss barrier
-        GestureDetector(
-          behavior: HitTestBehavior.translucent,
-          onTap: onClose,
-          child: Container(color: Colors.transparent),
-        ),
-        Positioned(
-          width: targetSize.width > 160 ? targetSize.width : 160,
-          child: CompositedTransformFollower(
-            link: layerLink,
-            showWhenUnlinked: false,
-            offset: Offset(0, targetSize.height + 4),
-            child: Material(
-              color: Colors.transparent,
-              child: TweenAnimationBuilder<double>(
-                duration: const Duration(milliseconds: 150),
-                curve: Curves.easeOutCubic,
-                tween: Tween(begin: 0.95, end: 1.0),
-                builder: (context, scale, child) {
-                  return Transform.scale(
-                    scale: scale,
-                    alignment: Alignment.topCenter,
-                    child: Opacity(
-                      opacity: ((scale - 0.95) * 20).clamp(0.0, 1.0),
-                      child: Container(
-                        constraints: const BoxConstraints(maxHeight: 240),
-                        decoration: BoxDecoration(
-                          color: colors.popover,
-                          borderRadius: BorderRadius.circular(
-                            theme.borderRadius,
-                          ),
-                          border: Border.all(color: colors.border),
-                          boxShadow: theme.data.heavyShadow,
-                        ),
-                        child: SingleChildScrollView(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            mainAxisSize: MainAxisSize.min,
-                            children: options.map((opt) {
-                              final isSelected = opt.value == value;
-                              return InkWell(
-                                onTap: () => onSelect(opt.value),
-                                hoverColor: colors.accent,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 8,
-                                  ),
-                                  color: isSelected
-                                      ? colors.accent.withValues(alpha: 0.5)
-                                      : null,
-                                  child: Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          opt.label,
-                                          style: theme.data.textStyle.copyWith(
-                                            color: colors.foreground,
-                                            fontWeight: isSelected
-                                                ? FontWeight.w500
-                                                : FontWeight.normal,
-                                            fontSize: 14,
-                                          ),
-                                        ),
-                                      ),
-                                      if (opt.isLatest) ...[
-                                        const SizedBox(width: 8),
-                                        const _LatestBadge(),
-                                      ],
-                                    ],
-                                  ),
-                                ),
-                              );
-                            }).toList(),
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
+    final look = RefractionComponentStyle.resolve(context, style);
+    final chosen = versions
+        .where((version) => value != null && version.value == value)
+        .firstOrNull;
+    Widget line(
+      RefractionVersionOption version,
+      Widget label, {
+      bool active = false,
+    }) => !version.isLatest
+        ? label
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: context.refractionTheme.spacingSm,
+            children: [
+              Flexible(child: label),
+              _LatestBadge(look, active: active),
+            ],
+          );
+    return SelectField(
+      style: look,
+      fills: false,
+      dimmed: disabled,
+      canOpen: !disabled,
+      empty: chosen == null,
+      choices: [
+        for (final version in versions)
+          SelectChoice(
+            chosen: identical(version, chosen),
+            onChosen: () => onChanged?.call(version.value),
+            build: (active) => line(
+              version,
+              ChoiceLabel(version.label, chosen: identical(version, chosen)),
+              active: active,
             ),
           ),
-        ),
       ],
+      child: chosen == null
+          ? Text(placeholder)
+          : line(chosen, Text(chosen.label)),
     );
   }
 }
 
 class _LatestBadge extends StatelessWidget {
-  const _LatestBadge();
+  const _LatestBadge(this.style, {required this.active});
+
+  final RefractionVersionSelectorStyle? style;
+
+  /// Whether it is on the row that the pointer or the keyboard is on, and then
+  /// has the ink of that row.
+  final bool active;
 
   @override
   Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context);
-    final colors = theme.colors;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: colors.primary.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(9999),
+    final data = context.refractionTheme;
+    final colors = data.colors;
+    final menu = MenuLook.of(context, style?.menu);
+    final fill =
+        style?.badgeBackground ?? colors.primary.withValues(alpha: 0.08);
+    return RefractionBadge(
+      variant: RefractionBadgeVariant.secondary,
+      style: RefractionBadgeStyle(
+        background: fill,
+        foreground:
+            style?.badgeForeground ??
+            (active
+                ? menu.activeForeground
+                // The theme's is made for the page; it must also be read on
+                // its own tint, in the field and in the list.
+                : ColorMath.readableOn(
+                    colors.primaryText,
+                    [
+                      for (final surface in [
+                        style?.background ?? colors.background,
+                        menu.background,
+                      ])
+                        Color.alphaBlend(fill, surface),
+                    ],
+                    // A little to spare for what a screen rounds off.
+                    minimum: ColorMath.textContrast + 0.1,
+                  )),
+        borderRadius: style?.badgeBorderRadius,
       ),
-      child: Text(
-        'Latest',
-        style: theme.data.textStyle.copyWith(
-          color: colors.primary,
-          fontSize: 12,
-          fontWeight: FontWeight.w500,
-        ),
-      ),
+      child: const Text('Latest'),
     );
   }
 }

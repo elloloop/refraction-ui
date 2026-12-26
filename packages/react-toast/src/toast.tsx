@@ -5,6 +5,8 @@ import {
   getToastAnnouncement,
   getToastPoliteness,
   toastVariants,
+  toastIconPaths,
+  toastIconClass,
   toastContentClass,
   toastTitleClass,
   toastDescriptionClass,
@@ -15,12 +17,17 @@ import {
   DEFAULT_TOAST_DISMISS_LABEL,
   DEFAULT_TOASTER_LABEL,
   TOAST_ANNOUNCEMENT_LIFETIME_MS,
-  type ToastEntry,
-  type ToastManagerAPI,
-  type ToastOptions,
+  type ToastEntry as CoreToastEntry,
+  type ToastManagerAPI as CoreToastManagerAPI,
+  type ToastOptions as CoreToastOptions,
   type ToastPoliteness,
 } from '@refraction-ui/toast'
 import { cn, devWarn, Keys } from '@refraction-ui/shared'
+
+/** Options of `toast()`. An `icon` is any React node. */
+export type ToastOptions = CoreToastOptions<React.ReactNode>
+export type ToastEntry = CoreToastEntry<React.ReactNode>
+export type ToastManagerAPI = CoreToastManagerAPI<React.ReactNode>
 
 // ---------------------------------------------------------------------------
 // Context
@@ -55,7 +62,7 @@ export interface ToastProviderProps {
 export function ToastProvider({ children }: ToastProviderProps) {
   const managerRef = React.useRef<ToastManagerAPI | null>(null)
   if (managerRef.current === null) {
-    managerRef.current = createToastManager()
+    managerRef.current = createToastManager<React.ReactNode>()
   }
 
   const ctx = React.useMemo<ToastContextValue>(
@@ -71,7 +78,7 @@ export function ToastProvider({ children }: ToastProviderProps) {
 // ---------------------------------------------------------------------------
 
 export interface UseToastReturn {
-  /** Show a new toast: `toast(message)` or `toast(message, { variant, duration, title, action })` */
+  /** Show a new toast: `toast(message)` or `toast(message, { variant, duration, title, action, icon })` */
   toast: (message: string, opts?: ToastOptions) => string
   /** Dismiss a toast by id */
   dismiss: (id: string) => void
@@ -121,6 +128,21 @@ export interface ToastProps extends React.HTMLAttributes<HTMLDivElement> {
   onDismiss?: (id: string) => void
   /** Accessible name of the dismiss button (default: `'Dismiss'`). */
   dismissLabel?: string
+}
+
+function StatusIcon({ path }: { path: string }) {
+  return React.createElement(
+    'svg',
+    {
+      viewBox: '0 0 24 24',
+      fill: 'none',
+      stroke: 'currentColor',
+      strokeWidth: 2,
+      strokeLinecap: 'round',
+      strokeLinejoin: 'round',
+    },
+    React.createElement('path', { d: path }),
+  )
 }
 
 /**
@@ -211,6 +233,12 @@ export const Toast = React.forwardRef<HTMLDivElement, ToastProps>(function Toast
     action.onClick()
   }
 
+  const statusPath = toastIconPaths[entry.variant]
+  const icon =
+    entry.icon === undefined && statusPath
+      ? React.createElement(StatusIcon, { path: statusPath })
+      : entry.icon
+
   const content = entry.title
     ? React.createElement(
         'div',
@@ -234,6 +262,14 @@ export const Toast = React.forwardRef<HTMLDivElement, ToastProps>(function Toast
       onKeyDown: handleKeyDown,
       ...props,
     },
+    // The words carry the message for assistive technology.
+    icon
+      ? React.createElement(
+          'span',
+          { className: toastIconClass, 'aria-hidden': true, 'data-rfr-toast-icon': '' },
+          icon,
+        )
+      : null,
     content,
     action &&
       React.createElement(

@@ -276,10 +276,16 @@ test.describe('combobox', () => {
 
   test('the chevron opens and closes a field', async ({ page }) => {
     const { opener: field, anchor } = examples.field(page)
-    await anchor.locator('svg').click()
+    // The icon lets a press through to the field, so press where it is drawn.
+    const pressChevron = async () => {
+      await anchor.scrollIntoViewIfNeeded()
+      const box = (await anchor.locator('svg').boundingBox())!
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    }
+    await pressChevron()
     await expect(listbox(page)).toBeVisible()
     await expect(field).toBeFocused()
-    await anchor.locator('svg').click()
+    await pressChevron()
     await expect(listbox(page)).toHaveCount(0)
     await expect(field).toBeFocused()
   })

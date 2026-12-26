@@ -3,6 +3,14 @@ import {
   createTimeline,
   getTimelineItemAria,
   resolveTimelineItems,
+  timelineConnectorVariants,
+  timelineDescriptionClass,
+  timelineGutterClass,
+  timelineItemVariants,
+  timelineMarkerVariants,
+  timelineTimeClass,
+  timelineTitleClass,
+  timelineTokens,
 } from '../src/index.js'
 
 describe('resolveTimelineItems', () => {
@@ -62,5 +70,36 @@ describe('createTimeline', () => {
 describe('getTimelineItemAria', () => {
   it('returns role="listitem"', () => {
     expect(getTimelineItemAria().role).toBe('listitem')
+  })
+
+  it('names the current item, and no other', () => {
+    expect(getTimelineItemAria('current')['aria-current']).toBe('step')
+    expect(getTimelineItemAria('done')).toEqual({ role: 'listitem' })
+    expect(getTimelineItemAria('upcoming')).toEqual({ role: 'listitem' })
+  })
+})
+
+describe('the look of a timeline', () => {
+  const statuses = ['done', 'current', 'upcoming', 'default'] as const
+  const orientations = ['vertical', 'horizontal'] as const
+  const everyClass = [
+    ...statuses.map((status) => timelineMarkerVariants({ status })),
+    ...statuses.flatMap((status) => orientations.map((orientation) => timelineConnectorVariants({ orientation, status }))),
+    ...orientations.map((orientation) => timelineItemVariants({ orientation })),
+    timelineGutterClass,
+    timelineTimeClass,
+    timelineTitleClass,
+    timelineDescriptionClass,
+  ].join(' ')
+
+  it('reads every custom property it declares, with the fallback it declares', () => {
+    for (const { variable, fallback } of Object.values(timelineTokens.tokens)) {
+      expect(everyClass).toContain(`var(${variable},${fallback.replaceAll(' ', '_')})`)
+    }
+  })
+
+  it('colours the line after an event that is done', () => {
+    expect(timelineConnectorVariants({ status: 'done' })).toContain('--rfr-timeline-connector-bg-done')
+    expect(timelineConnectorVariants()).not.toContain('--rfr-timeline-connector-bg-done')
   })
 })

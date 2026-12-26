@@ -39,6 +39,8 @@ export type SplitButtonTriggerKeyIntent = 'open' | null
 
 const VARIANTS_WITH_BORDER: ReadonlySet<ButtonVariant> = new Set<ButtonVariant>(['outline'])
 
+const VARIANTS_WITHOUT_FILL: ReadonlySet<ButtonVariant> = new Set<ButtonVariant>(['ghost', 'link'])
+
 /** A blank or missing label falls back to "More options", so the caret is never unnamed. */
 export function resolveSplitButtonMenuLabel(label: string | undefined | null): string {
   if (typeof label === 'string' && label.trim().length > 0) return label
@@ -47,6 +49,11 @@ export function resolveSplitButtonMenuLabel(label: string | undefined | null): s
 
 export function resolveSplitButtonDivider(variant: ButtonVariant): SplitButtonDivider {
   return VARIANTS_WITH_BORDER.has(variant) ? 'shared-border' : 'hairline'
+}
+
+/** Whether the variant has a fill at rest, whose edges a full-height hairline can meet. */
+export function isSplitButtonFilled(variant: ButtonVariant): boolean {
+  return !VARIANTS_WITHOUT_FILL.has(variant)
 }
 
 /** A part is disabled when the whole group is, or when the part itself is. */
@@ -106,6 +113,8 @@ export interface SplitButtonAPI {
   variant: ButtonVariant
   size: ButtonSize
   divider: SplitButtonDivider
+  /** Whether the variant has a fill at rest; without one the hairline is short. */
+  filled: boolean
   /** Attributes for the element that wraps both parts. */
   ariaProps: Record<string, string>
   /** Data attributes for CSS styling hooks on the wrapper. */
@@ -132,6 +141,7 @@ export function createSplitButton(options: SplitButtonOptions = {}): SplitButton
     variant: resolvedVariant,
     size,
     divider: resolveSplitButtonDivider(resolvedVariant),
+    filled: isSplitButtonFilled(resolvedVariant),
     ariaProps: { role: 'group' },
     dataAttributes,
     hitAreaStyle: { minWidth: tapTarget, minHeight: tapTarget },

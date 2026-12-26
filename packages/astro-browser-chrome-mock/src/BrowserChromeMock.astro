@@ -4,10 +4,12 @@ import {
   splitUrl,
   browserChromeMockVariants,
   chromeBarClass,
-  trafficDotClass,
+  trafficDotsClass,
+  trafficDotVariants,
   urlBarClass,
   urlDomainClass,
   statusBadgeVariants,
+  recordingDotClass,
   contentAreaClass,
   type BrowserChromeStatus,
 } from '@refraction-ui/browser-chrome-mock'
@@ -25,16 +27,16 @@ const { url, status, class: className, ...rest } = Astro.props
 const { ariaProps, dataAttributes } = createBrowserChromeMock({ status })
 const { domain, path } = splitUrl(url)
 
-const trafficDots = ['bg-red-400', 'bg-yellow-400', 'bg-green-400'] as const
+const trafficDots = ['close', 'minimize', 'zoom'] as const
 ---
 
-<div class={cn(browserChromeMockVariants(), className)} {...ariaProps} {...dataAttributes} {...rest}>
+<div class={cn(browserChromeMockVariants(), className)} {...{ ...ariaProps, ...dataAttributes, ...rest }}>
   <!-- Chrome toolbar -->
   <div class={chromeBarClass}>
     <!-- Traffic-light dots -->
-    <div class="flex items-center gap-1.5 shrink-0">
-      {trafficDots.map((color) => (
-        <span class={`${trafficDotClass} ${color}`} />
+    <div class={trafficDotsClass} aria-hidden="true">
+      {trafficDots.map((button) => (
+        <span class={trafficDotVariants({ button })}></span>
       ))}
     </div>
 
@@ -48,7 +50,7 @@ const trafficDots = ['bg-red-400', 'bg-yellow-400', 'bg-green-400'] as const
     {status && (
       <div class={statusBadgeVariants({ status })}>
         {status === 'rec' && (
-          <span class="size-1.5 rounded-full bg-destructive animate-pulse" />
+          <span class={recordingDotClass} aria-hidden="true"></span>
         )}
         {status}
       </div>

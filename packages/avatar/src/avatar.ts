@@ -56,15 +56,33 @@ export interface AvatarAPI {
   }
 }
 
+/** Two characters that are initials already, such as "JD". */
+const READY_INITIALS = /^[^\p{Ll}\p{Lo}\p{M}\s]{2}$/u
+
 /**
- * Extract initials from a name or fallback string.
- * Takes first letter of first two words, uppercased.
+ * What a reader sees as the first character of a word. An emoji or an accented
+ * letter can be several code units, and half of one is a broken sign.
+ */
+function firstCharacter(word: string): string {
+  if (!('Segmenter' in Intl)) return [...word][0]
+  const [first] = new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(word)
+  return first.segment
+}
+
+/**
+ * The initials of a name: the first letters of its first and its last word,
+ * uppercased. Two capitals are initials already and stay as they are.
+ *
+ * @example
+ * getInitials('Mary Jane Watson') // 'MW'
+ * getInitials('Alice')            // 'A'
  */
 export function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/)
-  if (parts.length === 0 || parts[0] === '') return ''
-  if (parts.length === 1) return parts[0].charAt(0).toUpperCase()
-  return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase()
+  const text = name.trim()
+  if (text === '' || READY_INITIALS.test(text)) return text
+  const words = text.split(/\s+/)
+  const ends = words.length === 1 ? words : [words[0], words[words.length - 1]]
+  return ends.map(firstCharacter).join('').toUpperCase()
 }
 
 /** "Ada Lovelace" and "Away" → "Ada Lovelace (Away)". */

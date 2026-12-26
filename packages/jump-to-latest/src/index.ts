@@ -3,6 +3,8 @@ export {
   JUMP_TO_LATEST_DEFAULT_ANNOUNCE_DELAY,
   JUMP_TO_LATEST_DEFAULT_LATEST_LABEL,
   isJumpToLatestAtEnd,
+  createJumpToLatestFollowState,
+  updateJumpToLatestFollow,
   resolveJumpToLatestScrollBehavior,
   createJumpToLatestState,
   getJumpToLatestAppendedKeys,
@@ -21,6 +23,7 @@ export {
   type JumpToLatestTarget,
   type JumpToLatestCountFormatter,
   type JumpToLatestScrollMetrics,
+  type JumpToLatestFollowState,
   type JumpToLatestState,
   type JumpToLatestStateInit,
   type JumpToLatestAction,
@@ -32,6 +35,7 @@ export {
 } from './jump-to-latest.js'
 
 export {
+  jumpToLatestTokens,
   jumpToLatestVariants,
   jumpToLatestIconClass,
   jumpToLatestLiveRegionClass,

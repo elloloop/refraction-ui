@@ -1,6 +1,103 @@
 import 'package:flutter/material.dart';
+
+import '../internal/editor_parts.dart';
+import '../internal/field_frame.dart';
+import '../internal/field_text.dart';
+import '../internal/inner_corners.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'button.dart';
+
+/// The look of a [RefractionRichEditor]. What a field leaves out comes from the
+/// theme's tokens.
+///
+/// The buttons of its toolbar are [RefractionButton]s and follow the theme's
+/// [RefractionButtonStyle].
+class RefractionRichEditorStyle
+    extends RefractionComponentStyle<RefractionRichEditorStyle> {
+  /// The fill.
+  final Color? background;
+
+  /// The text.
+  final Color? foreground;
+
+  /// The placeholder.
+  final Color? placeholderColor;
+
+  /// The outline.
+  final Color? borderColor;
+
+  /// The outline under the pointer. Defaults to [borderColor].
+  final Color? hoverBorderColor;
+
+  /// The width of the outline and of the lines inside.
+  final double? borderWidth;
+
+  /// The corners.
+  final BorderRadius? borderRadius;
+
+  /// The ring while the text has the focus.
+  final Color? focusRingColor;
+
+  /// The shadows.
+  final List<BoxShadow>? shadow;
+
+  /// The room around the text.
+  final EdgeInsetsGeometry? padding;
+
+  /// The text, on top of the theme's. Its color is [foreground].
+  final TextStyle? textStyle;
+
+  /// The fill of the toolbar. Defaults to that of the editor.
+  final Color? toolbarBackground;
+
+  /// The line below the toolbar, and those between groups of buttons.
+  final Color? dividerColor;
+
+  /// The icons of the toolbar. Defaults to [foreground], or without it to those
+  /// of a ghost button.
+  final Color? iconColor;
+
+  /// Creates a style. Everything is optional.
+  const RefractionRichEditorStyle({
+    this.background,
+    this.foreground,
+    this.placeholderColor,
+    this.borderColor,
+    this.hoverBorderColor,
+    this.borderWidth,
+    this.borderRadius,
+    this.focusRingColor,
+    this.shadow,
+    this.padding,
+    this.textStyle,
+    this.toolbarBackground,
+    this.dividerColor,
+    this.iconColor,
+  });
+
+  @override
+  RefractionRichEditorStyle merge(RefractionRichEditorStyle? other) {
+    if (other == null) return this;
+    return RefractionRichEditorStyle(
+      background: background ?? other.background,
+      foreground: foreground ?? other.foreground,
+      placeholderColor: placeholderColor ?? other.placeholderColor,
+      borderColor: borderColor ?? other.borderColor,
+      hoverBorderColor:
+          hoverBorderColor ?? borderColor ?? other.hoverBorderColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      borderRadius: borderRadius ?? other.borderRadius,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+      shadow: shadow ?? other.shadow,
+      padding: padding ?? other.padding,
+      textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
+      toolbarBackground: toolbarBackground ?? other.toolbarBackground,
+      dividerColor: dividerColor ?? other.dividerColor,
+      iconColor: iconColor ?? other.iconColor,
+    );
+  }
+}
 
 /// A rich text editor that provides markdown-like formatting shortcuts.
 ///
@@ -8,10 +105,8 @@ import 'button.dart';
 /// style text. It displays a top toolbar with common rich-text formatting
 /// options (bold, italic, strikethrough, code, links, lists).
 ///
-/// Because it is a headless-inspired component built directly over
-/// [TextField], it manages its own internal styling state using
-/// RefractionUI's semantic palette, mapping visual choices to
-/// [RefractionTheme.of(context)].
+/// It is built over [TextField] and drawn from the theme's tokens, or from a
+/// [RefractionRichEditorStyle].
 class RefractionRichEditor extends StatefulWidget {
   /// The optional text controller to use for the editor.
   /// If null, the editor creates its own.
@@ -29,6 +124,9 @@ class RefractionRichEditor extends StatefulWidget {
   /// Maximum number of lines to display. Defaults to 10.
   final int? maxLines;
 
+  /// The look of this one editor, before the theme's own rich editor style.
+  final RefractionRichEditorStyle? style;
+
   /// Creates a [RefractionRichEditor].
   const RefractionRichEditor({
     super.key,
@@ -37,6 +135,7 @@ class RefractionRichEditor extends StatefulWidget {
     this.onChanged,
     this.minLines = 3,
     this.maxLines = 10,
+    this.style,
   });
 
   @override
@@ -44,213 +143,171 @@ class RefractionRichEditor extends StatefulWidget {
 }
 
 class _RefractionRichEditorState extends State<RefractionRichEditor> {
-  late TextEditingController _controller;
+  /// The groups of the toolbar: an icon, its name, and what goes before and
+  /// after the selected text.
+  static const List<List<(IconData, String, String, String)>> _actions = [
+    [
+      (Icons.format_bold, 'Bold', '**', '**'),
+      (Icons.format_italic, 'Italic', '_', '_'),
+      (Icons.strikethrough_s, 'Strikethrough', '~~', '~~'),
+    ],
+    [(Icons.code, 'Code', '`', '`'), (Icons.link, 'Link', '[', '](url)')],
+    [
+      (Icons.format_list_bulleted, 'Bullet List', '- ', ''),
+      (Icons.format_list_numbered, 'Numbered List', '1. ', ''),
+      (Icons.format_quote, 'Quote', '> ', ''),
+    ],
+  ];
+
+  final _focusNode = FocusNode();
+  bool _focused = false;
+
+  /// The editor's own controller, while it is given none.
+  TextEditingController? _own;
+
+  TextEditingController get _controller => widget.controller ?? _own!;
 
   @override
   void initState() {
     super.initState();
-    _controller = widget.controller ?? TextEditingController();
+    if (widget.controller == null) _own = TextEditingController();
+    _focusNode.addListener(_handleFocus);
   }
 
   @override
   void didUpdateWidget(RefractionRichEditor oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.controller != oldWidget.controller) {
-      if (oldWidget.controller == null) {
-        // If the old widget passed a controller but the new one doesn't,
-        // we take over its text if we can, or just start fresh.
-        final text = _controller.text;
-        _controller = TextEditingController(text: text);
-      } else {
-        // If it used to be null and now we got one, or it's a new controller entirely.
-        if (oldWidget.controller == null) {
-          _controller.dispose();
-        }
-        _controller = widget.controller!;
-      }
+    if (widget.controller == null) {
+      // The text stays when its controller is taken away.
+      _own ??= TextEditingController.fromValue(oldWidget.controller!.value);
+    } else {
+      _own?.dispose();
+      _own = null;
     }
   }
 
   @override
   void dispose() {
-    if (widget.controller == null) {
-      _controller.dispose();
-    }
+    _own?.dispose();
+    _focusNode.dispose();
     super.dispose();
   }
 
-  /// Injects markdown formatting at the current selection.
-  void _insertMarkdown(String prefix, [String suffix = '']) {
+  void _handleFocus() => setState(() => _focused = _focusNode.hasFocus);
+
+  /// Puts markdown around the selected text, or around the caret.
+  void _insertMarkdown(String prefix, String suffix) {
     final text = _controller.text;
     final selection = _controller.selection;
+    // A text that never had the focus has no caret yet: it goes on at its end.
+    final start = selection.isValid ? selection.start : text.length;
+    final end = selection.isValid ? selection.end : text.length;
+    final selected = text.substring(start, end);
+    final caret =
+        start +
+        prefix.length +
+        (selected.isEmpty ? 0 : selected.length + suffix.length);
 
-    if (!selection.isValid || selection.start < 0 || selection.end < 0) {
-      // Just append at end
-      _controller.text = text + prefix + suffix;
-      _controller.selection = TextSelection.collapsed(
-        offset: _controller.text.length,
-      );
-      if (widget.onChanged != null) widget.onChanged!(_controller.text);
-      return;
-    }
-
-    final start = selection.start;
-    final end = selection.end;
-
-    final selectedText = text.substring(start, end);
-    final newText = text.replaceRange(
-      start,
-      end,
-      '$prefix$selectedText$suffix',
+    _controller.value = TextEditingValue(
+      text: text.replaceRange(start, end, '$prefix$selected$suffix'),
+      selection: TextSelection.collapsed(offset: caret),
     );
-
-    _controller.text = newText;
-
-    // Position cursor appropriately.
-    if (selectedText.isEmpty) {
-      // Empty selection: put cursor between prefix and suffix
-      _controller.selection = TextSelection.collapsed(
-        offset: start + prefix.length,
-      );
-    } else {
-      // Selected text: keep text selected along with markdown,
-      // or collapse to end. We'll collapse to end here for simplicity.
-      _controller.selection = TextSelection.collapsed(
-        offset: start + prefix.length + selectedText.length + suffix.length,
-      );
-    }
-
-    if (widget.onChanged != null) {
-      widget.onChanged!(_controller.text);
-    }
-  }
-
-  Widget _buildToolbarButton(
-    IconData icon,
-    String tooltip,
-    VoidCallback onPressed,
-    Color iconColor,
-  ) {
-    return Tooltip(
-      message: tooltip,
-      child: RefractionButton(
-        variant: RefractionButtonVariant.ghost,
-        size: RefractionButtonSize.icon,
-        onPressed: onPressed,
-        child: Icon(icon, size: 16, color: iconColor),
-      ),
-    );
-  }
-
-  Widget _buildDivider(Color color) {
-    return Container(
-      width: 1,
-      height: 16,
-      color: color,
-      margin: const EdgeInsets.symmetric(horizontal: 4),
-    );
+    _focusNode.requestFocus();
+    widget.onChanged?.call(_controller.text);
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context).data;
-    final colors = theme.colors;
+    final data = RefractionTheme.of(context).data;
+    final colors = data.colors;
+    final style = RefractionComponentStyle.resolve(context, widget.style);
+    final width = style?.borderWidth ?? data.borderWidth;
+    final divider = style?.dividerColor ?? colors.border;
+    final radius = style?.borderRadius ?? BorderRadius.circular(data.radiusSm);
+    final text = fieldText(
+      data.resolvedTypography.body.merge(style?.textStyle),
+    ).copyWith(color: style?.foreground ?? colors.foreground);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.background,
-        border: Border.all(color: colors.border),
-        borderRadius: BorderRadius.circular(theme.borderRadius),
-        boxShadow: theme.softShadow,
-      ),
+    return FieldFrame(
+      focused: _focused,
+      disabled: false,
+      onTap: _focusNode.requestFocus,
+      background: style?.background,
+      borderColor: style?.borderColor,
+      hoverBorderColor: style?.hoverBorderColor,
+      focusRingColor: style?.focusRingColor,
+      borderWidth: width,
+      borderRadius: radius,
+      shadow: style?.shadow ?? data.elevationSm,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Toolbar
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: colors.border)),
-              color: colors.muted.withValues(alpha: 0.3),
-              borderRadius: BorderRadius.vertical(
-                top: Radius.circular(theme.borderRadius),
+          Semantics(
+            container: true,
+            explicitChildNodes: true,
+            label: 'Formatting options',
+            child: Container(
+              padding: EdgeInsets.all(data.spacingXs),
+              decoration: BoxDecoration(
+                color: style?.toolbarBackground,
+                borderRadius: innerCorners(
+                  radius,
+                  width,
+                ).copyWith(bottomLeft: Radius.zero, bottomRight: Radius.zero),
+              ),
+              child: Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: data.spacingXs / 2,
+                children: [
+                  for (final (i, group) in _actions.indexed) ...[
+                    if (i > 0)
+                      Container(
+                        width: width,
+                        height: data.spacingLg,
+                        color: divider,
+                        margin: EdgeInsets.symmetric(
+                          horizontal: data.spacingXs,
+                        ),
+                      ),
+                    for (final (icon, label, prefix, suffix) in group)
+                      EditorToolButton(
+                        icon: icon,
+                        label: label,
+                        color: style?.iconColor ?? style?.foreground,
+                        onPressed: () => _insertMarkdown(prefix, suffix),
+                      ),
+                  ],
+                ],
               ),
             ),
-            child: Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 2,
-              children: [
-                _buildToolbarButton(
-                  Icons.format_bold,
-                  'Bold',
-                  () => _insertMarkdown('**', '**'),
-                  colors.foreground,
-                ),
-                _buildToolbarButton(
-                  Icons.format_italic,
-                  'Italic',
-                  () => _insertMarkdown('_', '_'),
-                  colors.foreground,
-                ),
-                _buildToolbarButton(
-                  Icons.strikethrough_s,
-                  'Strikethrough',
-                  () => _insertMarkdown('~~', '~~'),
-                  colors.foreground,
-                ),
-                _buildDivider(colors.border),
-                _buildToolbarButton(
-                  Icons.code,
-                  'Code',
-                  () => _insertMarkdown('`', '`'),
-                  colors.foreground,
-                ),
-                _buildToolbarButton(
-                  Icons.link,
-                  'Link',
-                  () => _insertMarkdown('[', '](url)'),
-                  colors.foreground,
-                ),
-                _buildDivider(colors.border),
-                _buildToolbarButton(
-                  Icons.format_list_bulleted,
-                  'Bullet List',
-                  () => _insertMarkdown('- '),
-                  colors.foreground,
-                ),
-                _buildToolbarButton(
-                  Icons.format_list_numbered,
-                  'Numbered List',
-                  () => _insertMarkdown('1. '),
-                  colors.foreground,
-                ),
-                _buildToolbarButton(
-                  Icons.format_quote,
-                  'Quote',
-                  () => _insertMarkdown('> '),
-                  colors.foreground,
-                ),
-              ],
-            ),
           ),
-          // Editor Area
+          Container(height: width, color: divider),
           Padding(
-            padding: const EdgeInsets.all(12.0),
-            child: TextField(
-              controller: _controller,
-              onChanged: widget.onChanged,
-              minLines: widget.minLines,
-              maxLines: widget.maxLines,
-              style: theme.textStyle,
-              decoration: InputDecoration(
-                hintText: widget.placeholder,
-                hintStyle: theme.textStyle.copyWith(
-                  color: colors.mutedForeground,
+            padding:
+                style?.padding ??
+                EdgeInsets.symmetric(
+                  horizontal: data.spacingMd,
+                  vertical: data.spacingSm,
                 ),
-                border: InputBorder.none,
-                isDense: true,
-                contentPadding: EdgeInsets.zero,
+            child: EditorTextTheme(
+              child: Semantics(
+                label: 'Rich text',
+                child: TextField(
+                  controller: _controller,
+                  focusNode: _focusNode,
+                  onChanged: widget.onChanged,
+                  minLines: widget.minLines,
+                  maxLines: widget.maxLines,
+                  style: text,
+                  cursorColor: colors.primary,
+                  decoration: InputDecoration.collapsed(
+                    hintText: widget.placeholder,
+                    hintStyle: text.copyWith(
+                      color: style?.placeholderColor ?? colors.placeholder,
+                    ),
+                  ).copyWith(isDense: true),
+                ),
               ),
             ),
           ),

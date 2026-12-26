@@ -1,5 +1,142 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import '../internal/choice_area.dart';
+import '../internal/choice_keys.dart';
+import '../internal/focus_ring.dart';
+import '../internal/pointer_focus.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import '../theme/refraction_theme_data.dart';
+
+/// The look of [RefractionEditorTabs], down to the pixel. What a field leaves
+/// out comes from the theme's tokens.
+class RefractionEditorTabsStyle
+    extends RefractionComponentStyle<RefractionEditorTabsStyle> {
+  /// The bar.
+  final Color? background;
+
+  /// The height of the bar. Text that is scaled up may need more.
+  final double? height;
+
+  /// The line under the bar and at the sides of the open tab.
+  final Color? borderColor;
+
+  /// The width of those lines.
+  final double? borderWidth;
+
+  /// The ring inside the tab that has the keyboard's focus.
+  final Color? focusRingColor;
+
+  /// The fill of a tab under the pointer.
+  final Color? hoverBackground;
+
+  /// The fill of the open tab. The same as the editor below it, so that the two
+  /// read as one.
+  final Color? selectedBackground;
+
+  /// The name and icon of a tab.
+  final Color? foreground;
+
+  /// The name and icon of a tab under the pointer.
+  final Color? hoverForeground;
+
+  /// The name and icon of the open tab.
+  final Color? selectedForeground;
+
+  /// The line along the top of the open tab.
+  final Color? selectedLineColor;
+
+  /// The width of that line. Zero leaves it out.
+  final double? selectedLineWidth;
+
+  /// The corners of a tab.
+  final BorderRadius? tabBorderRadius;
+
+  /// The room left and right in a tab.
+  final double? tabPadding;
+
+  /// The room between the icon, the name and the dot.
+  final double? gap;
+
+  /// The size of an icon that has none of its own.
+  final double? iconSize;
+
+  /// The dot of a file with unsaved changes.
+  final Color? dotColor;
+
+  /// The size of the dot.
+  final double? dotSize;
+
+  /// The size of the close button.
+  final double? closeSize;
+
+  /// The corners of the close button.
+  final BorderRadius? closeBorderRadius;
+
+  /// The fill of the close button under the pointer.
+  final Color? closeHoverBackground;
+
+  /// The names, on top of the theme's. Their color is one of the foregrounds.
+  final TextStyle? textStyle;
+
+  /// Creates a style. Everything is optional.
+  const RefractionEditorTabsStyle({
+    this.background,
+    this.height,
+    this.borderColor,
+    this.borderWidth,
+    this.focusRingColor,
+    this.hoverBackground,
+    this.selectedBackground,
+    this.foreground,
+    this.hoverForeground,
+    this.selectedForeground,
+    this.selectedLineColor,
+    this.selectedLineWidth,
+    this.tabBorderRadius,
+    this.tabPadding,
+    this.gap,
+    this.iconSize,
+    this.dotColor,
+    this.dotSize,
+    this.closeSize,
+    this.closeBorderRadius,
+    this.closeHoverBackground,
+    this.textStyle,
+  });
+
+  @override
+  RefractionEditorTabsStyle merge(RefractionEditorTabsStyle? other) {
+    if (other == null) return this;
+    return RefractionEditorTabsStyle(
+      background: background ?? other.background,
+      height: height ?? other.height,
+      borderColor: borderColor ?? other.borderColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+      hoverBackground: hoverBackground ?? other.hoverBackground,
+      selectedBackground: selectedBackground ?? other.selectedBackground,
+      foreground: foreground ?? other.foreground,
+      hoverForeground: hoverForeground ?? other.hoverForeground,
+      selectedForeground: selectedForeground ?? other.selectedForeground,
+      selectedLineColor: selectedLineColor ?? other.selectedLineColor,
+      selectedLineWidth: selectedLineWidth ?? other.selectedLineWidth,
+      tabBorderRadius: tabBorderRadius ?? other.tabBorderRadius,
+      tabPadding: tabPadding ?? other.tabPadding,
+      gap: gap ?? other.gap,
+      iconSize: iconSize ?? other.iconSize,
+      dotColor: dotColor ?? other.dotColor,
+      dotSize: dotSize ?? other.dotSize,
+      closeSize: closeSize ?? other.closeSize,
+      closeBorderRadius: closeBorderRadius ?? other.closeBorderRadius,
+      closeHoverBackground: closeHoverBackground ?? other.closeHoverBackground,
+      textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
+    );
+  }
+}
 
 /// A single tab entry in the editor tab bar.
 class EditorTabData {
@@ -18,6 +155,7 @@ class EditorTabData {
   /// Whether the tab shows a close button.
   final bool closable;
 
+  /// Creates the entry of one open file.
   const EditorTabData({
     required this.id,
     required this.label,
@@ -28,7 +166,11 @@ class EditorTabData {
 }
 
 /// An IDE-style open-file tab bar.
-class RefractionEditorTabs extends StatelessWidget {
+///
+/// Tab stops at the bar once; the arrow keys, Home and End change the file, and
+/// Delete closes one that can be closed. A bar that is too narrow for its tabs
+/// scrolls.
+class RefractionEditorTabs extends StatefulWidget {
   /// The list of tab entries to render.
   final List<EditorTabData> tabs;
 
@@ -41,157 +183,417 @@ class RefractionEditorTabs extends StatelessWidget {
   /// Called when the user clicks the close button on a tab.
   final void Function(String id)? onClose;
 
+  /// The look of this one bar, before the theme's own editor tabs style.
+  final RefractionEditorTabsStyle? style;
+
+  /// Creates the bar of the open files.
   const RefractionEditorTabs({
     super.key,
     required this.tabs,
     required this.activeId,
     required this.onSelect,
     this.onClose,
+    this.style,
   });
 
   @override
+  State<RefractionEditorTabs> createState() => _RefractionEditorTabsState();
+}
+
+class _RefractionEditorTabsState extends State<RefractionEditorTabs> {
+  final _keys = ChoiceKeys();
+
+  /// Whether the keyboard closed the last tab. The focus then goes on to the
+  /// file that is open.
+  bool _closedByKey = false;
+
+  int get _open => widget.tabs.indexWhere((tab) => tab.id == widget.activeId);
+
+  bool _canClose(EditorTabData tab) => tab.closable && widget.onClose != null;
+
+  @override
+  void didUpdateWidget(RefractionEditorTabs oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_closedByKey && widget.tabs.length < oldWidget.tabs.length) {
+      _closedByKey = false;
+      final open = _open;
+      if (open >= 0) _keys[open].requestFocus();
+    }
+  }
+
+  @override
+  void dispose() {
+    _keys.dispose();
+    super.dispose();
+  }
+
+  KeyEventResult _onKey(KeyEvent event) {
+    if (event is KeyDownEvent &&
+        event.logicalKey == LogicalKeyboardKey.delete) {
+      for (final (index, tab) in widget.tabs.indexed) {
+        if (!_keys[index].hasFocus || !_canClose(tab)) continue;
+        _closedByKey = true;
+        widget.onClose!(tab.id);
+        return KeyEventResult.handled;
+      }
+    }
+    return _keys.onKey(
+      event,
+      direction: Directionality.of(context),
+      onMove: (index) => widget.onSelect(widget.tabs[index].id),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context).data;
-    final colors = theme.colors;
+    final theme = context.refractionTheme;
+    final look = _Look(
+      theme,
+      RefractionComponentStyle.resolve(context, widget.style),
+    );
+    final tabs = widget.tabs;
+    _keys.update(count: tabs.length, chosen: _open);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.muted.withValues(alpha: 0.4),
-        border: Border(
-          bottom: BorderSide(color: colors.border),
-        ),
-      ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: tabs.map((tab) {
-            final isActive = tab.id == activeId;
-
-            return _EditorTabItem(
-              tab: tab,
-              isActive: isActive,
-              onSelect: () => onSelect(tab.id),
-              onClose: onClose != null ? () => onClose!(tab.id) : null,
-            );
-          }).toList(),
+    return ChoiceKeyListener(
+      onKeyEvent: (_, event) => _onKey(event),
+      child: PointerFocus(
+        // The open tab lies over the line, the others leave it visible.
+        builder: (context, pressed) => DecoratedBox(
+          decoration: BoxDecoration(
+            color: look.style?.background ?? theme.colors.muted,
+            border: look.borderWidth > 0
+                ? Border(
+                    bottom: BorderSide(
+                      color: look.borderColor,
+                      width: look.borderWidth,
+                    ),
+                  )
+                : null,
+          ),
+          // As wide as there is room, or as its tabs where the room has no end.
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            heightFactor: 1,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Semantics(
+                container: true,
+                explicitChildNodes: true,
+                role: tabs.isEmpty ? null : SemanticsRole.tabBar,
+                child: Row(
+                  children: [
+                    for (final (index, tab) in tabs.indexed)
+                      _EditorTab(
+                        key: ValueKey(tab.id),
+                        tab: tab,
+                        look: look,
+                        first: index == 0,
+                        open: tab.id == widget.activeId,
+                        focusNode: _keys[index],
+                        ringShown: !pressed,
+                        onSelect: () => widget.onSelect(tab.id),
+                        onClose: _canClose(tab)
+                            ? () => widget.onClose!(tab.id)
+                            : null,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-class _EditorTabItem extends StatefulWidget {
+/// What all tabs of a bar are drawn with.
+class _Look {
+  const _Look(this.theme, this.style);
+
+  final RefractionThemeData theme;
+  final RefractionEditorTabsStyle? style;
+
+  Color get borderColor => style?.borderColor ?? theme.colors.border;
+  double get borderWidth =>
+      style?.borderWidth ?? math.max(1, theme.borderWidth);
+  double get padding => style?.tabPadding ?? theme.spacingMd;
+  double get gap => style?.gap ?? theme.spacingSm;
+  double get dotSize => style?.dotSize ?? 8;
+  double get closeSize => style?.closeSize ?? 20;
+
+  Color foreground({required bool open, required bool hovered}) => open
+      ? style?.selectedForeground ?? theme.colors.foreground
+      : hovered
+      ? style?.hoverForeground ?? theme.colors.foreground
+      : style?.foreground ?? theme.colors.mutedForeground;
+}
+
+/// One open file.
+class _EditorTab extends StatefulWidget {
   final EditorTabData tab;
-  final bool isActive;
+  final _Look look;
+  final bool first;
+  final bool open;
+  final FocusNode focusNode;
+  final bool ringShown;
   final VoidCallback onSelect;
   final VoidCallback? onClose;
 
-  const _EditorTabItem({
+  const _EditorTab({
+    super.key,
     required this.tab,
-    required this.isActive,
+    required this.look,
+    required this.first,
+    required this.open,
+    required this.focusNode,
+    required this.ringShown,
     required this.onSelect,
-    this.onClose,
+    required this.onClose,
   });
 
   @override
-  State<_EditorTabItem> createState() => _EditorTabItemState();
+  State<_EditorTab> createState() => _EditorTabState();
 }
 
-class _EditorTabItemState extends State<_EditorTabItem> {
-  bool _isHovered = false;
+class _EditorTabState extends State<_EditorTab> {
+  final _mouse = RendererBinding.instance.mouseTracker;
+  bool _hovered = false;
+  bool _closeHovered = false;
 
   @override
   Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context).data;
+    final look = widget.look;
+    final theme = look.theme;
+    final style = look.style;
     final colors = theme.colors;
+    final tab = widget.tab;
+    final onClose = widget.onClose;
+    final duration = motionOf(context);
+    final radius = style?.tabBorderRadius ?? BorderRadius.zero;
+    final foreground = look.foreground(open: widget.open, hovered: _hovered);
+    final hoverFill =
+        style?.hoverBackground ?? colors.background.withValues(alpha: 0.5);
 
-    final fontColor = widget.isActive ? colors.foreground : colors.mutedForeground;
-    final bgColor = widget.isActive
-        ? colors.background
-        : (_isHovered ? colors.background.withValues(alpha: 0.6) : Colors.transparent);
+    final dot = DecoratedBox(
+      decoration: BoxDecoration(
+        color: style?.dotColor ?? colors.warning,
+        shape: BoxShape.circle,
+      ),
+      child: SizedBox.square(dimension: look.dotSize),
+    );
 
-    // active tab border: bottom is same as background, others are border color
-    final border = Border(
-      top: BorderSide(color: widget.isActive ? colors.border : Colors.transparent),
-      left: BorderSide(color: widget.isActive ? colors.border : Colors.transparent),
-      right: BorderSide(color: widget.isActive ? colors.border : Colors.transparent),
-      bottom: BorderSide(
-        color: widget.isActive ? colors.primary : Colors.transparent,
-        width: 2.0,
+    final content = ConstrainedBox(
+      constraints: BoxConstraints(
+        minHeight: style?.height ?? theme.controlHeightMd,
+      ),
+      // The tab has said its name already.
+      child: ExcludeSemantics(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: look.gap,
+          children: [
+            if (tab.icon case final icon?)
+              IconTheme.merge(
+                data: IconThemeData(
+                  size: style?.iconSize ?? 16,
+                  color: foreground,
+                ),
+                child: icon,
+              ),
+            Text(
+              tab.label,
+              maxLines: 1,
+              style: theme.resolvedTypography.body
+                  .copyWith(
+                    fontWeight: theme.resolvedTypography.label.fontWeight,
+                  )
+                  .merge(style?.textStyle)
+                  .copyWith(color: foreground),
+            ),
+          ],
+        ),
       ),
     );
 
-    return MouseRegion(
-      onEnter: (_) => setState(() => _isHovered = true),
-      onExit: (_) => setState(() => _isHovered = false),
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: widget.onSelect,
-        behavior: HitTestBehavior.opaque,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          decoration: BoxDecoration(
-            color: bgColor,
-            border: border,
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
+    final Widget end;
+    if (onClose == null) {
+      end = tab.dirty
+          ? Padding(
+              padding: EdgeInsetsDirectional.only(
+                start: look.gap,
+                end: look.padding,
+              ),
+              child: dot,
+            )
+          : SizedBox(width: look.padding);
+    } else {
+      end = ListenableBuilder(
+        listenable: _mouse,
+        builder: (context, _) {
+          final touch = !_mouse.mouseIsConnected;
+          // The dot stands where the close button is and gives way to it under
+          // the pointer. Touch has no hover, so there both show.
+          final closeShown = touch || _hovered || (widget.open && !tab.dirty);
+          return Row(
             children: [
-              if (widget.tab.icon != null) ...[
-                widget.tab.icon!,
-                const SizedBox(width: 6),
-              ],
-              Text(
-                widget.tab.label,
-                style: theme.textStyle.copyWith(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: fontColor,
+              if (tab.dirty && touch)
+                Padding(
+                  padding: EdgeInsetsDirectional.only(start: look.gap),
+                  child: dot,
+                ),
+              SizedBox(
+                width: look.closeSize + look.padding,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    if (tab.dirty && !touch)
+                      AnimatedOpacity(
+                        duration: duration,
+                        opacity: _hovered ? 0 : 1,
+                        child: dot,
+                      ),
+                    Semantics(
+                      container: true,
+                      button: true,
+                      label: 'Close ${tab.label}',
+                      onTap: onClose,
+                      excludeSemantics: true,
+                      child: AnimatedOpacity(
+                        duration: duration,
+                        opacity: closeShown ? 1 : 0,
+                        // What cannot be seen cannot be pressed: the press
+                        // then opens the file.
+                        child: _close(closeShown ? onClose : null, duration),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              if (widget.tab.dirty) ...[
-                const SizedBox(width: 6),
-                Container(
-                  width: 6,
-                  height: 6,
-                  decoration: const BoxDecoration(
-                    color: Colors.amber,
-                    shape: BoxShape.circle,
+            ],
+          );
+        },
+      );
+    }
+
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Semantics(
+        container: true,
+        role: SemanticsRole.tab,
+        selected: widget.open,
+        label: tab.dirty ? '${tab.label}, unsaved changes' : tab.label,
+        child: ChoiceArea(
+          focusNode: widget.focusNode,
+          onPressed: widget.onSelect,
+          builder: (context, _, focused) => ClipRRect(
+            borderRadius: radius,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  // Above the line under the bar, which only the open tab
+                  // covers.
+                  bottom: widget.open ? 0 : look.borderWidth,
+                  child: AnimatedContainer(
+                    duration: duration,
+                    color: widget.open
+                        ? style?.selectedBackground ?? colors.background
+                        : _hovered
+                        ? hoverFill
+                        : hoverFill.withValues(alpha: 0),
                   ),
                 ),
-              ],
-              if (widget.tab.closable && widget.onClose != null) ...[
-                const SizedBox(width: 6),
-                // Close button only visible on hover or if active
-                Opacity(
-                  opacity: (widget.isActive || _isHovered) ? 1.0 : 0.0,
-                  child: MouseRegion(
-                    cursor: SystemMouseCursors.click,
-                    child: GestureDetector(
-                      onTap: () {
-                        widget.onClose?.call();
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.all(2),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(theme.borderRadius),
-                        ),
-                        child: Text(
-                          '×',
-                          style: theme.textStyle.copyWith(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: colors.mutedForeground,
-                          ),
-                        ),
-                      ),
+                if (widget.open && look.borderWidth > 0) ...[
+                  // The bar's own edge stands before the first one.
+                  if (!widget.first) _side(look, start: true),
+                  _side(look, start: false),
+                ],
+                if (widget.open && style?.selectedLineWidth != 0)
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: style?.selectedLineWidth ?? 2,
+                    child: ColoredBox(
+                      color: style?.selectedLineColor ?? colors.primary,
+                    ),
+                  ),
+                Padding(
+                  padding: EdgeInsetsDirectional.only(start: look.padding),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [content, end],
+                  ),
+                ),
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration:
+                          focusRing(
+                            shown: focused && widget.ringShown,
+                            color: style?.focusRingColor ?? colors.ring,
+                            width: theme.focusRingWidth,
+                            borderRadius: radius,
+                            gap: -theme.focusRingWidth,
+                          ) ??
+                          const BoxDecoration(),
                     ),
                   ),
                 ),
               ],
-            ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  static Widget _side(_Look look, {required bool start}) =>
+      PositionedDirectional(
+        top: 0,
+        bottom: 0,
+        start: start ? 0 : null,
+        end: start ? null : 0,
+        width: look.borderWidth,
+        child: ColoredBox(color: look.borderColor),
+      );
+
+  Widget _close(VoidCallback? onClose, Duration duration) {
+    final look = widget.look;
+    final hoverFill =
+        look.style?.closeHoverBackground ??
+        look.theme.colors.foreground.withValues(alpha: 0.1);
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _closeHovered = true),
+      onExit: (_) => setState(() => _closeHovered = false),
+      // The press leaves the focus where it is, in the editor or on a tab.
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onClose,
+        child: SizedBox(
+          width: look.closeSize + look.padding,
+          height: look.style?.height ?? look.theme.controlHeightMd,
+          child: Center(
+            child: AnimatedContainer(
+              duration: duration,
+              width: look.closeSize,
+              height: look.closeSize,
+              decoration: BoxDecoration(
+                color: _closeHovered
+                    ? hoverFill
+                    : hoverFill.withValues(alpha: 0),
+                borderRadius:
+                    look.style?.closeBorderRadius ??
+                    BorderRadius.circular(math.min(4, look.theme.radiusSm)),
+              ),
+              child: Icon(
+                Icons.close,
+                size: look.closeSize * 0.7,
+                color: look.foreground(open: false, hovered: _closeHovered),
+              ),
+            ),
           ),
         ),
       ),

@@ -1,90 +1,49 @@
 import * as React from 'react'
-import {
-  createLinearScale,
-  computeExtent,
-  combineDimensions,
-  formatTick,
-} from '@refraction-ui/charts'
+import { chartsClasses, computeScatter, formatChartValue, markAttributes, DEFAULT_SERIES_COLOR } from '@refraction-ui/charts'
 import type { Margin } from '@refraction-ui/charts'
+import { Chart } from './chart.js'
+import { usePlot } from './chart-context.js'
+import { PlotAxes } from './plot-axes.js'
+import type { ChartSvgAttributes } from './svg.js'
 
-export interface ScatterPlotProps<T = unknown> {
+export interface ScatterPlotProps<T = unknown> extends ChartSvgAttributes {
   data: T[]
   x: (d: T) => number
   y: (d: T) => number
   width?: number
   height?: number
   r?: number
+  /** Any CSS colour. The theme's first chart colour by default. */
   fill?: string
+  /** What a point stands for. It is said before its two values. */
+  label?: (d: T) => string
   margin?: Partial<Margin>
   className?: string
 }
 
-export function ScatterPlot<T>({
-  data,
-  x,
-  y,
-  width = 600,
-  height = 400,
-  r = 4,
-  fill = 'steelblue',
-  margin,
-  className,
-}: ScatterPlotProps<T>) {
-  const dimensions = combineDimensions({ width, height, margin })
-  const { boundedWidth, boundedHeight } = dimensions
+type ScatterPointsProps<T> = Pick<ScatterPlotProps<T>, 'data' | 'x' | 'y' | 'label'> & { r: number; fill: string }
 
-  const xValues = data.map(x)
-  const yValues = data.map(y)
-  const [xMin, xMax] = computeExtent(xValues)
-  const [yMin, yMax] = computeExtent(yValues)
+export function ScatterPlot<T>({ data, x, y, r = 4, fill = DEFAULT_SERIES_COLOR, label, ...rest }: ScatterPlotProps<T>) {
+  return (
+    <Chart {...rest}>
+      <ScatterPoints data={data} x={x} y={y} r={r} fill={fill} label={label} />
+    </Chart>
+  )
+}
 
-  const xScale = createLinearScale([xMin, xMax], [0, boundedWidth])
-  const yScale = createLinearScale([yMin, yMax], [boundedHeight, 0])
-
-  const xTicks = xScale.ticks(5)
-  const yTicks = yScale.ticks(5)
+function ScatterPoints<T>({ data, x, y, r, fill, label }: ScatterPointsProps<T>) {
+  const plot = usePlot()
+  const xs = data.map(x)
+  const ys = data.map(y)
+  const { points, xTicks, yTicks } = computeScatter(xs, ys, plot.width, plot.height, { thin: true })
 
   return (
-    <svg width={width} height={height} className={className}>
-      <g transform={`translate(${dimensions.margin.left},${dimensions.margin.top})`}>
-        {data.map((d, i) => (
-          <circle
-            key={i}
-            cx={xScale(x(d))}
-            cy={yScale(y(d))}
-            r={r}
-            fill={fill}
-          />
-        ))}
-        {/* X Axis */}
-        <g transform={`translate(0,${boundedHeight})`}>
-          {xTicks.map((tick, i) => {
-            const px = xScale(tick)
-            return (
-              <g key={i} transform={`translate(${px},0)`}>
-                <line y2={6} stroke="currentColor" />
-                <text y={18} textAnchor="middle" fontSize={10} fill="currentColor">
-                  {formatTick(tick, 'number')}
-                </text>
-              </g>
-            )
-          })}
-        </g>
-        {/* Y Axis */}
-        <g>
-          {yTicks.map((tick, i) => {
-            const py = yScale(tick)
-            return (
-              <g key={i} transform={`translate(0,${py})`}>
-                <line x2={-6} stroke="currentColor" />
-                <text x={-9} dy="0.32em" textAnchor="end" fontSize={10} fill="currentColor">
-                  {formatTick(tick, 'number')}
-                </text>
-              </g>
-            )
-          })}
-        </g>
-      </g>
-    </svg>
+    <PlotAxes xTicks={xTicks} yTicks={yTicks} {...plot}>
+      {points.map((point, i) => {
+        const value = `${formatChartValue(xs[i])}, ${formatChartValue(ys[i])}`
+        const mark = markAttributes({ ...point, reachX: r, reachY: r, label: label?.(data[i]), value })
+        return <circle key={i} className={chartsClasses.point} cx={point.x} cy={point.y} r={r} fill={fill} {...mark} />
+      })}
+    </PlotAxes>
   )
 }

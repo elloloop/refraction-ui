@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../internal/notice_panel.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
 /// Visual tone for a [RefractionAlert].
@@ -6,42 +9,146 @@ import '../theme/refraction_theme.dart';
 /// Selects the color palette — background, foreground, border — applied to
 /// the alert. See [RefractionAlert] for typical usage.
 enum RefractionAlertVariant {
-  /// Neutral informational tone using muted theme tokens.
+  /// A notice without a status, in the muted colors of the theme.
   ///
   /// Best for general announcements that do not imply success or failure.
   standard,
 
   /// Indicates an error or destructive condition.
   ///
-  /// Painted with [RefractionColors.destructive]. Use for failures, deletions,
-  /// or other negative outcomes the user should not miss.
+  /// A tint of [RefractionColors.destructive] with words in
+  /// [RefractionColors.destructiveText]. Use for failures, deletions, or other
+  /// negative outcomes the user should not miss.
   destructive,
 
   /// Indicates a non-blocking warning the user should consider.
   ///
-  /// Painted with an orange palette. Use for cautions, deprecations, or
+  /// A tint of [RefractionColors.warning] with words in
+  /// [RefractionColors.warningText]. Use for cautions, deprecations, or
   /// "are you sure?" notices that are not yet errors.
   warning,
 
   /// Indicates a successful operation.
   ///
-  /// Painted with [RefractionColors.primary]. Use to confirm a completed
-  /// action.
+  /// A tint of [RefractionColors.success] with words in
+  /// [RefractionColors.successText]. Use to confirm a completed action.
   success,
+}
+
+/// The look of an [RefractionAlert], down to the pixel.
+///
+/// What a field leaves out comes from the theme's tokens. [variants] corrects
+/// single variants, and wins over the fields beside it.
+class RefractionAlertStyle
+    extends RefractionComponentStyle<RefractionAlertStyle> {
+  /// The fill.
+  final Color? background;
+
+  /// The icon and the title.
+  final Color? foreground;
+
+  /// The text under the title.
+  final Color? descriptionColor;
+
+  /// The outline.
+  final Color? borderColor;
+
+  /// The outline's width.
+  final double? borderWidth;
+
+  /// The corners.
+  final BorderRadius? borderRadius;
+
+  /// The shadow. There is none by default.
+  final List<BoxShadow>? shadow;
+
+  /// The room around the content.
+  final EdgeInsetsGeometry? padding;
+
+  /// The room between the icon, the text and what follows it.
+  final double? gap;
+
+  /// The size of the icon.
+  final double? iconSize;
+
+  /// The title, on top of the theme's body text. Its color is [foreground].
+  final TextStyle? titleStyle;
+
+  /// The text under the title, on top of the theme's body text. Its color is
+  /// [descriptionColor].
+  final TextStyle? descriptionStyle;
+
+  /// Corrections for single variants.
+  final Map<RefractionAlertVariant, RefractionAlertStyle> variants;
+
+  /// Creates a style. Everything is optional.
+  const RefractionAlertStyle({
+    this.background,
+    this.foreground,
+    this.descriptionColor,
+    this.borderColor,
+    this.borderWidth,
+    this.borderRadius,
+    this.shadow,
+    this.padding,
+    this.gap,
+    this.iconSize,
+    this.titleStyle,
+    this.descriptionStyle,
+    this.variants = const {},
+  });
+
+  @override
+  RefractionAlertStyle merge(RefractionAlertStyle? other) {
+    if (other == null) return this;
+    return RefractionAlertStyle(
+      background: background ?? other.background,
+      foreground: foreground ?? other.foreground,
+      descriptionColor: descriptionColor ?? other.descriptionColor,
+      borderColor: borderColor ?? other.borderColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      borderRadius: borderRadius ?? other.borderRadius,
+      shadow: shadow ?? other.shadow,
+      padding: padding ?? other.padding,
+      gap: gap ?? other.gap,
+      iconSize: iconSize ?? other.iconSize,
+      titleStyle: other.titleStyle?.merge(titleStyle) ?? titleStyle,
+      descriptionStyle:
+          other.descriptionStyle?.merge(descriptionStyle) ?? descriptionStyle,
+      variants: variants.isEmpty ? other.variants : variants,
+    );
+  }
+
+  /// The style of one alert: its variant's corrections, then the fields that
+  /// hold for every one.
+  RefractionAlertStyle of(RefractionAlertVariant variant) =>
+      variants[variant]?.merge(this) ?? this;
+
+  /// The style of one alert in [context], with [own] before the theme's.
+  static RefractionAlertStyle? resolve(
+    BuildContext context,
+    RefractionAlertStyle? own,
+    RefractionAlertVariant variant,
+  ) {
+    final themed = RefractionTheme.of(
+      context,
+    ).data.componentStyle<RefractionAlertStyle>()?.of(variant);
+    return own?.of(variant).merge(themed) ?? themed;
+  }
 }
 
 /// A prominent banner for surfacing status, warnings, or errors.
 ///
-/// Displays an optional [icon], a required [title], an optional [description],
-/// and an optional trailing [action] widget. The [variant] selects the color
-/// palette; see [RefractionAlertVariant] for guidance.
+/// Displays a required [title], an optional [description], and an optional
+/// trailing [action] widget. The [variant] selects the color palette and, for a
+/// status, the icon that tells it without color; see [RefractionAlertVariant]
+/// for guidance.
 ///
 /// Mirrors the shadcn-ui `Alert` component shipped in the React and
 /// Astro Refraction UI packages.
 ///
 /// ```dart
 /// RefractionAlert(
-///   icon: Icon(Icons.error_outline),
 ///   title: 'Could not save changes',
 ///   description: 'Please check your network connection and retry.',
 ///   variant: RefractionAlertVariant.destructive,
@@ -51,8 +158,13 @@ enum RefractionAlertVariant {
 /// See also `RefractionCallout` (`callout.dart`) for a stylized banner with
 /// its own variant set.
 class RefractionAlert extends StatelessWidget {
-  /// Optional leading icon, tinted to match [variant].
+  /// Leading icon in place of the one of the [variant], and tinted like it.
+  /// [RefractionAlertVariant.standard] has none of its own.
   final Widget? icon;
+
+  /// Whether there is an icon at all. Without one, say the status in words,
+  /// because color alone does not tell it to everyone.
+  final bool showIcon;
 
   /// Headline displayed in bold; the primary message.
   final String title;
@@ -68,98 +180,65 @@ class RefractionAlert extends StatelessWidget {
   /// `Retry` or `Dismiss`.
   final Widget? action;
 
+  /// The look of this one alert, before the theme's own alert style.
+  final RefractionAlertStyle? style;
+
   /// Creates a [RefractionAlert].
   ///
   /// [title] is required. All other slots are optional.
   const RefractionAlert({
     super.key,
     this.icon,
+    this.showIcon = true,
     required this.title,
     this.description,
     this.variant = RefractionAlertVariant.standard,
     this.action,
+    this.style,
   });
 
   @override
   Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context).data;
-
-    Color backgroundColor;
-    Color foregroundColor;
-    Color borderColor;
-
-    switch (variant) {
-      case RefractionAlertVariant.destructive:
-        backgroundColor = theme.colors.destructive.withValues(alpha: 0.1);
-        foregroundColor = theme.colors.destructive;
-        borderColor = theme.colors.destructive.withValues(alpha: 0.2);
-        break;
-      case RefractionAlertVariant.warning:
-        backgroundColor = Colors.orange.withValues(alpha: 0.1);
-        foregroundColor = Colors.orange;
-        borderColor = Colors.orange.withValues(alpha: 0.2);
-        break;
-      case RefractionAlertVariant.success:
-        backgroundColor = theme.colors.primary.withValues(alpha: 0.1);
-        foregroundColor = theme.colors.primary;
-        borderColor = theme.colors.primary.withValues(alpha: 0.2);
-        break;
-      case RefractionAlertVariant.standard:
-        backgroundColor = theme.colors.muted;
-        foregroundColor = theme.colors.foreground;
-        borderColor = theme.colors.border;
-        break;
-    }
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16.0),
-      decoration: BoxDecoration(
-        color: backgroundColor,
-        borderRadius: BorderRadius.circular(theme.borderRadius),
-        border: Border.all(color: borderColor),
+    final data = RefractionTheme.of(context).data;
+    final colors = data.colors;
+    final style = RefractionAlertStyle.resolve(context, this.style, variant);
+    final (look, defaultIcon) = switch (variant) {
+      RefractionAlertVariant.standard => (plainNotice(data), null),
+      RefractionAlertVariant.destructive => (
+        statusNotice(colors.destructive, colors.destructiveText),
+        const Icon(Icons.cancel_outlined),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (icon != null) ...[
-            IconTheme(
-              data: IconThemeData(color: foregroundColor, size: 20),
-              child: icon!,
-            ),
-            const SizedBox(width: 12),
-          ],
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: theme.textStyle.copyWith(
-                    color: foregroundColor,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14,
-                    height: 1.4,
-                  ),
-                ),
-                if (description != null) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    description!,
-                    style: theme.textStyle.copyWith(
-                      color: variant == RefractionAlertVariant.standard
-                          ? theme.colors.mutedForeground
-                          : foregroundColor.withValues(alpha: 0.8),
-                      fontSize: 14,
-                      height: 1.5,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          if (action != null) ...[const SizedBox(width: 12), action!],
-        ],
+      RefractionAlertVariant.warning => (
+        statusNotice(colors.warning, colors.warningText),
+        const Icon(Icons.warning_amber_rounded),
+      ),
+      RefractionAlertVariant.success => (
+        statusNotice(colors.success, colors.successText),
+        const Icon(Icons.check_circle_outline),
+      ),
+    };
+
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      child: NoticePanel(
+        data: data,
+        background: style?.background ?? look.background,
+        foreground: style?.foreground ?? look.foreground,
+        borderColor: style?.borderColor ?? look.border,
+        descriptionColor: style?.descriptionColor,
+        borderWidth: style?.borderWidth,
+        borderRadius: style?.borderRadius,
+        shadow: style?.shadow,
+        padding: style?.padding,
+        gap: style?.gap,
+        iconSize: style?.iconSize,
+        titleStyle: style?.titleStyle,
+        descriptionStyle: style?.descriptionStyle,
+        icon: showIcon ? icon ?? defaultIcon : null,
+        title: title,
+        description: description,
+        action: action,
       ),
     );
   }

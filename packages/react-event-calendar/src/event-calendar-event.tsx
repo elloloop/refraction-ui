@@ -1,5 +1,8 @@
 import * as React from 'react'
 import {
+  eventCalendarChipMetaClass,
+  eventCalendarEventBodyClass,
+  eventCalendarEventLeadClass,
   eventCalendarEventMetaClass,
   eventCalendarEventTitleClass,
   eventCalendarEventVariants,
@@ -11,7 +14,7 @@ import {
 export interface EventCalendarEventWiring {
   /** Register the button under its focus key (for arrow-key roving between events). */
   register: (key: string, node: HTMLButtonElement | null) => void
-  onSelect: (event: EventCalendarEvent) => void
+  onSelect: (event: EventCalendarEvent, element: HTMLButtonElement) => void
   onKeyDown: (event: React.KeyboardEvent<HTMLButtonElement>, key: string, date: string) => void
 }
 
@@ -55,6 +58,15 @@ export function EventCalendarEventButton({
   const color = event.color ?? 'primary'
   const meta = layout === 'timed' ? [text.time, event.category].filter(Boolean).join(' · ') : event.category
 
+  const words = (
+    <>
+      <span className={eventCalendarEventTitleClass}>{event.title}</span>
+      {meta && (
+        <span className={layout === 'chip' ? eventCalendarChipMetaClass : eventCalendarEventMetaClass}>{meta}</span>
+      )}
+    </>
+  )
+
   return (
     <button
       ref={register}
@@ -63,15 +75,16 @@ export function EventCalendarEventButton({
       data-event-key={focusKey}
       data-event-id={event.id}
       data-color={color}
+      data-continues-before={continuesBefore ? '' : undefined}
+      data-continues-after={continuesAfter ? '' : undefined}
       className={eventCalendarEventVariants({ color, layout })}
       style={style}
-      onClick={() => wiring.onSelect(event)}
+      onClick={(press) => wiring.onSelect(event, press.currentTarget)}
       onKeyDown={(keyEvent) => wiring.onKeyDown(keyEvent, focusKey, date)}
     >
       {continuesBefore && <span aria-hidden="true">{'‹'}</span>}
-      {lead && layout !== 'timed' && <span className="shrink-0 tabular-nums">{lead}</span>}
-      <span className={eventCalendarEventTitleClass}>{event.title}</span>
-      {meta && <span className={eventCalendarEventMetaClass}>{meta}</span>}
+      {lead && layout !== 'timed' && <span className={eventCalendarEventLeadClass}>{lead}</span>}
+      {layout === 'timed' ? <span className={eventCalendarEventBodyClass}>{words}</span> : words}
       {continuesAfter && (
         <span aria-hidden="true" className="ml-auto">
           {'›'}

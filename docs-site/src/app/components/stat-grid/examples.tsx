@@ -57,12 +57,12 @@ export function StatGridExamples({ section }: StatGridExamplesProps) {
         <StatGrid
           variant="card"
           layout="label-first"
-          columns="auto"
+          columns={4}
           items={[
             { id: 'revenue', value: '$48.2k', label: 'Revenue', tone: 'positive', description: '+12% vs last month' },
-            { id: 'orders', value: '1,284', label: 'Orders', description: 'Completed checkouts' },
+            { id: 'orders', value: '1,284', label: 'Orders', description: '+3% vs last month' },
             { id: 'refunds', value: '23', label: 'Refunds', tone: 'negative', description: '1.8% of orders' },
-            { id: 'pending', value: '7', label: 'Pending review', tone: 'caution', description: 'Older than 48h' },
+            { id: 'pending', value: '7', label: 'Pending review', tone: 'caution', description: 'Over 48 hours old' },
           ]}
         />
       </div>

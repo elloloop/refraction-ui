@@ -37,6 +37,26 @@ export function ChevronIcon({ direction, size }: { direction: ChevronDirection; 
   )
 }
 
+/** Options, still closed. */
+export function MoreIcon() {
+  return (
+    <Icon>
+      {[5, 12, 19].map((x) => (
+        <circle key={x} cx={x} cy="12" r="1.5" fill="currentColor" stroke="none" />
+      ))}
+    </Icon>
+  )
+}
+
+/** Closes the options. */
+export function CloseIcon() {
+  return (
+    <Icon>
+      <path d="M18 6 6 18M6 6l12 12" />
+    </Icon>
+  )
+}
+
 export function PinIcon() {
   return (
     <Icon>

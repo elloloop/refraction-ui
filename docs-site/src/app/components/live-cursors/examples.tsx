@@ -1,103 +1,105 @@
 'use client'
 
 import * as React from 'react'
-import { LiveCursors, Cursor } from '@refraction-ui/react-live-cursors'
-import { CURSOR_COLORS, assignCursorColor } from '@refraction-ui/react-live-cursors'
+import { assignCursorColor, CURSOR_COLORS, LiveCursors } from '@refraction-ui/react-live-cursors'
 import type { CursorData } from '@refraction-ui/react-live-cursors'
+import { StickyNote } from '@refraction-ui/react-sticky-note'
+import { Scenery } from '../scenery'
 
 interface LiveCursorsExamplesProps {
   section: 'labeled' | 'color-assignment' | 'canvas'
 }
 
+const frame = 'overflow-hidden rounded-[var(--card-radius,var(--radius))] border border-border bg-card'
+
 export function LiveCursorsExamples({ section }: LiveCursorsExamplesProps) {
   if (section === 'labeled') {
-    return <LabeledExample />
+    return <PageExample />
   }
 
   if (section === 'color-assignment') {
-    return <ColorAssignmentExample />
+    return <ColorExample />
   }
 
   if (section === 'canvas') {
-    return <CanvasExample />
+    return <BoardExample />
   }
 
   return null
 }
 
-function LabeledExample() {
-  const cursors: CursorData[] = [
-    { id: 'user-1', name: 'Maya', x: 60, y: 40, color: CURSOR_COLORS[0] },
-    { id: 'user-2', name: 'Kwame', x: 200, y: 110, color: CURSOR_COLORS[4] },
-    { id: 'user-3', name: 'Camille', x: 340, y: 60, color: CURSOR_COLORS[6] },
-  ]
-
+/** Three people on one page. */
+function PageExample() {
   return (
-    <div className="rounded-xl border border-border bg-card p-0 overflow-hidden">
-      <div className="relative h-48 bg-muted/30">
-        <LiveCursors cursors={cursors} />
-        <p className="absolute bottom-3 left-3 text-xs text-muted-foreground select-none">
-          Three collaborators on a shared surface
+    <div className={`relative grid h-80 sm:grid-cols-2 ${frame}`}>
+      <div className="p-6 sm:p-8">
+        <h3 className="text-lg font-semibold text-foreground">Three days by the water</h3>
+        <p className="mt-3 text-sm leading-6 text-muted-foreground">
+          Take the early ferry. The light is best before nine, and until noon the beach is still yours.
+        </p>
+        <p className="mt-3 text-sm leading-6 text-muted-foreground">
+          On the second day walk up to the lighthouse. The path is steep, but the bakery at the top opens at seven.
         </p>
       </div>
+      <Scenery scene="sea" className="size-full min-h-0" />
+      <LiveCursors
+        cursors={[
+          { id: 'maya', name: 'Maya', x: 252, y: 34 },
+          { id: 'kwame', name: 'Kwame', x: 156, y: 214 },
+          { id: 'camille', name: 'Camille', x: 560, y: 148 },
+        ]}
+      />
     </div>
   )
 }
 
-function ColorAssignmentExample() {
-  const ids = ['alice', 'bob', 'charlie', 'diana', 'evan', 'fiona', 'george', 'hannah']
+const people = ['Maya', 'Kwame', 'Camille', 'Imani', 'Theo', 'Mina', 'Omar', 'Ines']
 
+/** The colors, in the order they are given out. */
+function ColorExample() {
   return (
-    <div className="rounded-xl border border-border bg-card p-6 space-y-3">
-      <p className="text-sm text-muted-foreground">
-        Colors are assigned deterministically — same id, same color, every time.
-      </p>
-      <div className="flex flex-wrap gap-3">
-        {ids.map((id, index) => (
-          <div key={id} className="flex items-center gap-2">
-            <span
-              className="inline-block h-4 w-4 rounded-full"
-              style={{ backgroundColor: assignCursorColor(id, index) }}
-            />
-            <span className="text-sm font-medium text-foreground">{id}</span>
-          </div>
-        ))}
-      </div>
+    <div className={`grid grid-cols-2 gap-x-4 gap-y-3 p-6 sm:grid-cols-4 sm:p-8 ${frame}`}>
+      {people.map((name, index) => (
+        <div key={name} className="flex items-center gap-2.5 text-sm font-medium text-foreground">
+          <span
+            className="size-5 shrink-0 rounded-full"
+            data-brand-colour
+            style={{ backgroundColor: assignCursorColor(name, index) }}
+          />
+          {name}
+        </div>
+      ))}
     </div>
   )
 }
 
-function CanvasExample() {
+const note = { width: '10rem' }
+
+/** The reader moves one of the cursors. */
+function BoardExample() {
   const [cursors, setCursors] = React.useState<CursorData[]>([
-    { id: 'user-1', name: 'Maya', x: 80, y: 60 },
-    { id: 'user-2', name: 'Kwame', x: 280, y: 130 },
+    { id: 'maya', name: 'Maya', x: 168, y: 176, color: CURSOR_COLORS[0] },
+    { id: 'theo', name: 'Theo', x: 296, y: 44, color: CURSOR_COLORS[4] },
   ])
 
-  const handleMouseMove = React.useCallback(
-    (e: React.MouseEvent<HTMLDivElement>) => {
-      const rect = e.currentTarget.getBoundingClientRect()
-      const x = e.clientX - rect.left
-      const y = e.clientY - rect.top
-      setCursors((prev) =>
-        prev.map((c, i) =>
-          i === 0 ? { ...c, x: Math.round(x), y: Math.round(y) } : c,
-        ),
-      )
-    },
-    [],
-  )
+  const follow = (event: React.PointerEvent<HTMLDivElement>) => {
+    const board = event.currentTarget
+    const box = board.getBoundingClientRect()
+    const x = Math.round(event.clientX - box.left - board.clientLeft)
+    const y = Math.round(event.clientY - box.top - board.clientTop)
+    setCursors(([maya, ...others]) => [{ ...maya, x, y }, ...others])
+  }
 
   return (
-    <div className="rounded-xl border border-border bg-card p-0 overflow-hidden">
-      <div
-        className="relative h-56 bg-gradient-to-br from-muted/20 to-muted/60 cursor-none"
-        onMouseMove={handleMouseMove}
-      >
-        <LiveCursors cursors={cursors} />
-        <p className="absolute bottom-3 left-3 text-xs text-muted-foreground select-none pointer-events-none">
-          Move your mouse — Maya follows your cursor
-        </p>
-      </div>
+    <div className={`relative h-72 cursor-none ${frame}`} onPointerMove={follow}>
+      <StickyNote color="yellow" text="What did the guests miss last year?" author="Imani" x={32} y={40} style={note} />
+      <StickyNote color="blue" text="Breakfast by the water" author="Theo" x={216} y={72} style={note} />
+      <StickyNote color="green" text="A walk for those who wake early" author="Mina" x={400} y={40} style={note} />
+      <StickyNote color="pink" text="Music on the last evening?" author="Omar" x={584} y={72} style={note} />
+      <LiveCursors cursors={cursors} />
+      <p className="pointer-events-none absolute bottom-4 left-8 select-none text-sm text-muted-foreground">
+        Move over the board: you are Maya.
+      </p>
     </div>
   )
 }

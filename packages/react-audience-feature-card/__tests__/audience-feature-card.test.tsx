@@ -20,6 +20,7 @@ describe('AudienceFeatureCard (SSR)', () => {
       body: 'Work together in real time.',
     })
     expect(html).toContain('For teams')
+    expect(html).toContain('--rfr-audience-feature-card-kicker-fg')
     expect(html).toContain('Work together in real time.')
   })
 
@@ -34,7 +35,7 @@ describe('AudienceFeatureCard (SSR)', () => {
 
   it('omits kicker when absent', () => {
     const html = render({ title: 'Solo', body: 'Just you.' })
-    expect(html).not.toContain('tracking-widest')
+    expect(html).not.toContain('--rfr-audience-feature-card-kicker-fg')
   })
 
   it('omits footer when absent', () => {

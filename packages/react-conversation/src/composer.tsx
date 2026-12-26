@@ -1,6 +1,27 @@
 import * as React from 'react'
-import { cn } from '@refraction-ui/shared'
-import type { MessageAttachment } from '@refraction-ui/conversation'
+import {
+  conversationChipStyles,
+  conversationChipsStyles,
+  conversationComposerBarStyles,
+  conversationComposerCardStyles,
+  conversationComposerErrorStyles,
+  conversationComposerFieldStyles,
+  conversationComposerStyles,
+  conversationIconButtonVariants,
+  conversationIconPaths,
+  conversationMenuAvatarStyles,
+  conversationMenuHeadingStyles,
+  conversationMenuHintVariants,
+  conversationMenuIconVariants,
+  conversationMenuItemVariants,
+  conversationMenuStyles,
+  conversationSendStyles,
+  conversationTextButtonStyles,
+  conversationToolGroupStyles,
+  conversationToolsRowStyles,
+  conversationToolsStyles,
+  type MessageAttachment,
+} from '@refraction-ui/conversation'
 import { detectTriggerInText } from '@refraction-ui/rich-editor'
 
 const h = React.createElement
@@ -69,12 +90,9 @@ const IconListOl = () =>
     h('path', { key: 'e', d: 'M4 10h2' }),
     h('path', { key: 'f', d: 'M6 18H4c0-1 2-2 2-3s-1-1.5-2-1' }),
   ])
-const IconArrowUp = () =>
-  svg([
-    h('path', { key: 'a', d: 'M12 19V5' }),
-    h('path', { key: 'b', d: 'm5 12 7-7 7 7' }),
-  ])
-const IconStop = () => svg(h('rect', { x: 7, y: 7, width: 10, height: 10, rx: 1.5 }))
+const IconArrowUp = () => svg(h('path', { d: conversationIconPaths.send }), 18)
+const IconStop = () => svg(h('rect', { x: 7, y: 7, width: 10, height: 10, rx: 1.5, fill: 'currentColor' }), 18)
+const IconRemove = () => svg(h('path', { d: conversationIconPaths.close }))
 
 /** A `/` command entry. */
 export interface SlashCommand {
@@ -168,6 +186,7 @@ export const Composer = React.forwardRef<HTMLDivElement, ComposerProps>(
   const [mentionItems, setMentionItems] = React.useState<Mention[]>([])
   const textareaRef = React.useRef<HTMLTextAreaElement>(null)
   const fileRef = React.useRef<HTMLInputElement>(null)
+  const menuId = React.useId()
 
   // Resolve `@` mentions for the current query.
   React.useEffect(() => {
@@ -190,7 +209,7 @@ export const Composer = React.forwardRef<HTMLDivElement, ComposerProps>(
   }, [trigger, mentions])
 
   // Items for the active trigger menu.
-  const items: { key: string; primary: string; secondary?: string; icon?: string; apply: string; runCmd?: SlashCommand }[] =
+  const items: { key: string; primary: string; secondary?: string; icon?: string; avatarUrl?: string; apply: string; runCmd?: SlashCommand }[] =
     React.useMemo(() => {
       if (!trigger) return []
       const q = trigger.query.toLowerCase()
@@ -201,13 +220,13 @@ export const Composer = React.forwardRef<HTMLDivElement, ComposerProps>(
           .map((c) => ({ key: c.id, primary: c.label, secondary: c.description, icon: c.icon, apply: c.insertText ?? '', runCmd: c }))
       }
       if (trigger.type === '@') {
-        return mentionItems.map((m) => ({ key: m.id, primary: m.label, icon: m.avatarUrl ? '' : '@', apply: `@${m.label} ` }))
+        return mentionItems.map((m) => ({ key: m.id, primary: m.label, icon: '@', avatarUrl: m.avatarUrl, apply: `@${m.label} ` }))
       }
       if (trigger.type === ':' && emoji) {
         return Object.entries(EMOJI)
           .filter(([name]) => name.includes(q))
           .slice(0, 8)
-          .map(([name, char]) => ({ key: name, primary: `${char}  :${name}:`, apply: char }))
+          .map(([name, char]) => ({ key: name, primary: `:${name}:`, icon: char, apply: char }))
       }
       return []
     }, [trigger, slashCommands, mentionItems, emoji])
@@ -315,7 +334,6 @@ export const Composer = React.forwardRef<HTMLDivElement, ComposerProps>(
     }
   }
 
-  const iconBtn = 'flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground'
   const toolbarBtn = (icon: React.ReactNode, title: string, kind: Parameters<typeof format>[0]) =>
     h(
       'button',
@@ -324,54 +342,50 @@ export const Composer = React.forwardRef<HTMLDivElement, ComposerProps>(
         type: 'button',
         title,
         'aria-label': title,
-        className: iconBtn,
+        className: conversationIconButtonVariants(),
         onMouseDown: (e: React.MouseEvent) => e.preventDefault(), // keep textarea selection
         onClick: () => format(kind),
       },
       icon,
     )
-  const divider = () => h('span', { className: 'mx-1 h-5 w-px bg-border', 'aria-hidden': true })
+  const group = (...children: React.ReactNode[]) => h('div', { className: conversationToolGroupStyles }, ...children)
 
+  const heading = trigger?.type === '/' ? 'Commands' : trigger?.type === '@' ? 'Mentions' : 'Emoji'
   const menu = menuOpen
     ? h(
         'div',
-        {
-          className:
-            'absolute bottom-full left-0 z-20 mb-2 w-72 overflow-hidden rounded-xl border border-border bg-popover shadow-lg',
-          role: 'listbox',
-        },
-        h(
-          'div',
-          { className: 'border-b border-border px-3 py-1.5 text-[0.625rem] font-medium uppercase tracking-wide text-muted-foreground' },
-          trigger?.type === '/' ? 'Commands' : trigger?.type === '@' ? 'Mentions' : 'Emoji',
-        ),
-        ...items.map((it, i) =>
-          h(
+        { id: menuId, className: conversationMenuStyles, role: 'listbox', 'aria-label': heading },
+        h('div', { className: conversationMenuHeadingStyles, 'aria-hidden': true }, heading),
+        ...items.map((it, i) => {
+          const isActive = i === active ? 'true' : 'false'
+          return h(
             'button',
             {
               key: it.key,
+              id: `${menuId}-${i}`,
               type: 'button',
               role: 'option',
               'aria-selected': i === active,
-              className: cn(
-                'flex w-full items-center gap-2 px-3 py-2 text-left text-sm',
-                i === active ? 'bg-accent' : 'hover:bg-accent/50',
-              ),
+              className: conversationMenuItemVariants({ active: isActive }),
               onMouseEnter: () => setActive(i),
               onMouseDown: (e: React.MouseEvent) => e.preventDefault(),
               onClick: () => selectItem(i),
             },
-            it.icon ? h('span', { className: 'w-4 text-center text-muted-foreground' }, it.icon) : null,
-            h('span', { className: 'flex-1 truncate' }, it.primary),
-            it.secondary ? h('span', { className: 'truncate text-xs text-muted-foreground' }, it.secondary) : null,
-          ),
-        ),
+            it.avatarUrl
+              ? h('span', { className: conversationMenuIconVariants({ active: isActive }) }, h('img', { src: it.avatarUrl, alt: '', className: conversationMenuAvatarStyles }))
+              : it.icon
+                ? h('span', { className: conversationMenuIconVariants({ active: isActive }), 'aria-hidden': true }, it.icon)
+                : null,
+            h('span', { className: 'min-w-0 flex-1 truncate' }, it.primary),
+            it.secondary ? h('span', { className: conversationMenuHintVariants({ active: isActive }) }, it.secondary) : null,
+          )
+        }),
       )
     : null
 
   return h(
     'div',
-    { ref, className: 'p-3' },
+    { ref, className: conversationComposerStyles },
     h(
       'div',
       { className: 'relative' },
@@ -379,35 +393,35 @@ export const Composer = React.forwardRef<HTMLDivElement, ComposerProps>(
       // unified input card
       h(
         'div',
-        {
-          className:
-            // Subtle focus: slight border darkening + a soft shadow lift — no
-            // bright colored ring (matches Claude/ChatGPT).
-            'overflow-hidden rounded-2xl border border-border bg-background shadow-sm transition-shadow focus-within:border-foreground/25 focus-within:shadow-md',
-        },
+        { className: conversationComposerCardStyles },
         // error banner
         error
           ? h(
               'div',
-              { className: 'flex items-center gap-2 border-b border-border bg-destructive/5 px-3 py-2 text-xs text-destructive', role: 'alert' },
-              h('span', { className: 'flex-1 truncate' }, error),
-              onRetry ? h('button', { type: 'button', className: 'font-medium underline', onClick: () => onRetry() }, 'Retry') : null,
+              { className: conversationComposerErrorStyles, role: 'alert' },
+              h('span', { className: 'min-w-0 flex-1 break-words' }, error),
+              onRetry ? h('button', { type: 'button', className: conversationTextButtonStyles, onClick: () => onRetry() }, 'Retry') : null,
             )
           : null,
         // attachment chips
         pending.length > 0
           ? h(
               'div',
-              { className: 'flex flex-wrap gap-2 px-3 pt-3' },
+              { className: conversationChipsStyles },
               ...pending.map((a) =>
                 h(
                   'span',
-                  { key: a.id, className: 'inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-xs' },
-                  a.name,
+                  { key: a.id, className: conversationChipStyles },
+                  h('span', { className: 'min-w-0 max-w-56 truncate', title: a.name }, a.name),
                   h(
                     'button',
-                    { type: 'button', className: 'text-muted-foreground hover:text-destructive', onClick: () => setPending((p) => p.filter((x) => x.id !== a.id)) },
-                    '✕',
+                    {
+                      type: 'button',
+                      'aria-label': `Remove ${a.name}`,
+                      className: conversationIconButtonVariants({ size: 'xs' }),
+                      onClick: () => setPending((p) => p.filter((x) => x.id !== a.id)),
+                    },
+                    h(IconRemove),
                   ),
                 ),
               ),
@@ -416,68 +430,79 @@ export const Composer = React.forwardRef<HTMLDivElement, ComposerProps>(
         // textarea (borderless)
         h('textarea', {
           ref: textareaRef,
-          className: 'block max-h-40 w-full resize-none bg-transparent px-3.5 py-3 text-sm placeholder:text-muted-foreground focus:outline-none',
+          className: conversationComposerFieldStyles,
           rows: 1,
           value,
           placeholder,
           autoFocus,
           'aria-label': 'Message',
+          'aria-autocomplete': 'list',
+          'aria-controls': menuOpen ? menuId : undefined,
+          'aria-activedescendant': menuOpen ? `${menuId}-${active}` : undefined,
           onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => syncFromTextarea(e.target),
           onClick: (e: React.MouseEvent<HTMLTextAreaElement>) => syncFromTextarea(e.currentTarget),
-          onKeyUp: (e: React.KeyboardEvent<HTMLTextAreaElement>) => syncFromTextarea(e.currentTarget),
+          // Escape has just closed the menu, and the sign that opened it is still there.
+          onKeyUp: (e: React.KeyboardEvent<HTMLTextAreaElement>) => e.key !== 'Escape' && syncFromTextarea(e.currentTarget),
           onKeyDown,
           onBlur: () => setTimeout(() => setTrigger(null), 120),
         }),
         // bottom action bar
         h(
           'div',
-          { className: 'flex items-center gap-0.5 px-2 pb-2' },
-          attachments
-            ? h(
-                React.Fragment,
-                null,
-                h('input', {
-                  ref: fileRef,
-                  type: 'file',
-                  accept: 'image/*',
-                  multiple: true,
-                  className: 'hidden',
-                  onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
-                    onFiles(e.target.files)
-                    e.target.value = ''
-                  },
-                }),
-                h('button', { type: 'button', className: iconBtn, 'aria-label': 'Attach image or GIF', onClick: () => fileRef.current?.click() }, h(IconAttach)),
-              )
-            : null,
-          attachments && toolbar ? divider() : null,
-          toolbar
-            ? h(
-                React.Fragment,
-                null,
-                toolbarBtn(h(IconBold), 'Bold (⌘B)', 'bold'),
-                toolbarBtn(h(IconItalic), 'Italic (⌘I)', 'italic'),
-                toolbarBtn(h(IconCode), 'Code (⌘E)', 'code'),
-                toolbarBtn(h(IconLink), 'Link (⌘K)', 'link'),
-                divider(),
-                toolbarBtn(h(IconQuote), 'Quote', 'quote'),
-                toolbarBtn(h(IconListUl), 'Bulleted list', 'ul'),
-                toolbarBtn(h(IconListOl), 'Numbered list', 'ol'),
-              )
-            : null,
-          h('div', { className: 'flex-1' }),
+          { className: conversationComposerBarStyles },
+          h(
+            'div',
+            { className: conversationToolsStyles },
+            attachments || toolbar
+              ? h(
+                  'div',
+                  { className: conversationToolsRowStyles },
+                  attachments
+                    ? group(
+                        h('input', {
+                          ref: fileRef,
+                          type: 'file',
+                          accept: 'image/*',
+                          multiple: true,
+                          className: 'hidden',
+                          onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+                            onFiles(e.target.files)
+                            e.target.value = ''
+                          },
+                        }),
+                        h(
+                          'button',
+                          { type: 'button', className: conversationIconButtonVariants(), 'aria-label': 'Attach image or GIF', onClick: () => fileRef.current?.click() },
+                          h(IconAttach),
+                        ),
+                      )
+                    : null,
+                  toolbar
+                    ? group(
+                        toolbarBtn(h(IconBold), 'Bold (⌘B)', 'bold'),
+                        toolbarBtn(h(IconItalic), 'Italic (⌘I)', 'italic'),
+                        toolbarBtn(h(IconCode), 'Code (⌘E)', 'code'),
+                        toolbarBtn(h(IconLink), 'Link (⌘K)', 'link'),
+                      )
+                    : null,
+                  toolbar
+                    ? group(
+                        toolbarBtn(h(IconQuote), 'Quote', 'quote'),
+                        toolbarBtn(h(IconListUl), 'Bulleted list', 'ul'),
+                        toolbarBtn(h(IconListOl), 'Numbered list', 'ol'),
+                      )
+                    : null,
+                )
+              : null,
+          ),
           busy
-            ? h(
-                'button',
-                { type: 'button', 'aria-label': 'Stop', className: 'flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground transition hover:opacity-90', onClick: () => onStop?.() },
-                h(IconStop),
-              )
+            ? h('button', { type: 'button', 'aria-label': 'Stop', className: conversationSendStyles, onClick: () => onStop?.() }, h(IconStop))
             : h(
                 'button',
                 {
                   type: 'button',
                   'aria-label': 'Send',
-                  className: 'flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground transition hover:opacity-90 disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100',
+                  className: conversationSendStyles,
                   disabled: !value.trim() && pending.length === 0,
                   onClick: submit,
                 },

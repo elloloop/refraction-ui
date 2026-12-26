@@ -18,4 +18,14 @@ export { default as AuthShell } from './AuthShell.astro'
 export { default as AuthShellCard } from './AuthShellCard.astro'
 
 // Re-export core types
-export { createAppShell, createPageShell, createAuthShell } from '@refraction-ui/app-shell'
+export {
+  createAppShell,
+  createPageShell,
+  createAuthShell,
+  appShellSidebarVariants,
+  appShellTokens,
+  authShellCardVariants,
+  authShellVariants,
+  pageShellFooterGridVariants,
+  pageShellNavVariants,
+} from '@refraction-ui/app-shell'

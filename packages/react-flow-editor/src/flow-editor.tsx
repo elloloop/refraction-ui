@@ -1,10 +1,15 @@
 import * as React from 'react'
-import { InfiniteCanvas } from '@refraction-ui/react-infinite-canvas'
+import { InfiniteCanvas, type CanvasTransform } from '@refraction-ui/react-infinite-canvas'
 import {
   createFlowEditor,
-  edgePath,
+  edgeArrowPath,
+  edgeMidpoint,
+  isNodeDrag,
+  moveNodeWithKey,
   nodeById,
+  nodeSize,
   flowEditorVariants,
+  flowCanvasClass,
   flowNodeVariants,
   flowNodeLabelClass,
   flowEdgePathClass,
@@ -28,7 +33,7 @@ export interface FlowEditorProps
   /** Called when a node is clicked; receives the node's id. */
   onNodeClick?: (id: string) => void
   /**
-   * Called when a node has been dragged to a new position.
+   * Called when a node is dragged, or moved with the arrow keys.
    * Receives the node id and the new (x, y) canvas coordinates.
    */
   onNodeMove?: (id: string, x: number, y: number) => void
@@ -36,10 +41,25 @@ export interface FlowEditorProps
   renderNode?: (node: FlowNode) => React.ReactNode
   /** Id of the currently selected node (controlled). */
   selectedId?: string
+  /** Controlled zoom level. */
+  zoom?: number
+  /** Controlled pan offset (x). */
+  x?: number
+  /** Controlled pan offset (y). */
+  y?: number
+  /** Called when the canvas is moved or zoomed. A controlled one stays still without it. */
+  onTransformChange?: (transform: CanvasTransform) => void
   /** Whether to show the pan/zoom grid. */
   showGrid?: boolean
   /** Whether to show zoom/pan controls. */
   showControls?: boolean
+}
+
+interface NodeDrag {
+  pointerId: number
+  /** Where the pointer, and the node, started. */
+  from: { px: number; py: number; x: number; y: number }
+  moving: boolean
 }
 
 /**
@@ -47,7 +67,7 @@ export interface FlowEditorProps
  *
  * Renders inside `<InfiniteCanvas>` so the whole graph is pan/zoomable.
  * Edges are drawn as SVG cubic bezier paths behind the node boxes.
- * Node drag is kept deliberately simple (pointer events, no external dep).
+ * With `onNodeMove` a node follows the pointer and the arrow keys.
  */
 export const FlowEditor = React.forwardRef<HTMLDivElement, FlowEditorProps>(
   function FlowEditor(
@@ -58,6 +78,10 @@ export const FlowEditor = React.forwardRef<HTMLDivElement, FlowEditorProps>(
       onNodeMove,
       renderNode,
       selectedId,
+      zoom,
+      x,
+      y,
+      onTransformChange,
       showGrid = true,
       showControls = true,
       className,
@@ -67,44 +91,64 @@ export const FlowEditor = React.forwardRef<HTMLDivElement, FlowEditorProps>(
   ) {
     const api = createFlowEditor()
 
-    // Track pointer-drag state without triggering re-renders mid-drag.
-    const dragRef = React.useRef<{
-      id: string
-      startPointerX: number
-      startPointerY: number
-      startNodeX: number
-      startNodeY: number
-    } | null>(null)
+    // A pixel on the screen is less of the canvas the further it is zoomed in.
+    const zoomRef = React.useRef(1)
+    const isControlled = zoom !== undefined || x !== undefined || y !== undefined
+    if (isControlled) zoomRef.current = zoom ?? 1
+    const dragRef = React.useRef<NodeDrag | null>(null)
+    const [draggingId, setDraggingId] = React.useState<string | null>(null)
 
-    const handlePointerDown = React.useCallback(
-      (event: React.PointerEvent<HTMLDivElement>, node: FlowNode) => {
-        if (!onNodeMove) return
-        event.currentTarget.setPointerCapture(event.pointerId)
-        dragRef.current = {
-          id: node.id,
-          startPointerX: event.clientX,
-          startPointerY: event.clientY,
-          startNodeX: node.x,
-          startNodeY: node.y,
-        }
-      },
-      [onNodeMove],
-    )
+    const handleTransformChange = (next: CanvasTransform) => {
+      if (!isControlled) zoomRef.current = next.zoom
+      onTransformChange?.(next)
+    }
 
-    const handlePointerMove = React.useCallback(
-      (event: React.PointerEvent<HTMLDivElement>) => {
-        const drag = dragRef.current
-        if (!drag || !onNodeMove) return
-        const dx = event.clientX - drag.startPointerX
-        const dy = event.clientY - drag.startPointerY
-        onNodeMove(drag.id, drag.startNodeX + dx, drag.startNodeY + dy)
-      },
-      [onNodeMove],
-    )
-
-    const handlePointerUp = React.useCallback(() => {
+    const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>, node: FlowNode) => {
       dragRef.current = null
-    }, [])
+      if (!onNodeMove || event.button !== 0) return
+      // The press is for the node, and the canvas stays where it is.
+      event.stopPropagation()
+      dragRef.current = {
+        pointerId: event.pointerId,
+        from: { px: event.clientX, py: event.clientY, x: node.x, y: node.y },
+        moving: false,
+      }
+    }
+
+    const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>, node: FlowNode) => {
+      const drag = dragRef.current
+      if (!drag || drag.pointerId !== event.pointerId || event.buttons === 0) return
+      const dx = event.clientX - drag.from.px
+      const dy = event.clientY - drag.from.py
+      if (!drag.moving) {
+        if (!isNodeDrag(dx, dy)) return
+        drag.moving = true
+        event.currentTarget.setPointerCapture(event.pointerId)
+        setDraggingId(node.id)
+      }
+      onNodeMove?.(node.id, drag.from.x + dx / zoomRef.current, drag.from.y + dy / zoomRef.current)
+    }
+
+    const handleClick = (node: FlowNode) => {
+      // The click a browser sends at the end of a drag chose nothing.
+      const dragged = dragRef.current?.moving
+      dragRef.current = null
+      if (!dragged) onNodeClick?.(node.id)
+    }
+
+    const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>, node: FlowNode) => {
+      // Keys pressed in something `renderNode` drew are its own.
+      if (event.target !== event.currentTarget) return
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault()
+        onNodeClick?.(node.id)
+        return
+      }
+      const next = onNodeMove && moveNodeWithKey(node, event)
+      if (!next) return
+      event.preventDefault()
+      onNodeMove(node.id, next.x, next.y)
+    }
 
     return (
       <div
@@ -114,26 +158,34 @@ export const FlowEditor = React.forwardRef<HTMLDivElement, FlowEditorProps>(
         {...api.dataAttributes}
         {...props}
       >
-        <InfiniteCanvas showGrid={showGrid} showControls={showControls}>
-          {/* SVG edge layer — rendered behind nodes */}
+        <InfiniteCanvas
+          showGrid={showGrid}
+          showControls={showControls}
+          zoom={zoom}
+          x={x}
+          y={y}
+          onTransformChange={isControlled && !onTransformChange ? undefined : handleTransformChange}
+          className={flowCanvasClass}
+        >
+          {/* The lines lie behind the nodes, and reach as far as those do. */}
           <svg
-            className="absolute inset-0 w-full h-full overflow-visible text-muted-foreground pointer-events-none"
+            width={1}
+            height={1}
+            className="pointer-events-none absolute left-0 top-0 overflow-visible"
             aria-hidden="true"
           >
             {edges.map((edge) => {
               const src = nodeById(nodes, edge.source)
               const tgt = nodeById(nodes, edge.target)
               if (!src || !tgt) return null
-              const d = edgePath(src, tgt)
-              const midX = (src.x + (src.width ?? 160) + tgt.x) / 2
-              const midY = (src.y + (src.height ?? 48) / 2 + tgt.y + (tgt.height ?? 48) / 2) / 2
+              const middle = edgeMidpoint(src, tgt)
               return (
                 <g key={edge.id}>
-                  <path d={d} className={flowEdgePathClass} />
+                  <path d={edgeArrowPath(src, tgt)} className={flowEdgePathClass} />
                   {edge.label != null && (
                     <text
-                      x={midX}
-                      y={midY - 4}
+                      x={middle.x}
+                      y={middle.y}
                       textAnchor="middle"
                       className={flowEdgeLabelClass}
                     >
@@ -148,29 +200,28 @@ export const FlowEditor = React.forwardRef<HTMLDivElement, FlowEditorProps>(
           {/* Node layer — positioned absolutely by x/y */}
           {nodes.map((node) => {
             const isSelected = node.selected || node.id === selectedId
-            const w = node.width ?? 160
-            const h = node.height ?? 48
             return (
               <div
                 key={node.id}
                 role="button"
                 tabIndex={0}
-                aria-pressed={isSelected}
+                aria-pressed={Boolean(isSelected)}
                 aria-label={node.label}
                 className={flowNodeVariants({
                   selected: isSelected ? 'true' : 'false',
+                  draggable: onNodeMove ? 'true' : 'false',
                 })}
-                style={{ left: node.x, top: node.y, width: w, height: h }}
-                onClick={() => onNodeClick?.(node.id)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault()
-                    onNodeClick?.(node.id)
-                  }
-                }}
+                data-dragging={draggingId === node.id ? '' : undefined}
+                style={{ left: node.x, top: node.y, ...nodeSize(node) }}
+                onClick={() => handleClick(node)}
+                onKeyDown={(e) => handleKeyDown(e, node)}
                 onPointerDown={(e) => handlePointerDown(e, node)}
-                onPointerMove={handlePointerMove}
-                onPointerUp={handlePointerUp}
+                onPointerMove={(e) => handlePointerMove(e, node)}
+                onPointerUp={() => setDraggingId(null)}
+                onPointerCancel={() => {
+                  dragRef.current = null
+                  setDraggingId(null)
+                }}
               >
                 {renderNode ? (
                   renderNode(node)

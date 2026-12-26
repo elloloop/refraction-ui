@@ -11,7 +11,18 @@ import {
   normalizeStepCardTroubleshooting,
   STEP_STATUSES,
   DEFAULT_STEP_STATUS,
+  stepCardTokens,
+  instructionListTokens,
   stepCardVariants,
+  stepCardIconClass,
+  stepCardTitleClass,
+  stepCardReasonClass,
+  stepCardLiveHintClass,
+  stepCardTroubleshootingTriggerClass,
+  stepCardTroubleshootingContentClass,
+  instructionListClass,
+  instructionListTitleClass,
+  instructionListItemsClass,
   stepStatusPillVariants,
   stepStatusIconVariants,
   stepStatusIconPaths,
@@ -205,9 +216,9 @@ describe('createStepCard', () => {
 
 describe('styles', () => {
   it('pill tones use semantic token pairs', () => {
-    expect(stepStatusPillVariants({ tone: 'success' })).toContain('bg-success text-success-foreground')
-    expect(stepStatusPillVariants({ tone: 'danger' })).toContain('bg-destructive')
-    expect(stepStatusPillVariants({ tone: 'neutral' })).toContain('bg-muted')
+    expect(stepStatusPillVariants({ tone: 'success' })).toContain('bg-[var(--rfr-badge-success-bg,hsl(var(--success)))] text-[color:var(--rfr-badge-success-fg,hsl(var(--success-foreground)))]')
+    expect(stepStatusPillVariants({ tone: 'danger' })).toContain('hsl(var(--destructive))')
+    expect(stepStatusPillVariants({ tone: 'neutral' })).toContain('hsl(var(--muted))')
   })
 
   it('spinner stops under reduced motion', () => {
@@ -218,7 +229,35 @@ describe('styles', () => {
   })
 
   it('card padding follows expanded', () => {
-    expect(stepCardVariants({ expanded: 'true' })).toContain('p-5')
-    expect(stepCardVariants({ expanded: 'false' })).toContain('py-4')
+    expect(stepCardVariants({ expanded: 'true' })).toContain(' p-[var(--rfr-step-card-padding,')
+    expect(stepCardVariants({ expanded: 'false' })).toContain('py-[var(--rfr-step-card-padding-y-collapsed,')
+  })
+  it('reads every custom property it declares, with the fallback it declares', () => {
+    const everyClass = [
+      stepCardVariants({ expanded: 'true' }),
+      stepCardVariants({ expanded: 'false' }),
+      stepCardIconClass,
+      stepCardTitleClass,
+      stepCardReasonClass,
+      stepCardLiveHintClass,
+      stepCardTroubleshootingTriggerClass,
+      stepCardTroubleshootingContentClass,
+      instructionListClass,
+      instructionListTitleClass,
+      instructionListItemsClass,
+      ...(['neutral', 'attention', 'progress', 'success', 'danger'] as const).map((tone) =>
+        stepStatusPillVariants({ tone }),
+      ),
+    ].join(' ')
+    for (const contract of [stepCardTokens, instructionListTokens]) {
+      for (const { variable, fallback } of Object.values(contract.tokens)) {
+        expect(everyClass).toContain(`var(${variable},${fallback.replaceAll(' ', '_')})`)
+      }
+    }
+  })
+
+  it('keeps the troubleshooting button 44px tall to a finger', () => {
+    expect(stepCardTroubleshootingTriggerClass).toContain('leading-5')
+    expect(stepCardTroubleshootingTriggerClass).toContain('before:-inset-y-3')
   })
 })

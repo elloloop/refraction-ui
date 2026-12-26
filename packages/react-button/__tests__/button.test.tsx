@@ -15,14 +15,14 @@ describe('Button (React)', () => {
     const html = renderToString(
       React.createElement(Button, { variant: 'destructive' }, 'Delete'),
     )
-    expect(html).toContain('bg-destructive')
+    expect(html).toContain('bg-[var(--rfr-button-destructive-bg,hsl(var(--destructive)))]')
   })
 
   it('applies size classes', () => {
     const html = renderToString(
       React.createElement(Button, { size: 'sm' }, 'Small'),
     )
-    expect(html).toContain('h-8')
+    expect(html).toContain('[:where(&amp;)]:h-[var(--rfr-button-height-sm,max(1.5rem,calc(var(--input-height,2.5rem)-0.5rem)))]')
   })
 
   it('shows spinner when loading', () => {
@@ -59,28 +59,28 @@ describe('Button (React)', () => {
 describe('Button (React) - variant coverage', () => {
   it('renders default variant with bg-primary', () => {
     const html = renderToString(React.createElement(Button, { variant: 'default' }, 'Btn'))
-    expect(html).toContain('bg-primary')
+    expect(html).toContain('bg-[var(--rfr-button-bg,hsl(var(--primary)))]')
   })
 
   it('renders destructive variant with bg-destructive', () => {
     const html = renderToString(React.createElement(Button, { variant: 'destructive' }, 'Btn'))
-    expect(html).toContain('bg-destructive')
+    expect(html).toContain('bg-[var(--rfr-button-destructive-bg,hsl(var(--destructive)))]')
   })
 
   it('renders outline variant with border', () => {
     const html = renderToString(React.createElement(Button, { variant: 'outline' }, 'Btn'))
     expect(html).toContain('border')
-    expect(html).toContain('bg-background')
+    expect(html).toContain('bg-[var(--rfr-button-outline-bg,hsl(var(--background)))]')
   })
 
   it('renders secondary variant with bg-secondary', () => {
     const html = renderToString(React.createElement(Button, { variant: 'secondary' }, 'Btn'))
-    expect(html).toContain('bg-secondary')
+    expect(html).toContain('bg-[var(--rfr-button-secondary-bg,hsl(var(--secondary)))]')
   })
 
   it('renders ghost variant with hover:bg-accent', () => {
     const html = renderToString(React.createElement(Button, { variant: 'ghost' }, 'Btn'))
-    expect(html).toContain('hover:bg-accent')
+    expect(html).toContain('hover:bg-[var(--rfr-button-ghost-bg-hover,hsl(var(--accent)))]')
   })
 
   it('renders link variant with underline-offset-4', () => {
@@ -92,39 +92,39 @@ describe('Button (React) - variant coverage', () => {
   it('renders primary variant with the same classes as default (issue #201)', () => {
     const primary = renderToString(React.createElement(Button, { variant: 'primary' }, 'Save'))
     const def = renderToString(React.createElement(Button, { variant: 'default' }, 'Save'))
-    expect(primary).toContain('bg-primary')
-    expect(primary).toContain('text-primary-foreground')
+    expect(primary).toContain('bg-[var(--rfr-button-bg,hsl(var(--primary)))]')
+    expect(primary).toContain('text-[color:var(--rfr-button-fg,hsl(var(--primary-foreground)))]')
     // Same emphasis classes for both variants — no silent fall-through.
-    expect(primary).toContain('hover:bg-primary/90')
-    expect(def).toContain('bg-primary')
-    expect(def).toContain('hover:bg-primary/90')
+    expect(primary).toContain('hover:bg-[var(--rfr-button-bg-hover,hsl(var(--primary)/0.9))]')
+    expect(def).toContain('bg-[var(--rfr-button-bg,hsl(var(--primary)))]')
+    expect(def).toContain('hover:bg-[var(--rfr-button-bg-hover,hsl(var(--primary)/0.9))]')
   })
 })
 
 describe('Button (React) - size coverage', () => {
   it('renders xs size with h-7', () => {
     const html = renderToString(React.createElement(Button, { size: 'xs' }, 'Btn'))
-    expect(html).toContain('h-7')
+    expect(html).toContain('[:where(&amp;)]:h-[var(--rfr-button-height-xs,max(1.5rem,calc(var(--input-height,2.5rem)-0.75rem)))]')
   })
 
   it('renders sm size with h-8', () => {
     const html = renderToString(React.createElement(Button, { size: 'sm' }, 'Btn'))
-    expect(html).toContain('h-8')
+    expect(html).toContain('[:where(&amp;)]:h-[var(--rfr-button-height-sm,max(1.5rem,calc(var(--input-height,2.5rem)-0.5rem)))]')
   })
 
-  it('renders default size with h-9', () => {
+  it('renders the default size as high as a field', () => {
     const html = renderToString(React.createElement(Button, { size: 'default' }, 'Btn'))
-    expect(html).toContain('h-9')
+    expect(html).toContain('[:where(&amp;)]:h-[var(--rfr-button-height,var(--input-height,2.5rem))]')
   })
 
   it('renders lg size with h-10', () => {
     const html = renderToString(React.createElement(Button, { size: 'lg' }, 'Btn'))
-    expect(html).toContain('h-10')
+    expect(html).toContain('[:where(&amp;)]:h-[var(--rfr-button-height-lg,calc(var(--input-height,2.5rem)+0.25rem))]')
   })
 
   it('renders icon size with w-9', () => {
     const html = renderToString(React.createElement(Button, { size: 'icon' }, 'Btn'))
-    expect(html).toContain('w-9')
+    expect(html).toContain('[:where(&amp;)]:w-[var(--rfr-button-height,var(--input-height,2.5rem))]')
   })
 })
 
@@ -135,9 +135,10 @@ describe('Button (React) - loading behavior', () => {
     expect(html).toContain('animate-spin')
   })
 
-  it('loading disables the button via disabled attribute', () => {
+  it('loading leaves the button focusable and says that it is busy', () => {
     const html = renderToString(React.createElement(Button, { loading: true }, 'Wait'))
-    expect(html).toContain('disabled')
+    expect(html).not.toContain(' disabled=""')
+    expect(html).toContain('aria-busy="true"')
   })
 
   it('loading sets aria-disabled="true"', () => {
@@ -155,7 +156,7 @@ describe('Button (React) - className handling', () => {
   it('custom className is appended, not replaced', () => {
     const html = renderToString(React.createElement(Button, { className: 'extra-class' }, 'Btn'))
     // Should contain both the default variant class AND the custom class
-    expect(html).toContain('bg-primary')
+    expect(html).toContain('bg-[var(--rfr-button-bg,hsl(var(--primary)))]')
     expect(html).toContain('extra-class')
   })
 })

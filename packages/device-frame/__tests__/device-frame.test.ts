@@ -1,7 +1,12 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { resetIdCounter } from '@refraction-ui/shared'
 import { createDeviceFrame, type DeviceType } from '../src/device-frame.js'
-import { deviceFrameVariants } from '../src/device-frame.styles.js'
+import * as styles from '../src/device-frame.styles.js'
+import {
+  deviceFrameNotchVariants,
+  deviceFrameTokens,
+  deviceFrameVariants,
+} from '../src/device-frame.styles.js'
 
 beforeEach(() => {
   resetIdCounter()
@@ -181,26 +186,46 @@ describe('device-frame styles', () => {
     const classes = deviceFrameVariants()
     expect(classes).toContain('relative')
     expect(classes).toContain('overflow-hidden')
-    expect(classes).toContain('shadow-xl')
+    expect(classes).toContain('[box-shadow:var(--rfr-device-frame-shadow,')
   })
 
   it('applies iphone variant', () => {
     const classes = deviceFrameVariants({ device: 'iphone' })
-    expect(classes).toContain('rounded-[44px]')
+    expect(classes).toContain('rounded-[var(--rfr-device-frame-radius,44px)]')
   })
 
   it('applies ipad variant', () => {
     const classes = deviceFrameVariants({ device: 'ipad' })
-    expect(classes).toContain('rounded-[18px]')
+    expect(classes).toContain('rounded-[var(--rfr-device-frame-radius-ipad,18px)]')
   })
 
   it('applies android-phone variant', () => {
     const classes = deviceFrameVariants({ device: 'android-phone' })
-    expect(classes).toContain('rounded-[24px]')
+    expect(classes).toContain('rounded-[var(--rfr-device-frame-radius-android-phone,24px)]')
   })
 
   it('applies android-tablet variant', () => {
     const classes = deviceFrameVariants({ device: 'android-tablet' })
-    expect(classes).toContain('rounded-[16px]')
+    expect(classes).toContain('rounded-[var(--rfr-device-frame-radius-android-tablet,16px)]')
+  })
+
+  it('keeps the notch at the head of a phone that is turned', () => {
+    expect(deviceFrameNotchVariants()).toContain('top-0')
+    expect(deviceFrameNotchVariants({ orientation: 'landscape' })).toContain('left-0')
+    expect(deviceFrameNotchVariants({ orientation: 'landscape' })).not.toContain('top-0')
+  })
+})
+
+describe('deviceFrameTokens', () => {
+  it('lists exactly the custom properties the classes read', () => {
+    const devices: DeviceType[] = ['iphone', 'ipad', 'android-phone', 'android-tablet']
+    const classes = [
+      ...devices.map((device) => deviceFrameVariants({ device })),
+      deviceFrameNotchVariants(),
+      ...Object.values(styles).filter((value) => typeof value === 'string'),
+    ].join(' ')
+    const read = new Set(classes.match(/--rfr-device-frame-[\w-]+/g))
+    const listed = Object.values(deviceFrameTokens.tokens).map((token) => token.variable)
+    expect([...read].sort()).toEqual([...listed].sort())
   })
 })

@@ -3,22 +3,18 @@ import { dialogContentVariants } from '@refraction-ui/dialog'
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
-  /** Whether the dialog is modal (default: true) */
+  /** Whether the dialog is modal (default: true). The one around it says so for both. */
   modal?: boolean
 }
 
-const { modal = true, class: className, ...props } = Astro.props
+const { modal = true, id, class: className, ...props } = Astro.props
+// The first attribute is read by dialog-parts.ts.
 ---
 
 <div
-  data-rfr-dialog-content
-  data-state="closed"
-  role="dialog"
-  aria-modal={modal}
-  tabindex="-1"
-  hidden
+  data-rfr-dialog-content={id ?? ''}
   class={cn(dialogContentVariants(), className)}
-  {...props}
+  {...{ role: 'dialog', 'aria-modal': modal ? undefined : 'false', tabindex: '-1', hidden: true, ...props }}
 >
   <slot />
 </div>

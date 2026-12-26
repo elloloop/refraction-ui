@@ -1,0 +1,195 @@
+import 'dart:math' as math;
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart';
+
+/// Puts a control at the end of the row and its words at the start, or the
+/// control below the words where they would get less than [wordsMinWidth].
+///
+/// A layout builder could not do this: it has no size of its own, which a
+/// dialog around it asks for, and it would build the control anew.
+class WordsAndControl extends MultiChildRenderObjectWidget {
+  final double wordsMinWidth;
+
+  /// The room between the two in a row.
+  final double gap;
+
+  /// The room between the two when the control is below.
+  final double belowGap;
+
+  WordsAndControl({
+    super.key,
+    required this.wordsMinWidth,
+    required this.gap,
+    required this.belowGap,
+    required Widget words,
+    required Widget control,
+  }) : super(children: [words, control]);
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderWordsAndControl(
+        wordsMinWidth: wordsMinWidth,
+        gap: gap,
+        belowGap: belowGap,
+        textDirection: Directionality.of(context),
+      );
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) {
+    (renderObject as _RenderWordsAndControl).update(
+      wordsMinWidth: wordsMinWidth,
+      gap: gap,
+      belowGap: belowGap,
+      textDirection: Directionality.of(context),
+    );
+  }
+}
+
+class _ParentData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderWordsAndControl extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _ParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _ParentData> {
+  _RenderWordsAndControl({
+    required double wordsMinWidth,
+    required double gap,
+    required double belowGap,
+    required TextDirection textDirection,
+  }) : _wordsMinWidth = wordsMinWidth,
+       _gap = gap,
+       _belowGap = belowGap,
+       _textDirection = textDirection;
+
+  double _wordsMinWidth;
+  double _gap;
+  double _belowGap;
+  TextDirection _textDirection;
+
+  void update({
+    required double wordsMinWidth,
+    required double gap,
+    required double belowGap,
+    required TextDirection textDirection,
+  }) {
+    if (wordsMinWidth == _wordsMinWidth &&
+        gap == _gap &&
+        belowGap == _belowGap &&
+        textDirection == _textDirection) {
+      return;
+    }
+    _wordsMinWidth = wordsMinWidth;
+    _gap = gap;
+    _belowGap = belowGap;
+    _textDirection = textDirection;
+    markNeedsLayout();
+  }
+
+  RenderBox get _words => firstChild!;
+  RenderBox get _control => lastChild!;
+
+  double get _controlWidth => _control.getMaxIntrinsicWidth(double.infinity);
+
+  /// The width of the words beside the control, or null where it goes below.
+  double? _besideWidth(double width) {
+    final words = width - _controlWidth - _gap;
+    return words >= _wordsMinWidth ? words : null;
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _ParentData) child.parentData = _ParentData();
+  }
+
+  @override
+  double computeMinIntrinsicWidth(double height) => math.max(
+    _words.getMinIntrinsicWidth(double.infinity),
+    _control.getMinIntrinsicWidth(double.infinity),
+  );
+
+  @override
+  double computeMaxIntrinsicWidth(double height) =>
+      math.max(_wordsMinWidth, _words.getMaxIntrinsicWidth(double.infinity)) +
+      _gap +
+      _controlWidth;
+
+  double _heightFor(
+    double width,
+    double Function(RenderBox child, double width) heightOf,
+  ) {
+    final words = _besideWidth(width);
+    return words == null
+        ? heightOf(_words, width) + _belowGap + heightOf(_control, width)
+        : math.max(heightOf(_words, words), heightOf(_control, _controlWidth));
+  }
+
+  @override
+  double computeMinIntrinsicHeight(double width) =>
+      _heightFor(width, (child, width) => child.getMinIntrinsicHeight(width));
+
+  @override
+  double computeMaxIntrinsicHeight(double width) =>
+      _heightFor(width, (child, width) => child.getMaxIntrinsicHeight(width));
+
+  @override
+  double? computeDistanceToActualBaseline(TextBaseline baseline) =>
+      defaultComputeDistanceToFirstActualBaseline(baseline);
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) =>
+      _layout(constraints, ChildLayoutHelper.dryLayoutChild, place: false);
+
+  @override
+  void performLayout() {
+    size = _layout(constraints, ChildLayoutHelper.layoutChild, place: true);
+  }
+
+  Size _layout(
+    BoxConstraints constraints,
+    Size Function(RenderBox child, BoxConstraints constraints) layoutChild, {
+    required bool place,
+  }) {
+    final width = constraints.hasBoundedWidth
+        ? constraints.maxWidth
+        : getMaxIntrinsicWidth(double.infinity);
+    final beside = _besideWidth(width);
+    final words = layoutChild(
+      _words,
+      BoxConstraints(maxWidth: beside ?? width),
+    );
+    final control = layoutChild(
+      _control,
+      BoxConstraints(maxWidth: beside == null ? width : _controlWidth),
+    );
+    final height = beside == null
+        ? words.height + _belowGap + control.height
+        : math.max(words.height, control.height);
+    if (place) {
+      final rtl = _textDirection == TextDirection.rtl;
+      void put(RenderBox child, Size size, {required bool atEnd, double? top}) {
+        (child.parentData! as _ParentData).offset = Offset(
+          atEnd == rtl ? 0 : width - size.width,
+          top ?? (height - size.height) / 2,
+        );
+      }
+
+      if (beside == null) {
+        put(_words, words, atEnd: false, top: 0);
+        put(_control, control, atEnd: false, top: words.height + _belowGap);
+      } else {
+        put(_words, words, atEnd: false);
+        put(_control, control, atEnd: true);
+      }
+    }
+    return constraints.constrain(Size(width, height));
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      defaultPaint(context, offset);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
+}

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect, beforeEach } from 'vitest'
 import * as React from 'react'
 import { renderToString } from 'react-dom/server'
@@ -100,7 +101,7 @@ describe('FeedbackDialog (React SSR)', () => {
       React.createElement(FeedbackDialog, { open: true }),
     )
     expect(html).toContain('z-50')
-    expect(html).toContain('rounded-lg')
+    expect(html).toContain('rounded-[var(--rfr-dialog-radius,')
   })
 })
 

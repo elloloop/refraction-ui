@@ -1,6 +1,10 @@
 import * as React from 'react'
 import {
+  adaptiveTabNavCountSlotVariants,
+  adaptiveTabNavCountVariants,
+  adaptiveTabNavIconClass,
   adaptiveTabNavItemVariants,
+  adaptiveTabNavLabelClass,
   adaptiveTabNavVariants,
   createAdaptiveTabNav,
   type AdaptiveTabNavEntry,
@@ -25,6 +29,16 @@ export interface AdaptiveTabNavProps<Id extends string = string>
   onSelect: (id: Id) => void
 }
 
+/** The count of a tab, for the top bar or for the docked one. Its tab says it. */
+function Count({ text, placement, icon }: { text: string | null; placement: 'inline' | 'corner'; icon: boolean }) {
+  if (text === null) return null
+  return (
+    <span aria-hidden="true" className={adaptiveTabNavCountSlotVariants({ placement, icon: icon ? 'true' : 'false' })}>
+      <span className={adaptiveTabNavCountVariants({ placement })}>{text}</span>
+    </span>
+  )
+}
+
 function AdaptiveTabNavInner<Id extends string>(
   { items, active, onSelect, className, ...props }: AdaptiveTabNavProps<Id>,
   ref: React.ForwardedRef<HTMLElement>,
@@ -39,22 +53,30 @@ function AdaptiveTabNavInner<Id extends string>(
   }
   return (
     <nav ref={ref} data-slot="adaptive-tab-nav" className={cn(adaptiveTabNavVariants(), className)} {...props}>
-      {items.map((item, index) => (
-        <button
-          key={item.id}
-          type="button"
-          className={adaptiveTabNavItemVariants({ active: index === api.activeIndex ? 'true' : 'false' })}
-          {...api.itemAttributes(index)}
-          onClick={() => onSelect(item.id)}
-        >
-          {item.icon != null && item.icon !== false ? (
-            <span aria-hidden="true" className="inline-flex shrink-0">
-              {item.icon}
+      {items.map((item, index) => {
+        const hasIcon = item.icon != null && item.icon !== false
+        const count = api.countText(index)
+        return (
+          <button
+            key={item.id}
+            type="button"
+            className={adaptiveTabNavItemVariants({ active: index === api.activeIndex ? 'true' : 'false' })}
+            {...api.itemAttributes(index)}
+            onClick={() => onSelect(item.id)}
+          >
+            {hasIcon ? (
+              <span aria-hidden="true" className={adaptiveTabNavIconClass}>
+                {item.icon}
+                <Count text={count} placement="corner" icon />
+              </span>
+            ) : null}
+            <span className={adaptiveTabNavLabelClass} data-label={item.label}>
+              {item.label}
             </span>
-          ) : null}
-          <span className="max-w-full truncate">{item.label}</span>
-        </button>
-      ))}
+            <Count text={count} placement="inline" icon={hasIcon} />
+          </button>
+        )
+      })}
     </nav>
   )
 }

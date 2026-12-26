@@ -9,7 +9,14 @@ export type {
 } from './file-tree.js'
 
 export {
+  fileTreeTokens,
   fileTreeVariants,
+  fileTreeListClass,
   fileTreeItemVariants,
   fileTreeGlyphClass,
+  fileTreeChevronVariants,
+  fileTreeChevronSpaceClass,
+  fileTreeLabelClass,
+  fileTreeIndent,
+  fileTreeIconPaths,
 } from './file-tree.styles.js'

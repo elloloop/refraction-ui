@@ -10,6 +10,8 @@ export interface MarkdownRendererProps {
   content: string
   components?: Record<string, ComponentDef>
   linkResolver?: (url: string) => string
+  /** Gives each heading an id made of its text, so that links can lead to it. */
+  headingIds?: boolean
 }
 
 export interface MarkdownRendererAPI {
@@ -31,6 +33,18 @@ function escapeHtml(text: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;')
+}
+
+/** The text a reader sees in a piece of HTML made by `parseInline`. */
+function textOf(html: string): string {
+  return html
+    .split(/<[^>]*>/)
+    .join('')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&')
 }
 
 /**
@@ -102,7 +116,7 @@ function horizontalRule(line: string): boolean {
  * Handles: headings, bold, italic, links, code (inline & block),
  * lists (unordered & ordered), blockquotes, horizontal rules.
  */
-function parseMarkdown(content: string, linkResolver?: (url: string) => string): string {
+function parseMarkdown(content: string, linkResolver?: (url: string) => string, headingIds = false): string {
   const lines = content.split('\n')
   const outputLines: string[] = []
   let inCodeBlock = false
@@ -110,6 +124,16 @@ function parseMarkdown(content: string, linkResolver?: (url: string) => string):
   let codeBlockLang = ''
   let inList: 'ul' | 'ol' | null = null
   let inBlockquote = false
+  const usedIds = new Set<string>()
+
+  /** The id `parseHeadings` of the table of contents makes too, with a number after it for a text that comes again. */
+  function idAttribute(headingHtml: string): string {
+    const slug = textOf(headingHtml).toLowerCase().replace(/\s+/g, '-')
+    let id = slug
+    for (let again = 1; usedIds.has(id); again++) id = `${slug}-${again}`
+    usedIds.add(id)
+    return ` id="${escapeHtml(id)}"`
+  }
 
   function closeList() {
     if (inList) {
@@ -166,7 +190,7 @@ function parseMarkdown(content: string, linkResolver?: (url: string) => string):
       closeBlockquote()
       const level = headingMatch.level
       const text = parseInline(headingMatch.text, linkResolver)
-      outputLines.push(`<h${level}>${text}</h${level}>`)
+      outputLines.push(`<h${level}${headingIds ? idAttribute(text) : ''}>${text}</h${level}>`)
       continue
     }
 
@@ -268,9 +292,9 @@ function extractComponents(
  * extracted component slots, and ARIA props for the container.
  */
 export function createMarkdownRenderer(props: MarkdownRendererProps): MarkdownRendererAPI {
-  const { content, components, linkResolver } = props
+  const { content, components, linkResolver, headingIds } = props
 
-  const html = parseMarkdown(content, linkResolver)
+  const html = parseMarkdown(content, linkResolver, headingIds)
   const extractedComponents = extractComponents(content, components)
 
   const ariaProps: Partial<AccessibilityProps> = {
@@ -283,4 +307,43 @@ export function createMarkdownRenderer(props: MarkdownRendererProps): MarkdownRe
     components: extractedComponents,
     ariaProps,
   }
+}
+
+/**
+ * Takes out every match. What is left around one can join into a new one, as in
+ * `<scr<script>ipt>`, so it goes on until there is nothing more to take out.
+ */
+function strip(html: string, pattern: RegExp): string {
+  let before: string
+  do {
+    before = html
+    html = html.replace(pattern, '')
+  } while (html !== before)
+  return html
+}
+
+/**
+ * Sanitize HTML to prevent XSS attacks.
+ * Strips script tags, on* event attributes, and javascript: URLs.
+ */
+export function sanitizeMarkdownHtml(html: string): string {
+  let sanitized = html
+  let before: string
+
+  // One rule can leave behind what another takes out, so they all go round
+  // until none of them finds anything.
+  do {
+    before = sanitized
+    // <script> tags and their contents. A browser ends one at `</script foo>` too.
+    sanitized = strip(sanitized, /<script\b[^<]*(?:(?!<\/script\b)<[^<]*)*<\/script\b[^>]*>/gi)
+    // A <script> tag without its other half
+    sanitized = strip(sanitized, /<\/?script\b[^>]*>/gi)
+    // on* event handler attributes. One space in front is enough to find one, and
+    // keeps a long run of spaces from being read again from each of them.
+    sanitized = strip(sanitized, /\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi)
+    // javascript: URLs in href and src attributes
+    sanitized = sanitized.replace(/(href|src)\s*=\s*(?:["']\s*)?javascript\s*:[^"'>]*/gi, '$1=""')
+  } while (sanitized !== before)
+
+  return sanitized
 }

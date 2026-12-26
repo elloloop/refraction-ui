@@ -2,15 +2,14 @@ import * as React from 'react'
 import {
   createNavItem,
   resolveNavItemIcon,
-  getNavItemTooltipPosition,
   navItemVariants,
   navItemIndicatorClass,
   navItemIconClass,
+  navItemGlyphClass,
   navItemLabelClass,
   navItemTrailingClass,
   navItemCountVariants,
   navItemLiveDotVariants,
-  navItemTooltipClass,
   navItemTooltipTriggerVariants,
   type NavItemCountLabelFormatter,
 } from '@refraction-ui/nav-item'
@@ -116,7 +115,11 @@ export const NavItem = React.forwardRef<HTMLElement, NavItemProps>(function NavI
       )}
       {(iconNode != null || collapsed) && (
         <span data-slot="icon" className={navItemIconClass}>
-          {iconNode != null && <span aria-hidden="true">{iconNode}</span>}
+          {iconNode != null && (
+            <span aria-hidden="true" className={navItemGlyphClass}>
+              {iconNode}
+            </span>
+          )}
           {collapsed && badge}
           {collapsed && dot}
         </span>
@@ -189,60 +192,26 @@ interface NavItemTooltipProps {
 const INERT_TRIGGER_PROPS = { 'aria-describedby': undefined } as const
 
 /**
- * Shows the label beside a collapsed item on hover/focus via the shared
- * Tooltip. The shared tooltip portals without positioning, so the item's rect
- * is measured on open and the content is fixed beside it. Escape dismisses it
- * (WCAG 1.4.13) without moving focus.
+ * Shows the label beside a collapsed item on hover/focus.
  *
  * When not `enabled` it stays mounted as a `display: contents` wrapper with no
  * tooltip and no extra ARIA, keeping the item's element tree stable.
  */
 function NavItemTooltip({ label, enabled, children }: NavItemTooltipProps) {
   const [open, setOpen] = React.useState(false)
-  const [position, setPosition] = React.useState<{ top: number; left: number } | null>(null)
-  const triggerRef = React.useRef<HTMLSpanElement>(null)
-  // Read through a ref: a show-delay timer started while collapsed may fire
-  // after the item expands, holding a callback from the earlier render.
-  const enabledRef = React.useRef(enabled)
-  enabledRef.current = enabled
-  const isOpen = enabled && open
-
-  const handleOpenChange = React.useCallback((next: boolean) => {
-    if (next && !enabledRef.current) return
-    if (next && triggerRef.current) {
-      setPosition(getNavItemTooltipPosition(triggerRef.current.getBoundingClientRect()))
-    }
-    setOpen(next)
-  }, [])
-
   // Expanding while the tooltip is open closes it, so collapsing again later
   // does not show it without a fresh hover/focus.
-  React.useEffect(() => {
-    if (!enabled) setOpen(false)
-  }, [enabled])
-
-  const handleKeyDown = (event: React.KeyboardEvent<HTMLSpanElement>) => {
-    if (event.key === 'Escape' && isOpen) setOpen(false)
-  }
+  if (open && !enabled) setOpen(false)
 
   return (
-    <Tooltip open={isOpen} onOpenChange={handleOpenChange} placement={COLLAPSED_TOOLTIP_SIDE}>
+    <Tooltip open={open && enabled} onOpenChange={setOpen} placement={COLLAPSED_TOOLTIP_SIDE}>
       <TooltipTrigger
-        ref={triggerRef}
         className={navItemTooltipTriggerVariants({ collapsed: enabled ? 'true' : 'false' })}
-        onKeyDown={handleKeyDown}
         {...(enabled ? undefined : INERT_TRIGGER_PROPS)}
       >
         {children}
       </TooltipTrigger>
-      <TooltipContent
-        side={COLLAPSED_TOOLTIP_SIDE}
-        data-slot="tooltip"
-        className={navItemTooltipClass}
-        style={position ?? undefined}
-      >
-        {label}
-      </TooltipContent>
+      <TooltipContent data-slot="tooltip">{label}</TooltipContent>
     </Tooltip>
   )
 }

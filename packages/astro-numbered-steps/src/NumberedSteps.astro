@@ -3,43 +3,51 @@ import {
   createNumberedSteps,
   padOrdinal,
   stepColumns,
+  fewerStepColumns,
+  numberedStepsVariants,
   numberedStepsItemClass,
   numberedStepsOrdinalClass,
   numberedStepsTitleClass,
   numberedStepsBodyClass,
   type NumberedStepItem,
+  type NumberedStepsTitleLevel,
 } from '@refraction-ui/numbered-steps'
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
   /** The step items to display (3–5 recommended). */
   items: NumberedStepItem[]
+  /** Heading element of the titles, the level that fits the page outline. Left out, they are paragraphs. */
+  as?: NumberedStepsTitleLevel
   /**
    * Override the number of grid columns. Defaults to clamping item count to
-   * 2–5 via `stepColumns`.
+   * 2–5 via `stepColumns`. A narrow container gets fewer, and as even rows as
+   * the items allow.
    */
   columns?: number
 }
 
-const { items, columns, class: className, ...rest } = Astro.props
+const { items, as: Title = 'p', columns, class: className, style, ...rest } = Astro.props
 
 const cols = columns ?? stepColumns(items.length)
-const gridStyle = `grid-template-columns:repeat(${cols},minmax(0,1fr))`
+const fewer = fewerStepColumns(items.length, cols)
+const gridStyle =
+  typeof style === 'string'
+    ? `--numbered-steps-columns:${cols};--numbered-steps-fewer-columns:${fewer};${style}`
+    : { '--numbered-steps-columns': cols, '--numbered-steps-fewer-columns': fewer, ...style }
 const { ariaProps, dataAttributes } = createNumberedSteps()
 ---
 
 <div
-  class={cn('grid gap-6', className)}
+  class={cn(numberedStepsVariants(), className)}
   style={gridStyle}
-  {...ariaProps}
-  {...dataAttributes}
-  {...rest}
+  {...{ ...ariaProps, ...dataAttributes, ...rest }}
 >
   {
     items.map((item, index) => (
       <div role="listitem" class={numberedStepsItemClass}>
         <span class={numberedStepsOrdinalClass}>{padOrdinal(index + 1)}</span>
-        <p class={numberedStepsTitleClass}>{item.title}</p>
+        <Title class={numberedStepsTitleClass}>{item.title}</Title>
         <p class={numberedStepsBodyClass}>{item.body}</p>
       </div>
     ))

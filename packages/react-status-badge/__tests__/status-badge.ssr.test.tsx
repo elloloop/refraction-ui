@@ -17,9 +17,9 @@ describe('StatusBadge (SSR)', () => {
     expect(html).toContain('>Allowed</span>')
     expect(html).toContain('data-status-badge-label')
     expect(html).toContain('data-variant="outline"')
-    expect(html).toContain('rounded-full')
-    expect(html).toContain('text-foreground')
-    expect(html).toContain('text-xs')
+    expect(html).toContain('rounded-[var(--rfr-badge-radius,var(--badge-radius,9999px))]')
+    expect(html).toContain('text-[color:var(--rfr-badge-outline-fg,hsl(var(--foreground)))]')
+    expect(html).toContain('text-[length:var(--rfr-badge-font-size,var(--font-size-xs,0.75rem))]')
   })
 
   it('adds no role, aria-busy or live region of its own', () => {
@@ -43,7 +43,7 @@ describe('StatusBadge (SSR)', () => {
     expect(html).toContain('data-color="success"')
     expect(html).toContain('aria-hidden="true"')
     expect(html).not.toContain('data-live-dot-halo')
-    expect(html).not.toContain('animate-ping')
+    expect(html).not.toContain('animate-[ping_')
   })
 
   it('draws a breathing LiveDot while pulsing, with a reduced-motion hold', () => {
@@ -51,7 +51,7 @@ describe('StatusBadge (SSR)', () => {
     expect(html).toContain('data-pulsing="true"')
     expect(html).toContain('data-live="true"')
     expect(html).toContain('data-color="pending"')
-    expect(html).toContain('animate-ping')
+    expect(html).toContain('animate-[ping_')
     expect(html).toContain('motion-reduce:animate-none')
     expect(html).toContain('Checking…')
   })
@@ -59,7 +59,7 @@ describe('StatusBadge (SSR)', () => {
   it('keeps dotColor while pulsing', () => {
     const html = render({ pulsing: true, dotColor: 'info' })
     expect(html).toContain('data-color="info"')
-    expect(count(html, 'bg-info')).toBe(2)
+    expect(count(html, 'bg-[var(--rfr-live-dot-info-bg,')).toBe(2)
   })
 
   it('renders the icon hidden from assistive technology', () => {
@@ -91,8 +91,8 @@ describe('StatusBadge (SSR)', () => {
   it("applies Badge's variant colours", () => {
     const html = render({ variant: 'success' })
     expect(html).toContain('data-variant="success"')
-    expect(html).toContain('bg-success')
-    expect(html).toContain('text-success-foreground')
+    expect(html).toContain('bg-[var(--rfr-badge-success-bg,hsl(var(--success)))]')
+    expect(html).toContain('text-[color:var(--rfr-badge-success-fg,hsl(var(--success-foreground)))]')
   })
 
   it('merges className and passes through HTML attributes', () => {

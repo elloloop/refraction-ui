@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
 import 'widget_test_helper.dart';
+import 'theme_sweep.dart';
 
 const _row = 50.0;
 
@@ -228,6 +229,125 @@ void main() {
     expect(controller.newCount, 10);
   });
 
+  group('while the newest item is being written', () {
+    /// Ten rows, and a last one that is [last] high.
+    Future<void> show(
+      WidgetTester tester,
+      RefractionJumpToLatestController controller,
+      double last,
+    ) => tester.pumpWidget(
+      themed(
+        Column(
+          children: [
+            SizedBox(
+              height: 300,
+              child: ListView(
+                controller: scroll,
+                physics: const ClampingScrollPhysics(),
+                children: [
+                  for (var i = 0; i < 10; i++)
+                    SizedBox(height: _row, child: Text('row $i')),
+                  SizedBox(height: last),
+                ],
+              ),
+            ),
+            RefractionJumpToLatest(controller: controller),
+          ],
+        ),
+      ),
+    );
+
+    testWidgets('a list at its end goes on to the new end', (tester) async {
+      final controller = make(count: 11, stickToEnd: true);
+      await show(tester, controller, 20);
+      await tester.pumpAndSettle();
+      expect(scroll.offset, 0, reason: 'it opens where the app opens it');
+      scroll.jumpTo(scroll.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+
+      for (final last in [40.0, 60.0, 400.0]) {
+        await show(tester, controller, last);
+        await tester.pumpAndSettle();
+        expect(scroll.offset, 10 * _row + last - 300);
+        expect(shown(tester), isFalse);
+      }
+    });
+
+    testWidgets('a reader who scrolled up is left alone', (tester) async {
+      final controller = make(count: 11, stickToEnd: true);
+      await show(tester, controller, 20);
+      scroll.jumpTo(scroll.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+
+      // A few pixels are enough.
+      final place = scroll.offset - 10;
+      scroll.jumpTo(place);
+      await tester.pumpAndSettle();
+      expect(controller.atEnd, isTrue);
+      await show(tester, controller, 40);
+      await tester.pumpAndSettle();
+      expect(scroll.offset, place);
+      await show(tester, controller, 200);
+      await tester.pumpAndSettle();
+      expect(scroll.offset, place);
+      expect(shown(tester), isTrue);
+
+      // Back at the end, it goes on.
+      await tester.tap(find.byType(RefractionJumpToLatest));
+      await tester.pumpAndSettle();
+      await show(tester, controller, 300);
+      await tester.pumpAndSettle();
+      expect(scroll.offset, scroll.position.maxScrollExtent);
+    });
+
+    testWidgets('without stickToEnd the button shows', (tester) async {
+      final controller = make(count: 11);
+      await show(tester, controller, 20);
+      scroll.jumpTo(scroll.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      final place = scroll.offset;
+      expect(shown(tester), isFalse);
+      await show(tester, controller, 100);
+      await tester.pumpAndSettle();
+      expect(scroll.offset, place);
+      expect(shown(tester), isTrue);
+    });
+  });
+
+  testWidgets('a reader who takes hold of the list on its way keeps it', (
+    tester,
+  ) async {
+    final controller = make(count: 40, stickToEnd: true);
+    await tester.pumpWidget(_Messages(controller, 40));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(RefractionJumpToLatest));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    final finger = await tester.startGesture(
+      tester.getCenter(find.byType(ListView)),
+    );
+    await tester.pump();
+    final place = scroll.offset;
+    expect(place, inExclusiveRange(0, scroll.position.maxScrollExtent - 32));
+    await tester.pump(const Duration(seconds: 1));
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(scroll.offset, place);
+    expect(shown(tester), isTrue);
+  });
+
+  testWidgets('a list that is pulled past its end is at its end', (
+    tester,
+  ) async {
+    final controller = make(count: 20);
+    await tester.pumpWidget(_Messages(controller, 20));
+    await tester.pumpAndSettle();
+    scroll.position.correctPixels(scroll.position.maxScrollExtent + 60);
+    controller.measure();
+    expect(controller.atEnd, isTrue);
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('the newest item of a reversed list is at its start', (
     tester,
   ) async {
@@ -379,5 +499,89 @@ void main() {
     await controller.jump();
     controller.measure();
     expect(controller.atEnd, isTrue);
+  });
+
+  expectReadableInEveryTheme('a button to the newest message', () {
+    final scroll = ScrollController(initialScrollOffset: 100);
+    final controller = RefractionJumpToLatestController(
+      scrollController: scroll,
+      count: 20,
+    );
+    return SizedBox(
+      height: 400,
+      child: Stack(
+        alignment: Alignment.bottomCenter,
+        children: [
+          ListView.builder(
+            controller: scroll,
+            itemExtent: _row,
+            itemCount: 20,
+            itemBuilder: (_, i) => const SizedBox(),
+          ),
+          RefractionJumpToLatest(controller: controller),
+        ],
+      ),
+    );
+  });
+
+  testWidgets('its own style wins over the theme, and that over its button', (
+    tester,
+  ) async {
+    const button = Color(0xFF112233);
+    const brand = Color(0xFF445566);
+    const own = Color(0xFF778899);
+    final controller = make(count: 20);
+    Future<BoxDecoration> show({
+      RefractionJumpToLatestStyle? theme,
+      RefractionJumpToLatestStyle? style,
+    }) async {
+      await tester.pumpWidget(
+        themed(
+          Column(
+            children: [
+              Expanded(
+                child: ListView.builder(
+                  controller: scroll,
+                  itemExtent: _row,
+                  itemCount: 20,
+                  itemBuilder: (_, i) => Text('row $i'),
+                ),
+              ),
+              RefractionJumpToLatest(controller: controller, style: style),
+            ],
+          ),
+          theme: RefractionThemeData.light().copyWith(
+            componentStyles: [
+              const RefractionButtonStyle(background: button),
+              ?theme,
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return tester
+              .widget<Container>(
+                find.descendant(
+                  of: find.byType(RefractionJumpToLatest),
+                  matching: find.byType(Container),
+                ),
+              )
+              .decoration!
+          as BoxDecoration;
+    }
+
+    expect((await show()).color, button);
+    const square = BorderRadius.zero;
+    const theme = RefractionJumpToLatestStyle(
+      background: brand,
+      borderRadius: square,
+    );
+    expect((await show(theme: theme)).color, brand);
+    final box = await show(
+      theme: theme,
+      style: const RefractionJumpToLatestStyle(background: own),
+    );
+    expect(box.color, own);
+    expect(box.borderRadius, square);
   });
 }

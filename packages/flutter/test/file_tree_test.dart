@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'theme_sweep.dart';
+
 void main() {
   Widget buildTestApp({required Widget child}) {
     return MaterialApp(
@@ -53,7 +55,7 @@ void main() {
 
       expect(find.text('Folder 1'), findsOneWidget);
       expect(find.text('Nested File'), findsNothing);
-      expect(find.byIcon(Icons.folder), findsOneWidget);
+      expect(find.byIcon(Icons.folder_outlined), findsOneWidget);
     });
 
     testWidgets('renders deeply nested files when expanded', (
@@ -308,6 +310,207 @@ void main() {
       // Wait, folder 1 toggle might have happened. Enter on folder toggles it.
       // So let's just observe the focus
     });
+  });
+
+  group('RefractionFileTree - Look', () {
+    const nodes = [
+      RefractionFileTreeNode(
+        id: 'app',
+        label: 'app',
+        isFolder: true,
+        children: [
+          RefractionFileTreeNode(id: 'page', label: 'page.dart'),
+          RefractionFileTreeNode(id: 'more', label: 'more', isFolder: true),
+        ],
+      ),
+      RefractionFileTreeNode(
+        id: 'long',
+        label: 'a_name_that_does_not_fit_in_the_room_that_a_sidebar_has.dart',
+      ),
+      RefractionFileTreeNode(
+        id: 'own',
+        label: 'own icon',
+        icon: Icon(Icons.star_outline),
+      ),
+    ];
+
+    Widget themed(Widget child, [RefractionThemeData? data]) => MaterialApp(
+      home: RefractionTheme(
+        data: data ?? RefractionThemeData.minimalLight(),
+        child: Scaffold(
+          body: Align(alignment: Alignment.topLeft, child: child),
+        ),
+      ),
+    );
+
+    BoxDecoration fill(WidgetTester tester, String label) {
+      final row = tester.widget<AnimatedContainer>(
+        find
+            .ancestor(
+              of: find.text(label),
+              matching: find.byType(AnimatedContainer),
+            )
+            .first,
+      );
+      return row.decoration! as BoxDecoration;
+    }
+
+    expectReadableInEveryTheme(
+      'a tree with a selected file and folder',
+      () => const Column(
+        children: [
+          SizedBox(
+            width: 220,
+            child: RefractionFileTree(
+              expandedIds: {'app'},
+              selectedId: 'page',
+              nodes: nodes,
+            ),
+          ),
+          SizedBox(
+            width: 220,
+            child: RefractionFileTree(selectedId: 'app', nodes: nodes),
+          ),
+        ],
+      ),
+    );
+
+    testWidgets('a style beats the theme style, which beats the tokens', (
+      tester,
+    ) async {
+      const own = Color(0xFF112233);
+      const brand = Color(0xFF445566);
+      final tokens = RefractionThemeData.minimalLight();
+      const tree = RefractionFileTree(selectedId: 'long', nodes: nodes);
+
+      await tester.pumpWidget(themed(tree));
+      expect(fill(tester, nodes[1].label).color, tokens.colors.accent);
+      expect(
+        tester.getSize(find.byType(AnimatedContainer).first).height,
+        tokens.controlHeightSm,
+      );
+
+      final branded = tokens.copyWith(
+        componentStyles: const [
+          RefractionFileTreeStyle(selectedBackground: brand, rowHeight: 44),
+        ],
+      );
+      await tester.pumpWidget(themed(tree, branded));
+      await tester.pumpAndSettle();
+      expect(fill(tester, nodes[1].label).color, brand);
+      expect(tester.getSize(find.byType(AnimatedContainer).first).height, 44);
+
+      await tester.pumpWidget(
+        themed(
+          const RefractionFileTree(
+            selectedId: 'long',
+            nodes: nodes,
+            style: RefractionFileTreeStyle(selectedBackground: own),
+          ),
+          branded,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(fill(tester, nodes[1].label).color, own);
+      expect(tester.getSize(find.byType(AnimatedContainer).first).height, 44);
+    });
+
+    testWidgets('the indent of the widget wins over the one of its style', (
+      tester,
+    ) async {
+      Future<double> stepOf(double? indent) async {
+        await tester.pumpWidget(
+          themed(
+            RefractionFileTree(
+              expandedIds: const {'app'},
+              indent: indent,
+              style: const RefractionFileTreeStyle(indent: 30),
+              nodes: nodes,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        return tester.getTopLeft(find.text('page.dart')).dx -
+            tester.getTopLeft(find.text('app')).dx;
+      }
+
+      expect(await stepOf(null), 30);
+      expect(await stepOf(10), 10);
+    });
+
+    testWidgets('says to a screen reader what is open and selected', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        themed(
+          const RefractionFileTree(
+            expandedIds: {'app'},
+            selectedId: 'page',
+            nodes: nodes,
+          ),
+        ),
+      );
+      expect(
+        tester.getSemantics(find.text('app')),
+        isSemantics(
+          label: 'app',
+          isButton: true,
+          hasExpandedState: true,
+          isExpanded: true,
+          hasTapAction: true,
+        ),
+      );
+      expect(
+        tester.getSemantics(find.text('page.dart')),
+        isSemantics(label: 'page.dart', isSelected: true),
+      );
+      handle.dispose();
+    });
+  });
+
+  testWidgets('Tab goes through the tree in one step, with a ring on a row', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        child: const Column(
+          children: [
+            RefractionFileTree(
+              selectedId: 'b',
+              nodes: [
+                RefractionFileTreeNode(id: 'a', label: 'a.dart'),
+                RefractionFileTreeNode(id: 'b', label: 'b.dart'),
+              ],
+            ),
+            TextField(),
+          ],
+        ),
+      ),
+    );
+    Finder ring(String label) => find.ancestor(
+      of: find.text(label),
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is AnimatedContainer && widget.foregroundDecoration != null,
+      ),
+    );
+
+    expect(ring('b.dart'), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(ring('b.dart'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.home);
+    await tester.pump();
+    expect(ring('a.dart'), findsOneWidget);
+    expect(ring('b.dart'), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(ring('a.dart'), findsNothing);
+    expect(
+      tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus,
+      isTrue,
+    );
   });
 
   group('RefractionFileTree - Exhaustive tests', () {

@@ -3,7 +3,157 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'opened.dart';
+import 'theme_sweep.dart';
+
 void main() {
+  expectReadableInEveryTheme(
+    'a feedback form',
+    () => Opened(
+      (context) => RefractionFeedbackDialog.show(
+        context: context,
+        description: 'What works, and what gets in the way?',
+      ),
+    ),
+  );
+
+  testWidgets('the words of thanks are readable in every theme', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    for (final MapEntry(key: name, value: data) in themeSweep.entries) {
+      await tester.pumpWidget(
+        MaterialApp(
+          key: ValueKey(name),
+          home: RefractionTheme(
+            data: data,
+            child: const Scaffold(body: RefractionFeedbackDialog()),
+          ),
+        ),
+      );
+      await tester.enterText(
+        find.byKey(const Key('feedback-comment-input')),
+        'Good',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('feedback-submit-button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('feedback-success-message')), findsOneWidget);
+      final result = await textContrastGuideline.evaluate(tester);
+      expect(result.passed, isTrue, reason: '$name: ${result.reason}');
+    }
+    handle.dispose();
+  });
+
+  testWidgets('its style beats the theme\'s dialogs, which beat the tokens', (
+    tester,
+  ) async {
+    const own = Color(0xFF112233);
+    const kind = Color(0xFF223344);
+    const dialogs = Color(0xFF445566);
+    Future<Material> box(
+      List<RefractionComponentStyle<dynamic>> styles, [
+      RefractionFeedbackDialogStyle? style,
+    ]) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RefractionTheme(
+            data: RefractionThemeData.light().copyWith(componentStyles: styles),
+            child: Scaffold(body: RefractionFeedbackDialog(style: style)),
+          ),
+        ),
+      );
+      return tester
+          .widgetList<Material>(
+            find.descendant(
+              of: find.byType(Dialog),
+              matching: find.byType(Material),
+            ),
+          )
+          .firstWhere((material) => material.color != Colors.transparent);
+    }
+
+    const branded = RefractionDialogStyle(
+      background: dialogs,
+      borderRadius: BorderRadius.zero,
+      borderWidth: 0,
+    );
+    expect(
+      (await box(const [])).color,
+      RefractionThemeData.light().colors.popover,
+    );
+    expect((await box(const [branded])).color, dialogs);
+    final own2 = await box(const [
+      branded,
+      RefractionFeedbackDialogStyle(
+        dialog: RefractionDialogStyle(background: kind),
+      ),
+    ]);
+    expect(own2.color, kind);
+    expect(own2.shape, const RoundedRectangleBorder());
+    expect(
+      (await box(
+        const [branded],
+        const RefractionFeedbackDialogStyle(
+          dialog: RefractionDialogStyle(background: own),
+        ),
+      )).color,
+      own,
+    );
+  });
+
+  testWidgets('Tab goes past the field that only a bot fills in', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.light(),
+          child: const Scaffold(body: RefractionFeedbackDialog()),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('feedback-email-input')));
+    await tester.pump();
+    FocusManager.instance.primaryFocus!.nextFocus();
+    await tester.pump();
+    final honeypot = tester.state<EditableTextState>(
+      find.descendant(
+        of: find.byKey(const Key('feedback-honeypot-input')),
+        matching: find.byType(EditableText),
+      ),
+    );
+    expect(honeypot.widget.focusNode.hasFocus, isFalse);
+  });
+
+  testWidgets('its fields scroll where a keyboard leaves little room', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 480);
+    tester.view.devicePixelRatio = 1;
+    tester.view.viewInsets = const FakeViewPadding(bottom: 220);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.light(),
+          child: Scaffold(
+            resizeToAvoidBottomInset: false,
+            body: Opened(
+              (context) => RefractionFeedbackDialog.show(context: context),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.getBottomLeft(find.byKey(const Key('feedback-submit-button'))).dy,
+      lessThan(480 - 220),
+    );
+  });
+
   Widget buildApp(Widget child) {
     return MaterialApp(
       home: RefractionTheme(
@@ -77,7 +227,10 @@ void main() {
     testWidgets('Test case 8', (WidgetTester tester) async {
       // Submit enabled when comment typed
       await tester.pumpWidget(buildApp(const RefractionFeedbackDialog()));
-      await tester.enterText(find.byKey(const Key('feedback-comment-input')), 'This is great');
+      await tester.enterText(
+        find.byKey(const Key('feedback-comment-input')),
+        'This is great',
+      );
       await tester.pumpAndSettle();
       final submitBtn = tester.widget<RefractionButton>(
         find.byKey(const Key('feedback-submit-button')),
@@ -90,7 +243,10 @@ void main() {
       await tester.pumpWidget(
         buildApp(RefractionFeedbackDialog(onSubmit: (d) => submitted = true)),
       );
-      await tester.enterText(find.byKey(const Key('feedback-comment-input')), 'This is great');
+      await tester.enterText(
+        find.byKey(const Key('feedback-comment-input')),
+        'This is great',
+      );
       await tester.enterText(
         find.byKey(const Key('feedback-honeypot-input')),
         'bot data',
@@ -106,7 +262,10 @@ void main() {
       await tester.pumpWidget(
         buildApp(RefractionFeedbackDialog(onSubmit: (d) => data = d)),
       );
-      await tester.enterText(find.byKey(const Key('feedback-comment-input')), 'Awesome tool');
+      await tester.enterText(
+        find.byKey(const Key('feedback-comment-input')),
+        'Awesome tool',
+      );
       await tester.enterText(
         find.byKey(const Key('feedback-email-input')),
         'test@test.com',
@@ -131,7 +290,10 @@ void main() {
           ),
         ),
       );
-      await tester.enterText(find.byKey(const Key('feedback-comment-input')), 'Async test');
+      await tester.enterText(
+        find.byKey(const Key('feedback-comment-input')),
+        'Async test',
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('feedback-submit-button')));
       await tester.pump();
@@ -150,7 +312,10 @@ void main() {
           ),
         ),
       );
-      await tester.enterText(find.byKey(const Key('feedback-comment-input')), 'Error test');
+      await tester.enterText(
+        find.byKey(const Key('feedback-comment-input')),
+        'Error test',
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('feedback-submit-button')));
       await tester.pumpAndSettle();

@@ -1,5 +1,6 @@
 import type { AccessibilityProps } from '@refraction-ui/shared'
 
+// token-check: allow 'rounded' names a shape here
 export type SkeletonShape = 'text' | 'circular' | 'rectangular' | 'rounded'
 
 export interface SkeletonProps {

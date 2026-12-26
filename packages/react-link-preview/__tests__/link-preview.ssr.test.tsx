@@ -125,7 +125,8 @@ describe('LinkPreview (SSR)', () => {
     const button = openingTag(html, '<button')
     expect(attr(button, 'aria-label')).toBe('Remove preview')
     expect(attr(button, 'type')).toBe('button')
-    expect(attr(button, 'class')).toContain('absolute')
+    // The button's own `relative` must not win over it.
+    expect(attr(button, 'class')?.split(' ')).toContain('!absolute')
   })
 
   it('uses a custom dismiss label and reserves text space only where needed', () => {

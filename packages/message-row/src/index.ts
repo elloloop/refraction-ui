@@ -16,6 +16,7 @@ export {
   clampMessageRowToolbarIndex,
   getNextMessageRowToolbarIndex,
   hasMessageRowPointerMoved,
+  isMessageRowLongPressPointer,
   resolveMessageRowLongPressDelay,
   shouldMessageRowHandleTap,
   doMessageRowRectsOverlap,
@@ -39,6 +40,7 @@ export {
 } from './message-row.js'
 
 export {
+  messageRowTokens,
   messageRowVariants,
   messageRowHighlightVariants,
   messageRowGutterClass,

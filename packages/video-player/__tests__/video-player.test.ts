@@ -4,6 +4,9 @@ import {
   playerVariants,
   controlsVariants,
   overlayVariants,
+  videoPlayerControlClass,
+  videoPlayerPlayMarkClass,
+  videoPlayerTokens,
 } from '../src/video-player.styles.js'
 
 describe('createVideoPlayer', () => {
@@ -98,8 +101,8 @@ describe('video-player styles', () => {
   it('playerVariants returns base classes', () => {
     const classes = playerVariants()
     expect(classes).toContain('relative')
-    expect(classes).toContain('rounded-lg')
-    expect(classes).toContain('bg-black')
+    expect(classes).toContain('rounded-[var(--rfr-video-player-radius,var(--card-radius,var(--radius)))]')
+    expect(classes).toContain('bg-[var(--rfr-video-player-bg,hsl(var(--neutral-foreground,var(--foreground))))]')
   })
 
   it('controlsVariants returns visible classes', () => {
@@ -117,5 +120,30 @@ describe('video-player styles', () => {
     const classes = overlayVariants()
     expect(classes).toContain('absolute')
     expect(classes).toContain('inset-0')
+  })
+
+  it('shades a still picture and leaves one that plays alone', () => {
+    expect(overlayVariants({ shaded: 'true' })).toContain('--rfr-video-player-shade-bg')
+    expect(overlayVariants({ shaded: 'false' })).not.toContain('--rfr-video-player-shade-bg')
+  })
+
+  it('keeps hidden controls within reach of the keyboard', () => {
+    expect(overlayVariants({ visibility: 'hidden' })).toContain('has-[:focus-visible]:opacity-100')
+    expect(controlsVariants({ visibility: 'hidden' })).toContain('has-[:focus-visible]:opacity-100')
+  })
+
+  it('gives every control a fill of its own, to be read on any picture', () => {
+    for (const classes of [videoPlayerControlClass, videoPlayerPlayMarkClass]) {
+      expect(classes).toContain('bg-[var(--rfr-video-player-control-bg,hsl(var(--background)/0.9))]')
+      expect(classes).toContain('text-[color:var(--rfr-video-player-control-fg,hsl(var(--foreground)))]')
+    }
+  })
+
+  it('lists what a brand can set', () => {
+    expect(videoPlayerTokens.name).toBe('video-player')
+    for (const token of Object.values(videoPlayerTokens.tokens)) {
+      expect(token.variable).toMatch(/^--rfr-video-player-/)
+      expect(token.description).not.toBe('')
+    }
   })
 })

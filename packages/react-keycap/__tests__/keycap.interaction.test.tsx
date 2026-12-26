@@ -128,15 +128,15 @@ describe('pressed and highlighted', () => {
       window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Alt' }))
     })
     expect(kbd().dataset.pressed).toBe('false')
-    expect(kbd().className).toContain('border-b-2')
+    expect(kbd().className).toContain('border-b-[length:var(--rfr-keycap-lip-width,2px)]')
   })
 
   it('toggles highlighted', () => {
     render(<Keycap legend="K" platform="mac" />)
-    expect(kbd().className).not.toContain('ring-2')
+    expect(kbd().className).not.toContain('--rfr-keycap-ring-highlighted')
     render(<Keycap legend="K" platform="mac" highlighted />)
     expect(kbd().dataset.highlighted).toBe('true')
-    expect(kbd().className).toContain('ring-2')
+    expect(kbd().className).toContain('--rfr-keycap-ring-highlighted')
   })
 
   it('is not focusable — it describes a key, it is not a control', () => {

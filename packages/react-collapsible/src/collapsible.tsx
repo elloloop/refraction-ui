@@ -2,6 +2,7 @@ import * as React from 'react'
 import {
   createCollapsible,
   collapsibleContentVariants,
+  collapsibleTriggerVariants,
   type CollapsibleProps as CoreCollapsibleProps,
 } from '@refraction-ui/collapsible'
 import { cn, devWarn } from '@refraction-ui/shared'
@@ -15,6 +16,8 @@ interface CollapsibleContextValue {
   onOpenChange: (open: boolean) => void
   disabled: boolean
   contentId: string
+  /** Whether it has opened or closed since it came on the page. */
+  moved: boolean
 }
 
 const CollapsibleContext = React.createContext<CollapsibleContextValue | null>(null)
@@ -57,6 +60,9 @@ export function Collapsible({
   const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen)
   const isControlled = controlledOpen !== undefined
   const open = isControlled ? controlledOpen : uncontrolledOpen
+  const [initiallyOpen] = React.useState(open)
+  const [moved, setMoved] = React.useState(false)
+  if (!moved && open !== initiallyOpen) setMoved(true)
 
   const handleOpenChange = React.useCallback(
     (next: boolean) => {
@@ -69,9 +75,10 @@ export function Collapsible({
   )
 
   // Use the headless core to get a stable content ID
+  const idPrefix = `rfr-collapsible-${React.useId()}`
   const apiRef = React.useRef<ReturnType<typeof createCollapsible> | null>(null)
   if (apiRef.current === null) {
-    apiRef.current = createCollapsible({ open, defaultOpen, disabled })
+    apiRef.current = createCollapsible({ open, defaultOpen, disabled, idPrefix })
   }
   const contentId = apiRef.current.contentProps.id
 
@@ -81,8 +88,9 @@ export function Collapsible({
       onOpenChange: handleOpenChange,
       disabled,
       contentId,
+      moved,
     }),
-    [open, handleOpenChange, disabled, contentId],
+    [open, handleOpenChange, disabled, contentId, moved],
   )
 
   return React.createElement(
@@ -110,16 +118,14 @@ export interface CollapsibleTriggerProps
 export const CollapsibleTrigger = React.forwardRef<
   HTMLButtonElement,
   CollapsibleTriggerProps
->(function CollapsibleTrigger({ onClick, disabled: disabledProp, children, ...props }, ref) {
+>(function CollapsibleTrigger({ onClick, disabled: disabledProp, className, children, ...props }, ref) {
   const { open, onOpenChange, disabled: ctxDisabled, contentId } =
     useCollapsibleContext()
   const disabled = disabledProp ?? ctxDisabled
 
   const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
-    if (!disabled) {
-      onOpenChange(!open)
-    }
     onClick?.(e)
+    if (!e.defaultPrevented && !disabled) onOpenChange(!open)
   }
 
   return React.createElement(
@@ -132,6 +138,7 @@ export const CollapsibleTrigger = React.forwardRef<
       'data-state': open ? 'open' : 'closed',
       'data-disabled': disabled ? '' : undefined,
       disabled: disabled || undefined,
+      className: cn(collapsibleTriggerVariants(), className),
       onClick: handleClick,
       ...props,
     },
@@ -150,7 +157,7 @@ export const CollapsibleContent = React.forwardRef<
   HTMLDivElement,
   CollapsibleContentProps
 >(function CollapsibleContent({ className, children, ...props }, ref) {
-  const { open, contentId } = useCollapsibleContext()
+  const { open, contentId, moved } = useCollapsibleContext()
   const dataState = open ? 'open' : 'closed'
 
   if (!open) return null
@@ -162,10 +169,8 @@ export const CollapsibleContent = React.forwardRef<
       id: contentId,
       role: 'region',
       'data-state': dataState,
-      className: cn(
-        collapsibleContentVariants({ state: open ? 'open' : 'closed' }),
-        className,
-      ),
+      'data-moved': moved,
+      className: cn(collapsibleContentVariants({ state: dataState }), className),
       ...props,
     },
     children,

@@ -10,6 +10,7 @@ export {
   truncateFileCardName,
   FILE_CARD_KINDS,
   FILE_CARD_DEFAULT_LABELS,
+  fileCardTokens,
   fileCardVariants,
   type FileKind,
   type FileCardStatus,
@@ -17,4 +18,7 @@ export {
   type FileCardNumberFormatter,
   type FileCardLabels,
   type FileCardLabelOverrides,
+  fileCardIconVariants,
+  fileCardProgressFillVariants,
+  fileCardStatusVariants,
 } from '@refraction-ui/file-card'

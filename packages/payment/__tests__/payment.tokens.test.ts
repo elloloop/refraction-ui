@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest'
+import { buttonTokens } from '@refraction-ui/button'
+import {
+  paymentButtonClass,
+  paymentContentClass,
+  paymentDescriptionClass,
+  paymentElementClass,
+  paymentFooterClass,
+  paymentHeaderClass,
+  paymentTitleClass,
+  paymentTokens,
+  paymentVariants,
+} from '../src/index.js'
+
+const classes = [
+  paymentVariants({ disabled: 'false' }),
+  paymentVariants({ disabled: 'true' }),
+  paymentHeaderClass,
+  paymentTitleClass,
+  paymentDescriptionClass,
+  paymentContentClass,
+  paymentFooterClass,
+  paymentButtonClass,
+  paymentElementClass,
+].join(' ')
+
+describe('paymentTokens', () => {
+  it.each(Object.entries(paymentTokens.tokens))('%s is read with the fallback it declares', (_, token) => {
+    expect(token.variable).toMatch(/^--rfr-(payment|button)-/)
+    expect(token.description).toBeTruthy()
+    expect(classes).toContain(`var(${token.variable},${token.fallback.replaceAll(' ', '_')})`)
+  })
+
+  it('reads nothing it does not declare', () => {
+    const declared = new Set([paymentTokens, buttonTokens].flatMap(({ tokens }) => Object.values(tokens)).map((token) => token.variable))
+    const read = [...classes.matchAll(/var\((--rfr-[\w-]+)/g)].map(([, name]) => name)
+    expect(read.filter((name) => !declared.has(name!))).toEqual([])
+  })
+})

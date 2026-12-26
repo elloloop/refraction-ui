@@ -1,0 +1,147 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:refraction_ui/refraction_ui.dart';
+
+import 'theme_sweep.dart';
+
+void main() {
+  Widget page(Widget child, {RefractionThemeData? data}) => MaterialApp(
+    home: RefractionTheme(
+      data: data ?? RefractionThemeData.light(),
+      child: Scaffold(body: Center(child: child)),
+    ),
+  );
+
+  BoxDecoration? boxOf(WidgetTester tester) =>
+      tester
+              .widget<Container>(
+                find
+                    .descendant(
+                      of: find.byType(RefractionEmptyState),
+                      matching: find.byType(Container),
+                    )
+                    .first,
+              )
+              .decoration
+          as BoxDecoration?;
+
+  testWidgets('the icon is in the readable shade of its tone', (tester) async {
+    final colors = RefractionThemeData.light().colors;
+    for (final (tone, color) in [
+      (RefractionEmptyStateTone.neutral, colors.mutedForeground),
+      (RefractionEmptyStateTone.success, colors.successText),
+      (RefractionEmptyStateTone.warning, colors.warningText),
+      (RefractionEmptyStateTone.danger, colors.destructiveText),
+    ]) {
+      await tester.pumpWidget(
+        page(
+          RefractionEmptyState(
+            icon: const Icon(Icons.inbox_outlined),
+            tone: tone,
+            title: const Text('Nothing here'),
+          ),
+        ),
+      );
+      final icon = tester.element(find.byIcon(Icons.inbox_outlined));
+      expect(IconTheme.of(icon).color, color);
+    }
+  });
+
+  testWidgets('only a bordered one has a surface', (tester) async {
+    await tester.pumpWidget(
+      page(const RefractionEmptyState(title: Text('Nothing here'))),
+    );
+    expect(boxOf(tester), isNull);
+    await tester.pumpWidget(
+      page(const RefractionConfirmationCard(title: Text('Check your email'))),
+    );
+    expect(boxOf(tester)!.border, isNotNull);
+  });
+
+  testWidgets('its actions are as wide as their words, and its text is no '
+      'wider than can be read', (tester) async {
+    await tester.pumpWidget(
+      page(
+        RefractionEmptyState(
+          title: const Text('Nothing here'),
+          description: Text('word ' * 60),
+          actions: [
+            RefractionButton(onPressed: () {}, child: const Text('Refresh')),
+            RefractionButton(onPressed: () {}, child: const Text('Back')),
+          ],
+        ),
+      ),
+    );
+    expect(
+      tester.getSize(find.byType(RefractionButton).first).width,
+      lessThan(200),
+    );
+    expect(
+      tester.getTopLeft(find.byType(RefractionButton).first).dy,
+      tester.getTopLeft(find.byType(RefractionButton).last).dy,
+    );
+    expect(
+      tester.getSize(find.text('word ' * 60)).width,
+      lessThanOrEqualTo(416),
+    );
+  });
+
+  testWidgets('a style beats the theme style, which beats the tokens', (
+    tester,
+  ) async {
+    const own = Color(0xFF112233);
+    const themed = Color(0xFF445566);
+    final data = RefractionThemeData.light().copyWith(
+      componentStyles: const [
+        RefractionEmptyStateStyle(
+          background: themed,
+          borderRadius: BorderRadius.zero,
+          iconColor: themed,
+        ),
+      ],
+    );
+    for (final (style, color) in [
+      (null, themed),
+      (const RefractionEmptyStateStyle(background: own), own),
+    ]) {
+      await tester.pumpWidget(
+        page(
+          RefractionConfirmationCard(
+            icon: const Icon(Icons.mark_email_read_outlined),
+            title: const Text('Check your email'),
+            style: style,
+          ),
+          data: data,
+        ),
+      );
+      expect(boxOf(tester)!.color, color);
+      expect(boxOf(tester)!.borderRadius, BorderRadius.zero);
+      final icon = tester.element(find.byIcon(Icons.mark_email_read_outlined));
+      expect(IconTheme.of(icon).color, themed);
+    }
+  });
+
+  expectReadableInEveryTheme(
+    'every tone',
+    () => Column(
+      children: [
+        for (final tone in RefractionEmptyStateTone.values)
+          for (final bordered in [false, true])
+            RefractionEmptyState(
+              icon: const Icon(Icons.inbox_outlined),
+              tone: tone,
+              bordered: bordered,
+              title: const Text('No messages yet'),
+              description: const Text('New conversations will show up here.'),
+              actions: [
+                RefractionButton(
+                  onPressed: () {},
+                  child: const Text('Write a message'),
+                ),
+              ],
+            ),
+      ],
+    ),
+    size: const Size(900, 2400),
+  );
+}

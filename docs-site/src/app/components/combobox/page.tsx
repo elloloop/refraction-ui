@@ -8,37 +8,37 @@ const comboboxProps = [
     name: 'options',
     type: 'ComboboxOption[]',
     description:
-      'Array of `{ value, label, disabled? }`. A `ComboboxList` without children lists them, and the selected label is known before the first opening.',
+      'What can be chosen: `{ value, label, disabled? }` each. A `ComboboxList` without children lists them. With children of your own, give it too: the trigger then knows the name of the chosen one before the list was ever open.',
   },
   {
     name: 'value',
     type: 'string',
-    description: 'Controlled selected value. Pair with `onValueChange`.',
+    description: 'The chosen value, when you keep it yourself. Goes with `onValueChange`.',
   },
   {
     name: 'defaultValue',
     type: 'string',
-    description: 'Initial value for uncontrolled usage.',
+    description: 'The value chosen at the start, when the combobox keeps it.',
   },
   {
     name: 'onValueChange',
     type: '(value: string) => void',
-    description: 'Called when the selection changes.',
+    description: 'Called with the value that was chosen.',
   },
   {
     name: 'open / defaultOpen',
     type: 'boolean',
-    description: 'Controlled / uncontrolled open state of the popover.',
+    description: 'Whether the list is open, kept by you or only at the start.',
   },
   {
     name: 'onOpenChange',
     type: '(open: boolean) => void',
-    description: 'Called when the popover opens or closes.',
+    description: 'Called when the list opens or closes.',
   },
   {
     name: 'filter',
     type: '(option: ComboboxOption, query: string) => boolean',
-    description: 'Custom filter predicate. Defaults to case-insensitive label substring match.',
+    description: 'Whether an option matches what is typed. By default its label has to contain it, in capitals or not.',
   },
   {
     name: 'disabled',
@@ -69,6 +69,26 @@ const fieldProps = [
   },
 ]
 
+const triggerProps = [
+  {
+    name: 'size',
+    type: "'sm' | 'default' | 'lg'",
+    default: "'default'",
+    description: 'Height and text size.',
+  },
+  {
+    name: 'placeholder',
+    type: 'string',
+    default: "'Select…'",
+    description: 'Shown while nothing is chosen.',
+  },
+  {
+    name: 'children',
+    type: 'ReactNode',
+    description: 'Shown in place of the chosen label, such as a face and a name.',
+  },
+]
+
 const contentProps = [
   {
     name: 'align',
@@ -86,7 +106,7 @@ const contentProps = [
     name: 'portal',
     type: 'boolean',
     default: 'true',
-    description: 'Render in `document.body`. With `false` the list stays in place in the DOM.',
+    description: 'Render in `document.body`. With `false` the list stays in place in the DOM. Space what is around it with `gap` then: `space-y-*` would add a margin while the list is open.',
   },
 ]
 
@@ -94,7 +114,7 @@ const itemProps = [
   {
     name: 'value',
     type: 'string',
-    description: 'The value this item selects.',
+    description: 'Required. The value this item stands for.',
   },
   {
     name: 'label',
@@ -114,7 +134,7 @@ const matchProps = [
   {
     name: 'text',
     type: 'string',
-    description: 'The text to show, with the letters that match what is typed marked.',
+    description: 'Required. The text to show, with the letters that match what is typed marked.',
   },
   {
     name: 'markClassName',
@@ -123,73 +143,91 @@ const matchProps = [
   },
 ]
 
-const fieldCode = `import {
+const usageCode = `import {
   Combobox,
-  ComboboxField,
   ComboboxContent,
-  ComboboxList,
-  ComboboxItem,
-  ComboboxMatch,
   ComboboxEmpty,
+  ComboboxInput,
+  ComboboxList,
+  ComboboxTrigger,
 } from '@refraction-ui/react'
 
-const topics = [
-  { value: 'astronomy', label: 'Astronomy', books: 96 },
-  { value: 'cooking', label: 'Cooking', books: 318 },
+const cities = [
+  { value: 'amsterdam', label: 'Amsterdam' },
+  { value: 'barcelona', label: 'Barcelona' },
+  { value: 'geneva', label: 'Geneva', disabled: true },
 ]
 
-export function TopicPicker() {
+export function CityPicker() {
   return (
     <>
-      <label htmlFor="topic">Topic</label>
-      <Combobox options={topics}>
-        <ComboboxField id="topic" placeholder="Search topics..." />
+      <span id="city-label">City</span>
+      <Combobox options={cities} onValueChange={(city) => console.log(city)}>
+        <ComboboxTrigger aria-labelledby="city-label" placeholder="Choose a city" />
         <ComboboxContent>
-          <ComboboxList>
-            {topics.map((topic) => (
-              <ComboboxItem
-                key={topic.value}
-                value={topic.value}
-                label={topic.label}
-                className="justify-between gap-4"
-              >
-                <ComboboxMatch text={topic.label} />
-                <span>{topic.books}</span>
-              </ComboboxItem>
-            ))}
-          </ComboboxList>
-          <ComboboxEmpty>No topic matches.</ComboboxEmpty>
+          <ComboboxInput placeholder="Search cities…" />
+          <ComboboxList />
+          <ComboboxEmpty>No city matches.</ComboboxEmpty>
         </ComboboxContent>
       </Combobox>
     </>
   )
 }`
 
-const usageCode = `import {
-  Combobox,
-  ComboboxTrigger,
-  ComboboxContent,
-  ComboboxInput,
-  ComboboxList,
-  ComboboxEmpty,
-} from '@refraction-ui/react'
+const fieldCode = `<label htmlFor="topic">Topic</label>
+<Combobox options={topics}>
+  <ComboboxField id="topic" placeholder="Search topics…" />
+  <ComboboxContent>
+    <ComboboxList>
+      {topics.map((topic) => (
+        <ComboboxItem key={topic.value} value={topic.value} label={topic.label} className="justify-between gap-4">
+          <ComboboxMatch text={topic.label} />
+          <span className="text-xs">{topic.books}</span>
+        </ComboboxItem>
+      ))}
+    </ComboboxList>
+    <ComboboxEmpty>No topic matches.</ComboboxEmpty>
+  </ComboboxContent>
+</Combobox>`
 
-const options = [
-  { value: 'next', label: 'Next.js' },
-  { value: 'astro', label: 'Astro' },
-]
+const composedCode = `<Combobox options={people} value={person} onValueChange={setPerson}>
+  <ComboboxTrigger aria-labelledby="reviewer-label">
+    <span className="flex items-center gap-2">
+      <Face of={chosen} />
+      <span className="truncate">{chosen.label}</span>
+    </span>
+  </ComboboxTrigger>
+  <ComboboxContent>
+    <ComboboxInput placeholder="Search people…" />
+    <ComboboxList>
+      {people.map((person) => (
+        <ComboboxItem key={person.value} value={person.value} label={person.label}>
+          <Face of={person} />
+          <span className="flex-1 truncate">
+            <ComboboxMatch text={person.label} />
+          </span>
+          <span className="text-xs">{person.team}</span>
+        </ComboboxItem>
+      ))}
+    </ComboboxList>
+    <ComboboxEmpty>Nobody by that name.</ComboboxEmpty>
+  </ComboboxContent>
+</Combobox>`
 
-export function FrameworkPicker() {
-  return (
-    <Combobox options={options}>
-      <ComboboxTrigger aria-label="Framework" placeholder="Select a framework..." />
-      <ComboboxContent>
-        <ComboboxInput placeholder="Search..." />
-        <ComboboxList />
-        <ComboboxEmpty>No framework found.</ComboboxEmpty>
-      </ComboboxContent>
-    </Combobox>
-  )
+const brandCode = `/* Once for the whole app, or on any element around it. */
+:root {
+  --rfr-combobox-radius: 0;
+  --rfr-combobox-height: 3rem;
+  --rfr-combobox-padding-x: 1rem;
+  --rfr-combobox-border: hsl(var(--foreground));
+  --rfr-combobox-ring: hsl(var(--primary));
+  --rfr-combobox-shadow: none;
+
+  /* The list looks like every other menu. */
+  --rfr-menu-radius: 0;
+  --rfr-menu-item-height: 2.5rem;
+  --rfr-menu-item-bg-active: hsl(var(--primary));
+  --rfr-menu-item-fg-active: hsl(var(--primary-foreground));
 }`
 
 export default function ComboboxPage() {
@@ -197,84 +235,107 @@ export default function ComboboxPage() {
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Combobox</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          A searchable select with text-based filtering. Supports both controlled and uncontrolled
-          modes, and either an <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">options</code> prop
-          or fully composed <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">ComboboxItem</code> children.
+          A select with a search in it, for a list too long to look through. Type a few letters, and only what matches is
+          left.
         </p>
       </div>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Options prop</h2>
-        <p className="text-sm text-muted-foreground">
-          Pass an <code className="text-xs bg-muted px-1 rounded">options</code> array and items render
-          automatically. Disabled options are skipped during keyboard navigation.
-        </p>
         <ComboboxExamples section="options" />
+        <p className="text-sm text-muted-foreground">
+          The arrow keys move through the list, Enter chooses and Escape closes. An option that cannot be chosen is passed
+          over.
+        </p>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
+        <InstallCommand frameworkPackages={{ react: '@refraction-ui/react' }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
+        <CodeBlock frameworks={{ react: usageCode }} />
       </section>
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Field to type in</h2>
         <p className="text-sm text-muted-foreground">
-          <code className="text-xs bg-muted px-1 rounded">ComboboxField</code> takes the place of the
-          trigger and its search input. It shows the selected label, empties for typing when it is
-          focused or clicked, and brings the label back when it is left without a choice.{' '}
-          <code className="text-xs bg-muted px-1 rounded">ComboboxMatch</code> marks the letters that match.
+          <code className="text-xs bg-muted px-1 rounded">ComboboxField</code> takes the place of the trigger and of the
+          search in the list. It shows the chosen label, empties when it is focused, and brings the label back when it is
+          left without a choice. <code className="text-xs bg-muted px-1 rounded">ComboboxMatch</code> marks the letters
+          that match.
         </p>
         <ComboboxExamples section="field" />
-        <CodeBlock frameworks={{ react: fieldCode, astro: '<!-- Astro implementation pending -->' }} />
+        <CodeBlock code={fieldCode} language="tsx" />
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Composed items</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Rows of your own</h2>
         <p className="text-sm text-muted-foreground">
-          For full control, compose <code className="text-xs bg-muted px-1 rounded">ComboboxItem</code> children
-          inside <code className="text-xs bg-muted px-1 rounded">ComboboxList</code>. This one has{' '}
-          <code className="text-xs bg-muted px-1 rounded">portal={'{false}'}</code>: its list stays next to
-          the trigger in the DOM, and still opens over the page.
+          A <code className="text-xs bg-muted px-1 rounded">ComboboxItem</code> holds anything, and so does the trigger. Its{' '}
+          <code className="text-xs bg-muted px-1 rounded">label</code> is what the search looks through.
         </p>
         <ComboboxExamples section="composed" />
-      </section>
-
-      <section className="space-y-3">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
-        <InstallCommand frameworkPackages={{ react: '@refraction-ui/react', astro: '@refraction-ui/astro' }} />
+        <CodeBlock code={composedCode} language="tsx" />
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
-        <CodeBlock frameworks={{ react: usageCode, astro: '<!-- Astro implementation pending -->' }} />
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Sizes and states</h2>
+        <p className="text-sm text-muted-foreground">
+          The sizes are those of an input, so the two line up in a form. Mark a wrong one with{' '}
+          <code className="text-xs bg-muted px-1 rounded">aria-invalid</code>.
+        </p>
+        <ComboboxExamples section="states" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          Fill, outline, corners, height, type and shadow of the trigger and the field are custom properties, and so is the
+          look of the list. Each one left out follows the theme;{' '}
+          <code className="text-xs bg-muted px-1 rounded">comboboxTokens</code> lists those of the trigger and the field, and{' '}
+          <code className="text-xs bg-muted px-1 rounded">menuTokens</code> those of every list.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <div className="h-px bg-border" />
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Combobox props</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Props</h2>
+        <h3 className="pt-2 text-base font-semibold tracking-tight text-foreground">Combobox</h3>
         <PropsTable props={comboboxProps} />
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">ComboboxField props</h2>
+        <h3 className="pt-2 text-base font-semibold tracking-tight text-foreground">ComboboxTrigger</h3>
+        <PropsTable props={triggerProps} />
+      </section>
+
+      <section className="space-y-4">
+        <h3 className="pt-2 text-base font-semibold tracking-tight text-foreground">ComboboxField</h3>
         <PropsTable props={fieldProps} />
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">ComboboxContent props</h2>
+        <h3 className="pt-2 text-base font-semibold tracking-tight text-foreground">ComboboxContent</h3>
         <PropsTable props={contentProps} />
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">ComboboxItem props</h2>
+        <h3 className="pt-2 text-base font-semibold tracking-tight text-foreground">ComboboxItem</h3>
         <PropsTable props={itemProps} />
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">ComboboxMatch props</h2>
+        <h3 className="pt-2 text-base font-semibold tracking-tight text-foreground">ComboboxMatch</h3>
         <PropsTable props={matchProps} />
       </section>
     </div>

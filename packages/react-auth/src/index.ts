@@ -2,6 +2,7 @@ export {
   AuthProvider,
   useAuth,
   type AuthProviderProps,
+  type TestAuthProviderProps,
   type AuthContextValue,
 } from './auth-provider.js'
 
@@ -24,4 +25,5 @@ export {
   canAccessReviewer,
   getDefaultPortal,
   getAssignableRoles,
+  authGuardTokens,
 } from '@refraction-ui/auth'

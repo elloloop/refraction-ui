@@ -142,8 +142,9 @@ export const refractionTheme: ThemeDefinition = {
 
       '--primary': '250 50% 50%',
       '--primary-foreground': '0 0% 100%',
+      '--primary-text': '250 50% 50%',
       '--secondary': '240 5% 96%',
-      '--secondary-foreground': '240 4% 44%',
+      '--secondary-foreground': '240 4% 22%',
       '--accent': '250 30% 95%',
       '--accent-foreground': '250 50% 40%',
 
@@ -151,15 +152,20 @@ export const refractionTheme: ThemeDefinition = {
       '--muted-foreground': '240 4% 44%',
       '--destructive': '0 84% 50%',
       '--destructive-foreground': '0 0% 100%',
+      '--destructive-text': '0 84% 42%',
 
-      '--success': '142 71% 35%',
+      '--success': '142 71% 31%',
       '--success-foreground': '0 0% 100%',
+      '--success-text': '142 71% 27%',
       '--warning': '38 92% 50%',
       '--warning-foreground': '240 10% 10%',
-      '--info': '217 91% 60%',
+      '--warning-text': '38 92% 30%',
+      '--info': '217 91% 53%',
       '--info-foreground': '0 0% 100%',
+      '--info-text': '217 91% 46%',
       '--pending': '25 95% 53%',
-      '--pending-foreground': '0 0% 100%',
+      '--pending-foreground': '240 10% 10%',
+      '--pending-text': '25 95% 35%',
       '--neutral': '220 9% 64%',
       '--neutral-foreground': '240 10% 10%',
 
@@ -178,24 +184,25 @@ export const refractionTheme: ThemeDefinition = {
       '--tertiary-soft': '173 35% 92%',
       '--tertiary-soft-foreground': '173 60% 26%',
       // Ink / surface
-      '--placeholder': '240 4% 52%',
+      '--placeholder': '240 4% 47%',
       '--surface-subtle': '240 5% 97%',
       '--border-subtle': '240 6% 95%',
       // Extended status roles
-      '--positive': '142 71% 35%',
+      '--positive': '142 71% 31%',
       '--positive-foreground': '0 0% 100%',
       '--caution': '38 92% 50%',
       '--caution-foreground': '240 10% 10%',
-      '--done': '217 91% 60%',
+      '--done': '217 91% 53%',
 
       '--radius': '0.375rem',
 
-      // Charts — colorblind-safe, spread across spectrum
+      // Charts — colorblind-safe: any two are apart in hue or lightness, and all are 3:1 on the card,
+      // as __tests__/colorblind.test.ts measures in every theme
       '--chart-1': '250 50% 50%',
-      '--chart-2': '173 80% 36%',
-      '--chart-3': '38 92% 50%',
-      '--chart-4': '330 65% 50%',
-      '--chart-5': '201 96% 42%',
+      '--chart-2': '171 88% 34%',
+      '--chart-3': '33 87% 44%',
+      '--chart-4': '331 65% 46%',
+      '--chart-5': '202 96% 42%',
 
       // Categorical palette (shared by all themes; see categories.ts)
       ...categoryTokens.light,
@@ -220,8 +227,9 @@ export const refractionTheme: ThemeDefinition = {
 
       '--primary': '250 50% 65%',
       '--primary-foreground': '240 10% 4%',
+      '--primary-text': '250 50% 68%',
       '--secondary': '240 5% 16%',
-      '--secondary-foreground': '240 5% 65%',
+      '--secondary-foreground': '240 5% 88%',
       '--accent': '250 30% 20%',
       '--accent-foreground': '250 60% 80%',
 
@@ -229,15 +237,20 @@ export const refractionTheme: ThemeDefinition = {
       '--muted-foreground': '240 5% 65%',
       '--destructive': '0 63% 31%',
       '--destructive-foreground': '0 0% 98%',
+      '--destructive-text': '0 63% 65%',
 
       '--success': '142 71% 45%',
-      '--success-foreground': '0 0% 98%',
+      '--success-foreground': '240 10% 10%',
+      '--success-text': '142 71% 45%',
       '--warning': '38 92% 50%',
       '--warning-foreground': '240 10% 4%',
+      '--warning-text': '38 92% 50%',
       '--info': '217 91% 65%',
-      '--info-foreground': '0 0% 98%',
+      '--info-foreground': '240 10% 10%',
+      '--info-text': '217 91% 65%',
       '--pending': '25 95% 53%',
-      '--pending-foreground': '0 0% 98%',
+      '--pending-foreground': '240 10% 10%',
+      '--pending-text': '25 95% 53%',
       '--neutral': '220 9% 64%',
       '--neutral-foreground': '240 10% 4%',
 
@@ -256,12 +269,12 @@ export const refractionTheme: ThemeDefinition = {
       '--tertiary-soft': '173 30% 18%',
       '--tertiary-soft-foreground': '173 55% 70%',
       // Ink / surface
-      '--placeholder': '240 5% 48%',
+      '--placeholder': '240 5% 51%',
       '--surface-subtle': '240 10% 6%',
       '--border-subtle': '240 5% 13%',
       // Extended status roles
       '--positive': '142 71% 45%',
-      '--positive-foreground': '0 0% 98%',
+      '--positive-foreground': '240 10% 10%',
       '--caution': '38 92% 50%',
       '--caution-foreground': '240 10% 4%',
       '--done': '217 91% 65%',
@@ -271,8 +284,8 @@ export const refractionTheme: ThemeDefinition = {
       '--chart-1': '250 50% 65%',
       '--chart-2': '173 70% 50%',
       '--chart-3': '38 92% 60%',
-      '--chart-4': '330 60% 65%',
-      '--chart-5': '201 90% 55%',
+      '--chart-4': '331 60% 65%',
+      '--chart-5': '201 94% 56%',
 
       // Categorical palette (shared by all themes; see categories.ts)
       ...categoryTokens.dark,
@@ -369,8 +382,9 @@ export const luxeTheme: ThemeDefinition = {
 
       '--primary': '220 90% 45%',
       '--primary-foreground': '0 0% 100%',
+      '--primary-text': '220 90% 45%',
       '--secondary': '220 5% 96%',
-      '--secondary-foreground': '220 5% 40%',
+      '--secondary-foreground': '220 5% 22%',
       '--accent': '220 30% 95%',
       '--accent-foreground': '220 60% 35%',
 
@@ -378,15 +392,20 @@ export const luxeTheme: ThemeDefinition = {
       '--muted-foreground': '220 5% 40%',
       '--destructive': '0 72% 45%',
       '--destructive-foreground': '0 0% 100%',
+      '--destructive-text': '0 72% 45%',
 
-      '--success': '142 71% 35%',
+      '--success': '142 71% 31%',
       '--success-foreground': '0 0% 100%',
+      '--success-text': '142 71% 27%',
       '--warning': '38 92% 50%',
       '--warning-foreground': '0 0% 12%',
-      '--info': '217 91% 60%',
+      '--warning-text': '38 92% 31%',
+      '--info': '217 91% 53%',
       '--info-foreground': '0 0% 100%',
+      '--info-text': '217 91% 47%',
       '--pending': '25 95% 53%',
-      '--pending-foreground': '0 0% 100%',
+      '--pending-foreground': '240 10% 10%',
+      '--pending-text': '25 95% 36%',
       '--neutral': '220 9% 64%',
       '--neutral-foreground': '240 10% 10%',
 
@@ -405,22 +424,22 @@ export const luxeTheme: ThemeDefinition = {
       '--tertiary-soft': '160 35% 92%',
       '--tertiary-soft-foreground': '160 55% 26%',
       // Ink / surface
-      '--placeholder': '220 5% 50%',
+      '--placeholder': '220 5% 47%',
       '--surface-subtle': '220 5% 97%',
       '--border-subtle': '220 6% 96%',
       // Extended status roles
-      '--positive': '142 71% 35%',
+      '--positive': '142 71% 31%',
       '--positive-foreground': '0 0% 100%',
       '--caution': '38 92% 50%',
       '--caution-foreground': '0 0% 12%',
-      '--done': '217 91% 60%',
+      '--done': '217 91% 53%',
 
       '--radius': '0.75rem',
 
       '--chart-1': '220 90% 45%',
-      '--chart-2': '160 65% 38%',
-      '--chart-3': '38 85% 50%',
-      '--chart-4': '280 50% 50%',
+      '--chart-2': '160 67% 39%',
+      '--chart-3': '37 81% 44%',
+      '--chart-4': '280 48% 45%',
       '--chart-5': '350 60% 50%',
 
       // Categorical palette (shared by all themes; see categories.ts)
@@ -445,8 +464,9 @@ export const luxeTheme: ThemeDefinition = {
 
       '--primary': '220 85% 60%',
       '--primary-foreground': '0 0% 7%',
+      '--primary-text': '220 85% 65%',
       '--secondary': '220 5% 16%',
-      '--secondary-foreground': '220 5% 65%',
+      '--secondary-foreground': '220 5% 88%',
       '--accent': '220 25% 18%',
       '--accent-foreground': '220 60% 75%',
 
@@ -454,15 +474,20 @@ export const luxeTheme: ThemeDefinition = {
       '--muted-foreground': '220 5% 60%',
       '--destructive': '0 63% 31%',
       '--destructive-foreground': '0 0% 98%',
+      '--destructive-text': '0 63% 65%',
 
       '--success': '142 71% 45%',
-      '--success-foreground': '0 0% 98%',
+      '--success-foreground': '240 10% 10%',
+      '--success-text': '142 71% 45%',
       '--warning': '38 92% 50%',
       '--warning-foreground': '0 0% 7%',
+      '--warning-text': '38 92% 50%',
       '--info': '217 91% 65%',
-      '--info-foreground': '0 0% 98%',
+      '--info-foreground': '240 10% 10%',
+      '--info-text': '217 91% 65%',
       '--pending': '25 95% 53%',
-      '--pending-foreground': '0 0% 98%',
+      '--pending-foreground': '240 10% 10%',
+      '--pending-text': '25 95% 53%',
       '--neutral': '220 9% 64%',
       '--neutral-foreground': '240 10% 4%',
 
@@ -481,12 +506,12 @@ export const luxeTheme: ThemeDefinition = {
       '--tertiary-soft': '160 30% 18%',
       '--tertiary-soft-foreground': '160 50% 70%',
       // Ink / surface
-      '--placeholder': '220 5% 46%',
+      '--placeholder': '220 5% 52%',
       '--surface-subtle': '0 0% 9%',
       '--border-subtle': '220 5% 13%',
       // Extended status roles
       '--positive': '142 71% 45%',
-      '--positive-foreground': '0 0% 98%',
+      '--positive-foreground': '240 10% 10%',
       '--caution': '38 92% 50%',
       '--caution-foreground': '0 0% 7%',
       '--done': '217 91% 65%',
@@ -496,8 +521,8 @@ export const luxeTheme: ThemeDefinition = {
       '--chart-1': '220 85% 60%',
       '--chart-2': '160 55% 48%',
       '--chart-3': '38 85% 58%',
-      '--chart-4': '280 45% 60%',
-      '--chart-5': '350 55% 60%',
+      '--chart-4': '280 45% 55%',
+      '--chart-5': '350 55% 59%',
 
       // Categorical palette (shared by all themes; see categories.ts)
       ...categoryTokens.dark,
@@ -597,8 +622,9 @@ export const warmTheme: ThemeDefinition = {
 
       '--primary': '350 85% 46%',
       '--primary-foreground': '0 0% 100%',
+      '--primary-text': '350 85% 42%',
       '--secondary': '30 15% 95%',
-      '--secondary-foreground': '25 10% 40%',
+      '--secondary-foreground': '25 10% 22%',
       '--accent': '350 30% 94%',
       '--accent-foreground': '350 60% 38%',
 
@@ -606,15 +632,20 @@ export const warmTheme: ThemeDefinition = {
       '--muted-foreground': '25 10% 40%',
       '--destructive': '0 72% 45%',
       '--destructive-foreground': '0 0% 100%',
+      '--destructive-text': '0 72% 44%',
 
-      '--success': '142 71% 35%',
+      '--success': '142 71% 31%',
       '--success-foreground': '0 0% 100%',
+      '--success-text': '142 71% 27%',
       '--warning': '38 92% 50%',
       '--warning-foreground': '15 20% 12%',
-      '--info': '217 91% 60%',
+      '--warning-text': '38 92% 30%',
+      '--info': '217 91% 53%',
       '--info-foreground': '0 0% 100%',
+      '--info-text': '217 91% 46%',
       '--pending': '25 95% 53%',
-      '--pending-foreground': '0 0% 100%',
+      '--pending-foreground': '240 10% 10%',
+      '--pending-text': '25 95% 35%',
       '--neutral': '220 9% 64%',
       '--neutral-foreground': '240 10% 10%',
 
@@ -633,23 +664,23 @@ export const warmTheme: ThemeDefinition = {
       '--tertiary-soft': '195 40% 92%',
       '--tertiary-soft-foreground': '195 60% 28%',
       // Ink / surface
-      '--placeholder': '25 8% 50%',
+      '--placeholder': '25 8% 45%',
       '--surface-subtle': '33 24% 97%',
       '--border-subtle': '30 12% 93%',
       // Extended status roles
-      '--positive': '142 71% 35%',
+      '--positive': '142 71% 31%',
       '--positive-foreground': '0 0% 100%',
       '--caution': '38 92% 50%',
       '--caution-foreground': '15 20% 12%',
-      '--done': '217 91% 60%',
+      '--done': '217 91% 53%',
 
       '--radius': '0.75rem',
 
       '--chart-1': '350 85% 46%',
-      '--chart-2': '195 70% 42%',
-      '--chart-3': '155 60% 38%',
-      '--chart-4': '270 50% 55%',
-      '--chart-5': '45 85% 48%',
+      '--chart-2': '199 70% 42%',
+      '--chart-3': '155 60% 40%',
+      '--chart-4': '269 55% 54%',
+      '--chart-5': '34 83% 45%',
 
       // Categorical palette (shared by all themes; see categories.ts)
       ...categoryTokens.light,
@@ -673,8 +704,9 @@ export const warmTheme: ThemeDefinition = {
 
       '--primary': '350 80% 65%',
       '--primary-foreground': '15 15% 5%',
+      '--primary-text': '350 80% 65%',
       '--secondary': '20 10% 16%',
-      '--secondary-foreground': '25 10% 65%',
+      '--secondary-foreground': '25 10% 88%',
       '--accent': '350 25% 18%',
       '--accent-foreground': '350 50% 70%',
 
@@ -682,15 +714,20 @@ export const warmTheme: ThemeDefinition = {
       '--muted-foreground': '30 10% 60%',
       '--destructive': '0 63% 31%',
       '--destructive-foreground': '0 0% 98%',
+      '--destructive-text': '0 63% 65%',
 
       '--success': '142 71% 45%',
-      '--success-foreground': '0 0% 98%',
+      '--success-foreground': '240 10% 10%',
+      '--success-text': '142 71% 45%',
       '--warning': '38 92% 50%',
       '--warning-foreground': '15 15% 5%',
+      '--warning-text': '38 92% 50%',
       '--info': '217 91% 65%',
-      '--info-foreground': '0 0% 98%',
+      '--info-foreground': '240 10% 10%',
+      '--info-text': '217 91% 65%',
       '--pending': '25 95% 53%',
-      '--pending-foreground': '0 0% 98%',
+      '--pending-foreground': '240 10% 10%',
+      '--pending-text': '25 95% 53%',
       '--neutral': '220 9% 64%',
       '--neutral-foreground': '240 10% 4%',
 
@@ -709,12 +746,12 @@ export const warmTheme: ThemeDefinition = {
       '--tertiary-soft': '195 30% 18%',
       '--tertiary-soft-foreground': '195 55% 70%',
       // Ink / surface
-      '--placeholder': '30 8% 46%',
+      '--placeholder': '30 8% 50%',
       '--surface-subtle': '15 15% 7%',
       '--border-subtle': '20 10% 13%',
       // Extended status roles
       '--positive': '142 71% 45%',
-      '--positive-foreground': '0 0% 98%',
+      '--positive-foreground': '240 10% 10%',
       '--caution': '38 92% 50%',
       '--caution-foreground': '15 15% 5%',
       '--done': '217 91% 65%',
@@ -722,9 +759,9 @@ export const warmTheme: ThemeDefinition = {
       '--radius': '0.75rem',
 
       '--chart-1': '350 80% 65%',
-      '--chart-2': '195 65% 52%',
-      '--chart-3': '155 50% 48%',
-      '--chart-4': '270 45% 65%',
+      '--chart-2': '194 65% 53%',
+      '--chart-3': '155 64% 50%',
+      '--chart-4': '268 45% 62%',
       '--chart-5': '45 80% 58%',
 
       // Categorical palette (shared by all themes; see categories.ts)
@@ -824,8 +861,9 @@ export const signalTheme: ThemeDefinition = {
 
       '--primary': '190 80% 32%',
       '--primary-foreground': '0 0% 100%',
+      '--primary-text': '190 80% 29%',
       '--secondary': '200 8% 95%',
-      '--secondary-foreground': '210 8% 40%',
+      '--secondary-foreground': '210 8% 22%',
       '--accent': '190 25% 93%',
       '--accent-foreground': '190 60% 28%',
 
@@ -833,15 +871,20 @@ export const signalTheme: ThemeDefinition = {
       '--muted-foreground': '210 8% 40%',
       '--destructive': '0 72% 45%',
       '--destructive-foreground': '0 0% 100%',
+      '--destructive-text': '0 72% 45%',
 
-      '--success': '142 71% 35%',
+      '--success': '142 71% 31%',
       '--success-foreground': '0 0% 100%',
+      '--success-text': '142 71% 27%',
       '--warning': '38 92% 50%',
       '--warning-foreground': '210 15% 12%',
-      '--info': '217 91% 60%',
+      '--warning-text': '38 92% 31%',
+      '--info': '217 91% 53%',
       '--info-foreground': '0 0% 100%',
+      '--info-text': '217 91% 47%',
       '--pending': '25 95% 53%',
-      '--pending-foreground': '0 0% 100%',
+      '--pending-foreground': '240 10% 10%',
+      '--pending-text': '25 95% 36%',
       '--neutral': '220 9% 64%',
       '--neutral-foreground': '240 10% 10%',
 
@@ -860,23 +903,23 @@ export const signalTheme: ThemeDefinition = {
       '--tertiary-soft': '252 40% 94%',
       '--tertiary-soft-foreground': '252 55% 40%',
       // Ink / surface
-      '--placeholder': '210 8% 50%',
+      '--placeholder': '210 8% 47%',
       '--surface-subtle': '200 8% 97%',
       '--border-subtle': '210 10% 93%',
       // Extended status roles
-      '--positive': '142 71% 35%',
+      '--positive': '142 71% 31%',
       '--positive-foreground': '0 0% 100%',
       '--caution': '38 92% 50%',
       '--caution-foreground': '210 15% 12%',
-      '--done': '217 91% 60%',
+      '--done': '217 91% 53%',
 
       '--radius': '0.375rem',
 
       '--chart-1': '190 80% 32%',
-      '--chart-2': '35 85% 50%',
+      '--chart-2': '33 83% 46%',
       '--chart-3': '252 65% 55%',
-      '--chart-4': '340 60% 50%',
-      '--chart-5': '160 70% 38%',
+      '--chart-4': '340 60% 48%',
+      '--chart-5': '159 74% 38%',
 
       // Categorical palette (shared by all themes; see categories.ts)
       ...categoryTokens.light,
@@ -900,8 +943,9 @@ export const signalTheme: ThemeDefinition = {
 
       '--primary': '190 70% 50%',
       '--primary-foreground': '210 15% 5%',
+      '--primary-text': '190 70% 50%',
       '--secondary': '210 8% 16%',
-      '--secondary-foreground': '210 8% 65%',
+      '--secondary-foreground': '210 8% 88%',
       '--accent': '190 20% 18%',
       '--accent-foreground': '190 50% 65%',
 
@@ -909,15 +953,20 @@ export const signalTheme: ThemeDefinition = {
       '--muted-foreground': '210 8% 60%',
       '--destructive': '0 63% 31%',
       '--destructive-foreground': '0 0% 98%',
+      '--destructive-text': '0 63% 65%',
 
       '--success': '142 71% 45%',
-      '--success-foreground': '0 0% 98%',
+      '--success-foreground': '240 10% 10%',
+      '--success-text': '142 71% 45%',
       '--warning': '38 92% 50%',
       '--warning-foreground': '210 15% 5%',
+      '--warning-text': '38 92% 50%',
       '--info': '217 91% 65%',
-      '--info-foreground': '0 0% 98%',
+      '--info-foreground': '240 10% 10%',
+      '--info-text': '217 91% 65%',
       '--pending': '25 95% 53%',
-      '--pending-foreground': '0 0% 98%',
+      '--pending-foreground': '240 10% 10%',
+      '--pending-text': '25 95% 53%',
       '--neutral': '220 9% 64%',
       '--neutral-foreground': '240 10% 4%',
 
@@ -936,12 +985,12 @@ export const signalTheme: ThemeDefinition = {
       '--tertiary-soft': '252 30% 20%',
       '--tertiary-soft-foreground': '252 55% 76%',
       // Ink / surface
-      '--placeholder': '210 8% 46%',
+      '--placeholder': '210 8% 51%',
       '--surface-subtle': '210 14% 7%',
       '--border-subtle': '210 10% 13%',
       // Extended status roles
       '--positive': '142 71% 45%',
-      '--positive-foreground': '0 0% 98%',
+      '--positive-foreground': '240 10% 10%',
       '--caution': '38 92% 50%',
       '--caution-foreground': '210 15% 5%',
       '--done': '217 91% 65%',
@@ -952,7 +1001,7 @@ export const signalTheme: ThemeDefinition = {
       '--chart-2': '35 80% 58%',
       '--chart-3': '252 55% 65%',
       '--chart-4': '340 55% 60%',
-      '--chart-5': '160 55% 48%',
+      '--chart-5': '159 74% 50%',
 
       // Categorical palette (shared by all themes; see categories.ts)
       ...categoryTokens.dark,
@@ -1051,8 +1100,9 @@ export const pulseTheme: ThemeDefinition = {
 
       '--primary': '265 80% 55%',
       '--primary-foreground': '0 0% 100%',
+      '--primary-text': '265 80% 54%',
       '--secondary': '240 8% 93%',
-      '--secondary-foreground': '240 6% 40%',
+      '--secondary-foreground': '240 6% 22%',
       '--accent': '265 30% 94%',
       '--accent-foreground': '265 60% 40%',
 
@@ -1060,15 +1110,20 @@ export const pulseTheme: ThemeDefinition = {
       '--muted-foreground': '240 6% 40%',
       '--destructive': '0 72% 45%',
       '--destructive-foreground': '0 0% 100%',
+      '--destructive-text': '0 72% 43%',
 
-      '--success': '142 71% 35%',
+      '--success': '142 71% 31%',
       '--success-foreground': '0 0% 100%',
+      '--success-text': '142 71% 26%',
       '--warning': '38 92% 50%',
       '--warning-foreground': '240 10% 10%',
-      '--info': '217 91% 60%',
+      '--warning-text': '38 92% 30%',
+      '--info': '217 91% 53%',
       '--info-foreground': '0 0% 100%',
+      '--info-text': '217 91% 45%',
       '--pending': '25 95% 53%',
-      '--pending-foreground': '0 0% 100%',
+      '--pending-foreground': '240 10% 10%',
+      '--pending-text': '25 95% 34%',
       '--neutral': '220 9% 64%',
       '--neutral-foreground': '240 10% 10%',
 
@@ -1087,23 +1142,23 @@ export const pulseTheme: ThemeDefinition = {
       '--tertiary-soft': '190 40% 92%',
       '--tertiary-soft-foreground': '190 65% 28%',
       // Ink / surface
-      '--placeholder': '240 6% 50%',
+      '--placeholder': '240 6% 46%',
       '--surface-subtle': '240 9% 95%',
       '--border-subtle': '240 8% 93%',
       // Extended status roles
-      '--positive': '142 71% 35%',
+      '--positive': '142 71% 31%',
       '--positive-foreground': '0 0% 100%',
       '--caution': '38 92% 50%',
       '--caution-foreground': '240 10% 10%',
-      '--done': '217 91% 60%',
+      '--done': '217 91% 53%',
 
       '--radius': '1rem',
 
       '--chart-1': '265 80% 55%',
-      '--chart-2': '190 80% 42%',
-      '--chart-3': '55 80% 48%',
-      '--chart-4': '340 65% 50%',
-      '--chart-5': '140 60% 40%',
+      '--chart-2': '190 80% 40%',
+      '--chart-3': '54 76% 36%',
+      '--chart-4': '340 65% 52%',
+      '--chart-5': '140 60% 30%',
 
       // Categorical palette (shared by all themes; see categories.ts)
       ...categoryTokens.light,
@@ -1127,8 +1182,9 @@ export const pulseTheme: ThemeDefinition = {
 
       '--primary': '265 75% 65%',
       '--primary-foreground': '260 15% 5%',
+      '--primary-text': '265 75% 69%',
       '--secondary': '260 6% 16%',
-      '--secondary-foreground': '260 6% 65%',
+      '--secondary-foreground': '260 6% 88%',
       '--accent': '265 25% 18%',
       '--accent-foreground': '265 55% 75%',
 
@@ -1136,15 +1192,20 @@ export const pulseTheme: ThemeDefinition = {
       '--muted-foreground': '260 6% 60%',
       '--destructive': '0 63% 31%',
       '--destructive-foreground': '0 0% 98%',
+      '--destructive-text': '0 63% 65%',
 
       '--success': '142 71% 45%',
-      '--success-foreground': '0 0% 98%',
+      '--success-foreground': '240 10% 10%',
+      '--success-text': '142 71% 45%',
       '--warning': '38 92% 50%',
       '--warning-foreground': '260 15% 5%',
+      '--warning-text': '38 92% 50%',
       '--info': '217 91% 65%',
-      '--info-foreground': '0 0% 98%',
+      '--info-foreground': '240 10% 10%',
+      '--info-text': '217 91% 65%',
       '--pending': '25 95% 53%',
-      '--pending-foreground': '0 0% 98%',
+      '--pending-foreground': '240 10% 10%',
+      '--pending-text': '25 95% 53%',
       '--neutral': '220 9% 64%',
       '--neutral-foreground': '240 10% 4%',
 
@@ -1163,12 +1224,12 @@ export const pulseTheme: ThemeDefinition = {
       '--tertiary-soft': '190 30% 18%',
       '--tertiary-soft-foreground': '190 60% 68%',
       // Ink / surface
-      '--placeholder': '260 6% 46%',
+      '--placeholder': '260 6% 51%',
       '--surface-subtle': '260 13% 7%',
       '--border-subtle': '260 6% 13%',
       // Extended status roles
       '--positive': '142 71% 45%',
-      '--positive-foreground': '0 0% 98%',
+      '--positive-foreground': '240 10% 10%',
       '--caution': '38 92% 50%',
       '--caution-foreground': '260 15% 5%',
       '--done': '217 91% 65%',
@@ -1278,8 +1339,9 @@ export const monoTheme: ThemeDefinition = {
 
       '--primary': '210 10% 23%',
       '--primary-foreground': '0 0% 100%',
+      '--primary-text': '210 10% 23%',
       '--secondary': '210 12% 94%',
-      '--secondary-foreground': '210 10% 40%',
+      '--secondary-foreground': '210 10% 22%',
       '--accent': '210 15% 93%',
       '--accent-foreground': '210 10% 20%',
 
@@ -1287,15 +1349,20 @@ export const monoTheme: ThemeDefinition = {
       '--muted-foreground': '210 10% 40%',
       '--destructive': '0 72% 45%',
       '--destructive-foreground': '0 0% 100%',
+      '--destructive-text': '0 72% 44%',
 
-      '--success': '142 71% 35%',
+      '--success': '142 71% 31%',
       '--success-foreground': '0 0% 100%',
+      '--success-text': '142 71% 27%',
       '--warning': '38 92% 50%',
       '--warning-foreground': '210 15% 20%',
-      '--info': '217 91% 60%',
+      '--warning-text': '38 92% 30%',
+      '--info': '217 91% 53%',
       '--info-foreground': '0 0% 100%',
+      '--info-text': '217 91% 46%',
       '--pending': '25 95% 53%',
-      '--pending-foreground': '0 0% 100%',
+      '--pending-foreground': '240 10% 10%',
+      '--pending-text': '25 95% 35%',
       '--neutral': '220 9% 64%',
       '--neutral-foreground': '240 10% 10%',
 
@@ -1314,23 +1381,24 @@ export const monoTheme: ThemeDefinition = {
       '--tertiary-soft': '210 25% 92%',
       '--tertiary-soft-foreground': '210 30% 30%',
       // Ink / surface
-      '--placeholder': '210 10% 50%',
+      '--placeholder': '210 10% 45%',
       '--surface-subtle': '210 16% 96%',
       '--border-subtle': '210 14% 93%',
       // Extended status roles
-      '--positive': '142 71% 35%',
+      '--positive': '142 71% 31%',
       '--positive-foreground': '0 0% 100%',
       '--caution': '38 92% 50%',
       '--caution-foreground': '210 15% 20%',
-      '--done': '217 91% 60%',
+      '--done': '217 91% 53%',
 
       '--radius': '0.25rem',
 
+      // Charts — grays, not in order of lightness: neighbors have to be further apart
       '--chart-1': '210 10% 23%',
-      '--chart-2': '210 10% 40%',
-      '--chart-3': '210 10% 55%',
-      '--chart-4': '210 10% 70%',
-      '--chart-5': '210 10% 82%',
+      '--chart-2': '210 10% 39%',
+      '--chart-3': '210 10% 57%',
+      '--chart-4': '210 10% 31%',
+      '--chart-5': '210 10% 48%',
 
       // Categorical palette (shared by all themes; see categories.ts)
       ...categoryTokens.light,
@@ -1354,8 +1422,9 @@ export const monoTheme: ThemeDefinition = {
 
       '--primary': '210 10% 80%',
       '--primary-foreground': '210 15% 5%',
+      '--primary-text': '210 10% 80%',
       '--secondary': '210 8% 14%',
-      '--secondary-foreground': '210 8% 65%',
+      '--secondary-foreground': '210 8% 88%',
       '--accent': '210 10% 18%',
       '--accent-foreground': '210 10% 80%',
 
@@ -1363,15 +1432,20 @@ export const monoTheme: ThemeDefinition = {
       '--muted-foreground': '210 8% 60%',
       '--destructive': '0 63% 31%',
       '--destructive-foreground': '0 0% 98%',
+      '--destructive-text': '0 63% 63%',
 
       '--success': '142 71% 45%',
-      '--success-foreground': '0 0% 98%',
+      '--success-foreground': '240 10% 10%',
+      '--success-text': '142 71% 45%',
       '--warning': '38 92% 50%',
       '--warning-foreground': '210 15% 5%',
+      '--warning-text': '38 92% 50%',
       '--info': '217 91% 65%',
-      '--info-foreground': '0 0% 98%',
+      '--info-foreground': '240 10% 10%',
+      '--info-text': '217 91% 65%',
       '--pending': '25 95% 53%',
-      '--pending-foreground': '0 0% 98%',
+      '--pending-foreground': '240 10% 10%',
+      '--pending-text': '25 95% 53%',
       '--neutral': '220 9% 64%',
       '--neutral-foreground': '240 10% 4%',
 
@@ -1390,12 +1464,12 @@ export const monoTheme: ThemeDefinition = {
       '--tertiary-soft': '210 20% 18%',
       '--tertiary-soft-foreground': '210 25% 74%',
       // Ink / surface
-      '--placeholder': '210 8% 46%',
+      '--placeholder': '210 8% 50%',
       '--surface-subtle': '210 14% 7%',
       '--border-subtle': '210 8% 13%',
       // Extended status roles
       '--positive': '142 71% 45%',
-      '--positive-foreground': '0 0% 98%',
+      '--positive-foreground': '240 10% 10%',
       '--caution': '38 92% 50%',
       '--caution-foreground': '210 15% 5%',
       '--done': '217 91% 65%',
@@ -1403,10 +1477,10 @@ export const monoTheme: ThemeDefinition = {
       '--radius': '0.25rem',
 
       '--chart-1': '210 10% 80%',
-      '--chart-2': '210 10% 65%',
-      '--chart-3': '210 10% 50%',
-      '--chart-4': '210 10% 35%',
-      '--chart-5': '210 10% 22%',
+      '--chart-2': '210 10% 60%',
+      '--chart-3': '210 10% 40%',
+      '--chart-4': '210 10% 70%',
+      '--chart-5': '210 10% 50%',
 
       // Categorical palette (shared by all themes; see categories.ts)
       ...categoryTokens.dark,
@@ -1572,7 +1646,10 @@ export function generateThemeCSS(theme: ThemeDefinition = refractionTheme): stri
   ].join('\n')
 
   return [
+    "[data-theme='light'],",
+    '.light,',
     ':root {',
+    '  color-scheme: light;',
     '  /* Colors */',
     colorVarsLight,
     '',
@@ -1589,7 +1666,9 @@ export function generateThemeCSS(theme: ThemeDefinition = refractionTheme): stri
     brandingVars,
     '}',
     '',
+    "[data-theme='dark'],",
     '.dark {',
+    '  color-scheme: dark;',
     colorVarsDark,
     '}',
     '',

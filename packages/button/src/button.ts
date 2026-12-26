@@ -34,6 +34,7 @@ export interface ButtonProps {
   variant?: ButtonVariant
   size?: ButtonSize
   disabled?: boolean
+  /** Work is under way: the button keeps the focus, and a press does nothing. */
   loading?: boolean
   asChild?: boolean
   type?: 'button' | 'submit' | 'reset'
@@ -64,8 +65,9 @@ export function createButton(props: ButtonProps = {}): ButtonAPI {
     ariaProps['aria-disabled'] = true
   }
   if (loading) {
+    // Not `disabled`: that would take the focus away from whoever just pressed it.
     ariaProps['aria-disabled'] = true
-    ariaProps['aria-label'] = ariaProps['aria-label'] ?? undefined
+    ariaProps['aria-busy'] = true
   }
 
   const dataAttributes: Record<string, string> = {}

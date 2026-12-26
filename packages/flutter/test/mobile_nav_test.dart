@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'theme_sweep.dart';
+
 void main() {
   Widget buildApp(Widget child) {
     return MaterialApp(
@@ -38,24 +40,28 @@ void main() {
       expect(find.byIcon(Icons.search), findsOneWidget);
     });
 
-    testWidgets('selected item uses the active icon and primary color', (
-      WidgetTester tester,
-    ) async {
-      await tester.pumpWidget(
-        buildApp(
-          const RefractionMobileNav<String>(
-            items: items,
-            selectedValue: 'home',
+    testWidgets(
+      'selected item uses the active icon and the color of the current entry',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          buildApp(
+            const RefractionMobileNav<String>(
+              items: items,
+              selectedValue: 'home',
+            ),
           ),
-        ),
-      );
+        );
 
-      expect(find.byIcon(Icons.home), findsOneWidget);
-      expect(find.byIcon(Icons.home_outlined), findsNothing);
+        expect(find.byIcon(Icons.home), findsOneWidget);
+        expect(find.byIcon(Icons.home_outlined), findsNothing);
 
-      final label = tester.widget<Text>(find.text('Home'));
-      expect(label.style!.color, RefractionThemeData.light().colors.primary);
-    });
+        final label = tester.widget<Text>(find.text('Home'));
+        expect(
+          label.style!.color,
+          RefractionThemeData.light().colors.accentForeground,
+        );
+      },
+    );
 
     testWidgets('tapping an item emits its value', (WidgetTester tester) async {
       String? selected;
@@ -85,4 +91,80 @@ void main() {
       expect(find.byIcon(Icons.home_outlined), findsOneWidget);
     });
   });
+
+  testWidgets('without labels a screen reader still hears the names', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildApp(
+        const RefractionMobileNav<String>(
+          items: items,
+          selectedValue: 'home',
+          showLabels: false,
+        ),
+      ),
+    );
+    expect(
+      tester.getSemantics(find.byIcon(Icons.home)),
+      isSemantics(label: 'Home', isButton: true, isSelected: true),
+    );
+  });
+
+  testWidgets('its own style wins over the theme, and the theme over the '
+      'tokens', (tester) async {
+    Future<(Color?, Color?)> look(
+      List<RefractionComponentStyle<dynamic>> themed, [
+      RefractionMobileNavStyle? own,
+    ]) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RefractionTheme(
+            data: RefractionThemeData.light().copyWith(componentStyles: themed),
+            child: Scaffold(
+              body: RefractionMobileNav<String>(items: items, style: own),
+            ),
+          ),
+        ),
+      );
+      final box = tester.widget<DecoratedBox>(
+        find
+            .descendant(
+              of: find.byType(RefractionMobileNav<String>),
+              matching: find.byType(DecoratedBox),
+            )
+            .first,
+      );
+      return (
+        (box.decoration as BoxDecoration).color,
+        tester.widget<Text>(find.text('Home')).style!.color,
+      );
+    }
+
+    final colors = RefractionThemeData.light().colors;
+    expect(await look(const []), (colors.background, colors.mutedForeground));
+    const themed = <RefractionComponentStyle<dynamic>>[
+      RefractionNavStyle(foreground: Color(0xFF112233)),
+      RefractionMobileNavStyle(background: Color(0xFFAABBCC)),
+    ];
+    expect(await look(themed), (
+      const Color(0xFFAABBCC),
+      const Color(0xFF112233),
+    ));
+    expect(
+      await look(
+        themed,
+        const RefractionMobileNavStyle(
+          background: Color(0xFFDDEEFF),
+          entry: RefractionNavStyle(foreground: Color(0xFF445566)),
+        ),
+      ),
+      (const Color(0xFFDDEEFF), const Color(0xFF445566)),
+    );
+  });
+
+  expectReadableInEveryTheme(
+    'a mobile nav',
+    () =>
+        const RefractionMobileNav<String>(items: items, selectedValue: 'home'),
+  );
 }

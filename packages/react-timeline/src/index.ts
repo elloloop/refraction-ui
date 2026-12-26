@@ -7,3 +7,11 @@ export {
   type TimelineItemData,
   type TimelineItemStatus,
 } from './timeline.js'
+
+export {
+  timelineConnectorVariants,
+  timelineItemVariants,
+  timelineMarkerVariants,
+  timelineTokens,
+  timelineVariants,
+} from '@refraction-ui/timeline'

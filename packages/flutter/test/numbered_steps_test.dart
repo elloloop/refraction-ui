@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'theme_sweep.dart';
+import 'widget_test_helper.dart';
+
 void main() {
   Widget buildTestApp(Widget child) {
     return MaterialApp(
@@ -12,32 +15,121 @@ void main() {
     );
   }
 
-  testWidgets('RefractionNumberedSteps renders items with zero-padded ordinals', (
-    WidgetTester tester,
-  ) async {
-    await tester.pumpWidget(
-      buildTestApp(
-        const RefractionNumberedSteps(
-          items: [
-            RefractionNumberedStepItem(
-              title: Text('FIRST_TITLE'),
-              body: Text('FIRST_BODY'),
-            ),
-            RefractionNumberedStepItem(
-              title: Text('SECOND_TITLE'),
-              body: Text('SECOND_BODY'),
-            ),
-          ],
+  testWidgets(
+    'RefractionNumberedSteps renders items with zero-padded ordinals',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(
+        buildTestApp(
+          const RefractionNumberedSteps(
+            items: [
+              RefractionNumberedStepItem(
+                title: Text('FIRST_TITLE'),
+                body: Text('FIRST_BODY'),
+              ),
+              RefractionNumberedStepItem(
+                title: Text('SECOND_TITLE'),
+                body: Text('SECOND_BODY'),
+              ),
+            ],
+          ),
         ),
+      );
+
+      expect(find.text('01'), findsOneWidget);
+      expect(find.text('FIRST_TITLE'), findsOneWidget);
+      expect(find.text('FIRST_BODY'), findsOneWidget);
+
+      expect(find.text('02'), findsOneWidget);
+      expect(find.text('SECOND_TITLE'), findsOneWidget);
+      expect(find.text('SECOND_BODY'), findsOneWidget);
+    },
+  );
+
+  const items = [
+    RefractionNumberedStepItem(title: Text('Connect'), body: Text('Sign in.')),
+    RefractionNumberedStepItem(
+      title: Text('Choose'),
+      body: Text('Pick the folders that you want to share with your team.'),
+    ),
+    RefractionNumberedStepItem(title: Text('Share'), body: Text('Send it.')),
+  ];
+
+  expectReadableInEveryTheme(
+    'numbered steps',
+    () => const RefractionNumberedSteps(items: items),
+  );
+
+  testWidgets('there are fewer columns where the cards get too narrow', (
+    tester,
+  ) async {
+    Future<int> columnsAt(double width) async {
+      await tester.pumpWidget(
+        themed(const RefractionNumberedSteps(items: items), width: width),
+      );
+      expect(tester.takeException(), isNull);
+      final top = tester.getTopLeft(find.text('01')).dy;
+      return [
+        '01',
+        '02',
+        '03',
+      ].where((n) => tester.getTopLeft(find.text(n)).dy == top).length;
+    }
+
+    expect(await columnsAt(700), 3);
+    expect(await columnsAt(460), 2);
+    expect(await columnsAt(300), 1);
+  });
+
+  testWidgets('the cards of a row are equally high', (tester) async {
+    await tester.pumpWidget(
+      themed(const RefractionNumberedSteps(items: items), width: 700),
+    );
+    final heights = {
+      for (final element in find.byType(Container).evaluate())
+        element.size!.height,
+    };
+    expect(heights, hasLength(1));
+  });
+
+  testWidgets('a style beats the theme style, which beats the tokens', (
+    tester,
+  ) async {
+    const own = Color(0xFF112233);
+    const brand = Color(0xFF445566);
+    final data = RefractionThemeData.light().copyWith(
+      componentStyles: const [
+        RefractionNumberedStepsStyle(
+          background: brand,
+          ordinalColor: brand,
+          padding: EdgeInsets.all(30),
+        ),
+      ],
+    );
+    Container card() => tester.widget(find.byType(Container).first);
+    Color? fill() => (card().decoration! as BoxDecoration).color;
+    Color? ink() => tester.widget<Text>(find.text('01')).style?.color;
+
+    await tester.pumpWidget(
+      themed(const RefractionNumberedSteps(items: items), theme: data),
+    );
+    expect((fill(), ink()), (brand, brand));
+    expect(card().padding, const EdgeInsets.all(30));
+
+    await tester.pumpWidget(
+      themed(
+        const RefractionNumberedSteps(
+          items: items,
+          style: RefractionNumberedStepsStyle(background: own),
+        ),
+        theme: data,
       ),
     );
+    expect((fill(), ink()), (own, brand));
 
-    expect(find.text('01'), findsOneWidget);
-    expect(find.text('FIRST_TITLE'), findsOneWidget);
-    expect(find.text('FIRST_BODY'), findsOneWidget);
-
-    expect(find.text('02'), findsOneWidget);
-    expect(find.text('SECOND_TITLE'), findsOneWidget);
-    expect(find.text('SECOND_BODY'), findsOneWidget);
+    final plain = RefractionThemeData.light();
+    await tester.pumpWidget(
+      themed(const RefractionNumberedSteps(items: items), theme: plain),
+    );
+    expect((fill(), ink()), (plain.colors.card, plain.colors.primaryText));
   });
 }

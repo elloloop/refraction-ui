@@ -1,19 +1,39 @@
 ---
-import type { PaymentProps } from '@refraction-ui/payment';
+import {
+  createPayment,
+  paymentVariants,
+  paymentContentClass,
+  paymentElementClass,
+  paymentButtonClass,
+  type PaymentProps,
+} from '@refraction-ui/payment';
+import { cn } from '@refraction-ui/shared';
 
-interface Props extends PaymentProps {
-  stripeKey: string;
+interface Props extends astroHTML.JSX.HTMLAttributes, PaymentProps {
+  /** Public key of the payment provider, for the script that puts its fields in */
+  stripeKey?: string;
+  /** Secret of this one payment, for the same script */
+  clientSecret?: string;
+  /** Dims the card and keeps the pointer and the keyboard out of it, so nobody pays twice */
+  disabled?: boolean;
 }
 
-const { clientSecret, stripeKey } = Astro.props;
+const { clientSecret, stripeKey, disabled = false, class: className, ...props } = Astro.props;
+const api = createPayment();
 ---
 
-<div class="refraction-payment" data-client-secret={clientSecret} data-stripe-key={stripeKey}>
-  <div id="payment-element-placeholder">Payment Element Placeholder (Astro)</div>
-  <button id="submit-payment">Pay</button>
+<div
+  class={cn(paymentVariants({ disabled: disabled ? 'true' : 'false' }), className)}
+  data-client-secret={clientSecret}
+  data-stripe-key={stripeKey}
+  data-disabled={disabled ? '' : undefined}
+  inert={disabled || undefined}
+  {...{ ...api.props, ...props }}
+>
+  <slot>
+    <div class={paymentContentClass}>
+      <div id="payment-element-placeholder" class={paymentElementClass}></div>
+      <button id="submit-payment" type="button" class={paymentButtonClass}>Pay</button>
+    </div>
+  </slot>
 </div>
-
-<script>
-  // Basic initialization placeholder
-  console.log('Stripe initialized in Astro component.');
-</script>

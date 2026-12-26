@@ -3,6 +3,7 @@ import {
   createStatusBadge,
   statusBadgeVariants,
   statusBadgeIconClasses,
+  statusBadgeLabelClasses,
   STATUS_BADGE_DOT_SIZE,
   type StatusBadgeVariant,
 } from '@refraction-ui/status-badge'
@@ -86,7 +87,9 @@ export const StatusBadge = React.forwardRef<HTMLSpanElement, StatusBadgeProps>(
             size={STATUS_BADGE_DOT_SIZE}
           />
         )}
-        <span data-status-badge-label="">{api.label}</span>
+        <span data-status-badge-label="" className={statusBadgeLabelClasses}>
+          {api.label}
+        </span>
       </span>
     )
   },

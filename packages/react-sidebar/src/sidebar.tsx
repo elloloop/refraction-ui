@@ -2,28 +2,131 @@ import * as React from 'react'
 import {
   createSidebar,
   sidebarVariants,
+  sidebarBodyClass,
+  sidebarHeadingClass,
+  sidebarListClass,
+  sidebarItemRowClass,
   sidebarItemVariants,
+  sidebarIconClass,
+  sidebarLabelClass,
+  sidebarParentItemClass,
+  sidebarSublistClass,
+  sidebarToggleIconClass,
+  sidebarToggleVariants,
+  getSidebarInitial,
+  type SidebarAPI,
+  type SidebarItem,
   type SidebarSection,
-  type SidebarItem as SidebarItemType,
 } from '@refraction-ui/sidebar'
 import { cn } from '@refraction-ui/shared'
 
 export interface SidebarProps extends React.HTMLAttributes<HTMLElement> {
-  /** Sidebar sections with items */
-  sections?: SidebarSection[]
+  /** Sidebar sections with items. An icon is text or any node. */
+  sections?: SidebarSection<React.ReactNode>[]
   /** Current pathname for active state */
   currentPath?: string
   /** Whether the sidebar is collapsed */
   collapsed?: boolean
   /** User roles for visibility filtering */
   userRoles?: string[]
+  /**
+   * Draws a link in place of `<a>`, such as the one of a router. It gets all
+   * the props of the link, its content among them.
+   */
+  renderLink?: (props: React.ComponentPropsWithoutRef<'a'> & { href: string }) => React.ReactElement
+}
+
+/** One entry, and the entries below it behind a button. */
+function SidebarEntry({
+  item,
+  api,
+  collapsed,
+  renderLink,
+}: {
+  item: SidebarItem<React.ReactNode>
+  api: SidebarAPI<React.ReactNode>
+  collapsed: boolean
+  renderLink: SidebarProps['renderLink']
+}) {
+  const sublistId = React.useId()
+  const children = item.children ?? []
+  const currentChild = api.currentChild(item)
+  const within = api.isActive(item.href) || currentChild !== undefined
+
+  // The children show while the page is among them, until the reader hides them.
+  const [open, setOpen] = React.useState(within)
+  const [wasWithin, setWasWithin] = React.useState(within)
+  if (within !== wasWithin) {
+    setWasWithin(within)
+    if (within) setOpen(true)
+  }
+
+  const link = (entry: SidebarItem<React.ReactNode>, active: 'true' | 'false' | 'within', className?: string) => {
+    const icon = entry.icon ?? (collapsed ? getSidebarInitial(entry.label) : undefined)
+    const linkProps = {
+      href: entry.href,
+      className: cn(sidebarItemVariants({ active, collapsed: collapsed ? 'true' : 'false' }), className),
+      // The label is not on screen, so the link says and shows it another way.
+      ...(collapsed && { 'aria-label': entry.label, title: entry.label }),
+      ...(active === 'true' && { 'aria-current': 'page' as const }),
+      children: (
+        <>
+          {icon && (
+            <span aria-hidden="true" className={sidebarIconClass}>
+              {icon}
+            </span>
+          )}
+          {!collapsed && <span className={sidebarLabelClass}>{entry.label}</span>}
+        </>
+      ),
+    }
+    return renderLink ? renderLink(linkProps) : <a {...linkProps} />
+  }
+
+  // Icons only: the entry stands for its children too.
+  if (collapsed || children.length === 0) return <li>{link(item, within ? 'true' : 'false')}</li>
+
+  const active = currentChild ? 'within' : within ? 'true' : 'false'
+  return (
+    <li>
+      <div className={sidebarItemRowClass}>
+        {link(item, active, sidebarParentItemClass)}
+        <button
+          type="button"
+          className={sidebarToggleVariants({ active: active === 'true' ? 'true' : 'false' })}
+          aria-label={item.label}
+          aria-expanded={open}
+          aria-controls={sublistId}
+          onClick={() => setOpen(!open)}
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className={sidebarToggleIconClass}
+          >
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </button>
+      </div>
+      <ul id={sublistId} hidden={!open} className={sidebarSublistClass}>
+        {children.map((child) => (
+          <li key={child.href}>{link(child, child === currentChild ? 'true' : 'false')}</li>
+        ))}
+      </ul>
+    </li>
+  )
 }
 
 /**
  * Sidebar component — renders a vertical navigation panel with sections and items.
  *
  * Uses the headless @refraction-ui/sidebar core for state, visibility, and ARIA attributes.
- * Hidden on mobile (hidden md:flex via styles).
+ * Hidden in a window narrower than 768px, unless it stands in the drawer of an AppShell, a Sheet or a Dialog.
  */
 export const Sidebar = React.forwardRef<HTMLElement, SidebarProps>(
   function Sidebar(
@@ -32,6 +135,7 @@ export const Sidebar = React.forwardRef<HTMLElement, SidebarProps>(
       currentPath,
       collapsed = false,
       userRoles,
+      renderLink,
       className,
       ...props
     },
@@ -45,32 +149,16 @@ export const Sidebar = React.forwardRef<HTMLElement, SidebarProps>(
 
     return (
       <aside ref={ref} className={classes} {...api.ariaProps} {...props}>
-        <div className="flex flex-col gap-4 p-4">
+        <div className={sidebarBodyClass}>
           {api.visibleSections.map((section, sIdx) => (
             <div key={section.title ?? sIdx}>
               {section.title && !collapsed && (
-                <h3 className="mb-2 px-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  {section.title}
-                </h3>
+                <h3 className={sidebarHeadingClass}>{section.title}</h3>
               )}
-              <ul className="space-y-1">
-                {section.items.map((item) => {
-                  const active = api.isActive(item.href)
-                  return (
-                    <li key={item.href}>
-                      <a
-                        href={item.href}
-                        className={sidebarItemVariants({
-                          active: active ? 'true' : 'false',
-                        })}
-                        {...api.itemAriaProps(item.href)}
-                      >
-                        {item.icon && <span aria-hidden="true">{item.icon}</span>}
-                        {!collapsed && <span>{item.label}</span>}
-                      </a>
-                    </li>
-                  )
-                })}
+              <ul className={sidebarListClass}>
+                {section.items.map((item) => (
+                  <SidebarEntry key={item.href} item={item} api={api} collapsed={collapsed} renderLink={renderLink} />
+                ))}
               </ul>
             </div>
           ))}

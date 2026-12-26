@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
+import '../internal/dashed_border.dart';
+import '../internal/focus_ring.dart';
+import '../internal/press_look.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
+import 'icon_button.dart';
 
 /// The current status of a [RefractionFileEntry].
 enum RefractionFileStatus {
@@ -73,7 +78,159 @@ class RefractionFileEntry {
   }
 }
 
-/// A highly customizable, headless-friendly file upload dropzone and list.
+/// The look of a [RefractionFileUpload].
+///
+/// What a field leaves out comes from the theme's tokens.
+class RefractionFileUploadStyle
+    extends RefractionComponentStyle<RefractionFileUploadStyle> {
+  /// The drop zone.
+  final Color? background;
+
+  /// The drop zone under the pointer.
+  final Color? hoverBackground;
+
+  /// The drop zone while it is held down.
+  final Color? pressedBackground;
+
+  /// The drop zone while files are held over it.
+  final Color? draggingBackground;
+
+  /// The dashed line around the drop zone.
+  final Color? borderColor;
+
+  /// That line under the pointer.
+  final Color? hoverBorderColor;
+
+  /// That line while files are held over it.
+  final Color? draggingBorderColor;
+
+  /// The width of that line.
+  final double? borderWidth;
+
+  /// The corners of the drop zone.
+  final BorderRadius? borderRadius;
+
+  /// The room inside the drop zone.
+  final EdgeInsetsGeometry? padding;
+
+  /// The upload icon and the icon of a file.
+  final Color? iconColor;
+
+  /// The tile behind those icons.
+  final Color? iconBackground;
+
+  /// The corners of that tile.
+  final BorderRadius? iconBorderRadius;
+
+  /// What to do. Merged over the theme's label text.
+  final TextStyle? titleStyle;
+
+  /// What is taken, and a file's size. Merged over the theme's caption.
+  final TextStyle? hintStyle;
+
+  /// The name of a file. Merged over the theme's label text.
+  final TextStyle? nameStyle;
+
+  /// A chosen file.
+  final Color? itemBackground;
+
+  /// The line around a chosen file.
+  final Color? itemBorderColor;
+
+  /// The corners of a chosen file.
+  final BorderRadius? itemBorderRadius;
+
+  /// The room inside a chosen file.
+  final EdgeInsets? itemPadding;
+
+  /// The tick of a file that is up.
+  final Color? successColor;
+
+  /// The icon and message of a file that failed.
+  final Color? errorColor;
+
+  /// The filled part of the progress bar.
+  final Color? progressColor;
+
+  /// The track of the progress bar.
+  final Color? progressBackground;
+
+  /// The height of the progress bar.
+  final double? progressHeight;
+
+  /// The focus ring of the drop zone.
+  final Color? focusRingColor;
+
+  /// The width of that ring.
+  final double? focusRingWidth;
+
+  /// Creates a style. Everything is optional.
+  const RefractionFileUploadStyle({
+    this.background,
+    this.hoverBackground,
+    this.pressedBackground,
+    this.draggingBackground,
+    this.borderColor,
+    this.hoverBorderColor,
+    this.draggingBorderColor,
+    this.borderWidth,
+    this.borderRadius,
+    this.padding,
+    this.iconColor,
+    this.iconBackground,
+    this.iconBorderRadius,
+    this.titleStyle,
+    this.hintStyle,
+    this.nameStyle,
+    this.itemBackground,
+    this.itemBorderColor,
+    this.itemBorderRadius,
+    this.itemPadding,
+    this.successColor,
+    this.errorColor,
+    this.progressColor,
+    this.progressBackground,
+    this.progressHeight,
+    this.focusRingColor,
+    this.focusRingWidth,
+  });
+
+  @override
+  RefractionFileUploadStyle merge(RefractionFileUploadStyle? other) {
+    if (other == null) return this;
+    return RefractionFileUploadStyle(
+      background: background ?? other.background,
+      hoverBackground: hoverBackground ?? other.hoverBackground,
+      pressedBackground: pressedBackground ?? other.pressedBackground,
+      draggingBackground: draggingBackground ?? other.draggingBackground,
+      borderColor: borderColor ?? other.borderColor,
+      hoverBorderColor: hoverBorderColor ?? other.hoverBorderColor,
+      draggingBorderColor: draggingBorderColor ?? other.draggingBorderColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      borderRadius: borderRadius ?? other.borderRadius,
+      padding: padding ?? other.padding,
+      iconColor: iconColor ?? other.iconColor,
+      iconBackground: iconBackground ?? other.iconBackground,
+      iconBorderRadius: iconBorderRadius ?? other.iconBorderRadius,
+      titleStyle: other.titleStyle?.merge(titleStyle) ?? titleStyle,
+      hintStyle: other.hintStyle?.merge(hintStyle) ?? hintStyle,
+      nameStyle: other.nameStyle?.merge(nameStyle) ?? nameStyle,
+      itemBackground: itemBackground ?? other.itemBackground,
+      itemBorderColor: itemBorderColor ?? other.itemBorderColor,
+      itemBorderRadius: itemBorderRadius ?? other.itemBorderRadius,
+      itemPadding: itemPadding ?? other.itemPadding,
+      successColor: successColor ?? other.successColor,
+      errorColor: errorColor ?? other.errorColor,
+      progressColor: progressColor ?? other.progressColor,
+      progressBackground: progressBackground ?? other.progressBackground,
+      progressHeight: progressHeight ?? other.progressHeight,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+      focusRingWidth: focusRingWidth ?? other.focusRingWidth,
+    );
+  }
+}
+
+/// A drop zone for files, and the list of the files chosen.
 ///
 /// Handles the visual representation of an upload dropzone and its selected files.
 /// This component is purely presentational: it does not open OS file pickers
@@ -86,10 +243,11 @@ class RefractionFileEntry {
 ///   files: _myFiles,
 ///   isDragging: _isDragging,
 ///   onTapDropZone: () => _pickFiles(),
-///   onRemoveFile: (id) => _removeFile(id),
+///   onFilesChange: (files) => setState(() => _myFiles = files),
+///   onRetryFile: (id) => _upload(id),
 /// )
 /// ```
-class RefractionFileUpload extends StatefulWidget {
+class RefractionFileUpload extends StatelessWidget {
   /// The list of files to display below the dropzone.
   final List<RefractionFileEntry> files;
 
@@ -107,12 +265,24 @@ class RefractionFileUpload extends StatefulWidget {
   /// Invoked when the user clicks the remove ('X') icon on a file entry.
   final ValueChanged<String>? onRemoveFile;
 
+  /// Invoked with the new list when the user removes a file or tries a failed
+  /// one again. Show it by handing it back as [files].
+  final ValueChanged<List<RefractionFileEntry>>? onFilesChange;
+
+  /// Invoked with the id of a failed file that is to be uploaded again. Gives
+  /// such a file its button.
+  final ValueChanged<String>? onRetryFile;
+
   /// Optional widget displayed inside the dropzone.
   /// If null, a default icon and instruction text are shown.
   final Widget? dropZoneChild;
 
   /// Optional tooltip text to display when hovering over the dropzone.
   final String tooltipMessage;
+
+  /// The look of this one upload. What it leaves out comes from the
+  /// [RefractionFileUploadStyle] of the theme, and then from its tokens.
+  final RefractionFileUploadStyle? style;
 
   /// Creates a [RefractionFileUpload] widget.
   const RefractionFileUpload({
@@ -122,16 +292,36 @@ class RefractionFileUpload extends StatefulWidget {
     this.disabled = false,
     this.onTapDropZone,
     this.onRemoveFile,
+    this.onFilesChange,
+    this.onRetryFile,
     this.dropZoneChild,
     this.tooltipMessage = 'Drop files here or click to upload',
+    this.style,
   });
 
-  @override
-  State<RefractionFileUpload> createState() => _RefractionFileUploadState();
-}
+  void _remove(RefractionFileEntry file) {
+    onFilesChange?.call([
+      for (final other in files)
+        if (other.id != file.id) other,
+    ]);
+    onRemoveFile?.call(file.id);
+  }
 
-class _RefractionFileUploadState extends State<RefractionFileUpload> {
-  bool _isHovered = false;
+  void _retry(RefractionFileEntry file) {
+    onFilesChange?.call([
+      for (final other in files)
+        if (other.id == file.id)
+          RefractionFileEntry(
+            id: file.id,
+            name: file.name,
+            size: file.size,
+            type: file.type,
+          )
+        else
+          other,
+    ]);
+    onRetryFile?.call(file.id);
+  }
 
   String _formatFileSize(int bytes) {
     if (bytes == 0) return '0 B';
@@ -147,225 +337,310 @@ class _RefractionFileUploadState extends State<RefractionFileUpload> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context).data;
-
-    // Dropzone styling based on state
-    Color borderColor = theme.colors.mutedForeground.withValues(alpha: 0.25);
-    Color backgroundColor = Colors.transparent;
-
-    if (widget.disabled) {
-      borderColor = theme.colors.mutedForeground.withValues(alpha: 0.25);
-    } else if (widget.isDragging) {
-      borderColor = theme.colors.primary;
-      backgroundColor = theme.colors.primary.withValues(alpha: 0.05);
-    } else if (_isHovered) {
-      borderColor = theme.colors.mutedForeground.withValues(alpha: 0.5);
-    }
-
-    Widget dropZone = MouseRegion(
-      onEnter: (_) => setState(() => _isHovered = true),
-      onExit: (_) => setState(() => _isHovered = false),
-      cursor: widget.disabled
-          ? SystemMouseCursors.forbidden
-          : SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: widget.disabled ? null : widget.onTapDropZone,
-        behavior: HitTestBehavior.opaque,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          width: double.infinity,
-          padding: const EdgeInsets.all(32),
-          decoration: BoxDecoration(
-            color: backgroundColor,
-            borderRadius: BorderRadius.circular(theme.borderRadius),
-            // We use a custom dashed border if we had one, but standard flutter doesn't have dashed borders out of the box.
-            // Using a solid border for now, or we can use an empty container if the user provides dropZoneChild
-            border: Border.all(color: borderColor, width: 2),
-          ),
-          child: Opacity(
-            opacity: widget.disabled ? 0.5 : 1.0,
-            child: widget.dropZoneChild ?? _buildDefaultDropZone(theme),
-          ),
-        ),
-      ),
-    );
-
-    if (widget.tooltipMessage.isNotEmpty && !widget.disabled) {
-      dropZone = Tooltip(message: widget.tooltipMessage, child: dropZone);
-    }
-
+    final theme = context.refractionTheme;
+    final look = RefractionComponentStyle.resolve(context, style);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
+      spacing: theme.spacingSm,
       children: [
-        dropZone,
-        if (widget.files.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          _buildFileList(theme),
-        ],
+        Padding(
+          padding: EdgeInsets.only(bottom: files.isEmpty ? 0 : theme.spacingSm),
+          child: _dropZone(theme, look),
+        ),
+        for (final file in files) _item(theme, look, file),
       ],
     );
   }
 
-  Widget _buildDefaultDropZone(RefractionThemeData theme) {
+  Widget _dropZone(RefractionThemeData theme, RefractionFileUploadStyle? look) {
+    final colors = theme.colors;
+    final radius = look?.borderRadius ?? BorderRadius.circular(theme.radiusLg);
+    final hover = look?.hoverBackground ?? colors.muted.withValues(alpha: 0.5);
+    final dragging =
+        look?.draggingBackground ?? colors.primary.withValues(alpha: 0.06);
+
+    final zone = PressLook(
+      onPressed: disabled ? null : onTapDropZone,
+      builder: (context, hovered, focused, pressed) {
+        final active = isDragging && !disabled;
+        return CustomPaint(
+          foregroundPainter: DashedBorderPainter(
+            color: active
+                ? look?.draggingBorderColor ?? colors.primary
+                : hovered || pressed
+                ? look?.hoverBorderColor ??
+                      colors.mutedForeground.withValues(alpha: 0.7)
+                : look?.borderColor ??
+                      colors.mutedForeground.withValues(alpha: 0.4),
+            width: look?.borderWidth ?? theme.borderWidth.clamp(1, 4),
+            borderRadius: radius,
+          ),
+          child: AnimatedContainer(
+            duration: motionOf(context),
+            curve: theme.motionCurve,
+            width: double.infinity,
+            padding:
+                look?.padding ??
+                EdgeInsets.symmetric(
+                  horizontal: theme.spacingXl,
+                  vertical: theme.spacingXl + theme.spacingSm,
+                ),
+            decoration: BoxDecoration(
+              color: active
+                  ? dragging
+                  : pressed
+                  ? look?.pressedBackground ??
+                        look?.hoverBackground ??
+                        colors.muted
+                  : hovered
+                  ? hover
+                  : look?.background ?? hover.withValues(alpha: 0),
+              borderRadius: radius,
+            ),
+            foregroundDecoration: focusRing(
+              shown: focused,
+              color: look?.focusRingColor ?? colors.ring,
+              width: look?.focusRingWidth ?? theme.focusRingWidth,
+              borderRadius: radius,
+            ),
+            child: dropZoneChild ?? _instructions(theme, look),
+          ),
+        );
+      },
+    );
+
+    if (disabled) {
+      return MouseRegion(
+        cursor: SystemMouseCursors.forbidden,
+        child: Opacity(opacity: theme.disabledOpacity, child: zone),
+      );
+    }
+    if (tooltipMessage.isEmpty) return zone;
+    return Tooltip(
+      message: tooltipMessage,
+      // The text inside already says it.
+      excludeFromSemantics: dropZoneChild == null,
+      child: zone,
+    );
+  }
+
+  Widget _instructions(
+    RefractionThemeData theme,
+    RefractionFileUploadStyle? look,
+  ) {
+    final type = theme.resolvedTypography;
     return Column(
       mainAxisSize: MainAxisSize.min,
-      mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(Icons.upload_file, size: 40, color: theme.colors.mutedForeground),
-        const SizedBox(height: 16),
+        _tile(theme, look, Icons.upload_file, extent: 40, iconSize: 20),
+        SizedBox(height: theme.spacingMd),
         Text(
           'Drop files here or click to upload',
-          style: theme.textStyle.copyWith(
-            color: theme.colors.foreground,
-            fontSize: 16,
-            fontWeight: FontWeight.w500,
-          ),
+          style: type.label
+              .copyWith(color: theme.colors.foreground)
+              .merge(look?.titleStyle),
           textAlign: TextAlign.center,
         ),
-        const SizedBox(height: 4),
+        SizedBox(height: theme.spacingXs),
         Text(
           'Any file type is supported',
-          style: theme.textStyle.copyWith(
-            color: theme.colors.mutedForeground,
-            fontSize: 14,
-          ),
+          style: _hint(theme, look),
           textAlign: TextAlign.center,
         ),
       ],
     );
   }
 
-  Widget _buildFileList(RefractionThemeData theme) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: widget.files.map((file) {
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 8.0),
-          child: _buildFileItem(file, theme),
+  TextStyle _hint(RefractionThemeData theme, RefractionFileUploadStyle? look) =>
+      theme.resolvedTypography.caption
+          .copyWith(color: theme.colors.mutedForeground)
+          .merge(look?.hintStyle);
+
+  Widget _tile(
+    RefractionThemeData theme,
+    RefractionFileUploadStyle? look,
+    IconData icon, {
+    required double extent,
+    required double iconSize,
+    Color? color,
+  }) => Container(
+    width: extent,
+    height: extent,
+    decoration: BoxDecoration(
+      color: look?.iconBackground ?? theme.colors.muted,
+      borderRadius:
+          look?.iconBorderRadius ?? BorderRadius.circular(theme.radiusMd),
+    ),
+    child: Icon(
+      icon,
+      size: iconSize,
+      color: color ?? look?.iconColor ?? theme.colors.mutedForeground,
+    ),
+  );
+
+  Widget _item(
+    RefractionThemeData theme,
+    RefractionFileUploadStyle? look,
+    RefractionFileEntry file,
+  ) {
+    final colors = theme.colors;
+    final isError = file.status == RefractionFileStatus.error;
+    final isComplete = file.status == RefractionFileStatus.complete;
+    final isUploading = file.status == RefractionFileStatus.uploading;
+    final errorColor = look?.errorColor ?? colors.destructiveText;
+    final padding =
+        look?.itemPadding ??
+        EdgeInsets.symmetric(
+          horizontal: theme.spacingMd,
+          vertical: theme.spacingSm + 2,
         );
-      }).toList(),
-    );
-  }
-
-  Widget _buildFileItem(RefractionFileEntry file, RefractionThemeData theme) {
-    final bool isError = file.status == RefractionFileStatus.error;
-    final bool isComplete = file.status == RefractionFileStatus.complete;
-
-    Color iconColor = theme.colors.mutedForeground;
-    IconData iconData = Icons.insert_drive_file;
-
-    if (isError) {
-      iconColor = theme.colors.destructive;
-      iconData = Icons.error;
-    } else if (isComplete) {
-      iconColor = theme.colors.primary;
-      iconData = Icons.check_circle;
-    }
+    final hint = _hint(theme, look);
+    final canRemove = onRemoveFile != null || onFilesChange != null;
+    final canRetry = isError && onRetryFile != null;
+    final percent = '${(file.progress.clamp(0.0, 1.0) * 100).round()}%';
 
     return Container(
-      padding: const EdgeInsets.all(12),
+      // A button brings its own room, and so sits further out.
+      padding: canRemove || canRetry
+          ? padding.copyWith(right: padding.right / 3)
+          : padding,
       decoration: BoxDecoration(
-        color: theme.colors.background,
-        borderRadius: BorderRadius.circular(theme.borderRadius - 2),
+        color: look?.itemBackground ?? colors.card,
+        borderRadius:
+            look?.itemBorderRadius ?? BorderRadius.circular(theme.radiusLg),
         border: Border.all(
-          color: isError ? theme.colors.destructive : theme.colors.border,
+          color: look?.itemBorderColor ?? colors.border,
+          width: theme.borderWidth,
         ),
       ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Icon(iconData, color: iconColor, size: 24),
-          const SizedBox(width: 12),
+          Semantics(
+            label: isComplete ? 'Uploaded' : null,
+            child: _tile(
+              theme,
+              look,
+              isError
+                  ? Icons.error
+                  : isComplete
+                  ? Icons.check_circle
+                  : Icons.insert_drive_file,
+              extent: 32,
+              iconSize: 16,
+              color: isError
+                  ? errorColor
+                  : isComplete
+                  ? look?.successColor ?? colors.successText
+                  : null,
+            ),
+          ),
+          SizedBox(width: theme.spacingMd),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
+                Text(
+                  file.name,
+                  style: theme.resolvedTypography.label
+                      .copyWith(color: colors.foreground)
+                      .merge(look?.nameStyle),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 2),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Expanded(
-                      child: Text(
-                        file.name,
-                        style: theme.textStyle.copyWith(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          color: isError
-                              ? theme.colors.destructive
-                              : theme.colors.foreground,
+                    Text(_formatFileSize(file.size), style: hint),
+                    if (isUploading)
+                      ExcludeSemantics(
+                        child: Text(
+                          percent,
+                          style: hint.copyWith(
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      _formatFileSize(file.size),
-                      style: theme.textStyle.copyWith(
-                        fontSize: 12,
-                        color: theme.colors.mutedForeground,
-                      ),
-                    ),
                   ],
                 ),
                 if (isError && file.error != null) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    file.error!,
-                    style: theme.textStyle.copyWith(
-                      fontSize: 12,
-                      color: theme.colors.destructive,
+                  const SizedBox(height: 2),
+                  Semantics(
+                    container: true,
+                    liveRegion: true,
+                    child: Text(
+                      file.error!,
+                      style: hint.copyWith(color: errorColor),
                     ),
                   ),
                 ],
-                if (!isError &&
-                    file.status != RefractionFileStatus.pending &&
-                    file.status != RefractionFileStatus.complete) ...[
-                  const SizedBox(height: 8),
-                  _buildProgressBar(file.progress, theme),
+                if (isUploading) ...[
+                  SizedBox(height: theme.spacingSm),
+                  Semantics(
+                    label: 'Uploading ${file.name}',
+                    value: percent,
+                    child: _progressBar(theme, look, file.progress),
+                  ),
                 ],
               ],
             ),
           ),
-          if (widget.onRemoveFile != null) ...[
-            const SizedBox(width: 12),
-            MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: GestureDetector(
-                onTap: () => widget.onRemoveFile!(file.id),
-                child: Icon(
-                  Icons.close,
-                  size: 20,
-                  color: theme.colors.mutedForeground,
-                ),
+          // The keys keep the two apart: without them the focus of a retry
+          // button that goes away would land on the one that removes the file.
+          if (canRetry)
+            Padding(
+              key: const ValueKey('retry'),
+              padding: EdgeInsetsDirectional.only(start: theme.spacingXs),
+              child: RefractionIconButton(
+                icon: const Icon(Icons.refresh),
+                label: 'Retry ${file.name}',
+                size: RefractionIconButtonSize.xs,
+                showTooltip: false,
+                onPressed: () => _retry(file),
               ),
             ),
-          ],
+          if (canRemove)
+            Padding(
+              key: const ValueKey('remove'),
+              padding: EdgeInsetsDirectional.only(start: theme.spacingXs),
+              child: RefractionIconButton(
+                icon: const Icon(Icons.close),
+                label: 'Remove ${file.name}',
+                size: RefractionIconButtonSize.xs,
+                showTooltip: false,
+                onPressed: () => _remove(file),
+              ),
+            ),
         ],
       ),
     );
   }
 
-  Widget _buildProgressBar(double progress, RefractionThemeData theme) {
-    return Container(
-      height: 6,
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: theme.colors.secondary,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      alignment: Alignment.centerLeft,
-      child: FractionallySizedBox(
-        widthFactor: progress.clamp(0.0, 1.0),
-        child: Container(
-          decoration: BoxDecoration(
-            color: theme.colors.primary,
-            borderRadius: BorderRadius.circular(999),
-          ),
+  Widget _progressBar(
+    RefractionThemeData theme,
+    RefractionFileUploadStyle? look,
+    double progress,
+  ) => Container(
+    height: look?.progressHeight ?? 4,
+    clipBehavior: Clip.antiAlias,
+    decoration: ShapeDecoration(
+      color:
+          look?.progressBackground ??
+          theme.colors.foreground.withValues(alpha: 0.1),
+      shape: const StadiumBorder(),
+    ),
+    alignment: AlignmentDirectional.centerStart,
+    child: FractionallySizedBox(
+      widthFactor: progress.clamp(0.0, 1.0),
+      heightFactor: 1,
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          color: look?.progressColor ?? theme.colors.primary,
+          shape: const StadiumBorder(),
         ),
       ),
-    );
-  }
+    ),
+  );
 }

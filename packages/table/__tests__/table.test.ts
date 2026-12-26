@@ -1,5 +1,14 @@
 import { describe, it, expect } from 'vitest'
-import { createTable, tableRootVariants, tableHeadVariants, tableCellVariants } from '../src/index.js'
+import {
+  createTable,
+  tableCaptionClass,
+  tableCellVariants,
+  tableContainerClass,
+  tableHeadVariants,
+  tableRootVariants,
+  tableRowClass,
+  tableTokens,
+} from '../src/index.js'
 
 const tokens = (s: string) => s.split(/\s+/)
 
@@ -20,8 +29,24 @@ describe('table core', () => {
 
   it('aligns with logical text classes and pads by density', () => {
     expect(tokens(tableCellVariants({ align: 'end' }))).toContain('text-end')
-    expect(tokens(tableCellVariants({ density: 'compact' }))).toContain('py-1.5')
+    expect(tokens(tableCellVariants({ density: 'compact' }))).toContain('py-[var(--rfr-table-padding-y-compact,0.375rem)]')
     expect(tokens(tableCellVariants({ numeric: 'true' }))).toContain('tabular-nums')
     expect(tokens(tableHeadVariants({ tone: 'eyebrow' }))).toContain('uppercase')
+  })
+
+  it('reads every custom property it declares, with the fallback it declares', () => {
+    const classes = [
+      tableContainerClass,
+      tableCaptionClass,
+      tableRowClass,
+      tableRootVariants(),
+      tableHeadVariants(),
+      tableHeadVariants({ density: 'compact', tone: 'eyebrow' }),
+      tableCellVariants(),
+      tableCellVariants({ density: 'compact' }),
+    ].join(' ')
+    for (const { variable, fallback } of Object.values(tableTokens.tokens)) {
+      expect(classes).toContain(`var(${variable},${fallback})`)
+    }
   })
 })

@@ -1,175 +1,190 @@
 'use client'
 
-import { useState } from 'react'
-import { Waveform } from '@refraction-ui/react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { Button } from '@refraction-ui/react-button'
+import { SegmentedControl, SegmentedControlItem } from '@refraction-ui/react-segmented-control'
+import { Slider } from '@refraction-ui/react-slider'
+import { Switch } from '@refraction-ui/react-switch'
+import { Waveform } from '@refraction-ui/react-waveform'
+import { Face } from '../cast'
+import { level, speech } from './samples'
 
 interface WaveformExamplesProps {
-  section: 'basic'
+  section: 'basic' | 'variants' | 'branded'
 }
 
-export function WaveformExamples({ section }: WaveformExamplesProps) {
-  const [intensity, setIntensity] = useState(0.55)
-  const [barCount, setBarCount] = useState(48)
-  const [smoothing, setSmoothing] = useState(0.82)
-  const [waveHeight, setWaveHeight] = useState(0.7)
-  const [color, setColor] = useState('var(--primary)')
-  const [animate, setAnimate] = useState(true)
-  const canvasHeight = 72
+/** Ten levels a second, as an audio meter would give them. */
+const LEVELS_A_SECOND = 10
+const START = 24 * LEVELS_A_SECOND
 
-  if (section !== 'basic') return null
+function Recorder() {
+  const [moment, setMoment] = useState(START)
+  const [recording, setRecording] = useState(true)
+
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) setRecording(false)
+  }, [])
+
+  useEffect(() => {
+    if (!recording) return
+    const timer = window.setInterval(() => setMoment((now) => now + 1), 1000 / LEVELS_A_SECOND)
+    return () => window.clearInterval(timer)
+  }, [recording])
+
+  const levels = useMemo(() => speech.map((_, i) => level(moment - speech.length + 1 + i)), [moment])
+  const recent = useMemo(() => levels.slice(-44), [levels])
+  const seconds = Math.floor(moment / LEVELS_A_SECOND)
+  const wave = { height: 88, paused: true, 'aria-label': "Ada's voice" }
 
   return (
-    <div className="space-y-6 rounded-xl border border-border bg-card p-6 sm:p-8">
-      <div className="grid gap-4 md:grid-cols-3">
-        <div className="flex h-40 flex-col gap-3 rounded-lg border border-border bg-background p-4">
-          <span className="shrink-0 text-xs font-medium text-muted-foreground">Bars</span>
-          <div className="flex h-24 items-center">
-            <Waveform
-              intensity={intensity}
-              amplitude={waveHeight}
-              height={canvasHeight}
-              variant="bars"
-              barCount={barCount}
-              smoothing={smoothing}
-              color={color}
-              paused={!animate}
-            />
-          </div>
-        </div>
-        <div className="flex h-40 flex-col gap-3 rounded-lg border border-border bg-background p-4">
-          <span className="shrink-0 text-xs font-medium text-muted-foreground">Line</span>
-          <div className="flex h-24 items-center">
-            <Waveform
-              intensity={intensity}
-              amplitude={waveHeight}
-              height={canvasHeight}
-              variant="line"
-              barCount={barCount}
-              smoothing={smoothing}
-              color={color}
-              paused={!animate}
-            />
-          </div>
-        </div>
-        <div className="flex h-40 flex-col gap-3 rounded-lg border border-border bg-background p-4">
-          <span className="shrink-0 text-xs font-medium text-muted-foreground">Rings</span>
-          <div className="flex h-24 items-center">
-            <Waveform
-              intensity={intensity}
-              amplitude={waveHeight}
-              height={canvasHeight}
-              variant="rings"
-              barCount={barCount}
-              smoothing={smoothing}
-              color={color}
-              paused={!animate}
-            />
-          </div>
+    <div className="rounded-[var(--card-radius,var(--radius))] border border-border bg-card p-6 sm:p-8">
+      <div className="flex items-center gap-3">
+        <Face who="ada" size="sm" />
+        <div className="min-w-0">
+          <p className="text-sm font-medium text-foreground">Notes on the analytical engine</p>
+          <p className="text-sm text-muted-foreground">Ada Lovelace</p>
         </div>
       </div>
-
-      <div className="grid gap-4 rounded-lg border border-border bg-background/90 p-4 md:grid-cols-2 lg:grid-cols-4">
-        <div className="flex items-center justify-between gap-3 md:col-span-2 lg:col-span-1">
-          <span className="text-sm font-medium text-foreground">Animate</span>
-          <button
-            type="button"
-            onClick={() => setAnimate((value) => !value)}
-            className={`relative h-6 w-11 rounded-full transition-colors ${animate ? 'bg-primary' : 'bg-muted'}`}
-            aria-label="Toggle waveform animation"
-            aria-pressed={animate}
-          >
-            <span className={`absolute top-1 h-4 w-4 rounded-full bg-background shadow-sm transition-transform ${animate ? 'translate-x-6' : 'translate-x-1'}`} />
-          </button>
-        </div>
-
-        <div className="space-y-2">
-          <label className="flex items-center justify-between text-sm font-medium text-foreground">
-            Intensity
-            <span className="text-xs text-muted-foreground">{Math.round(intensity * 100)}%</span>
-          </label>
-          <input
-            type="range"
-            min="0"
-            max="1"
-            step="0.01"
-            value={intensity}
-            onChange={(event) => setIntensity(Number(event.target.value))}
-            className="w-full accent-primary"
-          />
-        </div>
-
-        <div className="space-y-2">
-          <label className="flex items-center justify-between text-sm font-medium text-foreground">
-            Bar count
-            <span className="text-xs text-muted-foreground">{barCount}</span>
-          </label>
-          <input
-            type="range"
-            min="12"
-            max="96"
-            step="4"
-            value={barCount}
-            onChange={(event) => setBarCount(Number(event.target.value))}
-            className="w-full accent-primary"
-          />
-        </div>
-
-        <div className="space-y-2">
-          <label className="flex items-center justify-between text-sm font-medium text-foreground">
-            Smoothing
-            <span className="text-xs text-muted-foreground">{smoothing.toFixed(2)}</span>
-          </label>
-          <input
-            type="range"
-            min="0"
-            max="0.95"
-            step="0.01"
-            value={smoothing}
-            onChange={(event) => setSmoothing(Number(event.target.value))}
-            className="w-full accent-primary"
-          />
-        </div>
-
-        <div className="space-y-2">
-          <label className="flex items-center justify-between text-sm font-medium text-foreground">
-            Wave height
-            <span className="text-xs text-muted-foreground">{Math.round(waveHeight * 100)}%</span>
-          </label>
-          <input
-            type="range"
-            min="0.25"
-            max="1"
-            step="0.01"
-            value={waveHeight}
-            onChange={(event) => setWaveHeight(Number(event.target.value))}
-            className="w-full accent-primary"
-          />
-        </div>
-
-        <div className="space-y-2 md:col-span-2 lg:col-span-3">
-          <span className="text-sm font-medium text-foreground">Color</span>
-          <div className="grid grid-cols-3 gap-2">
-            {[
-              { label: 'Primary', value: 'var(--primary)' },
-              { label: 'Accent', value: 'var(--accent-foreground)' },
-              { label: 'Muted', value: 'var(--muted-foreground)' },
-            ].map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                onClick={() => setColor(option.value)}
-                className={`rounded-md border px-3 py-2 text-sm font-medium transition-colors ${
-                  color === option.value
-                    ? 'border-primary bg-primary text-primary-foreground'
-                    : 'border-border text-muted-foreground hover:bg-muted hover:text-foreground'
-                }`}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
-        </div>
+      <div className="my-6 hidden sm:block">
+        <Waveform samples={levels} barCount={levels.length} {...wave} />
+      </div>
+      <div className="my-6 sm:hidden">
+        <Waveform samples={recent} barCount={recent.length} {...wave} />
+      </div>
+      <div className="flex items-center gap-3">
+        <span className={`size-2 rounded-full ${recording ? 'bg-destructive' : 'bg-muted-foreground'}`} />
+        <span className="text-sm text-foreground">{recording ? 'Recording' : 'Paused'}</span>
+        <span className="text-sm tabular-nums text-muted-foreground">
+          {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
+        </span>
+        <Button variant="outline" size="sm" className="ms-auto" onClick={() => setRecording(!recording)}>
+          {recording ? 'Pause' : 'Go on'}
+        </Button>
       </div>
     </div>
   )
+}
+
+const VARIANTS = [
+  { variant: 'bars', name: 'Bars' },
+  { variant: 'line', name: 'Line' },
+  { variant: 'rings', name: 'Rings' },
+] as const
+
+const COLORS = [
+  { name: 'Primary', value: 'hsl(var(--primary))' },
+  { name: 'Text', value: 'hsl(var(--foreground))' },
+  { name: 'Green', value: 'hsl(var(--success))' },
+]
+
+interface SettingProps {
+  name: string
+  shown: string
+  value: number
+  min: number
+  max: number
+  step: number
+  onValueChange: (value: number) => void
+}
+
+function Setting({ name, shown, ...slider }: SettingProps) {
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between text-sm">
+        <span className="font-medium text-foreground">{name}</span>
+        <span className="text-xs tabular-nums text-muted-foreground">{shown}</span>
+      </div>
+      <Slider aria-label={name} aria-valuetext={shown} {...slider} />
+    </div>
+  )
+}
+
+function Variants() {
+  const [intensity, setIntensity] = useState(0.9)
+  const [barCount, setBarCount] = useState(32)
+  const [color, setColor] = useState(COLORS[0].value)
+  const [moves, setMoves] = useState(true)
+
+  return (
+    <div className="space-y-8 rounded-[var(--card-radius,var(--radius))] border border-border bg-card p-6 sm:p-8">
+      <div className="grid gap-8 md:grid-cols-3">
+        {VARIANTS.map(({ variant, name }) => (
+          <div key={variant} className="space-y-3">
+            <p className="text-xs font-medium text-muted-foreground">{name}</p>
+            <Waveform
+              variant={variant}
+              intensity={intensity}
+              barCount={barCount}
+              color={color}
+              paused={!moves}
+              height={96}
+              aria-label={name}
+            />
+          </div>
+        ))}
+      </div>
+
+      <div className="grid gap-x-8 gap-y-6 border-t border-border pt-6 md:grid-cols-2">
+        <Setting
+          name="Loudness"
+          shown={`${Math.round(intensity * 100)}%`}
+          value={intensity}
+          min={0}
+          max={1}
+          step={0.01}
+          onValueChange={setIntensity}
+        />
+        <Setting
+          name="Bars"
+          shown={String(barCount)}
+          value={barCount}
+          min={12}
+          max={64}
+          step={4}
+          onValueChange={setBarCount}
+        />
+        <SegmentedControl aria-label="Color" value={color} onValueChange={setColor}>
+          {COLORS.map(({ name, value }) => (
+            <SegmentedControlItem key={value} value={value}>
+              {name}
+            </SegmentedControlItem>
+          ))}
+        </SegmentedControl>
+        <label className="flex items-center gap-3 text-sm font-medium text-foreground">
+          <Switch checked={moves} onCheckedChange={setMoves} />
+          Move
+        </label>
+      </div>
+    </div>
+  )
+}
+
+/** The properties of "Make it yours" on the page, on an element around the waveform. */
+function Branded() {
+  return (
+    <div
+      className="rounded-[var(--card-radius,var(--radius))] border border-border bg-card p-6 sm:p-8"
+      style={
+        {
+          '--rfr-waveform-fg': 'hsl(var(--category-4))',
+          '--rfr-waveform-bar-radius': '0px',
+        } as CSSProperties
+      }
+    >
+      <Waveform samples={speech} paused aria-label="A recorded sentence" />
+    </div>
+  )
+}
+
+export function WaveformExamples({ section }: WaveformExamplesProps) {
+  switch (section) {
+    case 'basic':
+      return <Recorder />
+    case 'variants':
+      return <Variants />
+    case 'branded':
+      return <Branded />
+    default:
+      return null
+  }
 }

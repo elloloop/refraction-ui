@@ -1,266 +1,114 @@
 ---
 import {
   createEmojiPicker,
-  unicodeEmojiHtml,
   DEFAULT_TWEMOJI_BASE_URL,
-  EMOJI_DATA,
-  EMOJI_CATEGORIES,
-  CATEGORY_LABELS,
-  getAllEmojis,
+  STARTER_STICKER_SET,
   emojiPickerContainerStyles,
+  emojiPickerSearchRowStyles,
+  emojiPickerSearchIconStyles,
   emojiPickerSearchStyles,
   emojiPickerCategoryBarStyles,
   emojiPickerCategoryTabVariants,
-  emojiPickerGridStyles,
-  emojiPickerEmojiButtonStyles,
-  emojiPickerSectionLabelStyles,
+  emojiPickerPanelStyles,
   type EmojiCategory,
+  type EmojiEntry,
+  type StickerSet,
 } from '@refraction-ui/emoji-picker'
 import { cn } from '@refraction-ui/shared'
+import { drawEmoji, drawEmojiPanel, drawStickerPanel } from './emoji-panel.js'
 
+/**
+ * Picking an emoji sends an `rfr-emoji-select` event, whose `detail` holds
+ * `emoji`, `name` and `category`; picking a sticker sends `rfr-sticker-select`
+ * with its `id` and `label`.
+ */
 interface Props extends astroHTML.JSX.HTMLAttributes {
   /** Initial active category */
   category?: EmojiCategory
   twemojiBaseUrl?: string
+  /** Draws the emoji with Twemoji, the same on every system. */
   emojiArtwork?: boolean
+  /** Initial recents (most-recent-first). */
+  recentEmojis?: EmojiEntry[]
+  /** Sticker sets for the sticker tab. `[]` hides the tab. */
+  stickerSets?: StickerSet[]
 }
 
-const { emojiArtwork = false, category = 'smileys', twemojiBaseUrl = DEFAULT_TWEMOJI_BASE_URL, class: className, ...props } = Astro.props
+const {
+  emojiArtwork = false,
+  category = 'smileys',
+  twemojiBaseUrl = DEFAULT_TWEMOJI_BASE_URL,
+  recentEmojis = [],
+  stickerSets = [STARTER_STICKER_SET],
+  class: className,
+  ...props
+} = Astro.props
 
 const api = createEmojiPicker()
-const initialEmojis = EMOJI_DATA[category]
-
-// Serialize all emoji data for client-side search
-const allEmojisJson = JSON.stringify(
-  getAllEmojis().map((e) => ({
-    e: e.emoji,
-    n: e.name,
-    c: e.category,
-    k: e.keywords,
-  })),
-)
+const { autoComplete, ...searchProps } = api.searchInputProps
+const baseUrl = emojiArtwork ? twemojiBaseUrl : undefined
+const tabs = [
+  ...api.categoryTabs.map((tab) => ({ ...tab, category: tab.category as string })),
+  ...(stickerSets.length > 0 ? [{ category: 'sticker', label: 'Stickers', emoji: '⭐' }] : []),
+]
 ---
 
 <div
-  data-rfr-emoji-native-only={!emojiArtwork ? "true" : undefined}
+  data-rfr-emoji-native-only={!emojiArtwork ? 'true' : undefined}
   data-rfr-emoji-picker
   data-rfr-emoji-category={category}
   data-rfr-emoji-base-url={twemojiBaseUrl}
-  data-rfr-emoji-all-data={allEmojisJson}
+  data-rfr-emoji-recent={recentEmojis.length > 0 ? JSON.stringify(recentEmojis) : undefined}
   class={cn(emojiPickerContainerStyles, className)}
-  role="dialog"
-  aria-labelledby={api.ids.label}
-  {...props}
+  {...{ ...api.ariaProps, ...props }}
 >
-  <!-- Hidden label for screen readers -->
-  <span id={api.ids.label} class="sr-only">Emoji Picker</span>
+  <span id={api.ids.label} class="sr-only">Emoji picker</span>
 
-  <!-- Search input -->
-  <input
-    type="search"
-    role="searchbox"
-    aria-label="Search emojis"
-    placeholder="Search emojis..."
-    autocomplete="off"
-    data-rfr-emoji-search
-    class={emojiPickerSearchStyles}
-  />
-
-  <!-- Category tabs -->
-  <div class={emojiPickerCategoryBarStyles} data-rfr-emoji-categories>
-    {api.categoryTabs.map((tab) => (
-      <button
-        type="button"
-        class={emojiPickerCategoryTabVariants({
-          state: tab.category === category ? 'active' : 'inactive',
-        })}
-        data-rfr-emoji-category-tab={tab.category}
-        title={tab.label}
-        aria-label={tab.label}
-      >{tab.emoji}</button>
-    ))}
+  <div class={emojiPickerSearchRowStyles}>
+    <input {...searchProps} autocomplete={autoComplete} data-rfr-emoji-search class={emojiPickerSearchStyles} />
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      class={emojiPickerSearchIconStyles}
+    >
+      <circle cx="11" cy="11" r="8"></circle>
+      <path d="m21 21-4.3-4.3"></path>
+    </svg>
   </div>
 
-  <!-- Section label -->
-  <div class={emojiPickerSectionLabelStyles} data-rfr-emoji-section-label>
-    {CATEGORY_LABELS[category]}
+  <div class={emojiPickerCategoryBarStyles} role="tablist" aria-label="Emoji categories" data-rfr-emoji-categories>
+    {
+      tabs.map((tab) => (
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab.category === category ? 'true' : 'false'}
+          tabindex={tab.category === category ? '0' : '-1'}
+          class={emojiPickerCategoryTabVariants({ state: tab.category === category ? 'active' : 'inactive' })}
+          data-rfr-emoji-category-tab={tab.category}
+          title={tab.label}
+          aria-label={tab.label}
+          set:html={drawEmoji(tab.emoji, baseUrl)}
+        />
+      ))
+    }
   </div>
 
-  <!-- Emoji grid -->
-  <div class={emojiPickerGridStyles} data-rfr-emoji-grid>
-    {initialEmojis.map((emoji) => (
-      <button
-        type="button"
-        class={emojiPickerEmojiButtonStyles}
-        data-rfr-emoji-btn
-        data-emoji={emoji.emoji}
-        data-name={emoji.name}
-        data-emoji-category={emoji.category}
-        role="button"
-        aria-label={`${emoji.name} ${emoji.emoji}`}
-        title={emoji.name}
-      >{!emojiArtwork ? emoji.emoji : <Fragment set:html={unicodeEmojiHtml(emoji.emoji, twemojiBaseUrl)} />}</button>
-    ))}
-  </div>
-
-  <!-- No results message -->
   <div
-    class="col-span-8 text-center text-sm text-muted-foreground py-4 hidden"
-    data-rfr-emoji-empty
-  >No emojis found</div>
+    class={emojiPickerPanelStyles}
+    data-rfr-emoji-panel
+    set:html={drawEmojiPanel({ category, search: '', recent: recentEmojis, baseUrl })}
+  />
+  {stickerSets.length > 0 && <template data-rfr-emoji-stickers set:html={drawStickerPanel(stickerSets)} />}
 </div>
 
 <script>
-  import { unicodeEmojiHtml, hydrateUnicodeEmojiArtwork } from '@refraction-ui/emoji-picker'
-
-  const CATEGORY_LABELS: Record<string, string> = {
-    smileys: 'Smileys & Emotion',
-    people: 'People & Body',
-    nature: 'Animals & Nature',
-    food: 'Food & Drink',
-    travel: 'Travel & Places',
-    activities: 'Activities',
-    objects: 'Objects',
-    symbols: 'Symbols',
-    flags: 'Flags',
-  }
-
-  const BUTTON_CLASS = 'flex items-center justify-center h-8 w-8 rounded cursor-pointer text-lg hover:bg-accent transition-colors'
-  const TAB_ACTIVE = 'flex-1 py-1.5 text-center text-lg cursor-pointer hover:bg-accent rounded-md transition-colors bg-accent'
-  const TAB_INACTIVE = 'flex-1 py-1.5 text-center text-lg cursor-pointer hover:bg-accent rounded-md transition-colors'
-
-  interface EmojiData {
-    emoji: string
-    name: string
-    category: string
-    keywords: string[]
-  }
-
-  function initEmojiPickers() {
-    document.querySelectorAll<HTMLElement>('[data-rfr-emoji-picker]').forEach((root) => {
-      if (root.hasAttribute('data-rfr-emoji-init')) return
-      root.setAttribute('data-rfr-emoji-init', '')
-
-      hydrateUnicodeEmojiArtwork(root)
-      const baseUrl = root.getAttribute('data-rfr-emoji-base-url') || undefined
-      let activeCategory = root.getAttribute('data-rfr-emoji-category') || 'smileys'
-      let searchQuery = ''
-
-      // Parse all emoji data from the serialized attribute
-      let allEmojis: EmojiData[] = []
-      const allDataAttr = root.getAttribute('data-rfr-emoji-all-data')
-      if (allDataAttr) {
-        try {
-          allEmojis = JSON.parse(allDataAttr).map((e: { e: string; n: string; c: string; k: string[] }) => ({
-            emoji: e.e,
-            name: e.n,
-            category: e.c,
-            keywords: e.k,
-          }))
-        } catch {}
-      }
-
-      // Group by category
-      const emojisByCategory: Record<string, EmojiData[]> = {}
-      allEmojis.forEach((e) => {
-        if (!emojisByCategory[e.category]) emojisByCategory[e.category] = []
-        emojisByCategory[e.category].push(e)
-      })
-
-      const searchInput = root.querySelector<HTMLInputElement>('[data-rfr-emoji-search]')
-      const grid = root.querySelector<HTMLElement>('[data-rfr-emoji-grid]')
-      const sectionLabel = root.querySelector<HTMLElement>('[data-rfr-emoji-section-label]')
-      const emptyMsg = root.querySelector<HTMLElement>('[data-rfr-emoji-empty]')
-      const categoriesBar = root.querySelector<HTMLElement>('[data-rfr-emoji-categories]')
-      const categoryTabs = root.querySelectorAll<HTMLElement>('[data-rfr-emoji-category-tab]')
-
-      function renderEmojis(emojis: EmojiData[]) {
-        if (!grid) return
-        grid.innerHTML = ''
-        emojis.forEach((emoji) => {
-          const btn = document.createElement('button')
-          btn.type = 'button'
-          btn.className = BUTTON_CLASS
-          btn.setAttribute('data-rfr-emoji-btn', '')
-          btn.setAttribute('data-emoji', emoji.emoji)
-          btn.setAttribute('data-name', emoji.name)
-          btn.setAttribute('data-emoji-category', emoji.category)
-          btn.setAttribute('role', 'button')
-          btn.setAttribute('aria-label', `${emoji.name} ${emoji.emoji}`)
-          btn.setAttribute('title', emoji.name)
-          if (root.dataset.rfrEmojiNativeOnly === 'true') btn.textContent = emoji.emoji
-          else btn.innerHTML = unicodeEmojiHtml(emoji.emoji, baseUrl)
-          grid.appendChild(btn)
-          hydrateUnicodeEmojiArtwork(btn)
-        })
-
-        if (emptyMsg) {
-          emptyMsg.classList.toggle('hidden', emojis.length > 0)
-        }
-      }
-
-      function updateCategoryTabs() {
-        categoryTabs.forEach((tab) => {
-          const cat = tab.getAttribute('data-rfr-emoji-category-tab')
-          tab.className = cat === activeCategory ? TAB_ACTIVE : TAB_INACTIVE
-        })
-      }
-
-      // Search handler
-      searchInput?.addEventListener('input', () => {
-        searchQuery = searchInput.value
-        if (searchQuery.trim()) {
-          const query = searchQuery.toLowerCase().trim()
-          const results = allEmojis.filter(
-            (e) => e.name.toLowerCase().includes(query) || e.keywords.some((kw) => kw.toLowerCase().includes(query)),
-          )
-          if (sectionLabel) sectionLabel.classList.add('hidden')
-          categoriesBar?.classList.add('hidden')
-          renderEmojis(results)
-        } else {
-          if (sectionLabel) {
-            sectionLabel.classList.remove('hidden')
-            sectionLabel.textContent = CATEGORY_LABELS[activeCategory] || activeCategory
-          }
-          categoriesBar?.classList.remove('hidden')
-          renderEmojis(emojisByCategory[activeCategory] || [])
-        }
-      })
-
-      // Category tab clicks
-      categoryTabs.forEach((tab) => {
-        tab.addEventListener('click', () => {
-          const cat = tab.getAttribute('data-rfr-emoji-category-tab')
-          if (!cat) return
-          activeCategory = cat
-          root.setAttribute('data-rfr-emoji-category', cat)
-          searchQuery = ''
-          if (searchInput) searchInput.value = ''
-          updateCategoryTabs()
-          if (sectionLabel) {
-            sectionLabel.classList.remove('hidden')
-            sectionLabel.textContent = CATEGORY_LABELS[cat] || cat
-          }
-          categoriesBar?.classList.remove('hidden')
-          renderEmojis(emojisByCategory[cat] || [])
-        })
-      })
-
-      // Emoji click (delegated)
-      grid?.addEventListener('click', (e) => {
-        const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-rfr-emoji-btn]')
-        if (!btn) return
-        const emoji = btn.getAttribute('data-emoji') || ''
-        const name = btn.getAttribute('data-name') || ''
-        const category = btn.getAttribute('data-emoji-category') || ''
-
-        root.dispatchEvent(new CustomEvent('rfr-emoji-select', {
-          detail: { emoji, name, category },
-          bubbles: true,
-        }))
-      })
-    })
-  }
+  import { initEmojiPickers } from './emoji-picker-client.js'
 
   initEmojiPickers()
   document.addEventListener('astro:after-swap', initEmojiPickers)

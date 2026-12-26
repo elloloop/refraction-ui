@@ -9,6 +9,7 @@ export {
 } from './call-controls.js'
 
 export {
+  callControlsTokens,
   callControlsVariants,
   callControlButtonVariants,
   callControlLabelClass,
@@ -39,6 +40,7 @@ export {
   callControlsCollapseClass,
   callControlsMoreClass,
   callControlsDockButtonClass,
+  callControlsIconVariants,
   callControlsCapsuleVariants,
   callControlsCapsuleButtonVariants,
   callControlsCapsuleSlotClass,

@@ -2,20 +2,17 @@
 /**
  * AppShellOverlay — backdrop overlay shown when mobile sidebar is open.
  */
+import { appShellOverlayStyles } from '@refraction-ui/app-shell'
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {}
 
-const { class: className, ...props } = Astro.props
+const { class: className, style, ...props } = Astro.props
 ---
 
 <div
-  aria-hidden="true"
-  class={cn(
-    'fixed inset-0 z-30 bg-black/50 transition-opacity',
-    className,
-  )}
-  style="display:none;"
+  class={cn(appShellOverlayStyles, className)}
+  style={typeof style === 'string' ? ['display:none', style] : { display: 'none', ...style }}
   data-rfr-shell-overlay
-  {...props}
+  {...{ 'aria-hidden': 'true', ...props }}
 />

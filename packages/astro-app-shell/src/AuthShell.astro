@@ -6,6 +6,8 @@ import { createAuthShell, type AuthShellConfig } from '@refraction-ui/app-shell'
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
+  /** All of the settings below in one object, as in React. One given by itself wins. */
+  config?: AuthShellConfig
   /** Card max-width preset (default 'sm') */
   maxWidth?: 'xs' | 'sm' | 'md'
   /** Card position (default 'center') */
@@ -14,18 +16,15 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   showBackground?: boolean
 }
 
-const { maxWidth, position, showBackground, class: className, ...props } = Astro.props
+const { config, maxWidth = config?.maxWidth, position = config?.position, showBackground = config?.showBackground, class: className, ...props } = Astro.props
 
-const config: AuthShellConfig = { maxWidth, position, showBackground }
-const api = createAuthShell(config)
+const api = createAuthShell({ maxWidth, position, showBackground })
 ---
 
 <div
-  role="main"
-  aria-label="Authentication"
   class={cn(api.containerClasses, className)}
   data-rfr-auth-shell
-  {...props}
+  {...{ role: 'main', 'aria-label': 'Authentication', ...props }}
 >
   <slot />
 </div>

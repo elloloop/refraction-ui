@@ -84,7 +84,7 @@ export const VIDEO_STAGE_NARROW_WIDTH = 600
  */
 export const VIDEO_STAGE_MIN_ROW_HEIGHT = 160
 
-/** Gap between tiles (CSS px); matches the `gap-2` the styles use. */
+/** Gap between tiles (CSS px) the page size is worked out with; matches the styles' own fallback. */
 export const VIDEO_STAGE_GAP = 8
 
 /** The smallest a scroll thumb gets, as a percentage of its track. */

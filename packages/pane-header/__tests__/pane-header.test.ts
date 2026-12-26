@@ -161,7 +161,7 @@ describe('styles', () => {
   it('gives the interactive title block a 44px target and a focus ring', () => {
     const cls = paneHeaderTitleBlockVariants({ interactive: 'true' })
     expect(cls).toContain('min-h-11')
-    expect(cls).toContain('focus-visible:ring-2')
+    expect(cls).toContain('focus-visible:[outline:2px_solid_var(--rfr-pane-header-ring,hsl(var(--ring)))]')
     expect(cls).toContain('motion-reduce:transition-none')
     expect(paneHeaderTitleBlockVariants({ interactive: 'false' })).not.toContain('focus-visible')
   })

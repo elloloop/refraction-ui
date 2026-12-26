@@ -15,6 +15,11 @@ export {
   getInitialListItemIndex,
   isListItemRovingKey,
   isListItemActivationKey,
+  listItemTokens,
   listItemVariants,
   listItemContentVariants,
+  listItemMetaVariants,
+  listItemSubtitleVariants,
+  listItemTitleVariants,
+  listItemTrailingVariants,
 } from '@refraction-ui/list-item'

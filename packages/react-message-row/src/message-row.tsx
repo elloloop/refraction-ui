@@ -13,6 +13,7 @@ import {
   getMessageRowLabelledBy,
   getNextMessageRowToolbarIndex,
   hasMessageRowPointerMoved,
+  isMessageRowLongPressPointer,
   isMessageRowToolbarVisible,
   partitionMessageRowActions,
   resolveMessageRowLongPressDelay,
@@ -89,7 +90,10 @@ export interface MessageRowProps
   toolbarLeading?: React.ReactNode
   /** Plain click / tap on the row (not on a control, not after selecting text). Enter when the row is focused. */
   onTap?: () => void
-  /** Press and hold without moving. Not fired on tombstones. */
+  /**
+   * Press and hold with a finger or a pen, without moving. A held mouse button is
+   * a text selection, never a long-press. Not fired on tombstones.
+   */
   onLongPress?: () => void
   /** Hold time in ms before `onLongPress` fires. Defaults to 500. */
   longPressDelay?: number
@@ -181,9 +185,9 @@ function isSelectionBlockingToolbar(body: HTMLElement | null, toolbar: HTMLEleme
 }
 
 /**
- * Tracks one press on the row: fires `onLongPress` after `delayMs` unless the
- * pointer moves past the tolerance (a selection drag) or lifts first, and
- * reports a drag that started in the body so the toolbar can step aside.
+ * Tracks one press on the row: a finger or pen that is held for `delayMs` fires
+ * `onLongPress`, unless it moves past the tolerance or lifts first. Any pointer
+ * that drags from the body selects text, and the toolbar steps aside for it.
  * Move / up / cancel are followed on the document, so a drag that ends
  * outside the row still ends the press.
  */
@@ -243,7 +247,8 @@ function useMessageRowPress(options: {
     startRef.current = { x: event.clientX, y: event.clientY }
     startedInBodyRef.current = isInsideRowDom(bodyRef.current, event.target)
     setPressing(true)
-    if (!onLongPressRef.current || isInteractiveTarget(row, event.target)) return
+    if (!onLongPressRef.current || !isMessageRowLongPressPointer(event.pointerType)) return
+    if (isInteractiveTarget(row, event.target)) return
     timerRef.current = setTimeout(() => {
       timerRef.current = null
       longPressFiredRef.current = true
@@ -408,6 +413,7 @@ function MessageRowToolbar({
               <DropdownMenuItem
                 key={`${action.label}-${index}`}
                 data-destructive={action.destructive ? '' : undefined}
+                data-variant={action.destructive ? 'destructive' : undefined}
                 className={messageRowMenuItemVariants({ destructive: action.destructive ? 'true' : 'false' })}
                 onSelect={action.onSelected}
               >

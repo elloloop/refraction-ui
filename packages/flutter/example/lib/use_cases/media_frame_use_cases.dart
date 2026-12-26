@@ -6,10 +6,9 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 Widget defaultMediaFrame(BuildContext context) {
   final colors = context.refractionColors;
   return Center(
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
+    child: Wrap(
       spacing: 16,
+      runSpacing: 16,
       children: [
         SizedBox(
           width: 192,

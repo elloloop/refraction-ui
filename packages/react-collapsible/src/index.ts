@@ -12,4 +12,6 @@ export {
   type CollapsibleProps as CoreCollapsibleProps,
   type CollapsibleAPI,
   collapsibleContentVariants,
+  collapsibleTriggerVariants,
+  collapsibleTokens,
 } from '@refraction-ui/collapsible'

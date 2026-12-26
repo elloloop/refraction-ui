@@ -521,7 +521,7 @@ describe('RefractionComposer (interaction, jsdom)', () => {
 
     typeText(el, 'ij')
     expect(counter()!.textContent).toBe('0 characters remaining')
-    expect(counter()!.className).toContain('text-destructive')
+    expect(counter()!.className).toContain('text-[color:var(--rfr-composer-error-fg,hsl(var(--destructive-text,var(--destructive))))]')
 
     // A prefilled value over the budget disables send outright.
     act(() => {
@@ -609,7 +609,7 @@ describe('keyboard Unicode artwork mirror', () => {
     render(<RefractionComposer defaultValue={value} emojiArtwork />)
     const field = textarea()
     expect(field.value).toBe(value)
-    expect(field.style.color).toBe('transparent')
+    expect(field.style.webkitTextFillColor).toBe('transparent')
     expect(container.querySelectorAll('[data-rfr-composer-mirror] img')).toHaveLength(4)
     act(() => field.setSelectionRange(1, 3))
     expect(field.value.slice(field.selectionStart, field.selectionEnd)).toBe('🔥')
@@ -618,28 +618,28 @@ describe('keyboard Unicode artwork mirror', () => {
     render(<RefractionComposer defaultValue="Typing 🔥" emojiArtwork />)
     const field = textarea()
     fireComposition(field, 'compositionstart')
-    expect(field.style.color).toBe('')
+    expect(field.style.webkitTextFillColor).toBe('')
     expect(container.querySelectorAll('[data-rfr-composer-mirror] img')).toHaveLength(0)
     setValue(field, 'Typing 🔥 日本')
     fireComposition(field, 'compositionend')
     expect(field.value).toBe('Typing 🔥 日本')
-    expect(field.style.color).toBe('transparent')
+    expect(field.style.webkitTextFillColor).toBe('transparent')
     expect(container.querySelectorAll('[data-rfr-composer-mirror] img')).toHaveLength(1)
   })
   it('keeps native text when artwork is disabled or the whole sequence is unsupported', () => {
     render(<RefractionComposer defaultValue="🔥" emojiArtwork={false} />)
-    expect(textarea().style.color).toBe('')
+    expect(textarea().style.webkitTextFillColor).toBe('')
     expect(container.querySelector('img')).toBeNull()
     render(<RefractionComposer value="👍🏽 ✈︎ 🔥‍🦄" />)
     expect(textarea().value).toBe('👍🏽 ✈︎ 🔥‍🦄')
-    expect(textarea().style.color).toBe('')
+    expect(textarea().style.webkitTextFillColor).toBe('')
   })
 })
 
 it('keeps private draft artwork opt-in', () => {
   render(<RefractionComposer defaultValue="Private 🔥" />)
   expect(textarea().value).toBe('Private 🔥')
-  expect(textarea().style.color).toBe('')
+  expect(textarea().style.webkitTextFillColor).toBe('')
   expect(container.querySelector('img')).toBeNull()
 })
 

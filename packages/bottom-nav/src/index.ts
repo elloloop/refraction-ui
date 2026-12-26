@@ -1,2 +1,16 @@
-export { createBottomNav, type NavTab, type BottomNavProps, type BottomNavAPI } from './bottom-nav.js'
-export { bottomNavVariants, bottomNavTabVariants } from './bottom-nav.styles.js'
+export {
+  createBottomNav,
+  type NavTab,
+  type BottomNavPosition,
+  type BottomNavProps,
+  type BottomNavAPI,
+} from './bottom-nav.js'
+export {
+  bottomNavTokens,
+  bottomNavVariants,
+  bottomNavTabsClass,
+  bottomNavTabVariants,
+  bottomNavIconClass,
+  bottomNavCountVariants,
+  bottomNavLabelClass,
+} from './bottom-nav.styles.js'

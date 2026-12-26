@@ -1,14 +1,33 @@
 ---
+import { Calendar } from '@refraction-ui/astro-calendar'
+import type { CalendarWeekday } from '@refraction-ui/calendar'
 import { cn, generateId } from '@refraction-ui/shared'
 import {
   assertValidDatePresets,
+  createDateText,
+  datePickerButtonStyles,
+  datePickerCalendarStyles,
+  datePickerDropdownStyles,
+  datePickerFieldStyles,
+  datePickerPopoverPresetsStyles,
   datePickerPresetStyles,
   datePickerPresetsStyles,
+  datePickerRootStyles,
+  datePickerTimeInputStyles,
+  datePickerTimeStyles,
   datePickerTriggerStyles,
+  datePickerValueStyles,
   formatDate,
+  fromDateFieldValue,
+  toDateFieldValue,
+  DATE_PICKER_DEFAULT_LOCALE,
+  DEFAULT_DATE_PICKER_LABELS,
   DEFAULT_DATE_PRESETS_LABEL,
+  type DatePickerInvalidReason,
+  type DatePickerLabels,
   type DatePreset,
 } from '@refraction-ui/date-picker'
+import type { DateFieldOptions } from './date-field-client.js'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
   /** Selected date value (ISO string) */
@@ -17,24 +36,38 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   minDate?: string
   /** Maximum selectable date (ISO string) */
   maxDate?: string
-  /** Show time selection inputs */
+  /** Also asks for a time */
   showTime?: boolean
-  /** Display format for the selected-date text shown next to the input (e.g. 'DD/MM/YYYY'). The native input value itself stays ISO (`YYYY-MM-DD`). */
+  /**
+   * How the date is written, e.g. 'DD/MM/YYYY', in place of the form of the locale.
+   * The browser's own field cannot follow it: with `native` it is shown beside the field.
+   */
   format?: string
-  /** Placeholder text */
+  /** Shown while there is no date (default: the form of the date, in the letters of the locale) */
   placeholder?: string
   /** Whether the picker is disabled */
   disabled?: boolean
   /**
-   * One-click dates shown under the input, in order: `createDefaultDatePresets()`
+   * One-click dates above the days, in order: `createDefaultDatePresets()`
    * gives "Today", "Tomorrow" and "Next week", and callers can add their own.
    * Labels are shown as given, so pass them already translated. The browser
-   * resolves each one against the reader's date when the page loads and again
+   * resolves each one against the reader's date when it is shown and again
    * when it is chosen, so a statically built page stays correct.
+   * With `native` they stand under the field.
    */
   presets?: readonly DatePreset[]
   /** Accessible name of the group of presets (default: "Date shortcuts"). */
   presetsLabel?: string
+  /** BCP 47 language of the calendar and of what is typed (default: that of the reader's browser) */
+  locale?: string
+  /** First day of the week, 0 for Sunday (default: that of the locale's region) */
+  weekStartsOn?: CalendarWeekday
+  /** The words that are not part of a date, to translate them */
+  labels?: Partial<DatePickerLabels>
+  /** Shown under the field when what was typed is no date that can be chosen: one text, or one for each reason. Default: an English hint. */
+  invalidMessage?: string | Partial<Record<DatePickerInvalidReason, string>>
+  /** Uses the browser's own date field and calendar, which look the same in every brand */
+  native?: boolean
 }
 
 const {
@@ -47,8 +80,15 @@ const {
   disabled = false,
   presets = [],
   presetsLabel = DEFAULT_DATE_PRESETS_LABEL,
+  locale,
+  weekStartsOn,
+  labels,
+  invalidMessage,
+  native = false,
   id,
+  name,
   class: className,
+  style,
   ...props
 } = Astro.props
 
@@ -56,62 +96,147 @@ const {
 assertValidDatePresets(presets)
 // Presets point at the input they fill, so it needs an id.
 const inputId = id ?? (presets.length > 0 ? generateId('rfr-datepicker') : undefined)
+const isReadOnly = Boolean(props.readonly)
 
-const sliceLen = showTime ? 16 : 10
-
-// Format to YYYY-MM-DD or YYYY-MM-DDTHH:mm
-function formatDateStr(isoStr?: string) {
-  if (!isoStr) return undefined
-  try {
-    const d = new Date(isoStr)
-    const offset = d.getTimezoneOffset() * 60000
-    const localDate = new Date(d.getTime() - offset)
-    return localDate.toISOString().slice(0, sliceLen)
-  } catch (e) {
-    return undefined
-  }
+function readDate(text?: string): Date | undefined {
+  if (!text) return undefined
+  // A day without a time is that day everywhere, not the UTC one.
+  const date = (text.length === 10 && fromDateFieldValue(text)) || new Date(text)
+  return Number.isNaN(date.getTime()) ? undefined : date
 }
 
-const parsedValue = formatDateStr(value)
-const parsedMin = formatDateStr(minDate)
-const parsedMax = formatDateStr(maxDate)
+const date = readDate(value)
+/** As the browser's own field has it: `YYYY-MM-DD` or `YYYY-MM-DDTHH:mm`. */
+const fieldValue = toDateFieldValue(date, showTime) || undefined
+const fieldMin = toDateFieldValue(readDate(minDate), showTime) || undefined
+const fieldMax = toDateFieldValue(readDate(maxDate), showTime) || undefined
 
-// A custom display format cannot be honored by the native input itself (the
-// browser locale controls its presentation), so the formatted date renders as
-// adjacent text via the core's formatter — mirroring the React adapter.
-const formattedDisplay = format && value ? formatDate(new Date(value), format, showTime) : undefined
+const presetAttributes = (preset: DatePreset) => ({
+  type: 'button' as const,
+  class: datePickerPresetStyles,
+  'data-rfr-datepicker-preset': preset.id,
+  'data-rfr-datepicker-preset-days': preset.days,
+  'data-rfr-datepicker-preset-weekday': preset.weekday,
+  'aria-controls': inputId,
+  disabled: disabled || isReadOnly,
+})
+
+const text = createDateText({ locale: locale ?? DATE_PICKER_DEFAULT_LOCALE, format, showTime })
+const words = { ...DEFAULT_DATE_PICKER_LABELS, ...labels }
+const options: DateFieldOptions = {
+  min: fieldMin,
+  max: fieldMax,
+  showTime,
+  format,
+  locale,
+  weekStartsOn,
+  hasPlaceholder: placeholder !== undefined,
+  invalidMessage,
+}
+const timeId = showTime && !native ? generateId('rfr-datepicker-time') : undefined
 ---
 
-<input
-  id={inputId}
-  type={showTime ? "datetime-local" : "date"}
-  class={cn(datePickerTriggerStyles, "justify-start text-left font-normal w-[280px]", className)}
-  value={parsedValue}
-  min={parsedMin}
-  max={parsedMax}
-  disabled={disabled}
-  placeholder={placeholder}
-  data-rfr-datepicker
-  {...props}
-/>
-{formattedDisplay && (
-  <span class="text-sm text-muted-foreground">{formattedDisplay}</span>
-)}
-{presets.length > 0 && (
-  <div role="group" aria-label={presetsLabel} class={datePickerPresetsStyles} data-rfr-datepicker-presets>
-    {presets.map((preset) => (
-      <button
-        type="button"
-        class={datePickerPresetStyles}
-        data-rfr-datepicker-preset={preset.id}
-        data-rfr-datepicker-preset-days={preset.days}
-        data-rfr-datepicker-preset-weekday={preset.weekday}
-        aria-controls={inputId}
-        disabled={disabled}
-      >
-        {preset.label}
-      </button>
-    ))}
+{native ? (
+  <>
+    <input
+      class={cn(datePickerTriggerStyles, className)}
+      style={style}
+      value={fieldValue}
+      min={fieldMin}
+      max={fieldMax}
+      disabled={disabled}
+      placeholder={placeholder}
+      name={name}
+      data-rfr-datepicker
+      data-empty={fieldValue ? undefined : ''}
+      data-readonly={isReadOnly ? '' : undefined}
+      {...{ id: inputId, type: showTime ? 'datetime-local' : 'date', ...props }}
+    />
+    {format && date && <span class={datePickerValueStyles}>{formatDate(date, format, showTime)}</span>}
+    {presets.length > 0 && (
+      <div role="group" aria-label={presetsLabel} class={datePickerPresetsStyles} data-rfr-datepicker-presets>
+        {presets.map((preset) => (
+          <button {...presetAttributes(preset)}>{preset.label}</button>
+        ))}
+      </div>
+    )}
+  </>
+) : (
+  <div
+    class={cn(datePickerRootStyles, className)}
+    style={style}
+    data-rfr-datepicker
+    data-rfr-datepicker-value={fieldValue ?? ''}
+    data-rfr-datepicker-options={JSON.stringify(options)}
+  >
+    <input
+      class={datePickerFieldStyles}
+      value={date && text.format(date)}
+      placeholder={placeholder ?? text.placeholder}
+      disabled={disabled}
+      data-rfr-datepicker-field
+      data-empty={date ? undefined : ''}
+      data-readonly={isReadOnly ? '' : undefined}
+      {...{
+        id: inputId,
+        type: 'text',
+        role: 'combobox',
+        'aria-haspopup': 'dialog',
+        'aria-expanded': 'false',
+        autocomplete: 'off',
+        spellcheck: 'false',
+        ...props,
+      }}
+    />
+    <button
+      type="button"
+      tabindex="-1"
+      aria-label={words.chooseDate}
+      aria-haspopup="dialog"
+      aria-expanded="false"
+      disabled={disabled || isReadOnly}
+      class={datePickerButtonStyles}
+      data-rfr-datepicker-button
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4M16 2v4M3 10h18"></path><rect x="3" y="4" width="18" height="18" rx="2"></rect></svg>
+    </button>
+    {name !== undefined && (
+      <input type="hidden" name={name} form={props.form} disabled={disabled} value={fieldValue ?? ''} data-rfr-datepicker-submitted />
+    )}
+    <p id={generateId('rfr-datepicker-message')} aria-live="polite" data-rfr-datepicker-message></p>
+    <div
+      id={generateId('rfr-datepicker-calendar')}
+      role="dialog"
+      aria-label={words.chooseDate}
+      tabindex="-1"
+      hidden
+      class={datePickerDropdownStyles}
+      data-rfr-datepicker-popover
+    >
+      {presets.length > 0 && (
+        <div role="group" aria-label={presetsLabel} class={datePickerPopoverPresetsStyles} data-rfr-datepicker-presets>
+          {presets.map((preset) => (
+            <button {...presetAttributes(preset)}>{preset.label}</button>
+          ))}
+        </div>
+      )}
+      <Calendar class={datePickerCalendarStyles} locale={locale} weekStartsOn={weekStartsOn} labels={words} />
+      {showTime && (
+        <div class={datePickerTimeStyles}>
+          <label for={timeId}>{words.time}</label>
+          <input
+            id={timeId}
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
+            class={cn(datePickerTimeInputStyles, 'ms-auto w-24')}
+            placeholder={text.time.placeholder}
+            value={date && text.time.format(date)}
+            data-rfr-datepicker-time
+          />
+        </div>
+      )}
+    </div>
   </div>
 )}
 

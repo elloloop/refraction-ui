@@ -41,6 +41,11 @@ describe('LiveCursors (SSR)', () => {
     expect(matches).toBeGreaterThanOrEqual(2)
   })
 
+  it('writes the name in a colour that reads on the cursor, which a brand can replace', () => {
+    const html = render(<Cursor name="Ana" x={0} y={0} color="#F9C840" />)
+    expect(html).toContain('color:var(--rfr-live-cursors-fg,black)')
+  })
+
   it('assigns a color from the palette when cursor has no color', () => {
     const html = render(<LiveCursors cursors={[CURSORS[2]]} />)
     // Camille has no color — a palette hex should appear

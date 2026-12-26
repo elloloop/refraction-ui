@@ -1,6 +1,7 @@
 ---
 import { radioGroupVariants } from '@refraction-ui/radio'
 import { cn } from '@refraction-ui/shared'
+import { connectItems } from './radio-parts.js'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
   value?: string
@@ -10,71 +11,84 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
 }
 
 const { value, name, disabled = false, orientation = 'vertical', class: className, ...props } = Astro.props
+const items = connectItems((await Astro.slots.render('default')) ?? '', value, disabled)
 ---
 
 <div
-  role="radiogroup"
-  aria-orientation={orientation}
-  aria-disabled={disabled || undefined}
   class={cn(radioGroupVariants({ orientation }), className)}
   data-rfr-radio-group
   data-rfr-radio-value={value || ''}
   data-rfr-radio-name={name || ''}
   data-rfr-radio-disabled={disabled ? '' : undefined}
-  {...props}
+  {...{
+    role: 'radiogroup',
+    'aria-orientation': orientation,
+    'aria-disabled': disabled || undefined,
+    ...props,
+  }}
 >
-  <slot />
-  {name && <input type="hidden" name={name} value={value || ''} data-rfr-radio-input />}
+  <Fragment set:html={items} />
+  {name && <input type="hidden" name={name} value={value || ''} disabled={disabled || !value} data-rfr-radio-input />}
 </div>
 
 <script>
-  document.querySelectorAll<HTMLElement>('[data-rfr-radio-group]').forEach((group) => {
-    const items = () => group.querySelectorAll<HTMLButtonElement>('[data-rfr-radio-item]')
+  import { radioCircleVariants, radioDotClass } from '@refraction-ui/radio'
+
+  /** Puts the look of the new state in place of that of the old one. */
+  function swap(el: HTMLElement, before: string, after: string) {
+    const from = before.split(' ')
+    const to = after.split(' ')
+    el.classList.remove(...from.filter((name) => !to.includes(name)))
+    el.classList.add(...to.filter((name) => !from.includes(name)))
+  }
+
+  const initRadioGroups = () => document.querySelectorAll<HTMLElement>('[data-rfr-radio-group]').forEach((group) => {
+    if (group.hasAttribute('data-rfr-radio-group-init')) return
+    group.setAttribute('data-rfr-radio-group-init', '')
+
+    const items = () => Array.from(group.querySelectorAll<HTMLButtonElement>('[data-rfr-radio-item]'))
+    const groupDisabled = group.hasAttribute('data-rfr-radio-disabled')
+
+    function show(btn: HTMLButtonElement, isSelected: boolean) {
+      const was = btn.getAttribute('aria-checked') === 'true' ? 'true' : 'false'
+      btn.setAttribute('aria-checked', String(isSelected))
+      btn.setAttribute('tabindex', isSelected ? '0' : '-1')
+      btn.closest('[data-rfr-radio-item-label]')?.setAttribute('data-state', isSelected ? 'checked' : 'unchecked')
+      swap(btn, radioCircleVariants({ checked: was }), radioCircleVariants({ checked: isSelected ? 'true' : 'false' }))
+
+      const dot = btn.querySelector('[data-rfr-radio-dot]')
+      if (isSelected && !dot) {
+        const newDot = document.createElement('span')
+        newDot.className = radioDotClass
+        newDot.setAttribute('data-rfr-radio-dot', '')
+        btn.appendChild(newDot)
+      } else if (!isSelected) {
+        dot?.remove()
+      }
+    }
+
+    // Tab stops at the chosen item. With none chosen it needs another, or the
+    // group cannot be reached from the keyboard.
+    const enabled = items().filter((btn) => !btn.disabled)
+    if (enabled.length && !enabled.some((btn) => btn.getAttribute('aria-checked') === 'true')) {
+      enabled[0].setAttribute('tabindex', '0')
+    }
 
     function selectItem(item: HTMLButtonElement) {
-      const groupDisabled = group.hasAttribute('data-rfr-radio-disabled')
       if (groupDisabled || item.disabled) return
 
       const value = item.getAttribute('data-rfr-radio-item-value') || ''
-
-      // Update all items in this group
-      items().forEach((btn) => {
-        const btnValue = btn.getAttribute('data-rfr-radio-item-value') || ''
-        const isSelected = btnValue === value
-        btn.setAttribute('aria-checked', String(isSelected))
-        btn.setAttribute('tabindex', isSelected ? '0' : '-1')
-
-        const label = btn.closest('[data-rfr-radio-item-label]') as HTMLElement | null
-        if (label) {
-          label.setAttribute('data-state', isSelected ? 'checked' : 'unchecked')
-        }
-
-        // Update circle styling
-        const circle = btn as HTMLElement
-        if (isSelected) {
-          circle.classList.add('border-primary', 'bg-primary')
-          circle.classList.remove('border-input')
-          // Ensure inner dot exists
-          if (!circle.querySelector('[data-rfr-radio-dot]')) {
-            const dot = document.createElement('span')
-            dot.className = 'block h-2 w-2 rounded-full bg-primary-foreground mx-auto'
-            dot.setAttribute('data-rfr-radio-dot', '')
-            circle.appendChild(dot)
-          }
-        } else {
-          circle.classList.remove('border-primary', 'bg-primary')
-          circle.classList.add('border-input')
-          const dot = circle.querySelector('[data-rfr-radio-dot]')
-          if (dot) dot.remove()
-        }
-      })
+      items().forEach((btn) => show(btn, btn === item))
 
       // Update group data attribute
       group.setAttribute('data-rfr-radio-value', value)
 
       // Update hidden input
       const input = group.querySelector('[data-rfr-radio-input]') as HTMLInputElement | null
-      if (input) input.value = value
+      if (input) {
+        input.value = value
+        input.disabled = !value
+      }
 
       group.dispatchEvent(new CustomEvent('change', { detail: { value } }))
     }
@@ -88,7 +102,7 @@ const { value, name, disabled = false, orientation = 'vertical', class: classNam
       const target = e.target as HTMLElement
       if (!target.hasAttribute('data-rfr-radio-item')) return
 
-      const allItems = Array.from(items()).filter((i) => !i.disabled)
+      const allItems = items().filter((i) => !i.disabled)
       const currentIndex = allItems.indexOf(target as HTMLButtonElement)
       if (currentIndex === -1) return
 
@@ -108,4 +122,7 @@ const { value, name, disabled = false, orientation = 'vertical', class: classNam
       }
     })
   })
+
+  initRadioGroups()
+  document.addEventListener('astro:after-swap', initRadioGroups)
 </script>

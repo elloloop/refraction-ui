@@ -1,5 +1,5 @@
 ---
-import { createCalloutIcon } from '@refraction-ui/callout'
+import { createCalloutIcon, calloutIconVariants } from '@refraction-ui/callout'
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {}
@@ -9,9 +9,8 @@ const api = createCalloutIcon()
 ---
 
 <div
-  class={cn('flex-shrink-0 mt-0.5', className)}
-  {...api.dataAttributes}
-  {...props}
+  class={cn(calloutIconVariants(), className)}
+  {...{ ...api.dataAttributes, ...props }}
 >
   <slot />
 </div>

@@ -1,19 +1,25 @@
 ---
+import { tabsContentVariants } from '@refraction-ui/tabs'
+import { cn } from '@refraction-ui/shared'
+
 interface Props extends astroHTML.JSX.HTMLAttributes {
   value: string
+  /** Not needed inside `Tabs`, which knows its `defaultValue`. */
   isActive?: boolean
 }
 
-const { value, isActive = false, class: className, ...props } = Astro.props
+// The attributes in front are read by tabs-parts.ts, in this order.
+const { value, isActive = false, id, class: className, ...props } = Astro.props
 ---
 
 <div
+  data-rfr-tab-panel={value}
+  data-state={isActive ? 'active' : 'inactive'}
+  hidden={!isActive}
+  id={id}
   role="tabpanel"
   tabindex={0}
-  data-state={isActive ? 'active' : 'inactive'}
-  data-rfr-tab-panel={value}
-  hidden={!isActive}
-  class={className}
+  class={cn(tabsContentVariants(), className)}
   {...props}
 >
   <slot />

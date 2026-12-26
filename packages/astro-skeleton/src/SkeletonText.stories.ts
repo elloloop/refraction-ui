@@ -13,7 +13,7 @@ export default meta
 
 export const Default = {
   args: {
-    lines: 0,
-    animate: false,
+    lines: 3,
+    animate: true,
   },
 }

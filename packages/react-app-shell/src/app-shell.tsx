@@ -2,7 +2,18 @@ import * as React from 'react'
 import {
   createAppShell,
   resolveBreakpoint,
+  appShellStyles,
+  appShellMobileNavInsetStyles,
+  appShellSidebarVariants,
+  appShellMainStyles,
+  appShellHeaderStyles,
   appShellSidebarToggleStyles,
+  appShellContentInnerStyles,
+  appShellContentScrollStyles,
+  appShellContentStyles,
+  appShellMobileNavStyles,
+  appShellOverlayStyles,
+  getMaxWidthClass,
   type AppShellConfig,
   type AppShellState,
   type AppShellAPI,
@@ -19,6 +30,12 @@ interface AppShellContextValue {
 }
 
 const AppShellContext = React.createContext<AppShellContextValue | null>(null)
+
+/** Whether the shell holds a sidebar, which the header's button needs, and how one tells of itself. */
+const SidebarContext = React.createContext<{ present: boolean; add: () => () => void }>({
+  present: false,
+  add: () => () => {},
+})
 
 export function useAppShell(): AppShellContextValue {
   const ctx = React.useContext(AppShellContext)
@@ -45,11 +62,14 @@ export interface AppShellProps {
 const AppShellRoot = React.forwardRef<HTMLDivElement, AppShellProps>(
   function AppShell({ config, children, className }, ref) {
   // Create the headless API once
+  const idPrefix = `rfr-shell-${React.useId()}`
   const apiRef = React.useRef<AppShellAPI | null>(null)
   if (apiRef.current === null) {
-    apiRef.current = createAppShell(config)
+    apiRef.current = createAppShell({ idPrefix, ...config })
   }
   const api = apiRef.current
+  const shellRef = React.useRef<HTMLDivElement>(null)
+  React.useImperativeHandle(ref, () => shellRef.current!)
 
   // Track state reactively via subscribe
   const [state, setState] = React.useState<AppShellState>(() => api.state)
@@ -89,6 +109,46 @@ const AppShellRoot = React.forwardRef<HTMLDivElement, AppShellProps>(
     }
   }, [api])
 
+  const drawerOpen = state.isMobile && state.sidebarOpen
+
+  // Escape closes the drawer, and the focus goes back to where it was opened.
+  React.useEffect(() => {
+    if (!drawerOpen) return
+    const shell = shellRef.current!
+    const opener = document.activeElement as HTMLElement | null
+
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return
+      // A dialog over the shell closes by itself.
+      if (event.target !== document.body && !shell.contains(event.target as Node)) return
+      api.closeSidebar()
+    }
+    document.addEventListener('keydown', onKeyDown)
+
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      if (!api.state.isMobile || api.state.sidebarOpen) return
+      // What has the focus in a closed drawer is hidden; the focus stays with anything else.
+      const { id } = api.sidebarAriaProps
+      const focused = document.activeElement
+      if (focused !== document.body && !document.getElementById(id)?.contains(focused)) return
+      // Safari does not focus a button that is clicked.
+      const back =
+        opener && opener !== document.body && opener.isConnected
+          ? opener
+          : shell.querySelector<HTMLElement>(`[aria-controls="${id}"]`)
+      back?.focus()
+    }
+  }, [api, drawerOpen])
+
+  const [sidebars, setSidebars] = React.useState(0)
+  const addSidebar = React.useCallback(() => {
+    setSidebars((count) => count + 1)
+    return () => setSidebars((count) => count - 1)
+  }, [])
+  const hasSidebar = sidebars > 0
+  const sidebarValue = React.useMemo(() => ({ present: hasSidebar, add: addSidebar }), [hasSidebar, addSidebar])
+
   const cssVars = api.getCSSVariables()
 
   const ctxValue = React.useMemo<AppShellContextValue>(
@@ -100,14 +160,18 @@ const AppShellRoot = React.forwardRef<HTMLDivElement, AppShellProps>(
     AppShellContext.Provider,
     { value: ctxValue },
     React.createElement(
-      'div',
-      {
-        ref,
-        className: cn('flex h-screen w-full overflow-hidden', className),
-        style: cssVars as React.CSSProperties,
-        'data-shell': '',
-      },
-      children,
+      SidebarContext.Provider,
+      { value: sidebarValue },
+      React.createElement(
+        'div',
+        {
+          ref: shellRef,
+          className: cn(appShellStyles, state.isMobile && appShellMobileNavInsetStyles, className),
+          style: cssVars as React.CSSProperties,
+          'data-shell': '',
+        },
+        children,
+      ),
     ),
   )
   },
@@ -125,40 +189,23 @@ export interface AppShellSidebarProps {
 const Sidebar = React.forwardRef<HTMLElement, AppShellSidebarProps>(
   function Sidebar({ children, className }, ref) {
   const { api, state } = useAppShell()
-  const isRight = api.config.sidebarPosition === 'right'
-
-  // On mobile: off-canvas drawer via transform
-  // On desktop: static sidebar with variable width
-  const baseClasses = [
-    'flex flex-col shrink-0 overflow-y-auto overflow-x-hidden',
-    'bg-background border-r',
-    'transition-[width,transform] duration-200 ease-in-out',
-    'h-full',
-  ]
-
-  if (isRight) {
-    baseClasses[1] = 'flex flex-col shrink-0 overflow-y-auto overflow-x-hidden bg-background border-l'
-  }
-
-  const mobileClasses = state.isMobile
-    ? [
-        'fixed top-0 z-40',
-        isRight ? 'right-0' : 'left-0',
-        'w-[var(--shell-sidebar-full-width)]',
-        state.sidebarOpen
-          ? 'translate-x-0'
-          : isRight
-            ? 'translate-x-full'
-            : '-translate-x-full',
-      ]
-    : ['relative', 'w-[var(--shell-sidebar-width)]']
+  const { add } = React.useContext(SidebarContext)
+  React.useEffect(() => add(), [add])
 
   return React.createElement(
     'aside',
     {
       ref,
       ...api.sidebarAriaProps,
-      className: cn(baseClasses.join(' '), mobileClasses.join(' '), className),
+      className: cn(
+        appShellSidebarVariants({
+          position: api.config.sidebarPosition,
+          drawer: state.isMobile ? 'true' : 'false',
+          open: !state.isMobile ? 'none' : state.sidebarOpen ? 'true' : 'false',
+        }),
+        className,
+      ),
+      'data-shell-sidebar': '',
       'data-collapsed': state.sidebarCollapsed ? '' : undefined,
       'data-open': state.sidebarOpen ? '' : undefined,
     },
@@ -182,7 +229,7 @@ const Main = React.forwardRef<HTMLDivElement, AppShellMainProps>(
     'div',
     {
       ref,
-      className: cn('flex flex-1 flex-col min-w-0 h-full', className),
+      className: cn(appShellMainStyles, className),
     },
     children,
   )
@@ -196,13 +243,16 @@ const Main = React.forwardRef<HTMLDivElement, AppShellMainProps>(
 export interface AppShellHeaderProps {
   children?: React.ReactNode
   className?: string
+  /** Leaves out the button that opens the sidebar on a phone. Without an `AppShell.Sidebar` there is none. */
+  hideToggle?: boolean
 }
 
 const Header = React.forwardRef<HTMLElement, AppShellHeaderProps>(
-  function Header({ children, className }, ref) {
+  function Header({ children, className, hideToggle = false }, ref) {
   const { api, state } = useAppShell()
+  const { present: hasSidebar } = React.useContext(SidebarContext)
 
-  const hamburger = state.isMobile
+  const hamburger = state.isMobile && hasSidebar && !hideToggle
     ? React.createElement(
         'button',
         {
@@ -217,8 +267,8 @@ const Header = React.forwardRef<HTMLElement, AppShellHeaderProps>(
           'svg',
           {
             xmlns: 'http://www.w3.org/2000/svg',
-            width: 24,
-            height: 24,
+            width: 20,
+            height: 20,
             viewBox: '0 0 24 24',
             fill: 'none',
             stroke: 'currentColor',
@@ -239,12 +289,7 @@ const Header = React.forwardRef<HTMLElement, AppShellHeaderProps>(
     {
       ref,
       ...api.headerAriaProps,
-      className: cn(
-        'sticky top-0 z-30 flex items-center shrink-0',
-        'h-[var(--shell-header-height)]',
-        'border-b bg-background px-4',
-        className,
-      ),
+      className: cn(appShellHeaderStyles, className),
     },
     hamburger,
     children,
@@ -258,6 +303,7 @@ const Header = React.forwardRef<HTMLElement, AppShellHeaderProps>(
 
 export interface AppShellContentProps {
   children?: React.ReactNode
+  /** With a `maxWidth` it goes to the narrowed content, and not to the `<main>` around it, which scrolls. */
   className?: string
   /** Tailwind max-width class suffix, e.g. '6xl' -> max-w-6xl */
   maxWidth?: string
@@ -266,21 +312,21 @@ export interface AppShellContentProps {
 const Content = React.forwardRef<HTMLElement, AppShellContentProps>(
   function Content({ children, className, maxWidth }, ref) {
   const { api } = useAppShell()
-  const mwClass = maxWidth ? `max-w-${maxWidth}` : ''
 
   return React.createElement(
     'main',
     {
       ref,
       ...api.mainAriaProps,
-      className: cn(
-        'flex-1 overflow-y-auto',
-        mwClass ? `${mwClass} mx-auto w-full` : '',
-        'px-4 sm:px-6 lg:px-8 py-6',
-        className,
-      ),
+      className: maxWidth ? appShellContentScrollStyles : cn(appShellContentStyles, className),
     },
-    children,
+    maxWidth
+      ? React.createElement(
+          'div',
+          { className: cn(appShellContentInnerStyles, getMaxWidthClass(maxWidth), className) },
+          children,
+        )
+      : children,
   )
   },
 )
@@ -297,6 +343,14 @@ export interface AppShellMobileNavProps {
 const MobileNav = React.forwardRef<HTMLElement, AppShellMobileNavProps>(
   function MobileNav({ children, className }, ref) {
   const { api, state } = useAppShell()
+  const barRef = React.useRef<HTMLElement>(null)
+  React.useImperativeHandle(ref, () => barRef.current!)
+
+  // A navigation inside, such as a BottomNav, is the landmark; this is then only the place it stands in.
+  const [holdsNav, setHoldsNav] = React.useState(false)
+  React.useEffect(() => {
+    setHoldsNav(barRef.current?.querySelector('nav, [role="navigation"]') != null)
+  })
 
   if (!state.isMobile) return null
   if (api.config.mobileNavPosition === 'none') return null
@@ -304,15 +358,10 @@ const MobileNav = React.forwardRef<HTMLElement, AppShellMobileNavProps>(
   return React.createElement(
     'nav',
     {
-      ref,
-      ...api.mobileNavAriaProps,
-      className: cn(
-        'fixed bottom-0 left-0 right-0 z-30',
-        'flex items-center justify-around',
-        'border-t bg-background',
-        'h-14',
-        className,
-      ),
+      ref: barRef,
+      ...(holdsNav ? { role: 'none' } : api.mobileNavAriaProps),
+      className: cn(appShellMobileNavStyles, className),
+      'data-shell-mobile-nav': '',
     },
     children,
   )
@@ -336,10 +385,7 @@ const Overlay = React.forwardRef<HTMLDivElement, AppShellOverlayProps>(
   return React.createElement('div', {
     ref,
     ...api.overlayAriaProps,
-    className: cn(
-      'fixed inset-0 z-30 bg-black/50 transition-opacity',
-      className,
-    ),
+    className: cn(appShellOverlayStyles, className),
     onClick: () => api.closeSidebar(),
     'data-shell-overlay': '',
   })

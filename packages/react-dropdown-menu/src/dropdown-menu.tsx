@@ -1,12 +1,15 @@
 import * as React from 'react'
 import * as ReactDOM from 'react-dom'
 import {
+  dropdownMenuItemVariants,
   menuContentVariants,
-  menuItemVariants,
+  menuLabelClass,
+  menuSeparatorClass,
   type DropdownMenuProps as CoreDropdownMenuProps,
+  type DropdownMenuItemVariant,
   type MenuItemProps as CoreMenuItemProps,
 } from '@refraction-ui/dropdown-menu'
-import { cn, devWarn } from '@refraction-ui/shared'
+import { cn, devWarn, placeBeside, returnMenuFocus } from '@refraction-ui/shared'
 
 // ---------------------------------------------------------------------------
 // Context
@@ -173,23 +176,59 @@ const MEASURING_STYLE: React.CSSProperties = { position: 'fixed', top: 0, left: 
 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? React.useLayoutEffect : React.useEffect
 
+/** What decides whether a menu opens above its trigger and how tall it may be. */
+export interface DropdownMenuRoom {
+  contentHeight: number
+  viewportWidth: number
+  viewportHeight: number
+}
+
 /**
  * Fixed-position coordinates that place a menu under its trigger, aligned to
- * the trigger's start, centre or end edge. Pure, so it is unit-testable.
+ * the trigger's start, centre or end edge. With `room` it also stays inside
+ * the window: it opens above when only there is space, and scrolls when there
+ * is not enough on either side. Pure, so it is unit-testable.
  */
 export function computeMenuPosition(
   trigger: { top: number; bottom: number; left: number; right: number; width: number },
   contentWidth: number,
   align: DropdownMenuAlign,
   sideOffset: number,
+  room?: DropdownMenuRoom,
 ): React.CSSProperties & { top: number; left: number } {
-  const left =
-    align === 'end'
-      ? trigger.right - contentWidth
-      : align === 'center'
-        ? trigger.left + trigger.width / 2 - contentWidth / 2
-        : trigger.left
-  return { position: 'fixed', top: trigger.bottom + sideOffset, left: Math.max(0, left), minWidth: trigger.width }
+  if (!room) {
+    const left = {
+      start: trigger.left,
+      center: trigger.left + trigger.width / 2 - contentWidth / 2,
+      end: trigger.right - contentWidth,
+    }[align]
+    return { position: 'fixed', top: trigger.bottom + sideOffset, left: Math.max(0, left), minWidth: trigger.width }
+  }
+  const { top, left, transformOrigin, maxHeight } = placeBeside({
+    trigger,
+    content: { width: contentWidth, height: room.contentHeight },
+    viewport: { width: room.viewportWidth, height: room.viewportHeight },
+    side: 'bottom',
+    align,
+    offset: sideOffset,
+  })
+  return {
+    position: 'fixed',
+    top,
+    left,
+    minWidth: trigger.width,
+    transformOrigin,
+    ...(maxHeight === undefined ? {} : { maxHeight }),
+  }
+}
+
+/** The height a menu has when nothing holds it to less than its own styles do. */
+function wantedHeight(content: HTMLElement): number {
+  const held = content.style.maxHeight
+  content.style.maxHeight = ''
+  const height = content.offsetHeight
+  content.style.maxHeight = held
+  return height
 }
 
 // ---------------------------------------------------------------------------
@@ -228,9 +267,13 @@ export const DropdownMenuContent = React.forwardRef<HTMLDivElement, DropdownMenu
         const trigger = triggerRef.current
         const content = contentRef.current
         if (!trigger) return
-        setPosition(
-          computeMenuPosition(trigger.getBoundingClientRect(), content?.offsetWidth ?? 0, align, sideOffset),
-        )
+        const place = computeMenuPosition(trigger.getBoundingClientRect(), content?.offsetWidth ?? 0, align, sideOffset, {
+          contentHeight: content ? wantedHeight(content) : 0,
+          viewportWidth: window.innerWidth,
+          viewportHeight: window.innerHeight,
+        })
+        // As wide as the trigger, but never less than a menu is.
+        setPosition({ ...place, minWidth: `max(${place.minWidth}px,var(--rfr-menu-width,10rem))` })
       }
       update()
       window.addEventListener('resize', update)
@@ -326,19 +369,21 @@ export const DropdownMenuContent = React.forwardRef<HTMLDivElement, DropdownMenu
 
 export interface DropdownMenuItemProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'onSelect'> {
   disabled?: boolean
+  /** Tone. `destructive` is for an action that cannot be undone; say so in the label too. */
+  variant?: DropdownMenuItemVariant
   onSelect?: () => void
 }
 
 export const DropdownMenuItem = React.forwardRef<HTMLDivElement, DropdownMenuItemProps>(
-  function DropdownMenuItem({ className, disabled, onSelect, onClick, children, ...props }, ref) {
+  function DropdownMenuItem({ className, disabled, variant = 'default', onSelect, onClick, onPointerMove, children, ...props }, ref) {
     const { onOpenChange, triggerRef } = useDropdownMenuContext()
 
     const handleClick = (e: React.MouseEvent<HTMLDivElement>) => {
       if (disabled) return
       onSelect?.()
       onOpenChange(false)
-      triggerRef.current?.focus()
       onClick?.(e)
+      returnMenuFocus(triggerRef.current)
     }
 
     const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -347,8 +392,16 @@ export const DropdownMenuItem = React.forwardRef<HTMLDivElement, DropdownMenuIte
         e.preventDefault()
         onSelect?.()
         onOpenChange(false)
-        triggerRef.current?.focus()
+        returnMenuFocus(triggerRef.current)
       }
+    }
+
+    // Pointer and keyboard move one highlight, the focus. A menu that opens
+    // under a resting pointer keeps its first row, as only a move counts.
+    const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+      onPointerMove?.(e)
+      if (e.defaultPrevented || disabled || document.activeElement === e.currentTarget) return
+      e.currentTarget.focus({ preventScroll: true })
     }
 
     return React.createElement(
@@ -357,11 +410,13 @@ export const DropdownMenuItem = React.forwardRef<HTMLDivElement, DropdownMenuIte
         ref,
         role: 'menuitem',
         tabIndex: disabled ? -1 : 0,
+        'data-variant': variant,
         'data-disabled': disabled ? '' : undefined,
         'aria-disabled': disabled || undefined,
-        className: cn(menuItemVariants(), className),
+        className: cn(dropdownMenuItemVariants({ variant }), className),
         onClick: handleClick,
         onKeyDown: handleKeyDown,
+        onPointerMove: handlePointerMove,
         ...props,
       },
       children,
@@ -380,7 +435,7 @@ export const DropdownMenuSeparator = React.forwardRef<HTMLDivElement, DropdownMe
     return React.createElement('div', {
       ref,
       role: 'separator',
-      className: cn('-mx-1 my-1 h-px bg-muted', className),
+      className: cn(menuSeparatorClass, className),
       ...props,
     })
   },
@@ -396,7 +451,7 @@ export const DropdownMenuLabel = React.forwardRef<HTMLDivElement, DropdownMenuLa
   function DropdownMenuLabel({ className, ...props }, ref) {
     return React.createElement('div', {
       ref,
-      className: cn('px-2 py-1.5 text-sm font-semibold', className),
+      className: cn(menuLabelClass, className),
       ...props,
     })
   },

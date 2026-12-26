@@ -2,6 +2,7 @@
 /**
  * PageShellNav — navigation bar within PageShell.
  */
+import { pageShellNavVariants } from '@refraction-ui/app-shell'
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
@@ -12,22 +13,18 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
 }
 
 const { sticky = true, transparent = false, class: className, ...props } = Astro.props
-
-const stickyClass = sticky ? 'sticky top-0 z-40' : ''
-const transparentClass = transparent ? 'bg-transparent' : 'bg-background border-b'
 ---
 
 <nav
-  role="navigation"
-  aria-label="Main navigation"
   class={cn(
-    'flex items-center h-[var(--page-nav-height)] px-4 sm:px-6 lg:px-8',
-    stickyClass,
-    transparentClass,
+    pageShellNavVariants({
+      sticky: sticky ? 'true' : 'false',
+      transparent: transparent ? 'true' : 'false',
+    }),
     className,
   )}
   data-rfr-page-nav
-  {...props}
+  {...{ role: 'navigation', 'aria-label': 'Main navigation', ...props }}
 >
   <slot />
 </nav>

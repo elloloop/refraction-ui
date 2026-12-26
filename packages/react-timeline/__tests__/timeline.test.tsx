@@ -54,6 +54,18 @@ describe('Timeline (SSR)', () => {
     expect(html).toContain('data-status="upcoming"')
   })
 
+  it('marks the current item for a screen reader', () => {
+    const html = render({ items })
+    expect((html.match(/aria-current="step"/g) ?? []).length).toBe(1)
+    expect(html).toMatch(/aria-current="step"[^>]*data-status="current"/)
+  })
+
+  it('draws a line between two events, and none after the last', () => {
+    const lines = (html: string) => (html.match(/class="absolute /g) ?? []).length
+    expect(lines(render({ items }))).toBe(items.length - 1)
+    expect(lines(render({ items: items.slice(0, 1) }))).toBe(0)
+  })
+
   it('falls back to data-status="default" for items without a status', () => {
     const html = render({ items: [{ id: '1', title: 'Event' }] })
     expect(html).toContain('data-status="default"')

@@ -6,6 +6,8 @@ export type NumberedStepItem = {
   body: string
 }
 
+export type NumberedStepsTitleLevel = 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6'
+
 export interface NumberedStepsProps {
   /** The step items to display. */
   items: NumberedStepItem[]
@@ -45,6 +47,25 @@ export function padOrdinal(n: number): string {
  */
 export function stepColumns(count: number): number {
   return Math.min(5, Math.max(2, count))
+}
+
+/**
+ * The number of columns to go down to where `columns` do not fit: the one that
+ * fills its rows best, so that four steps become two and two and not three and
+ * one. Of two that are as good it is the larger.
+ *
+ * @example
+ * fewerStepColumns(4, 4) // 2
+ * fewerStepColumns(5, 5) // 3
+ * fewerStepColumns(6, 3) // 2
+ */
+export function fewerStepColumns(count: number, columns: number): number {
+  const emptyPlaces = (cols: number) => (cols - (count % cols)) % cols
+  let best = Math.max(1, columns - 1)
+  for (let cols = best - 1; cols >= 2; cols--) {
+    if (emptyPlaces(cols) < emptyPlaces(best)) best = cols
+  }
+  return best
 }
 
 /**

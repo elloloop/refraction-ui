@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'theme_sweep.dart';
+import 'widget_test_helper.dart';
+
 void main() {
   group('RefractionStatusIndicator', () {
     testWidgets('renders neutral indicator by default', (
@@ -33,7 +36,7 @@ void main() {
             .first,
       );
       final decoration = container.decoration as BoxDecoration;
-      expect(decoration.color, const Color(0xFF9CA3AF));
+      expect(decoration.color, RefractionThemeData.light().colors.neutral);
     });
 
     testWidgets('renders success indicator', (WidgetTester tester) async {
@@ -60,7 +63,7 @@ void main() {
             .first,
       );
       final decoration = container.decoration as BoxDecoration;
-      expect(decoration.color, const Color(0xFF22C55E));
+      expect(decoration.color, RefractionThemeData.light().colors.success);
     });
 
     testWidgets('renders error indicator', (WidgetTester tester) async {
@@ -85,7 +88,10 @@ void main() {
             .first,
       );
       final decoration = container.decoration as BoxDecoration;
-      expect(decoration.color, const Color(0xFFEF4444));
+      expect(
+        decoration.color,
+        RefractionThemeData.light().colors.destructiveText,
+      );
     });
 
     testWidgets('renders warning indicator', (WidgetTester tester) async {
@@ -112,7 +118,7 @@ void main() {
             .first,
       );
       final decoration = container.decoration as BoxDecoration;
-      expect(decoration.color, const Color(0xFFEAB308));
+      expect(decoration.color, RefractionThemeData.light().colors.warning);
     });
 
     testWidgets('renders info indicator', (WidgetTester tester) async {
@@ -137,7 +143,7 @@ void main() {
             .first,
       );
       final decoration = container.decoration as BoxDecoration;
-      expect(decoration.color, const Color(0xFF3B82F6));
+      expect(decoration.color, RefractionThemeData.light().colors.info);
     });
 
     testWidgets('renders pending indicator with pulse by default', (
@@ -176,7 +182,7 @@ void main() {
             .first,
       );
       final decoration = container.decoration as BoxDecoration;
-      expect(decoration.color, const Color(0xFFF97316));
+      expect(decoration.color, RefractionThemeData.light().colors.pending);
     });
 
     testWidgets('can disable pulse on pending', (WidgetTester tester) async {
@@ -731,5 +737,120 @@ void main() {
 
       expect(find.byType(RefractionStatusIndicator), findsNothing);
     });
+  });
+
+  expectReadableInEveryTheme(
+    'every status',
+    () => Column(
+      children: [
+        for (final type in RefractionStatusType.values)
+          RefractionStatusIndicator(type: type),
+      ],
+    ),
+  );
+
+  testWidgets('does not pulse under reduced motion', (tester) async {
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(disableAnimations: true),
+        child: RefractionTheme(
+          data: RefractionThemeData.light(),
+          child: const Directionality(
+            textDirection: TextDirection.ltr,
+            child: RefractionStatusIndicator(
+              type: RefractionStatusType.pending,
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.hasRunningAnimations, isFalse);
+    expect(
+      tester.widget<FadeTransition>(find.byType(FadeTransition)).opacity.value,
+      1,
+    );
+  });
+
+  testWidgets('a label that is a widget looks like one that is text', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        const RefractionStatusIndicator(
+          type: RefractionStatusType.success,
+          child: Text('Up'),
+        ),
+      ),
+    );
+    expect(
+      DefaultTextStyle.of(tester.element(find.text('Up'))).style.color,
+      RefractionThemeData.minimalLight().colors.mutedForeground,
+    );
+  });
+
+  testWidgets('a long label wraps instead of overflowing', (tester) async {
+    await tester.pumpWidget(
+      themed(
+        RefractionStatusIndicator(
+          type: RefractionStatusType.warning,
+          label: 'Slower than usual ' * 6,
+        ),
+        width: 160,
+      ),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a style beats the theme style, which beats the tokens', (
+    tester,
+  ) async {
+    const own = Color(0xFF112233);
+    const brand = Color(0xFF445566);
+    final theme = RefractionThemeData.minimalLight().copyWith(
+      componentStyles: const [
+        RefractionStatusIndicatorStyle(
+          dotColors: {RefractionStatusType.success: brand},
+          dotSize: 11,
+          textStyle: TextStyle(fontSize: 17),
+        ),
+      ],
+    );
+    Color? color() =>
+        (tester
+                    .widget<Container>(
+                      find.descendant(
+                        of: find.byType(RefractionStatusIndicator),
+                        matching: find.byType(Container),
+                      ),
+                    )
+                    .decoration!
+                as BoxDecoration)
+            .color;
+    double? fontSize() =>
+        tester.widget<Text>(find.text('Success')).style?.fontSize;
+
+    await tester.pumpWidget(
+      themed(
+        const RefractionStatusIndicator(type: RefractionStatusType.success),
+        theme: theme,
+      ),
+    );
+    expect(color(), brand);
+    expect(fontSize(), 17);
+
+    await tester.pumpWidget(
+      themed(
+        const RefractionStatusIndicator(
+          type: RefractionStatusType.success,
+          textStyle: TextStyle(fontSize: 19),
+          style: RefractionStatusIndicatorStyle(
+            dotColors: {RefractionStatusType.success: own},
+          ),
+        ),
+        theme: theme,
+      ),
+    );
+    expect(color(), own);
+    expect(fontSize(), 19);
   });
 }

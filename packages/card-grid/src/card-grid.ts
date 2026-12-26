@@ -1,4 +1,5 @@
 export interface CardGridProps {
+  /** How many cards stand side by side at most. Fewer do where there is less room. */
   columns?: number
 }
 

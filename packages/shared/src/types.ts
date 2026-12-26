@@ -39,6 +39,7 @@ export interface AccessibilityProps {
   'aria-current'?: boolean | 'page' | 'step' | 'location' | 'date' | 'time'
   'aria-live'?: 'off' | 'assertive' | 'polite'
   'aria-atomic'?: boolean
+  'aria-busy'?: boolean
 }
 
 /** Theme customization props (framework-agnostic) */

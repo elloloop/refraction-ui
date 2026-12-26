@@ -9,7 +9,9 @@ import {
   DropdownMenuItem,
 } from '@refraction-ui/react-dropdown-menu'
 import { Button } from '@refraction-ui/react-button'
-import { DemoCamera, DemoScreen, LiveDemoVideo } from '../../../components/demo-call-media'
+import { DemoScreen, LiveDemoVideo } from '../../../components/demo-call-media'
+import { cast, portraits } from '../cast'
+import { CameraPicture } from './pictures'
 
 interface VideoTileExamplesProps {
   section:
@@ -19,6 +21,7 @@ interface VideoTileExamplesProps {
     | 'media'
     | 'hand-screen'
     | 'tile-options'
+    | 'branded'
     | 'live-stream'
 }
 
@@ -32,135 +35,139 @@ function MoreIcon() {
   )
 }
 
-/** Tile options in the `menu` slot: pin, maximise, and mute for me. */
-function TileOptions({
-  name,
-  pinned,
-  onTogglePin,
-}: {
-  name: string
-  pinned: boolean
-  onTogglePin: () => void
-}) {
-  const [mutedForMe, setMutedForMe] = React.useState(false)
+/** The frame of an example, with the tiles two beside each other. */
+function Frame({ children }: { children: React.ReactNode }) {
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="icon-xs" aria-label={`Options for ${name}`}>
-          <MoreIcon />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem onSelect={onTogglePin}>{pinned ? 'Unpin' : 'Pin'}</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => setMutedForMe((m) => !m)}>
-          {mutedForMe ? 'Unmute for me' : 'Mute for me'}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <div className="rounded-[var(--card-radius,var(--radius))] border border-border bg-card p-4 sm:p-8">
+      <div className="mx-auto grid max-w-2xl gap-4 sm:grid-cols-2">{children}</div>
+    </div>
   )
 }
 
+/** Tile options in the `menu` slot: pin, and mute for the viewer alone. */
 function TileOptionsExample() {
   const [pinned, setPinned] = React.useState(false)
+  const [muted, setMuted] = React.useState(false)
+  const name = 'Ravi Shah'
   return (
-    <VideoTile
-      name="Rosa Diaz"
-      pinned={pinned}
-      mediaSlot={<DemoCamera hue={150} />}
-      menu={
-        <TileOptions name="Rosa Diaz" pinned={pinned} onTogglePin={() => setPinned((p) => !p)} />
-      }
-    />
+    <div className="rounded-[var(--card-radius,var(--radius))] border border-border bg-card p-4 sm:p-8">
+      <div className="mx-auto max-w-sm">
+        <VideoTile
+          name={name}
+          pinned={pinned}
+          mediaSlot={<CameraPicture person="leaf" />}
+          menu={
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon-xs"
+                  className="size-7 rounded-full"
+                  aria-label={`Options for ${name}`}
+                >
+                  <MoreIcon />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => setPinned((p) => !p)}>
+                  {pinned ? 'Unpin' : 'Pin'}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setMuted((m) => !m)}>
+                  {muted ? 'Unmute for me' : 'Mute for me'}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          }
+        />
+      </div>
+      <p className="mt-4 text-center text-sm text-muted-foreground" aria-live="polite">
+        {muted ? 'You no longer hear Ravi.' : 'You hear Ravi.'}
+      </p>
+    </div>
   )
 }
 
 export function VideoTileExamples({ section }: VideoTileExamplesProps) {
+  if (section === 'media') {
+    return (
+      <Frame>
+        <VideoTile name="Nora Ali" speaking mediaSlot={<CameraPicture person="sky" />} />
+        <VideoTile name="Owen Price" micState="muted" mediaSlot={<CameraPicture person="sand" />} />
+        <VideoTile name="Pia Berg" handRaised mediaSlot={<CameraPicture person="night" />} />
+        <VideoTile name="Tomás Rey" micState="muted" />
+      </Frame>
+    )
+  }
+
   if (section === 'basic') {
     return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <div className="grid grid-cols-2 gap-4 max-w-lg">
-          <VideoTile name="Maya Goldberg" micState="on" />
-          <VideoTile name="Alice Chen" micState="on" />
-        </div>
-      </div>
+      <Frame>
+        <VideoTile name="Sofia Lund" />
+        <VideoTile name={cast.katherine} avatarUrl={portraits.katherine} />
+      </Frame>
     )
   }
 
   if (section === 'speaking-muted') {
     return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <div className="grid grid-cols-2 gap-4 max-w-lg">
-          <VideoTile name="Bob Kim" speaking={true} micState="on" />
-          <VideoTile name="Carol West" speaking={false} micState="muted" />
-        </div>
-        <p className="mt-4 text-xs text-muted-foreground">
-          Left: speaking (success edge and a sound-wave icon). Right: mic muted (icon in the name
-          chip).
-        </p>
-      </div>
+      <Frame>
+        <VideoTile name="Uma Okafor" speaking mediaSlot={<CameraPicture person="dusk" />} />
+        <VideoTile name="Viktor Hale" micState="muted" mediaSlot={<CameraPicture person="sand" />} />
+      </Frame>
     )
   }
 
   if (section === 'pinned') {
     return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <div className="max-w-xs">
-          <VideoTile name="Dave Rivera" pinned={true} reaction="👋" micState="on" />
-        </div>
-        <p className="mt-4 text-xs text-muted-foreground">
-          Pinned tile (primary edge and a pin badge) with an optional reaction badge.
-        </p>
-      </div>
-    )
-  }
-
-  if (section === 'media') {
-    return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <div className="grid grid-cols-2 gap-4 max-w-lg">
-          <VideoTile name="Eli Novak" speaking mediaSlot={<DemoCamera hue={210} />} />
-          <VideoTile name="Fatima Khan" micState="muted" mediaSlot={<DemoCamera hue={20} />} />
-        </div>
-        <p className="mt-4 text-xs text-muted-foreground">
-          The media slot fills the tile; the overlays stay above it.
-        </p>
-      </div>
+      <Frame>
+        <VideoTile name="Wen Zhao" pinned mediaSlot={<CameraPicture person="night" />} />
+        <VideoTile name="Sofia Lund" handRaised reaction="👏" mediaSlot={<CameraPicture person="clay" />} />
+      </Frame>
     )
   }
 
   if (section === 'hand-screen') {
     return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <div className="grid grid-cols-2 gap-4 max-w-lg">
-          <VideoTile name="Gabe Lin" handRaised mediaSlot={<DemoCamera hue={280} />} />
-          <VideoTile name="Gabe Lin" screenShare mediaSlot={<DemoScreen />} />
-        </div>
-        <p className="mt-4 text-xs text-muted-foreground">
-          Left: raised hand. Right: the same person&apos;s shared screen, letterboxed and named
-          &quot;Gabe Lin (Presenting)&quot;.
-        </p>
-      </div>
+      <Frame>
+        <VideoTile name="Owen Price" screenShare mediaSlot={<DemoScreen />} />
+        <VideoTile name="Owen Price" mediaSlot={<CameraPicture person="sand" />} />
+      </Frame>
     )
   }
 
-  if (section === 'tile-options') {
+  if (section === 'tile-options') return <TileOptionsExample />
+
+  if (section === 'branded') {
     return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <div className="max-w-xs">
-          <TileOptionsExample />
-        </div>
+      <div
+        style={
+          {
+            '--rfr-video-tile-radius': '0px',
+            '--rfr-video-tile-edge-width': '4px',
+            '--rfr-video-tile-edge-speaking': 'hsl(var(--primary))',
+            '--rfr-video-tile-name-bg': 'hsl(var(--primary))',
+            '--rfr-video-tile-name-fg': 'hsl(var(--primary-foreground))',
+            '--rfr-video-tile-name-radius': '0px',
+            '--rfr-video-tile-speaking-fg': 'currentColor',
+            '--rfr-video-tile-muted-fg': 'currentColor',
+            '--rfr-video-tile-avatar-radius': '0.75rem',
+          } as React.CSSProperties
+        }
+      >
+        <Frame>
+          <VideoTile name="Nora Ali" speaking mediaSlot={<CameraPicture person="sky" />} />
+          <VideoTile name="Tomás Rey" micState="muted" />
+        </Frame>
       </div>
     )
   }
 
   if (section === 'live-stream') {
     return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <div className="grid grid-cols-2 gap-4 max-w-lg">
-          <VideoTile name="Hana Sato" speaking mediaSlot={<LiveDemoVideo hue={200} />} />
-          <VideoTile name="Ivan Petrov" mediaSlot={<LiveDemoVideo hue={30} />} />
-        </div>
-      </div>
+      <Frame>
+        <VideoTile name="Hana Sato" speaking mediaSlot={<LiveDemoVideo hue={200} />} />
+        <VideoTile name="Ivan Petrov" mediaSlot={<LiveDemoVideo hue={30} />} />
+      </Frame>
     )
   }
 

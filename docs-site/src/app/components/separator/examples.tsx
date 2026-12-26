@@ -1,63 +1,61 @@
 'use client'
 
+import type { ReactNode } from 'react'
+import { Button } from '@refraction-ui/react-button'
+import { Input } from '@refraction-ui/react-input'
 import { Separator } from '@refraction-ui/react-separator'
 
 interface SeparatorExamplesProps {
   section: 'basic' | 'labeled' | 'vertical' | 'subtle'
 }
 
+const notes = [
+  { title: 'Pier closed', text: 'Gusts of 52 knots at noon. It opened again on Thursday at seven.' },
+  { title: 'East light', text: 'Out from 02:10 to 03:40. The lamp is new, and the old one goes to the museum.' },
+  { title: 'Spring tide', text: 'Thursday at 11:20. The lower car park is under water for about an hour.' },
+]
+
+const Note = ({ title, text }: { title: string; text: string }) => (
+  <div className="space-y-1">
+    <p className="text-sm font-medium text-foreground">{title}</p>
+    <p className="text-sm text-muted-foreground">{text}</p>
+  </div>
+)
+
+const Notes = ({ between }: { between: ReactNode }) => (
+  <div className="mx-auto max-w-md space-y-4">
+    <Note {...notes[0]} />
+    {between}
+    <Note {...notes[1]} />
+    {between}
+    <Note {...notes[2]} />
+  </div>
+)
+
 export function SeparatorExamples({ section }: SeparatorExamplesProps) {
-  // Issue #485 — hairline rule using the border-subtle token.
-  if (section === 'subtle') {
-    return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <div className="space-y-4">
-          <p className="text-sm text-foreground">Default rule.</p>
-          <Separator />
-          <p className="text-sm text-foreground">Hairline (subtle) rule.</p>
-          <Separator tone="subtle" />
-          <p className="text-sm text-foreground">Below the subtle rule.</p>
-        </div>
-      </div>
-    )
-  }
-
-  if (section === 'basic') {
-    return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <div className="space-y-4">
-          <p className="text-sm text-foreground">Content above the divider.</p>
-          <Separator />
-          <p className="text-sm text-foreground">Content below the divider.</p>
-        </div>
-      </div>
-    )
-  }
-
-  if (section === 'labeled') {
-    return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <div className="space-y-6">
+  return (
+    <div className="rounded-xl border border-border bg-card p-8">
+      {section === 'basic' && <Notes between={<Separator />} />}
+      {section === 'subtle' && <Notes between={<Separator tone="subtle" />} />}
+      {section === 'labeled' && (
+        <div className="mx-auto max-w-xs space-y-4">
+          <Button className="w-full">Use a passkey</Button>
           <Separator label="or" />
-          <Separator label="Continue with" />
+          <Input type="email" aria-label="Email" placeholder="name@example.com" />
+          <Button variant="outline" className="w-full">
+            Send me a link
+          </Button>
         </div>
-      </div>
-    )
-  }
-
-  if (section === 'vertical') {
-    return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <div className="flex h-8 items-center gap-4">
-          <span className="text-sm text-foreground">Home</span>
+      )}
+      {section === 'vertical' && (
+        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
+          <span className="font-medium text-foreground">Harbour report</span>
           <Separator orientation="vertical" />
-          <span className="text-sm text-foreground">Docs</span>
+          <span>12 October</span>
           <Separator orientation="vertical" />
-          <span className="text-sm text-foreground">Settings</span>
+          <span>4 min read</span>
         </div>
-      </div>
-    )
-  }
-
-  return null
+      )}
+    </div>
+  )
 }

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 import 'package:refraction_ui/src/internal/highlight_matcher.dart';
+import 'theme_sweep.dart';
+import 'widget_test_helper.dart';
 
 void main() {
   /// What is marked in [text].
@@ -158,11 +160,75 @@ void main() {
         style.backgroundColor,
         RefractionThemeData.minimalLight().colors.warning,
       );
-      expect(style.color, Colors.black);
+      expect(
+        style.color,
+        RefractionThemeData.minimalLight().colors.warningForeground,
+      );
       expect(style.fontWeight, FontWeight.w600);
       expect(style.fontStyle, FontStyle.italic);
       expect(find.bySemanticsLabel('Crème brûlée'), findsOneWidget);
       semantics.dispose();
     });
   });
+
+  testWidgets(
+    'its style beats the style of the theme, which beats the tokens',
+    (tester) async {
+      TextStyle mark(WidgetTester tester) =>
+          ((tester.widget<Text>(find.byType(Text)).textSpan! as TextSpan)
+                      .children![1]
+                  as TextSpan)
+              .style!;
+      const red = Color(0xFFAA0000);
+      const blue = Color(0xFF0000AA);
+      final tokens = RefractionThemeData.light();
+      await tester.pumpWidget(
+        themed(
+          const RefractionHighlightText('a b', terms: ['b']),
+          theme: tokens,
+        ),
+      );
+      expect(mark(tester).color, tokens.colors.warningForeground);
+
+      final theme = tokens.copyWith(
+        componentStyles: const [
+          RefractionHighlightTextStyle(
+            markStyle: TextStyle(backgroundColor: red, color: Colors.white),
+          ),
+        ],
+      );
+      await tester.pumpWidget(
+        themed(
+          const RefractionHighlightText('a b', terms: ['b']),
+          theme: theme,
+        ),
+      );
+      expect(mark(tester).backgroundColor, red);
+
+      await tester.pumpWidget(
+        themed(
+          const RefractionHighlightText(
+            'a b',
+            terms: ['b'],
+            markStyle: TextStyle(backgroundColor: blue),
+          ),
+          theme: theme,
+        ),
+      );
+      expect(mark(tester).backgroundColor, blue);
+      expect(mark(tester).color, Colors.white);
+      expect(mark(tester).fontWeight, FontWeight.w600);
+    },
+  );
+
+  expectReadableInEveryTheme(
+    'A mark',
+    // The whole text is the mark, and its line higher than its letters: that is
+    // how the colour behind it can be measured.
+    () => const RefractionHighlightText(
+      'harbour',
+      terms: ['harbour'],
+      style: TextStyle(fontSize: 14, height: 1.5),
+    ),
+  );
 }

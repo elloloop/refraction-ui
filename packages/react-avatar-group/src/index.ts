@@ -9,6 +9,8 @@ export {
   type AvatarImageStatus,
   getAvatarImageStatus,
   avatarGroupStyles,
+  avatarGroupVariants,
+  avatarGroupTokens,
   avatarVariants,
   avatarOverflowBadgeVariants,
   avatarOverflowButtonStyles,

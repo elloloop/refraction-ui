@@ -1,7 +1,20 @@
 import * as React from 'react'
 import { createPortal } from 'react-dom'
 import { HighlightText, type HighlightTextProps } from '@refraction-ui/react-highlight-text'
-import { cn, cva, devWarn, FOCUSABLE_SELECTOR } from '@refraction-ui/shared'
+import { cn, devWarn, FOCUSABLE_SELECTOR } from '@refraction-ui/shared'
+import {
+  comboboxCheckClass,
+  comboboxContentVariants,
+  comboboxEmptyVariants,
+  comboboxFieldInputClass,
+  comboboxFieldVariants,
+  comboboxIconClass,
+  comboboxInputVariants,
+  comboboxItemVariants,
+  comboboxListVariants,
+  comboboxTriggerVariants,
+  comboboxValueClass,
+} from './combobox.styles.js'
 import {
   DEFAULT_SIDE_OFFSET,
   scrollOptionIntoList,
@@ -24,72 +37,6 @@ const defaultFilter: ComboboxFilter = (option, query) => {
   if (!query) return true
   return option.label.toLowerCase().includes(query.toLowerCase())
 }
-
-/* ─── Variants ─────────────────────────────────────────────────── */
-
-const fieldSizes = {
-  sm: 'h-8 text-xs',
-  default: 'h-9 text-sm',
-  lg: 'h-10 text-base',
-}
-
-export const comboboxTriggerVariants = cva({
-  base: 'flex w-full items-center justify-between rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
-  variants: {
-    size: fieldSizes,
-  },
-  defaultVariants: {
-    size: 'default',
-  },
-})
-
-export const comboboxFieldVariants = cva({
-  base: 'flex w-full items-center gap-2 rounded-md border border-input bg-transparent px-3 shadow-sm focus-within:ring-1 focus-within:ring-ring',
-  variants: {
-    size: fieldSizes,
-    disabled: {
-      true: 'cursor-not-allowed opacity-50',
-      false: 'cursor-text',
-    },
-  },
-  defaultVariants: {
-    size: 'default',
-    disabled: 'false',
-  },
-})
-
-/** The field draws the focus ring, so its input draws none. */
-const fieldInputClass =
-  'min-w-0 flex-1 text-ellipsis bg-transparent outline-none placeholder:text-muted-foreground focus-visible:ring-0 focus-visible:ring-offset-0 disabled:cursor-not-allowed'
-
-export const comboboxContentVariants = cva({
-  base: 'relative z-50 flex max-h-[min(24rem,var(--combobox-available-height,24rem))] min-w-[8rem] flex-col overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-md animate-in fade-in-0 zoom-in-95',
-})
-
-export const comboboxInputVariants = cva({
-  base: 'flex h-9 w-full shrink-0 rounded-md border-0 border-b bg-transparent px-3 py-2 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50',
-})
-
-export const comboboxListVariants = cva({
-  base: 'max-h-[300px] overflow-y-auto overflow-x-hidden p-1',
-})
-
-export const comboboxItemVariants = cva({
-  base: 'relative flex w-full cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
-  variants: {
-    selected: {
-      true: 'bg-accent/50 font-medium',
-      false: '',
-    },
-  },
-  defaultVariants: {
-    selected: 'false',
-  },
-})
-
-export const comboboxEmptyVariants = cva({
-  base: 'py-6 text-center text-sm text-muted-foreground',
-})
 
 /* ─── Context ──────────────────────────────────────────────────── */
 
@@ -416,7 +363,7 @@ export function Combobox({
 function Chevron() {
   return (
     <svg
-      className="h-4 w-4 opacity-50 shrink-0"
+      className={comboboxIconClass}
       xmlns="http://www.w3.org/2000/svg"
       viewBox="0 0 24 24"
       fill="none"
@@ -500,7 +447,7 @@ export const ComboboxTrigger = React.forwardRef<
       onClick={handleClick}
       onKeyDown={handleKeyDown}
     >
-      <span className={cn('truncate', isPlaceholder && 'text-muted-foreground')}>
+      <span className={comboboxValueClass} data-placeholder={isPlaceholder ? '' : undefined}>
         {label}
       </span>
       <Chevron />
@@ -660,7 +607,7 @@ export const ComboboxField = React.forwardRef<HTMLInputElement, ComboboxFieldPro
           onBlur={handleBlur}
           onClick={handleClick}
           onKeyDown={handleKeyDown}
-          className={fieldInputClass}
+          className={comboboxFieldInputClass}
         />
         <Chevron />
       </div>
@@ -1051,6 +998,21 @@ export const ComboboxItem = React.forwardRef<HTMLDivElement, ComboboxItemProps>(
         onPointerMove={handlePointerMove}
       >
         {children}
+        {isSelected && (
+          <svg
+            className={comboboxCheckClass}
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M20 6L9 17l-5-5" />
+          </svg>
+        )}
       </div>
     )
   },

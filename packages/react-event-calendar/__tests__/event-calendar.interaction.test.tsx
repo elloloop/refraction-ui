@@ -147,8 +147,74 @@ describe('selecting events', () => {
     pointer(review, 'pointerdown')
     pointer(window, 'pointerup')
     click(review)
-    expect(onSelectEvent).toHaveBeenCalledWith(EVENTS[1])
+    expect(onSelectEvent).toHaveBeenCalledWith(EVENTS[1], review)
     expect(onCreate).not.toHaveBeenCalled()
+  })
+
+  it.each(['week', 'month'] as const)('hands over the button that was pressed in a %s, not what is in it', (view) => {
+    const onSelectEvent = vi.fn()
+    render({ onSelectEvent, view })
+    const review = $('[data-event-id="review"]')
+    click(review.firstElementChild ?? review)
+    expect(onSelectEvent.mock.calls).toEqual([[EVENTS[1], review]])
+    expect(onSelectEvent.mock.calls[0]![1]).toBe(review)
+  })
+})
+
+describe('events outside the hours', () => {
+  const late: EventCalendarEvent = {
+    id: 'late',
+    title: 'Release',
+    start: { date: '2026-10-14', minutes: 20 * H },
+    end: { date: '2026-10-14', minutes: 21 * H },
+  }
+
+  it('shows the hours they need', () => {
+    render({ events: [...EVENTS, late] })
+    expect(slot('2026-10-14', 20 * H).contains($('[data-event-id="late"]'))).toBe(true)
+    expect(container.querySelector(`[data-slot="${21 * H}"]`)).toBeNull()
+  })
+
+  it('goes back to the hours asked for in a week without them, with the cursor among them', () => {
+    render({ events: [...EVENTS, late] })
+    act(() => slot('2026-10-14', 20 * H).focus())
+    click(byLabel('Next week'))
+    expect(container.querySelector(`[data-slot="${14 * H}"]`)).toBeNull()
+    expect(cursor().dataset.slot).toBe(String(13 * H + 30))
+  })
+})
+
+describe('loading', () => {
+  const placeholders = () => container.querySelectorAll('[data-placeholder]')
+
+  it.each(['day', 'week', 'month'] as const)('stands in for the events of a %s, and says so', (view) => {
+    render({ events: [], view })
+    expect(placeholders()).toHaveLength(0)
+    render({ events: [], view, loading: true })
+    expect(placeholders().length).toBeGreaterThan(0)
+    expect($('[role="grid"]').getAttribute('aria-busy')).toBe('true')
+    expect($('[aria-live="polite"].sr-only').textContent).toBe('Loading…')
+    render({ view })
+    expect(placeholders()).toHaveLength(0)
+    expect($('[role="grid"]').hasAttribute('aria-busy')).toBe(false)
+    expect($('[aria-live="polite"].sr-only').textContent).toBe('')
+  })
+
+  it('does not say that a day has no events before it knows', () => {
+    render({ events: [], view: 'month', loading: true })
+    expect($('[data-date="2026-10-14"]').getAttribute('aria-label')).toBe('Wednesday, October 14, 2026')
+    render({ events: [], view: 'month' })
+    expect($('[data-date="2026-10-14"]').getAttribute('aria-label')).toBe('Wednesday, October 14, 2026, No events')
+  })
+
+  it('leaves the events there are, and an empty time can still be chosen', () => {
+    const onCreate = vi.fn()
+    render({ loading: true, onCreate })
+    expect(placeholders()).toHaveLength(0)
+    expect($('[data-event-id="review"]')).toBeTruthy()
+    act(() => cursor().focus())
+    key(cursor(), 'Enter')
+    expect(onCreate).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -235,7 +301,9 @@ describe('creating by pointer (month)', () => {
     const grid = $('[data-month-grid]')
     pointer($('[data-month-grid] [data-date="2026-10-05"]'), 'pointerdown')
     pointer($('[data-month-grid] [data-date="2026-10-07"]'), 'pointerover')
-    expect($('[data-month-grid] [data-date="2026-10-06"]').className).toContain('bg-accent')
+    expect($('[data-month-grid] [data-date="2026-10-06"]').className).toContain(
+      'bg-[var(--rfr-event-calendar-slot-bg-chosen,hsl(var(--accent)))]',
+    )
     pointer(grid, 'pointerup')
     expect(onCreate).toHaveBeenCalledWith({
       start: { date: '2026-10-05', minutes: 0 },

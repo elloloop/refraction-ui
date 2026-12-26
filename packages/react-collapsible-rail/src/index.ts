@@ -17,10 +17,12 @@ export {
   railReducer,
   shouldPersistRail,
   isRailChromeClick,
+  collapsibleRailTokens,
   collapsibleRailVariants,
   railEdgeToggleVariants,
   railBackdropVariants,
   type RailState,
   type RailAction,
   type RailTone,
+  railEdgeToggleIconVariants,
 } from '@refraction-ui/collapsible-rail'

@@ -1,5 +1,8 @@
+import type * as React from 'react'
 import type { Meta, StoryObj } from '@storybook/react'
-import { AppShell } from '@refraction-ui/react-app-shell'
+import { AppShell, AuthShell, PageShell } from '@refraction-ui/react-app-shell'
+import { Button } from '@refraction-ui/react-button'
+import { AppShellDemo, phone } from './examples'
 
 const meta: Meta<typeof AppShell> = {
   title: 'Navigation/AppShell',
@@ -9,36 +12,109 @@ export default meta
 type Story = StoryObj<typeof AppShell>
 
 export const Default: Story = {
-  render: (args) => {
-    const navItems = ['Dashboard', 'Projects', 'Team', 'Settings']
-    return (
-      <div className="h-[420px] overflow-hidden rounded-lg border border-border relative">
-        <AppShell {...args} className="h-full">
-          <AppShell.Sidebar className="w-56 p-4">
-            <div className="mb-4 text-sm font-semibold text-foreground">Acme Inc.</div>
-            <nav className="flex flex-col gap-1">
-              {navItems.map((item) => (
-                <a key={item} href="#" onClick={(e) => e.preventDefault()} className="rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground">
-                  {item}
-                </a>
+  render: () => <AppShellDemo />,
+}
+
+const frame = 'overflow-hidden rounded-lg border border-border [transform:translateZ(0)]'
+
+const FOOTER = [
+  { title: 'Product', links: ['Features', 'Pricing'] },
+  { title: 'Company', links: ['About', 'Careers'] },
+  { title: 'Help', links: ['Docs', 'Contact'] },
+  { title: 'Legal', links: ['Privacy', 'Terms'] },
+]
+
+function MarketingPage() {
+  return (
+    <div className={frame}>
+      <PageShell>
+        <PageShell.Nav className="justify-between">
+          <span className="text-sm font-semibold">Acme</span>
+          <Button size="sm">Get started</Button>
+        </PageShell.Nav>
+        <PageShell.Section>
+          <h2 className="text-2xl font-bold tracking-tight">A page for everybody</h2>
+          <p className="mt-2 text-sm text-muted-foreground">Sections share one width and one rhythm.</p>
+        </PageShell.Section>
+        <PageShell.Section background="muted">
+          <p className="text-sm">A muted section</p>
+        </PageShell.Section>
+        <PageShell.Section background="primary">
+          <p className="text-sm">A primary section</p>
+        </PageShell.Section>
+        <PageShell.Footer>
+          {FOOTER.map(({ title, links }) => (
+            <div key={title} className="space-y-2 text-sm">
+              <p className="font-semibold">{title}</p>
+              {links.map((link) => (
+                <p key={link} className="text-muted-foreground">
+                  {link}
+                </p>
               ))}
-            </nav>
-          </AppShell.Sidebar>
-          <AppShell.Main>
-            <AppShell.Header>
-              <span className="text-sm font-medium text-foreground">Dashboard</span>
-            </AppShell.Header>
-            <AppShell.Content>
-              <h3 className="text-base font-semibold text-foreground">Welcome back</h3>
-              <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
-                This is the scrollable main content region. On narrow viewports the sidebar
-                becomes an off-canvas drawer toggled by the header hamburger button.
-              </p>
-            </AppShell.Content>
-          </AppShell.Main>
-          <AppShell.Overlay />
-        </AppShell>
+            </div>
+          ))}
+        </PageShell.Footer>
+      </PageShell>
+    </div>
+  )
+}
+
+function SignInPage({ position }: { position?: 'center' | 'left' }) {
+  return (
+    <div className={frame}>
+      <AuthShell className="min-h-80" config={{ position }}>
+        <AuthShell.Card>
+          <h2 className="text-lg font-semibold">Sign in</h2>
+          <p className="mt-1 text-sm text-muted-foreground">We send a code to your address.</p>
+          <Button className="mt-6 w-full">Continue</Button>
+        </AuthShell.Card>
+      </AuthShell>
+    </div>
+  )
+}
+
+/** The shell of an app on a computer and on a phone, closed and open, then that of a page and of a sign-in. */
+export const Everything: Story = {
+  render: () => (
+    <div className="grid gap-8">
+      <AppShellDemo config={{ sidebarPosition: 'right' }} className="h-80" />
+      <div className="flex flex-wrap gap-8">
+        <AppShellDemo config={phone} mobileNav className="h-[30rem] w-80" />
+        <AppShellDemo config={phone} mobileNav open className="h-[30rem] w-80" />
       </div>
-    )
-  }
+      <MarketingPage />
+      <SignInPage />
+      <SignInPage position="left" />
+    </div>
+  ),
+}
+
+/** Another look, from custom properties alone. */
+export const Branded: Story = {
+  render: () => (
+    <div
+      className="grid gap-8"
+      style={{
+        '--rfr-app-shell-sidebar-bg': 'hsl(var(--primary))',
+        '--rfr-app-shell-sidebar-fg': 'hsl(var(--primary-foreground))',
+        '--rfr-app-shell-sidebar-border': 'transparent',
+        '--rfr-app-shell-header-border': 'transparent',
+        '--rfr-app-shell-gutter-sm': '1rem',
+        '--rfr-app-shell-gutter-lg': '1rem',
+        '--rfr-app-shell-content-padding-y': '0.5rem',
+        '--rfr-app-shell-auth-bg': 'hsl(var(--primary))',
+        '--rfr-app-shell-auth-card-radius': '1.5rem',
+        '--rfr-app-shell-auth-card-padding': '2rem',
+        '--rfr-app-shell-auth-card-border': 'transparent',
+        '--rfr-nav-radius': '9999px',
+        '--rfr-nav-fg': 'hsl(var(--primary-foreground))',
+        '--rfr-nav-bg-current': 'hsl(var(--primary-foreground))',
+        '--rfr-nav-fg-current': 'hsl(var(--primary))',
+        '--rfr-nav-item-indicator-width': '0px',
+      } as React.CSSProperties}
+    >
+      <AppShellDemo className="h-80" />
+      <SignInPage />
+    </div>
+  ),
 }

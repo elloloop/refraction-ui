@@ -22,6 +22,7 @@ export {
 } from './markup-text.js'
 
 export {
+  markupTextTokens,
   markupTextVariants,
   markupTextStrongClass,
   markupTextCodeClass,

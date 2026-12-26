@@ -1,0 +1,20 @@
+---
+import { floatingReactionItemClass, laneOffsetPercent } from '@refraction-ui/floating-reactions'
+import { cn } from '@refraction-ui/shared'
+
+/** One reaction held still, for a picture of a burst: only those in `FloatingReactions` float away. */
+interface Props extends astroHTML.JSX.HTMLAttributes {
+  emoji: string
+  lane?: number
+  lanes?: number
+}
+
+const { emoji, lane = 0, lanes = 5, class: className, style, ...rest } = Astro.props
+const left = { left: `${laneOffsetPercent(lane, lanes)}%` }
+---
+
+<span
+  class={cn(floatingReactionItemClass, className)}
+  style={typeof style === 'string' ? [left, style] : { ...left, ...style }}
+  {...{ 'aria-hidden': 'true', ...rest }}
+>{emoji}</span>

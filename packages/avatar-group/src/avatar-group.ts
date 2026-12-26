@@ -1,8 +1,8 @@
+import { getInitials, type AvatarSize, type PresenceStatus } from '@refraction-ui/avatar'
 import type { AccessibilityProps } from '@refraction-ui/shared'
 import { generateId } from '@refraction-ui/shared'
 
-export type AvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl'
-export type PresenceStatus = 'online' | 'offline' | 'away' | 'busy' | 'dnd'
+export { getInitials, type AvatarSize, type PresenceStatus }
 
 export interface AvatarUser {
   /** Unique identifier */
@@ -64,13 +64,6 @@ export const AVATAR_SIZES: Record<AvatarSize, { width: number; fontSize: number 
   xl: { width: 64, fontSize: 20 },
 }
 
-export function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/)
-  if (parts.length === 0) return ''
-  if (parts.length === 1) return parts[0].charAt(0).toUpperCase()
-  return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase()
-}
-
 /** How far an `<img>` has got. Read from the element, so it also holds for an
  * image that settled before any script could listen for its events. */
 export type AvatarImageStatus = 'loading' | 'loaded' | 'failed'
@@ -80,6 +73,11 @@ export function getAvatarImageStatus(
 ): AvatarImageStatus {
   if (!image.complete) return 'loading'
   return image.naturalWidth > 0 ? 'loaded' : 'failed'
+}
+
+/** "1 user", "5 users", "2 more users". */
+function countUsers(count: number, more = ''): string {
+  return `${count} ${more}${count === 1 ? 'user' : 'users'}`
 }
 
 export function createAvatarGroup(props: AvatarGroupProps): AvatarGroupAPI {
@@ -94,7 +92,7 @@ export function createAvatarGroup(props: AvatarGroupProps): AvatarGroupAPI {
 
   const ariaProps: Partial<AccessibilityProps> & Record<string, unknown> = {
     role: 'group',
-    'aria-label': `${users.length} users`,
+    'aria-label': countUsers(users.length),
     id: groupId,
   }
 
@@ -106,7 +104,7 @@ export function createAvatarGroup(props: AvatarGroupProps): AvatarGroupAPI {
     }
   }
 
-  const overflowLabel = `${overflowCount} more users`
+  const overflowLabel = countUsers(overflowCount, 'more ')
   const overflowBadgeProps: Record<string, unknown> = overflowInteractive
     ? { type: 'button', 'aria-label': overflowLabel }
     : { role: 'img', 'aria-label': overflowLabel }

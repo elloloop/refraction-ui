@@ -36,7 +36,7 @@ async function tabOutOf(page: Page, input: Locator, key: string): Promise<void> 
 }
 
 async function hasFocusRing(control: Locator): Promise<boolean> {
-  return control.evaluate((el) => el.matches(':focus-visible') && getComputedStyle(el).boxShadow !== 'none')
+  return control.evaluate((el) => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle === 'solid')
 }
 
 test.beforeEach(async ({ page }) => {

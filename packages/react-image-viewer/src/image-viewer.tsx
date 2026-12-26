@@ -17,6 +17,8 @@ import {
   zoomImageViewerAt,
   imageViewerActionsClass,
   imageViewerBodyClass,
+  imageViewerBrokenClass,
+  imageViewerBrokenIconClass,
   imageViewerCaptionClass,
   imageViewerContentClass,
   imageViewerControlClass,
@@ -24,8 +26,11 @@ import {
   imageViewerFrameClass,
   imageViewerImageVariants,
   imageViewerLiveRegionClass,
+  imageViewerLoadingClass,
+  imageViewerNavControlClass,
   imageViewerNavVariants,
   imageViewerPositionClass,
+  imageViewerSpinnerClass,
   imageViewerStageVariants,
   imageViewerToolbarClass,
   imageViewerZoomLabelClass,
@@ -174,6 +179,11 @@ const ZoomOutIcon = () => <Icon><circle cx="11" cy="11" r="7" /><path d="m20 20-
 const ResetIcon = () => <Icon><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></Icon>
 const PreviousIcon = () => <Icon><path d="m15 18-6-6 6-6" /></Icon>
 const NextIcon = () => <Icon><path d="m9 18 6-6-6-6" /></Icon>
+const BrokenIcon = () => (
+  <Icon>
+    <path d="M21 13.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5l4-4 5 5 3-3 2 1.5 4-1.5V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v4" />
+  </Icon>
+)
 
 type KeyHandler = (event: React.KeyboardEvent<HTMLElement>) => void
 
@@ -212,15 +222,18 @@ function ImageViewerBody({
   const [animate, setAnimate] = React.useState(false)
   const [dragging, setDragging] = React.useState(false)
   const [loadedSize, setLoadedSize] = React.useState<ImageViewerSize>(NO_SIZE)
+  const [status, setStatus] = React.useState<'loading' | 'loaded' | 'broken'>('loading')
   const [announcement, setAnnouncement] = React.useState('')
 
   // A new image starts at the fitted view (adjusting state during render
   // avoids painting one frame of the old zoom on the new image).
-  const [viewIndex, setViewIndex] = React.useState(index)
-  if (viewIndex !== index) {
-    setViewIndex(index)
+  const imageKey = `${index}:${image?.src}`
+  const [viewKey, setViewKey] = React.useState(imageKey)
+  if (viewKey !== imageKey) {
+    setViewKey(imageKey)
     setView(IMAGE_VIEWER_IDENTITY)
     setLoadedSize(NO_SIZE)
+    setStatus('loading')
   }
 
   // Declared intrinsic sizes win: they are known before the image loads.
@@ -237,11 +250,17 @@ function ImageViewerBody({
   const layoutRef = React.useRef(layout)
   layoutRef.current = layout
 
+  // There is nothing to zoom in a broken image.
+  const broken = status === 'broken'
+  const brokenRef = React.useRef(broken)
+  brokenRef.current = broken
+
   // The stored view is re-clamped on every read, so a resize never leaves the
   // image out of view and the next gesture starts from what is on screen.
   const shown = clampImageViewerTransform(view, layout)
   const update = React.useCallback(
     (next: (current: ImageViewerTransform, layout: ImageViewerLayout) => ImageViewerTransform, animated: boolean) => {
+      if (brokenRef.current) return
       setAnimate(animated)
       setView((current) => next(clampImageViewerTransform(current, layoutRef.current), layoutRef.current))
     },
@@ -390,6 +409,7 @@ function ImageViewerBody({
   const renderedActions =
     typeof actions === 'function' ? (image ? actions(image, index) : null) : actions
   const showNavigation = images.length > 1
+  const canZoomIn = api.canZoomIn && !broken
 
   return (
     <div className={imageViewerBodyClass} {...api.dataAttributes}>
@@ -411,9 +431,9 @@ function ImageViewerBody({
             variant="ghost"
             icon={<ZoomInIcon />}
             label={labels.zoomIn}
-            aria-disabled={!api.canZoomIn || undefined}
+            aria-disabled={!canZoomIn || undefined}
             className={imageViewerControlClass}
-            onClick={guarded(api.canZoomIn, () => zoomBy(1))}
+            onClick={guarded(canZoomIn, () => zoomBy(1))}
           />
           <IconButton
             variant="ghost"
@@ -442,9 +462,15 @@ function ImageViewerBody({
             onPointerCancel={handlePointerEnd}
             onDoubleClick={handleDoubleClick}
           >
-            {image ? (
+            {image && broken ? (
+              <div className={imageViewerBrokenClass}>
+                <span className={imageViewerBrokenIconClass} aria-hidden="true"><BrokenIcon /></span>
+                <span>{image.alt}</span>
+              </div>
+            ) : null}
+            {image && !broken ? (
               <img
-                key={`${index}:${image.src}`}
+                key={imageKey}
                 src={image.src}
                 alt={image.alt}
                 draggable={false}
@@ -454,10 +480,20 @@ function ImageViewerBody({
                 onLoad={(event) => {
                   const { naturalWidth, naturalHeight } = event.currentTarget
                   setLoadedSize({ width: naturalWidth, height: naturalHeight })
+                  setStatus('loaded')
+                }}
+                onError={() => {
+                  setView(IMAGE_VIEWER_IDENTITY)
+                  setStatus('broken')
                 }}
               />
             ) : null}
           </div>
+          {image && status === 'loading' ? (
+            <div key={imageKey} className={imageViewerLoadingClass} aria-hidden="true">
+              <span className={imageViewerSpinnerClass} />
+            </div>
+          ) : null}
           {showNavigation ? (
             <>
               <div className={imageViewerNavVariants({ side: 'start' })}>
@@ -466,7 +502,7 @@ function ImageViewerBody({
                   icon={<PreviousIcon />}
                   label={labels.previous}
                   aria-disabled={!api.canPrevious || undefined}
-                  className={imageViewerControlClass}
+                  className={imageViewerNavControlClass}
                   onClick={guarded(api.canPrevious, () => navigate(-1))}
                 />
               </div>
@@ -476,7 +512,7 @@ function ImageViewerBody({
                   icon={<NextIcon />}
                   label={labels.next}
                   aria-disabled={!api.canNext || undefined}
-                  className={imageViewerControlClass}
+                  className={imageViewerNavControlClass}
                   onClick={guarded(api.canNext, () => navigate(1))}
                 />
               </div>

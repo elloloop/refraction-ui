@@ -7,14 +7,20 @@ export {
   FormLabel,
   FormMessage,
   useFormField,
-  formItemVariants,
-  formLabelVariants,
   type FormItemProps,
   type FormLabelProps,
   type FormControlProps,
   type FormDescriptionProps,
   type FormMessageProps,
 } from './form.js'
+
+export {
+  formDescriptionVariants,
+  formItemVariants,
+  formLabelVariants,
+  formMessageVariants,
+  formTokens,
+} from './form.styles.js'
 
 export { Slot, type SlotProps } from '@refraction-ui/react-slot'
 

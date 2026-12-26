@@ -1,28 +1,26 @@
 'use client'
 
 import { MediaFrame, type MediaFrameLabelPosition } from '@refraction-ui/react-media-frame'
+import { Scenery, type Scene } from '../scenery'
 
 interface MediaFrameExamplesProps {
   section: 'ratios' | 'fit' | 'tone' | 'corners'
 }
 
-/**
- * Stand-in artwork drawn inline so the examples need no network image. It is
- * 16:9 itself; `fit` chooses whether it covers the frame or sits letterboxed.
- */
-function Artwork({ fit = 'cover' }: { fit?: 'cover' | 'contain' }) {
+const ALT: Record<Scene, string> = {
+  dawn: 'Hills at dawn',
+  sea: 'The sea under a low sun',
+  forest: 'Wooded hills',
+  night: 'Hills under the moon',
+  dunes: 'Dunes in the evening',
+}
+
+/** A picture drawn in the page, so the examples load nothing. `fit` chooses whether it covers the frame or is shown whole. */
+export function Artwork({ scene = 'dawn', fit = 'cover' }: { scene?: Scene; fit?: 'cover' | 'contain' }) {
   return (
-    <svg
-      viewBox="0 0 160 90"
-      preserveAspectRatio={fit === 'cover' ? 'xMidYMid slice' : 'xMidYMid meet'}
-      className="absolute inset-0 h-full w-full"
-      role="img"
-      aria-label="Artwork: hills under a sun"
-    >
-      <rect width="160" height="90" className="fill-primary/15" />
-      <circle cx="116" cy="30" r="14" className="fill-primary" />
-      <path d="M0 72 L38 42 L74 66 L106 46 L160 76 V90 H0 Z" className="fill-primary/60" />
-    </svg>
+    <div role="img" aria-label={ALT[scene]} className="absolute inset-0 grid place-items-center">
+      <Scenery scene={scene} className={fit === 'cover' ? 'size-full' : 'aspect-[16/10] w-full'} />
+    </div>
   )
 }
 
@@ -31,21 +29,21 @@ const CORNERS: MediaFrameLabelPosition[] = ['top-start', 'top-end', 'bottom-star
 export function MediaFrameExamples({ section }: MediaFrameExamplesProps) {
   if (section === 'ratios') {
     return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <div className="flex flex-wrap items-start gap-6">
-          <MediaFrame ratio="1:1" label="1080×1080 · PNG" className="w-40 rounded-md">
-            <Artwork />
+      <div className="rounded-lg border border-border bg-card p-8">
+        <div className="flex flex-wrap items-start justify-center gap-6">
+          <MediaFrame ratio="1:1" label="1080×1080 · PNG" className="w-40">
+            <Artwork scene="sea" />
           </MediaFrame>
-          <MediaFrame ratio="16:9" label="1920×1080 · MP4" className="w-64 rounded-md">
+          <MediaFrame ratio="16:9" label="1920×1080 · MP4" className="w-64">
             <Artwork />
           </MediaFrame>
           <MediaFrame
             ratio="9:16"
             label="00:09"
             labelPosition="bottom-end"
-            className="w-28 rounded-md"
+            className="w-28"
           >
-            <Artwork />
+            <Artwork scene="dunes" />
           </MediaFrame>
         </div>
       </div>
@@ -54,19 +52,19 @@ export function MediaFrameExamples({ section }: MediaFrameExamplesProps) {
 
   if (section === 'fit') {
     return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <div className="flex flex-wrap items-start gap-6">
+      <div className="rounded-lg border border-border bg-card p-8">
+        <div className="flex flex-wrap items-start justify-center gap-6">
           <figure className="space-y-2">
-            <MediaFrame ratio="4:5" label="cover" className="w-40 rounded-md">
+            <MediaFrame ratio="4:5" label="object-cover" className="w-40">
               <Artwork fit="cover" />
             </MediaFrame>
-            <figcaption className="text-xs text-muted-foreground">Cropped to fill</figcaption>
+            <figcaption className="max-w-40 text-xs text-muted-foreground">Fills the frame, its sides cut off</figcaption>
           </figure>
           <figure className="space-y-2">
-            <MediaFrame ratio="4:5" label="contain" className="w-40 rounded-md">
+            <MediaFrame ratio="4:5" label="object-contain" className="w-40">
               <Artwork fit="contain" />
             </MediaFrame>
-            <figcaption className="text-xs text-muted-foreground">Letterboxed</figcaption>
+            <figcaption className="max-w-40 text-xs text-muted-foreground">Shown whole, on the frame’s surface</figcaption>
           </figure>
         </div>
       </div>
@@ -75,14 +73,14 @@ export function MediaFrameExamples({ section }: MediaFrameExamplesProps) {
 
   if (section === 'tone') {
     return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <div className="flex flex-wrap items-start gap-6">
-          <MediaFrame ratio="16:9" label="Rendering…" className="w-56 rounded-md" />
+      <div className="rounded-lg border border-border bg-card p-8">
+        <div className="flex flex-wrap items-start justify-center gap-6">
+          <MediaFrame ratio="16:9" label="Rendering…" className="w-56" />
           <MediaFrame
             ratio="16:9"
             tone="tertiary"
             label="Rendering…"
-            className="w-56 rounded-md"
+            className="w-56"
           />
         </div>
       </div>
@@ -91,10 +89,10 @@ export function MediaFrameExamples({ section }: MediaFrameExamplesProps) {
 
   if (section === 'corners') {
     return (
-      <div className="rounded-xl border border-border bg-card p-8">
+      <div className="rounded-lg border border-border bg-card p-8">
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           {CORNERS.map((corner) => (
-            <MediaFrame key={corner} ratio="4:3" label={corner} labelPosition={corner} className="rounded-md">
+            <MediaFrame key={corner} ratio="4:3" label={corner} labelPosition={corner}>
               <Artwork />
             </MediaFrame>
           ))}

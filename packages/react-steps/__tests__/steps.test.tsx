@@ -50,17 +50,20 @@ describe('Step (React SSR)', () => {
 
   it('defaults to the upcoming (muted) status', () => {
     const html = renderToString(React.createElement(Step, {}))
-    expect(html).toContain('text-muted-foreground')
+    expect(html).toContain('text-[color:var(--rfr-steps-fg,hsl(var(--muted-foreground)))]')
   })
 
   it('applies the active status classes', () => {
     const html = renderToString(React.createElement(Step, { status: 'active' }))
-    expect(html).toContain('text-foreground')
+    expect(html).toContain('text-[color:var(--rfr-steps-fg-active,hsl(var(--foreground)))]')
+    expect(html).toContain('aria-current="step"')
+    expect(html).toContain('data-state="active"')
   })
 
   it('applies the completed status classes', () => {
     const html = renderToString(React.createElement(Step, { status: 'completed' }))
-    expect(html).toContain('text-foreground')
+    expect(html).toContain('text-[color:var(--rfr-steps-fg-completed,hsl(var(--foreground)))]')
+    expect(html).not.toContain('aria-current')
   })
 })
 
@@ -68,25 +71,25 @@ describe('StepIndicator (React SSR)', () => {
   it('renders a div with the step-indicator data-slot', () => {
     const html = renderToString(React.createElement(StepIndicator, {}))
     expect(html).toContain('data-slot="step-indicator"')
-    expect(html).toContain('rounded-full')
+    expect(html).toContain('rounded-[var(--rfr-steps-indicator-radius,var(--radius-pill,9999px))]')
   })
 
   it('defaults to the upcoming status ring', () => {
     const html = renderToString(React.createElement(StepIndicator, {}))
-    expect(html).toContain('border-muted')
+    expect(html).toContain('border-[color:var(--rfr-steps-indicator-border,hsl(var(--input)))]')
   })
 
   it('renders the completed status as a filled primary disc', () => {
     const html = renderToString(React.createElement(StepIndicator, { status: 'completed' }))
-    expect(html).toContain('border-primary')
-    expect(html).toContain('bg-primary')
+    expect(html).toContain('border-[color:var(--rfr-steps-indicator-border-completed,hsl(var(--primary)))]')
+    expect(html).toContain('bg-[var(--rfr-steps-indicator-bg-completed,hsl(var(--primary)))]')
   })
 
   it('renders the active status as a primary outline', () => {
     const html = renderToString(React.createElement(StepIndicator, { status: 'active' }))
-    expect(html).toContain('border-primary')
-    expect(html).toContain('bg-background')
-    expect(html).toContain('text-primary')
+    expect(html).toContain('border-[color:var(--rfr-steps-indicator-border-active,hsl(var(--primary)))]')
+    expect(html).toContain('bg-[var(--rfr-steps-indicator-bg-active,transparent)]')
+    expect(html).toContain('text-[color:var(--rfr-steps-indicator-fg-active,hsl(var(--primary-text,var(--primary))))]')
   })
 })
 

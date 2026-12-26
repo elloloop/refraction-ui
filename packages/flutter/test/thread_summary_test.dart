@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
 import 'widget_test_helper.dart';
+import 'theme_sweep.dart';
 
 void main() {
   final node = find.descendant(
@@ -80,7 +81,7 @@ void main() {
       expect(find.byType(RefractionAvatar), findsNWidgets(3));
       final (ada, alan) = (
         tester.getCenter(find.text('AL')).dx,
-        tester.getCenter(find.text('AM')).dx,
+        tester.getCenter(find.text('AT')).dx,
       );
       expect(find.text('G'), findsOneWidget);
       expect(alan - ada, direction == TextDirection.ltr ? 18 : -18);
@@ -155,5 +156,65 @@ void main() {
       tester.getTopLeft(find.text('Last reply 2 hours ago')).dy,
       greaterThan(tester.getTopLeft(find.text('12 replies')).dy),
     );
+  });
+
+  expectReadableInEveryTheme(
+    'a line that opens a thread',
+    () => Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        spacing: 16,
+        children: [
+          RefractionThreadSummary(
+            label: '12 replies',
+            detail: 'Last reply 2 hours ago',
+            participants: people,
+            onPressed: () {},
+          ),
+          RefractionThreadSummary(label: '1 reply', onPressed: () {}),
+        ],
+      ),
+    ),
+  );
+
+  testWidgets('its own style wins over the one of the theme, field by field', (
+    tester,
+  ) async {
+    const brand = Color(0xFF112233);
+    const own = Color(0xFF445566);
+    Future<void> show([RefractionThreadSummaryStyle? style]) =>
+        tester.pumpWidget(
+          themed(
+            RefractionThreadSummary(
+              label: '2 replies',
+              detail: 'now',
+              onPressed: () {},
+              style: style,
+            ),
+            theme: RefractionThemeData.light().copyWith(
+              componentStyles: const [
+                RefractionThreadSummaryStyle(
+                  foreground: brand,
+                  minHeight: 50,
+                  detailStyle: TextStyle(color: brand),
+                ),
+              ],
+            ),
+          ),
+        );
+    Color? color(String text) =>
+        tester.widget<Text>(find.text(text)).style!.color;
+    double height() =>
+        tester.getSize(find.byType(RefractionThreadSummary)).height;
+
+    await show();
+    expect(color('2 replies'), brand);
+    expect(color('now'), brand);
+    expect(height(), 50);
+
+    await show(const RefractionThreadSummaryStyle(foreground: own));
+    expect(color('2 replies'), own);
+    expect(color('now'), brand);
+    expect(height(), 50);
   });
 }

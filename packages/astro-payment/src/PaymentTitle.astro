@@ -1,0 +1,10 @@
+---
+import { paymentTitleClass } from '@refraction-ui/payment'
+import { cn } from '@refraction-ui/shared'
+
+interface Props extends astroHTML.JSX.HTMLAttributes {}
+
+const { class: className, ...props } = Astro.props
+---
+
+<h3 class={cn(paymentTitleClass, className)} {...props}><slot /></h3>

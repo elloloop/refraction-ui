@@ -1,17 +1,19 @@
 ---
-import { createCalloutTitle, calloutTitleVariants } from '@refraction-ui/callout'
+import { createCalloutTitle, calloutTitleVariants, type CalloutTitleLevel } from '@refraction-ui/callout'
 import { cn } from '@refraction-ui/shared'
 
-interface Props extends astroHTML.JSX.HTMLAttributes {}
+interface Props extends astroHTML.JSX.HTMLAttributes {
+  /** Heading element. Defaults to `h5`; pick the level that fits the page outline. */
+  as?: CalloutTitleLevel
+}
 
-const { class: className, ...props } = Astro.props
+const { as: Heading = 'h5', class: className, ...props } = Astro.props
 const api = createCalloutTitle()
 ---
 
-<h5
+<Heading
   class={cn(calloutTitleVariants(), className)}
-  {...api.dataAttributes}
-  {...props}
+  {...{ ...api.dataAttributes, ...props }}
 >
   <slot />
-</h5>
+</Heading>

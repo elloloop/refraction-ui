@@ -22,9 +22,13 @@ export {
 } from './icon-button.js'
 
 export {
+  iconButtonTokens,
   iconButtonVariants,
   iconButtonHitAreaClass,
   iconButtonIconClass,
+  iconButtonIconVariants,
   iconButtonTooltipTriggerClass,
   iconButtonTooltipClass,
+  iconButtonTooltipRowClass,
+  iconButtonShortcutClass,
 } from './icon-button.styles.js'

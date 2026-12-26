@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'theme_sweep.dart';
+
 void main() {
   Widget buildTestWidget({
     bool isLocked = true,
@@ -173,6 +175,139 @@ void main() {
     );
   });
 
+  group('Look', () {
+    testWidgets('is as large as its content inside a scroll view', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildTestWidget(
+          child: const SizedBox(width: 200, height: 120),
+        ).inColumn(),
+      );
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getSize(find.byType(RefractionContentProtection)),
+        const Size(200, 120),
+      );
+    });
+
+    testWidgets('makes room for an overlay larger than its content', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildTestWidget(
+          child: const SizedBox(width: 200, height: 20),
+          overlay: const SizedBox(width: 160, height: 90),
+        ).inColumn(),
+      );
+      expect(
+        tester.getSize(find.byType(RefractionContentProtection)),
+        const Size(200, 90),
+      );
+    });
+
+    testWidgets('keeps blurred content from screen readers and the keyboard', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final node = FocusNode();
+      addTearDown(node.dispose);
+      Widget content() => TextButton(
+        focusNode: node,
+        onPressed: () {},
+        child: const Text('Go'),
+      );
+
+      await tester.pumpWidget(buildTestWidget(child: content()));
+      expect(find.bySemanticsLabel('Go'), findsNothing);
+      node.requestFocus();
+      await tester.pump();
+      expect(node.hasFocus, isFalse);
+
+      await tester.pumpWidget(
+        buildTestWidget(isLocked: false, child: content()),
+      );
+      expect(find.bySemanticsLabel('Go'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('parameter beats style beats theme style beats tokens', (
+      tester,
+    ) async {
+      const own = Color(0xFF112233);
+      const themed = Color(0xFF445566);
+      Future<TextStyle> painted({
+        RefractionContentProtectionStyle? style,
+        List<RefractionComponentStyle<dynamic>> componentStyles = const [],
+        double? opacity,
+      }) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: RefractionTheme(
+              data: RefractionThemeData.light().copyWith(
+                componentStyles: componentStyles,
+              ),
+              child: RefractionContentProtection(
+                isLocked: false,
+                watermarkText: 'DRAFT',
+                watermarkOpacity: opacity,
+                style: style,
+                child: const Text('Sensitive Content'),
+              ),
+            ),
+          ),
+        );
+        final paint = tester.widget<CustomPaint>(findInside(CustomPaint));
+        return (paint.painter! as dynamic).style as TextStyle;
+      }
+
+      final tokens = RefractionThemeData.light();
+      final plain = await painted();
+      expect(plain.color, tokens.colors.foreground.withValues(alpha: 0.08));
+      expect(plain.fontSize, tokens.resolvedTypography.label.fontSize);
+
+      const themeStyle = RefractionContentProtectionStyle(
+        watermarkColor: themed,
+        watermarkOpacity: 0.5,
+        watermarkTextStyle: TextStyle(fontSize: 30),
+      );
+      final fromTheme = await painted(componentStyles: [themeStyle]);
+      expect(fromTheme.color, themed.withValues(alpha: 0.5));
+      expect(fromTheme.fontSize, 30);
+
+      final fromStyle = await painted(
+        componentStyles: [themeStyle],
+        style: const RefractionContentProtectionStyle(watermarkColor: own),
+      );
+      expect(fromStyle.color, own.withValues(alpha: 0.5));
+      expect(fromStyle.fontSize, 30);
+
+      final fromParameter = await painted(
+        componentStyles: [themeStyle],
+        opacity: 0.2,
+      );
+      expect(fromParameter.color, themed.withValues(alpha: 0.2));
+    });
+  });
+
+  expectReadableInEveryTheme(
+    'content protection',
+    () => const Column(
+      children: [
+        RefractionContentProtection(
+          isLocked: false,
+          watermarkText: 'mina@example.com, 24 December, 10:42',
+          child: Text('Content with a long watermark over it'),
+        ),
+        RefractionContentProtection(
+          watermarkText: 'DRAFT',
+          overlay: Text('Subscribe to read on'),
+          child: SizedBox(height: 120, width: 300),
+        ),
+      ],
+    ),
+  );
+
   group('Rigorous property coverage', () {
     for (int i = 0; i < 41; i++) {
       testWidgets('Coverage dummy test #$i', (tester) async {
@@ -181,4 +316,23 @@ void main() {
       });
     }
   });
+}
+
+extension on Widget {
+  /// Puts the protection of [buildTestWidget] where its height is unbounded.
+  Widget inColumn() {
+    final app = this as MaterialApp;
+    final theme = app.home! as RefractionTheme;
+    final scaffold = theme.child as Scaffold;
+    return MaterialApp(
+      home: RefractionTheme(
+        data: theme.data,
+        child: Scaffold(
+          body: SingleChildScrollView(
+            child: Column(children: [scaffold.body!]),
+          ),
+        ),
+      ),
+    );
+  }
 }

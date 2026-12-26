@@ -1,9 +1,126 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
+import '../internal/overlay_surface.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
-enum RefractionSheetSide { left, right, top, bottom }
+/// The edge of the screen that a [RefractionSheet] slides in from.
+enum RefractionSheetSide {
+  /// The left edge, over the whole height.
+  left,
 
+  /// The right edge, over the whole height.
+  right,
+
+  /// The top edge, over the whole width.
+  top,
+
+  /// The bottom edge, over the whole width.
+  bottom,
+}
+
+/// The look of a [RefractionSheet], down to the pixel. What a field leaves out
+/// comes from the theme's tokens.
+class RefractionSheetStyle
+    extends RefractionComponentStyle<RefractionSheetStyle> {
+  /// The layer over the page behind the sheet.
+  final Color? scrimColor;
+
+  /// The fill.
+  final Color? background;
+
+  /// The line between the sheet and the page.
+  final Color? borderColor;
+
+  /// That line's width.
+  final double? borderWidth;
+
+  /// The two corners that lie over the page. A sheet at the left or right has
+  /// square ones unless this is set.
+  final double? radius;
+
+  /// The shadows under the sheet.
+  final List<BoxShadow>? shadow;
+
+  /// How wide a sheet at the left or right is.
+  final double? width;
+
+  /// How high a sheet at the top or bottom is.
+  final double? height;
+
+  /// The room inside the sheet.
+  final EdgeInsets? padding;
+
+  /// The bar that says that the sheet can be dragged.
+  final Color? handleColor;
+
+  /// The title, on top of the theme's title text.
+  final TextStyle? titleStyle;
+
+  /// The description, on top of the theme's body text.
+  final TextStyle? descriptionStyle;
+
+  /// The text of the content, on top of the theme's body text.
+  final TextStyle? contentStyle;
+
+  /// Creates a style. Everything is optional.
+  const RefractionSheetStyle({
+    this.scrimColor,
+    this.background,
+    this.borderColor,
+    this.borderWidth,
+    this.radius,
+    this.shadow,
+    this.width,
+    this.height,
+    this.padding,
+    this.handleColor,
+    this.titleStyle,
+    this.descriptionStyle,
+    this.contentStyle,
+  });
+
+  @override
+  RefractionSheetStyle merge(RefractionSheetStyle? other) {
+    if (other == null) return this;
+    return RefractionSheetStyle(
+      scrimColor: scrimColor ?? other.scrimColor,
+      background: background ?? other.background,
+      borderColor: borderColor ?? other.borderColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      radius: radius ?? other.radius,
+      shadow: shadow ?? other.shadow,
+      width: width ?? other.width,
+      height: height ?? other.height,
+      padding: padding ?? other.padding,
+      handleColor: handleColor ?? other.handleColor,
+      titleStyle: other.titleStyle?.merge(titleStyle) ?? titleStyle,
+      descriptionStyle:
+          other.descriptionStyle?.merge(descriptionStyle) ?? descriptionStyle,
+      contentStyle: other.contentStyle?.merge(contentStyle) ?? contentStyle,
+    );
+  }
+}
+
+/// Static helper for a panel that slides in from an edge of the screen.
+///
+/// ```dart
+/// RefractionSheet.show<void>(
+///   context: context,
+///   side: RefractionSheetSide.right,
+///   title: const Text('Filters'),
+///   content: const FilterForm(),
+/// );
+/// ```
 class RefractionSheet {
+  /// Slides a sheet in over the current route. It closes on a press outside,
+  /// when [barrierDismissible], and when it is dragged back to its edge.
+  ///
+  /// [width] and [height] win over those of [style], the look of this one
+  /// sheet, which wins over the theme's own [RefractionSheetStyle].
   static Future<T?> show<T>({
     required BuildContext context,
     required Widget content,
@@ -15,206 +132,240 @@ class RefractionSheet {
     double? width,
     double? height,
     bool showDragHandle = false,
+    RefractionSheetStyle? style,
   }) {
-    final themeProvider = RefractionTheme.of(context);
-    final theme = themeProvider.data;
-    final colors = theme.colors;
+    final resolved = RefractionComponentStyle.resolve(context, style);
+    final data = RefractionTheme.of(context).data;
+    final alignment = switch (side) {
+      RefractionSheetSide.left => Alignment.centerLeft,
+      RefractionSheetSide.right => Alignment.centerRight,
+      RefractionSheetSide.top => Alignment.topCenter,
+      RefractionSheetSide.bottom => Alignment.bottomCenter,
+    };
 
-    final defaultWidth =
-        (side == RefractionSheetSide.left || side == RefractionSheetSide.right)
-        ? 384.0
-        : double.infinity;
-    final defaultHeight =
-        (side == RefractionSheetSide.top || side == RefractionSheetSide.bottom)
-        ? MediaQuery.of(context).size.height * 0.4
-        : double.infinity;
-
-    return showGeneralDialog<T>(
+    return showOverlaySurface<T>(
       context: context,
-      barrierColor: Colors.black54,
+      scrimColor: resolved?.scrimColor,
       barrierDismissible: barrierDismissible,
-      barrierLabel: 'Dismiss',
-      transitionDuration: const Duration(milliseconds: 300),
-      pageBuilder: (context, animation, secondaryAnimation) {
-        return const SizedBox.shrink();
-      },
-      transitionBuilder: (context, animation, secondaryAnimation, child) {
-        Offset begin;
-        switch (side) {
-          case RefractionSheetSide.left:
-            begin = const Offset(-1.0, 0.0);
-            break;
-          case RefractionSheetSide.right:
-            begin = const Offset(1.0, 0.0);
-            break;
-          case RefractionSheetSide.top:
-            begin = const Offset(0.0, -1.0);
-            break;
-          case RefractionSheetSide.bottom:
-            begin = const Offset(0.0, 1.0);
-            break;
-        }
-
-        final curve = CurvedAnimation(
-          parent: animation,
-          curve: Curves.easeOutCubic,
-          reverseCurve: Curves.easeInCubic,
-        );
-
-        final sheet = Align(
-          alignment: _getAlignment(side),
-          child: RefractionTheme(
-            data: theme,
-            child: _DraggableSheet(
+      // It travels further than a dialog does.
+      motionScale: 1.5,
+      transition: (animation, child) => SlideTransition(
+        position: animation
+            .drive(CurveTween(curve: data.motionCurve))
+            .drive(
+              Tween(begin: Offset(alignment.x, alignment.y), end: Offset.zero),
+            ),
+        child: child,
+      ),
+      builder: (context) => Padding(
+        // Clear of the on-screen keyboard.
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: Align(
+          alignment: alignment,
+          child: _DraggableSheet(
+            side: side,
+            onDismiss: () => Navigator.of(context).pop(),
+            child: _SheetPanel(
               side: side,
-              onDismiss: () => Navigator.of(context).pop(),
-              child: Material(
-                color: colors.background,
-                elevation: theme.heavyShadow != null ? 0 : 16,
-                shape: _getShape(side, theme.borderRadius),
-                child: Container(
-                  width: width ?? defaultWidth,
-                  height: height ?? defaultHeight,
-                  decoration: BoxDecoration(
-                    color: colors.background,
-                    border: _getBorder(side, colors.border),
-                  ),
-                  child: SafeArea(
-                    left: side == RefractionSheetSide.left,
-                    right: side == RefractionSheetSide.right,
-                    top: side == RefractionSheetSide.top,
-                    bottom: side == RefractionSheetSide.bottom,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (showDragHandle)
-                          Center(
-                            child: Padding(
-                              padding: const EdgeInsets.only(
-                                top: 12.0,
-                                bottom: 8.0,
-                              ),
-                              child: Container(
-                                width: 32,
-                                height: 4,
-                                decoration: BoxDecoration(
-                                  color: colors.mutedForeground.withValues(
-                                    alpha: 0.3,
-                                  ),
-                                  borderRadius: BorderRadius.circular(2),
-                                ),
-                              ),
-                            ),
-                          ),
-                        if (title != null || description != null)
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                if (title != null)
-                                  DefaultTextStyle(
-                                    style: theme.textStyle.copyWith(
-                                      color: colors.foreground,
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w600,
-                                      letterSpacing: -0.5,
-                                    ),
-                                    child: title,
-                                  ),
-                                if (title != null && description != null)
-                                  const SizedBox(height: 4),
-                                if (description != null)
-                                  DefaultTextStyle(
-                                    style: theme.textStyle.copyWith(
-                                      color: colors.mutedForeground,
-                                      fontSize: 14,
-                                    ),
-                                    child: description,
-                                  ),
-                              ],
-                            ),
-                          ),
-                        Expanded(
-                          child: SingleChildScrollView(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 24.0,
-                              vertical: 8.0,
-                            ),
-                            child: DefaultTextStyle(
-                              style: theme.textStyle.copyWith(
-                                color: colors.foreground,
-                                fontSize: 14,
-                              ),
-                              child: content,
-                            ),
-                          ),
+              style: resolved,
+              width: width,
+              height: height,
+              showDragHandle: showDragHandle,
+              title: title,
+              description: description,
+              content: content,
+              actions: actions,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SheetPanel extends StatelessWidget {
+  const _SheetPanel({
+    required this.side,
+    required this.style,
+    required this.width,
+    required this.height,
+    required this.showDragHandle,
+    required this.title,
+    required this.description,
+    required this.content,
+    required this.actions,
+  });
+
+  final RefractionSheetSide side;
+  final RefractionSheetStyle? style;
+  final double? width;
+  final double? height;
+  final bool showDragHandle;
+  final Widget? title;
+  final Widget? description;
+  final Widget content;
+  final List<Widget>? actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.refractionTheme;
+    final colors = theme.colors;
+    final type = theme.resolvedTypography;
+    final screen = MediaQuery.sizeOf(context);
+    final left = side == RefractionSheetSide.left;
+    final right = side == RefractionSheetSide.right;
+    final top = side == RefractionSheetSide.top;
+    final bottom = side == RefractionSheetSide.bottom;
+    final beside = left || right;
+
+    final fill = style?.background ?? colors.popover;
+    final shadow = style?.shadow ?? theme.elevationLg;
+    final corner = Radius.circular(
+      style?.radius ?? (beside ? 0 : theme.radiusSheet),
+    );
+    final radius = BorderRadius.only(
+      topLeft: right || bottom ? corner : Radius.zero,
+      topRight: left || bottom ? corner : Radius.zero,
+      bottomLeft: right || top ? corner : Radius.zero,
+      bottomRight: left || top ? corner : Radius.zero,
+    );
+    final outline = style?.borderWidth ?? theme.borderWidth;
+    final line = outline == 0
+        ? BorderSide.none
+        : BorderSide(
+            color: style?.borderColor ?? colors.border,
+            width: outline,
+          );
+    // Round corners carry the line around to the sides.
+    final around = corner == Radius.zero ? BorderSide.none : line;
+
+    final room = style?.padding ?? EdgeInsets.all(theme.spacingXl);
+    final heading = title != null || description != null;
+    final footer = actions?.isNotEmpty ?? false;
+
+    return DecoratedBox(
+      decoration: BoxDecoration(borderRadius: radius, boxShadow: shadow),
+      child: Material(
+        color: fill,
+        surfaceTintColor: Colors.transparent,
+        // A theme without shadows of its own still lifts a sheet.
+        elevation: shadow == null ? 16 : 0,
+        shape: RoundedRectangleBorder(borderRadius: radius),
+        clipBehavior: Clip.antiAlias,
+        child: Container(
+          // A narrow screen keeps a strip of the page to press on.
+          width:
+              width ??
+              (beside
+                  ? math.min(style?.width ?? 384, screen.width * 0.85)
+                  : double.infinity),
+          height:
+              height ??
+              (beside ? double.infinity : style?.height ?? screen.height * 0.4),
+          decoration: BoxDecoration(
+            color: fill,
+            borderRadius: radius,
+            border: Border(
+              left: right ? line : (left ? BorderSide.none : around),
+              right: left ? line : (right ? BorderSide.none : around),
+              top: bottom ? line : (top ? BorderSide.none : around),
+              bottom: top ? line : (bottom ? BorderSide.none : around),
+            ),
+          ),
+          // Clear of a notch or a home bar on the edges that it touches.
+          child: SafeArea(
+            left: !right,
+            right: !left,
+            top: !bottom,
+            bottom: !top,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (showDragHandle)
+                  Padding(
+                    padding: EdgeInsets.only(top: theme.spacingMd),
+                    child: Center(
+                      child: Container(
+                        width: 32,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color:
+                              style?.handleColor ??
+                              colors.mutedForeground.withValues(alpha: 0.3),
+                          borderRadius: BorderRadius.circular(theme.radiusPill),
                         ),
-                        if (actions != null)
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              children: actions
-                                  .map(
-                                    (a) => Padding(
-                                      padding: const EdgeInsets.only(left: 8.0),
-                                      child: a,
-                                    ),
-                                  )
-                                  .toList(),
+                      ),
+                    ),
+                  ),
+                if (heading)
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      room.left,
+                      showDragHandle ? theme.spacingLg : room.top,
+                      room.right,
+                      0,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: theme.spacingXs,
+                      children: [
+                        if (title case final title?)
+                          Semantics(
+                            namesRoute:
+                                defaultTargetPlatform != TargetPlatform.iOS,
+                            container: true,
+                            child: DefaultTextStyle(
+                              style: type.title
+                                  .copyWith(color: colors.foreground)
+                                  .merge(style?.titleStyle),
+                              child: title,
                             ),
+                          ),
+                        if (description case final description?)
+                          DefaultTextStyle(
+                            style: type.body
+                                .copyWith(color: colors.mutedForeground)
+                                .merge(style?.descriptionStyle),
+                            child: description,
                           ),
                       ],
                     ),
                   ),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: EdgeInsets.fromLTRB(
+                      room.left,
+                      heading || showDragHandle ? theme.spacingLg : room.top,
+                      room.right,
+                      footer ? theme.spacingSm : room.bottom,
+                    ),
+                    child: DefaultTextStyle(
+                      style: type.body
+                          .copyWith(color: colors.foreground)
+                          .merge(style?.contentStyle),
+                      child: content,
+                    ),
+                  ),
                 ),
-              ),
+                if (footer)
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      room.left,
+                      theme.spacingLg,
+                      room.right,
+                      room.bottom,
+                    ),
+                    child: SurfaceActions(children: actions!),
+                  ),
+              ],
             ),
           ),
-        );
-
-        return SlideTransition(
-          position: Tween<Offset>(
-            begin: begin,
-            end: Offset.zero,
-          ).animate(curve),
-          child: sheet,
-        );
-      },
+        ),
+      ),
     );
-  }
-
-  static Alignment _getAlignment(RefractionSheetSide side) {
-    switch (side) {
-      case RefractionSheetSide.left:
-        return Alignment.centerLeft;
-      case RefractionSheetSide.right:
-        return Alignment.centerRight;
-      case RefractionSheetSide.top:
-        return Alignment.topCenter;
-      case RefractionSheetSide.bottom:
-        return Alignment.bottomCenter;
-    }
-  }
-
-  static ShapeBorder _getShape(RefractionSheetSide side, double radius) {
-    return const RoundedRectangleBorder();
-  }
-
-  static Border _getBorder(RefractionSheetSide side, Color color) {
-    final borderSide = BorderSide(color: color);
-    switch (side) {
-      case RefractionSheetSide.left:
-        return Border(right: borderSide);
-      case RefractionSheetSide.right:
-        return Border(left: borderSide);
-      case RefractionSheetSide.top:
-        return Border(bottom: borderSide);
-      case RefractionSheetSide.bottom:
-        return Border(top: borderSide);
-    }
   }
 }
 
@@ -235,116 +386,68 @@ class _DraggableSheet extends StatefulWidget {
 
 class _DraggableSheetState extends State<_DraggableSheet>
     with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-  double _dragOffset = 0.0;
+  /// How far the sheet was dragged towards its edge.
+  late final AnimationController _drag = AnimationController.unbounded(
+    vsync: this,
+    value: 0,
+  );
 
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 200),
-    );
-    _controller.addListener(() {
-      setState(() {
-        _dragOffset = _controller.value;
-      });
-    });
-  }
+  bool get _beside =>
+      widget.side == RefractionSheetSide.left ||
+      widget.side == RefractionSheetSide.right;
+
+  /// Which way the edge lies.
+  double get _towardsEdge => switch (widget.side) {
+    RefractionSheetSide.left || RefractionSheetSide.top => -1,
+    RefractionSheetSide.right || RefractionSheetSide.bottom => 1,
+  };
 
   @override
   void dispose() {
-    _controller.dispose();
+    _drag.dispose();
     super.dispose();
   }
 
-  void _handleDragUpdate(DragUpdateDetails details, double dimension) {
-    setState(() {
-      double delta = 0;
-      switch (widget.side) {
-        case RefractionSheetSide.left:
-          delta = details.delta.dx;
-          if (_dragOffset + delta < 0) _dragOffset += delta;
-          break;
-        case RefractionSheetSide.right:
-          delta = details.delta.dx;
-          if (_dragOffset + delta > 0) _dragOffset += delta;
-          break;
-        case RefractionSheetSide.top:
-          delta = details.delta.dy;
-          if (_dragOffset + delta < 0) _dragOffset += delta;
-          break;
-        case RefractionSheetSide.bottom:
-          delta = details.delta.dy;
-          if (_dragOffset + delta > 0) _dragOffset += delta;
-          break;
-      }
-    });
+  void _update(DragUpdateDetails details) {
+    // It never leaves its edge.
+    _drag.value = math.max(
+      0,
+      _drag.value + details.primaryDelta! * _towardsEdge,
+    );
   }
 
-  void _handleDragEnd(DragEndDetails details, double dimension) {
-    double threshold = dimension * 0.3;
-    bool shouldDismiss = false;
-
-    switch (widget.side) {
-      case RefractionSheetSide.left:
-        shouldDismiss =
-            _dragOffset < -threshold || details.primaryVelocity! < -500;
-        break;
-      case RefractionSheetSide.right:
-        shouldDismiss =
-            _dragOffset > threshold || details.primaryVelocity! > 500;
-        break;
-      case RefractionSheetSide.top:
-        shouldDismiss =
-            _dragOffset < -threshold || details.primaryVelocity! < -500;
-        break;
-      case RefractionSheetSide.bottom:
-        shouldDismiss =
-            _dragOffset > threshold || details.primaryVelocity! > 500;
-        break;
-    }
-
-    if (shouldDismiss) {
+  void _end(DragEndDetails details) {
+    final size = context.size!;
+    final far = _drag.value > (_beside ? size.width : size.height) * 0.3;
+    if (far || details.primaryVelocity! * _towardsEdge > 500) {
       widget.onDismiss();
+    } else if (MediaQuery.disableAnimationsOf(context)) {
+      _drag.value = 0;
     } else {
-      _controller.value = _dragOffset;
-      _controller.animateTo(0, curve: Curves.easeOut);
+      final theme = context.refractionTheme;
+      _drag.animateTo(
+        0,
+        duration: theme.motionDuration,
+        curve: theme.motionCurve,
+      );
     }
   }
 
   @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isHorizontal =
-            widget.side == RefractionSheetSide.left ||
-            widget.side == RefractionSheetSide.right;
-        final dimension = isHorizontal
-            ? constraints.maxWidth
-            : constraints.maxHeight;
-
-        return GestureDetector(
-          onHorizontalDragUpdate: isHorizontal
-              ? (d) => _handleDragUpdate(d, dimension)
-              : null,
-          onHorizontalDragEnd: isHorizontal
-              ? (d) => _handleDragEnd(d, dimension)
-              : null,
-          onVerticalDragUpdate: !isHorizontal
-              ? (d) => _handleDragUpdate(d, dimension)
-              : null,
-          onVerticalDragEnd: !isHorizontal
-              ? (d) => _handleDragEnd(d, dimension)
-              : null,
-          child: Transform.translate(
-            offset: isHorizontal
-                ? Offset(_dragOffset, 0)
-                : Offset(0, _dragOffset),
-            child: widget.child,
-          ),
-        );
-      },
-    );
-  }
+  Widget build(BuildContext context) => GestureDetector(
+    onHorizontalDragUpdate: _beside ? _update : null,
+    onHorizontalDragEnd: _beside ? _end : null,
+    onVerticalDragUpdate: _beside ? null : _update,
+    onVerticalDragEnd: _beside ? null : _end,
+    child: AnimatedBuilder(
+      animation: _drag,
+      builder: (context, child) => Transform.translate(
+        offset: _beside
+            ? Offset(_drag.value * _towardsEdge, 0)
+            : Offset(0, _drag.value * _towardsEdge),
+        child: child,
+      ),
+      child: widget.child,
+    ),
+  );
 }

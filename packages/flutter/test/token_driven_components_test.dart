@@ -30,10 +30,10 @@ void main() {
         _app(data, RefractionButton(onPressed: () {}, child: const Text('Go'))),
       );
 
-      final container = tester.widget<AnimatedContainer>(
+      final container = tester.widget<Container>(
         find.descendant(
           of: find.byType(RefractionButton),
-          matching: find.byType(AnimatedContainer),
+          matching: find.byType(Container),
         ),
       );
       final decoration = container.decoration! as BoxDecoration;
@@ -49,10 +49,10 @@ void main() {
         _app(data, RefractionButton(onPressed: () {}, child: const Text('Go'))),
       );
 
-      final container = tester.widget<AnimatedContainer>(
+      final container = tester.widget<Container>(
         find.descendant(
           of: find.byType(RefractionButton),
-          matching: find.byType(AnimatedContainer),
+          matching: find.byType(Container),
         ),
       );
       expect(container.constraints!.minHeight, 50);
@@ -69,15 +69,15 @@ void main() {
         _app(data, RefractionButton(onPressed: () {}, child: const Text('Go'))),
       );
 
-      final container = tester.widget<AnimatedContainer>(
+      final container = tester.widget<Container>(
         find.descendant(
           of: find.byType(RefractionButton),
-          matching: find.byType(AnimatedContainer),
+          matching: find.byType(Container),
         ),
       );
       expect(
         container.padding,
-        const EdgeInsets.symmetric(horizontal: 30, vertical: 10),
+        const EdgeInsets.symmetric(horizontal: 30, vertical: 4),
       );
     });
   });
@@ -156,10 +156,10 @@ void main() {
         _app(data, RefractionButton(onPressed: () {}, child: const Text('Go'))),
       );
 
-      final container = tester.widget<AnimatedContainer>(
+      final container = tester.widget<Container>(
         find.descendant(
           of: find.byType(RefractionButton),
-          matching: find.byType(AnimatedContainer),
+          matching: find.byType(Container),
         ),
       );
       final decoration = container.decoration! as BoxDecoration;
@@ -168,7 +168,7 @@ void main() {
       expect(container.constraints!.minHeight, 36);
       expect(
         container.padding,
-        const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       );
     });
 

@@ -7,6 +7,7 @@ export {
 } from './mastery-bar.js'
 
 export {
+  masteryBarTokens,
   masteryBarVariants,
   masteryBarFillVariants,
   masteryBarLabelClass,

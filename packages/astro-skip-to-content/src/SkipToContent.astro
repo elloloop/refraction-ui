@@ -15,10 +15,8 @@ const api = createSkipToContent()
 ---
 
 <a
-  href={`#${targetId}`}
   class={cn(skipToContentVariants(), className)}
-  {...api.dataAttributes}
-  {...props}
+  {...{ href: `#${targetId}`, ...api.dataAttributes, ...props }}
 >
   <slot>Skip to content</slot>
 </a>

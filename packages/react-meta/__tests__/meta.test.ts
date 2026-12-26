@@ -150,6 +150,19 @@ describe('@refraction-ui/react (meta package)', () => {
     expect(rootTypes).not.toMatch(/from ['"]@refraction-ui\//)
   })
 
+  it('names every export of a client entry, which Next.js needs to read it from a server component', () => {
+    const distDir = join(testDir, '..', 'dist')
+    const unnamed = ['index.js', 'theme.js', 'form.js'].filter((file) =>
+      /^export \*/m.test(readFileSync(join(distDir, file), 'utf8')),
+    )
+    expect(unnamed).toEqual([])
+  })
+
+  it('exports the same names from the built entry as from its source', async () => {
+    const built = await import(join(testDir, '..', 'dist', 'index.js'))
+    expect(Object.keys(built).sort()).toEqual(Object.keys(MetaExports).sort())
+  }, 60_000)
+
   it('ships no JS import of an unpublished @refraction-ui/* package', () => {
     // Only the metas are on npm; every other workspace package is private,
     // so a built module that still imports one fails to resolve for every

@@ -26,12 +26,12 @@ describe('SectionHead (SSR)', () => {
   it('omits kicker element when kicker is not provided', () => {
     const html = render({ title: 'No kicker here' })
     // kicker class only appears when kicker is rendered
-    expect(html).not.toContain('tracking-widest')
+    expect(html).not.toContain('--rfr-section-head-kicker')
   })
 
   it('omits lede element when lede is not provided', () => {
     const html = render({ title: 'No lede here' })
-    expect(html).not.toContain('leading-relaxed')
+    expect(html).not.toContain('--rfr-section-head-lede')
   })
 
   it('applies data-align=center by default', () => {

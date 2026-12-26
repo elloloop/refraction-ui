@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import '../internal/button_colors.dart';
+import '../internal/button_look.dart';
 import '../internal/label_tooltip.dart';
 import '../internal/pressable.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'button.dart';
 
-/// How large a [RefractionIconButton] is drawn.
+/// How large a [RefractionIconButton] is drawn, unless the theme's control
+/// heights or a [RefractionIconButtonStyle] say otherwise.
 enum RefractionIconButtonSize {
   /// A 28 pixel square with a 14 pixel icon.
   xs(28, 14),
@@ -23,6 +26,66 @@ enum RefractionIconButtonSize {
 
   /// The size of the icon unless the button is given another.
   final double iconSize;
+}
+
+/// The look of a [RefractionIconButton], down to the pixel.
+///
+/// What a field leaves out comes from the theme's tokens. [sizes] corrects
+/// single sizes, and wins over the fields beside it.
+class RefractionIconButtonStyle
+    extends RefractionComponentStyle<RefractionIconButtonStyle> {
+  /// The fill, icon colour, outline, corners, focus ring and shadow of each
+  /// variant. What it leaves out comes from the theme's [RefractionButtonStyle].
+  /// Its height, padding and text are not read.
+  final RefractionButtonStyle? button;
+
+  /// The fill of a [RefractionButtonVariant.ghost] toggle that is on.
+  final Color? pressedBackground;
+
+  /// The icon of a [RefractionButtonVariant.ghost] toggle that is on.
+  final Color? pressedForeground;
+
+  /// The edge of a [RefractionButtonVariant.ghost] toggle that is on.
+  final Color? pressedBorderColor;
+
+  /// The width and height of the square.
+  final double? dimension;
+
+  /// The icon's size.
+  final double? iconSize;
+
+  /// Corrections for single sizes.
+  final Map<RefractionIconButtonSize, RefractionIconButtonStyle> sizes;
+
+  /// Creates a style. Everything is optional.
+  const RefractionIconButtonStyle({
+    this.button,
+    this.pressedBackground,
+    this.pressedForeground,
+    this.pressedBorderColor,
+    this.dimension,
+    this.iconSize,
+    this.sizes = const {},
+  });
+
+  @override
+  RefractionIconButtonStyle merge(RefractionIconButtonStyle? other) {
+    if (other == null) return this;
+    return RefractionIconButtonStyle(
+      button: button?.merge(other.button) ?? other.button,
+      pressedBackground: pressedBackground ?? other.pressedBackground,
+      pressedForeground: pressedForeground ?? other.pressedForeground,
+      pressedBorderColor: pressedBorderColor ?? other.pressedBorderColor,
+      dimension: dimension ?? other.dimension,
+      iconSize: iconSize ?? other.iconSize,
+      sizes: sizes.isEmpty ? other.sizes : sizes,
+    );
+  }
+
+  /// The style of one button: its size's corrections, then the fields that hold
+  /// for every size.
+  RefractionIconButtonStyle of(RefractionIconButtonSize size) =>
+      sizes[size]?.merge(this) ?? this;
 }
 
 /// A button that is only an icon, and always has a name.
@@ -77,6 +140,9 @@ class RefractionIconButton extends StatelessWidget {
   /// Whether [label] shows as a tooltip.
   final bool showTooltip;
 
+  /// The look of this one button, before the theme's own icon button style.
+  final RefractionIconButtonStyle? style;
+
   /// Creates a button that is only an icon.
   const RefractionIconButton({
     super.key,
@@ -89,6 +155,7 @@ class RefractionIconButton extends StatelessWidget {
     this.minTapTarget = 44,
     this.pressed,
     this.showTooltip = true,
+    this.style,
   }) : assert(label != '', 'an icon needs a label to have a name'),
        assert(iconSize == null || iconSize > 0, 'iconSize must be more than 0'),
        assert(minTapTarget >= 0, 'minTapTarget must not be negative');
@@ -96,8 +163,34 @@ class RefractionIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.refractionTheme;
+    final own = style?.of(size);
+    final themed = theme.componentStyle<RefractionIconButtonStyle>()?.of(size);
+    final look = own?.merge(themed) ?? themed;
+    var button = buttonLook(
+      theme,
+      [own?.button, themed?.button],
+      variant,
+      RefractionButtonSize.icon,
+    );
+    if (pressed == true && variant == RefractionButtonVariant.ghost) {
+      // An edge as well as the fill: a button under the pointer has the same
+      // fill, and colour is not the only sign of a toggle that is on.
+      button = RefractionButtonStyle(
+        background: look?.pressedBackground ?? theme.colors.accent,
+        foreground: look?.pressedForeground ?? theme.colors.accentForeground,
+        borderColor:
+            look?.pressedBorderColor ??
+            theme.colors.accentForeground.withValues(alpha: 0.2),
+      ).merge(button);
+    }
+    final dimension =
+        look?.dimension ??
+        switch (size) {
+          RefractionIconButtonSize.xs => theme.controlHeightSm - 4,
+          RefractionIconButtonSize.sm => theme.controlHeightSm,
+          RefractionIconButtonSize.md => theme.controlHeightMd,
+        };
     final enabled = onPressed != null;
-    final filled = pressed == true && variant == RefractionButtonVariant.ghost;
 
     return LabelTooltip(
       label: label,
@@ -107,19 +200,11 @@ class RefractionIconButton extends StatelessWidget {
         builder: (context, hovered, focused) {
           final colors = buttonColors(
             variant,
-            theme.colors,
-            hovered: hovered || filled,
+            theme,
+            hovered: hovered,
             enabled: enabled,
+            style: button,
           );
-          final border = focused
-              ? Border.all(color: theme.colors.ring, width: 2)
-              : filled
-              // An outline as well as the fill, so that colour is not the
-              // only sign of a toggle that is on.
-              ? Border.all(color: theme.colors.mutedForeground)
-              : colors.border == null
-              ? null
-              : Border.all(color: colors.border!);
           return Semantics(
             label: label,
             toggled: pressed,
@@ -131,22 +216,36 @@ class RefractionIconButton extends StatelessWidget {
               child: Center(
                 widthFactor: 1,
                 heightFactor: 1,
-                child: Container(
-                  width: size.dimension,
-                  height: size.dimension,
-                  alignment: Alignment.center,
+                child: ButtonBox(
+                  constraints: BoxConstraints.tightFor(
+                    width: dimension,
+                    height: dimension,
+                  ),
+                  focusRing: focused
+                      ? button?.focusRingColor ?? theme.colors.ring
+                      : null,
                   decoration: BoxDecoration(
                     color: colors.background,
-                    borderRadius: BorderRadius.circular(theme.radiusMd),
-                    border: border,
+                    borderRadius:
+                        button?.borderRadius ??
+                        BorderRadius.circular(theme.radiusMd),
+                    boxShadow: button?.shadow,
+                    border: colors.border == null
+                        ? null
+                        : Border.all(
+                            color: colors.border!,
+                            width: button?.borderWidth ?? theme.borderWidth,
+                          ),
                   ),
-                  child: ExcludeSemantics(
-                    child: IconTheme.merge(
-                      data: IconThemeData(
-                        size: iconSize ?? size.iconSize,
-                        color: colors.foreground,
+                  child: Center(
+                    child: ExcludeSemantics(
+                      child: IconTheme.merge(
+                        data: IconThemeData(
+                          size: iconSize ?? look?.iconSize ?? size.iconSize,
+                          color: colors.foreground,
+                        ),
+                        child: icon,
                       ),
-                      child: icon,
                     ),
                   ),
                 ),

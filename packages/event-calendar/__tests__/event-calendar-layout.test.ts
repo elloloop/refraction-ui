@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   getEventCalendarEventDays,
   getEventCalendarOverflow,
+  getEventCalendarPlaceholders,
   isEventCalendarAllDayRowEvent,
   layoutEventCalendarDay,
   layoutEventCalendarLanes,
@@ -9,6 +10,7 @@ import {
   splitEventCalendarEvents,
   splitEventCalendarMonthEvents,
   stackEventCalendarSpans,
+  widenEventCalendarDay,
   type EventCalendarEvent,
 } from '../src/index.js'
 
@@ -163,6 +165,65 @@ describe('splitEventCalendarEvents', () => {
       allDay: [],
       timed: [],
     })
+  })
+})
+
+describe('widenEventCalendarDay', () => {
+  const office = { dayStartMinutes: 9 * H, dayEndMinutes: 17 * H }
+  const widen = (...events: EventCalendarEvent[]) => {
+    const { dayStartMinutes, dayEndMinutes } = widenEventCalendarDay(events, WEEK, office)
+    return [dayStartMinutes / H, dayEndMinutes / H]
+  }
+
+  it('leaves the hours alone when every event is seen in them', () => {
+    expect(widen()).toEqual([9, 17])
+    expect(widen(timed('noon', '2026-10-12', 12 * H, 13 * H))).toEqual([9, 17])
+    expect(widen(allDay('away', '2026-10-12', '2026-10-13'))).toEqual([9, 17])
+  })
+
+  it('takes in whole hours for an event before or after them', () => {
+    expect(widen(timed('dawn', '2026-10-12', 6 * H + 20, 7 * H))).toEqual([6, 17])
+    expect(widen(timed('dusk', '2026-10-12', 19 * H, 20 * H + 10))).toEqual([9, 21])
+    expect(widen(timed('dawn', '2026-10-12', 6 * H, 7 * H), timed('dusk', '2026-10-14', 19 * H, 20 * H))).toEqual([6, 20])
+  })
+
+  it('leaves an event that is only cut off as it is', () => {
+    expect(widen(timed('early', '2026-10-12', 7 * H, 10 * H))).toEqual([9, 17])
+  })
+
+  it('holds the first piece of an event over midnight, and all of a short one before it', () => {
+    expect(widen(timed('night', '2026-10-12', 22 * H, 2 * H, '2026-10-13'))).toEqual([9, 24])
+    expect(widen(timed('last', '2026-10-12', 23 * H + 55, 0, '2026-10-13'))).toEqual([9, 24])
+  })
+
+  it('holds what is left of an event from the night before the first day', () => {
+    expect(widen(timed('night', '2026-10-10', 22 * H, 2 * H, '2026-10-11'))).toEqual([0, 17])
+  })
+
+  it('does not look at events of other days', () => {
+    expect(widen(timed('later', '2026-10-20', 5 * H, 6 * H))).toEqual([9, 17])
+  })
+})
+
+describe('getEventCalendarPlaceholders', () => {
+  it('gives every day some, within the hours, and always the same', () => {
+    const bounds = { dayStartMinutes: 9 * H, dayEndMinutes: 14 * H }
+    const days = getEventCalendarPlaceholders(7, bounds)
+    expect(days).toHaveLength(7)
+    for (const blocks of days) {
+      expect(blocks.length).toBeGreaterThan(0)
+      for (const { startMinutes, endMinutes } of blocks) {
+        expect(startMinutes).toBeGreaterThanOrEqual(bounds.dayStartMinutes)
+        expect(endMinutes).toBeGreaterThan(startMinutes)
+        expect(endMinutes).toBeLessThanOrEqual(bounds.dayEndMinutes)
+      }
+    }
+    expect(getEventCalendarPlaceholders(7, bounds)).toEqual(days)
+  })
+
+  it('starts in the morning where the night is shown too', () => {
+    const starts = getEventCalendarPlaceholders(7, FULL_DAY).flat().map((block) => block.startMinutes)
+    expect(Math.min(...starts)).toBe(8 * H)
   })
 })
 

@@ -18,6 +18,14 @@ describe('HierarchyCanvas', () => {
       expect(html.match(/<path /g)).toHaveLength(1)
     })
   }
+  it('is a tab stop with a ring, unless the caller says otherwise', () => {
+    const draw = (tabIndex?: number) =>
+      renderToString(<HierarchyCanvas items={items} orientation="vertical" renderItem={(id) => id}
+        {...(tabIndex === undefined ? {} : { tabIndex })} />)
+    expect(draw()).toContain('tabindex="0"')
+    expect(draw()).toContain('focus-visible:[outline:2px')
+    expect(draw(-1)).toContain('tabindex="-1"')
+  })
   it('accepts empty forests and rejects invalid scale', () => {
     expect(renderToString(<HierarchyCanvas items={[]} orientation="vertical" renderItem={() => null} />)).not.toContain('<path ')
     for (const scale of [0, -1, Infinity, NaN]) {

@@ -1,8 +1,10 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { useFramework, Framework } from './framework-context'
-import { codeToHtml } from 'shiki'
+import { useEffect, useState, type CSSProperties } from 'react'
+import { CopyButton } from './copy-button'
+import { useFramework, type Framework } from './framework-context'
+import { FrameworkTabs, frameworkNames } from './framework-tabs'
+import { highlight } from './highlight'
 
 interface CodeBlockProps {
   code?: string
@@ -11,111 +13,96 @@ interface CodeBlockProps {
   showLineNumbers?: boolean
 }
 
-export function CodeBlock({ code, frameworks, language = 'tsx', showLineNumbers = false }: CodeBlockProps) {
-  const [copied, setCopied] = useState(false)
-  const [html, setHtml] = useState<string>('')
-  const { framework } = useFramework()
+/** The theme's own text colours, so that code changes with the page around it. */
+const colours = {
+  '--code-foreground': 'hsl(var(--foreground))',
+  '--code-background': 'transparent',
+  '--code-token-comment': 'hsl(var(--muted-foreground))',
+  '--code-token-punctuation': 'hsl(var(--muted-foreground))',
+  '--code-token-keyword': 'hsl(var(--primary-text))',
+  '--code-token-string': 'hsl(var(--success-text))',
+  '--code-token-string-expression': 'hsl(var(--success-text))',
+  '--code-token-constant': 'hsl(var(--warning-text))',
+  '--code-token-function': 'hsl(var(--info-text))',
+  '--code-token-parameter': 'hsl(var(--foreground))',
+  '--code-token-link': 'hsl(var(--primary-text))',
+} as CSSProperties
 
-  const displayCode = frameworks?.[framework] || code || ''
+const languageNames: Record<string, string> = {
+  bash: 'Shell',
+  css: 'CSS',
+  javascript: 'JavaScript',
+  json: 'JSON',
+  text: 'Text',
+  ts: 'TypeScript',
+  tsx: 'TSX',
+}
+
+/** A page writes a comment where there is no example to show yet. */
+const isWritten = (code?: string) => Boolean(code && !/^\s*<!--[^>]*(pending|available via)[^>]*-->\s*$/.test(code))
+
+export function CodeBlock({ code, frameworks, language = 'tsx', showLineNumbers = false }: CodeBlockProps) {
+  const { framework } = useFramework()
+  const options = (Object.keys(frameworks ?? {}) as Framework[]).filter((name) => isWritten(frameworks?.[name]))
+  const shown = options.includes(framework) ? framework : options[0]
+  const source = ((shown && frameworks?.[shown]) || code || '').trim()
+  const lang = shown === 'astro' ? 'astro' : language
+  const [drawn, setDrawn] = useState({ source: '', html: '' })
 
   useEffect(() => {
-    let isMounted = true
-    async function highlight() {
-      if (!displayCode) {
-        if (isMounted) setHtml('')
-        return
-      }
-      try {
-        const highlighted = await codeToHtml(displayCode, {
-          lang: language,
-          theme: 'github-dark',
-        })
-        if (isMounted) {
-          // Remove the outer <pre> and <code> wrappers shiki adds, 
-          // because we provide our own custom wrapper structure below.
-          // Or we can just render Shiki's output directly inside our container.
-          // Shiki outputs <pre class="shiki github-dark" ...><code>...</code></pre>
-          setHtml(highlighted)
-        }
-      } catch (e) {
-        if (isMounted) setHtml(`<pre><code class="block px-5 font-mono text-zinc-200 whitespace-pre">${displayCode}</code></pre>`)
-      }
+    let wanted = true
+    if (!source) return
+    highlight(source, lang).then((html) => {
+      if (wanted) setDrawn({ source, html })
+    })
+    return () => {
+      wanted = false
     }
-    highlight()
-    return () => { isMounted = false }
-  }, [displayCode, language])
+  }, [source, lang])
 
-  const handleCopy = async () => {
-    if (!displayCode) return
-    try {
-      await navigator.clipboard.writeText(displayCode)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    } catch {
-      const textarea = document.createElement('textarea')
-      textarea.value = displayCode
-      document.body.appendChild(textarea)
-      textarea.select()
-      document.execCommand('copy')
-      document.body.removeChild(textarea)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    }
-  }
-
-  if (!displayCode) {
+  if (!source) {
     return (
-      <div className="rounded-xl bg-zinc-950 p-6 text-sm text-zinc-500 italic text-center dark:bg-zinc-900 ring-1 ring-white/10">
-        Code example not yet available for {framework}.
-      </div>
+      <p className="rounded-[var(--card-radius,var(--radius))] border border-dashed border-border px-5 py-8 text-center text-sm text-muted-foreground">
+        No example for {frameworkNames[framework]} yet.
+      </p>
     )
   }
 
+  const html = drawn.source === source ? drawn.html : ''
+
   return (
     <div
-      className="group relative rounded-xl bg-[#24292e] overflow-hidden ring-1 ring-white/10"
       data-highlighted={html ? 'true' : 'pending'}
+      style={colours}
+      className="overflow-hidden rounded-[var(--card-radius,var(--radius))] border border-border bg-card"
     >
-      {/* Header bar */}
-      <div className="flex items-center justify-between border-b border-white/5 px-4 py-2.5">
-        <div className="flex items-center gap-2">
-          <div className="flex gap-1.5">
-            <div className="h-3 w-3 rounded-full bg-white/10" />
-            <div className="h-3 w-3 rounded-full bg-white/10" />
-            <div className="h-3 w-3 rounded-full bg-white/10" />
+      <div className="flex h-11 items-center justify-between gap-3 border-b border-border pl-4 pr-1.5">
+        {shown && options.length > 1 ? (
+          <div className="-ml-2">
+            <FrameworkTabs value={shown} options={options} />
           </div>
-        </div>
-        <div className="flex items-center gap-3">
-          <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-500">{language}</span>
-          <button
-            onClick={handleCopy}
-            className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs text-zinc-400 transition-all hover:bg-white/5 hover:text-zinc-200"
-          >
-            {copied ? (
-              <>
-                <svg className="h-3.5 w-3.5 text-emerald-400" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" />
-                </svg>
-                <span className="text-emerald-400">Copied</span>
-              </>
-            ) : (
-              <>
-                <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M15.666 3.888A2.25 2.25 0 0 0 13.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 0 1-.75.75H9.75a.75.75 0 0 1-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 0 1-2.25 2.25H6.75A2.25 2.25 0 0 1 4.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 0 1 1.927-.184" />
-                </svg>
-                Copy
-              </>
-            )}
-          </button>
-        </div>
-      </div>
-      {/* Code content */}
-      <div className="overflow-x-auto text-[13px] leading-relaxed [&>pre]:!bg-transparent [&>pre]:!p-4 [&_code]:!font-mono [&_code]:!text-[13px]">
-        {html ? (
-          <div dangerouslySetInnerHTML={{ __html: html }} />
         ) : (
-          <pre className="py-4">
-            <code className="block px-5 font-mono text-zinc-200 whitespace-pre">{displayCode}</code>
+          <span className="text-xs font-medium text-muted-foreground">
+            {shown ? frameworkNames[shown] : (languageNames[language] ?? language)}
+          </span>
+        )}
+        <CopyButton text={source} label="Copy the code" />
+      </div>
+      <div
+        tabIndex={0}
+        role="region"
+        aria-label="Code"
+        className={`overflow-x-auto p-4 text-[0.8125rem] leading-[1.65] [scrollbar-color:hsl(var(--border))_transparent] [scrollbar-width:thin] focus-visible:[outline-offset:-2px] [&_code]:block [&_code]:w-max [&_code]:min-w-full ${
+          showLineNumbers
+            ? '[counter-reset:line] [&_.line]:before:mr-5 [&_.line]:before:inline-block [&_.line]:before:w-5 [&_.line]:before:text-right [&_.line]:before:text-muted-foreground [&_.line]:before:content-[counter(line)] [&_.line]:before:[counter-increment:line]'
+            : ''
+        }`}
+      >
+        {html ? (
+          <div dangerouslySetInnerHTML={{ __html: html.replace(' tabindex="0"', '') }} />
+        ) : (
+          <pre>
+            <code>{source}</code>
           </pre>
         )}
       </div>

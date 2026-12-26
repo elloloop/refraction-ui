@@ -81,7 +81,7 @@ describe('CollapsibleRail (SSR)', () => {
     )
     expect(collapse).toContain('aria-label="Collapse to icons"')
     expect(collapse).toContain('aria-expanded="true"')
-    expect(collapse).toContain('bg-tertiary')
+    expect(collapse).toContain('bg-[var(--rfr-collapsible-rail-toggle-tertiary-bg')
   })
 
   it('hides the chevron from assistive tech and mirrors it in right-to-left text', () => {

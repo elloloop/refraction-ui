@@ -2,6 +2,10 @@
 import {
   createCodeEditor,
   codeEditorVariants,
+  codeEditorHeaderStyles,
+  codeEditorActionsStyles,
+  codeEditorActionStyles,
+  codeEditorInputStyles,
   type CodeEditorTheme,
 } from '@refraction-ui/code-editor'
 import { cn } from '@refraction-ui/shared'
@@ -29,23 +33,24 @@ const {
 
 const api = createCodeEditor({ value, language, readOnly, theme })
 const containerClasses = cn(codeEditorVariants({ theme }), className)
+// A text area shows what is between its tags, less the first line break.
+const content = value.startsWith('\n') ? `\n${value}` : value
 ---
 
 <div
   data-rfr-code-editor
   class={containerClasses}
-  {...api.dataAttributes}
-  {...props}
+  {...{ ...api.dataAttributes, ...props }}
 >
-  <div class="flex items-center justify-between px-3 py-2 border-b bg-muted/50 text-xs text-muted-foreground">
-    <span data-rfr-code-editor-lang>{api.getLanguageLabel()}</span>
+  <div class={codeEditorHeaderStyles}>
+    <span class="min-w-0 truncate" data-rfr-code-editor-lang>{api.getLanguageLabel()}</span>
     {actions && actions.length > 0 && (
-      <div class="flex gap-1" data-rfr-code-editor-actions>
+      <div class={codeEditorActionsStyles} data-rfr-code-editor-actions>
         {(actions || []).map((action) => (
           <button
             type="button"
             data-rfr-code-editor-action={action.label}
-            class="px-2 py-1 rounded text-xs hover:bg-muted transition-colors"
+            class={codeEditorActionStyles}
           >
             {action.label}
           </button>
@@ -55,10 +60,9 @@ const containerClasses = cn(codeEditorVariants({ theme }), className)
   </div>
   <textarea
     data-rfr-code-editor-textarea
-    value={value}
     readonly={readOnly}
     placeholder={placeholder}
-    class="flex-1 w-full p-4 bg-transparent resize-none outline-none font-mono min-h-[200px]"
+    class={codeEditorInputStyles}
     spellcheck="false"
     autocapitalize="off"
     autocomplete="off"
@@ -67,6 +71,7 @@ const containerClasses = cn(codeEditorVariants({ theme }), className)
     aria-multiline={api.ariaProps['aria-multiline']}
     aria-label={api.ariaProps['aria-label']}
     aria-readonly={readOnly ? true : undefined}
+    set:text={content}
   />
 </div>
 
@@ -89,17 +94,19 @@ const containerClasses = cn(codeEditorVariants({ theme }), className)
         )
       })
 
-      // Tab key support: insert tab character instead of moving focus
+      // Tab indents. Escape before it, or Shift with it, moves the focus on:
+      // otherwise the keyboard could never leave the code.
+      let leaving = false
+      textarea.addEventListener('blur', () => {
+        leaving = false
+      })
       textarea.addEventListener('keydown', (e) => {
-        if (e.key === 'Tab') {
+        if (e.key === 'Tab' && !e.shiftKey && !leaving && !textarea.readOnly) {
           e.preventDefault()
-          const start = textarea.selectionStart
-          const end = textarea.selectionEnd
-          const value = textarea.value
-          textarea.value = value.substring(0, start) + '  ' + value.substring(end)
-          textarea.selectionStart = textarea.selectionEnd = start + 2
+          textarea.setRangeText('  ', textarea.selectionStart, textarea.selectionEnd, 'end')
           textarea.dispatchEvent(new Event('input', { bubbles: true }))
         }
+        leaving = e.key === 'Escape'
       })
 
       // Action button click handlers

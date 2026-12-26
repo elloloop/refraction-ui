@@ -244,16 +244,17 @@ describe('ARIA props', () => {
 describe('calendar styles', () => {
   it('exports calendarVariants', () => {
     const classes = calendarVariants()
-    expect(classes).toContain('p-3')
-    expect(classes).toContain('rounded-md')
+    expect(classes).toContain('p-[var(--rfr-calendar-padding,0.75rem)]')
+    expect(classes).toContain('rounded-[var(--rfr-calendar-radius,var(--card-radius,var(--radius)))]')
   })
 
   it('exports dayVariants with states', () => {
-    expect(dayVariants({ state: 'selected' })).toContain('bg-primary')
-    expect(dayVariants({ state: 'today' })).toContain('bg-accent')
+    expect(dayVariants({ state: 'selected' })).toContain('bg-[var(--rfr-calendar-day-bg-selected,hsl(var(--primary)))]')
+    expect(dayVariants({ state: 'today' })).toContain('bg-[var(--rfr-calendar-day-bg-today,hsl(var(--accent)))]')
     expect(dayVariants({ state: 'disabled' })).toContain('cursor-not-allowed')
-    expect(dayVariants({ state: 'outside' })).toContain('opacity-50')
-    expect(dayVariants({ state: 'default' })).toContain('hover:bg-accent')
+    expect(dayVariants({ state: 'disabled' })).toContain('opacity-[var(--rfr-calendar-disabled-opacity,var(--disabled-opacity,0.5))]')
+    expect(dayVariants({ state: 'outside' })).toContain('text-[color:var(--rfr-calendar-day-fg-outside,hsl(var(--muted-foreground)))]')
+    expect(dayVariants({ state: 'default' })).toContain('enabled:hover:bg-[var(--rfr-calendar-day-bg-hover,hsl(var(--accent)))]')
   })
 })
 

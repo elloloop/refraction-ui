@@ -65,52 +65,86 @@ const paneHeaderProps = [
   },
 ]
 
-const usageCode = `import { PaneHeader, paneHeaderHeightStyle } from '@refraction-ui/react'
+const usageCode = `import { Avatar, AvatarFallback, AvatarImage, Button, PaneHeader } from '@refraction-ui/react'
+import { BackIcon, MoreIcon, PhoneIcon } from './icons'
 
-export function Conversation() {
+export function Conversation({ onBack, onCall }) {
   return (
-    // Share one height across every pane so the rules line up.
-    <div style={paneHeaderHeightStyle('3.5rem')} className="flex">
-      <section aria-labelledby="chat-title" className="min-w-0 flex-1">
-        <PaneHeader
-          id="chat"
-          leading={<BackButton />}
-          avatar={<ContactAvatar />}
-          title="Ana Ruiz"
-          subtitle="Online"
-          onTitleTap={openDetails}
-          titleTapHint="Show contact details"
-          actions={<CallButton />}
-        />
-        {/* messages */}
-      </section>
-    </div>
+    <section aria-labelledby="chat-title">
+      <PaneHeader
+        id="chat"
+        leading={
+          <Button variant="ghost" size="icon" className="size-11" aria-label="Back" onClick={onBack}>
+            <BackIcon />
+          </Button>
+        }
+        avatar={
+          <Avatar size="sm">
+            <AvatarImage src="/katherine.jpg" alt="" />
+            <AvatarFallback>KJ</AvatarFallback>
+          </Avatar>
+        }
+        title="Katherine Johnson"
+        subtitle="Online"
+        actions={
+          <>
+            <Button variant="ghost" size="icon" className="size-11" aria-label="Start call" onClick={onCall}>
+              <PhoneIcon />
+            </Button>
+            <Button variant="ghost" size="icon" className="size-11" aria-label="More options">
+              <MoreIcon />
+            </Button>
+          </>
+        }
+      />
+      {/* the messages */}
+    </section>
   )
 }`
 
-const sharedHeightCode = `/* Or in CSS — set it once on the split view (or :root). */
-.split-view {
-  --pane-header-height: 3.5rem;
+const sharedHeightCode = `import { PaneHeader, paneHeaderHeightStyle } from '@refraction-ui/react'
+
+export function SplitView() {
+  return (
+    <div style={paneHeaderHeightStyle('3.75rem')} className="grid grid-cols-[1fr_1.5fr_1fr]">
+      <section aria-labelledby="inbox-title">
+        <PaneHeader id="inbox" title="Inbox" />
+      </section>
+      <section aria-labelledby="team-title">
+        <PaneHeader id="team" title="Design team" subtitle="8 members" />
+      </section>
+      <section aria-labelledby="thread-title">
+        <PaneHeader id="thread" title="Thread" subtitle="Design team" />
+      </section>
+    </div>
+  )
 }`
 
 function Code({ children }: { children: React.ReactNode }) {
   return <code className="text-xs bg-muted px-1 rounded">{children}</code>
 }
 
+const brandCode = `:root {
+  --pane-header-height: 3rem;
+  --rfr-pane-header-bg: hsl(var(--muted));
+  --rfr-pane-header-title-font-size: 1rem;
+  --rfr-pane-header-padding-x: 0.75rem;
+}`
+
 export default function PaneHeaderPage() {
   return (
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Pane Header</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          The bar across the top of a pane: a back control, avatar, title and subtitle, and actions.
-          Every pane header shares one height, so in a split view (a list beside a conversation
-          beside a thread) the rule underneath runs straight across.
+          The bar across the top of a pane: a back button, a picture, a title with a line below it, and
+          actions. Side by side, all pane headers share one height, so the line under them runs straight
+          across.
         </p>
       </div>
 
@@ -123,37 +157,6 @@ export default function PaneHeaderPage() {
         <PaneHeaderExamples section="basic" />
       </section>
 
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Tappable title</h2>
-        <p className="text-sm text-muted-foreground">
-          With <Code>onTitleTap</Code>, the avatar, title and subtitle become one button, for example
-          to open a details panel. It is named by the title, and the subtitle and{' '}
-          <Code>titleTapHint</Code> describe it.
-        </p>
-        <PaneHeaderExamples section="tappable" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Split view: a shared height</h2>
-        <p className="text-sm text-muted-foreground">
-          Headers read the <Code>--pane-header-height</Code> custom property (default{' '}
-          <Code>3.5rem</Code>, so it grows with the user&apos;s text size). Set it once on the
-          container with <Code>paneHeaderHeightStyle()</Code> or in CSS, and every pane lines up. Use
-          the <Code>height</Code> prop only to override a single header.
-        </p>
-        <PaneHeaderExamples section="split-view" />
-        <CodeBlock frameworks={{ react: sharedHeightCode, astro: sharedHeightCode }} />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Truncation</h2>
-        <p className="text-sm text-muted-foreground">
-          When space runs out, the title and subtitle shorten with an ellipsis. The leading control
-          and the actions keep their size.
-        </p>
-        <PaneHeaderExamples section="truncation" />
-      </section>
-
       <section className="space-y-3">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
         <InstallCommand frameworkPackages={{ react: '@refraction-ui/react' }} />
@@ -163,6 +166,49 @@ export default function PaneHeaderPage() {
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
         <CodeBlock frameworks={{ react: usageCode }} />
       </section>
+
+      <div className="h-px bg-border" />
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Title as a button</h2>
+        <p className="text-sm text-muted-foreground">
+          With <Code>onTitleTap</Code>, the avatar, title and subtitle become one button, for example
+          to open a details panel. It is named by the title, and the subtitle and{' '}
+          <Code>titleTapHint</Code> describe it.
+        </p>
+        <PaneHeaderExamples section="tappable" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Split view</h2>
+        <p className="text-sm text-muted-foreground">
+          Every header takes its height from <Code>--pane-header-height</Code>, 3.5rem unless you set it. Set
+          it once around the panes, with <Code>paneHeaderHeightStyle()</Code> or in CSS, and the lines below
+          the headers meet. The <Code>height</Code> prop changes one header alone.
+        </p>
+        <PaneHeaderExamples section="split-view" />
+        <CodeBlock frameworks={{ react: sharedHeightCode }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Long titles</h2>
+        <p className="text-sm text-muted-foreground">
+          When space runs out, the title and subtitle shorten with an ellipsis. The leading control
+          and the actions keep their size.
+        </p>
+        <PaneHeaderExamples section="truncation" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          The height, the fill, the line below and the text are custom properties. Each one left out follows the
+          theme; <code className="text-xs bg-muted px-1 rounded">paneHeaderTokens</code> lists them all.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
+      </section>
+
+      <div className="h-px bg-border" />
 
       <section className="space-y-3">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Accessibility</h2>
@@ -184,8 +230,8 @@ export default function PaneHeaderPage() {
             back control and the actions stay outside it, so no control is nested inside another.
           </li>
           <li>
-            The title button has a 44px minimum height and a visible focus ring. Its colour change on
-            hover is switched off when the user prefers reduced motion.
+            The title button is at least 44px high and has a visible focus ring. For someone who asks for
+            less motion, its colour changes at once instead of fading.
           </li>
           <li>
             Give icon-only <Code>leading</Code> and <Code>actions</Code> buttons an{' '}
@@ -195,8 +241,6 @@ export default function PaneHeaderPage() {
           </li>
         </ul>
       </section>
-
-      <div className="h-px bg-border" />
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Props</h2>

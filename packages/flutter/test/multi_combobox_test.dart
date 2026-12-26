@@ -3,7 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+import 'package:refraction_ui/src/internal/field_frame.dart';
 import 'package:refraction_ui/src/internal/multi_combobox_logic.dart';
+import 'open_sweep.dart';
+import 'theme_sweep.dart';
+import 'widget_test_helper.dart' show themed;
 
 const ada = RefractionMultiComboboxOption(
   value: 'ada',
@@ -558,4 +562,107 @@ void main() {
       lessThan(60),
     );
   });
+
+  testWidgets('with a line of chips it stays as high as an input', (
+    tester,
+  ) async {
+    for (final initial in const [
+      <RefractionMultiComboboxOption>[],
+      [ada, alan],
+    ]) {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(
+        themed(
+          RefractionMultiCombobox(options: people, defaultValue: initial),
+          width: 640,
+          theme: RefractionThemeData.minimalLight(),
+        ),
+      );
+      expect(
+        tester.getSize(find.byType(RefractionMultiCombobox)).height,
+        RefractionThemeData.minimalLight().controlHeightMd,
+        reason: '${initial.length} chosen',
+      );
+    }
+  }, variant: TargetPlatformVariant.desktop());
+
+  testWidgets("its style goes before the theme's, which goes before tokens", (
+    tester,
+  ) async {
+    final tokens = RefractionThemeData.minimalLight();
+    const own = Color(0xFF123456);
+    const branded = Color(0xFF654321);
+    Future<FieldFrame> drawn({bool inTheme = false, bool ownOne = false}) {
+      return tester
+          .pumpWidget(
+            themed(
+              RefractionMultiCombobox(
+                options: people,
+                value: const [alan],
+                style: ownOne
+                    ? const RefractionMultiComboboxStyle(borderColor: own)
+                    : null,
+              ),
+              width: 320,
+              theme: inTheme
+                  ? tokens.copyWith(
+                      componentStyles: const [
+                        RefractionMultiComboboxStyle(
+                          borderColor: branded,
+                          chipForeground: branded,
+                        ),
+                      ],
+                    )
+                  : tokens,
+            ),
+          )
+          .then((_) => tester.widget<FieldFrame>(find.byType(FieldFrame)));
+    }
+
+    Color? chip() => tester.widget<Text>(find.text('Alan Turing')).style?.color;
+
+    expect((await drawn()).borderColor, isNull);
+    expect(chip(), tokens.colors.foreground);
+    expect((await drawn(inTheme: true)).borderColor, branded);
+    expect(chip(), branded);
+    expect((await drawn(inTheme: true, ownOne: true)).borderColor, own);
+    expect(chip(), branded);
+  });
+
+  expectReadableInEveryTheme(
+    'a multi combobox, empty and with chips',
+    () => const Column(
+      children: [
+        RefractionMultiCombobox(options: people, placeholder: 'Add people'),
+        RefractionMultiCombobox(
+          options: people,
+          defaultValue: [ada, alan, grace],
+          placeholder: 'Add people',
+        ),
+      ],
+    ),
+  );
+
+  for (final (name, child) in const [
+    (
+      'its rows',
+      RefractionMultiCombobox(
+        options: [ada, alan, grace],
+        defaultValue: [alan],
+      ),
+    ),
+    ('nothing found', RefractionMultiCombobox(options: [])),
+    ('loading', RefractionMultiCombobox(options: [], loading: true)),
+    (
+      'no more to choose',
+      RefractionMultiCombobox(options: [ada], defaultValue: [ada], max: 1),
+    ),
+  ]) {
+    expectReadableWhenOpen('a multi combobox that shows $name', () => child, (
+      tester,
+    ) async {
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+    });
+  }
 }

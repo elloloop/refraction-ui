@@ -1,6 +1,14 @@
 import * as React from 'react'
 import { cn } from '@refraction-ui/shared'
-import { parseHeadings, observeHeadings, TocItem } from '@refraction-ui/table-of-contents'
+import {
+  parseHeadings,
+  observeHeadings,
+  getTableOfContentsDepth,
+  tableOfContentsStyles,
+  tableOfContentsListStyles,
+  tableOfContentsLinkVariants,
+  type TocItem,
+} from '@refraction-ui/table-of-contents'
 
 export interface TableOfContentsProps extends React.HTMLAttributes<HTMLDivElement> {
   containerRef?: React.RefObject<HTMLElement | null>
@@ -35,27 +43,25 @@ export const TableOfContents = React.forwardRef<HTMLDivElement, TableOfContentsP
     }
 
     return (
-      <nav ref={ref} className={cn("space-y-1", className)} {...props}>
-        <ul className="m-0 list-none p-0">
-          {headings.map((heading) => (
-            <li
-              key={heading.id}
-              className={cn(
-                "py-1",
-                heading.level === 3 ? "pl-4" : heading.level === 4 ? "pl-8" : ""
-              )}
-            >
-              <a
-                href={`#${heading.id}`}
-                className={cn(
-                  "block text-sm transition-colors hover:text-foreground",
-                  activeId === heading.id ? "font-medium text-foreground" : "text-muted-foreground"
-                )}
-              >
-                {heading.text}
-              </a>
-            </li>
-          ))}
+      <nav ref={ref} aria-label="Table of contents" className={cn(tableOfContentsStyles, className)} {...props}>
+        <ul className={tableOfContentsListStyles}>
+          {headings.map((heading) => {
+            const active = activeId === heading.id
+            return (
+              <li key={heading.id}>
+                <a
+                  href={`#${heading.id}`}
+                  aria-current={active ? 'location' : undefined}
+                  className={tableOfContentsLinkVariants({
+                    active: active ? 'true' : 'false',
+                    depth: getTableOfContentsDepth(heading.level),
+                  })}
+                >
+                  {heading.text}
+                </a>
+              </li>
+            )
+          })}
         </ul>
       </nav>
     )

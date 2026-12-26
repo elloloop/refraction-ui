@@ -28,6 +28,8 @@
   },
   "dependencies": {
     "@refraction-ui/data-table": "workspace:*",
+    "@refraction-ui/react-checkbox": "workspace:*",
+    "@refraction-ui/react-pagination": "workspace:*",
     "@refraction-ui/shared": "workspace:*"
   },
   "peerDependencies": {

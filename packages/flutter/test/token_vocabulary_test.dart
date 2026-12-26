@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+import 'package:refraction_ui/src/theme/hsl_color.dart';
 
 /// A palette that sets only the original base tokens, used to prove the
 /// extended roles derive sensible defaults with no explicit values supplied.
@@ -51,7 +52,10 @@ void main() {
         _bare.primarySoft,
         Color.lerp(_bare.background, _bare.primary, 0.12),
       );
-      expect(_bare.primarySoftForeground, _bare.primary);
+      expect(
+        _bare.primarySoftForeground,
+        ColorMath.readableOn(_bare.primary, [_bare.primarySoft]),
+      );
     });
 
     test('primaryGradient defaults to a flat [primary, primary]', () {
@@ -65,7 +69,10 @@ void main() {
         _bare.tertiarySoft,
         Color.lerp(_bare.background, _bare.secondary, 0.12),
       );
-      expect(_bare.tertiarySoftForeground, _bare.secondary);
+      expect(
+        ColorMath.contrast(_bare.tertiarySoftForeground, _bare.tertiarySoft),
+        greaterThanOrEqualTo(4.5),
+      );
     });
 
     test('ink/surface roles fall back to muted tokens', () {
@@ -73,27 +80,59 @@ void main() {
       expect(_bare.surfaceSubtle, _bare.muted);
     });
 
-    test('borderSubtle is the border pulled halfway to the background', () {
+    test('borderSubtle is the border pulled to the surface nearer to it', () {
+      const line = Color(0xFF404040);
+      const black = Color(0xFF000000);
+      const raised = Color(0xFF202020);
+      Color hairline(Color card) =>
+          (_bare.copyWith(border: line, background: black, card: card)
+                  as RefractionColors)
+              .borderSubtle;
+      expect(hairline(raised), Color.lerp(line, raised, 0.375));
       expect(
-        _bare.borderSubtle,
-        Color.lerp(_bare.border, _bare.background, 0.5),
+        hairline(const Color(0xFFFFFFFF)),
+        Color.lerp(line, black, 0.375),
       );
     });
 
-    test('status roles derive from success/warning with white foregrounds', () {
-      const white = Color(0xFFFFFFFF);
+    for (final (name, colors) in _palettes) {
+      test('muted and borderSubtle can be seen on a card in $name', () {
+        double step(Color color) => ColorMath.contrast(color, colors.card);
+        expect(step(colors.muted), greaterThan(1.05));
+        expect(step(colors.borderSubtle), greaterThan(1.05));
+        if (name.endsWith('Dark')) {
+          expect(step(colors.muted), greaterThan(1.15));
+          expect(step(colors.borderSubtle), greaterThan(1.07));
+        }
+        expect(
+          ColorMath.contrast(colors.mutedForeground, colors.muted),
+          greaterThanOrEqualTo(4.5),
+        );
+      });
+    }
+
+    test('status roles derive from success/warning with readable foregrounds', () {
       expect(_bare.positive, _bare.success);
-      expect(_bare.positiveForeground, white);
+      expect(
+        _bare.positiveForeground,
+        ColorMath.onColor(_bare.positive),
+      );
       expect(_bare.caution, _bare.warning);
-      expect(_bare.cautionForeground, white);
+      expect(
+        _bare.cautionForeground,
+        ColorMath.onColor(_bare.caution),
+      );
       expect(_bare.done, _bare.success);
       expect(_bare.pending, _bare.warning);
-      expect(_bare.pendingForeground, white);
+      expect(
+        _bare.pendingForeground,
+        ColorMath.onColor(_bare.pending),
+      );
     });
 
     test('neutral role derives a hue-independent gray', () {
       expect(_bare.neutral, _bare.mutedForeground);
-      expect(_bare.neutralForeground, _bare.foreground);
+      expect(_bare.neutralForeground, ColorMath.onColor(_bare.neutral));
     });
 
     test('chart ramp seeds five distinct categorical colors from primary', () {

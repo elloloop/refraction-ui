@@ -140,7 +140,7 @@ describe('AvatarGroup photos (React, jsdom)', () => {
   it('keeps the presence dot whatever happens to the photo', async () => {
     settled.set('/ada.png', 0)
     await hydrate(<AvatarGroup users={[ADA]} />)
-    expect(avatar('Ada').querySelector('.bg-success')).not.toBeNull()
+    expect(avatar('Ada').querySelector('[class*="--rfr-presence-indicator-online-bg"]')).not.toBeNull()
   })
 })
 

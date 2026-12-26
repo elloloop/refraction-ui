@@ -4,6 +4,7 @@ import * as React from 'react'
 import { MessageRow, type MessageRowAction } from '@refraction-ui/react-message-row'
 import { Avatar, AvatarFallback } from '@refraction-ui/react-avatar'
 import { Badge } from '@refraction-ui/react-badge'
+import { Button } from '@refraction-ui/react-button'
 import { IconButton } from '@refraction-ui/react-icon-button'
 import { ReactionBar } from '@refraction-ui/react-reaction-bar'
 
@@ -61,7 +62,7 @@ const TrashIcon = () => (
   </Glyph>
 )
 
-function Person({ initials }: { initials: string }) {
+export function Person({ initials }: { initials: string }) {
   return (
     <Avatar size="sm">
       <AvatarFallback>{initials}</AvatarFallback>
@@ -71,7 +72,7 @@ function Person({ initials }: { initials: string }) {
 
 function Frame({ children }: { children: React.ReactNode }) {
   // Top padding leaves room for the toolbar, which floats above the first row.
-  return <div className="rounded-xl border border-border bg-card px-2 pb-4 pt-8">{children}</div>
+  return <div className="rounded-[var(--card-radius,var(--radius))] border border-border bg-card px-2 pb-3 pt-6">{children}</div>
 }
 
 function useActionLog() {
@@ -79,7 +80,7 @@ function useActionLog() {
   return { last, log: setLast }
 }
 
-function buildActions(log: (text: string) => void): MessageRowAction[] {
+export function buildActions(log: (text: string) => void): MessageRowAction[] {
   return [
     { icon: <ReplyIcon />, label: 'Reply', onSelected: () => log('Reply') },
     { icon: <ThreadIcon />, label: 'Reply in thread', onSelected: () => log('Reply in thread') },
@@ -89,7 +90,7 @@ function buildActions(log: (text: string) => void): MessageRowAction[] {
   ]
 }
 
-function QuickReactions({ onReact }: { onReact: (emoji: string) => void }) {
+export function QuickReactions({ onReact }: { onReact: (emoji: string) => void }) {
   return (
     <>
       {['👍', '🎉', '👀'].map((emoji) => (
@@ -224,15 +225,11 @@ function HighlightedExample() {
   const [jumps, setJumps] = React.useState(0)
   return (
     <div className="space-y-3">
-      <button
-        type="button"
-        className="rounded-md border border-border bg-background px-3 py-1.5 text-sm text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-        onClick={() => setJumps((n) => n + 1)}
-      >
+      <Button variant="outline" size="sm" onClick={() => setJumps((n) => n + 1)}>
         Jump to message
-      </button>
+      </Button>
       <Frame>
-        <MessageRow authorName="Ana Lima" avatar={<Person initials="AL" />} avatarSize={AVATAR_SIZE_PX} timestamp="14:00" body="Earlier context." />
+        <MessageRow authorName="Ana Lima" avatar={<Person initials="AL" />} avatarSize={AVATAR_SIZE_PX} timestamp="14:00" body="Which platform does the Lisbon train leave from?" />
         {/* A new key remounts the row so each jump replays the highlight. */}
         <MessageRow
           key={jumps}
@@ -240,7 +237,7 @@ function HighlightedExample() {
           avatar={<Person initials="BO" />}
           avatarSize={AVATAR_SIZE_PX}
           timestamp="14:02"
-          body="This is the message you linked to."
+          body="Platform 4, at 21:43. Be there ten minutes early, they close the doors."
           highlighted={jumps > 0}
         />
       </Frame>
@@ -258,7 +255,7 @@ function GesturesExample() {
           avatar={<Person initials="AL" />}
           avatarSize={AVATAR_SIZE_PX}
           timestamp="15:30"
-          body="Click, press and hold, or right-click this row. Dragging to select text never counts as a long-press."
+          body="Click or right-click this row, or press and hold it with a finger or a pen. A held mouse button and a drag to select text never count as a long-press."
           onTap={() => log('Tap')}
           onLongPress={() => log('Long-press')}
           onContextMenu={(event) => {

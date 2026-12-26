@@ -1,5 +1,6 @@
 export {
   createMobileNav,
+  getNextMenuItemIndex,
   type MobileNavProps,
   type MobileNavState,
   type MobileNavAPI,

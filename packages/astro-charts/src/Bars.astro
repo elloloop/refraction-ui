@@ -3,10 +3,11 @@
  * Bars — bar chart rectangles, server-rendered as SVG <rect> elements.
  * Accepts pre-computed labels and values arrays.
  */
-import { createBandScale, createLinearScale, computeExtent } from '@refraction-ui/charts'
+import { formatChartValue, DEFAULT_SERIES_COLOR } from '@refraction-ui/charts'
+import { drawPart, type ChartPart } from './charts-svg.js'
 
-interface Props {
-  /** Category labels for each bar */
+interface Props extends astroHTML.JSX.HTMLAttributes {
+  /** The name of each bar, which stands under it */
   labels: string[]
   /** Numeric values for each bar */
   values: number[]
@@ -14,10 +15,24 @@ interface Props {
   boundedWidth: number
   /** Bounded height of the chart area */
   boundedHeight: number
-  /** Fill color (default 'currentColor') */
+  /**
+   * The least and the greatest value of the plot, which always holds zero; those
+   * of the data by default. Set it to end the axis on a round number.
+   */
+  yDomain?: [number, number]
+  /** Fill color (default: the theme's first chart color) */
   fill?: string
-  /** Band padding ratio (default 0.1) */
+  /** Share of each band that stays empty (by default the bars are also kept slim) */
   padding?: number
+  /** What the bars are of, where a chart has more than one series. It is said with their values. */
+  name?: string
+  /** What a value says beside its bar and to a screen reader. */
+  formatValue?: (value: number) => string
+  /**
+   * The names under the bars, as many as fit. An `XAxis` in the chart takes
+   * their place, and without a margin under the plot there are none.
+   */
+  showLabels?: boolean
 }
 
 const {
@@ -25,29 +40,32 @@ const {
   values,
   boundedWidth,
   boundedHeight,
-  fill = 'currentColor',
-  padding = 0.1,
+  yDomain,
+  fill = DEFAULT_SERIES_COLOR,
+  padding,
+  name,
+  formatValue = formatChartValue,
+  showLabels = true,
+  class: className,
+  ...props
 } = Astro.props
 
-const [, maxVal] = computeExtent(values)
-const xScale = createBandScale(labels, [0, boundedWidth], padding)
-const yScale = createLinearScale([0, maxVal], [boundedHeight, 0])
+const shown = labels.map((_, i) => values[i])
+const part: ChartPart = {
+  kind: 'bars',
+  labels,
+  values: shown,
+  texts: shown.map((value) => formatValue(value)),
+  width: boundedWidth,
+  height: boundedHeight,
+  yDomain,
+  padding,
+  fill,
+  name,
+  showLabels,
+}
 ---
 
-<g data-rfr-chart-bars>
-  {labels.map((label, i) => {
-    const barX = xScale(label)
-    const barY = yScale(values[i])
-    const barHeight = boundedHeight - barY
-    const barWidth = xScale.bandwidth()
-    return (
-      <rect
-        x={barX}
-        y={barY}
-        width={barWidth}
-        height={barHeight}
-        fill={fill}
-      />
-    )
-  })}
+<g data-rfr-chart-bars data-rfr-chart-part={JSON.stringify(part)} class={className} {...props}>
+  <Fragment set:html={drawPart(part).html} />
 </g>

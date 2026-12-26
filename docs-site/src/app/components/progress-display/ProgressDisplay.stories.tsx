@@ -1,3 +1,4 @@
+import * as React from 'react'
 import {
   StatsGrid,
   ProgressBar,
@@ -28,9 +29,9 @@ export const Stats = {
 export const ProgressBarSizes = {
   render: () => (
     <div className="w-72 space-y-3">
-      <ProgressBar value={45} size="sm" />
-      <ProgressBar value={60} />
-      <ProgressBar value={90} size="lg" />
+      <ProgressBar value={45} size="sm" aria-label="Small" />
+      <ProgressBar value={60} aria-label="Medium" />
+      <ProgressBar value={90} size="lg" aria-label="Large" />
     </div>
   ),
 }
@@ -39,10 +40,107 @@ export const Badges = {
   render: () => (
     <BadgeDisplay
       badges={[
-        { name: 'Early Adopter', icon: '🌟', isUnlocked: true },
-        { name: 'Top Contributor', icon: '🏆', isUnlocked: true },
-        { name: 'Beta Tester', icon: '🧪', isUnlocked: false },
+        { name: 'Early Adopter', description: 'Joined in the first month', icon: '🌟', isUnlocked: true },
+        { name: 'Top Contributor', description: 'Ten accepted changes', icon: '🏆', isUnlocked: true },
+        { name: 'Beta Tester', description: 'Tried a feature early', icon: '🧪', isUnlocked: false },
       ]}
     />
+  ),
+}
+
+const stats = [
+  { label: 'Users', value: '1,234' },
+  { label: 'Sessions', value: 5120, color: 'primary' },
+  { label: 'Revenue', value: '$12.4k', color: 'success' },
+  { label: 'Pending', value: 7, color: 'warning' },
+  { label: 'Errors', value: 23, color: 'destructive' },
+]
+
+const badges = [
+  { name: 'Early Adopter', description: 'Joined in the first month', icon: '🌟', isUnlocked: true },
+  { name: 'Top Contributor', description: 'Ten accepted changes', icon: '🏆', isUnlocked: true },
+  { name: 'Beta Tester', description: 'Tried a feature early', icon: '🧪', isUnlocked: false },
+  { name: 'Hundred days in a row', description: 'Came back every day', icon: '🔥', isUnlocked: false },
+]
+
+function Case({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <figure className="min-w-0">
+      <figcaption className="mb-3 text-sm text-muted-foreground">{title}</figcaption>
+      {children}
+    </figure>
+  )
+}
+
+export const Everything = {
+  render: () => (
+    <div className="grid max-w-2xl gap-10">
+      <Case title="Stats in each colour">
+        <StatsGrid stats={stats} />
+      </Case>
+      <Case title="Stats with icons">
+        <StatsGrid
+          stats={[
+            { label: 'Day streak', value: 7, icon: '🔥', color: 'warning' },
+            { label: 'Lessons', value: 18, icon: '📘' },
+            { label: 'Accuracy', value: '94%', icon: '🎯', color: 'success' },
+          ]}
+        />
+      </Case>
+      <Case title="Bars: small, medium, large, empty, full">
+        <div className="space-y-4">
+          <ProgressBar value={45} size="sm" aria-label="Small" />
+          <ProgressBar value={60} aria-label="Medium" />
+          <ProgressBar value={90} size="lg" aria-label="Large" />
+          <ProgressBar value={0} aria-label="Empty" />
+          <ProgressBar value={100} aria-label="Full" />
+        </div>
+      </Case>
+      <Case title="Badges, unlocked and locked">
+        <BadgeDisplay badges={badges} />
+      </Case>
+      <Case title="In little room">
+        <div className="w-64 space-y-4">
+          <StatsGrid stats={[...stats.slice(0, 3), { label: 'Requests answered', value: '1,284,000,000,000' }]} />
+          <BadgeDisplay badges={badges} />
+        </div>
+      </Case>
+    </div>
+  ),
+}
+
+export const Branded = {
+  render: () => (
+    <div
+      className="grid max-w-xl gap-6"
+      style={
+        {
+          '--rfr-progress-display-gap': '2px',
+          '--rfr-progress-display-stat-bg': 'hsl(var(--muted))',
+          '--rfr-progress-display-stat-border-width': '0px',
+          '--rfr-progress-display-stat-radius': '0px',
+          '--rfr-progress-display-stat-shadow': 'none',
+          '--rfr-progress-display-stat-font-weight': '300',
+          '--rfr-progress-display-stat-font-size': '2.25rem',
+          '--rfr-progress-display-stat-label-fg': 'hsl(var(--foreground))',
+          '--rfr-progress-display-bar-bg': 'hsl(var(--foreground))',
+          '--rfr-progress-display-bar-radius': '0px',
+          '--rfr-progress-display-bar-height': '2px',
+          '--rfr-progress-display-badge-radius': '0px',
+          '--rfr-progress-display-badge-shadow': 'none',
+          '--rfr-progress-display-badge-border': 'hsl(var(--foreground))',
+        } as React.CSSProperties
+      }
+    >
+      <StatsGrid
+        stats={[
+          { label: 'Users', value: '1,234' },
+          { label: 'Sessions', value: 5120 },
+          { label: 'Revenue', value: '$12.4k' },
+        ]}
+      />
+      <ProgressBar value={60} aria-label="Course" />
+      <BadgeDisplay badges={badges.slice(1, 4)} />
+    </div>
   ),
 }

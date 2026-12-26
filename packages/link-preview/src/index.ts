@@ -29,6 +29,7 @@ export {
 } from './link-preview.js'
 
 export {
+  linkPreviewTokens,
   linkPreviewVariants,
   linkPreviewCardVariants,
   linkPreviewMediaVariants,

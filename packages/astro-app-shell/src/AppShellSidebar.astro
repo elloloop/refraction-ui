@@ -2,25 +2,21 @@
 /**
  * AppShellSidebar — sidebar navigation area within the AppShell.
  */
-import { cn } from '@refraction-ui/shared'
+import { appShellSidebarVariants } from '@refraction-ui/app-shell'
+import { cn, generateId } from '@refraction-ui/shared'
 
-interface Props extends astroHTML.JSX.HTMLAttributes {}
+interface Props extends astroHTML.JSX.HTMLAttributes {
+  /** The side it stands on, as given to the shell (default 'left') */
+  position?: 'left' | 'right'
+}
 
-const { class: className, ...props } = Astro.props
+const { position = 'left', class: className, ...props } = Astro.props
 ---
 
 <aside
-  role="navigation"
-  aria-label="Sidebar"
-  class={cn(
-    'flex flex-col shrink-0 overflow-y-auto overflow-x-hidden',
-    'bg-background border-r',
-    'transition-[width,transform] duration-200 ease-in-out',
-    'h-full relative w-[var(--shell-sidebar-width)]',
-    className,
-  )}
+  class={cn(appShellSidebarVariants({ position }), className)}
   data-rfr-shell-sidebar
-  {...props}
+  {...{ id: generateId('rfr-shell-sidebar'), role: 'navigation', 'aria-label': 'Sidebar', ...props }}
 >
   <slot />
 </aside>

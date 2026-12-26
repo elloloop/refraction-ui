@@ -7,17 +7,21 @@ import {
   type AvatarSize,
   type PresenceStatus,
 } from '@refraction-ui/react-avatar'
+import { portraits } from './portraits'
+
+/** The gap around a dot is in the colour behind the avatar, here that of a card. */
+const card = 'rounded-[var(--card-radius,var(--radius))] border border-border bg-card p-4 [--rfr-avatar-presence-border:hsl(var(--card))] sm:p-8'
 
 interface AvatarExamplesProps {
   section: 'sizes' | 'fallback' | 'presence'
 }
 
-const PEOPLE: { name: string; initials: string; presence: PresenceStatus; status: string }[] = [
-  { name: 'Ada Lovelace', initials: 'AL', presence: 'online', status: 'Online' },
-  { name: 'Grace Hopper', initials: 'GH', presence: 'away', status: 'Away' },
-  { name: 'Alan Turing', initials: 'AT', presence: 'busy', status: 'Busy' },
-  { name: 'Katherine Johnson', initials: 'KJ', presence: 'dnd', status: 'Do Not Disturb' },
-  { name: 'Edsger Dijkstra', initials: 'ED', presence: 'offline', status: 'Offline' },
+const PEOPLE: { name: string; initials: string; photo: string; presence: PresenceStatus; status: string }[] = [
+  { name: 'Ada Lovelace', initials: 'AL', photo: portraits.ada, presence: 'online', status: 'Online' },
+  { name: 'Grace Hopper', initials: 'GH', photo: portraits.grace, presence: 'away', status: 'Away' },
+  { name: 'Alan Turing', initials: 'AT', photo: portraits.alan, presence: 'busy', status: 'Busy' },
+  { name: 'Katherine Johnson', initials: 'KJ', photo: portraits.katherine, presence: 'dnd', status: 'Do Not Disturb' },
+  { name: 'Edsger Dijkstra', initials: 'ED', photo: portraits.edsger, presence: 'offline', status: 'Offline' },
 ]
 
 const SIZES: AvatarSize[] = ['xs', 'sm', 'md', 'lg', 'xl']
@@ -26,12 +30,13 @@ function PresenceExample() {
   return (
     <div
       data-testid="avatar-presence-example"
-      className="rounded-xl border border-border bg-card p-8 space-y-8"
+      className={`space-y-8 ${card}`}
     >
       <div className="flex flex-wrap items-end gap-6">
         {PEOPLE.map((person) => (
           <div key={person.name} className="flex flex-col items-center gap-2.5">
             <Avatar size="lg" aria-label={person.name} presence={person.presence}>
+              <AvatarImage src={person.photo} alt="" />
               <AvatarFallback>{person.initials}</AvatarFallback>
             </Avatar>
             <span className="text-xs text-muted-foreground font-medium">{person.status}</span>
@@ -42,6 +47,7 @@ function PresenceExample() {
         {SIZES.map((size) => (
           <div key={size} className="flex flex-col items-center gap-2.5">
             <Avatar size={size} aria-label={`Ada Lovelace, ${size}`} presence="online">
+              <AvatarImage src={portraits.ada} alt="" />
               <AvatarFallback>AL</AvatarFallback>
             </Avatar>
             <span className="text-xs text-muted-foreground font-medium">{size}</span>
@@ -61,38 +67,22 @@ function PresenceExample() {
 export function AvatarExamples({ section }: AvatarExamplesProps) {
   if (section === 'sizes') {
     return (
-      <div className="rounded-xl border border-border bg-card p-8">
+      <div className={card}>
         <div className="flex flex-wrap items-end gap-6">
-          <div className="flex flex-col items-center gap-2.5">
-            <Avatar size="xs">
-              <AvatarFallback>XS</AvatarFallback>
-            </Avatar>
-            <span className="text-xs text-muted-foreground font-medium">xs</span>
-          </div>
-          <div className="flex flex-col items-center gap-2.5">
-            <Avatar size="sm">
-              <AvatarFallback>SM</AvatarFallback>
-            </Avatar>
-            <span className="text-xs text-muted-foreground font-medium">sm</span>
-          </div>
-          <div className="flex flex-col items-center gap-2.5">
-            <Avatar size="md">
-              <AvatarFallback>MD</AvatarFallback>
-            </Avatar>
-            <span className="text-xs text-muted-foreground font-medium">md</span>
-          </div>
-          <div className="flex flex-col items-center gap-2.5">
-            <Avatar size="lg">
-              <AvatarFallback>LG</AvatarFallback>
-            </Avatar>
-            <span className="text-xs text-muted-foreground font-medium">lg</span>
-          </div>
-          <div className="flex flex-col items-center gap-2.5">
-            <Avatar size="xl">
-              <AvatarFallback>XL</AvatarFallback>
-            </Avatar>
-            <span className="text-xs text-muted-foreground font-medium">xl</span>
-          </div>
+          {SIZES.map((size) => (
+            <div key={size} className="flex flex-col items-center gap-2.5">
+              <div className="flex items-center gap-2">
+                <Avatar size={size}>
+                  <AvatarImage src={portraits.katherine} alt="Katherine Johnson" />
+                  <AvatarFallback>KJ</AvatarFallback>
+                </Avatar>
+                <Avatar size={size}>
+                  <AvatarFallback>GH</AvatarFallback>
+                </Avatar>
+              </div>
+              <span className="text-xs text-muted-foreground font-medium">{size}</span>
+            </div>
+          ))}
         </div>
       </div>
     )
@@ -100,27 +90,33 @@ export function AvatarExamples({ section }: AvatarExamplesProps) {
 
   if (section === 'fallback') {
     return (
-      <div className="rounded-xl border border-border bg-card p-8">
+      <div className={card}>
         <div className="flex flex-wrap items-center gap-6">
           <div className="flex flex-col items-center gap-2.5">
             <Avatar size="lg">
-              <AvatarImage src="https://i.pravatar.cc/150?u=a" alt="User avatar" />
-              <AvatarFallback>JD</AvatarFallback>
+              <AvatarImage src={portraits.ada} alt="Ada Lovelace" />
+              <AvatarFallback>AL</AvatarFallback>
             </Avatar>
-            <span className="text-xs text-muted-foreground font-medium">With Image</span>
+            <span className="text-xs text-muted-foreground font-medium">Photo</span>
           </div>
           <div className="flex flex-col items-center gap-2.5">
             <Avatar size="lg">
-              <AvatarImage src="/broken-image.jpg" alt="Broken" />
-              <AvatarFallback>JD</AvatarFallback>
+              <AvatarImage src="data:image/png;base64,invalid" alt="" />
+              <AvatarFallback>GH</AvatarFallback>
             </Avatar>
-            <span className="text-xs text-muted-foreground font-medium">Fallback Initials</span>
+            <span className="text-xs text-muted-foreground font-medium">Photo that fails</span>
           </div>
           <div className="flex flex-col items-center gap-2.5">
             <Avatar size="lg">
-              <AvatarFallback>AB</AvatarFallback>
+              <AvatarFallback>ED</AvatarFallback>
             </Avatar>
-            <span className="text-xs text-muted-foreground font-medium">Initials Only</span>
+            <span className="text-xs text-muted-foreground font-medium">Initials alone</span>
+          </div>
+          <div className="flex flex-col items-center gap-2.5">
+            <Avatar size="lg" shape="square">
+              <AvatarFallback>DT</AvatarFallback>
+            </Avatar>
+            <span className="text-xs text-muted-foreground font-medium">A team, square</span>
           </div>
         </div>
       </div>

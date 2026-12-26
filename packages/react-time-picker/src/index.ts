@@ -8,6 +8,13 @@ export {
   type TimePickerDurationFormatter,
 } from './time-picker.js'
 
+// The custom properties a brand can set.
+export {
+  timePickerTokens,
+  timePickerInputVariants,
+  timePickerOptionVariants,
+} from '@refraction-ui/time-picker'
+
 // Pure helpers so consumers of the meta can parse, format and suggest times
 // (e.g. to show "9:30 AM" elsewhere) with exactly the picker's rules.
 export {

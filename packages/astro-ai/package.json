@@ -9,8 +9,7 @@
     "src"
   ],
   "dependencies": {
-    "@refraction-ui/ai": "workspace:*",
-    "@refraction-ui/shared": "workspace:*"
+    "@refraction-ui/ai": "workspace:*"
   },
   "peerDependencies": {
     "astro": ">=4.0.0"

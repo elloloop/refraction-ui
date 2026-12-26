@@ -6,5 +6,9 @@ export {
 
 export {
   applyTranscriptUpdate,
+  liveTranscriptTokens,
   type TranscriptSide,
+  liveTranscriptVariants,
+  transcriptBlockVariants,
+  transcriptTextLineVariants,
 } from '@refraction-ui/live-transcript'

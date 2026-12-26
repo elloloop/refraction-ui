@@ -1,6 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+
+import 'opened.dart';
+import 'theme_sweep.dart';
+import 'widget_test_helper.dart';
+
+const _shadow = [BoxShadow(color: Color(0xFF010203), blurRadius: 3)];
 
 void main() {
   Widget buildApp(Widget child) {
@@ -315,5 +322,157 @@ void main() {
         expect(find.text('Submenu $i'), findsOneWidget);
       });
     }
+  });
+
+  expectReadableInEveryTheme(
+    'an open menu',
+    () => RefractionDropdownMenu(
+      triggerBuilder: (context, toggle) => Opened((_) => toggle()),
+      items: [
+        RefractionDropdownGroup(
+          label: 'This project',
+          children: [
+            RefractionDropdownItem(
+              label: 'Rename',
+              icon: const Icon(Icons.edit_outlined),
+              onSelected: () {},
+            ),
+            RefractionContextMenuItem(
+              label: 'Copy link',
+              shortcut: 'Ctrl+L',
+              onSelected: () {},
+            ),
+          ],
+        ),
+        const RefractionDropdownDivider(),
+        RefractionDropdownSubmenu(
+          label: 'Move to',
+          children: [RefractionDropdownItem(label: 'Top', onSelected: () {})],
+        ),
+        RefractionDropdownItem(
+          label: 'Delete',
+          destructive: true,
+          onSelected: () {},
+        ),
+      ],
+    ),
+  );
+
+  group('Look', () {
+    Future<void> open(
+      WidgetTester tester, {
+      RefractionThemeData? theme,
+      RefractionMenuStyle? style,
+      double width = 220,
+      bool withDelete = false,
+    }) async {
+      await tester.pumpWidget(
+        themed(
+          RefractionDropdownMenu(
+            key: UniqueKey(),
+            trigger: const Text('Open'),
+            width: width,
+            style: style,
+            items: [
+              RefractionDropdownItem(label: 'Rename', onSelected: () {}),
+              RefractionDropdownItem(label: 'Move', onSelected: () {}),
+              if (withDelete)
+                RefractionDropdownItem(
+                  label: 'Delete',
+                  destructive: true,
+                  onSelected: () {},
+                ),
+            ],
+          ),
+          theme: theme,
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+    }
+
+    /// What the menu is painted on.
+    Material surface(WidgetTester tester) => tester.widget(
+      find
+          .ancestor(of: find.text('Rename'), matching: find.byType(Material))
+          .at(1),
+    );
+    Rect rectOf(WidgetTester tester, Material material) =>
+        tester.getRect(find.byWidget(material));
+
+    testWidgets('a style beats the theme style, which beats the tokens', (
+      tester,
+    ) async {
+      const own = Color(0xFF112233);
+      const fromTheme = Color(0xFF445566);
+      final plain = RefractionThemeData.minimalLight();
+      final data = plain.copyWith(
+        componentStyles: const [
+          RefractionMenuStyle(
+            background: fromTheme,
+            itemHeight: 51,
+            borderRadius: BorderRadius.zero,
+            shadow: _shadow,
+          ),
+        ],
+      );
+
+      await open(tester);
+      expect(surface(tester).color, plain.colors.popover);
+
+      await open(tester, theme: data);
+      expect(surface(tester).color, fromTheme);
+      double row() =>
+          tester.getTopLeft(find.text('Move')).dy -
+          tester.getTopLeft(find.text('Rename')).dy;
+      expect(row(), 51);
+
+      await open(
+        tester,
+        theme: data,
+        style: const RefractionMenuStyle(background: own),
+      );
+      expect(surface(tester).color, own);
+      expect(row(), 51);
+    });
+
+    testWidgets('a destructive item has the colour the style gives it', (
+      tester,
+    ) async {
+      const own = Color(0xFFAA1122);
+      await open(
+        tester,
+        withDelete: true,
+        style: const RefractionMenuStyle(destructiveColor: own),
+      );
+      Color? ink(String label) => DefaultTextStyle.of(
+        tester.element(find.text(label)),
+      ).style.color;
+      expect(ink('Delete'), own);
+      expect(ink('Rename'), isNot(own));
+    });
+
+    testWidgets('it is as wide as it is told, a little below the trigger', (
+      tester,
+    ) async {
+      await open(tester, width: 320);
+      final menu = rectOf(tester, surface(tester));
+      expect(menu.width, 320);
+      expect(menu.top - tester.getRect(find.text('Open')).bottom, 4);
+    });
+
+    testWidgets('a mouse and the arrows share one highlighted row', (
+      tester,
+    ) async {
+      await open(tester);
+      bool active(String label) =>
+          Focus.of(tester.element(find.text(label))).hasPrimaryFocus;
+      await hover(tester, find.text('Rename'));
+      expect(active('Rename'), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(active('Rename'), isFalse);
+      expect(active('Move'), isTrue);
+    });
   });
 }

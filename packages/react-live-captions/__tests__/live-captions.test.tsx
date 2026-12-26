@@ -53,6 +53,6 @@ describe('LiveCaptions (SSR)', () => {
   it('applies interim styling for non-final cues', () => {
     const html = render({ cues, maxLines: 1 })
     // The interim cue should carry the opacity/italic variant classes
-    expect(html).toContain('opacity-60')
+    expect(html).toContain('var(--rfr-live-captions-interim-fg,hsl(var(--muted-foreground)))')
   })
 })

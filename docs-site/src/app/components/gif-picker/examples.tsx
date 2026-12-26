@@ -1,66 +1,78 @@
 'use client'
 
 import * as React from 'react'
+import { cast, Face } from '../cast'
 import { GifPicker, type GifPickerItem, type GifPickerStatus, type GifPickerTab } from '@refraction-ui/react-gif-picker'
 
 interface GifPickerExamplesProps {
   section: 'basic' | 'states' | 'reduced-motion'
 }
 
-/** Simulated provider latency so the loading state is visible in the demo. */
+/** How long the pretended provider takes, so that the loading state can be seen. */
 const DEMO_LATENCY_MS = 600
-/** Items per simulated provider page. */
+/** GIFs in one page of its answer. */
 const DEMO_PAGE_SIZE = 6
 
-/**
- * Self-contained demo artwork: an SVG "GIF" whose animated variant pulses and
- * whose still variant is its first frame. Real callers pass provider URLs.
- */
-function demoArtwork(label: string, hue: number, width: number, height: number, animated: boolean): string {
-  const r = Math.min(width, height) / 4
-  const pulse = animated
-    ? `<animate attributeName="r" values="${r};${r * 1.5};${r}" dur="1.2s" repeatCount="indefinite"/>`
+type Move = 'wave' | 'jump' | 'grow'
+
+/** How each face moves, about its own middle. */
+const moves: Record<Move, string> = {
+  wave: 'type="rotate" values="-14;14;-14"',
+  jump: 'type="translate" values="0 10;0 -18;0 10"',
+  grow: 'type="scale" values="1;1.15;1"',
+}
+
+/** A GIF, drawn: a face that moves, and the same one standing still. Yours come from your provider. */
+function drawn(face: string, move: Move | null, from: string, to: string, width: number, height: number): string {
+  const motion = move
+    ? `<animateTransform attributeName="transform" ${moves[move]} dur="1.1s" repeatCount="indefinite"/>`
     : ''
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
-<rect width="100%" height="100%" fill="hsl(${hue} 70% 45%)"/>
-<circle cx="${width / 2}" cy="${height / 2}" r="${r}" fill="hsl(${hue} 80% 75%)">${pulse}</circle>
-<text x="50%" y="88%" text-anchor="middle" font-family="sans-serif" font-size="${height / 9}" fill="white">${label}</text>
-</svg>`
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs><rect width="${width}" height="${height}" fill="url(#g)"/><g transform="translate(${width / 2} ${height / 2})"><g>${motion}<text y="36" font-size="100" text-anchor="middle">${face}</text></g></g></svg>`
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
 }
 
-function demoGif(id: string, label: string, hue: number, width: number, height: number, badge?: string): GifPickerItem {
+function gif(
+  id: string,
+  alt: string,
+  face: string,
+  move: Move,
+  from: string,
+  to: string,
+  height: number,
+  badge?: string,
+): GifPickerItem {
+  const width = 240
   return {
     id,
-    alt: label,
-    title: label,
+    alt,
+    title: alt,
     width,
     height,
     badge,
-    previewUrl: demoArtwork(label, hue, width, height, false),
-    animatedUrl: demoArtwork(label, hue, width, height, true),
+    previewUrl: drawn(face, null, from, to, width, height),
+    animatedUrl: drawn(face, move, from, to, width, height),
   }
 }
 
-const CATALOG: GifPickerItem[] = [
-  demoGif('wave', 'Waving hello', 210, 240, 180),
-  demoGif('party', 'Party time', 330, 200, 200),
-  demoGif('thumbs', 'Thumbs up', 140, 240, 160),
-  demoGif('coffee', 'Need coffee', 30, 200, 240),
-  demoGif('ship', 'Ship it', 260, 240, 180),
-  demoGif('cat', 'Cat typing', 280, 200, 200),
-  demoGif('dance', 'Happy dance', 300, 240, 200),
-  demoGif('mind', 'Mind blown', 10, 200, 200),
-  demoGif('clap', 'Slow clap', 190, 240, 180),
-  demoGif('nope', 'Nope', 0, 200, 160),
-  demoGif('yay', 'Yay', 50, 240, 240),
-  demoGif('think', 'Thinking', 230, 200, 200),
+export const CATALOG: GifPickerItem[] = [
+  gif('party', 'Party time', '🥳', 'jump', 'gold', 'deeppink', 200),
+  gif('wave', 'Waving hello', '👋', 'wave', 'deepskyblue', 'royalblue', 160),
+  gif('cat', 'Cat laughing', '😹', 'jump', 'violet', 'rebeccapurple', 220),
+  gif('coffee', 'Need coffee', '☕', 'wave', 'sandybrown', 'sienna', 220),
+  gif('ship', 'Ship it', '🚀', 'jump', 'slateblue', 'midnightblue', 220),
+  gif('clap', 'Bravo', '👏', 'grow', 'mediumspringgreen', 'teal', 160),
+  gif('dance', 'Happy dance', '💃', 'wave', 'lightsalmon', 'crimson', 220),
+  gif('mind', 'Mind blown', '🤯', 'grow', 'khaki', 'orangered', 180),
+  gif('thumbs', 'Thumbs up', '👍', 'jump', 'palegreen', 'seagreen', 200),
+  gif('nope', 'Nope', '🙅', 'wave', 'lightpink', 'mediumvioletred', 180),
+  gif('love', 'Love it', '😍', 'grow', 'pink', 'hotpink', 220),
+  gif('think', 'Thinking', '🤔', 'wave', 'powderblue', 'steelblue', 180),
 ]
 
-const OWN_GIFS: GifPickerItem[] = [
-  demoGif('own-launch', 'Our launch day', 160, 240, 180),
-  demoGif('own-team', 'Team high five', 350, 200, 200, 'In review'),
-  demoGif('own-mascot', 'Mascot spin', 90, 240, 200, 'In review'),
+export const OWN_GIFS: GifPickerItem[] = [
+  gif('own-launch', 'Our launch day', '🎉', 'jump', 'lightskyblue', 'mediumslateblue', 180),
+  gif('own-team', 'Team high five', '🙌', 'grow', 'peachpuff', 'tomato', 220, 'In review'),
+  gif('own-dog', 'The office dog', '🐶', 'wave', 'palegoldenrod', 'olivedrab', 200, 'In review'),
 ]
 
 const RECENT_LIMIT = 9
@@ -69,7 +81,7 @@ function matches(item: GifPickerItem, query: string): boolean {
   return query === '' || item.alt.toLowerCase().includes(query.toLowerCase())
 }
 
-/** A tiny in-memory "provider" so the demo exercises the real loader contract. */
+/** A conversation to answer with a GIF. The provider is pretended; the loading is as in an app. */
 function ProviderDemo() {
   // A ref, not state: recording a pick must not re-run the current request.
   const recentRef = React.useRef<GifPickerItem[]>([])
@@ -102,8 +114,9 @@ function ProviderDemo() {
   }
 
   return (
-    <div className="rounded-xl border border-border bg-card p-8 space-y-4">
+    <div className="flex flex-wrap items-stretch gap-6 rounded-[var(--card-radius,var(--radius))] border border-border bg-card p-4 sm:p-8">
       <GifPicker
+        className="min-w-0 grow basis-72"
         results={results}
         status={status}
         hasMore={hasMore}
@@ -113,11 +126,33 @@ function ProviderDemo() {
           setRequest({ query, tab, pages: 1 })
         }}
         onLoadMore={() => setRequest((prev) => ({ ...prev, pages: prev.pages + 1 }))}
-        attribution={<span>Demo GIF provider</span>}
+        attribution={<span>Drawn for this page</span>}
       />
-      <p className="text-sm text-muted-foreground" aria-live="polite">
-        {picked ? `Selected: ${picked.alt}` : 'Pick a GIF — it will show up under Recent.'}
-      </p>
+      <div className="flex min-w-0 grow basis-56 flex-col gap-4 text-sm">
+        <div className="flex items-start gap-2.5">
+          <Face who="grace" size="sm" />
+          <div className="min-w-0">
+            <p className="text-xs text-muted-foreground">{cast.grace}</p>
+            <p className="mt-1 rounded-lg bg-muted px-3 py-2 text-foreground">The new site is live. Thank you all!</p>
+          </div>
+        </div>
+        <div className="flex flex-col items-end gap-1" aria-live="polite">
+          {picked ? (
+            <picture>
+              <source media="(prefers-reduced-motion: reduce)" srcSet={picked.previewUrl} />
+              <img
+                src={picked.animatedUrl}
+                alt={`You sent: ${picked.alt}`}
+                width={picked.width}
+                height={picked.height}
+                className="h-auto w-40 rounded-lg"
+              />
+            </picture>
+          ) : (
+            <p className="text-muted-foreground">Pick a GIF to answer.</p>
+          )}
+        </div>
+      </div>
     </div>
   )
 }
@@ -129,7 +164,7 @@ export function GifPickerExamples({ section }: GifPickerExamplesProps) {
 
   if (section === 'states') {
     return (
-      <div className="rounded-xl border border-border bg-card p-8 grid gap-6 md:grid-cols-3">
+      <div className="grid items-start gap-6 rounded-[var(--card-radius,var(--radius))] border border-border bg-card p-4 sm:p-8 md:grid-cols-2 xl:grid-cols-3">
         <GifPicker results={[]} status="loading" onSelect={() => {}} size="sm" aria-label="GIF picker, loading" />
         <GifPicker
           results={[]}
@@ -146,8 +181,15 @@ export function GifPickerExamples({ section }: GifPickerExamplesProps) {
 
   if (section === 'reduced-motion') {
     return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <GifPicker results={CATALOG.slice(0, DEMO_PAGE_SIZE)} reducedMotion onSelect={() => {}} />
+      <div className="grid gap-6 rounded-[var(--card-radius,var(--radius))] border border-border bg-card p-4 sm:p-8 md:grid-cols-2">
+        <figure className="space-y-2">
+          <figcaption className="text-sm text-muted-foreground">As the reader’s system asks</figcaption>
+          <GifPicker results={CATALOG.slice(0, 3)} aria-label="GIF picker, moving" onSelect={() => {}} />
+        </figure>
+        <figure className="space-y-2">
+          <figcaption className="text-sm text-muted-foreground">Always still</figcaption>
+          <GifPicker results={CATALOG.slice(0, 3)} reducedMotion aria-label="GIF picker, still" onSelect={() => {}} />
+        </figure>
       </div>
     )
   }

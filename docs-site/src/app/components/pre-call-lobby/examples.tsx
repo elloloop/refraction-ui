@@ -2,103 +2,72 @@
 
 import * as React from 'react'
 import { PreCallLobby } from '@refraction-ui/react-pre-call-lobby'
+import { CameraPicture } from '../video-tile/pictures'
 
 interface PreCallLobbyExamplesProps {
   section: 'basic' | 'camera-off' | 'with-devices'
 }
 
+const CAMERAS = [
+  { id: 'cam1', label: 'Built-in camera' },
+  { id: 'cam2', label: 'Desk webcam' },
+]
+const MICROPHONES = [
+  { id: 'mic1', label: 'Built-in microphone' },
+  { id: 'mic2', label: 'Wireless earbuds' },
+]
+const SPEAKERS = [
+  { id: 'spk1', label: 'Built-in speakers' },
+  { id: 'spk2', label: 'Wireless earbuds' },
+]
+
 export function PreCallLobbyExamples({ section }: PreCallLobbyExamplesProps) {
   if (section === 'basic') {
-    return <BasicExample />
+    return <Lobby person="leaf" micLevel={0.4} />
   }
 
   if (section === 'camera-off') {
-    return <CameraOffExample />
+    return <Lobby person="sky" micLevel={0.3} startWithCamera={false} />
   }
 
   if (section === 'with-devices') {
-    return <WithDevicesExample />
+    return <Lobby person="sand" micLevel={0.6} devices />
   }
 
   return null
 }
 
-function BasicExample() {
-  const [cameraOn, setCameraOn] = React.useState(true)
+interface LobbyProps {
+  person: React.ComponentProps<typeof CameraPicture>['person']
+  micLevel: number
+  startWithCamera?: boolean
+  devices?: boolean
+}
+
+function Lobby({ person, micLevel, startWithCamera = true, devices = false }: LobbyProps) {
+  const [cameraOn, setCameraOn] = React.useState(startWithCamera)
   const [micOn, setMicOn] = React.useState(true)
-  const [micLevel] = React.useState(0.4)
+  const [joined, setJoined] = React.useState(false)
+  const [selected, setSelected] = React.useState({ camera: 'cam1', microphone: 'mic1', speaker: 'spk1' })
 
   return (
-    <div className="rounded-xl border border-border bg-card p-8">
+    <div className="rounded-xl border border-border bg-card p-4 sm:p-8">
       <PreCallLobby
         cameraOn={cameraOn}
         micOn={micOn}
-        micLevel={micLevel}
-        onToggleCamera={() => setCameraOn((v) => !v)}
-        onToggleMic={() => setMicOn((v) => !v)}
-        joinLabel="Join now"
-        onJoin={() => alert('Joining!')}
-        aria-label="Meeting preflight"
-      />
-    </div>
-  )
-}
-
-function CameraOffExample() {
-  return (
-    <div className="rounded-xl border border-border bg-card p-8">
-      <PreCallLobby
-        cameraOn={false}
-        micOn={true}
-        micLevel={0}
-        aria-label="Camera off example"
-      />
-    </div>
-  )
-}
-
-function WithDevicesExample() {
-  const cameras = [
-    { id: 'cam1', label: 'Built-in FaceTime Camera' },
-    { id: 'cam2', label: 'External Webcam (USB)' },
-  ]
-  const microphones = [
-    { id: 'mic1', label: 'Built-in Microphone' },
-    { id: 'mic2', label: 'AirPods Pro' },
-  ]
-  const speakers = [
-    { id: 'spk1', label: 'Built-in Speakers' },
-    { id: 'spk2', label: 'AirPods Pro' },
-  ]
-
-  const [cameraOn, setCameraOn] = React.useState(true)
-  const [micOn, setMicOn] = React.useState(true)
-  const [micLevel] = React.useState(0.6)
-  const [selectedCamera, setSelectedCamera] = React.useState('cam1')
-  const [selectedMicrophone, setSelectedMicrophone] = React.useState('mic1')
-  const [selectedSpeaker, setSelectedSpeaker] = React.useState('spk1')
-
-  return (
-    <div className="rounded-xl border border-border bg-card p-8">
-      <PreCallLobby
-        cameraOn={cameraOn}
-        micOn={micOn}
-        micLevel={micLevel}
-        cameras={cameras}
-        microphones={microphones}
-        speakers={speakers}
-        selectedCamera={selectedCamera}
-        selectedMicrophone={selectedMicrophone}
-        selectedSpeaker={selectedSpeaker}
-        onToggleCamera={() => setCameraOn((v) => !v)}
-        onToggleMic={() => setMicOn((v) => !v)}
-        onDeviceChange={(kind, id) => {
-          if (kind === 'camera') setSelectedCamera(id)
-          else if (kind === 'microphone') setSelectedMicrophone(id)
-          else setSelectedSpeaker(id)
-        }}
-        joinLabel="Join"
-        aria-label="Device selection example"
+        micLevel={micOn ? micLevel : 0}
+        previewSlot={<CameraPicture person={person} />}
+        cameras={devices ? CAMERAS : undefined}
+        microphones={devices ? MICROPHONES : undefined}
+        speakers={devices ? SPEAKERS : undefined}
+        selectedCamera={selected.camera}
+        selectedMicrophone={selected.microphone}
+        selectedSpeaker={selected.speaker}
+        onToggleCamera={() => setCameraOn((on) => !on)}
+        onToggleMic={() => setMicOn((on) => !on)}
+        onDeviceChange={(kind, id) => setSelected((now) => ({ ...now, [kind]: id }))}
+        joinLabel={joined ? 'Joining…' : 'Join now'}
+        onJoin={() => setJoined(true)}
       />
     </div>
   )

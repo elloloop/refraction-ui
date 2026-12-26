@@ -5,4 +5,12 @@ export {
   type DialogState,
 } from './dialog.js'
 
-export { overlayStyles, dialogContentVariants } from './dialog.styles.js'
+export {
+  overlayStyles,
+  dialogContentVariants,
+  dialogHeaderStyles,
+  dialogFooterStyles,
+  dialogTitleStyles,
+  dialogDescriptionStyles,
+  dialogTokens,
+} from './dialog.styles.js'

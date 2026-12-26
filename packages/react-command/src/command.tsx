@@ -2,10 +2,15 @@ import * as React from 'react'
 import {
   createCommand,
   commandVariants,
+  commandInputRowClass,
+  commandInputIconClass,
   commandInputVariants,
+  commandListClass,
+  commandEmptyClass,
   commandItemVariants,
   commandGroupVariants,
-  type CommandProps as CoreCommandProps,
+  commandHeadingClass,
+  commandSeparatorClass,
   type CommandItemData,
 } from '@refraction-ui/command'
 import { cn, createKeyboardHandler, Keys, devWarn } from '@refraction-ui/shared'
@@ -24,6 +29,7 @@ interface RegisteredItem {
 interface CommandContextValue {
   search: string
   onSearch: (query: string) => void
+  /** Index of the highlighted item in `filteredItems`; -1 when none can be. */
   selectedIndex: number
   onSelect: (index: number) => void
   items: CommandItemData[]
@@ -77,6 +83,20 @@ function collectItems(node: React.ReactNode, into: CommandItemData[]): CommandIt
   return into
 }
 
+/** The next enabled item `step` places from `from`, around the ends; -1 when there is none. */
+function nextEnabled(items: readonly CommandItemData[], from: number, step: 1 | -1): number {
+  for (let i = 1; i <= items.length; i++) {
+    const index = (from + step * i + items.length * i) % items.length
+    if (!items[index].disabled) return index
+  }
+  return -1
+}
+
+/** The highlighted item: the chosen one, or the first enabled one when that cannot be chosen. */
+function highlightedIndex(items: readonly CommandItemData[], index: number): number {
+  return items[index] && !items[index].disabled ? index : nextEnabled(items, -1, 1)
+}
+
 const defaultFilter = (value: string, search: string) =>
   value.toLowerCase().includes(search.toLowerCase())
 
@@ -102,35 +122,75 @@ export function Command({
 }: CommandProps) {
   const [registered, setRegistered] = React.useState<ReadonlyMap<string, RegisteredItem>>(() => new Map())
   const [search, setSearch] = React.useState('')
-  const [selectedIndex, setSelectedIndex] = React.useState(0)
+  const [chosenIndex, setChosenIndex] = React.useState(0)
+  /** Set when the keyboard moved the highlight: only then does the list follow it. */
+  const follow = React.useRef(false)
+  const rootRef = React.useRef<HTMLDivElement>(null)
+  /** The values as they stand on the page; read only when the element tree does not tell. */
+  const [shownOrder, setShownOrder] = React.useState<readonly string[]>([])
 
   // Stable across renders and SSR-safe; keeps the rfr-cmd-* prefixes.
   const uid = React.useId().replace(/:/g, '')
   const listId = `rfr-cmd-list-${uid}`
   const inputId = `rfr-cmd-input-${uid}`
-  const api = React.useMemo(() => createCommand({ open, onOpenChange, filter }), [open, onOpenChange, filter])
+  const api = React.useMemo(() => createCommand({ open, onOpenChange, filter, idPrefix: `rfr-cmd-${uid}` }), [open, onOpenChange, filter, uid])
 
+  const collected = React.useMemo(() => collectItems(children, []), [children])
   const items = React.useMemo(() => {
-    const all = collectItems(children, [])
+    const all = [...collected]
     const known = new Set(all.map((i) => i.value))
     for (const [value, item] of registered) {
       if (!known.has(value)) all.push({ id: value, value, label: value, disabled: item.disabled })
     }
     return all
-  }, [children, registered])
+  }, [collected, registered])
+  const itemsInComponents = items.length > collected.length
 
   const matches = React.useCallback((value: string) => !search || filter(value, search), [filter, search])
-  const filteredItems = React.useMemo(() => items.filter((i) => matches(i.value)), [items, matches])
+  const filteredItems = React.useMemo(() => {
+    const kept = items.filter((i) => matches(i.value))
+    if (!itemsInComponents) return kept
+    const place = new Map(shownOrder.map((value, index) => [value, index]))
+    const placeOf = (item: CommandItemData) => place.get(item.value) ?? shownOrder.length
+    return kept.sort((a, b) => placeOf(a) - placeOf(b))
+  }, [items, matches, itemsInComponents, shownOrder])
+  const selectedIndex = highlightedIndex(filteredItems, chosenIndex)
   const highlighted = filteredItems[selectedIndex]
+  const activeDescendant = highlighted ? registered.get(highlighted.value)?.domId : undefined
 
   const handleSearch = React.useCallback((query: string) => {
     setSearch(query)
-    setSelectedIndex(0)
+    setChosenIndex(0)
+    follow.current = true
   }, [])
 
   const handleSelect = React.useCallback((index: number) => {
-    setSelectedIndex(index)
+    setChosenIndex(index)
   }, [])
+
+  const move = (step: 1 | -1) => {
+    follow.current = true
+    setChosenIndex((prev) => nextEnabled(filteredItems, highlightedIndex(filteredItems, prev), step))
+  }
+
+  React.useEffect(() => {
+    if (!follow.current || !activeDescendant) return
+    follow.current = false
+    const row = document.getElementById(activeDescendant)
+    row?.scrollIntoView?.({ block: 'nearest' })
+    // The first row brings the heading above it along.
+    const list = row?.closest('[role="listbox"]')
+    if (list && selectedIndex === 0) list.scrollTop = 0
+  }, [activeDescendant, search, selectedIndex])
+
+  // Items inside components report themselves as they mount, which says nothing of where they stand.
+  React.useEffect(() => {
+    if (!itemsInComponents || !rootRef.current) return
+    const order = Array.from(rootRef.current.querySelectorAll<HTMLElement>('[role="option"]'), (row) => row.dataset.value ?? '')
+    setShownOrder((prev) =>
+      prev.length === order.length && prev.every((value, index) => value === order[index]) ? prev : order,
+    )
+  })
 
   const registerItem = React.useCallback((value: string, item: RegisteredItem) => {
     setRegistered((prev) => {
@@ -152,15 +212,14 @@ export function Command({
   }, [])
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    const count = filteredItems.length
     const handler = createKeyboardHandler({
       [Keys.ArrowDown]: (ev) => {
         ev.preventDefault()
-        if (count > 0) setSelectedIndex((prev) => (prev + 1) % count)
+        move(1)
       },
       [Keys.ArrowUp]: (ev) => {
         ev.preventDefault()
-        if (count > 0) setSelectedIndex((prev) => (prev - 1 + count) % count)
+        move(-1)
       },
       [Keys.Enter]: (ev) => {
         ev.preventDefault()
@@ -184,7 +243,7 @@ export function Command({
     matches,
     registerItem,
     unregisterItem,
-    activeDescendant: highlighted ? registered.get(highlighted.value)?.domId : undefined,
+    activeDescendant,
     listId,
     inputId,
   }
@@ -195,10 +254,12 @@ export function Command({
     React.createElement(
       'div',
       {
+        ref: rootRef,
         className: cn(commandVariants(), className),
         ...api.ariaProps,
         'aria-owns': listId,
         id: `rfr-cmd-${uid}`,
+        'data-searching': search ? '' : undefined,
         onKeyDown: handleKeyDown,
       },
       children,
@@ -210,6 +271,25 @@ export function Command({
 // CommandInput
 // ---------------------------------------------------------------------------
 
+function SearchIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={commandInputIconClass}
+    >
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-3.5-3.5" />
+    </svg>
+  )
+}
+
+/** The search field with its icon. Props, `className` and `ref` go to the `<input>`. */
 export interface CommandInputProps extends React.InputHTMLAttributes<HTMLInputElement> {}
 
 export const CommandInput = React.forwardRef<HTMLInputElement, CommandInputProps>(
@@ -221,19 +301,26 @@ export const CommandInput = React.forwardRef<HTMLInputElement, CommandInputProps
       onChange?.(e)
     }
 
-    return React.createElement('input', {
-      ref,
-      id: inputId,
-      type: 'text',
-      role: 'searchbox',
-      'aria-autocomplete': 'list',
-      'aria-controls': listId,
-      'aria-activedescendant': activeDescendant,
-      value: search,
-      onChange: handleChange,
-      className: cn(commandInputVariants(), className),
-      ...props,
-    })
+    return (
+      <div className={commandInputRowClass}>
+        <SearchIcon />
+        <input
+          ref={ref}
+          id={inputId}
+          type="text"
+          role="searchbox"
+          aria-autocomplete="list"
+          aria-controls={listId}
+          aria-activedescendant={activeDescendant}
+          autoComplete="off"
+          spellCheck={false}
+          value={search}
+          onChange={handleChange}
+          className={cn(commandInputVariants(), className)}
+          {...props}
+        />
+      </div>
+    )
   },
 )
 
@@ -254,7 +341,7 @@ export const CommandList = React.forwardRef<HTMLDivElement, CommandListProps>(
         id: listId,
         role: 'listbox',
         'aria-label': 'Command suggestions',
-        className: cn('max-h-[300px] overflow-y-auto overflow-x-hidden', className),
+        className: cn(commandListClass, className),
         ...props,
       },
       children,
@@ -278,7 +365,7 @@ export const CommandEmpty = React.forwardRef<HTMLDivElement, CommandEmptyProps>(
       'div',
       {
         ref,
-        className: cn('py-6 text-center text-sm', className),
+        className: cn(commandEmptyClass, className),
         role: 'presentation',
         ...props,
       },
@@ -309,7 +396,7 @@ export const CommandGroup = React.forwardRef<HTMLDivElement, CommandGroupProps>(
       heading
         ? React.createElement(
             'div',
-            { className: 'px-2 py-1.5 text-xs font-medium text-muted-foreground' },
+            { className: commandHeadingClass, 'data-slot': 'command-heading' },
             heading,
           )
         : null,
@@ -370,6 +457,8 @@ export const CommandItem = React.forwardRef<HTMLDivElement, CommandItemProps>(
         },
         onMouseMove: (e: React.MouseEvent<HTMLDivElement>) => {
           onMouseMove?.(e)
+          // A list that scrolls under a still pointer also reports a move, by nothing.
+          if (e.nativeEvent.movementX === 0 && e.nativeEvent.movementY === 0) return
           if (index !== -1 && index !== selectedIndex) onSelect(index)
         },
         ...props,
@@ -390,7 +479,7 @@ export const CommandSeparator = React.forwardRef<HTMLDivElement, CommandSeparato
     return React.createElement('div', {
       ref,
       role: 'separator',
-      className: cn('-mx-1 h-px bg-border', className),
+      className: cn(commandSeparatorClass, className),
       ...props,
     })
   },

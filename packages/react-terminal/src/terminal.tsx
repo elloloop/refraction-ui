@@ -35,14 +35,14 @@ export interface TerminalProps extends React.HTMLAttributes<HTMLDivElement> {
  *
  * Renders a monospaced scroll region (`role="log"`, `aria-live="polite"`) with
  * each line styled by its semantic kind:
- * - `command` — foreground bold, prefixed with the prompt symbol
- * - `stdout`  — foreground
- * - `stderr`  — destructive (error token)
- * - `info`    — muted-foreground
- * - `success` — emerald / success token
+ * - `command` — heavier, after the prompt symbol
+ * - `stdout`  — plain
+ * - `stderr`  — in the colour of errors
+ * - `info`    — quieter
+ * - `success` — in the colour of success
  *
- * This is a presentational component — it has no internal state and does not
- * handle keyboard input (v1). Pass new lines from the parent to stream output.
+ * This is a presentational component — it has no internal state and takes no
+ * typing; the keyboard only scrolls it. Pass new lines from the parent to stream output.
  */
 export const Terminal = React.forwardRef<HTMLDivElement, TerminalProps>(
   function Terminal(
@@ -61,6 +61,7 @@ export const Terminal = React.forwardRef<HTMLDivElement, TerminalProps>(
     return (
       <div
         ref={ref}
+        tabIndex={0}
         className={cn(terminalVariants({ maxHeight }), className)}
         {...api.ariaProps}
         {...api.dataAttributes}

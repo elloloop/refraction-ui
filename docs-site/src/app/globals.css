@@ -7,7 +7,9 @@
  * Generated from @refraction-ui/tailwind-config refractionTheme.
  */
 
+.light,
 :root {
+  color-scheme: light;
   /* Colors */
   --background: 0 0% 99%;
   --foreground: 240 10% 10%;
@@ -17,22 +19,28 @@
   --popover-foreground: 240 10% 10%;
   --primary: 250 50% 50%;
   --primary-foreground: 0 0% 100%;
+  --primary-text: 250 50% 50%;
   --secondary: 240 5% 96%;
-  --secondary-foreground: 240 4% 44%;
+  --secondary-foreground: 240 4% 22%;
   --accent: 250 30% 95%;
   --accent-foreground: 250 50% 40%;
   --muted: 240 5% 96%;
   --muted-foreground: 240 4% 44%;
   --destructive: 0 84% 50%;
   --destructive-foreground: 0 0% 100%;
-  --success: 142 71% 35%;
+  --destructive-text: 0 84% 42%;
+  --success: 142 71% 31%;
   --success-foreground: 0 0% 100%;
+  --success-text: 142 71% 27%;
   --warning: 38 92% 50%;
   --warning-foreground: 240 10% 10%;
-  --info: 217 91% 60%;
+  --warning-text: 38 92% 30%;
+  --info: 217 91% 53%;
   --info-foreground: 0 0% 100%;
+  --info-text: 217 91% 46%;
   --pending: 25 95% 53%;
-  --pending-foreground: 0 0% 100%;
+  --pending-foreground: 240 10% 10%;
+  --pending-text: 25 95% 35%;
   --neutral: 220 9% 64%;
   --neutral-foreground: 240 10% 10%;
   --border: 240 6% 92%;
@@ -40,10 +48,10 @@
   --ring: 250 50% 50%;
   --radius: 0.375rem;
   --chart-1: 250 50% 50%;
-  --chart-2: 173 80% 36%;
-  --chart-3: 38 92% 50%;
-  --chart-4: 330 65% 50%;
-  --chart-5: 201 96% 42%;
+  --chart-2: 171 88% 34%;
+  --chart-3: 33 87% 44%;
+  --chart-4: 331 65% 46%;
+  --chart-5: 202 96% 42%;
 
   /* Categorical palette: dot / wash / text-on-wash (tailwind-config themes/categories.ts) */
   --category-1: 250 55% 55%;
@@ -89,14 +97,14 @@
   --tertiary-foreground: 0 0% 100%;
   --tertiary-soft: 173 35% 92%;
   --tertiary-soft-foreground: 173 60% 26%;
-  --placeholder: 240 4% 52%;
+  --placeholder: 240 4% 47%;
   --surface-subtle: 240 5% 97%;
   --border-subtle: 240 6% 95%;
-  --positive: 142 71% 35%;
+  --positive: 142 71% 31%;
   --positive-foreground: 0 0% 100%;
   --caution: 38 92% 50%;
   --caution-foreground: 240 10% 10%;
-  --done: 217 91% 60%;
+  --done: 217 91% 53%;
 
   /* Typography */
   --font-sans: 'Inter', system-ui, sans-serif;
@@ -238,6 +246,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --background: 240 10% 4%;
   --foreground: 0 0% 98%;
   --card: 240 10% 8%;
@@ -246,22 +255,28 @@
   --popover-foreground: 0 0% 98%;
   --primary: 250 50% 65%;
   --primary-foreground: 240 10% 4%;
+  --primary-text: 250 50% 68%;
   --secondary: 240 5% 16%;
-  --secondary-foreground: 240 5% 65%;
+  --secondary-foreground: 240 5% 88%;
   --accent: 250 30% 20%;
   --accent-foreground: 250 60% 80%;
   --muted: 240 5% 16%;
   --muted-foreground: 240 5% 65%;
   --destructive: 0 63% 31%;
   --destructive-foreground: 0 0% 98%;
+  --destructive-text: 0 63% 65%;
   --success: 142 71% 45%;
-  --success-foreground: 0 0% 98%;
+  --success-foreground: 240 10% 10%;
+  --success-text: 142 71% 45%;
   --warning: 38 92% 50%;
   --warning-foreground: 240 10% 4%;
+  --warning-text: 38 92% 50%;
   --info: 217 91% 65%;
-  --info-foreground: 0 0% 98%;
+  --info-foreground: 240 10% 10%;
+  --info-text: 217 91% 65%;
   --pending: 25 95% 53%;
-  --pending-foreground: 0 0% 98%;
+  --pending-foreground: 240 10% 10%;
+  --pending-text: 25 95% 53%;
   --neutral: 220 9% 64%;
   --neutral-foreground: 240 10% 4%;
   --border: 240 5% 16%;
@@ -271,8 +286,8 @@
   --chart-1: 250 50% 65%;
   --chart-2: 173 70% 50%;
   --chart-3: 38 92% 60%;
-  --chart-4: 330 60% 65%;
-  --chart-5: 201 90% 55%;
+  --chart-4: 331 60% 65%;
+  --chart-5: 201 94% 56%;
 
   /* Categorical palette: dot / wash / text-on-wash (tailwind-config themes/categories.ts) */
   --category-1: 250 70% 70%;
@@ -318,14 +333,44 @@
   --tertiary-foreground: 240 10% 4%;
   --tertiary-soft: 173 30% 18%;
   --tertiary-soft-foreground: 173 55% 70%;
-  --placeholder: 240 5% 48%;
+  --placeholder: 240 5% 51%;
   --surface-subtle: 240 10% 6%;
   --border-subtle: 240 5% 13%;
   --positive: 142 71% 45%;
-  --positive-foreground: 0 0% 98%;
+  --positive-foreground: 240 10% 10%;
   --caution: 38 92% 50%;
   --caution-foreground: 240 10% 4%;
   --done: 217 91% 65%;
+}
+
+/* The themes' code fonts, from what the reader's computer has when it lacks them. */
+@font-face {
+  font-family: "JetBrains Mono";
+  src: local("JetBrains Mono"), local("JetBrainsMono-Regular"), local("SFMono-Regular"), local("Menlo-Regular"), local("Menlo"), local("Consolas"), local("DejaVu Sans Mono");
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-weight: 600 700;
+  src: local("JetBrains Mono Bold"), local("JetBrainsMono-Bold"), local("SFMono-Bold"), local("Menlo-Bold"), local("Menlo Bold"), local("Consolas Bold"), local("DejaVu Sans Mono Bold");
+}
+
+@font-face {
+  font-family: "SF Mono";
+  src: local("SFMono-Regular"), local("Menlo-Regular"), local("Menlo"), local("Consolas"), local("DejaVu Sans Mono");
+}
+
+@font-face {
+  font-family: "SF Mono";
+  font-weight: 600 700;
+  src: local("SFMono-Bold"), local("Menlo-Bold"), local("Menlo Bold"), local("Consolas Bold"), local("DejaVu Sans Mono Bold");
+}
+
+/* A match in the site's own searches is a wash and not a marker, as many show at once. */
+.site-search {
+  --rfr-highlight-text-bg: hsl(var(--primary) / 0.18);
+  --rfr-highlight-text-fg: hsl(var(--foreground));
+  --rfr-highlight-text-font-weight: inherit;
 }
 
 @layer base {
@@ -338,14 +383,20 @@
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
     letter-spacing: -0.011em;
-    scroll-behavior: smooth;
+    /* What is scrolled to stays clear of the header. */
+    scroll-padding-top: 5rem;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
   }
 
   body {
     @apply bg-background text-foreground;
     font-feature-settings: "rlig" 1, "calt" 1;
     line-height: var(--line-height-relaxed);
-    transition: background-color 0.3s ease, color 0.3s ease;
   }
 
   /* Typography hierarchy */
@@ -369,16 +420,15 @@
     font-family: var(--font-mono);
   }
 
+  /* A name that runs on to the next line keeps its background whole on both. */
+  code {
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+
   /* Link hover underline */
   a:hover {
     text-decoration-color: hsl(var(--primary) / 0.4);
-  }
-
-  /* Smooth transitions for theme switching on all elements */
-  *,
-  *::before,
-  *::after {
-    transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
   }
 
   ::selection {
@@ -391,9 +441,155 @@
     color: hsl(var(--foreground));
   }
 
-  /* Focus visible ring for keyboard navigation */
+  /* An outline, as a theme may use the shadow a ring is drawn with. */
   :focus-visible {
-    @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+}
+
+/* A new theme or mode crosses the page from the left, its edge at the angle of the mark. */
+:root[data-sweep]::view-transition-old(root),
+:root[data-sweep]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+:root[data-sweep]::view-transition-new(root) {
+  animation: sweep 520ms cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+@keyframes sweep {
+  from {
+    clip-path: polygon(-40vh 0, 0 0, -28vh 100%, -40vh 100%);
+  }
+  to {
+    clip-path: polygon(-40vh 0, calc(100% + 28vh) 0, 100% 100%, -40vh 100%);
+  }
+}
+
+/*
+ * The light a component stands in on the components page. Each family has one
+ * hue (--tint), from the chart colours of the theme, so a grey theme stays grey.
+ */
+@layer components {
+  .stage {
+    --glow: 0.13;
+    --ray: 0.1;
+    --light-x: 85%;
+    --light-y: 0%;
+    background-color: hsl(var(--background));
+    background-image:
+      radial-gradient(90% 120% at var(--light-x) var(--light-y), hsl(var(--tint) / var(--glow)), transparent 75%),
+      linear-gradient(hsl(var(--tint) / 0.045), hsl(var(--tint) / 0.045));
+  }
+
+  /* The light comes from another side in the next tile, or a page of them is a wall. */
+  li:nth-child(3n + 2) > .stage {
+    --light-x: 10%;
+    --light-y: 100%;
+  }
+
+  li:nth-child(3n) > .stage {
+    --light-x: 50%;
+    --light-y: 115%;
+  }
+
+  /* Two rays of the family's colour. The soft hundredths keep their edges smooth. */
+  .stage[data-size="wide"] {
+    background-image:
+      conic-gradient(
+        from 96deg at -12% -30%,
+        transparent 0deg 8deg,
+        hsl(var(--tint) / var(--ray)) 8.15deg 21deg,
+        hsl(var(--tint) / calc(var(--ray) * 1.8)) 21.15deg 30deg,
+        transparent 30.15deg
+      ),
+      radial-gradient(70% 120% at 100% 0%, hsl(var(--tint) / var(--glow)), transparent 75%),
+      linear-gradient(hsl(var(--tint) / 0.045), hsl(var(--tint) / 0.045));
+  }
+
+  /* All the colours, as they leave a prism. */
+  .stage[data-size="lead"] {
+    --ray: 0.15;
+    background-image:
+      conic-gradient(
+        from var(--from, 92deg) at var(--source, -14% -8%),
+        transparent 0deg 4deg,
+        hsl(var(--chart-1) / var(--ray)) 4.12deg 18deg,
+        hsl(var(--chart-5) / var(--ray)) 18.12deg 30deg,
+        hsl(var(--chart-2) / var(--ray)) 30.12deg 40deg,
+        hsl(var(--chart-3) / var(--ray)) 40.12deg 48deg,
+        hsl(var(--chart-4) / var(--ray)) 48.12deg 54deg,
+        transparent 54.12deg
+      ),
+      linear-gradient(hsl(var(--tint) / 0.06), hsl(var(--tint) / 0.06));
+  }
+
+  .stage[data-size="lead"][data-side="right"] {
+    --from: 272deg;
+    --source: 114% 108%;
+  }
+
+  /* In the dark the light stands behind the component, which is a dark surface itself. */
+  .dark .stage {
+    --glow: 0.3;
+    --ray: 0.16;
+    --light-x: 50%;
+    --light-y: 50%;
+  }
+
+  .dark li:nth-child(3n + 2) > .stage {
+    --light-x: 30%;
+    --light-y: 80%;
+  }
+
+  .dark li:nth-child(3n) > .stage {
+    --light-x: 70%;
+    --light-y: 25%;
+  }
+
+  .dark .stage[data-size="lead"] {
+    --ray: 0.25;
+  }
+
+  /* The light of the prism above goes on into the board, and fans out behind its cards. */
+  @media (min-width: 64rem) {
+    .board {
+      --ray: 0.34;
+      background-color: hsl(var(--background));
+      background-image:
+        conic-gradient(
+          from 148deg at 74% -34%,
+          transparent 0deg 2deg,
+          hsl(var(--chart-4) / var(--ray)) 2.1deg 16deg,
+          hsl(var(--chart-3) / var(--ray)) 16.1deg 34deg,
+          hsl(var(--chart-2) / var(--ray)) 34.1deg 58deg,
+          hsl(var(--chart-5) / var(--ray)) 58.1deg 78deg,
+          hsl(var(--chart-1) / var(--ray)) 78.1deg 104deg,
+          transparent 104.1deg
+        ),
+        linear-gradient(hsl(var(--primary) / 0.1), hsl(var(--primary) / 0.1));
+    }
+
+    .dark .board {
+      --ray: 0.42;
+    }
+  }
+
+  .board-card {
+    box-shadow: var(--shadow-lg);
+  }
+
+  /* What has a surface of its own is lifted off the stage. */
+  .stage-canvas > [class*="rounded"][class*="border"],
+  .stage-lift {
+    box-shadow: var(--shadow-xl), 0 18px 40px -18px hsl(var(--tint) / 0.35);
+  }
+
+  .dark .stage-canvas > [class*="rounded"][class*="border"],
+  .dark .stage-lift {
+    box-shadow: 0 0 0 1px hsl(var(--foreground) / 0.06), 0 20px 44px -12px hsl(var(--background));
   }
 }
 

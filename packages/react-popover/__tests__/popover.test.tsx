@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect, beforeEach } from 'vitest'
 import * as React from 'react'
 import { renderToString } from 'react-dom/server'
@@ -85,7 +86,7 @@ describe('Popover (React)', () => {
       ),
     )
     expect(html).toContain('z-50')
-    expect(html).toContain('w-72')
+    expect(html).toContain('w-[var(--rfr-popover-width,18rem)]')
   })
 
   it('content applies custom className', () => {

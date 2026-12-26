@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 import 'package:refraction_ui/src/internal/hierarchy_layout.dart';
 
+import 'theme_sweep.dart';
+
 void main() {
   const items = [
     RefractionHierarchyItem(id: 'root'),
@@ -242,6 +244,100 @@ void main() {
     expect(find.byType(Text), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('a tree to the side stands in the middle of its height', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(canvas(orientation: Axis.horizontal, width: 700, height: 600)),
+    );
+    await tester.pump();
+    final view = tester.getRect(find.byType(RefractionHierarchyCanvas));
+    final first = tester.getRect(cardOf('c'));
+    final last = tester.getRect(cardOf('other'));
+    expect(first.top - view.top, closeTo(view.bottom - last.bottom, 0.5));
+  });
+
+  group('its lines', () {
+    const pair = [
+      RefractionHierarchyItem(id: 'root'),
+      RefractionHierarchyItem(id: 'a', parentId: 'root'),
+      RefractionHierarchyItem(id: 'b', parentId: 'root'),
+    ];
+    Finder lines() => find
+        .descendant(
+          of: find.byType(RefractionHierarchyCanvas),
+          matching: find.byWidgetPredicate(
+            (w) => w is CustomPaint && w.child is Stack,
+          ),
+        )
+        .first;
+
+    Widget styled({
+      RefractionHierarchyCanvasStyle? style,
+      RefractionHierarchyCanvasStyle? theme,
+    }) => MaterialApp(
+      home: RefractionTheme(
+        data: RefractionThemeData.minimalLight().copyWith(
+          componentStyles: [?theme],
+        ),
+        child: RefractionHierarchyCanvas(
+          items: pair,
+          cardSize: const Size(100, 60),
+          style: style,
+          itemBuilder: (context, id) => Text(id),
+        ),
+      ),
+    );
+
+    testWidgets('a style beats the theme style, which beats the tokens', (
+      tester,
+    ) async {
+      final muted = RefractionThemeData.minimalLight().colors.mutedForeground;
+      await tester.pumpWidget(styled());
+      expect(
+        lines(),
+        paints
+          ..something((method, _) => method == #saveLayer)
+          ..path(color: muted.withValues(alpha: 1), strokeWidth: 1.5),
+      );
+      const theme = RefractionHierarchyCanvasStyle(
+        lineColor: Color(0xFF112233),
+        lineWidth: 3,
+      );
+      await tester.pumpWidget(styled(theme: theme));
+      expect(
+        lines(),
+        paints..path(color: const Color(0xFF112233), strokeWidth: 3),
+      );
+      await tester.pumpWidget(
+        styled(
+          theme: theme,
+          style: const RefractionHierarchyCanvasStyle(
+            lineColor: Color(0xFF445566),
+            lineCornerRadius: 0,
+          ),
+        ),
+      );
+      expect(
+        lines(),
+        paints..path(color: const Color(0xFF445566), strokeWidth: 3),
+      );
+      expect(theme.merge(null), same(theme));
+    });
+  });
+
+  expectReadableInEveryTheme(
+    'a hierarchy canvas',
+    () => SizedBox(
+      height: 400,
+      child: RefractionHierarchyCanvas(
+        items: items,
+        cardSize: const Size(160, 100),
+        itemBuilder: (context, id) => RefractionCard(child: Text('Team $id')),
+      ),
+    ),
+  );
 
   test('items are equal by their ids', () {
     expect(

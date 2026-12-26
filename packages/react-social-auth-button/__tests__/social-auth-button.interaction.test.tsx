@@ -62,8 +62,9 @@ describe('SocialAuthButton interaction – click callback', () => {
       }),
     )
 
-    expect(button().disabled).toBe(true)
-    // Disabled buttons swallow .click() in jsdom, matching browser behavior.
+    // It keeps the keyboard focus, so it is not `disabled`; a press does nothing.
+    expect(button().getAttribute('aria-disabled')).toBe('true')
+    expect(button().getAttribute('aria-busy')).toBe('true')
     act(() => {
       button().click()
     })
@@ -91,13 +92,13 @@ describe('SocialAuthButton interaction – click callback', () => {
     const onClick = vi.fn()
     const props = { provider: 'microsoft' as SocialProvider, onClick }
     render(React.createElement(SocialAuthButton, { ...props, loading: true }))
-    expect(button().disabled).toBe(true)
+    expect(button().getAttribute('aria-disabled')).toBe('true')
 
     act(() => {
       root.render(React.createElement(SocialAuthButton, { ...props, loading: false }))
     })
 
-    expect(button().disabled).toBe(false)
+    expect(button().hasAttribute('aria-disabled')).toBe(false)
     act(() => {
       button().click()
     })

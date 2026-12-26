@@ -5,4 +5,12 @@ export {
   type BreadcrumbsAPI,
 } from './breadcrumbs.js'
 
-export { breadcrumbsVariants, breadcrumbItemVariants, breadcrumbSeparatorStyles } from './breadcrumbs.styles.js'
+export {
+  breadcrumbsTokens,
+  breadcrumbsVariants,
+  breadcrumbListStyles,
+  breadcrumbEntryStyles,
+  breadcrumbTextStyles,
+  breadcrumbItemVariants,
+  breadcrumbSeparatorStyles,
+} from './breadcrumbs.styles.js'

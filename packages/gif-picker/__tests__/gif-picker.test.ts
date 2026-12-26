@@ -14,6 +14,8 @@ import {
   resolveGifItems,
   getGifImageSources,
   getGifAspectRatio,
+  getGifCellStyle,
+  getGifGridStyle,
   getGifItemLabel,
   resolveGifPickerView,
   getGifEmptyMessage,
@@ -21,7 +23,18 @@ import {
   resolveGifColumns,
   clampGifIndex,
   getNextGifIndex,
+  gifPickerBadgeClass,
+  gifPickerCellClass,
+  gifPickerFooterClass,
+  gifPickerGridClass,
+  gifPickerInlineStatusClass,
   gifPickerItemClass,
+  gifPickerMessageVariants,
+  gifPickerPanelClass,
+  gifPickerSkeletonClass,
+  gifPickerSkeletonGridClass,
+  gifPickerTabClass,
+  gifPickerTokens,
   gifPickerVariants,
   type GifPickerItem,
   type GifPickerTimer,
@@ -316,6 +329,23 @@ describe('getGifAspectRatio', () => {
   })
 })
 
+describe('the grid', () => {
+  it('stacks each column on its own, as high as its GIFs', () => {
+    expect(getGifGridStyle(3)).toEqual({
+      gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+      gridAutoRows: 'minmax(calc(100cqw / 120), auto)',
+    })
+    // Square, twice as high, twice as wide; one row more for the room below.
+    expect(getGifCellStyle({ width: 200, height: 200 }, 0, 3)).toEqual({ gridColumn: '1', gridRow: 'span 41' })
+    expect(getGifCellStyle({ width: 200, height: 400 }, 4, 3)).toEqual({ gridColumn: '2', gridRow: 'span 81' })
+    expect(getGifCellStyle({ width: 400, height: 200 }, 5, 3)).toEqual({ gridColumn: '3', gridRow: 'span 21' })
+  })
+
+  it('takes a GIF without a size as square', () => {
+    expect(getGifCellStyle({ width: 0, height: 100 }, 0, 2).gridRow).toBe('span 41')
+  })
+})
+
 describe('getGifItemLabel', () => {
   it('uses alt text, then title, then the fallback', () => {
     expect(getGifItemLabel(gif('a', { alt: ' Cat waving ' }))).toBe('Cat waving')
@@ -430,11 +460,34 @@ describe('getNextGifIndex (3 columns, 8 items)', () => {
 
 describe('styles', () => {
   it('item and root classes carry the focus ring, motion-reduce and token classes', () => {
-    expect(gifPickerItemClass).toContain('focus-visible:ring-2')
-    expect(gifPickerItemClass).toContain('focus-visible:ring-ring')
-    expect(gifPickerItemClass).toContain('motion-reduce:transition-none')
+    expect(gifPickerItemClass).toContain('focus-visible:[outline:2px_solid_var(--rfr-menu-ring,hsl(var(--ring)))]')
+    expect(gifPickerItemClass).toContain('motion-reduce:after:transition-none')
     expect(gifPickerItemClass).toContain('min-h-11')
-    expect(gifPickerVariants()).toContain('bg-popover')
+    expect(gifPickerVariants()).toContain('bg-[var(--rfr-menu-bg,hsl(var(--popover)))]')
     expect(gifPickerVariants({ size: 'lg' })).toContain('max-w-md')
+  })
+})
+
+describe('gifPickerTokens', () => {
+  const classes = [
+    gifPickerVariants(),
+    gifPickerTabClass,
+    gifPickerPanelClass,
+    gifPickerGridClass,
+    gifPickerCellClass,
+    gifPickerItemClass,
+    gifPickerBadgeClass,
+    gifPickerSkeletonGridClass,
+    gifPickerSkeletonClass,
+    gifPickerMessageVariants({ tone: 'neutral' }),
+    gifPickerMessageVariants({ tone: 'error' }),
+    gifPickerInlineStatusClass,
+    gifPickerFooterClass,
+  ].join(' ')
+
+  it.each(Object.entries(gifPickerTokens.tokens))('%s is read with the fallback it declares', (_, token) => {
+    expect(token.description).toBeTruthy()
+    // A class name has no spaces: Tailwind writes them as underscores.
+    expect(classes).toContain(`var(${token.variable},${token.fallback.replaceAll(' ', '_')})`)
   })
 })

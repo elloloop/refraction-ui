@@ -13,6 +13,7 @@ import {
 } from '@refraction-ui/react-task-list'
 import { Button } from '@refraction-ui/react-button'
 import { Avatar, AvatarFallback } from '@refraction-ui/react-avatar'
+import { StatusBadge } from '@refraction-ui/react-status-badge'
 
 interface TaskListExamplesProps {
   section: 'grouped' | 'selection' | 'states'
@@ -57,7 +58,7 @@ function useDemoTasks() {
   return { tasks, setTasks, setDone }
 }
 
-function DemoRow({ task, onDone, onOpen }: { task: DemoTask; onDone: (id: string, done: boolean) => void; onOpen: (task: DemoTask) => void }) {
+function DemoRow({ task, onDone, onOpen }: { task: DemoTask; onDone: (id: string, done: boolean) => void; onOpen?: (task: DemoTask) => void }) {
   const due = describeTaskDue(task.due, { today: TODAY })
   return (
     <TaskRow
@@ -73,12 +74,12 @@ function DemoRow({ task, onDone, onOpen }: { task: DemoTask; onDone: (id: string
         </Avatar>
       }
       onCompletedChanged={(done) => onDone(task.id, done)}
-      onTap={() => onOpen(task)}
+      onTap={onOpen && (() => onOpen(task))}
     />
   )
 }
 
-function GroupedTasks({ tasks, onDone, onOpen }: { tasks: DemoTask[]; onDone: (id: string, done: boolean) => void; onOpen: (task: DemoTask) => void }) {
+function GroupedTasks({ tasks, onDone, onOpen }: { tasks: DemoTask[]; onDone: (id: string, done: boolean) => void; onOpen?: (task: DemoTask) => void }) {
   return (
     <>
       {groupTasksByDue(tasks, accessors)
@@ -108,20 +109,22 @@ export function TaskListExamples({ section }: TaskListExamplesProps) {
 
 function GroupedExample() {
   const { tasks, setDone } = useDemoTasks()
-  const [opened, setOpened] = React.useState<string>('None yet')
+  const [opened, setOpened] = React.useState<string>()
   return (
-    <div className="space-y-3 rounded-xl border border-border bg-background p-4 sm:p-6">
+    <div className="space-y-3">
       <TaskList semanticLabel="My tasks">
         <GroupedTasks tasks={tasks} onDone={setDone} onOpen={(task) => setOpened(task.title)} />
       </TaskList>
-      <p className="text-sm text-muted-foreground">Opened: {opened}</p>
+      <p className="text-sm text-muted-foreground" aria-live="polite">
+        {opened ? `You opened “${opened}”.` : 'Click a task to open it.'}
+      </p>
     </div>
   )
 }
 
 function SelectionExample() {
   const { tasks, setTasks, setDone } = useDemoTasks()
-  const [selected, setSelected] = React.useState<string[]>([])
+  const [selected, setSelected] = React.useState<string[]>(['t2', 't3'])
 
   const completeSelected = () => {
     setTasks((all) => all.map((t) => (selected.includes(t.id) ? { ...t, done: true, unseen: false } : t)))
@@ -133,8 +136,12 @@ function SelectionExample() {
   }
 
   return (
-    <div className="space-y-3 rounded-xl border border-border bg-background p-4 sm:p-6">
-      <BulkActionBar count={selected.length} onClear={() => setSelected([])}>
+    <div className="space-y-3">
+      <TaskList semanticLabel="Tasks to triage" selectionMode selectedIds={selected} onSelectedIdsChange={setSelected}>
+        <GroupedTasks tasks={tasks} onDone={setDone} />
+      </TaskList>
+      {/* Below the list, so that the first selection does not push the rows away. */}
+      <BulkActionBar count={selected.length} onClear={() => setSelected([])} className="sticky bottom-4">
         <Button size="sm" variant="outline" onClick={completeSelected}>
           Complete
         </Button>
@@ -142,32 +149,38 @@ function SelectionExample() {
           Delete
         </Button>
       </BulkActionBar>
-      <TaskList semanticLabel="Tasks to triage" selectionMode selectedIds={selected} onSelectedIdsChange={setSelected}>
-        <GroupedTasks tasks={tasks} onDone={setDone} onOpen={() => {}} />
-      </TaskList>
     </div>
   )
 }
 
 function StatesExample() {
-  const [done, setDone] = React.useState(false)
+  const [done, setDone] = React.useState(['s4'])
+  const completion = (id: string) => ({
+    taskId: id,
+    completed: done.includes(id),
+    onCompletedChanged: (now: boolean) => setDone((all) => (now ? [...all, id] : all.filter((other) => other !== id))),
+  })
   return (
-    <div className="rounded-xl border border-border bg-background p-4 sm:p-6">
-      <TaskList semanticLabel="Row states">
-        <TaskGroup title="Row states" counts={{ open: done ? 2 : 3, done: done ? 1 : 0 }}>
-          <TaskRow taskId="s1" title="You can complete this one" completed={done} onCompletedChanged={setDone} dueLabel="Tomorrow" />
-          <TaskRow
-            taskId="s2"
-            title="Assigned to Sam — read-only for you"
-            readOnly
-            readOnlyReason="Only Sam can complete this task"
-            dueLabel="3d overdue"
-            dueTone="overdue"
-          />
-          <TaskRow taskId="s3" title="New since your last visit" unseen onCompletedChanged={() => {}} dueLabel="Today" dueTone="soon" />
-        </TaskGroup>
-        <TaskGroup title="Later this month" emptyLabel="Nothing scheduled." />
-      </TaskList>
-    </div>
+    <TaskList semanticLabel="This week's tasks">
+      <TaskGroup title="This week" counts={{ open: 4 - done.length, done: done.length }}>
+        <TaskRow
+          {...completion('s1')}
+          title="Approve the budget"
+          dueLabel="Tomorrow"
+          status={<StatusBadge label="In review" dotColor="pending" />}
+        />
+        <TaskRow {...completion('s2')} title="Answer the venue" unseen={!done.includes('s2')} dueLabel="Today" dueTone="soon" />
+        <TaskRow
+          taskId="s3"
+          title="Sign the lease"
+          readOnly
+          readOnlyReason="Only Sam can complete this task"
+          dueLabel="3d overdue"
+          dueTone="overdue"
+        />
+        <TaskRow {...completion('s4')} title="Order the name badges" dueLabel="Oct 12" />
+      </TaskGroup>
+      <TaskGroup title="Later this month" emptyLabel="Nothing scheduled." />
+    </TaskList>
   )
 }

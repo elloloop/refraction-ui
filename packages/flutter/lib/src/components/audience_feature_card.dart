@@ -1,9 +1,81 @@
 import 'package:flutter/material.dart';
+import '../internal/card_surface.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+
+/// The look of a [RefractionAudienceFeatureCard], down to the pixel.
+///
+/// What a field leaves out comes from the theme's tokens.
+class RefractionAudienceFeatureCardStyle
+    extends RefractionComponentStyle<RefractionAudienceFeatureCardStyle> {
+  /// The fill.
+  final Color? background;
+
+  /// The outline.
+  final Color? borderColor;
+
+  /// The outline's width. `0` draws none.
+  final double? borderWidth;
+
+  /// The corners.
+  final BorderRadius? borderRadius;
+
+  /// The shadows under the fill.
+  final List<BoxShadow>? shadow;
+
+  /// The room inside.
+  final EdgeInsetsGeometry? padding;
+
+  /// The kicker, on top of the theme's.
+  final TextStyle? kickerStyle;
+
+  /// The title, on top of the theme's.
+  final TextStyle? titleStyle;
+
+  /// The body, on top of the theme's body text.
+  final TextStyle? bodyStyle;
+
+  /// Text in the footer, on top of the theme's caption.
+  final TextStyle? footerStyle;
+
+  /// Creates a style. Everything is optional.
+  const RefractionAudienceFeatureCardStyle({
+    this.background,
+    this.borderColor,
+    this.borderWidth,
+    this.borderRadius,
+    this.shadow,
+    this.padding,
+    this.kickerStyle,
+    this.titleStyle,
+    this.bodyStyle,
+    this.footerStyle,
+  });
+
+  @override
+  RefractionAudienceFeatureCardStyle merge(
+    RefractionAudienceFeatureCardStyle? other,
+  ) {
+    if (other == null) return this;
+    return RefractionAudienceFeatureCardStyle(
+      background: background ?? other.background,
+      borderColor: borderColor ?? other.borderColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      borderRadius: borderRadius ?? other.borderRadius,
+      shadow: shadow ?? other.shadow,
+      padding: padding ?? other.padding,
+      kickerStyle: other.kickerStyle?.merge(kickerStyle) ?? kickerStyle,
+      titleStyle: other.titleStyle?.merge(titleStyle) ?? titleStyle,
+      bodyStyle: other.bodyStyle?.merge(bodyStyle) ?? bodyStyle,
+      footerStyle: other.footerStyle?.merge(footerStyle) ?? footerStyle,
+    );
+  }
+}
 
 /// RefractionAudienceFeatureCard — a marketing feature/audience card.
 ///
-/// Accepts kicker, title, body, and an optional footer slot.
+/// Accepts kicker, title, body, and an optional footer slot. In a row of cards
+/// of one height, the footers line up at the bottom.
 ///
 /// Mirrors the react-audience-feature-card / astro-audience-feature-card equivalents.
 class RefractionAudienceFeatureCard extends StatelessWidget {
@@ -19,6 +91,9 @@ class RefractionAudienceFeatureCard extends StatelessWidget {
   /// Footer slot.
   final Widget? footer;
 
+  /// The look of this one card, before the theme's own style for these cards.
+  final RefractionAudienceFeatureCardStyle? style;
+
   /// Creates a [RefractionAudienceFeatureCard].
   const RefractionAudienceFeatureCard({
     super.key,
@@ -26,67 +101,77 @@ class RefractionAudienceFeatureCard extends StatelessWidget {
     required this.title,
     required this.body,
     this.footer,
+    this.style,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = RefractionTheme.of(context).data;
     final colors = theme.colors;
+    final type = theme.resolvedTypography;
+    final look =
+        RefractionComponentStyle.resolve<RefractionAudienceFeatureCardStyle>(
+          context,
+          style,
+        );
 
     return Semantics(
       container: true,
       label: 'Audience Feature Card',
       child: Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: colors.card,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: colors.border),
-          boxShadow: theme.softShadow,
+        padding: look?.padding ?? EdgeInsets.all(theme.spacingXl),
+        decoration: cardSurface(
+          theme,
+          background: look?.background,
+          borderColor: look?.borderColor,
+          borderWidth: look?.borderWidth,
+          borderRadius: look?.borderRadius,
+          shadow: look?.shadow,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (kicker != null) ...[
-              DefaultTextStyle(
-                style: theme.textStyle.copyWith(
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 1.5,
-                  color: colors.primary,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (kicker != null) ...[
+                  DefaultTextStyle(
+                    style: type.kicker
+                        .copyWith(color: colors.primaryText)
+                        .merge(look?.kickerStyle),
+                    child: kicker!,
+                  ),
+                  SizedBox(height: theme.spacingSm),
+                ],
+                DefaultTextStyle(
+                  style: type.title
+                      .apply(fontSizeFactor: 0.9)
+                      .copyWith(color: colors.cardForeground)
+                      .merge(look?.titleStyle),
+                  child: title,
                 ),
-                child: kicker!,
-              ),
-              const SizedBox(height: 8),
-            ],
-            DefaultTextStyle(
-              style: theme.textStyle.copyWith(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: colors.foreground,
-              ),
-              child: title,
-            ),
-            const SizedBox(height: 4),
-            DefaultTextStyle(
-              style: theme.textStyle.copyWith(
-                fontSize: 14,
-                color: colors.mutedForeground,
-                height: 1.5,
-              ),
-              child: body,
-            ),
-            if (footer != null) ...[
-              const SizedBox(height: 16),
-              DefaultTextStyle(
-                style: theme.textStyle.copyWith(
-                  fontSize: 12,
-                  color: colors.mutedForeground,
+                SizedBox(height: theme.spacingXs),
+                DefaultTextStyle(
+                  style: type.body
+                      .copyWith(color: colors.mutedForeground)
+                      .merge(look?.bodyStyle),
+                  child: body,
                 ),
-                child: footer!,
+              ],
+            ),
+            if (footer != null)
+              Padding(
+                padding: EdgeInsets.only(top: theme.spacingLg),
+                child: DefaultTextStyle(
+                  style: type.caption
+                      .copyWith(color: colors.mutedForeground)
+                      .merge(look?.footerStyle),
+                  child: footer!,
+                ),
               ),
-            ],
           ],
         ),
       ),

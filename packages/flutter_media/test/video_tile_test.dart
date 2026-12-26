@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 import 'package:refraction_ui_media/refraction_ui_media.dart';
 
+import 'on_picture.dart';
+
 void main() {
   Widget buildTestApp(Widget child) {
     return MaterialApp(
@@ -217,4 +219,233 @@ void main() {
       greaterThan(tester.getCenter(find.byIcon(Icons.mic_off)).dx),
     );
   });
+
+  const busy = RefractionVideoTile(
+    name: 'Ada Lovelace',
+    speaking: true,
+    pinned: true,
+    handRaised: true,
+    screenShare: true,
+    micState: RefractionVideoTileMicState.muted,
+    reaction: Text('yes'),
+    menu: RefractionIconButton(
+      icon: Icon(Icons.more_horiz),
+      label: 'More',
+      onPressed: _nothing,
+    ),
+  );
+
+  expectReadableOnAnyPicture(
+    'what lies on a tile',
+    () => busy,
+    () => [
+      find.text('Ada Lovelace (Presenting)'),
+      find.byIcon(Icons.graphic_eq),
+      find.byIcon(Icons.screen_share_outlined),
+      find.byIcon(Icons.mic_off),
+      find.byIcon(Icons.push_pin_outlined),
+      find.byIcon(Icons.back_hand_outlined),
+      find.byIcon(Icons.more_horiz),
+    ],
+  );
+
+  expectReadableInEveryTheme(
+    'a tile with a face and one without',
+    () => const Column(
+      children: [
+        busy,
+        RefractionVideoTile(name: 'Ada'),
+      ],
+    ),
+    size: const Size(400, 500),
+  );
+
+  testWidgets('keeps the avatar in the middle, and above the name', (
+    tester,
+  ) async {
+    Future<(Rect, Rect)> at(double width, double height) async {
+      await tester.pumpWidget(
+        buildTestApp(
+          Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: width,
+              height: height,
+              child: const RefractionVideoTile(name: 'Ada', fill: true),
+            ),
+          ),
+        ),
+      );
+      final avatar = find.byType(RefractionAvatar);
+      return (
+        avatar.evaluate().isEmpty ? Rect.zero : tester.getRect(avatar),
+        tester.getRect(find.text('Ada')),
+      );
+    }
+
+    var (avatar, name) = await at(640, 360);
+    expect(avatar.center, const Offset(320, 180));
+    expect(avatar.width, 112);
+
+    (avatar, name) = await at(144, 81);
+    expect(avatar.width, greaterThanOrEqualTo(24));
+    expect(avatar.bottom, lessThan(name.top));
+
+    // Too small to tell anything.
+    (avatar, _) = await at(90, 50);
+    expect(avatar, Rect.zero);
+  });
+
+  testWidgets('a style beats the theme style, which beats the tokens', (
+    tester,
+  ) async {
+    final light = RefractionThemeData.minimalLight();
+    final themed = light.copyWith(
+      componentStyles: [
+        RefractionVideoTileStyle(
+          background: light.colors.secondary,
+          speakingEdgeColor: light.colors.info,
+          nameBackground: light.colors.primary,
+          badgeSize: 40,
+          avatar: const RefractionAvatarStyle(size: 50),
+          menuButton: RefractionIconButtonStyle(
+            dimension: 30,
+            button: RefractionButtonStyle(background: light.colors.warning),
+          ),
+        ),
+      ],
+    );
+    Future<void> pump(
+      RefractionThemeData data, [
+      RefractionVideoTileStyle? style,
+    ]) => tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: RefractionTheme(
+            data: data,
+            child: Scaffold(
+              body: RefractionVideoTile(
+                name: 'Ada',
+                speaking: true,
+                pinned: true,
+                style: style,
+                menu: busy.menu,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    Color ground() => tester
+        .widget<ColoredBox>(
+          find
+              .ancestor(
+                of: find.byType(RefractionAvatar),
+                matching: find.byType(ColoredBox),
+              )
+              .first,
+        )
+        .color;
+    double badge() => tester
+        .getSize(
+          find
+              .ancestor(
+                of: find.byIcon(Icons.push_pin_outlined),
+                matching: find.byType(Container),
+              )
+              .first,
+        )
+        .width;
+    Color menu() => fillAround(tester, find.byIcon(Icons.more_horiz));
+
+    await pump(light);
+    expect(ground(), light.colors.muted);
+    expect(edge(tester).top.color, light.colors.success);
+    expect(
+      fillAround(tester, find.text('Ada')),
+      light.colors.background.withValues(alpha: 0.9),
+    );
+    expect(badge(), 28);
+    expect(menu(), light.colors.background.withValues(alpha: 0.9));
+
+    await pump(themed);
+    await tester.pumpAndSettle();
+    expect(ground(), light.colors.secondary);
+    expect(edge(tester).top.color, light.colors.info);
+    expect(fillAround(tester, find.text('Ada')), light.colors.primary);
+    expect(badge(), 40);
+    expect(tester.getSize(find.byType(RefractionAvatar)).width, 50);
+    expect(menu(), light.colors.warning);
+
+    await pump(
+      themed,
+      RefractionVideoTileStyle(
+        nameBackground: light.colors.muted,
+        badgeSize: 20,
+        menuButton: RefractionIconButtonStyle(
+          button: RefractionButtonStyle(background: light.colors.destructive),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(ground(), light.colors.secondary);
+    expect(fillAround(tester, find.text('Ada')), light.colors.muted);
+    expect(badge(), 20);
+    expect(menu(), light.colors.destructive);
+  });
+
+  testWidgets('lines a menu button up with the badges', (tester) async {
+    for (final target in [28.0, 36.0, 44.0]) {
+      await tester.pumpWidget(
+        buildTestApp(
+          Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: 320,
+              child: RefractionVideoTile(
+                name: 'Ada',
+                pinned: true,
+                handRaised: true,
+                menu: RefractionIconButton(
+                  icon: const Icon(Icons.more_horiz),
+                  label: 'More',
+                  minTapTarget: target,
+                  onPressed: _nothing,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      const row = 8 + 28 / 2;
+      for (final icon in [
+        Icons.back_hand_outlined,
+        Icons.push_pin_outlined,
+        Icons.more_horiz,
+      ]) {
+        expect(tester.getCenter(find.byIcon(icon)).dy, row, reason: '$target');
+      }
+      expect(tester.getCenter(find.byIcon(Icons.more_horiz)).dx, 320 - row);
+    }
+  });
+
+  testWidgets('leaves a menu button that has a fill as it is', (tester) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        const RefractionVideoTile(
+          name: 'Ada',
+          menu: RefractionIconButton(
+            icon: Icon(Icons.close),
+            label: 'Remove',
+            variant: RefractionButtonVariant.destructive,
+            onPressed: _nothing,
+          ),
+        ),
+      ),
+    );
+    expect(fillAround(tester, find.byIcon(Icons.close)), colors.destructive);
+  });
 }
+
+void _nothing() {}

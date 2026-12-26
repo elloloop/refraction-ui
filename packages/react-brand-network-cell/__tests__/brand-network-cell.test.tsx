@@ -49,15 +49,14 @@ describe('BrandNetworkCell (SSR)', () => {
     expect(html).toContain('data-current="false"')
   })
 
-  it('renders the ring class when current', () => {
+  it('outlines the cell in the primary colour when current', () => {
     const html = render({ current: true })
-    expect(html).toContain('ring-1')
-    expect(html).toContain('ring-primary')
+    expect(html).toContain('[outline:1px_solid_var(--rfr-brand-network-cell-current-border,hsl(var(--primary)))]')
   })
 
-  it('does NOT render the ring class when not current', () => {
+  it('does NOT outline the cell in the primary colour when not current', () => {
     const html = render({ current: false })
-    expect(html).not.toContain('ring-1 ring-primary')
+    expect(html).not.toContain('--rfr-brand-network-cell-current-border')
   })
 
   it('renders a link with href when provided', () => {
@@ -86,5 +85,17 @@ describe('BrandNetworkCell (SSR)', () => {
     const html = render({ glyphBg: '#6366f1', glyphColor: '#ffffff' })
     expect(html).toContain('background:#6366f1')
     expect(html).toContain('color:#ffffff')
+    expect(html).toContain('data-brand-colour')
+  })
+
+  it('leaves the glyph in the colours of the theme when the caller names none', () => {
+    const html = render({})
+    expect(html).toContain('--rfr-brand-network-cell-glyph-bg')
+    expect(html).not.toContain('data-brand-colour')
+    expect(html).not.toContain('style="background')
+  })
+
+  it('names the group after the domain', () => {
+    expect(render({ domain: 'example.com' })).toContain('aria-label="example.com"')
   })
 })

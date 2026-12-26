@@ -95,12 +95,12 @@ describe('codeEditorVariants', () => {
   it('returns default classes', () => {
     const classes = codeEditorVariants()
     expect(classes).toContain('font-mono')
-    expect(classes).toContain('bg-white')
+    expect(classes).toContain('bg-[var(--rfr-code-editor-bg,hsl(var(--background)))]')
   })
 
   it('returns dark theme classes', () => {
     const classes = codeEditorVariants({ theme: 'dark' })
-    expect(classes).toContain('bg-gray-900')
+    expect(classes.split(' ')).toContain('dark')
   })
 
   it('appends custom className', () => {

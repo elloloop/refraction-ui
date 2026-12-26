@@ -10,6 +10,12 @@ const sliderProps = [
     description: 'The current value of the slider (controlled).',
   },
   {
+    name: 'defaultValue',
+    type: 'number',
+    default: 'min',
+    description: 'Initial value when uncontrolled.',
+  },
+  {
     name: 'min',
     type: 'number',
     default: '0',
@@ -32,24 +38,53 @@ const sliderProps = [
     type: '(value: number) => void',
     description: 'Called with the new value as the user drags the thumb.',
   },
+  {
+    name: 'onValueChange',
+    type: '(value: number) => void',
+    description: 'The same as `onChange`, under the name the other components use.',
+  },
+  {
+    name: 'disabled',
+    type: 'boolean',
+    default: 'false',
+    description: 'Disables the slider.',
+  },
+  {
+    name: 'className',
+    type: 'string',
+    description: 'Additional CSS classes, such as a width.',
+  },
 ]
 
 const usageCode = `import { useState } from 'react'
+import { Slider } from '@refraction-ui/react'
 
 export function BrightnessControl() {
   const [value, setValue] = useState(40)
 
-  return (
-    <input
-      type="range"
-      min={0}
-      max={100}
-      value={value}
-      onChange={(e) => setValue(Number(e.target.value))}
-      aria-label="Brightness"
-      className="h-2 w-full appearance-none rounded-full bg-muted accent-primary"
-    />
-  )
+  return <Slider aria-label="Brightness" value={value} onValueChange={setValue} />
+}`
+
+const astroCode = `---
+import { Slider } from '@refraction-ui/astro'
+---
+
+<Slider defaultValue={40} aria-label="Brightness" />
+
+<script>
+  document.addEventListener('rfr-value-change', (event) => {
+    console.log((event as CustomEvent).detail.value)
+  })
+</script>`
+
+const brandCode = `/* Once for the whole app, or on any element around some of them. */
+:root {
+  --rfr-slider-track-height: 1rem;
+  --rfr-slider-track-radius: 0.25rem;
+  --rfr-slider-track-bg-filled: hsl(var(--success));
+  --rfr-slider-thumb-size: 1.5rem;
+  --rfr-slider-thumb-radius: 0.25rem;
+  --rfr-slider-thumb-border: hsl(var(--foreground));
 }`
 
 export default function SliderPage() {
@@ -57,23 +92,21 @@ export default function SliderPage() {
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Slider</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          A control for selecting a numeric value from a continuous range. The styled component is in
-          development; the package currently ships the headless{' '}
-          <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">SliderProps</code>{' '}
-          contract, and the previews below use a native range input to illustrate the intended API.
+          Picks a number from a range. It is a native range input, so the keyboard, touch and screen readers
+          work as people expect.
         </p>
       </div>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Default</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Example</h2>
         <p className="text-sm text-muted-foreground">
-          A controlled slider bound to React state.
+          Drag the thumb, press anywhere on the track, or use the arrow keys.
         </p>
         <SliderExamples section="default" />
       </section>
@@ -85,20 +118,39 @@ export default function SliderPage() {
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
-        <CodeBlock frameworks={{ react: usageCode, astro: '<!-- Astro implementation pending -->' }} />
+        <CodeBlock frameworks={{ react: usageCode, astro: astroCode }} />
       </section>
 
       <div className="h-px bg-border" />
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Stepped range</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Steps and limits</h2>
         <p className="text-sm text-muted-foreground">
-          Use <code className="text-xs bg-muted px-1 rounded">step</code> to snap the value to discrete increments.
+          <code className="text-xs bg-muted px-1 rounded">step</code> is how far it moves at a time,{' '}
+          <code className="text-xs bg-muted px-1 rounded">min</code> and{' '}
+          <code className="text-xs bg-muted px-1 rounded">max</code> are its two ends. The volume goes by 5, the temperature by
+          half a degree from 10 to 28.
         </p>
         <SliderExamples section="range" />
       </section>
 
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Disabled</h2>
+        <p className="text-sm text-muted-foreground">It shows its value, and nobody can move it.</p>
+        <SliderExamples section="disabled" />
+      </section>
+
       <div className="h-px bg-border" />
+
+      {/* Branding */}
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          Track, thumb, halo and size are custom properties. Each one left out follows the theme;{' '}
+          <code className="text-xs bg-muted px-1 rounded">sliderTokens</code> lists them all.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
+      </section>
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Props</h2>

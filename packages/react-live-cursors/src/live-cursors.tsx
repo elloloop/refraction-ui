@@ -2,6 +2,8 @@ import * as React from 'react'
 import {
   createLiveCursors,
   assignCursorColor,
+  getCursorLabelStyle,
+  CURSOR_ARROW_PATH,
   liveCursorsVariants,
   cursorWrapperClass,
   cursorArrowClass,
@@ -27,7 +29,8 @@ export interface CursorProps {
  * Cursor — a single labeled collaborator cursor (SVG arrow + name chip).
  *
  * Positioned absolutely via inline `left`/`top` style so it can be placed
- * anywhere within its containing overlay. Color is applied via inline style
+ * anywhere within its containing overlay; the tip of the arrow is at `x`, `y`.
+ * Color is applied via inline style
  * (not a utility class) so each collaborator gets a unique hue without
  * generating a CSS class per color.
  */
@@ -42,6 +45,7 @@ export const Cursor = React.memo(function Cursor({
       className={cursorWrapperClass}
       style={{ left: `${x}px`, top: `${y}px` }}
       data-cursor-name={name}
+      data-brand-colour=""
     >
       {/* SVG cursor arrow — fill via inline style for per-user color */}
       <svg
@@ -52,17 +56,12 @@ export const Cursor = React.memo(function Cursor({
         aria-hidden="true"
         style={{ fill: color }}
       >
-        <path
-          d="M3 2L17 9.5L10.5 11.5L8 18L3 2Z"
-          stroke="white"
-          strokeWidth="1.5"
-          strokeLinejoin="round"
-        />
+        <path d={CURSOR_ARROW_PATH} strokeWidth="3" strokeLinejoin="round" />
       </svg>
       {/* Name label chip */}
       <span
         className={cursorLabelClass}
-        style={{ backgroundColor: color }}
+        style={getCursorLabelStyle(color)}
       >
         {name}
       </span>

@@ -11,6 +11,7 @@ export {
 } from './stat-grid.js'
 
 export {
+  statGridTokens,
   statGridVariants,
   statItemVariants,
   statValueVariants,

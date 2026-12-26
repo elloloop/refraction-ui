@@ -4,4 +4,5 @@ export { Skeleton, SkeletonText, type SkeletonProps, type SkeletonTextProps } fr
 export {
   type SkeletonShape,
   skeletonVariants,
+  skeletonTokens,
 } from '@refraction-ui/skeleton'

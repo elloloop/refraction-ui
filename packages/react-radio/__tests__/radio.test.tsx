@@ -45,6 +45,22 @@ describe('RadioGroup (SSR)', () => {
     expect(html).toContain('flex-row')
   })
 
+  it('puts the words of the page on the group, and says that it is invalid', () => {
+    const html = renderToString(
+      React.createElement(
+        RadioGroup,
+        { 'aria-labelledby': 'question', 'aria-describedby': 'question-error', 'aria-invalid': true, 'aria-required': true },
+        React.createElement(RadioItem, { value: 'a' }, 'A'),
+      ),
+    )
+    const group = html.match(/<div[^>]*role="radiogroup"[^>]*>/)![0]
+    expect(group).toContain('aria-labelledby="question"')
+    expect(group).toContain('aria-describedby="question-error"')
+    expect(group).toContain('aria-invalid="true"')
+    expect(group).toContain('aria-required="true"')
+    expect(html).toContain('--rfr-radio-border-invalid')
+  })
+
   it('disabled group disables items', () => {
     const html = renderToString(
       React.createElement(RadioGroup, { disabled: true },
@@ -61,7 +77,7 @@ describe('RadioGroup (SSR)', () => {
         React.createElement(RadioItem, { value: 'a' }, 'A'),
       ),
     )
-    expect(html).toContain('bg-primary-foreground')
+    expect(html).toContain('bg-[var(--rfr-radio-dot-bg,hsl(var(--primary-foreground)))]')
   })
 
   it('applies custom className', () => {

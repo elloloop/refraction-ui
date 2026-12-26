@@ -88,6 +88,19 @@ export function formatShortcut(keys: string[], mac?: boolean): string {
   return keys.map((key) => displayMap[key] ?? key.toUpperCase()).join(mac ? '' : '+')
 }
 
+/** A character without upper and lower case, such as `?`. Where Shift is needed to type it, `event.key` already says so. */
+function isSymbol(key: string | undefined): boolean {
+  return key?.length === 1 && key !== ' ' && key.toLowerCase() === key.toUpperCase()
+}
+
+/** Whether a key pressed on `target` types into it. */
+function isTextField(target: EventTarget | null | undefined): boolean {
+  const element = target as Partial<HTMLInputElement> | null | undefined
+  if (element?.isContentEditable) return true
+  if (element?.tagName === 'INPUT') return !/^(button|checkbox|color|file|image|radio|range|reset|submit)$/.test(element.type ?? 'text')
+  return element?.tagName === 'TEXTAREA' || element?.tagName === 'SELECT'
+}
+
 export function createKeyboardShortcut(props: ShortcutProps): KeyboardShortcutAPI {
   const {
     keys,
@@ -109,22 +122,23 @@ export function createKeyboardShortcut(props: ShortcutProps): KeyboardShortcutAP
     const shiftRequired = modifiers.includes('Shift')
     const metaRequired = modifiers.includes('Meta')
 
-    if (ctrlRequired !== (event.ctrlKey || event.metaKey && !metaRequired)) {
-      // For Ctrl, also accept Meta on Mac
-    }
-
     const ctrlMatch = ctrlRequired ? event.ctrlKey : !event.ctrlKey
     const altMatch = altRequired ? event.altKey : !event.altKey
-    const shiftMatch = shiftRequired ? event.shiftKey : !event.shiftKey
+    const shiftMatch = shiftRequired ? event.shiftKey : !event.shiftKey || isSymbol(regularKeys[0])
     const metaMatch = metaRequired ? event.metaKey : !event.metaKey
 
     if (!ctrlMatch || !altMatch || !shiftMatch || !metaMatch) return false
+
+    // A letter or a sign on its own belongs to the field it is typed into
+    if (regularKeys[0]?.length === 1 && !ctrlRequired && !altRequired && !metaRequired && isTextField(event.target)) return false
 
     // Check regular key
     if (regularKeys.length > 0) {
       const eventKey = event.key.length === 1 ? event.key.toUpperCase() : event.key
       const targetKey = regularKeys[0].length === 1 ? regularKeys[0].toUpperCase() : regularKeys[0]
-      if (eventKey !== targetKey) return false
+      // Option writes another character on a Mac (⌥N is ˜), so the key itself counts there too
+      const isPlace = altRequired && (event.code === `Key${targetKey}` || event.code === `Digit${targetKey}`)
+      if (eventKey !== targetKey && !isPlace) return false
     }
 
     if (preventDefaultProp) {

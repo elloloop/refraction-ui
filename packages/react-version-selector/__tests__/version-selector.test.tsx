@@ -87,8 +87,8 @@ describe('VersionSelector (React)', () => {
     const html = renderToString(
       React.createElement(VersionSelector, { versions }),
     )
-    expect(html).toContain('inline-flex')
-    expect(html).toContain('rounded-md')
+    expect(html).toContain('flex w-full min-w-0 items-center')
+    expect(html).toContain('[--rfr-select-radius:var(--rfr-version-selector-radius,calc(var(--radius)-2px))]')
   })
 })
 
@@ -146,9 +146,9 @@ describe('VersionSelector – trigger (React)', () => {
     const html = renderToString(
       React.createElement(VersionSelector, { value: '3.0.0', versions }),
     )
-    expect(html).toContain('rounded-full')
-    expect(html).toContain('bg-primary/10')
-    expect(html).toContain('text-primary')
+    expect(html).toContain('[--rfr-badge-radius:var(--rfr-version-selector-badge-radius,var(--badge-radius,9999px))]')
+    expect(html).toContain('[--rfr-badge-secondary-bg:var(--rfr-version-selector-badge-bg,hsl(var(--primary)/0.08))]')
+    expect(html).toContain('[--rfr-badge-secondary-fg:var(--rfr-version-selector-badge-fg,hsl(var(--primary-text,var(--primary))))]')
   })
 
   it('renders without crashing when versions is empty', () => {

@@ -4,7 +4,7 @@ const meta = {
   title: 'Astro/StatusIndicator',
   component: Component,
   argTypes: {
-    type: { control: 'text' },
+    type: { control: 'select', options: ['success', 'error', 'warning', 'info', 'pending', 'neutral'] },
     label: { control: 'text' },
     pulse: { control: 'boolean' },
     showLabel: { control: 'boolean' },
@@ -15,9 +15,9 @@ export default meta
 
 export const Default = {
   args: {
-    type: '',
-    label: '',
+    type: 'success',
+    label: 'All systems normal',
     pulse: false,
-    showLabel: false,
+    showLabel: true,
   },
 }

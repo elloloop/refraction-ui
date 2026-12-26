@@ -1,0 +1,46 @@
+---
+import { createElement } from 'react'
+import { createComponent, render, renderJSX } from 'astro/runtime/server/index.js'
+import Page from '../Page.astro'
+import { astroOf, toAstro, type Example } from '../../../../../packages/astro-meta/__tests__/to-astro'
+import { examplesOf, slugs } from '../examples'
+
+/** Every adapter has a page with all its examples, and one for each of them alone. */
+export const getStaticPaths = async () => {
+  const pages = await Promise.all(
+    slugs.map(async (slug) => {
+      const names = (await examplesOf(slug)).examples.map(([name]) => name)
+      return [{ slug, names }, ...names.map((name) => ({ slug, names: [name], alone: name }))]
+    }),
+  )
+  return pages.flat().map(({ slug, names, alone }) => ({ params: { page: alone ? `${slug}/${alone}` : slug }, props: { slug, names } }))
+}
+
+const { slug, names } = Astro.props
+const { twins, examples } = await examplesOf(slug)
+
+/** An example drawn by Astro. Two of each stand on the page, as nothing may depend on being alone. */
+const draw = (exported: unknown) =>
+  createComponent((result: never) => {
+    const example = typeof exported === 'function' ? createElement(exported as never) : exported
+    return render`${renderJSX(result, toAstro(astroOf(example as Example), twins))}`
+  })
+---
+
+<Page title={Astro.params.page}>
+  <a href="/">All</a>
+  <main class="space-y-8 p-4">
+    {
+      examples
+        .filter(([name]) => names.includes(name))
+        .map(([name, example]) => {
+          const Example = draw(example)
+          return [1, 2].map((copy) => (
+            <section data-example={name} data-copy={copy}>
+              <Example />
+            </section>
+          ))
+        })
+    }
+  </main>
+</Page>

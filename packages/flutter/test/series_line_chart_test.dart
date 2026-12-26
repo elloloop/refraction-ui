@@ -3,7 +3,37 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+import 'package:refraction_ui/src/internal/chart_look.dart';
 import 'package:refraction_ui/src/internal/series_line_chart_math.dart';
+
+import 'theme_sweep.dart';
+
+/// Shows the values of the first category, as a tap on it does.
+class _Opened extends StatefulWidget {
+  const _Opened({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_Opened> createState() => _OpenedState();
+}
+
+class _OpenedState extends State<_Opened> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final box = context.findRenderObject()! as RenderBox;
+      final at = box.localToGlobal(const Offset(60, 60));
+      GestureBinding.instance
+        ..handlePointerEvent(PointerDownEvent(pointer: 77, position: at))
+        ..handlePointerEvent(PointerUpEvent(pointer: 77, position: at));
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
 
 void main() {
   const labels = ['Jan', 'Feb', 'Mar'];
@@ -100,6 +130,36 @@ void main() {
       expect(thinnedIndices(1, 4), [0]);
       expect(thinnedIndices(0, 1), isEmpty);
     });
+  });
+
+  test('a value keeps its decimals, two at most from one on', () {
+    expect(
+      [
+        1200,
+        0,
+        -0.0,
+        0.4,
+        0.0042,
+        -0.12345,
+        12.5,
+        3.14159,
+        2.999,
+        1e21,
+      ].map((value) => chartValueText(value.toDouble())),
+      [
+        '1200',
+        '0',
+        '0',
+        '0.4',
+        '0.0042',
+        '-0.123',
+        '12.5',
+        '3.14',
+        '3',
+        '1e+21',
+      ],
+    );
+    expect(chartValueText(double.nan), '—');
   });
 
   testWidgets('names the lines in a legend that can be left out', (
@@ -254,6 +314,21 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('says 0.4 as 0.4, not as 0', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      chart(
+        lines: const [
+          RefractionLineSeries(name: 'Rate', data: [0.4, 2.75, 3]),
+        ],
+      ),
+    );
+    for (final label in ['Jan: Rate 0.4', 'Feb: Rate 2.75', 'Mar: Rate 3']) {
+      expect(find.bySemanticsLabel(label), findsOneWidget);
+    }
+    semantics.dispose();
+  });
+
   testWidgets('lets go of a category that is taken away', (tester) async {
     await tester.pumpWidget(chart());
     await focus(tester);
@@ -298,4 +373,219 @@ void main() {
     await tester.pumpWidget(chart());
     expect(painted(), isNot(paints..path(style: PaintingStyle.fill)));
   });
+
+  final drawing = find
+      .descendant(of: plot.first, matching: find.byType(CustomPaint))
+      .first;
+  final colors = RefractionThemeData.minimalLight().colors;
+
+  testWidgets('draws a line at zero, thin lines and points with a ring', (
+    tester,
+  ) async {
+    await tester.pumpWidget(chart());
+    expect(
+      drawing,
+      paints
+        ..line(color: colors.borderSubtle, strokeWidth: 1)
+        ..line(color: colors.borderSubtle)
+        ..line(color: colors.borderSubtle)
+        ..line(color: colors.borderSubtle)
+        ..line(color: colors.borderSubtle)
+        ..line(color: colors.mutedForeground.withValues(alpha: 0.35))
+        ..path(color: colors.chart1, strokeWidth: 2)
+        // A value with nothing beside it.
+        ..circle(radius: 6, color: colors.card)
+        ..circle(radius: 4, color: colors.chart2),
+    );
+    await focus(tester);
+    await press(tester, LogicalKeyboardKey.end);
+    expect(
+      drawing,
+      paints
+        ..circle(color: colors.card)
+        ..circle(color: colors.chart2)
+        ..line(color: colors.mutedForeground.withValues(alpha: 0.6))
+        ..circle(radius: 6, color: colors.card)
+        ..circle(radius: 4, color: colors.chart1),
+    );
+  });
+
+  testWidgets('the tooltip is beside the crosshair, not over it', (
+    tester,
+  ) async {
+    await tester.pumpWidget(chart());
+    await focus(tester);
+    Rect tooltip() => tester.getRect(
+      find
+          .descendant(
+            of: find.byType(CustomSingleChildLayout),
+            matching: find.byType(DecoratedBox),
+          )
+          .first,
+    );
+    final area = tester.getRect(plot.first);
+    await press(tester, LogicalKeyboardKey.home);
+    final first = tooltip();
+    expect(first.left, greaterThan(area.left + 12));
+    expect(first.right, lessThan(area.center.dx + 60));
+    await press(tester, LogicalKeyboardKey.end);
+    // The last category is 14 from the edge.
+    expect(tooltip().right, moreOrLessEquals(area.right - 14 - 12));
+    // The values of all lines end at one edge.
+    expect(
+      tester.getTopRight(find.text('30')).dx,
+      moreOrLessEquals(tester.getTopRight(find.text('—')).dx),
+    );
+  });
+
+  testWidgets('has a ring outside for the keyboard, none for a touch', (
+    tester,
+  ) async {
+    final ring = find.byWidgetPredicate((widget) {
+      if (widget is! DecoratedBox) return false;
+      final decoration = widget.decoration;
+      return decoration is BoxDecoration &&
+          decoration.border?.top.color == colors.ring;
+    });
+    await tester.pumpWidget(chart());
+    await tester.tapAt(tester.getCenter(plot.first));
+    await tester.pump();
+    expect(shown(tester), 'Feb');
+    expect(ring, findsNothing);
+    await press(tester, LogicalKeyboardKey.home);
+    expect(ring, findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('writes along the axes in the font around it', (tester) async {
+    // Wider text takes more room beside the plot.
+    Future<double> start(TextStyle around) async {
+      await tester.pumpWidget(
+        app(
+          DefaultTextStyle(
+            style: around,
+            child: const RefractionSeriesLineChart(
+              semanticLabel: 's',
+              labels: labels,
+              series: series,
+            ),
+          ),
+        ),
+      );
+      double? left;
+      expect(
+        drawing,
+        paints..something((method, arguments) {
+          if (method != #drawLine) return false;
+          left = (arguments.first as Offset).dx;
+          return true;
+        }),
+      );
+      return left!;
+    }
+
+    final normal = await start(const TextStyle());
+    expect(
+      await start(const TextStyle(letterSpacing: 10)),
+      greaterThan(normal + 10),
+    );
+  });
+
+  testWidgets('has no numbers along the axis without values', (tester) async {
+    final asked = <double>[];
+    await tester.pumpWidget(
+      app(
+        RefractionSeriesLineChart(
+          semanticLabel: 's',
+          labels: labels,
+          series: const [RefractionLineSeries(name: 'n', data: [])],
+          formatTick: (value) {
+            asked.add(value);
+            return '$value';
+          },
+        ),
+      ),
+    );
+    expect(asked, isEmpty);
+    expect(drawing, paints..line(color: colors.borderSubtle));
+  });
+
+  testWidgets('the style beats that of the theme, which beats the tokens', (
+    tester,
+  ) async {
+    const own = Color(0xFF112233);
+    const themed = Color(0xFF445566);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.minimalLight().copyWith(
+            componentStyles: const [
+              RefractionSeriesLineChartStyle(
+                gridColor: themed,
+                lineWidth: 5,
+                legendStyle: TextStyle(color: themed, fontSize: 18),
+                tooltipColor: themed,
+                tooltipStyle: TextStyle(color: themed),
+              ),
+            ],
+          ),
+          child: const Scaffold(
+            body: RefractionSeriesLineChart(
+              semanticLabel: 's',
+              labels: labels,
+              series: series,
+              style: RefractionSeriesLineChartStyle(
+                gridColor: own,
+                legendStyle: TextStyle(color: own),
+                tooltipBorderColor: own,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(
+      drawing,
+      paints
+        ..line(color: own)
+        ..path(color: colors.chart1, strokeWidth: 5),
+    );
+    final name = tester.widget<Text>(find.text('Costs')).style!;
+    expect(name.color, own);
+    expect(name.fontSize, 18);
+    await focus(tester);
+    await press(tester, LogicalKeyboardKey.home);
+    final surface = tester.widget<DecoratedBox>(
+      find
+          .descendant(
+            of: find.byType(CustomSingleChildLayout),
+            matching: find.byType(DecoratedBox),
+          )
+          .first,
+    );
+    final decoration = surface.decoration as BoxDecoration;
+    expect(decoration.color, themed);
+    expect((decoration.border! as Border).top.color, own);
+    expect(tester.widget<Text>(find.text('Jan')).style!.color, themed);
+  });
+
+  expectReadableInEveryTheme(
+    'a chart with its tooltip open',
+    () => const Column(
+      children: [
+        _Opened(
+          child: RefractionSeriesLineChart(
+            semanticLabel: 'Money by month',
+            labels: labels,
+            series: series,
+          ),
+        ),
+        RefractionSeriesLineChart(
+          semanticLabel: 'Nothing yet',
+          labels: labels,
+          series: [],
+        ),
+      ],
+    ),
+  );
 }

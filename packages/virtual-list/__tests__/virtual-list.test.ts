@@ -26,6 +26,7 @@ import {
   getVirtualListAriaProps,
   getVirtualListItemAriaProps,
   virtualListScrollerClass,
+  virtualListTokens,
   virtualListItemClass,
   type VirtualListKey,
 } from '../src/index.js'
@@ -616,8 +617,9 @@ describe('ARIA', () => {
 
 describe('styles', () => {
   it('scroller has a visible focus ring and disables native scroll anchoring', () => {
-    expect(virtualListScrollerClass).toContain('focus-visible:ring-2')
-    expect(virtualListScrollerClass).toContain('focus-visible:ring-ring')
+    const { variable, fallback } = virtualListTokens.tokens.ring
+    expect(virtualListScrollerClass).toContain(`focus-visible:[outline:2px_solid_var(${variable},${fallback})]`)
+    expect(virtualListScrollerClass).toContain('focus-visible:[outline-offset:2px]')
     expect(virtualListScrollerClass).toContain('[overflow-anchor:none]')
     expect(virtualListScrollerClass).toContain('overflow-y-auto')
   })

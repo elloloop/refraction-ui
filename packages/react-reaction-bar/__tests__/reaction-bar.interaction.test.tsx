@@ -118,16 +118,16 @@ describe('ReactionBar (interaction, jsdom)', () => {
   it('active state switches the pill variant classes on toggle', () => {
     render(<StatefulBar initial={[{ emoji: '\u{1F44D}', count: 2, userReacted: false }]} />)
     const pill = pills()[0]
-    expect(pill.className).toContain('border-border')
-    expect(pill.className).not.toContain('border-primary')
+    expect(pill.className).toContain('border-[color:var(--rfr-reaction-bar-border,')
+    expect(pill.className).not.toContain('border-[color:var(--rfr-reaction-bar-border-active,')
 
     click(pill)
-    expect(pill.className).toContain('border-primary')
-    expect(pill.className).toContain('bg-primary/10')
+    expect(pill.className).toContain('border-[color:var(--rfr-reaction-bar-border-active,')
+    expect(pill.className).toContain(' [background:var(--rfr-reaction-bar-bg-active,')
 
     click(pill)
-    expect(pill.className).toContain('border-border')
-    expect(pill.className).not.toContain('border-primary')
+    expect(pill.className).toContain('border-[color:var(--rfr-reaction-bar-border,')
+    expect(pill.className).not.toContain('border-[color:var(--rfr-reaction-bar-border-active,')
   })
 
   it('toggling one reaction leaves the others untouched', () => {

@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'theme_sweep.dart';
+import 'widget_test_helper.dart';
+
 void main() {
   Widget buildApp(Widget child) {
     return MaterialApp(
@@ -627,5 +630,201 @@ void main() {
         expect(true, isTrue);
       });
     }
+  });
+
+  final time = DateTime(2026, 1, 1, 9, 5);
+  final talk = [
+    const RefractionMessage(
+      id: '0',
+      role: RefractionMessageRole.system,
+      content: 'Ada joined',
+    ),
+    RefractionMessage(
+      id: '1',
+      role: RefractionMessageRole.assistant,
+      content: 'Where are the plans?',
+      authorName: 'Ada',
+      avatar: const RefractionAvatar(fallbackText: 'A'),
+      createdAt: time,
+    ),
+    RefractionMessage(
+      id: '2',
+      role: RefractionMessageRole.user,
+      content: 'Here',
+      createdAt: time,
+      attachments: const [
+        RefractionChatAttachment(
+          id: 'f',
+          name: 'plans.pdf',
+          url: '',
+          type: 'application/pdf',
+          size: 2048,
+        ),
+      ],
+    ),
+  ];
+
+  expectReadableInEveryTheme(
+    'a conversation, with a notice, a file and an answer to come',
+    () => SizedBox(
+      height: 600,
+      child: RefractionConversation(messages: talk, isLoading: true),
+    ),
+  );
+
+  testWidgets('its own style wins over the one of the theme, field by field', (
+    tester,
+  ) async {
+    const brand = Color(0xFF112233);
+    const own = Color(0xFF445566);
+    Future<void> show([RefractionConversationStyle? style]) =>
+        tester.pumpWidget(
+          themed(
+            RefractionConversation(messages: talk, style: style),
+            theme: RefractionThemeData.light().copyWith(
+              componentStyles: const [
+                RefractionConversationStyle(
+                  noticeForeground: brand,
+                  bubble: RefractionChatBubbleStyle(
+                    timeStyle: TextStyle(color: brand, fontSize: 17),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+    TextStyle clock() => tester.widget<Text>(find.text('09:05').first).style!;
+    Color? notice() =>
+        tester.widget<Text>(find.text('Ada joined')).style!.color;
+
+    await show();
+    expect(notice(), brand);
+    expect(clock().color, brand);
+    expect(clock().fontSize, 17);
+
+    await show(
+      const RefractionConversationStyle(
+        bubble: RefractionChatBubbleStyle(timeStyle: TextStyle(color: own)),
+      ),
+    );
+    expect(notice(), brand);
+    expect(clock().color, own);
+    expect(clock().fontSize, 17);
+  });
+
+  testWidgets('with a controller it keeps up with an answer being written', (
+    tester,
+  ) async {
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    final latest = RefractionJumpToLatestController(
+      scrollController: scroll,
+      count: 21,
+      stickToEnd: true,
+    );
+    addTearDown(latest.dispose);
+
+    /// Twenty messages, and an answer of [lines] lines.
+    Future<void> show(int lines) async {
+      await tester.pumpWidget(
+        themed(
+          SizedBox(
+            height: 300,
+            child: Column(
+              children: [
+                Expanded(
+                  child: RefractionConversation(
+                    controller: scroll,
+                    messages: [
+                      for (var i = 0; i < 20; i++)
+                        RefractionMessage(
+                          id: '$i',
+                          role: RefractionMessageRole.user,
+                          content: 'question $i',
+                        ),
+                      RefractionMessage(
+                        id: 'answer',
+                        role: RefractionMessageRole.assistant,
+                        content: List.filled(lines, 'line').join('\n'),
+                      ),
+                    ],
+                  ),
+                ),
+                RefractionJumpToLatest(controller: latest),
+              ],
+            ),
+          ),
+          width: 390,
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await show(1);
+    // The list guesses its height until it has built its last message.
+    for (var i = 0; i < 5; i++) {
+      scroll.jumpTo(scroll.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+    }
+    for (final lines in [2, 6, 12]) {
+      final before = scroll.offset;
+      await show(lines);
+      expect(scroll.offset, greaterThan(before));
+      expect(scroll.offset, scroll.position.maxScrollExtent);
+    }
+
+    // A reader who went back to read is left there.
+    final back = scroll.offset - 120;
+    scroll.jumpTo(back);
+    await tester.pumpAndSettle();
+    await show(20);
+    expect(scroll.offset, back);
+  });
+
+  testWidgets('a long message leaves the other side of the line free', (
+    tester,
+  ) async {
+    for (final direction in TextDirection.values) {
+      await tester.pumpWidget(
+        themed(
+          RefractionConversation(
+            messages: [
+              RefractionMessage(
+                id: '1',
+                role: RefractionMessageRole.user,
+                content: 'long ' * 200,
+              ),
+            ],
+          ),
+          direction: direction,
+          width: 400,
+        ),
+      );
+      final list = tester.getRect(find.byType(RefractionConversation));
+      final words = tester.getRect(find.textContaining('long'));
+      final ltr = direction == TextDirection.ltr;
+      final free = ltr ? words.left - list.left : list.right - words.right;
+      final own = ltr ? list.right - words.right : words.left - list.left;
+      expect(free, greaterThanOrEqualTo(own + 48));
+    }
+  });
+
+  testWidgets('the dots stand still for a person who wants less motion', (
+    tester,
+  ) async {
+    Widget app({required bool still}) => themed(
+      Builder(
+        builder: (context) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: still),
+          child: const RefractionConversation(messages: [], isLoading: true),
+        ),
+      ),
+    );
+    await tester.pumpWidget(app(still: false));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.hasRunningAnimations, isTrue);
+    await tester.pumpWidget(app(still: true));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Typing'), findsOneWidget);
   });
 }

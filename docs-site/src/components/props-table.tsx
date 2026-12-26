@@ -1,3 +1,5 @@
+import { Fragment } from 'react'
+
 interface PropDefinition {
   name: string
   type: string
@@ -9,41 +11,83 @@ interface PropsTableProps {
   props: PropDefinition[]
 }
 
+/** Text in `backticks` is code. */
+function Prose({ text }: { text: string }) {
+  return text.split(/`([^`]+)`/).map((part, i) =>
+    i % 2 ? (
+      <code key={i} className="rounded-[4px] bg-muted px-1 py-0.5 text-[0.8125em] text-foreground">
+        {part}
+      </code>
+    ) : (
+      part
+    ),
+  )
+}
+
+/** A long type goes on to the next line between its parts, and only then within a name. */
+function Type({ text }: { text: string }) {
+  return text.split(/(?<=[<(|,.])/).map((part, i) => (
+    <Fragment key={i}>
+      {i > 0 && <wbr />}
+      {part}
+    </Fragment>
+  ))
+}
+
+/** A name stays whole. Only a row for more than one, `a / b`, goes on to the next line, between them. */
+function Name({ text }: { text: string }) {
+  return text.split(' / ').map((name, i) => (
+    <Fragment key={name}>
+      {i > 0 && ' / '}
+      <span className="whitespace-nowrap">{name}</span>
+    </Fragment>
+  ))
+}
+
+const head = 'px-4 py-2.5 text-left text-xs font-medium text-muted-foreground'
+
+/**
+ * On a phone each prop is a block of its own, as three columns do not fit. What
+ * is still too wide for its place scrolls.
+ */
 export function PropsTable({ props }: PropsTableProps) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-border bg-card">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b border-border bg-muted/30">
-            <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Prop</th>
-            <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Type</th>
-            <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Default</th>
-            <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Description</th>
+    <div className="overflow-x-auto rounded-[var(--card-radius,var(--radius))] border border-border bg-card">
+      <table className="w-full text-sm max-md:block">
+        <thead className="border-b border-border max-md:sr-only">
+          <tr>
+            <th scope="col" className={`${head} w-[22%]`}>
+              Prop
+            </th>
+            <th scope="col" className={`${head} w-[30%]`}>
+              Type
+            </th>
+            <th scope="col" className={head}>
+              What it does
+            </th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-border">
+        <tbody className="divide-y divide-border max-md:block">
           {props.map((prop) => (
-            <tr key={prop.name} className="transition-colors hover:bg-muted/20">
-              <td className="px-4 py-3 align-top">
-                <code className="inline-block rounded-md bg-primary/10 px-1.5 py-0.5 text-xs font-mono font-medium text-primary whitespace-nowrap">
-                  {prop.name}
+            <tr key={prop.name} className="align-top max-md:block max-md:px-4 max-md:py-3.5">
+              <th scope="row" className="px-4 py-3 text-left font-normal max-md:block max-md:p-0">
+                <code className="text-[0.8125rem] font-medium text-primary-text">
+                  <Name text={prop.name} />
                 </code>
-              </td>
-              <td className="px-4 py-3 align-top">
-                <code className="inline-block rounded-md bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 text-xs font-mono text-zinc-600 dark:text-zinc-300 break-words whitespace-pre-wrap">
-                  {prop.type}
+              </th>
+              <td className="px-4 py-3 max-md:block max-md:px-0 max-md:pb-0 max-md:pt-1">
+                <code className="text-[0.8125rem] leading-relaxed text-foreground [overflow-wrap:anywhere]">
+                  <Type text={prop.type} />
                 </code>
-              </td>
-              <td className="px-4 py-3 align-top">
-                {prop.default ? (
-                  <code className="inline-block rounded-md bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 text-xs font-mono text-zinc-600 dark:text-zinc-300 break-words whitespace-pre-wrap">
-                    {prop.default}
-                  </code>
-                ) : (
-                  <span className="text-muted-foreground/30 text-xs">--</span>
+                {prop.default && (
+                  <span className="mt-1 block text-xs text-muted-foreground">
+                    Default <code className="text-foreground [overflow-wrap:anywhere]">{prop.default}</code>
+                  </span>
                 )}
               </td>
-              <td className="px-4 py-3 text-muted-foreground text-sm leading-relaxed align-top">{prop.description}</td>
+              <td className="px-4 py-3 leading-relaxed text-muted-foreground md:min-w-56 max-md:block max-md:px-0 max-md:pb-0 max-md:pt-1.5">
+                <Prose text={prop.description} />
+              </td>
             </tr>
           ))}
         </tbody>

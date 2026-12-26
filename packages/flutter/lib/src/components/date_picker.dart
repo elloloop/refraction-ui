@@ -1,13 +1,131 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../theme/refraction_colors.dart';
+import '../internal/anchored_panel.dart';
+import '../internal/calendar_month.dart';
+import '../internal/field_frame.dart';
+import '../internal/field_status.dart';
+import '../internal/field_text.dart';
+import '../internal/focus_ring.dart';
+import '../internal/picker_surface.dart';
+import '../internal/pressable.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import '../theme/refraction_theme_data.dart';
+import 'calendar.dart';
+import 'field.dart';
+import 'popover.dart';
 
-/// A date picker component that matches the Refraction UI headless structure.
+/// The look of a [RefractionDatePicker], down to the pixel. What a field leaves
+/// out comes from the theme's tokens.
+class RefractionDatePickerStyle
+    extends RefractionComponentStyle<RefractionDatePickerStyle> {
+  /// The fill of the field.
+  final Color? background;
+
+  /// The date.
+  final Color? foreground;
+
+  /// The words shown while there is no date.
+  final Color? placeholderColor;
+
+  /// The calendar icon.
+  final Color? iconColor;
+
+  /// The outline.
+  final Color? borderColor;
+
+  /// The outline under the pointer. Defaults to [borderColor].
+  final Color? hoverBorderColor;
+
+  /// The outline and ring of an invalid field.
+  final Color? invalidColor;
+
+  /// The ring while the field is open or has the keyboard's focus.
+  final Color? focusRingColor;
+
+  /// The width of the outline.
+  final double? borderWidth;
+
+  /// The corners.
+  final BorderRadius? borderRadius;
+
+  /// The least height.
+  final double? height;
+
+  /// The room around date and icon.
+  final EdgeInsetsGeometry? padding;
+
+  /// The date, over the theme's body text.
+  final TextStyle? textStyle;
+
+  /// The shadows under the field.
+  final List<BoxShadow>? shadow;
+
+  /// The surface the calendar opens on, before the theme's popover style.
+  final RefractionPopoverStyle? panel;
+
+  /// The calendar, before the theme's calendar style.
+  final RefractionCalendarStyle? calendar;
+
+  /// Creates a style. Everything is optional.
+  const RefractionDatePickerStyle({
+    this.background,
+    this.foreground,
+    this.placeholderColor,
+    this.iconColor,
+    this.borderColor,
+    this.hoverBorderColor,
+    this.invalidColor,
+    this.focusRingColor,
+    this.borderWidth,
+    this.borderRadius,
+    this.height,
+    this.padding,
+    this.textStyle,
+    this.shadow,
+    this.panel,
+    this.calendar,
+  });
+
+  @override
+  RefractionDatePickerStyle merge(RefractionDatePickerStyle? other) {
+    if (other == null) return this;
+    return RefractionDatePickerStyle(
+      background: background ?? other.background,
+      foreground: foreground ?? other.foreground,
+      placeholderColor: placeholderColor ?? other.placeholderColor,
+      iconColor: iconColor ?? other.iconColor,
+      borderColor: borderColor ?? other.borderColor,
+      hoverBorderColor:
+          hoverBorderColor ?? borderColor ?? other.hoverBorderColor,
+      invalidColor: invalidColor ?? other.invalidColor,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      borderRadius: borderRadius ?? other.borderRadius,
+      height: height ?? other.height,
+      padding: padding ?? other.padding,
+      textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
+      shadow: shadow ?? other.shadow,
+      panel: panel?.merge(other.panel) ?? other.panel,
+      calendar: calendar?.merge(other.calendar) ?? other.calendar,
+    );
+  }
+}
+
+/// A field that shows a date and opens a calendar to choose it from, with the
+/// time below it when [showTime] is set.
 ///
-/// Mirrors the React `DatePicker` component. Displays a trigger button that,
-/// when tapped, opens a popover containing a calendar grid. Optionally
-/// supports time selection.
+/// A press, Enter or Space opens and closes the calendar. The arrow keys move
+/// between its days; Escape or a press anywhere else closes it.
+///
+/// ```dart
+/// RefractionDatePicker(
+///   value: due,
+///   onChanged: (date) => setState(() => due = date),
+/// )
+/// ```
 class RefractionDatePicker extends StatefulWidget {
   /// The currently selected date.
   final DateTime? value;
@@ -24,12 +142,34 @@ class RefractionDatePicker extends StatefulWidget {
   /// Whether to show time inputs below the calendar grid.
   final bool showTime;
 
+  /// The day marked as today, and in the month shown first when there is no
+  /// [value]. By default the clock's.
+  final DateTime? today;
+
+  /// The first day of a week, [DateTime.monday] to [DateTime.sunday].
+  final int weekStartsOn;
+
   /// The format string used for the display value.
   /// Supports `YYYY`, `MM`, `DD`, `HH`, `mm`.
   final String format;
 
+  /// Writes the display value in place of [format], such as "18 juin 2026" in
+  /// the reader's own language. It gets the [value] with its time.
+  final String Function(DateTime date)? formatDate;
+
   /// The placeholder text when no date is selected.
   final String placeholder;
+
+  /// Whether the date is wrong, such as one that is missing: the outline says so,
+  /// and so does a screen reader. It is also while the [RefractionField] around it
+  /// has an error.
+  final bool invalid;
+
+  /// The focus of the field, to move it there from outside.
+  final FocusNode? focusNode;
+
+  /// The look of this one picker, before the theme's own date picker style.
+  final RefractionDatePickerStyle? style;
 
   /// Creates a date picker.
   const RefractionDatePicker({
@@ -39,542 +179,397 @@ class RefractionDatePicker extends StatefulWidget {
     this.minDate,
     this.maxDate,
     this.showTime = false,
+    this.today,
+    this.weekStartsOn = DateTime.sunday,
     this.format = 'YYYY-MM-DD',
+    this.formatDate,
     this.placeholder = 'Select date...',
-  });
+    this.invalid = false,
+    this.focusNode,
+    this.style,
+  }) : assert(weekStartsOn >= 1 && weekStartsOn <= 7, 'weekStartsOn is 1 to 7');
 
   @override
   State<RefractionDatePicker> createState() => _RefractionDatePickerState();
 }
 
 class _RefractionDatePickerState extends State<RefractionDatePicker> {
-  final LayerLink _layerLink = LayerLink();
-  OverlayEntry? _overlayEntry;
-  bool _isOpen = false;
+  final _panel = OverlayPortalController();
+  FocusNode? _ownField;
 
-  @override
-  void didUpdateWidget(RefractionDatePicker oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.value != widget.value) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          _overlayEntry?.markNeedsBuild();
-        }
-      });
-    }
-  }
+  FocusNode get _field =>
+      widget.focusNode ??
+      (_ownField ??= FocusNode(debugLabel: 'RefractionDatePicker'));
 
   String get _displayValue {
-    if (widget.value == null) return widget.placeholder;
-    final format = widget.showTime
-        ? (widget.format == 'YYYY-MM-DD' ? 'YYYY-MM-DD HH:mm' : widget.format)
+    final value = widget.value;
+    if (value == null) return widget.placeholder;
+    if (widget.formatDate case final write?) return write(value);
+    final format = widget.showTime && widget.format == 'YYYY-MM-DD'
+        ? 'YYYY-MM-DD HH:mm'
         : widget.format;
-
-    final year = widget.value!.year.toString();
-    final month = widget.value!.month.toString().padLeft(2, '0');
-    final day = widget.value!.day.toString().padLeft(2, '0');
-    final hours = widget.value!.hour.toString().padLeft(2, '0');
-    final minutes = widget.value!.minute.toString().padLeft(2, '0');
-
-    var result = format
-        .replaceAll('YYYY', year)
-        .replaceAll('MM', month)
-        .replaceAll('DD', day);
-
-    if (widget.showTime) {
-      result = result.replaceAll('HH', hours).replaceAll('mm', minutes);
-    }
-    return result;
-  }
-
-  void _togglePicker() {
-    if (_isOpen) {
-      _closePicker();
-    } else {
-      _openPicker();
-    }
-  }
-
-  void _openPicker() {
-    final RenderBox renderBox = context.findRenderObject() as RenderBox;
-    final size = renderBox.size;
-    final themeData = RefractionTheme.of(context).data;
-
-    _overlayEntry = OverlayEntry(
-      builder: (context) => Stack(
-        children: [
-          Positioned.fill(
-            child: GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onTap: _closePicker,
-              child: Container(color: Colors.transparent),
-            ),
-          ),
-          Positioned(
-            width: 280,
-            child: CompositedTransformFollower(
-              link: _layerLink,
-              showWhenUnlinked: false,
-              offset: Offset(0, size.height + 4),
-              child: Material(
-                color: Colors.transparent,
-                child: TweenAnimationBuilder<double>(
-                  duration: const Duration(milliseconds: 150),
-                  curve: Curves.easeOutCubic,
-                  tween: Tween(begin: 0.95, end: 1.0),
-                  builder: (context, scale, child) {
-                    return Transform.scale(
-                      scale: scale,
-                      alignment: Alignment.topCenter,
-                      child: Opacity(
-                        opacity: ((scale - 0.95) * 20).clamp(0.0, 1.0),
-                        child: RefractionTheme(
-                          data: themeData,
-                          child: _DatePickerDropdown(
-                            value: widget.value,
-                            onSelect: (date) {
-                              widget.onChanged?.call(date);
-                              if (!widget.showTime) {
-                                _closePicker();
-                              } else {
-                                _overlayEntry?.markNeedsBuild();
-                              }
-                            },
-                            minDate: widget.minDate,
-                            maxDate: widget.maxDate,
-                            showTime: widget.showTime,
-                            onClose: _closePicker,
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-
-    Overlay.of(context).insert(_overlayEntry!);
-    setState(() => _isOpen = true);
-  }
-
-  void _closePicker() {
-    _overlayEntry?.remove();
-    _overlayEntry?.dispose();
-    _overlayEntry = null;
-    if (mounted) {
-      setState(() => _isOpen = false);
-    }
+    final date = format
+        .replaceAll('YYYY', '${value.year}')
+        .replaceAll('MM', _twoDigits(value.month))
+        .replaceAll('DD', _twoDigits(value.day));
+    return widget.showTime
+        ? date
+              .replaceAll('HH', _twoDigits(value.hour))
+              .replaceAll('mm', _twoDigits(value.minute))
+        : date;
   }
 
   @override
   void dispose() {
-    if (_overlayEntry != null) {
-      _overlayEntry!.remove();
-      _overlayEntry!.dispose();
-      _overlayEntry = null;
-    }
+    _ownField?.dispose();
     super.dispose();
+  }
+
+  void _toggle() =>
+      _panel.isShowing ? _closeAndReturn() : setState(_panel.show);
+
+  void _close() {
+    if (_panel.isShowing) setState(_panel.hide);
+  }
+
+  /// Closes it, with the focus back on the field.
+  void _closeAndReturn() {
+    if (!_panel.isShowing) return;
+    _close();
+    _field.requestFocus();
+  }
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (!_panel.isShowing ||
+        event is! KeyDownEvent ||
+        event.logicalKey != LogicalKeyboardKey.escape) {
+      return KeyEventResult.ignored;
+    }
+    _closeAndReturn();
+    return KeyEventResult.handled;
+  }
+
+  void _select(DateTime date) {
+    widget.onChanged?.call(date);
+    if (!widget.showTime) _closeAndReturn();
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context);
-    final colors = theme.colors;
-
-    return CompositedTransformTarget(
-      link: _layerLink,
-      child: GestureDetector(
-        onTap: _togglePicker,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: colors.background,
-            border: Border.all(color: colors.input),
-            borderRadius: BorderRadius.circular(theme.borderRadius),
+    final data = RefractionTheme.of(context).data;
+    final style = RefractionComponentStyle.resolve(context, widget.style);
+    final panel = _panelSize(context, style, showTime: widget.showTime);
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      includeSemantics: false,
+      onKeyEvent: _onKey,
+      // The Tab key went on to something else.
+      onFocusChange: (inside) {
+        if (!inside) _close();
+      },
+      child: TapRegion(
+        groupId: this,
+        onTapOutside: (_) => _closeAndReturn(),
+        child: AnchoredPanel(
+          controller: _panel,
+          width: panel.width,
+          maxHeight: panel.height,
+          panelBuilder: (context) => TapRegion(
+            groupId: this,
+            child: _DatePickerPanel(
+              value: widget.value,
+              onSelect: _select,
+              minDate: widget.minDate,
+              maxDate: widget.maxDate,
+              showTime: widget.showTime,
+              today: widget.today,
+              weekStartsOn: widget.weekStartsOn,
+              style: style,
+            ),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                _displayValue,
-                style: theme.data.textStyle.copyWith(
-                  fontSize: 14,
-                  color: widget.value == null
-                      ? colors.mutedForeground
-                      : colors.foreground,
+          child: RefractionFieldControl(
+            invalid: widget.invalid,
+            child: MergeSemantics(
+              child: Semantics(
+                expanded: _panel.isShowing,
+                child: Pressable(
+                  focusNode: _field,
+                  onPressed: _toggle,
+                  builder: (context, hovered, focused) => _trigger(
+                    data,
+                    style,
+                    hovered: hovered,
+                    ringed: focused || _panel.isShowing,
+                  ),
                 ),
               ),
-              const SizedBox(width: 8),
-              Icon(
-                Icons.calendar_today,
-                size: 16,
-                color: colors.mutedForeground,
-              ),
-            ],
+            ),
           ),
         ),
       ),
     );
   }
+
+  Widget _trigger(
+    RefractionThemeData data,
+    RefractionDatePickerStyle? style, {
+    required bool hovered,
+    required bool ringed,
+  }) {
+    final colors = data.colors;
+    final radius = style?.borderRadius ?? BorderRadius.circular(data.radiusSm);
+    final stateColor = widget.invalid || FieldStatus.invalidOf(context)
+        ? style?.invalidColor ?? colors.destructiveText
+        : null;
+    return AnimatedContainer(
+      duration: motionOf(context),
+      curve: data.motionCurve,
+      constraints: BoxConstraints(
+        minHeight: style?.height ?? data.controlHeightMd,
+      ),
+      padding:
+          style?.padding ??
+          EdgeInsets.symmetric(
+            horizontal: data.spacingMd,
+            vertical: data.spacingXs,
+          ),
+      decoration: BoxDecoration(
+        color: style?.background ?? colors.background,
+        borderRadius: radius,
+        border: Border.all(
+          color:
+              stateColor ??
+              (hovered
+                  ? style?.hoverBorderColor ??
+                        style?.borderColor ??
+                        colors.foreground.withValues(alpha: 0.25)
+                  : style?.borderColor ?? colors.input),
+          width: style?.borderWidth ?? data.borderWidth,
+        ),
+        boxShadow: style?.shadow,
+      ),
+      // Over the outline, so nothing moves.
+      foregroundDecoration: focusRing(
+        shown: ringed,
+        color: stateColor ?? style?.focusRingColor ?? colors.ring,
+        width: data.focusRingWidth,
+        borderRadius: radius,
+        gap: -data.focusRingWidth,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        spacing: data.spacingSm,
+        children: [
+          Flexible(
+            child: Text(
+              _displayValue,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: data.resolvedTypography.body
+                  .copyWith(fontFeatures: const [FontFeature.tabularFigures()])
+                  .merge(style?.textStyle)
+                  .copyWith(
+                    color: widget.value == null
+                        ? style?.placeholderColor ?? colors.placeholder
+                        : style?.foreground ?? colors.foreground,
+                  ),
+            ),
+          ),
+          Icon(
+            Icons.calendar_today,
+            size: 16,
+            color: style?.iconColor ?? colors.mutedForeground,
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-class _CalendarDay {
-  final DateTime date;
-  final bool isToday;
-  final bool isSelected;
-  final bool isCurrentMonth;
-  final bool isDisabled;
+String _twoDigits(int number) => '$number'.padLeft(2, '0');
 
-  _CalendarDay({
-    required this.date,
-    required this.isToday,
-    required this.isSelected,
-    required this.isCurrentMonth,
-    required this.isDisabled,
-  });
+/// How much room the calendar and what is around it take.
+Size _panelSize(
+  BuildContext context,
+  RefractionDatePickerStyle? style, {
+  required bool showTime,
+}) {
+  final data = RefractionTheme.of(context).data;
+  final calendar = RefractionComponentStyle.resolve(context, style?.calendar);
+  final panel = RefractionComponentStyle.resolve(context, style?.panel);
+  final day =
+      (calendar?.daySize ?? data.controlHeightMd) +
+      (calendar?.dayGap ?? data.spacingXs);
+  final around = (panel?.padding ?? EdgeInsets.all(data.spacingMd)).add(
+    EdgeInsets.all(panel?.borderWidth ?? math.max(1, data.borderWidth)),
+  );
+  // The month, the weekdays, six weeks and the time.
+  final rows = 7 * day + data.controlHeightSm + data.spacingSm;
+  final time = showTime ? data.controlHeightSm + 2 * data.spacingMd : 0;
+  return Size(
+    panel?.width ?? 7 * day + around.horizontal,
+    rows + time + around.vertical,
+  );
 }
 
-class _DatePickerDropdown extends StatefulWidget {
+/// The calendar, and the time below it.
+class _DatePickerPanel extends StatefulWidget {
   final DateTime? value;
   final ValueChanged<DateTime> onSelect;
   final DateTime? minDate;
   final DateTime? maxDate;
   final bool showTime;
-  final VoidCallback onClose;
+  final DateTime? today;
+  final int weekStartsOn;
+  final RefractionDatePickerStyle? style;
 
-  const _DatePickerDropdown({
+  const _DatePickerPanel({
     required this.value,
     required this.onSelect,
     required this.minDate,
     required this.maxDate,
     required this.showTime,
-    required this.onClose,
+    required this.today,
+    required this.weekStartsOn,
+    required this.style,
   });
 
   @override
-  State<_DatePickerDropdown> createState() => _DatePickerDropdownState();
+  State<_DatePickerPanel> createState() => _DatePickerPanelState();
 }
 
-class _DatePickerDropdownState extends State<_DatePickerDropdown> {
-  late DateTime _currentMonth;
-  late TextEditingController _hoursController;
-  late TextEditingController _minutesController;
+class _DatePickerPanelState extends State<_DatePickerPanel> {
+  final _now = DateTime.now();
+  late DateTime _month = widget.value ?? _today;
+  late final _hours = TextEditingController(
+    text: _twoDigits(widget.value?.hour ?? 0),
+  );
+  late final _minutes = TextEditingController(
+    text: _twoDigits(widget.value?.minute ?? 0),
+  );
 
   @override
-  void initState() {
-    super.initState();
-    final initialDate = widget.value ?? DateTime.now();
-    _currentMonth = DateTime(initialDate.year, initialDate.month, 1);
-    _hoursController = TextEditingController(
-      text: widget.value?.hour.toString().padLeft(2, '0') ?? '00',
-    );
-    _minutesController = TextEditingController(
-      text: widget.value?.minute.toString().padLeft(2, '0') ?? '00',
-    );
-  }
-
-  @override
-  void didUpdateWidget(_DatePickerDropdown oldWidget) {
+  void didUpdateWidget(_DatePickerPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.value != oldWidget.value) {
-      if (widget.value != null) {
-        final newH = widget.value!.hour.toString().padLeft(2, '0');
-        final newM = widget.value!.minute.toString().padLeft(2, '0');
-        if (_hoursController.text != newH) _hoursController.text = newH;
-        if (_minutesController.text != newM) _minutesController.text = newM;
-      }
+    final value = widget.value;
+    if (value == null || value == oldWidget.value) return;
+    // Not while the same number is being typed: "9" would turn into "09".
+    if (int.tryParse(_hours.text) != value.hour) {
+      _hours.text = _twoDigits(value.hour);
+    }
+    if (int.tryParse(_minutes.text) != value.minute) {
+      _minutes.text = _twoDigits(value.minute);
     }
   }
 
   @override
   void dispose() {
-    _hoursController.dispose();
-    _minutesController.dispose();
+    _hours.dispose();
+    _minutes.dispose();
     super.dispose();
   }
 
-  bool _isSameDay(DateTime a, DateTime b) {
-    return a.year == b.year && a.month == b.month && a.day == b.day;
-  }
+  DateTime get _today => dayOf(widget.today ?? _now);
 
-  bool _isDateDisabled(DateTime date) {
-    final d = DateTime(date.year, date.month, date.day);
-    if (widget.minDate != null) {
-      final min = DateTime(
-        widget.minDate!.year,
-        widget.minDate!.month,
-        widget.minDate!.day,
+  RefractionCalendarDayState _stateOf(DateTime date) =>
+      RefractionCalendarDayState(
+        isSelected: widget.value != null && dayOf(widget.value!) == date,
+        isToday: _today == date,
+        isOutsideMonth: date.month != _month.month,
+        isDisabled: isOutOfRange(date, widget.minDate, widget.maxDate),
+        isRangeStart: false,
+        isRangeEnd: false,
+        isRangeMiddle: false,
       );
-      if (d.isBefore(min)) return true;
-    }
-    if (widget.maxDate != null) {
-      final max = DateTime(
-        widget.maxDate!.year,
-        widget.maxDate!.month,
-        widget.maxDate!.day,
-        23,
-        59,
-        59,
-        999,
-      );
-      if (d.isAfter(max)) return true;
-    }
-    return false;
-  }
 
-  List<_CalendarDay> _buildDays() {
-    final today = DateTime.now();
-    final year = _currentMonth.year;
-    final month = _currentMonth.month;
-    final first = DateTime(year, month, 1);
-    final startDow = first.weekday % 7; // Sunday = 0
-    final gridStart = first.subtract(Duration(days: startDow));
+  /// [date] at the time that is set, or that is typed below.
+  void _selectDay(DateTime date) => widget.onSelect(
+    DateTime(
+      date.year,
+      date.month,
+      date.day,
+      widget.value?.hour ?? _typed(_hours, 0, max: 23),
+      widget.value?.minute ?? _typed(_minutes, 0, max: 59),
+    ),
+  );
 
-    final days = <_CalendarDay>[];
-    for (int i = 0; i < 42; i++) {
-      final date = gridStart.add(Duration(days: i));
-      days.add(
-        _CalendarDay(
-          date: date,
-          isToday: _isSameDay(date, today),
-          isSelected: widget.value != null && _isSameDay(date, widget.value!),
-          isCurrentMonth: date.month == month,
-          isDisabled: _isDateDisabled(date),
-        ),
-      );
-    }
-    return days;
-  }
+  int _typed(TextEditingController part, int otherwise, {required int max}) =>
+      (int.tryParse(part.text) ?? otherwise).clamp(0, max);
 
-  void _handleSelectDate(DateTime date) {
-    var newDate = date;
-    if (widget.value != null) {
-      newDate = DateTime(
-        date.year,
-        date.month,
-        date.day,
-        widget.value!.hour,
-        widget.value!.minute,
-      );
-    } else {
-      int h = int.tryParse(_hoursController.text) ?? 0;
-      int m = int.tryParse(_minutesController.text) ?? 0;
-      newDate = DateTime(date.year, date.month, date.day, h, m);
-    }
-    widget.onSelect(newDate);
-  }
-
-  void _handleTimeChange() {
-    if (widget.value == null) return;
-    int h = int.tryParse(_hoursController.text) ?? widget.value!.hour;
-    int m = int.tryParse(_minutesController.text) ?? widget.value!.minute;
-    h = h.clamp(0, 23);
-    m = m.clamp(0, 59);
-    final newDate = DateTime(
-      widget.value!.year,
-      widget.value!.month,
-      widget.value!.day,
-      h,
-      m,
+  void _selectTime(String _) {
+    final value = widget.value;
+    if (value == null) return;
+    widget.onSelect(
+      DateTime(
+        value.year,
+        value.month,
+        value.day,
+        _typed(_hours, value.hour, max: 23),
+        _typed(_minutes, value.minute, max: 59),
+      ),
     );
-    widget.onSelect(newDate);
+  }
+
+  /// Writes a [part] that is left as it was [taken]: one that is empty or too
+  /// large does not go on saying so.
+  void _settle(TextEditingController part, int? taken, {required int max}) {
+    final text = _twoDigits(_typed(part, taken ?? 0, max: max));
+    if (part.text != text) part.text = text;
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context);
-    final colors = theme.colors;
-
-    final days = _buildDays();
-    const shortDays = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
-    const monthNames = [
-      'January',
-      'February',
-      'March',
-      'April',
-      'May',
-      'June',
-      'July',
-      'August',
-      'September',
-      'October',
-      'November',
-      'December',
-    ];
-    final monthLabel =
-        '${monthNames[_currentMonth.month - 1]} ${_currentMonth.year}';
-
-    return Container(
-      width: 280,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colors.popover,
-        borderRadius: BorderRadius.circular(theme.borderRadius),
-        border: Border.all(color: colors.border),
-        boxShadow: theme.data.heavyShadow,
-      ),
+    final data = RefractionTheme.of(context).data;
+    final muted = data.resolvedTypography.body.copyWith(
+      color: data.colors.mutedForeground,
+    );
+    final words = Localizations.of<MaterialLocalizations>(
+      context,
+      MaterialLocalizations,
+    );
+    return PickerSurface(
+      style: widget.style?.panel,
+      padding: EdgeInsets.all(data.spacingMd),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Header
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              GestureDetector(
-                onTap: () => setState(() {
-                  _currentMonth = DateTime(
-                    _currentMonth.year,
-                    _currentMonth.month - 1,
-                    1,
-                  );
-                }),
-                child: Container(
-                  padding: const EdgeInsets.all(4),
-                  child: Icon(
-                    Icons.chevron_left,
-                    size: 16,
-                    color: colors.foreground,
-                  ),
-                ),
-              ),
-              Flexible(
-                child: Text(
-                  monthLabel,
-                  textAlign: TextAlign.center,
-                  style: theme.data.textStyle.copyWith(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-              GestureDetector(
-                onTap: () => setState(() {
-                  _currentMonth = DateTime(
-                    _currentMonth.year,
-                    _currentMonth.month + 1,
-                    1,
-                  );
-                }),
-                child: Container(
-                  padding: const EdgeInsets.all(4),
-                  child: Icon(
-                    Icons.chevron_right,
-                    size: 16,
-                    color: colors.foreground,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          // Days Header
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: shortDays
-                .map(
-                  (d) => SizedBox(
-                    width: 32,
-                    child: Text(
-                      d,
-                      textAlign: TextAlign.center,
-                      style: theme.data.textStyle.copyWith(
-                        fontSize: 12,
-                        color: colors.mutedForeground,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                )
-                .toList(),
-          ),
-          const SizedBox(height: 8),
-          // Grid
-          Wrap(
-            spacing: 4,
-            runSpacing: 4,
-            children: days.map((day) {
-              Color bgColor = Colors.transparent;
-              Color textColor = colors.foreground;
-              BoxBorder? border;
-              double opacity = 1.0;
-
-              if (day.isDisabled) {
-                textColor = colors.mutedForeground;
-                opacity = 0.5;
-              } else if (day.isSelected) {
-                bgColor = colors.primary;
-                textColor = colors.primaryForeground;
-              } else if (day.isToday) {
-                border = Border.all(color: colors.accentForeground);
-              } else if (!day.isCurrentMonth) {
-                textColor = colors.mutedForeground;
-                opacity = 0.3;
-              }
-
-              return GestureDetector(
-                onTap: day.isDisabled
-                    ? null
-                    : () => _handleSelectDate(day.date),
-                child: Opacity(
-                  opacity: opacity,
-                  child: Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      color: bgColor,
-                      borderRadius: BorderRadius.circular(theme.borderRadius),
-                      border: border,
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      day.date.day.toString(),
-                      style: theme.data.textStyle.copyWith(
-                        fontSize: 14,
-                        color: textColor,
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            }).toList(),
+          CalendarMonth(
+            autofocus: true,
+            month: _month,
+            onMonthChanged: (month) => setState(() => _month = month),
+            stateOf: _stateOf,
+            onDayPressed: _selectDay,
+            weekStartsOn: widget.weekStartsOn,
+            style: RefractionComponentStyle.resolve(
+              context,
+              widget.style?.calendar,
+            ),
           ),
           if (widget.showTime) ...[
-            const SizedBox(height: 12),
-            Divider(color: colors.border),
-            const SizedBox(height: 12),
+            SizedBox(height: data.spacingSm),
+            Divider(height: 1, thickness: 1, color: data.colors.border),
+            SizedBox(height: data.spacingMd),
             Row(
+              spacing: data.spacingSm,
               children: [
-                Text(
-                  'Time:',
-                  style: theme.data.textStyle.copyWith(
-                    fontSize: 14,
-                    color: colors.mutedForeground,
-                  ),
+                Expanded(child: Text('Time', style: muted)),
+                _TimePart(
+                  label: words?.timePickerHourLabel ?? 'Hour',
+                  controller: _hours,
+                  onChanged: _selectTime,
+                  onLeft: () => _settle(_hours, widget.value?.hour, max: 23),
+                  style: widget.style,
                 ),
-                const SizedBox(width: 8),
-                _buildTimeInput(
-                  _hoursController,
-                  (val) => _handleTimeChange(),
-                  theme,
-                  colors,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  ':',
-                  style: theme.data.textStyle.copyWith(
-                    color: colors.mutedForeground,
-                  ),
-                ),
-                const SizedBox(width: 4),
-                _buildTimeInput(
-                  _minutesController,
-                  (val) => _handleTimeChange(),
-                  theme,
-                  colors,
+                Text(':', style: muted),
+                _TimePart(
+                  label: words?.timePickerMinuteLabel ?? 'Minute',
+                  controller: _minutes,
+                  onChanged: _selectTime,
+                  onLeft: () =>
+                      _settle(_minutes, widget.value?.minute, max: 59),
+                  style: widget.style,
                 ),
               ],
             ),
@@ -583,37 +578,100 @@ class _DatePickerDropdownState extends State<_DatePickerDropdown> {
       ),
     );
   }
+}
 
-  Widget _buildTimeInput(
-    TextEditingController controller,
-    ValueChanged<String> onChanged,
-    RefractionTheme theme,
-    RefractionColors colors,
-  ) {
+/// Two digits of the time, in a small field.
+class _TimePart extends StatefulWidget {
+  final String label;
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+  final VoidCallback onLeft;
+  final RefractionDatePickerStyle? style;
+
+  const _TimePart({
+    required this.label,
+    required this.controller,
+    required this.onChanged,
+    required this.onLeft,
+    required this.style,
+  });
+
+  @override
+  State<_TimePart> createState() => _TimePartState();
+}
+
+class _TimePartState extends State<_TimePart> {
+  late final _focus = FocusNode()..addListener(_onFocus);
+
+  void _onFocus() {
+    final text = widget.controller;
+    if (_focus.hasFocus) {
+      // Typing replaces what is there.
+      text.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: text.text.length,
+      );
+    } else {
+      widget.onLeft();
+    }
+    setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final data = RefractionTheme.of(context).data;
+    final style = widget.style;
+    final text = fieldText(
+      data.resolvedTypography.body
+          .copyWith(fontFeatures: const [FontFeature.tabularFigures()])
+          .merge(style?.textStyle)
+          .copyWith(color: style?.foreground ?? data.colors.foreground),
+    );
     return SizedBox(
       width: 48,
-      child: TextField(
-        controller: controller,
-        keyboardType: TextInputType.number,
-        textAlign: TextAlign.center,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        onChanged: onChanged,
-        style: theme.data.textStyle.copyWith(fontSize: 14),
-        decoration: InputDecoration(
-          contentPadding: const EdgeInsets.symmetric(
-            vertical: 4,
-            horizontal: 8,
-          ),
-          isDense: true,
-          filled: true,
-          fillColor: colors.background,
-          enabledBorder: OutlineInputBorder(
-            borderSide: BorderSide(color: colors.input),
-            borderRadius: BorderRadius.circular(theme.borderRadius),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderSide: BorderSide(color: colors.ring, width: 2),
-            borderRadius: BorderRadius.circular(theme.borderRadius),
+      child: FieldFrame(
+        focused: _focus.hasFocus,
+        disabled: false,
+        onTap: _focus.requestFocus,
+        background: style?.background,
+        borderColor: style?.borderColor,
+        hoverBorderColor: style?.hoverBorderColor,
+        focusRingColor: style?.focusRingColor,
+        borderWidth: style?.borderWidth,
+        borderRadius: style?.borderRadius,
+        minHeight: data.controlHeightSm,
+        padding: EdgeInsets.symmetric(
+          horizontal: data.spacingSm,
+          vertical: data.spacingXs,
+        ),
+        child: Center(
+          child: Semantics(
+            label: widget.label,
+            child: TextField(
+              controller: widget.controller,
+              focusNode: _focus,
+              keyboardType: TextInputType.number,
+              textAlign: TextAlign.center,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(2),
+              ],
+              onChanged: widget.onChanged,
+              style: text,
+              cursorColor: data.colors.primary,
+              decoration: const InputDecoration.collapsed(hintText: null).copyWith(
+                isDense: true,
+                // As much as the field keeps free for its cursor on the right,
+                // so that the figures stand in the middle.
+                contentPadding: const EdgeInsets.only(left: 3),
+              ),
+            ),
           ),
         ),
       ),

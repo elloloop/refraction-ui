@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { resetIdCounter } from '@refraction-ui/shared'
 import { createDatePicker, formatDate } from '../src/date-picker.js'
 import {
+  datePickerFieldStyles,
   datePickerTriggerStyles,
   datePickerDropdownStyles,
   datePickerDayVariants,
@@ -387,7 +388,7 @@ describe('month navigation', () => {
 
 describe('date-picker styles', () => {
   it('exports trigger styles', () => {
-    expect(datePickerTriggerStyles).toContain('inline-flex')
+    expect(datePickerTriggerStyles).toContain('inline-grid')
   })
 
   it('exports dropdown styles', () => {
@@ -401,7 +402,7 @@ describe('date-picker styles', () => {
 
   it('exports day variant with selected state', () => {
     const classes = datePickerDayVariants({ state: 'selected' })
-    expect(classes).toContain('bg-primary')
+    expect(classes).toContain('bg-[var(--rfr-calendar-day-bg-selected,hsl(var(--primary)))]')
   })
 
   it('exports time styles', () => {
@@ -440,5 +441,14 @@ describe('determinism (injected today)', () => {
     expect(onChange).toHaveBeenCalledWith(new Date(2026, 0, 15, 14, 30))
     api.setMinutes(45)
     expect(onChange).toHaveBeenCalledWith(new Date(2026, 0, 15, 9, 45))
+  })
+})
+
+describe('a read-only date field', () => {
+  it('is filled as the theme fills what is quiet, and keeps its outline under the pointer', () => {
+    const classes = datePickerFieldStyles
+    expect(classes).toContain('data-[readonly]:bg-[var(--rfr-date-picker-bg-readonly,hsl(var(--muted)))]')
+    expect(classes).toContain('hover:[&:enabled:not([data-readonly],[aria-invalid=true])]:border-[color:var(--rfr-date-picker-border-hover,')
+    expect(classes).not.toContain('enabled:hover:border-')
   })
 })

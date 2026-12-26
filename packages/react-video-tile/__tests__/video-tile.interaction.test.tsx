@@ -81,4 +81,26 @@ describe('VideoTile (interaction)', () => {
     expect(container.querySelector('[aria-label="Hand raised"]')).not.toBeNull()
     expect(container.querySelector('[aria-label="Speaking"]')).not.toBeNull()
   })
+
+  it('shows the initials in the place of a picture that fails, until there is another', () => {
+    render(<VideoTile name="Ada Lovelace" avatarUrl="/ada.png" />)
+    const picture = () => container.querySelector('img')
+    expect(container.querySelector('text')).toBeNull()
+    act(() => void picture()!.dispatchEvent(new Event('error')))
+    expect(picture()).toBeNull()
+    expect(container.querySelector('text')!.textContent).toBe('AL')
+    render(<VideoTile name="Ada Lovelace" avatarUrl="/ada-2.png" />)
+    expect(picture()!.getAttribute('src')).toBe('/ada-2.png')
+    expect(container.querySelector('text')).toBeNull()
+  })
+
+  it('notices a picture that failed before the page was hydrated', () => {
+    const complete = vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(true)
+    const width = vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(0)
+    render(<VideoTile name="Ada Lovelace" avatarUrl="/ada.png" />)
+    expect(container.querySelector('img')).toBeNull()
+    expect(container.querySelector('text')!.textContent).toBe('AL')
+    complete.mockRestore()
+    width.mockRestore()
+  })
 })

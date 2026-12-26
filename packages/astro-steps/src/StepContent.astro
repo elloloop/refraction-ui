@@ -1,5 +1,5 @@
 ---
-import { createStepContent } from '@refraction-ui/steps'
+import { createStepContent, stepContentVariants } from '@refraction-ui/steps'
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {}
@@ -9,9 +9,8 @@ const api = createStepContent()
 ---
 
 <div
-  class={cn('flex-1 pb-8', className)}
-  {...api.dataAttributes}
-  {...props}
+  class={cn(stepContentVariants(), className)}
+  {...{ ...api.dataAttributes, ...props }}
 >
   <slot />
 </div>

@@ -32,6 +32,7 @@ import {
   videoStageTileOptionsClass,
   videoStageZoomClass,
   videoStageZoomExitClass,
+  type VideoStageGridShape,
   type VideoStageLabels,
   type VideoStageLayout,
   type VideoStageScrollMetrics,
@@ -47,8 +48,10 @@ import {
 import { cn, prefersReducedMotion } from '@refraction-ui/shared'
 import {
   ChevronIcon,
+  CloseIcon,
   MaximizeIcon,
   MinimizeIcon,
+  MoreIcon,
   PinIcon,
   PinOffIcon,
 } from './icons.js'
@@ -241,6 +244,51 @@ function useScrollMetrics(
   return metrics
 }
 
+/** How far the start of `tile` is past the start of `grid` along `axis`, in scroll pixels. */
+function distanceFromStart(grid: HTMLElement, tile: Element, axis: ScrollerAxis): number {
+  const outer = grid.getBoundingClientRect()
+  const inner = tile.getBoundingClientRect()
+  if (axis === 'vertical') return inner.top - outer.top
+  return getComputedStyle(grid).direction === 'rtl' ? inner.right - outer.right : inner.left - outer.left
+}
+
+/**
+ * Keeps the first tile in view first when the grid takes another shape. Left to
+ * the browser, Safari follows any tile of that row or column, so a call that
+ * nobody has scrolled can open past its first participant.
+ */
+function useLeadingTile(ref: React.RefObject<HTMLElement | null>, shape: VideoStageGridShape | null) {
+  const axis = shape === null ? 'none' : getVideoStageGridScrollAxis(shape)
+  const leading = React.useRef<Element | null>(null)
+
+  useIsomorphicLayoutEffect(() => {
+    const grid = ref.current
+    if (!grid || axis === 'none') {
+      leading.current = null
+      return
+    }
+    const tile = leading.current?.parentElement === grid ? leading.current : grid.firstElementChild
+    const distance = tile ? distanceFromStart(grid, tile, axis) : 0
+    if (Math.abs(distance) > 1) {
+      if (axis === 'horizontal') grid.scrollLeft += distance
+      else grid.scrollTop += distance
+    }
+    leading.current = tile
+    const remember = () => {
+      let least = Infinity
+      for (const child of grid.children) {
+        const from = Math.abs(distanceFromStart(grid, child, axis))
+        if (from < least - 1) {
+          least = from
+          leading.current = child
+        }
+      }
+    }
+    grid.addEventListener('scroll', remember, { passive: true })
+    return () => grid.removeEventListener('scroll', remember)
+  }, [ref, shape, axis])
+}
+
 interface ScrollerProps {
   axis: ScrollerAxis
   targetRef: React.RefObject<HTMLElement | null>
@@ -371,7 +419,7 @@ function TileOptions({
         data-participant-id={participantId}
         onClick={onToggle}
       >
-        <ChevronIcon direction={open ? 'right' : 'left'} />
+        {open ? <CloseIcon /> : <MoreIcon />}
       </button>
       {open && (
         <div
@@ -496,6 +544,8 @@ function VideoStageInner<T extends VideoStageParticipant>(
     autoSpotlightSpeaker,
   })
   const api = createVideoStage({ mode: focus.mode, size, focusReason: focus.reason, zoomed })
+  const shape = focus.mode === 'grid' ? getVideoStageGridShape(participants.length, size) : null
+  useLeadingTile(gridRef, shape)
 
   const participantKey = participants.map((p) => p.id).join('\u0000')
 
@@ -656,8 +706,7 @@ function VideoStageInner<T extends VideoStageParticipant>(
   }
 
   let content: React.ReactNode
-  if (focus.mode === 'grid') {
-    const shape = getVideoStageGridShape(participants.length, size)
+  if (shape !== null) {
     const axis = getVideoStageGridScrollAxis(shape)
     content = (
       <div className={videoStageScrollAreaVariants({ axis })}>

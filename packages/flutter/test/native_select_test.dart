@@ -3,9 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+import 'choice_helper.dart';
 
 /// The web's `NativeSelect` is [RefractionSelect] here: its behaviour, and the
-/// compact sizes.
+/// sizes.
 void main() {
   const items = [
     DropdownMenuItem(value: 'ada', child: Text('Ada Lovelace')),
@@ -79,33 +80,19 @@ void main() {
     expect(chosen, isEmpty);
   });
 
-  testWidgets('the pointer over it shows the ring colour', (tester) async {
+  testWidgets('the pointer over it makes the outline stronger', (tester) async {
     await tester.pumpWidget(app(select(size: RefractionSelectSize.sm)));
-    Color edge() =>
-        (tester
-                    .widget<Container>(
-                      find
-                          .descendant(
-                            of: find.byType(RefractionSelect<String>),
-                            matching: find.byType(Container),
-                          )
-                          .first,
-                    )
-                    .decoration!
-                as BoxDecoration)
-            .border!
-            .top
-            .color;
+    Color edge() => outline(drawnBox(tester)).color;
     final colors = RefractionThemeData.minimalLight().colors;
     expect(edge(), colors.input);
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: Offset.zero);
     addTearDown(mouse.removePointer);
     await mouse.moveTo(tester.getCenter(find.text('Ada Lovelace')));
-    await tester.pump();
-    expect(edge(), colors.ring);
+    await tester.pumpAndSettle();
+    expect(edge(), colors.foreground.withValues(alpha: 0.25));
     await mouse.moveTo(Offset.zero);
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(edge(), colors.input);
   });
 
@@ -113,10 +100,11 @@ void main() {
     for (final (size, height) in [
       (RefractionSelectSize.sm, 32.0),
       (RefractionSelectSize.defaultSize, 36.0),
-      (RefractionSelectSize.lg, 40.0),
-      (null, 50.0),
+      (RefractionSelectSize.lg, 44.0),
+      (null, 36.0),
     ]) {
       await tester.pumpWidget(app(select(size: size)));
+      await tester.pumpAndSettle();
       expect(
         tester.getSize(find.byType(RefractionSelect<String>)).height,
         height,

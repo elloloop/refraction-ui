@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { resetIdCounter } from '@refraction-ui/shared'
-import { createMobileNav } from '../src/mobile-nav.js'
+import { createMobileNav, getNextMenuItemIndex } from '../src/mobile-nav.js'
 import { mobileNavContentVariants, mobileNavTriggerVariants } from '../src/mobile-nav.styles.js'
+import * as exported from '../src/mobile-nav.styles.js'
 
 beforeEach(() => {
   resetIdCounter()
@@ -90,9 +91,59 @@ describe('mobileNavContentVariants', () => {
   })
 })
 
+describe('getNextMenuItemIndex', () => {
+  it('walks the items and wraps around at both ends', () => {
+    expect(getNextMenuItemIndex(0, 'ArrowDown', 3)).toBe(1)
+    expect(getNextMenuItemIndex(2, 'ArrowDown', 3)).toBe(0)
+    expect(getNextMenuItemIndex(0, 'ArrowUp', 3)).toBe(2)
+    expect(getNextMenuItemIndex(2, 'ArrowUp', 3)).toBe(1)
+    expect(getNextMenuItemIndex(1, 'Home', 3)).toBe(0)
+    expect(getNextMenuItemIndex(1, 'End', 3)).toBe(2)
+  })
+
+  it('enters the menu from the button above it', () => {
+    expect(getNextMenuItemIndex(-1, 'ArrowDown', 3)).toBe(0)
+    expect(getNextMenuItemIndex(-1, 'ArrowUp', 3)).toBe(2)
+  })
+
+  it('leaves every other key alone, and an empty menu', () => {
+    expect(getNextMenuItemIndex(0, 'Tab', 3)).toBeNull()
+    expect(getNextMenuItemIndex(-1, 'ArrowDown', 0)).toBeNull()
+  })
+})
+
 describe('mobileNavTriggerVariants', () => {
   it('returns trigger classes', () => {
     const classes = mobileNavTriggerVariants()
     expect(classes).toContain('inline-flex')
+  })
+})
+
+describe('mobileNavTokens', () => {
+  it('reads every custom property it declares, with the fallback it declares', () => {
+    const classes = [
+      ...Object.values(exported).filter((value) => typeof value === 'string'),
+      exported.mobileNavContentVariants({ state: 'open' }),
+      exported.mobileNavTriggerVariants(),
+      ...(['true', 'false'] as const).map((current) => exported.mobileNavLinkVariants({ current })),
+    ].join(' ')
+    for (const { variable, fallback } of Object.values(exported.mobileNavTokens.tokens)) {
+      // A class writes a space of the value as an underscore.
+      expect(classes).toContain(`var(${variable},${fallback.replaceAll(' ', '_')})`)
+    }
+  })
+})
+
+describe('mobileNavTokens', () => {
+  it('reads every custom property it declares, with the fallback it declares', () => {
+    const classes = [
+      mobileNavContentVariants({ state: 'open' }),
+      mobileNavTriggerVariants(),
+      ...(['true', 'false'] as const).map((current) => exported.mobileNavLinkVariants({ current })),
+    ].join(' ')
+    for (const { variable, fallback } of Object.values(exported.mobileNavTokens.tokens)) {
+      // A class writes a space of the value as an underscore.
+      expect(classes).toContain(`var(${variable},${fallback.replaceAll(' ', '_')})`)
+    }
   })
 })

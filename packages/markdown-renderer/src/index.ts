@@ -1,5 +1,6 @@
 export {
   createMarkdownRenderer,
+  sanitizeMarkdownHtml,
   type MarkdownRendererProps,
   type MarkdownRendererAPI,
   type ComponentDef,

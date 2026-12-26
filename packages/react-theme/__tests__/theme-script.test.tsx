@@ -20,11 +20,12 @@ describe('<ThemeScript /> (issue #317)', () => {
     expect(html).toContain('matchMedia')
   })
 
-  it('defaultMode="light" disables the matchMedia fall-through', () => {
+  it('defaultMode="light" asks the system only for a person who chose it', () => {
     const html = renderToString(
       React.createElement(ThemeScript, { defaultMode: 'light' }),
     )
-    expect(html).not.toContain('matchMedia')
+    expect(html).toContain("m==='system'?(window.matchMedia")
+    expect(html).toContain("m==='light'?'light':'light'")
   })
 
   it('defaultMode="dark" + enableSystem=false picks dark for first-time visitors', () => {

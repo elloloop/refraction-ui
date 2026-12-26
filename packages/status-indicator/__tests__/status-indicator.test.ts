@@ -5,6 +5,7 @@ import {
   statusDotVariants,
   statusPulseVariants,
   statusLabelStyles,
+  statusIndicatorTokens,
 } from '../src/status-indicator.styles.js'
 
 describe('createStatusIndicator', () => {
@@ -121,32 +122,44 @@ describe('styles', () => {
   })
 
   it('exports label styles', () => {
-    expect(statusLabelStyles).toContain('text-sm')
+    expect(statusLabelStyles).toContain('text-[length:var(--rfr-status-indicator-font-size,var(--font-size-sm,0.875rem))]')
   })
 
   it('exports success dot variant', () => {
     const classes = statusDotVariants({ type: 'success' })
-    expect(classes).toContain('bg-success')
+    expect(classes).toContain('bg-[var(--rfr-status-indicator-success-bg,hsl(var(--success)))]')
   })
 
   it('exports error dot variant', () => {
     const classes = statusDotVariants({ type: 'error' })
-    expect(classes).toContain('bg-destructive')
+    expect(classes).toContain('bg-[var(--rfr-status-indicator-error-bg,hsl(var(--destructive-text,var(--destructive))))]')
   })
 
   it('exports pending pulse variant', () => {
     const classes = statusPulseVariants({ type: 'pending' })
-    expect(classes).toContain('animate-pulse')
-    expect(classes).toContain('bg-pending')
+    expect(classes).toContain('animate-[pulse_')
+    expect(classes).toContain('bg-[var(--rfr-status-indicator-pending-bg,hsl(var(--pending)))]')
   })
 
   it('exports warning dot variant', () => {
     const classes = statusDotVariants({ type: 'warning' })
-    expect(classes).toContain('bg-warning')
+    expect(classes).toContain('bg-[var(--rfr-status-indicator-warning-bg,hsl(var(--warning)))]')
   })
 
   it('exports info dot variant', () => {
     const classes = statusDotVariants({ type: 'info' })
-    expect(classes).toContain('bg-info')
+    expect(classes).toContain('bg-[var(--rfr-status-indicator-info-bg,hsl(var(--info)))]')
+  })
+
+  it('stands still under reduced motion', () => {
+    expect(statusPulseVariants()).toContain('motion-reduce:animate-none')
+  })
+
+  it('reads every custom property it declares, with the declared fallback', () => {
+    const types = ['success', 'error', 'warning', 'info', 'pending', 'neutral'] as const
+    const all = [statusContainerStyles, statusLabelStyles, ...types.map((type) => statusPulseVariants({ type }))].join(' ')
+    for (const { variable, fallback } of Object.values(statusIndicatorTokens.tokens)) {
+      expect(all).toContain(`var(${variable},${fallback})`)
+    }
   })
 })

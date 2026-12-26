@@ -1,5 +1,14 @@
 import { describe, it, expect } from 'vitest'
-import { statColumns, createStatGrid } from '../src/index.js'
+import {
+  statColumns,
+  createStatGrid,
+  statDescriptionClass,
+  statGridTokens,
+  statGridVariants,
+  statItemVariants,
+  statLabelVariants,
+  statValueVariants,
+} from '../src/index.js'
 
 describe('statColumns', () => {
   it('returns 1 for a single item', () => {
@@ -37,5 +46,31 @@ describe('createStatGrid', () => {
   it('returns an empty dataAttributes object', () => {
     const { dataAttributes } = createStatGrid()
     expect(dataAttributes).toEqual({})
+  })
+})
+
+describe('statGridTokens', () => {
+  const variants = ['plain', 'card'] as const
+  const tones = ['default', 'positive', 'negative', 'caution'] as const
+  const classes = [
+    ...variants.flatMap((variant) => [
+      statGridVariants({ variant, columns: 'auto' }),
+      statItemVariants({ variant }),
+      ...tones.map((tone) => statValueVariants({ variant, tone })),
+    ]),
+    statLabelVariants(),
+    statDescriptionClass,
+  ].join(' ')
+
+  it.each(Object.entries(statGridTokens.tokens))('%s is read with the fallback it declares', (_, token) => {
+    expect(token.variable).toMatch(/^--rfr-stat-grid-/)
+    expect(token.description).toBeTruthy()
+    expect(classes).toContain(`var(${token.variable},${token.fallback.replaceAll(' ', '_')})`)
+  })
+
+  it('gives a value one colour, whatever its variant and tone', () => {
+    for (const variant of variants)
+      for (const tone of tones)
+        expect(statValueVariants({ variant, tone }).match(/text-\[color:/g)).toHaveLength(1)
   })
 })

@@ -113,3 +113,50 @@ describe('attachment chip exit animation (interaction)', () => {
     expect(container.textContent).not.toContain('note.txt')
   })
 })
+
+describe('what the states show', () => {
+  const field = () => container.querySelector('textarea')!
+  const surface = () => field().closest<HTMLElement>('[class*="--rfr-composer-radius"]')!
+
+  it('ties an error to the field and shows it whole', () => {
+    let api: ComposerAPI | null = null
+    render(<RefractionComposer apiRef={(value) => (api = value)} defaultValue="Hello" />)
+    expect(field().hasAttribute('aria-invalid')).toBe(false)
+
+    act(() => api!.setError('The message could not be sent.'))
+    const alert = container.querySelector('[role="alert"]')!
+    expect(alert.textContent).toBe('The message could not be sent.')
+    expect(alert.innerHTML).not.toContain('truncate')
+    expect(field().getAttribute('aria-invalid')).toBe('true')
+    expect(field().getAttribute('aria-describedby')).toBe(alert.id)
+    expect(surface().className).toContain('--rfr-composer-border-invalid')
+  })
+
+  it('marks a read-only surface', () => {
+    render(<RefractionComposer readOnly defaultValue="Hello" />)
+    expect(surface().hasAttribute('data-readonly')).toBe(true)
+    render(<RefractionComposer defaultValue="Hello" />)
+    expect(surface().hasAttribute('data-readonly')).toBe(false)
+  })
+
+  it('says of an attachment how far it is and why it failed', () => {
+    let api: ComposerAPI | null = null
+    let id: string | null = null
+    render(<RefractionComposer apiRef={(value) => (api = value)} />)
+    act(() => {
+      id = api!.addAttachment({ kind: 'image', name: 'photo.png' })
+    })
+    const chip = () => container.querySelector<HTMLElement>('[title]')!.parentElement!
+
+    act(() => api!.updateAttachment(id!, { status: 'uploading', progress: 0.4 }))
+    expect(chip().querySelector('circle[pathLength]')!.getAttribute('stroke-dasharray')).toBe('0.4 1')
+    expect(chip().innerHTML).not.toContain('animate-spin')
+    act(() => api!.updateAttachment(id!, { progress: undefined }))
+    expect(chip().innerHTML).toContain('motion-safe:animate-spin')
+
+    act(() => api!.updateAttachment(id!, { status: 'error', errorMessage: 'Larger than 10 MB' }))
+    expect(chip().textContent).toBe('photo.pngLarger than 10 MB')
+    expect(chip().querySelector('[title]')!.getAttribute('title')).toBe('Larger than 10 MB')
+    expect(chip().className).toContain('--rfr-composer-chip-bg-error')
+  })
+})

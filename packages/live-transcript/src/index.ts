@@ -17,6 +17,7 @@ export {
 } from './live-transcript.js'
 
 export {
+  liveTranscriptTokens,
   liveTranscriptVariants,
   transcriptBlockVariants,
   transcriptJumpToLiveBarClass,

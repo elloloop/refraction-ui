@@ -6,14 +6,23 @@ import {
   pasteComposerField,
   composerAccessoryPanelClass,
   composerAccessoryToggleVariants,
+  composerActionsClass,
   composerAttachmentChipVariants,
+  composerBannerVariants,
+  composerChipIconVariants,
+  composerChipNameClass,
+  composerChipRemoveClass,
   composerCounterVariants,
   composerFieldClass,
   composerMenuClass,
+  composerMenuHintVariants,
   composerMenuItemVariants,
+  composerMenuMessageVariants,
+  composerNoticeVariants,
   composerPrimaryActionVariants,
   composerSurfaceVariants,
-  composerTokenPillClass,
+  composerTextButtonClass,
+  composerTokenMarkClass,
   composerTrayClass,
 } from '@refraction-ui/composer'
 import type {
@@ -133,7 +142,7 @@ export interface RefractionComposerProps
   minLines?: number
   /** Auto-grow ceiling; the field scrolls internally beyond it. Default 6. */
   maxLines?: number
-  /** Grapheme-cluster budget (not UTF-16 units). Fixed at mount. */
+  /** Grapheme-cluster budget (not UTF-16 units). */
   maxLength?: number
   maxAttachmentSizeBytes?: number
   acceptAttachment?: ComposerConfig['acceptAttachment']
@@ -282,7 +291,87 @@ function IconArrowUp() {
 function IconStop() {
   return (
     <svg {...iconSvgProps}>
-      <rect x={7} y={7} width={10} height={10} rx={1.5} />
+      <rect x={6} y={6} width={12} height={12} rx={2} fill="currentColor" stroke="none" />
+    </svg>
+  )
+}
+
+function IconRemove() {
+  return (
+    <svg {...iconSvgProps} width={14} height={14}>
+      <path d="M18 6 6 18" />
+      <path d="m6 6 12 12" />
+    </svg>
+  )
+}
+
+const attachmentKindPaths: Record<ComposerAttachmentKind, React.ReactNode> = {
+  text: (
+    <>
+      <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+      <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+      <path d="M8 13h8" />
+      <path d="M8 17h5" />
+    </>
+  ),
+  image: (
+    <>
+      <rect x={3} y={3} width={18} height={18} rx={2} />
+      <circle cx={9} cy={9} r={2} />
+      <path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21" />
+    </>
+  ),
+  video: (
+    <>
+      <rect x={2} y={6} width={14} height={12} rx={2} />
+      <path d="m16 13 5.2 3.5a.5.5 0 0 0 .8-.4V7.9a.5.5 0 0 0-.8-.4L16 10.5" />
+    </>
+  ),
+  audio: (
+    <>
+      <path d="M9 18V5l12-2v13" />
+      <circle cx={6} cy={18} r={3} />
+      <circle cx={18} cy={16} r={3} />
+    </>
+  ),
+  file: (
+    <>
+      <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+      <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+    </>
+  ),
+}
+
+/** What a chip starts with: how far an upload is, that it failed, or its kind. */
+function AttachmentIcon({ attachment }: { attachment: ComposerAttachment }) {
+  const className = composerChipIconVariants({ status: attachment.status })
+  if (attachment.status === 'uploading') {
+    const known = attachment.progress !== undefined
+    const done = known ? Math.min(1, Math.max(0, attachment.progress ?? 0)) : 0.25
+    return (
+      <svg
+        {...iconSvgProps}
+        width={14}
+        height={14}
+        strokeWidth={3}
+        className={cn(className, '-rotate-90', !known && 'motion-safe:animate-spin')}
+      >
+        <circle cx={12} cy={12} r={9} opacity={0.25} />
+        {done > 0 && <circle cx={12} cy={12} r={9} pathLength={1} strokeDasharray={`${done} 1`} strokeLinecap="butt" />}
+      </svg>
+    )
+  }
+  return (
+    <svg {...iconSvgProps} width={14} height={14} className={className}>
+      {attachment.status === 'error' ? (
+        <>
+          <circle cx={12} cy={12} r={9} />
+          <path d="M12 7.5v5" />
+          <path d="M12 16.5h.01" />
+        </>
+      ) : (
+        attachmentKindPaths[attachment.kind]
+      )}
     </svg>
   )
 }
@@ -881,6 +970,11 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
         window.removeEventListener('scroll', measure, true)
       }
     }, [menuOpen])
+    // A menu that had to be capped keeps the row of the arrow keys in sight.
+    React.useEffect(() => {
+      if (!menuOpen) return
+      document.getElementById(`${idBase}-option-${activeIndex}`)?.scrollIntoView?.({ block: 'nearest' })
+    }, [menuOpen, activeIndex, idBase])
     const hasText = state.value.trim().length > 0
     const effectivePlaceholder =
       state.disabled && disabledPlaceholder !== undefined ? disabledPlaceholder : placeholder
@@ -927,16 +1021,16 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
     const menuBody = () => {
       if (state.suggestion.loading) {
         return (
-          <div className="px-3 py-2 text-sm text-muted-foreground">{strings.loadingLabel}</div>
+          <div className={composerMenuMessageVariants({ tone: 'neutral' })}>{strings.loadingLabel}</div>
         )
       }
       if (state.suggestion.error !== null) {
         return (
-          <div className="flex items-center gap-2 px-3 py-2 text-sm text-destructive">
-            <span className="flex-1 truncate">{state.suggestion.error}</span>
+          <div className={composerMenuMessageVariants({ tone: 'error' })}>
+            <span className="max-w-full">{state.suggestion.error}</span>
             <button
               type="button"
-              className="font-medium underline"
+              className={composerTextButtonClass}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => api.retrySuggestions()}
             >
@@ -947,7 +1041,7 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
       }
       if (visibleItems.length === 0) {
         return (
-          <div className="px-3 py-2 text-sm text-muted-foreground">
+          <div className={composerMenuMessageVariants({ tone: 'neutral' })}>
             {strings.noMatchesLabel(state.activeTrigger?.query ?? '')}
           </div>
         )
@@ -970,9 +1064,9 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
               renderSuggestion(candidate, { active, index })
             ) : (
               <>
-                <span className="flex-1 truncate">{candidate.display}</span>
+                <span className="min-w-0 flex-1 truncate">{candidate.display}</span>
                 {candidate.subtitle !== undefined && (
-                  <span className="truncate text-xs text-muted-foreground">
+                  <span className={composerMenuHintVariants({ active: active ? 'true' : 'false' })}>
                     {candidate.subtitle}
                   </span>
                 )}
@@ -1004,7 +1098,7 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
             className={cn(
               composerMenuClass,
               'absolute start-0',
-              menuSide === 'above' ? 'bottom-full mb-2' : 'top-full mt-2 origin-top',
+              menuSide === 'above' ? 'bottom-full mb-1 origin-bottom' : 'top-full mt-1 origin-top',
             )}
             style={
               menuMaxHeight !== undefined
@@ -1018,30 +1112,25 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
 
         <div
           data-dragover={dragActive ? '' : undefined}
-          className={cn(
-            composerSurfaceVariants({
-              surface,
-              disabled: state.disabled ? 'true' : 'false',
-              error: state.error !== null ? 'true' : 'false',
-            }),
-            dragActive && 'border-primary/60 shadow-md',
-          )}
+          data-readonly={state.readOnly ? '' : undefined}
+          className={composerSurfaceVariants({
+            surface,
+            disabled: state.disabled ? 'true' : 'false',
+            error: state.error !== null ? 'true' : 'false',
+          })}
         >
           {state.error !== null && (
-            <div
-              role="alert"
-              className="flex items-center gap-2 border-b border-border bg-destructive/5 px-3 py-2 text-xs text-destructive"
-            >
-              <span className="flex-1 truncate">{state.error}</span>
+            <div role="alert" id={`${idBase}-error`} className={composerBannerVariants({ tone: 'error' })}>
+              <span className="min-w-0 flex-1">{state.error}</span>
             </div>
           )}
 
           {state.mode === 'edit' && (
-            <div className="flex items-center gap-2 border-b border-border px-3 py-2 text-xs text-muted-foreground">
-              <span className="flex-1 truncate">{strings.editingLabel}</span>
+            <div className={composerBannerVariants({ tone: 'neutral' })}>
+              <span className="min-w-0 flex-1 truncate">{strings.editingLabel}</span>
               <button
                 type="button"
-                className="font-medium underline"
+                className={cn(composerTextButtonClass, '-me-2')}
                 onClick={() => {
                   withValueChange(() => api.cancelEdit())
                   onEditCancelRef.current?.()
@@ -1053,11 +1142,11 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
           )}
 
           {pasteFailed && (
-            <div role="alert" className="px-3 pt-2 text-xs text-destructive">{strings.pasteFailedNotice}</div>
+            <div role="alert" className={composerNoticeVariants({ tone: 'error' })}>{strings.pasteFailedNotice}</div>
           )}
 
           {trimmedNoticeVisible && (
-            <div role="status" className="px-3 pt-2 text-xs text-muted-foreground">
+            <div role="status" className={composerNoticeVariants({ tone: 'neutral' })}>
               {strings.trimmedNotice}
             </div>
           )}
@@ -1072,14 +1161,20 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
                     exiting: exitingAttachments.has(attachment.id) ? 'true' : 'false',
                   })}
                 >
-                  {attachment.name}
+                  <AttachmentIcon attachment={attachment} />
+                  <span className={composerChipNameClass} title={attachment.errorMessage ?? attachment.name}>
+                    {attachment.name}
+                  </span>
+                  {attachment.errorMessage !== undefined && (
+                    <span className="sr-only">{attachment.errorMessage}</span>
+                  )}
                   <button
                     type="button"
                     aria-label={strings.removeAttachmentLabel(attachment.name)}
-                    className="text-muted-foreground hover:text-destructive"
+                    className={cn(composerChipRemoveClass, composerChipIconVariants({ status: attachment.status }))}
                     onClick={() => removeAttachment(attachment.id, attachment.previewUrl)}
                   >
-                    ✕
+                    <IconRemove />
                   </button>
                 </span>
               ))}
@@ -1100,7 +1195,7 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
               className={cn(
                 composerFieldClass,
                 'pointer-events-none overflow-hidden whitespace-pre-wrap break-words [scrollbar-gutter:stable]',
-                paintEmojiArtwork ? 'text-foreground' : 'text-transparent',
+                !paintEmojiArtwork && 'text-transparent',
               )}
               style={{
                 lineHeight: FIELD_LINE_HEIGHT,
@@ -1113,7 +1208,7 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
                   <span
                     key={segment.key}
                     data-token=""
-                    className={cn(composerTokenPillClass, 'px-0', paintEmojiArtwork ? 'text-foreground' : 'text-transparent')}
+                    className={composerTokenMarkClass}
                   >
                     <bdi>{segment.text}</bdi>
                   </span>
@@ -1134,6 +1229,8 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
               autoFocus={autoFocus}
               aria-multiline="true"
               aria-label={strings.messageLabel}
+              aria-invalid={state.error !== null ? true : undefined}
+              aria-describedby={state.error !== null ? `${idBase}-error` : undefined}
               {...(hasTriggers
                 ? {
                     'aria-autocomplete': 'list' as const,
@@ -1145,9 +1242,9 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
                 : {})}
               className={cn(
                 composerFieldClass,
-                'absolute inset-0 h-full overflow-y-auto focus-visible:outline-none [scrollbar-gutter:stable]',
+                'absolute inset-0 h-full overflow-y-auto [scrollbar-gutter:stable]',
               )}
-              style={{ lineHeight: FIELD_LINE_HEIGHT, maxHeight: fieldHeightFor(maxLines), ...(paintEmojiArtwork ? { color: 'transparent', caretColor: 'hsl(var(--foreground))' } : {}) }}
+              style={{ lineHeight: FIELD_LINE_HEIGHT, maxHeight: fieldHeightFor(maxLines), ...(paintEmojiArtwork ? { WebkitTextFillColor: 'transparent' } : {}) }}
               onChange={handleChange}
               onSelect={handleSelect}
               onKeyDown={handleKeyDown}
@@ -1161,7 +1258,7 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
             />
           </div>
 
-          <div className="flex items-center gap-0.5 px-2 pb-2">
+          <div className={composerActionsClass}>
             {accessoryPanel !== undefined && (
               <button
                 type="button"
@@ -1184,7 +1281,7 @@ export const RefractionComposer = React.forwardRef<HTMLTextAreaElement, Refracti
                   composerCounterVariants({
                     overLimit: state.counter.overLimit ? 'true' : 'false',
                   }),
-                  'me-2',
+                  'px-2',
                 )}
               >
                 {strings.counterLabel(state.counter.remaining)}

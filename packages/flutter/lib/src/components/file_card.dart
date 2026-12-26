@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../internal/clock_text.dart';
 import '../internal/file_info.dart';
+import '../internal/focus_ring.dart';
 import '../internal/label_tooltip.dart';
-import '../internal/pressable.dart';
+import '../internal/press_actions.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'icon_button.dart';
 
@@ -61,6 +63,132 @@ class RefractionFileCardLabels {
   static String _progress(String name) => 'Uploading $name';
 }
 
+/// How a [RefractionFileCard] looks. What is left out follows the theme.
+class RefractionFileCardStyle
+    extends RefractionComponentStyle<RefractionFileCardStyle> {
+  /// The fill of the card.
+  final Color? background;
+
+  /// The fill of a card that opens, under the pointer.
+  final Color? hoverBackground;
+
+  /// The line around the card.
+  final Color? borderColor;
+
+  /// That line when the upload failed.
+  final Color? failedBorderColor;
+
+  /// The width of that line.
+  final double? borderWidth;
+
+  /// The corners of the card.
+  final BorderRadius? borderRadius;
+
+  /// The shadow of the card. None by default.
+  final List<BoxShadow>? shadow;
+
+  /// The room inside the card.
+  final double? padding;
+
+  /// The room between the icon and the text.
+  final double? gap;
+
+  /// The greatest width of the card.
+  final double? maxWidth;
+
+  /// The icon.
+  final Color? iconColor;
+
+  /// The tile behind the icon.
+  final Color? iconBackground;
+
+  /// That tile when the upload failed.
+  final Color? failedIconBackground;
+
+  /// The corners of that tile.
+  final BorderRadius? iconBorderRadius;
+
+  /// The name. Merged over the theme's body text.
+  final TextStyle? nameStyle;
+
+  /// What the file is and how its upload goes. Merged over the theme's
+  /// caption.
+  final TextStyle? detailsStyle;
+
+  /// The icon and the reason of an upload that failed.
+  final Color? errorColor;
+
+  /// The filled part of the progress bar.
+  final Color? progressColor;
+
+  /// The track of the progress bar.
+  final Color? progressBackground;
+
+  /// The height of the progress bar.
+  final double? progressHeight;
+
+  /// The focus ring, around the whole card.
+  final Color? focusRingColor;
+
+  /// The width of that ring.
+  final double? focusRingWidth;
+
+  /// Creates a style. Everything is optional.
+  const RefractionFileCardStyle({
+    this.background,
+    this.hoverBackground,
+    this.borderColor,
+    this.failedBorderColor,
+    this.borderWidth,
+    this.borderRadius,
+    this.shadow,
+    this.padding,
+    this.gap,
+    this.maxWidth,
+    this.iconColor,
+    this.iconBackground,
+    this.failedIconBackground,
+    this.iconBorderRadius,
+    this.nameStyle,
+    this.detailsStyle,
+    this.errorColor,
+    this.progressColor,
+    this.progressBackground,
+    this.progressHeight,
+    this.focusRingColor,
+    this.focusRingWidth,
+  });
+
+  @override
+  RefractionFileCardStyle merge(RefractionFileCardStyle? other) {
+    if (other == null) return this;
+    return RefractionFileCardStyle(
+      background: background ?? other.background,
+      hoverBackground: hoverBackground ?? other.hoverBackground,
+      borderColor: borderColor ?? other.borderColor,
+      failedBorderColor: failedBorderColor ?? other.failedBorderColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      borderRadius: borderRadius ?? other.borderRadius,
+      shadow: shadow ?? other.shadow,
+      padding: padding ?? other.padding,
+      gap: gap ?? other.gap,
+      maxWidth: maxWidth ?? other.maxWidth,
+      iconColor: iconColor ?? other.iconColor,
+      iconBackground: iconBackground ?? other.iconBackground,
+      failedIconBackground: failedIconBackground ?? other.failedIconBackground,
+      iconBorderRadius: iconBorderRadius ?? other.iconBorderRadius,
+      nameStyle: other.nameStyle?.merge(nameStyle) ?? nameStyle,
+      detailsStyle: other.detailsStyle?.merge(detailsStyle) ?? detailsStyle,
+      errorColor: errorColor ?? other.errorColor,
+      progressColor: progressColor ?? other.progressColor,
+      progressBackground: progressBackground ?? other.progressBackground,
+      progressHeight: progressHeight ?? other.progressHeight,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+      focusRingWidth: focusRingWidth ?? other.focusRingWidth,
+    );
+  }
+}
+
 /// A file in a message or a list: what it is, how big, and how its upload goes.
 ///
 /// A long name is shortened in the middle, so that its extension stays; a
@@ -76,7 +204,7 @@ class RefractionFileCardLabels {
 ///   onDownload: save,
 /// )
 /// ```
-class RefractionFileCard extends StatelessWidget {
+class RefractionFileCard extends StatefulWidget {
   /// The file's name.
   final String name;
 
@@ -131,6 +259,9 @@ class RefractionFileCard extends StatelessWidget {
   /// The words the card shows and says.
   final RefractionFileCardLabels labels;
 
+  /// How the card looks, before the theme.
+  final RefractionFileCardStyle? style;
+
   /// Creates a file card.
   const RefractionFileCard({
     super.key,
@@ -152,7 +283,16 @@ class RefractionFileCard extends StatelessWidget {
     this.maxNameLength = 32,
     this.formatSize,
     this.labels = const RefractionFileCardLabels(),
+    this.style,
   });
+
+  @override
+  State<RefractionFileCard> createState() => _RefractionFileCardState();
+}
+
+class _RefractionFileCardState extends State<RefractionFileCard> {
+  bool _hovered = false;
+  bool _focused = false;
 
   static IconData _icon(RefractionFileKind kind) => switch (kind) {
     RefractionFileKind.image => Icons.image_outlined,
@@ -168,50 +308,83 @@ class RefractionFileCard extends StatelessWidget {
     RefractionFileKind.other => Icons.insert_drive_file_outlined,
   };
 
+  RefractionFileKind get _kind =>
+      widget.kind ?? fileKind(widget.name, widget.mimeType);
+
   String get _facts {
-    final size = sizeBytes;
-    final length = duration;
-    final pixels = dimensions;
+    final size = widget.sizeBytes;
+    final length = widget.duration;
+    final pixels = widget.dimensions;
     return [
-      labels.kinds[kind ?? fileKind(name, mimeType)] ?? '',
+      widget.labels.kinds[_kind] ?? '',
       if (size != null && size >= 0)
-        formatSize?.call(size) ?? fileSizeText(size),
+        widget.formatSize?.call(size) ?? fileSizeText(size),
       if (length != null && !length.isNegative) clockText(length),
       if (pixels != null && pixels.width > 0 && pixels.height > 0)
         '${pixels.width.round()} × ${pixels.height.round()}',
     ].where((fact) => fact.isNotEmpty).join(' · ');
   }
 
+  /// The part that opens the file: one button, whose state the card shows.
+  Widget _opens(VoidCallback onOpen, Widget child) => MergeSemantics(
+    child: Semantics(
+      button: true,
+      enabled: true,
+      // The detector reports hover only after a key press on a touch device,
+      // so a mouse on a tablet needs its own region.
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: FocusableActionDetector(
+          mouseCursor: MouseCursor.defer,
+          onShowFocusHighlight: (shown) => setState(() => _focused = shown),
+          actions: pressActions(onOpen),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onOpen,
+            child: child,
+          ),
+        ),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final theme = context.refractionTheme;
     final colors = theme.colors;
-    final failed = status == RefractionFileCardStatus.failed;
-    final uploading = status == RefractionFileCardStatus.uploading;
-    final share = progress == null || progress!.isNaN
+    final type = theme.resolvedTypography;
+    final look = RefractionComponentStyle.resolve(context, widget.style);
+    final labels = widget.labels;
+    final name = widget.name;
+    final failed = widget.status == RefractionFileCardStatus.failed;
+    final uploading = widget.status == RefractionFileCardStatus.uploading;
+    final progress = widget.progress;
+    final share = progress == null || progress.isNaN
         ? null
-        : progress!.clamp(0.0, 1.0);
+        : progress.clamp(0.0, 1.0);
     final percent = share == null ? null : '${(share * 100).round()}%';
     final facts = _facts;
-    final reason = error?.trim() ?? '';
-    final state = uploading
-        ? [labels.uploading, ?percent].join(' · ')
-        : failed
-        ? (reason.isEmpty ? labels.failed : reason)
-        : null;
-    final limit = maxNameLength;
+    final reason = widget.error?.trim() ?? '';
+    final limit = widget.maxNameLength;
     final shown = limit == null ? name : truncateFileName(name, limit);
-    final small = theme.textStyle.copyWith(
-      fontSize: 12,
-      color: colors.mutedForeground,
-      fontFeatures: const [FontFeature.tabularFigures()],
-    );
-    final radius = BorderRadius.circular(theme.radiusLg);
+
+    final padding = look?.padding ?? theme.spacingMd;
+    final gap = look?.gap ?? theme.spacingMd;
+    final radius = look?.borderRadius ?? BorderRadius.circular(theme.radiusLg);
+    final errorColor = look?.errorColor ?? colors.destructiveText;
+    final details = type.caption
+        .copyWith(
+          color: colors.mutedForeground,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        )
+        .merge(look?.detailsStyle);
 
     final information = Padding(
-      padding: const EdgeInsets.all(12),
+      padding: EdgeInsets.all(padding),
       child: Row(
-        spacing: 12,
+        spacing: gap,
         children: [
           ExcludeSemantics(
             child: Container(
@@ -220,23 +393,28 @@ class RefractionFileCard extends StatelessWidget {
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
                 color: failed
-                    ? colors.destructive.withValues(alpha: 0.1)
-                    : colors.muted,
-                borderRadius: BorderRadius.circular(theme.radiusMd),
+                    ? look?.failedIconBackground ??
+                          colors.destructiveText.withValues(alpha: 0.08)
+                    : look?.iconBackground ?? colors.muted,
+                borderRadius:
+                    look?.iconBorderRadius ??
+                    BorderRadius.circular(theme.radiusMd),
               ),
               child:
-                  thumbnail ??
+                  widget.thumbnail ??
                   Icon(
-                    _icon(kind ?? fileKind(name, mimeType)),
+                    _icon(_kind),
                     size: 20,
-                    color: failed ? colors.destructive : colors.mutedForeground,
+                    color: failed
+                        ? errorColor
+                        : look?.iconColor ?? colors.mutedForeground,
                   ),
             ),
           ),
           Expanded(
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 2,
               children: [
                 Text(
@@ -244,40 +422,31 @@ class RefractionFileCard extends StatelessWidget {
                   semanticsLabel: name,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textStyle.copyWith(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: colors.cardForeground,
-                  ),
+                  style: type.body
+                      .copyWith(
+                        fontWeight: FontWeight.w500,
+                        color: colors.cardForeground,
+                      )
+                      .merge(look?.nameStyle),
                 ),
-                if (facts.isNotEmpty) Text(facts, style: small),
-                if (state != null)
-                  Semantics(
-                    liveRegion: failed,
-                    child: Text.rich(
-                      TextSpan(
-                        children: [
-                          if (failed)
-                            WidgetSpan(
-                              alignment: PlaceholderAlignment.middle,
-                              child: Padding(
-                                padding: const EdgeInsetsDirectional.only(
-                                  end: 4,
-                                ),
-                                child: Icon(
-                                  Icons.error_outline,
-                                  size: 12,
-                                  color: colors.destructive,
-                                ),
-                              ),
-                            ),
-                          TextSpan(text: state),
-                        ],
-                      ),
-                      style: failed
-                          ? small.copyWith(color: colors.destructive)
-                          : small,
-                    ),
+                if (facts.isNotEmpty || uploading)
+                  // Beside each other while there is room.
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    spacing: theme.spacingMd,
+                    children: [
+                      if (facts.isNotEmpty) Text(facts, style: details),
+                      if (uploading)
+                        Text(
+                          [labels.uploading, ?percent].join(' · '),
+                          style: details,
+                        ),
+                    ],
+                  ),
+                if (failed)
+                  _Reason(
+                    text: reason.isEmpty ? labels.failed : reason,
+                    style: details.copyWith(color: errorColor),
                   ),
               ],
             ),
@@ -286,25 +455,10 @@ class RefractionFileCard extends StatelessWidget {
       ),
     );
 
-    final open = onOpen;
+    final open = widget.onOpen;
     Widget main = open == null
         ? MergeSemantics(child: information)
-        : Pressable(
-            onPressed: open,
-            builder: (context, hovered, focused) => Container(
-              decoration: BoxDecoration(
-                color: hovered ? colors.accent.withValues(alpha: 0.5) : null,
-                borderRadius: radius,
-              ),
-              foregroundDecoration: focused
-                  ? BoxDecoration(
-                      borderRadius: radius,
-                      border: Border.all(color: colors.ring, width: 2),
-                    )
-                  : null,
-              child: information,
-            ),
-          );
+        : _opens(open, information);
     if (shown != name) main = LabelTooltip(label: name, child: main);
 
     Widget button(IconData icon, String label, VoidCallback onPressed) =>
@@ -315,54 +469,120 @@ class RefractionFileCard extends StatelessWidget {
           onPressed: onPressed,
         );
     final buttons = [
-      if (uploading && onCancel != null)
-        button(Icons.close, labels.cancel, onCancel!),
-      if (failed && onRetry != null)
-        button(Icons.refresh, labels.retry, onRetry!),
-      if (status == RefractionFileCardStatus.done && onDownload != null)
-        button(Icons.download, labels.download, onDownload!),
-      ...actions,
+      if (uploading && widget.onCancel != null)
+        button(Icons.close, labels.cancel, widget.onCancel!),
+      if (failed && widget.onRetry != null)
+        button(Icons.refresh, labels.retry, widget.onRetry!),
+      if (widget.status == RefractionFileCardStatus.done &&
+          widget.onDownload != null)
+        button(Icons.download, labels.download, widget.onDownload!),
+      ...widget.actions,
     ];
-    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
-    return Container(
-      constraints: const BoxConstraints(maxWidth: 384),
+    final card = Container(
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(color: colors.card, borderRadius: radius),
+      decoration: BoxDecoration(
+        color: look?.background ?? colors.card,
+        borderRadius: radius,
+        boxShadow: look?.shadow,
+      ),
       foregroundDecoration: BoxDecoration(
         borderRadius: radius,
-        border: Border.all(color: failed ? colors.destructive : colors.border),
+        border: Border.all(
+          color: failed
+              ? look?.failedBorderColor ??
+                    colors.destructiveText.withValues(alpha: 0.4)
+              : look?.borderColor ?? colors.border,
+          width: look?.borderWidth ?? theme.borderWidth,
+        ),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(child: main),
-              if (buttons.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(end: 8),
-                  child: Row(children: buttons),
-                ),
-            ],
-          ),
-          if (uploading)
-            Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(12, 0, 12, 12),
-              child: LinearProgressIndicator(
-                // Still, without a figure, when motion is unwelcome.
-                value: share ?? (reduceMotion ? 1 / 3 : null),
-                minHeight: 6,
-                borderRadius: BorderRadius.circular(theme.radiusPill),
-                color: colors.primary,
-                backgroundColor: colors.muted,
-                semanticsLabel: labels.progress(name),
-                semanticsValue: percent,
-              ),
+      child: Container(
+        decoration: BoxDecoration(
+          color: open != null && _hovered
+              ? look?.hoverBackground ?? colors.muted.withValues(alpha: 0.5)
+              : null,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(child: main),
+                if (buttons.isNotEmpty)
+                  Padding(
+                    padding: EdgeInsetsDirectional.only(end: theme.spacingSm),
+                    child: Row(children: buttons),
+                  ),
+              ],
             ),
-        ],
+            if (uploading)
+              Padding(
+                padding: EdgeInsets.fromLTRB(padding, 0, padding, padding),
+                child: LinearProgressIndicator(
+                  // Still, without a figure, when motion is unwelcome.
+                  value:
+                      share ??
+                      (MediaQuery.disableAnimationsOf(context) ? 1 / 3 : null),
+                  minHeight: look?.progressHeight ?? 4,
+                  borderRadius: BorderRadius.circular(theme.radiusPill),
+                  color: look?.progressColor ?? colors.primary,
+                  backgroundColor:
+                      look?.progressBackground ??
+                      colors.mutedForeground.withValues(alpha: 0.2),
+                  semanticsLabel: labels.progress(name),
+                  semanticsValue: percent,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: look?.maxWidth ?? 384),
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration:
+            focusRing(
+              shown: open != null && _focused,
+              color: look?.focusRingColor ?? colors.ring,
+              width: look?.focusRingWidth ?? theme.focusRingWidth,
+              borderRadius: radius,
+            ) ??
+            const BoxDecoration(),
+        child: card,
       ),
     );
   }
+}
+
+/// Why an upload failed, after a sign that says so without colour.
+class _Reason extends StatelessWidget {
+  final String text;
+  final TextStyle style;
+
+  const _Reason({required this.text, required this.style});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 6,
+      children: [
+        ExcludeSemantics(
+          // In a line of the same text, the sign stands level with the first.
+          child: Text.rich(
+            WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: Icon(Icons.error_outline, size: 14, color: style.color),
+            ),
+            style: style,
+          ),
+        ),
+        Expanded(child: Text(text, style: style)),
+      ],
+    ),
+  );
 }

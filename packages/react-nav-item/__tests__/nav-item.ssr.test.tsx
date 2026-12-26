@@ -55,7 +55,7 @@ describe('NavItem (SSR)', () => {
     expect(html).toContain('aria-current="page"')
     expect(html).toContain('data-state="active"')
     expect(html).toContain('data-slot="indicator"')
-    expect(html).toContain('font-semibold')
+    expect(html).toContain('[font-weight:var(--rfr-nav-font-weight-current,600)]')
   })
 
   it('does not set aria-current when unselected', () => {
@@ -76,7 +76,7 @@ describe('NavItem (SSR)', () => {
     expect(html).not.toContain('data-slot="label"')
     expect(html).toContain('aria-label="Chats, 4 unread"')
     expect(html).toContain('data-collapsed="true"')
-    expect(html).toContain('size-11')
+    expect(html).toContain('size-[var(--rfr-nav-item-height,2.75rem)]')
     // The badge sits inside the icon box, with corner placement.
     expect(html).toMatch(/data-slot="icon"[^>]*>.*data-slot="count"[^>]*absolute/)
   })

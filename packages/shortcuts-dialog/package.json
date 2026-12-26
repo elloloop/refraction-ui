@@ -25,9 +25,10 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@refraction-ui/shared": "workspace:*",
+    "@refraction-ui/input": "workspace:*",
     "@refraction-ui/keyboard-shortcut": "workspace:*",
-    "@refraction-ui/keycap": "workspace:*"
+    "@refraction-ui/keycap": "workspace:*",
+    "@refraction-ui/shared": "workspace:*"
   },
   "devDependencies": {},
   "sideEffects": false,

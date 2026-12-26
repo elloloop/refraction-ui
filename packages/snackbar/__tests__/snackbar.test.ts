@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { SNACKBAR_DEFAULT_DURATION, createSnackbarTimer, snackbarActionVariants, snackbarDismissVariants, snackbarMessageVariants, snackbarVariants, type SnackbarClock } from '../src/index.js'
+import { SNACKBAR_DEFAULT_DURATION, createSnackbarTimer, snackbarActionVariants, snackbarDismissVariants, snackbarMessageVariants, snackbarTokens, snackbarVariants, type SnackbarClock } from '../src/index.js'
 
 /** A clock a test moves by hand. */
 function fakeClock() {
@@ -104,9 +104,27 @@ describe('createSnackbarTimer', () => {
 describe('snackbar classes', () => {
   it('puts the bar above the page on the popover surface', () => {
     expect(snackbarVariants()).toContain('fixed')
-    expect(snackbarVariants()).toContain('bg-popover')
+    expect(snackbarVariants()).toContain('bg-[var(--rfr-snackbar-bg,hsl(var(--popover)))]')
     expect(snackbarMessageVariants()).toContain('flex-1')
-    expect(snackbarActionVariants()).toContain('text-primary')
-    expect(snackbarDismissVariants()).toContain('text-muted-foreground')
+    expect(snackbarActionVariants()).toContain('[--rfr-button-ghost-fg:var(--rfr-snackbar-action-fg,hsl(var(--primary-text,var(--primary))))]')
+    expect(snackbarDismissVariants()).toContain('[--rfr-button-ghost-fg:var(--rfr-snackbar-dismiss-fg,hsl(var(--popover-foreground)/0.6))]')
+  })
+
+  it('reads every custom property it declares, with the fallback it declares', () => {
+    const classes = [snackbarVariants(), snackbarMessageVariants(), snackbarActionVariants(), snackbarDismissVariants()].join(' ')
+    for (const { variable, fallback } of Object.values(snackbarTokens.tokens)) {
+      expect(classes).toContain(`var(${variable},${fallback})`)
+    }
+  })
+
+  it('stands still for a person who asked for less motion', () => {
+    expect(snackbarVariants()).toContain('motion-reduce:animate-none')
+  })
+
+  it('stands above a navigation docked at the bottom of a phone', () => {
+    const classes = snackbarVariants().split(' ')
+    expect(classes).toContain('bottom-[calc(1rem+var(--snackbar-dock-height,0px))]')
+    for (const bar of ['[data-slot=bottom-nav][data-position=fixed]', '[data-slot=adaptive-tab-nav]'])
+      expect(classes.filter((name) => name.startsWith(`[@media(max-width:767px)]:[:root:has(${bar})_&]:[--snackbar-dock-height:calc(`))).toHaveLength(1)
   })
 })

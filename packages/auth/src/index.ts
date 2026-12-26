@@ -20,3 +20,5 @@ export {
 } from './rbac.js'
 
 export { createMockAdapter } from './adapters/mock.js'
+
+export { authGuardTokens, authGuardMessageClass, authGuardSpinnerClass } from './auth-guard.styles.js'

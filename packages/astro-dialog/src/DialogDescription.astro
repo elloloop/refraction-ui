@@ -1,14 +1,16 @@
 ---
+import { dialogDescriptionStyles } from '@refraction-ui/dialog'
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {}
 
-const { class: className, ...props } = Astro.props
+const { id, class: className, ...props } = Astro.props
+// The first attribute is read by dialog-parts.ts.
 ---
 
 <p
-  data-rfr-dialog-description
-  class={cn('text-sm text-muted-foreground', className)}
+  data-rfr-dialog-description={id ?? ''}
+  class={cn(dialogDescriptionStyles, className)}
   {...props}
 >
   <slot />

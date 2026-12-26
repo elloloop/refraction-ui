@@ -25,6 +25,7 @@ import {
   taskGroupBodyClass,
   taskGroupEmptyClass,
   taskRowVariants,
+  taskRowSelectClass,
   taskRowCheckClass,
   taskRowTitleVariants,
   taskRowUnseenDotClass,
@@ -32,6 +33,7 @@ import {
   taskRowSlotClass,
   taskSrOnlyClass,
   bulkActionBarClass,
+  bulkActionBarClosedClass,
   bulkActionBarCountClass,
   bulkActionBarActionsClass,
   bulkActionBarClearClass,
@@ -217,7 +219,7 @@ export const TaskList = React.forwardRef<HTMLDivElement, TaskListProps>(function
             <Checkbox
               id={selectAllId}
               checked={selectAllState}
-              className={taskRowCheckClass}
+              className={taskRowSelectClass}
               onCheckedChange={() => dispatch(getTaskSelectAllAction(selectAllState, readVisibleOrder()))}
             />
             <span>{selectAllLabel}</span>
@@ -492,7 +494,10 @@ export const TaskRow = React.forwardRef<HTMLLIElement, TaskRowProps>(function Ta
       aria-label={semanticLabel}
       aria-labelledby={semanticLabel ? undefined : titleId}
       aria-describedby={joinIds(stateId, dueLabel !== undefined && dueId, !completable && reasonId)}
-      className={cn(taskRowVariants({ selected: selected ? 'true' : 'false' }), className)}
+      className={cn(
+        taskRowVariants({ selected: selected ? 'true' : 'false', interactive: onTap ? 'true' : 'false' }),
+        className,
+      )}
       data-completing={pending !== null ? '' : undefined}
       onClick={handleClick}
       onKeyDown={handleKeyDown}
@@ -505,8 +510,12 @@ export const TaskRow = React.forwardRef<HTMLLIElement, TaskRowProps>(function Ta
           tabIndex={-1}
           checked={selected}
           aria-label={words.select(title)}
-          className={taskRowCheckClass}
-          onClick={(event) => ctx?.toggleSelection(taskId, event.shiftKey)}
+          className={taskRowSelectClass}
+          onClick={(event) => {
+            // The box reports a click too, and that report knows nothing of Shift.
+            event.preventDefault()
+            ctx?.toggleSelection(taskId, event.shiftKey)
+          }}
           onCheckedChange={() => ctx?.toggleSelection(taskId, false)}
         />
       )}
@@ -527,6 +536,7 @@ export const TaskRow = React.forwardRef<HTMLLIElement, TaskRowProps>(function Ta
         className={taskRowTitleVariants({
           completed: shownCompleted ? 'true' : 'false',
           unseen: unseen ? 'true' : 'false',
+          selected: selected ? 'true' : 'false',
         })}
       >
         {title}
@@ -540,7 +550,7 @@ export const TaskRow = React.forwardRef<HTMLLIElement, TaskRowProps>(function Ta
         </span>
       )}
       {dueLabel !== undefined && (
-        <span id={dueId} className={taskRowDueChipVariants({ tone: shownCompleted ? 'normal' : dueTone })}>
+        <span id={dueId} className={taskRowDueChipVariants({ tone: shownCompleted ? 'normal' : dueTone, selected: selected ? 'true' : 'false' })}>
           {dueLabel}
         </span>
       )}
@@ -593,7 +603,7 @@ export const BulkActionBar = React.forwardRef<HTMLDivElement, BulkActionBarProps
       ref={ref}
       role={visible ? 'region' : undefined}
       aria-label={visible ? ariaLabel : undefined}
-      className={cn(visible && bulkActionBarClass, className)}
+      className={cn(visible ? bulkActionBarClass : bulkActionBarClosedClass, className)}
       data-state={visible ? 'open' : 'closed'}
       {...props}
     >

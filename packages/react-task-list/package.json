@@ -25,10 +25,10 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@refraction-ui/task-list": "workspace:*",
     "@refraction-ui/react-checkbox": "workspace:*",
     "@refraction-ui/react-collapsible": "workspace:*",
-    "@refraction-ui/shared": "workspace:*"
+    "@refraction-ui/shared": "workspace:*",
+    "@refraction-ui/task-list": "workspace:*"
   },
   "peerDependencies": {
     "react": ">=18",

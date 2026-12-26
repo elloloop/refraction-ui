@@ -1,7 +1,6 @@
 ---
 import {
   createTerminal,
-  formatPrompt,
   terminalVariants,
   terminalLineVariants,
   terminalPromptClass,
@@ -40,28 +39,8 @@ const {
 const { ariaProps, dataAttributes } = createTerminal({ label: ariaLabel })
 ---
 
+{/* The lines keep their spaces, so there is none in the markup around them. */}
 <div
   class={cn(terminalVariants({ maxHeight }), className)}
-  {...ariaProps}
-  {...dataAttributes}
-  {...rest}
->
-  {
-    lines.map((line, index) => {
-      const lineClass = terminalLineVariants({ kind: line.kind })
-      if (line.kind === 'command') {
-        return (
-          <span key={line.id ?? index} class={lineClass}>
-            <span class={terminalPromptClass}>{promptSymbol}</span>
-            {line.text}
-          </span>
-        )
-      }
-      return (
-        <span key={line.id ?? index} class={lineClass}>
-          {line.text}
-        </span>
-      )
-    })
-  }
-</div>
+  {...{ tabindex: '0', ...ariaProps, ...dataAttributes, ...rest }}
+>{lines.map((line) => <span class={terminalLineVariants({ kind: line.kind })}>{line.kind === 'command' && <span class={terminalPromptClass}>{promptSymbol}</span>}{line.text}</span>)}</div>

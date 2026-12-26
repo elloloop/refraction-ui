@@ -146,8 +146,8 @@ describe('createLanguageSelector', () => {
 describe('selectorVariants', () => {
   it('returns base classes', () => {
     const classes = selectorVariants()
-    expect(classes).toContain('relative')
-    expect(classes).toContain('inline-flex')
+    expect(classes).toContain('flex')
+    expect(classes).toContain('items-center')
   })
 
   it('appends custom className', () => {

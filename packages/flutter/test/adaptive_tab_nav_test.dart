@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+import 'theme_sweep.dart';
 
 import 'widget_test_helper.dart';
 
@@ -85,6 +86,42 @@ void main() {
     expect(chosen, [2, 1]);
   });
 
+  for (final docked in [true, false]) {
+    testWidgets('a tab shows what waits there, docked: $docked', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        themed(
+          RefractionAdaptiveTabNav(
+            docked: docked,
+            items: const [
+              RefractionAdaptiveTabItem(
+                value: 1,
+                label: 'Chats',
+                icon: Icon(Icons.chat),
+                count: 3,
+              ),
+              RefractionAdaptiveTabItem(value: 2, label: 'Search'),
+            ],
+            active: 2,
+            onSelected: (_) {},
+          ),
+        ),
+      );
+      expect(
+        tester.getSemantics(find.text('Chats')),
+        isSemantics(label: 'Chats, 3 unread'),
+      );
+      final badge = tester.getRect(find.byType(RefractionBadge));
+      final label = tester.getRect(find.text('Chats'));
+      if (docked) {
+        expect(badge.bottom, lessThanOrEqualTo(label.top));
+      } else {
+        expect(badge.left, greaterThan(label.right));
+      }
+    });
+  }
+
   testWidgets('a crowded bar shortens the names', (tester) async {
     await tester.pumpWidget(
       themed(
@@ -116,4 +153,67 @@ void main() {
       throwsAssertionError,
     );
   });
+
+  testWidgets('its own style wins over the theme, and the theme over the '
+      'tokens', (tester) async {
+    Future<(Color?, double)> look(
+      List<RefractionComponentStyle<dynamic>> styles, [
+      RefractionAdaptiveTabNavStyle? own,
+    ]) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RefractionTheme(
+            data: RefractionThemeData.minimalLight().copyWith(
+              componentStyles: styles,
+            ),
+            child: Scaffold(
+              body: Center(
+                child: RefractionAdaptiveTabNav(
+                  items: _items,
+                  active: 1,
+                  onSelected: (_) {},
+                  docked: false,
+                  style: own,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      return (
+        tester.widget<Text>(find.text('Search')).style!.color,
+        tester.getSize(find.byType(RefractionAdaptiveTabNav<int>)).height,
+      );
+    }
+
+    final colors = RefractionThemeData.minimalLight().colors;
+    expect(await look(const []), (colors.mutedForeground, 44.0));
+    const styles = <RefractionComponentStyle<dynamic>>[
+      RefractionNavStyle(foreground: Color(0xFF112233)),
+      RefractionAdaptiveTabNavStyle(tabHeight: 50),
+    ];
+    expect(await look(styles), (const Color(0xFF112233), 50.0));
+    expect(
+      await look(
+        styles,
+        const RefractionAdaptiveTabNavStyle(
+          entry: RefractionNavStyle(foreground: Color(0xFF445566)),
+          tabHeight: 60,
+        ),
+      ),
+      (const Color(0xFF445566), 60.0),
+    );
+  });
+
+  for (final docked in [false, true]) {
+    expectReadableInEveryTheme(
+      'an adaptive tab nav, docked: $docked',
+      () => RefractionAdaptiveTabNav(
+        items: _items,
+        active: 1,
+        onSelected: (_) {},
+        docked: docked,
+      ),
+    );
+  }
 }

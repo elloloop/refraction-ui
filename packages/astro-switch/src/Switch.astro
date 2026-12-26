@@ -18,72 +18,58 @@ const api = createSwitch({ checked, disabled })
 ---
 
 <button
-  type="button"
-  role="switch"
-  aria-checked={String(checked)}
   data-state={checked ? 'checked' : 'unchecked'}
   data-disabled={disabled ? '' : undefined}
   class={cn(switchVariants({ checked: checked ? 'true' : 'false', size }), className)}
   disabled={disabled}
   data-rfr-switch
   data-rfr-switch-size={size}
-  {...props}
+  {...{ type: 'button', role: 'switch', 'aria-checked': String(checked), ...props }}
 >
   <span class={cn(switchThumbVariants({ checked: checked ? 'true' : 'false', size }))} data-rfr-switch-thumb />
   {name && <input type="hidden" name={name} value={String(checked)} data-rfr-switch-input />}
 </button>
 
 <script>
-  const THUMB_TRANSLATE: Record<string, string> = {
-    sm: 'translate-x-3',
-    default: 'translate-x-4',
-    lg: 'translate-x-5',
+  import { switchThumbVariants, switchVariants } from '@refraction-ui/switch'
+
+  /** Puts the look of the new state in place of that of the old one. */
+  function swap(el: HTMLElement, before: string, after: string) {
+    const from = before.split(' ')
+    const to = after.split(' ')
+    el.classList.remove(...from.filter((name) => !to.includes(name)))
+    el.classList.add(...to.filter((name) => !from.includes(name)))
   }
 
-  document.querySelectorAll<HTMLButtonElement>('[data-rfr-switch]').forEach((el) => {
-    el.addEventListener('click', () => {
-      if (el.disabled) return
-      const checked = el.getAttribute('aria-checked') === 'true'
-      const newChecked = !checked
-      const size = el.getAttribute('data-rfr-switch-size') || 'default'
+  function initSwitches() {
+    document.querySelectorAll<HTMLButtonElement>('[data-rfr-switch]').forEach((el) => {
+      if (el.hasAttribute('data-rfr-switch-init')) return
+      el.setAttribute('data-rfr-switch-init', '')
 
-      el.setAttribute('aria-checked', String(newChecked))
-      el.setAttribute('data-state', newChecked ? 'checked' : 'unchecked')
+      el.addEventListener('click', () => {
+        if (el.disabled) return
+        const checked = el.getAttribute('aria-checked') === 'true'
+        const newChecked = !checked
+        const size = (el.getAttribute('data-rfr-switch-size') ?? 'default') as 'sm' | 'default' | 'lg'
 
-      // Update track classes
-      if (newChecked) {
-        el.classList.add('bg-primary')
-        el.classList.remove('bg-input')
-      } else {
-        el.classList.remove('bg-primary')
-        el.classList.add('bg-input')
-      }
+        el.setAttribute('aria-checked', String(newChecked))
+        el.setAttribute('data-state', newChecked ? 'checked' : 'unchecked')
 
-      // Update thumb position
-      const thumb = el.querySelector('[data-rfr-switch-thumb]') as HTMLElement
-      if (thumb) {
-        const translateClass = THUMB_TRANSLATE[size] || THUMB_TRANSLATE.default
-        if (newChecked) {
-          thumb.classList.remove('translate-x-0')
-          thumb.classList.add(translateClass)
-        } else {
-          thumb.classList.remove(translateClass)
-          thumb.classList.add('translate-x-0')
-        }
-      }
+        const was = { checked: checked ? 'true' : 'false', size } as const
+        const is = { checked: newChecked ? 'true' : 'false', size } as const
+        swap(el, switchVariants(was), switchVariants(is))
+        const thumb = el.querySelector<HTMLElement>('[data-rfr-switch-thumb]')
+        if (thumb) swap(thumb, switchThumbVariants(was), switchThumbVariants(is))
 
-      // Update hidden input
-      const input = el.querySelector('[data-rfr-switch-input]') as HTMLInputElement | null
-      if (input) input.value = String(newChecked)
+        // Update hidden input
+        const input = el.querySelector('[data-rfr-switch-input]') as HTMLInputElement | null
+        if (input) input.value = String(newChecked)
 
-      el.dispatchEvent(new CustomEvent('change', { detail: { checked: newChecked } }))
+        el.dispatchEvent(new CustomEvent('change', { detail: { checked: newChecked } }))
+      })
     })
+  }
 
-    el.addEventListener('keydown', (e) => {
-      if (e.key === ' ') {
-        e.preventDefault()
-        el.click()
-      }
-    })
-  })
+  initSwitches()
+  document.addEventListener('astro:after-swap', initSwitches)
 </script>

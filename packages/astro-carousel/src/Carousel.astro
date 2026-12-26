@@ -1,7 +1,34 @@
 ---
-// Placeholder for Carousel component
+import { carouselClass, createCarousel, type CarouselType, type CarouselValue } from '@refraction-ui/carousel'
+import { cn } from '@refraction-ui/shared'
+import { connectParts } from './carousel-parts.js'
+
+interface Props extends astroHTML.JSX.HTMLAttributes {
+  /** One panel open at a time (`single`, the default) or any number. */
+  type?: CarouselType
+  /** With one panel at a time: whether the open one can be closed again. */
+  collapsible?: boolean
+  /** The panel, or panels, open from the start. */
+  defaultValue?: CarouselValue
+}
+
+const { type = 'single', collapsible = false, defaultValue, class: className, ...props } = Astro.props
+const { isOpen } = createCarousel({ type, collapsible, defaultValue })
+const parts = connectParts((await Astro.slots.render('default')) ?? '', isOpen)
 ---
 
-<div class="refraction-carousel">
-  <slot />
+<div
+  data-rfr-carousel={type}
+  data-rfr-carousel-collapsible={collapsible ? '' : undefined}
+  class={cn(carouselClass, className)}
+  {...props}
+>
+  <Fragment set:html={parts} />
 </div>
+
+<script>
+  import { initCarousels } from './carousel-client.js'
+
+  initCarousels()
+  document.addEventListener('astro:after-swap', initCarousels)
+</script>

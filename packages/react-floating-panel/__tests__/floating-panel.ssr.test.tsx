@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import * as React from 'react'
 import { renderToString } from 'react-dom/server'
@@ -64,7 +65,7 @@ describe('FloatingPanel (SSR)', () => {
     const cls = attr(out, HANDLE, 'class') ?? ''
     expect(cls).toContain('size-11')
     expect(cls).toContain('touch-none')
-    expect(cls).toContain('focus-visible:ring-2')
+    expect(cls).toContain('focus-visible:before:[outline:2px_solid_var(--rfr-floating-panel-ring,hsl(var(--ring)))]')
   })
 
   it('renders an expanded collapse control wired to the body', () => {
@@ -128,8 +129,8 @@ describe('FloatingPanel (SSR)', () => {
     const cls = attr(out, ROOT, 'class') ?? ''
     expect(cls).toContain('w-72')
     expect(cls).toContain('fixed')
-    expect(cls).toContain('bg-card')
-    expect(cls).toContain('border-border')
+    expect(cls).toContain('bg-[var(--rfr-floating-panel-bg,hsl(var(--card)))]')
+    expect(cls).toContain('border-[color:var(--rfr-floating-panel-border,hsl(var(--border)))]')
     expect(attr(out, ROOT, 'data-dragging')).toBe('false')
     expect(attr(out, ROOT, 'data-motion')).toBe('instant')
   })

@@ -21,6 +21,7 @@ export {
   type CommandAPI,
   type CommandItemData,
   type CommandState,
+  commandTokens,
   commandVariants,
   commandInputVariants,
   commandItemVariants,

@@ -1,9 +1,13 @@
 ---
+import { InfiniteCanvas } from '@refraction-ui/astro-infinite-canvas'
 import {
   createFlowEditor,
-  edgePath,
+  edgeArrowPath,
+  edgeMidpoint,
   nodeById,
+  nodeSize,
   flowEditorVariants,
+  flowCanvasClass,
   flowNodeVariants,
   flowNodeLabelClass,
   flowEdgePathClass,
@@ -13,6 +17,13 @@ import {
 } from '@refraction-ui/flow-editor'
 import { cn } from '@refraction-ui/shared'
 
+/**
+ * A press on a node chooses it, and sends an `rfr-flow-node-click` event whose
+ * `detail` holds the `id`. A node that moves takes its edges with it, and sends
+ * `rfr-flow-node-move` with the `id`, `x` and `y`. A canvas with a `zoom`, `x`
+ * or `y` of its own is a still picture; any other sends `rfr-canvas-change`
+ * when its reader moves it.
+ */
 interface Props extends astroHTML.JSX.HTMLAttributes {
   /** The nodes to render. */
   nodes: FlowNode[]
@@ -20,80 +31,209 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   edges: FlowEdge[]
   /** Id of the selected node. */
   selectedId?: string
+  /** What a node shows in place of its label: text, or an Astro component, which gets the `node`. */
+  renderNode?: (node: FlowNode) => unknown
+  /** Whether a node follows the pointer and the arrow keys (default false). */
+  movable?: boolean
+  /** Zoom level (default 1). */
+  zoom?: number
+  /** Pan offset x (default 0). */
+  x?: number
+  /** Pan offset y (default 0). */
+  y?: number
+  /** Whether to show the pan/zoom grid. */
+  showGrid?: boolean
+  /** Whether to show zoom/pan controls. */
+  showControls?: boolean
 }
 
 const {
   nodes,
   edges,
   selectedId,
+  renderNode,
+  movable = false,
+  zoom,
+  x,
+  y,
+  showGrid = true,
+  showControls = true,
   class: className,
   ...rest
 } = Astro.props
 
 const { ariaProps, dataAttributes } = createFlowEditor()
-
-const DEFAULT_W = 160
-const DEFAULT_H = 48
 ---
 
-<!--
-  Astro renders a static snapshot of the graph. The outer div uses a relative
-  bg-grid container (no InfiniteCanvas import — the .astro canvas is not trivial
-  to SSR without its own island machinery). Pan/zoom is a React-only feature.
--->
 <div
-  class={cn(flowEditorVariants(), 'bg-[size:24px_24px] bg-[image:linear-gradient(to_right,hsl(var(--border))_1px,transparent_1px),linear-gradient(to_bottom,hsl(var(--border))_1px,transparent_1px)]', className)}
-  {...ariaProps}
-  {...dataAttributes}
-  {...rest}
+  class={cn(flowEditorVariants(), className)}
+  data-rfr-flow-editor={movable ? 'movable' : ''}
+  {...{ ...ariaProps, ...dataAttributes, ...rest }}
 >
-  <!-- SVG edge layer -->
-  <svg
-    class="absolute inset-0 w-full h-full overflow-visible text-muted-foreground pointer-events-none"
-    aria-hidden="true"
-  >
+  <InfiniteCanvas zoom={zoom} x={x} y={y} showGrid={showGrid} showControls={showControls} class={flowCanvasClass}>
+    <!-- The lines lie behind the nodes, and reach as far as those do. -->
+    <svg
+      width="1"
+      height="1"
+      class="pointer-events-none absolute left-0 top-0 overflow-visible"
+      aria-hidden="true"
+    >
+      {
+        edges.map((edge) => {
+          const src = nodeById(nodes, edge.source)
+          const tgt = nodeById(nodes, edge.target)
+          if (!src || !tgt) return null
+          const middle = edgeMidpoint(src, tgt)
+          return (
+            <g data-rfr-flow-edge={JSON.stringify([src.id, tgt.id])}>
+              <path d={edgeArrowPath(src, tgt)} class={flowEdgePathClass} />
+              {edge.label != null && (
+                <text x={middle.x} y={middle.y} text-anchor="middle" class={flowEdgeLabelClass}>
+                  {edge.label}
+                </text>
+              )}
+            </g>
+          )
+        })
+      }
+    </svg>
+
     {
-      edges.map((edge) => {
-        const src = nodeById(nodes, edge.source)
-        const tgt = nodeById(nodes, edge.target)
-        if (!src || !tgt) return null
-        const d = edgePath(src, tgt)
-        const midX = (src.x + (src.width ?? DEFAULT_W) + tgt.x) / 2
-        const midY = (src.y + (src.height ?? DEFAULT_H) / 2 + tgt.y + (tgt.height ?? DEFAULT_H) / 2) / 2
+      nodes.map((node) => {
+        const isSelected = node.selected || node.id === selectedId
+        const { width, height } = nodeSize(node)
+        const Content = renderNode?.(node) as any
         return (
-          <g>
-            <path d={d} class={flowEdgePathClass} />
-            {edge.label != null && (
-              <text
-                x={midX}
-                y={midY - 4}
-                text-anchor="middle"
-                class={flowEdgeLabelClass}
-              >
-                {edge.label}
-              </text>
+          <div
+            role="button"
+            tabindex="0"
+            aria-pressed={isSelected ? 'true' : 'false'}
+            aria-label={node.label}
+            data-rfr-flow-node={node.id}
+            class={flowNodeVariants({ selected: isSelected ? 'true' : 'false', draggable: movable ? 'true' : 'false' })}
+            style={`left:${node.x}px;top:${node.y}px;width:${width}px;height:${height}px`}
+          >
+            {renderNode ? (
+              typeof Content === 'function' ? <Content node={node} /> : Content
+            ) : (
+              <span class={flowNodeLabelClass}>{node.label}</span>
             )}
-          </g>
+          </div>
         )
       })
     }
-  </svg>
+  </InfiniteCanvas>
+</div>
 
-  <!-- Node layer -->
-  {
-    nodes.map((node) => {
-      const isSelected = node.selected || node.id === selectedId
-      const w = node.width ?? DEFAULT_W
-      const h = node.height ?? DEFAULT_H
-      return (
-        <div
-          class={cn(flowNodeVariants({ selected: isSelected ? 'true' : 'false' }))}
-          style={`left:${node.x}px;top:${node.y}px;width:${w}px;height:${h}px`}
-          aria-label={node.label}
-        >
-          <span class={flowNodeLabelClass}>{node.label}</span>
-        </div>
-      )
+<script>
+  import { edgeArrowPath, edgeMidpoint, flowNodeVariants, isNodeDrag, moveNodeWithKey, type FlowNode } from '@refraction-ui/flow-editor'
+
+  /** The place and size a node is drawn at. */
+  function read(node: HTMLElement): FlowNode {
+    const [x, y, width, height] = [node.style.left, node.style.top, node.style.width, node.style.height].map(parseFloat)
+    return { id: node.dataset.rfrFlowNode!, label: node.getAttribute('aria-label') ?? '', x, y, width, height }
+  }
+
+  function initFlowEditors() {
+    document.querySelectorAll<HTMLElement>('[data-rfr-flow-editor]').forEach((root) => {
+      if (root.hasAttribute('data-rfr-flow-editor-init')) return
+      root.setAttribute('data-rfr-flow-editor-init', '')
+      const movable = root.dataset.rfrFlowEditor === 'movable'
+      const nodes = [...root.querySelectorAll<HTMLElement>('[data-rfr-flow-node]')]
+      const named = new Map(nodes.map((node) => [node.dataset.rfrFlowNode, node]))
+      const edges = [...root.querySelectorAll('[data-rfr-flow-edge]')].map((element) => {
+        const [source, target]: [string, string] = JSON.parse(element.getAttribute('data-rfr-flow-edge')!)
+        return { element, source, target }
+      })
+      let drag: { pointerId: number; px: number; py: number; from: FlowNode; moving: boolean } | undefined
+      // A pixel on the screen is less of the canvas the further it is zoomed in.
+      let zoom = Number(root.querySelector('[data-zoom]')?.getAttribute('data-zoom') ?? 1)
+
+      function tell(name: string, detail: object) {
+        root.dispatchEvent(new CustomEvent(name, { bubbles: true, detail }))
+      }
+
+      function choose(chosen: HTMLElement) {
+        nodes.forEach((node) => {
+          node.setAttribute('aria-pressed', String(node === chosen))
+          node.className = flowNodeVariants({
+            selected: node === chosen ? 'true' : 'false',
+            draggable: movable ? 'true' : 'false',
+          })
+        })
+        tell('rfr-flow-node-click', { id: chosen.dataset.rfrFlowNode })
+      }
+
+      function move(node: HTMLElement, x: number, y: number) {
+        const id = node.dataset.rfrFlowNode
+        node.style.left = `${x}px`
+        node.style.top = `${y}px`
+        for (const { element, source, target } of edges) {
+          if (source !== id && target !== id) continue
+          const ends = [read(named.get(source)!), read(named.get(target)!)] as const
+          element.querySelector('path')!.setAttribute('d', edgeArrowPath(...ends))
+          const middle = edgeMidpoint(...ends)
+          const label = element.querySelector('text')
+          label?.setAttribute('x', String(middle.x))
+          label?.setAttribute('y', String(middle.y))
+        }
+        tell('rfr-flow-node-move', { id, x, y })
+      }
+
+      root.addEventListener('click', (event) => {
+        const node = (event.target as Element).closest<HTMLElement>('[data-rfr-flow-node]')
+        // The click a browser sends at the end of a drag chose nothing.
+        const dragged = drag?.moving
+        drag = undefined
+        if (node && !dragged) choose(node)
+      })
+      root.addEventListener('keydown', (event) => {
+        const node = event.target as HTMLElement
+        if (!node.hasAttribute('data-rfr-flow-node')) return
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault()
+          choose(node)
+          return
+        }
+        const next = movable && moveNodeWithKey(read(node), event)
+        if (!next) return
+        event.preventDefault()
+        move(node, next.x, next.y)
+      })
+      if (!movable) return
+
+      root.addEventListener('rfr-canvas-change', (event) => {
+        zoom = (event as CustomEvent<{ zoom: number }>).detail.zoom
+      })
+      nodes.forEach((node) => {
+        node.addEventListener('pointerdown', (event) => {
+          drag = undefined
+          if (event.button !== 0) return
+          // The press is for the node, and the canvas stays where it is.
+          event.stopPropagation()
+          drag = { pointerId: event.pointerId, px: event.clientX, py: event.clientY, from: read(node), moving: false }
+        })
+        node.addEventListener('pointermove', (event) => {
+          if (!drag || drag.pointerId !== event.pointerId || event.buttons === 0) return
+          const dx = event.clientX - drag.px
+          const dy = event.clientY - drag.py
+          if (!drag.moving) {
+            if (!isNodeDrag(dx, dy)) return
+            drag.moving = true
+            node.setPointerCapture(event.pointerId)
+            node.setAttribute('data-dragging', '')
+          }
+          move(node, drag.from.x + dx / zoom, drag.from.y + dy / zoom)
+        })
+        node.addEventListener('pointerup', () => node.removeAttribute('data-dragging'))
+        node.addEventListener('pointercancel', () => {
+          drag = undefined
+          node.removeAttribute('data-dragging')
+        })
+      })
     })
   }
-</div>
+
+  initFlowEditors()
+  document.addEventListener('astro:after-swap', initFlowEditors)
+</script>

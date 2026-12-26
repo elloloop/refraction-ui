@@ -2,159 +2,93 @@
 
 import * as React from 'react'
 import { VoiceNote } from '@refraction-ui/react-voice-note'
+import { cast, Face, type CastMember } from '../cast'
+import { DemoVoiceNote } from './demo-clip'
 
-export type VoiceNoteExampleSection = 'basic' | 'speed' | 'labels' | 'error'
+export type VoiceNoteExampleSection = 'basic' | 'speed' | 'labels' | 'error' | 'branded'
 
 interface VoiceNoteExamplesProps {
   section: VoiceNoteExampleSection
 }
 
-/*
- * The docs ship no audio files, so the demo synthesises a short "voice-like"
- * clip in the browser: a tone shaped into syllables, encoded as 16-bit PCM
- * WAV. Its peaks are measured from the same samples, the way an app would
- * pre-compute them on upload.
- */
-const DEMO_SAMPLE_RATE = 8000
-const DEMO_SECONDS = 12
-const DEMO_TONE_HZ = 220
-const DEMO_SYLLABLES_PER_SECOND = 3.2
-const DEMO_PHRASE_SECONDS = 2.5
-const DEMO_GAIN = 0.6
-const DEMO_PEAK_COUNT = 64
-const WAV_HEADER_BYTES = 44
-const PCM_BYTES_PER_SAMPLE = 2
-const PCM_MAX = 0x7fff
-
-/** Deterministic syllable envelope: bursts with pauses between phrases. */
-function envelope(t: number): number {
-  const syllable = Math.abs(Math.sin(Math.PI * DEMO_SYLLABLES_PER_SECOND * t))
-  const phrase = Math.max(0, Math.sin((Math.PI * t) / DEMO_PHRASE_SECONDS))
-  return syllable * phrase
-}
-
-function synthesise(seconds: number): Float32Array {
-  const samples = new Float32Array(Math.round(seconds * DEMO_SAMPLE_RATE))
-  for (let i = 0; i < samples.length; i += 1) {
-    const t = i / DEMO_SAMPLE_RATE
-    samples[i] = Math.sin(2 * Math.PI * DEMO_TONE_HZ * t) * envelope(t) * DEMO_GAIN
-  }
-  return samples
-}
-
-function measurePeaks(samples: Float32Array, count: number): number[] {
-  const window = Math.floor(samples.length / count)
-  return Array.from({ length: count }, (_, bar) => {
-    let peak = 0
-    for (let i = bar * window; i < (bar + 1) * window; i += 1) peak = Math.max(peak, Math.abs(samples[i]))
-    return peak
-  })
-}
-
-function encodeWav(samples: Float32Array): Blob {
-  const dataBytes = samples.length * PCM_BYTES_PER_SAMPLE
-  const view = new DataView(new ArrayBuffer(WAV_HEADER_BYTES + dataBytes))
-  const writeText = (offset: number, text: string) => {
-    for (let i = 0; i < text.length; i += 1) view.setUint8(offset + i, text.charCodeAt(i))
-  }
-  writeText(0, 'RIFF')
-  view.setUint32(4, WAV_HEADER_BYTES - 8 + dataBytes, true)
-  writeText(8, 'WAVE')
-  writeText(12, 'fmt ')
-  view.setUint32(16, 16, true) // fmt chunk size
-  view.setUint16(20, 1, true) // PCM
-  view.setUint16(22, 1, true) // mono
-  view.setUint32(24, DEMO_SAMPLE_RATE, true)
-  view.setUint32(28, DEMO_SAMPLE_RATE * PCM_BYTES_PER_SAMPLE, true)
-  view.setUint16(32, PCM_BYTES_PER_SAMPLE, true)
-  view.setUint16(34, PCM_BYTES_PER_SAMPLE * 8, true)
-  writeText(36, 'data')
-  view.setUint32(40, dataBytes, true)
-  samples.forEach((sample, i) => {
-    view.setInt16(WAV_HEADER_BYTES + i * PCM_BYTES_PER_SAMPLE, Math.round(sample * PCM_MAX), true)
-  })
-  return new Blob([view], { type: 'audio/wav' })
-}
-
-interface DemoClip {
-  src: string
-  peaks: number[]
-}
-
-/** Build the clip after mount (Blob URLs are browser-only) and revoke it on unmount. */
-function useDemoClip(): DemoClip | null {
-  const [clip, setClip] = React.useState<DemoClip | null>(null)
-  React.useEffect(() => {
-    const samples = synthesise(DEMO_SECONDS)
-    const src = URL.createObjectURL(encodeWav(samples))
-    setClip({ src, peaks: measurePeaks(samples, DEMO_PEAK_COUNT) })
-    return () => URL.revokeObjectURL(src)
-  }, [])
-  return clip
-}
-
 /** Not decodable as audio, so the browser reports a media error. */
 const BROKEN_SRC = 'data:audio/ogg;base64,AAAA'
-const BROKEN_PEAKS = [0.2, 0.5, 0.9, 0.6, 0.3, 0.7, 0.4, 0.8, 0.5, 0.2]
+const BROKEN_PEAKS = [0.2, 0.5, 0.9, 0.6, 0.3, 0.7, 0.4, 0.8, 0.5, 0.2, 0.4, 0.95, 0.7, 0.35, 0.6, 0.25]
 
-function Frame({ children }: { children: React.ReactNode }) {
-  return <div className="space-y-4 rounded-xl border border-border bg-card p-6 sm:p-8">{children}</div>
+/** The frame of an example: messages, or a single note as wide as it gets. */
+function Frame({ single, children }: { single?: boolean; children: React.ReactNode }) {
+  return (
+    <div className="rounded-[var(--card-radius,var(--radius))] border border-border bg-card p-6 sm:p-8">
+      <div className={`mx-auto space-y-6 ${single ? 'max-w-sm' : 'max-w-md'}`}>{children}</div>
+    </div>
+  )
+}
+
+/** A message in a conversation, with whatever it says below the name. */
+function Message({ who, time, children }: { who: CastMember; time: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-start gap-3">
+      <Face who={who} size="sm" />
+      <div className="min-w-0 flex-1 space-y-2">
+        <p className="flex h-8 items-center gap-2 text-sm">
+          <span className="font-medium text-foreground">{cast[who]}</span>
+          <span className="text-xs tabular-nums text-muted-foreground">{time}</span>
+        </p>
+        {children}
+      </div>
+    </div>
+  )
 }
 
 function Basic() {
-  const clip = useDemoClip()
   return (
     <Frame>
-      <div className="min-h-16">
-        {clip && <VoiceNote src={clip.src} peaks={clip.peaks} duration={DEMO_SECONDS} />}
-      </div>
+      <Message who="grace" time="09:41">
+        <DemoVoiceNote startAt={5} aria-label={`Voice note from ${cast.grace}`} />
+      </Message>
+      <Message who="alan" time="09:43">
+        <p className="text-sm text-muted-foreground">Good idea. I recorded what is left to do:</p>
+        <DemoVoiceNote aria-label={`Voice note from ${cast.alan}`} />
+      </Message>
     </Frame>
   )
 }
 
-function ControlledSpeed() {
-  const clip = useDemoClip()
+function OneSpeed() {
   const [rate, setRate] = React.useState(1.5)
   return (
     <Frame>
-      <div className="min-h-16">
-        {clip && (
-          <VoiceNote
-            src={clip.src}
-            peaks={clip.peaks}
-            duration={DEMO_SECONDS}
+      {(['katherine', 'ada'] as const).map((who, i) => (
+        <Message key={who} who={who} time={['14:02', '14:05'][i]}>
+          <DemoVoiceNote
+            startAt={i === 0 ? 7 : 0}
             playbackRate={rate}
             onPlaybackRateChange={setRate}
+            aria-label={`Voice note from ${cast[who]}`}
           />
-        )}
-      </div>
-      <p className="text-sm text-muted-foreground">Speed held by the parent: {`${rate}×`}</p>
+        </Message>
+      ))}
     </Frame>
   )
 }
 
 function Labels() {
-  const clip = useDemoClip()
   return (
-    <Frame>
-      <div className="min-h-16">
-        {clip && (
-          <VoiceNote
-            src={clip.src}
-            peaks={clip.peaks}
-            duration={DEMO_SECONDS}
-            aria-label="Sprachnachricht von Ana"
-            labels={{
-              play: 'Abspielen',
-              pause: 'Pause',
-              seek: 'Position',
-              playbackRate: 'Wiedergabegeschwindigkeit',
-              loading: 'Wird geladen…',
-              error: 'Diese Sprachnachricht kann nicht abgespielt werden',
-            }}
-            getAriaValueText={(now, total) => `${Math.floor(now)} von ${Math.floor(total)} Sekunden`}
-          />
-        )}
+    <Frame single>
+      <div lang="de">
+        <DemoVoiceNote
+          startAt={3}
+          aria-label={`Sprachnachricht von ${cast.ada}`}
+          labels={{
+            play: 'Abspielen',
+            pause: 'Pause',
+            seek: 'Position',
+            playbackRate: 'Wiedergabegeschwindigkeit',
+            loading: 'Wird geladen…',
+            error: 'Diese Sprachnachricht kann nicht abgespielt werden',
+          }}
+          getAriaValueText={(now, total) => `${Math.floor(now)} von ${Math.floor(total)} Sekunden`}
+        />
       </div>
     </Frame>
   )
@@ -162,8 +96,34 @@ function Labels() {
 
 function ErrorState() {
   return (
-    <Frame>
+    <Frame single>
       <VoiceNote src={BROKEN_SRC} peaks={BROKEN_PEAKS} duration={8} />
+    </Frame>
+  )
+}
+
+/** The properties of "Make it yours" on the page, on an element around the note. */
+function Branded() {
+  return (
+    <Frame single>
+      <div
+        style={
+          {
+            '--rfr-voice-note-bg': 'hsl(var(--foreground))',
+            '--rfr-voice-note-fg': 'hsl(var(--background))',
+            '--rfr-voice-note-meta-fg': 'hsl(var(--background))',
+            '--rfr-voice-note-played-fg': 'hsl(var(--background))',
+            '--rfr-voice-note-unplayed-fg': 'hsl(var(--background)/0.4)',
+            '--rfr-voice-note-playhead-bg': 'transparent',
+            '--rfr-voice-note-border-width': '0px',
+            '--rfr-voice-note-radius': 'var(--radius-pill,9999px)',
+            '--rfr-voice-note-padding-x': '1rem',
+            '--rfr-button-radius': '9999px',
+          } as React.CSSProperties
+        }
+      >
+        <DemoVoiceNote startAt={5} aria-label={`Voice note from ${cast.margaret}`} />
+      </div>
     </Frame>
   )
 }
@@ -173,11 +133,13 @@ export function VoiceNoteExamples({ section }: VoiceNoteExamplesProps) {
     case 'basic':
       return <Basic />
     case 'speed':
-      return <ControlledSpeed />
+      return <OneSpeed />
     case 'labels':
       return <Labels />
     case 'error':
       return <ErrorState />
+    case 'branded':
+      return <Branded />
     default:
       return null
   }

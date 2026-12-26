@@ -4,14 +4,14 @@
  * These 8 colors are distinguishable by people with all types of color vision deficiency.
  */
 export const COLORBLIND_SAFE_PALETTE = [
-  '#0072B2', // blue
-  '#E69F00', // orange
-  '#009E73', // green (blue-tinted, safe for protanopia/deuteranopia)
-  '#F0E442', // yellow
-  '#56B4E9', // sky blue
-  '#D55E00', // vermillion (not red — distinguishable from green)
-  '#CC79A7', // pink
-  '#000000', // black
+  '#0072B2', // blue; token-check: allow published palette
+  '#E69F00', // orange; token-check: allow published palette
+  '#009E73', // green (blue-tinted, safe for protanopia/deuteranopia); token-check: allow published palette
+  '#F0E442', // yellow; token-check: allow published palette
+  '#56B4E9', // sky blue; token-check: allow published palette
+  '#D55E00', // vermillion (not red — distinguishable from green); token-check: allow published palette
+  '#CC79A7', // pink; token-check: allow published palette
+  '#000000', // black; token-check: allow published palette
 ] as const
 
 /** Convert hex to HSL string for CSS variables */

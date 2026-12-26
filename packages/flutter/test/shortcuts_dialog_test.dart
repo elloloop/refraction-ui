@@ -4,6 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 import 'package:refraction_ui/src/internal/shortcut_rows.dart';
 
+import 'opened.dart';
+import 'theme_sweep.dart';
+
 const _shortcuts = [
   RefractionShortcutEntry(keys: ['Mod', 'K'], description: 'Search'),
   RefractionShortcutEntry(
@@ -29,6 +32,90 @@ const _shortcuts = [
 ];
 
 void main() {
+  expectReadableInEveryTheme(
+    'the list of shortcuts',
+    () => Opened(
+      (context) => RefractionShortcutsDialog.show(
+        context,
+        shortcuts: _shortcuts,
+        platform: RefractionKeyPlatform.other,
+      ),
+    ),
+  );
+
+  expectReadableInEveryTheme(
+    'a list with no shortcuts',
+    () => Opened(
+      (context) => RefractionShortcutsDialog.show(context, shortcuts: const []),
+    ),
+  );
+
+  testWidgets('its style beats the theme style, which beats the tokens', (
+    tester,
+  ) async {
+    const own = Color(0xFF112233);
+    const themed = Color(0xFF445566);
+    Future<(Color?, Color?, double)> drawn(
+      List<RefractionComponentStyle<dynamic>> styles, [
+      RefractionShortcutsDialogStyle? style,
+    ]) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          key: UniqueKey(),
+          home: RefractionTheme(
+            data: RefractionThemeData.light().copyWith(componentStyles: styles),
+            child: Scaffold(
+              body: Opened(
+                (context) => RefractionShortcutsDialog.show(
+                  context,
+                  shortcuts: _shortcuts,
+                  style: style,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final box = tester
+          .widgetList<Material>(
+            find.descendant(
+              of: find.byType(Dialog),
+              matching: find.byType(Material),
+            ),
+          )
+          .firstWhere((material) => material.color != Colors.transparent);
+      return (
+        box.color,
+        tester.widget<Text>(find.text('Search')).style!.color,
+        tester.getSize(find.byType(CustomScrollView)).height,
+      );
+    }
+
+    final colors = RefractionThemeData.light().colors;
+    final (fill, ink, _) = await drawn(const []);
+    expect((fill, ink), (colors.popover, colors.popoverForeground));
+
+    const brand = <RefractionComponentStyle<dynamic>>[
+      RefractionDialogStyle(background: themed),
+      RefractionShortcutsDialogStyle(
+        rowStyle: TextStyle(color: themed),
+        height: 222,
+      ),
+    ];
+    expect(await drawn(brand), (themed, themed, 222));
+    expect(
+      await drawn(
+        brand,
+        const RefractionShortcutsDialogStyle(
+          dialog: RefractionDialogStyle(background: own),
+          rowStyle: TextStyle(color: own),
+        ),
+      ),
+      (own, own, 222),
+    );
+  });
+
   Widget app(
     Widget child, {
     TextDirection direction = TextDirection.ltr,

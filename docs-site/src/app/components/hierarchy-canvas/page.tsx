@@ -2,32 +2,136 @@ import { HierarchyCanvasExample } from './examples'
 import { PropsTable } from '@/components/props-table'
 import { CodeBlock } from '@/components/code-block'
 import { InstallCommand } from '@/components/install-command'
-const props = [
-  { name: 'items', type: 'HierarchyItem[]', description: 'Visible forest of unique, nonempty IDs and optional parent IDs. Every referenced parent must be included. Invalid parents and cycles throw.' },
-  { name: 'orientation', type: "'vertical' | 'horizontal'", description: 'Top-down or left-to-right layout.' },
-  { name: 'renderItem', type: '(id: string) => ReactNode', description: 'Real DOM card content, rendered in input order. Each card fills the geometry slot.' },
-  { name: 'scale', type: 'number', default: '1', description: 'Positive finite visual scale. Scrolling remains native.' },
-  { name: 'geometry', type: 'Partial<HierarchyGeometry>', description: 'Card width (248), height (164), sibling gap (24), level gap (64), and padding (24), in pixels. Dimensions must be positive; gaps and padding must be nonnegative.' },
-  { name: 'ref / className / style', type: 'HTMLDivElement / string / CSSProperties', description: 'Ref and DOM attributes target the scroll viewport. Override its default min(68vh, 680px) height and 360px minimum with style.' },
-]
-const usage = `import { HierarchyCanvas, Card } from '@refraction-ui/react'
 
-<HierarchyCanvas orientation="vertical"
-  items={[{ id: 'Product' }, { id: 'Design', parentId: 'Product' }]}
-  aria-label="Teams" role="group"
-  renderItem={(id) => <Card className="h-full p-4">{id}</Card>}
-/>`
+const props = [
+  {
+    name: 'items',
+    type: 'HierarchyItem[]',
+    description:
+      'The cards to draw: each has an `id`, and the `parentId` of the card above it. A card without a parent is a root, and there may be several. A parent that is missing, or a loop, is an error.',
+  },
+  {
+    name: 'orientation',
+    type: "'vertical' | 'horizontal'",
+    description: 'Whether the tree grows downwards or to the side.',
+  },
+  {
+    name: 'renderItem',
+    type: '(id: string) => ReactNode',
+    description: 'Draws the card with this `id`. It gets a box of the size set in `geometry`; fill it.',
+  },
+  {
+    name: 'scale',
+    type: 'number',
+    default: '1',
+    description: 'Size of the whole tree. 0.5 is half of it, 2 is twice.',
+  },
+  {
+    name: 'geometry',
+    type: 'Partial<HierarchyGeometry>',
+    description:
+      'Sizes in pixels: `width` (248) and `height` (164) of a card, `siblingGap` (24), `levelGap` (64), `padding` (24), and `cornerRadius` (8) of the lines.',
+  },
+  {
+    name: 'className',
+    type: 'string',
+    description:
+      'Classes for the view that scrolls. Without a height of its own it takes about two thirds of the window: `min(68vh, 680px)`, and at least 360px.',
+  },
+]
+
+const usage = `import { Card, HierarchyCanvas } from '@refraction-ui/react'
+
+const teams = [
+  { id: 'Product' },
+  { id: 'Design', parentId: 'Product' },
+  { id: 'Engineering', parentId: 'Product' },
+]
+
+export function TeamTree() {
+  return (
+    <HierarchyCanvas
+      role="group"
+      aria-label="Teams"
+      orientation="vertical"
+      items={teams}
+      geometry={{ width: 200, height: 80 }}
+      renderItem={(id) => <Card className="flex h-full items-center p-4">{id}</Card>}
+    />
+  )
+}`
+
+const brandCode = `:root {
+  --rfr-hierarchy-canvas-line-fg: hsl(var(--primary));
+  --rfr-hierarchy-canvas-line-opacity: 1;
+  --rfr-hierarchy-canvas-line-width: 2px;
+}`
+
 export default function HierarchyCanvasPage() {
-  return <div className="space-y-10">
-    <div><h1 className="text-3xl font-bold text-foreground">Hierarchy Canvas</h1>
-      <p className="mt-3 text-lg text-muted-foreground">A scrollable hierarchy of real DOM cards with orthogonal connectors and two directions.</p></div>
-    <HierarchyCanvasExample />
-    <section className="space-y-3"><h2 className="text-xl font-semibold">Installation (React)</h2><InstallCommand packageName="@refraction-ui/react" /></section>
-    <section className="space-y-3"><h2 className="text-xl font-semibold">Usage</h2><CodeBlock frameworks={{ react: usage }} /></section>
-    <section className="space-y-3"><h2 className="text-xl font-semibold">Interaction and accessibility</h2>
-      <p>The canvas owns layout and scrolling. The caller owns expansion, selection, labels and keyboard navigation. Pass only visible items, retaining each visible parent. Choose ordinary DOM controls or a complete tree interaction pattern; the canvas does not impose tree semantics.</p>
-      <p>The first root is centered when the layout changes. A focused descendant remains visible instead. SVG connectors are decorative. DOM order follows the supplied items. Choose card dimensions large enough for your content, including translated labels and zoomed text; an outline can be a useful alternative on narrow screens.</p>
-    </section>
-    <section><h2 className="mb-4 text-xl font-semibold">Props</h2><PropsTable props={props} /></section>
-  </div>
+  return (
+    <div className="space-y-12">
+      <div>
+        <div className="flex items-center gap-3 mb-2">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
+            Component
+          </span>
+        </div>
+        <h1 className="text-3xl font-bold tracking-tight text-foreground">Hierarchy Canvas</h1>
+        <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
+          Cards arranged as a tree, such as who reports to whom, joined by lines. It grows downwards or to the side, and
+          scrolls both ways.
+        </p>
+      </div>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Teams</h2>
+        <p className="text-sm text-muted-foreground">
+          The cards are your own: anything goes inside, buttons too. To close a branch, leave its cards out.
+        </p>
+        <HierarchyCanvasExample />
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
+        <InstallCommand frameworkPackages={{ react: '@refraction-ui/react' }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
+        <CodeBlock frameworks={{ react: usage }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          The canvas has no surface of its own: a class gives it one. Its lines follow the theme, or these custom
+          properties; <code className="text-xs bg-muted px-1 rounded-sm">hierarchyCanvasTokens</code> lists them all.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Accessibility</h2>
+        <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+          <li>
+            The canvas takes the focus, so that the arrow keys scroll it. Give it a{' '}
+            <code className="text-xs bg-muted px-1 rounded-sm">role</code> and an{' '}
+            <code className="text-xs bg-muted px-1 rounded-sm">aria-label</code>, or{' '}
+            <code className="text-xs bg-muted px-1 rounded-sm">{'tabIndex={-1}'}</code> when your own code moves the
+            focus between the cards.
+          </li>
+          <li>Screen readers and the Tab key meet the cards in the order of the items. The lines are not read out.</li>
+          <li>When the tree changes, the card that has the focus stays in view. Without one, the first root does.</li>
+          <li>Choose cards large enough for longer words and larger text.</li>
+        </ul>
+      </section>
+
+      <div className="h-px bg-border" />
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Props</h2>
+        <PropsTable props={props} />
+      </section>
+    </div>
+  )
 }

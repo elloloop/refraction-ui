@@ -1,21 +1,31 @@
 import { cva } from '@refraction-ui/shared'
-import { menuContentVariants, menuItemVariants } from '@refraction-ui/dropdown-menu'
+import type { TokenContract } from '@refraction-ui/shared'
+import {
+  menuContentVariants,
+  menuItemVariants,
+  menuLabelClass,
+  menuSeparatorClass,
+  menuShortcutClass,
+  menuTokens,
+} from '@refraction-ui/dropdown-menu'
 
-const FOCUS_RING =
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background'
+/** The shared menu's properties, and the few that only a context menu has. */
+export const contextMenuTokens: TokenContract = {
+  name: 'context-menu',
+  tokens: {
+    ...menuTokens.tokens,
+    'destructive-fg': { variable: '--rfr-context-menu-destructive-fg', fallback: 'hsl(var(--destructive-text,var(--destructive)))', description: 'Text and icon of a destructive row' },
+    'destructive-bg-active': { variable: '--rfr-context-menu-destructive-bg-active', fallback: 'hsl(var(--destructive-text,var(--destructive))/0.08)', description: 'Fill of a destructive row under the pointer or the keyboard' },
+    'indicator-fg': { variable: '--rfr-context-menu-indicator-fg', fallback: 'currentColor', description: 'Check and dot of a chosen row' },
+  },
+}
 
-/**
- * Menu surface (root and submenus). Builds on DropdownMenu's surface so both
- * menus look the same; it scrolls when clamped to the viewport height and the
- * entry animation stops under `prefers-reduced-motion`.
- */
-export const contextMenuContentVariants = cva({
-  base: [
-    menuContentVariants(),
-    'min-w-[8rem] overflow-y-auto p-1 text-popover-foreground outline-none',
-    'motion-safe:animate-fade-in-scale motion-reduce:animate-none',
-  ].join(' '),
-})
+/** Menu surface (root and submenus), the same one DropdownMenu draws. */
+export const contextMenuContentVariants = cva({ base: menuContentVariants() })
+
+/** Text starts where it does in a row with an icon. */
+const INSET =
+  'pl-[calc(var(--rfr-menu-item-padding-x,0.5rem)_+_var(--rfr-menu-icon-size,1rem)_+_var(--rfr-menu-item-gap,0.5rem))]'
 
 /**
  * A menu row (action, checkbox, radio or sub-trigger). Reuses DropdownMenu's
@@ -24,15 +34,15 @@ export const contextMenuContentVariants = cva({
  * regardless of stylesheet order (`cn` does not merge conflicting utilities).
  */
 export const contextMenuItemVariants = cva({
-  base: [menuItemVariants(), 'w-full select-none gap-2 text-left', FOCUS_RING].join(' '),
+  base: menuItemVariants(),
   variants: {
     variant: {
       default: '',
       destructive:
-        'text-destructive data-[variant=destructive]:focus:bg-destructive/10 data-[variant=destructive]:focus:text-destructive',
+        'text-[color:var(--rfr-context-menu-destructive-fg,hsl(var(--destructive-text,var(--destructive))))] data-[variant=destructive]:focus:bg-[var(--rfr-context-menu-destructive-bg-active,hsl(var(--destructive-text,var(--destructive))/0.08))] data-[variant=destructive]:focus:text-[color:var(--rfr-context-menu-destructive-fg,hsl(var(--destructive-text,var(--destructive))))] data-[variant=destructive]:data-[highlighted]:bg-[var(--rfr-context-menu-destructive-bg-active,hsl(var(--destructive-text,var(--destructive))/0.08))] data-[variant=destructive]:data-[highlighted]:text-[color:var(--rfr-context-menu-destructive-fg,hsl(var(--destructive-text,var(--destructive))))]',
     },
     inset: {
-      true: 'pl-8',
+      true: INSET,
       false: '',
     },
   },
@@ -43,26 +53,28 @@ export const contextMenuItemVariants = cva({
 })
 
 /** Extra classes for a sub-trigger: keeps the row highlighted while its submenu is open. */
-export const contextMenuSubTriggerClass = 'data-[state=open]:bg-accent data-[state=open]:text-accent-foreground'
+export const contextMenuSubTriggerClass =
+  'data-[state=open]:bg-[var(--rfr-menu-item-bg-active,hsl(var(--accent)))] data-[state=open]:text-[color:var(--rfr-menu-item-fg-active,hsl(var(--accent-foreground)))]'
 
 /** The check / dot slot of a checkbox or radio row. */
-export const contextMenuIndicatorClass = 'pointer-events-none absolute left-2 flex size-4 items-center justify-center'
+export const contextMenuIndicatorClass =
+  'pointer-events-none absolute left-[var(--rfr-menu-item-padding-x,0.5rem)] flex size-[var(--rfr-menu-icon-size,1rem)] items-center justify-center text-[color:var(--rfr-context-menu-indicator-fg,currentColor)] [&>svg]:text-current'
 
 /** Chevron shown at the end of a sub-trigger. */
-export const contextMenuSubChevronClass = 'ml-auto size-4 shrink-0 text-muted-foreground'
+export const contextMenuSubChevronClass = 'ml-auto shrink-0'
 
 /** Keyboard shortcut hint at the end of a row. */
-export const contextMenuShortcutClass = 'ml-auto pl-4 text-xs tracking-widest text-muted-foreground'
+export const contextMenuShortcutClass = menuShortcutClass
 
 /** Divider between groups of rows (matches DropdownMenu's separator). */
-export const contextMenuSeparatorClass = '-mx-1 my-1 h-px bg-muted'
+export const contextMenuSeparatorClass = menuSeparatorClass
 
 /** Non-interactive group heading. */
 export const contextMenuLabelVariants = cva({
-  base: 'px-2 py-1.5 text-sm font-semibold text-foreground',
+  base: menuLabelClass,
   variants: {
     inset: {
-      true: 'pl-8',
+      true: INSET,
       false: '',
     },
   },

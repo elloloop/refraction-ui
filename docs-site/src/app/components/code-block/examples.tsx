@@ -7,39 +7,43 @@ import {
 } from '@refraction-ui/react-code-block'
 
 interface CodeBlockExamplesProps {
-  section: 'basic' | 'with-header'
+  section: 'syntax' | 'bare' | 'dark'
 }
 
-const snippet = `function greet(name) {
-  return \`Hello, \${name}!\`
-}
+const command = 'npx tsc --noEmit --watch'
 
-greet('world')`
+/** What a highlighter makes of some code. */
+const highlighted = `<span class="token keyword">function</span> <span class="token function">greet</span><span class="token punctuation">(</span>name<span class="token punctuation">)</span> <span class="token punctuation">{</span>
+  <span class="token keyword">return</span> <span class="token string">\`Hello, \${name}!\`</span>
+<span class="token punctuation">}</span>
+
+<span class="token comment">// Try it</span>
+<span class="token function">greet</span><span class="token punctuation">(</span><span class="token string">'world'</span><span class="token punctuation">)</span>`
+
+function Header() {
+  return (
+    <CodeBlockHeader>
+      <span className="font-medium">greet.js</span>
+      <span>JavaScript</span>
+    </CodeBlockHeader>
+  )
+}
 
 export function CodeBlockExamples({ section }: CodeBlockExamplesProps) {
-  if (section === 'basic') {
-    return (
-      <div className="rounded-xl border border-border bg-card p-8">
+  return (
+    <div className="rounded-xl border border-border bg-card p-4 sm:p-8">
+      {section === 'bare' ? (
         <RuiCodeBlock>
-          <CodeBlockContent>{snippet}</CodeBlockContent>
+          <CodeBlockContent>{command}</CodeBlockContent>
         </RuiCodeBlock>
-      </div>
-    )
-  }
-
-  if (section === 'with-header') {
-    return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <RuiCodeBlock>
-          <CodeBlockHeader>
-            <span className="text-xs font-medium text-muted-foreground">greet.js</span>
-            <span className="text-xs text-muted-foreground">JavaScript</span>
-          </CodeBlockHeader>
-          <CodeBlockContent>{snippet}</CodeBlockContent>
+      ) : (
+        <RuiCodeBlock className={section === 'dark' ? 'dark' : undefined}>
+          <Header />
+          <CodeBlockContent>
+            <code dangerouslySetInnerHTML={{ __html: highlighted }} />
+          </CodeBlockContent>
         </RuiCodeBlock>
-      </div>
-    )
-  }
-
-  return null
+      )}
+    </div>
+  )
 }

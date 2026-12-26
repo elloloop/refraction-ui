@@ -3,6 +3,12 @@ import {
   createLanguageSelector,
   selectorVariants,
   optionVariants,
+  languageSelectorRootClass,
+  languageSelectorValueClass,
+  languageSelectorIconClass,
+  languageSelectorListClass,
+  languageSelectorGroupClass,
+  languageSelectorCheckClass,
   type LanguageOption,
 } from '@refraction-ui/language-selector'
 import { cn } from '@refraction-ui/shared'
@@ -12,6 +18,10 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   options: LanguageOption[]
   multiple?: boolean
   placeholder?: string
+  /** Names the field and its list for assistive technology. Defaults to `Language`. */
+  'aria-label'?: string
+  /** The id of a visible label that names them instead. */
+  'aria-labelledby'?: string
 }
 
 const {
@@ -20,6 +30,8 @@ const {
   multiple = false,
   placeholder = 'Select language...',
   class: className,
+  'aria-label': ariaLabel = 'Language',
+  'aria-labelledby': labelledBy,
   ...props
 } = Astro.props
 
@@ -42,6 +54,8 @@ const displayLabel = initialValues.length > 0
       .join(', ')
   : placeholder
 
+const name = labelledBy ? { 'aria-labelledby': labelledBy } : { 'aria-label': ariaLabel }
+
 // Group options
 const groups = new Map<string, LanguageOption[]>()
 const ungrouped: LanguageOption[] = []
@@ -57,7 +71,7 @@ for (const opt of options) {
 ---
 
 <div
-  class={cn('rfr-language-selector relative inline-block', className)}
+  class={cn('rfr-language-selector', languageSelectorRootClass, className)}
   data-rfr-language-selector
   data-rfr-lang-options={JSON.stringify(options)}
   data-rfr-lang-value={JSON.stringify(initialValues)}
@@ -69,31 +83,34 @@ for (const opt of options) {
   <button
     type="button"
     role={api.triggerProps.role}
+    {...name}
     aria-expanded="false"
+    data-state="closed"
     aria-controls={api.triggerProps['aria-controls']}
     aria-haspopup={api.triggerProps['aria-haspopup']}
     class={selectorVariants()}
     data-rfr-lang-trigger
   >
-    <span data-rfr-lang-label>{displayLabel}</span>
-    <span aria-hidden="true" class="ml-2">&#x25BE;</span>
+    <span class={languageSelectorValueClass} data-placeholder={initialValues.length > 0 ? undefined : ''} data-rfr-lang-label>{displayLabel}</span>
+    <svg class={languageSelectorIconClass} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="m6 9 6 6 6-6" />
+    </svg>
   </button>
 
   <!-- Dropdown -->
   <ul
     role={api.contentProps.role}
+    {...name}
     id={api.contentProps.id}
-    class="absolute top-full left-0 w-full mt-1 rounded-md border bg-popover text-popover-foreground shadow-md z-50 overflow-auto max-h-60"
-    style="display:none"
+    class={languageSelectorListClass}
+    hidden
     data-rfr-lang-dropdown
     {...(multiple ? { 'aria-multiselectable': 'true' } : {})}
   >
     {/* Grouped options */}
     {[...groups.entries()].map(([group, opts]) => (
       <li role="presentation">
-        <div class="px-3 py-1 text-xs font-semibold text-muted-foreground uppercase">
-          {group}
-        </div>
+        <div class={languageSelectorGroupClass} aria-hidden="true">{group}</div>
         <ul role="group" aria-label={group}>
           {opts.map((opt) => {
             const optProps = api.getOptionProps(opt.value)
@@ -103,11 +120,14 @@ for (const opt of options) {
                 role={optProps.role}
                 aria-selected={optProps['aria-selected']}
                 data-value={opt.value}
+                tabindex="0"
                 class={optionVariants({ selected: isSelected ? 'true' : 'false' })}
                 data-rfr-lang-option
               >
-                {isSelected && <span aria-hidden="true">&#x2713;</span>}
-                <span>{opt.label}</span>
+                <span class="min-w-0 break-words">{opt.label}</span>
+                <svg class={languageSelectorCheckClass} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M20 6L9 17l-5-5" />
+                </svg>
               </li>
             )
           })}
@@ -124,11 +144,14 @@ for (const opt of options) {
           role={optProps.role}
           aria-selected={optProps['aria-selected']}
           data-value={opt.value}
+          tabindex="0"
           class={optionVariants({ selected: isSelected ? 'true' : 'false' })}
           data-rfr-lang-option
         >
-          {isSelected && <span aria-hidden="true">&#x2713;</span>}
-          <span>{opt.label}</span>
+          <span class="min-w-0 break-words">{opt.label}</span>
+          <svg class={languageSelectorCheckClass} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 6L9 17l-5-5" />
+          </svg>
         </li>
       )
     })}
@@ -136,112 +159,121 @@ for (const opt of options) {
 </div>
 
 <script>
-  document.querySelectorAll<HTMLElement>('[data-rfr-language-selector]').forEach((root) => {
-    const allOptions: Array<{ value: string; label: string; group?: string }> = JSON.parse(
-      root.getAttribute('data-rfr-lang-options') || '[]',
-    )
-    const multiple = root.getAttribute('data-rfr-lang-multiple') === 'true'
-    const placeholder = root.getAttribute('data-rfr-lang-placeholder') || 'Select language...'
+  import { openList } from '@refraction-ui/shared'
 
-    const trigger = root.querySelector<HTMLButtonElement>('[data-rfr-lang-trigger]')!
-    const dropdown = root.querySelector<HTMLElement>('[data-rfr-lang-dropdown]')!
-    const label = root.querySelector<HTMLElement>('[data-rfr-lang-label]')!
-    const optionEls = root.querySelectorAll<HTMLElement>('[data-rfr-lang-option]')
+  function initLanguageSelectors() {
+    document.querySelectorAll<HTMLElement>('[data-rfr-language-selector]').forEach((root) => {
+      if (root.hasAttribute('data-rfr-language-selector-init')) return
+      root.setAttribute('data-rfr-language-selector-init', '')
 
-    let isOpen = false
-    let selectedValues: string[] = JSON.parse(root.getAttribute('data-rfr-lang-value') || '[]')
+      const allOptions: Array<{ value: string; label: string; group?: string }> = JSON.parse(
+        root.getAttribute('data-rfr-lang-options') || '[]',
+      )
+      const multiple = root.getAttribute('data-rfr-lang-multiple') === 'true'
+      const placeholder = root.getAttribute('data-rfr-lang-placeholder') || 'Select language...'
 
-    function setOpen(open: boolean) {
-      isOpen = open
-      dropdown.style.display = isOpen ? '' : 'none'
-      trigger.setAttribute('aria-expanded', String(isOpen))
-    }
+      const trigger = root.querySelector<HTMLButtonElement>('[data-rfr-lang-trigger]')!
+      const dropdown = root.querySelector<HTMLElement>('[data-rfr-lang-dropdown]')!
+      const label = root.querySelector<HTMLElement>('[data-rfr-lang-label]')!
+      const optionEls = root.querySelectorAll<HTMLElement>('[data-rfr-lang-option]')
 
-    function updateLabel() {
-      if (selectedValues.length > 0) {
-        label.textContent = allOptions
-          .filter((o) => selectedValues.includes(o.value))
-          .map((o) => o.label)
-          .join(', ')
-      } else {
-        label.textContent = placeholder
+      let isOpen = false
+      let detach: (() => void) | undefined
+      let selectedValues: string[] = JSON.parse(root.getAttribute('data-rfr-lang-value') || '[]')
+
+      function setOpen(open: boolean) {
+        isOpen = open
+        dropdown.hidden = !isOpen
+        trigger.setAttribute('aria-expanded', String(isOpen))
+        trigger.dataset.state = isOpen ? 'open' : 'closed'
+        detach?.()
+        detach = isOpen ? openList(dropdown, trigger, () => setOpen(false)) : undefined
       }
-    }
 
-    function updateOptionStates() {
+      function updateLabel() {
+        label.toggleAttribute('data-placeholder', selectedValues.length === 0)
+        if (selectedValues.length > 0) {
+          label.textContent = allOptions
+            .filter((o) => selectedValues.includes(o.value))
+            .map((o) => o.label)
+            .join(', ')
+        } else {
+          label.textContent = placeholder
+        }
+      }
+
+      function updateOptionStates() {
+        optionEls.forEach((optEl) => {
+          const val = optEl.getAttribute('data-value') || ''
+          const isSel = selectedValues.includes(val)
+          optEl.setAttribute('aria-selected', String(isSel))
+
+          // The check follows `aria-selected`.
+          optEl.classList.toggle('font-medium', isSel)
+        })
+      }
+
+      function toggle(value: string) {
+        if (multiple) {
+          const index = selectedValues.indexOf(value)
+          if (index >= 0) {
+            selectedValues.splice(index, 1)
+          } else {
+            selectedValues.push(value)
+          }
+        } else {
+          selectedValues = [value]
+          setOpen(false)
+          trigger.focus()
+        }
+
+        root.setAttribute('data-rfr-lang-value', JSON.stringify(selectedValues))
+        updateLabel()
+        updateOptionStates()
+
+        const emittedValue = multiple ? [...selectedValues] : selectedValues[0] || ''
+        root.dispatchEvent(new CustomEvent('change', { detail: { value: emittedValue }, bubbles: true }))
+      }
+
+      trigger.addEventListener('click', () => setOpen(!isOpen))
+
       optionEls.forEach((optEl) => {
-        const val = optEl.getAttribute('data-value') || ''
-        const isSel = selectedValues.includes(val)
-        optEl.setAttribute('aria-selected', String(isSel))
+        optEl.addEventListener('click', () => {
+          const value = optEl.getAttribute('data-value') || ''
+          toggle(value)
+        })
+        optEl.addEventListener('keydown', (e) => {
+          if (e.key !== 'Enter' && e.key !== ' ') return
+          e.preventDefault()
+          toggle(optEl.getAttribute('data-value') || '')
+        })
+      })
 
-        // Toggle selected styling
-        if (isSel) {
-          optEl.classList.add('bg-accent/50', 'font-medium')
-        } else {
-          optEl.classList.remove('bg-accent/50', 'font-medium')
-        }
-
-        // Toggle checkmark
-        let checkmark = optEl.querySelector('[aria-hidden="true"]')
-        if (isSel && !checkmark) {
-          checkmark = document.createElement('span')
-          checkmark.setAttribute('aria-hidden', 'true')
-          checkmark.textContent = '\u2713'
-          optEl.insertBefore(checkmark, optEl.firstChild)
-        } else if (!isSel && checkmark) {
-          checkmark.remove()
+      trigger.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          setOpen(false)
+        } else if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          setOpen(!isOpen)
+        } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          if (!isOpen) {
+            e.preventDefault()
+            setOpen(true)
+          }
         }
       })
-    }
 
-    function toggle(value: string) {
-      if (multiple) {
-        const index = selectedValues.indexOf(value)
-        if (index >= 0) {
-          selectedValues.splice(index, 1)
-        } else {
-          selectedValues.push(value)
-        }
-      } else {
-        selectedValues = [value]
-        setOpen(false)
-      }
-
-      root.setAttribute('data-rfr-lang-value', JSON.stringify(selectedValues))
-      updateLabel()
-      updateOptionStates()
-
-      const emittedValue = multiple ? [...selectedValues] : selectedValues[0] || ''
-      root.dispatchEvent(new CustomEvent('change', { detail: { value: emittedValue }, bubbles: true }))
-    }
-
-    trigger.addEventListener('click', () => setOpen(!isOpen))
-
-    optionEls.forEach((optEl) => {
-      optEl.addEventListener('click', () => {
-        const value = optEl.getAttribute('data-value') || ''
-        toggle(value)
-      })
-    })
-
-    trigger.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
-        setOpen(false)
-      } else if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault()
-        setOpen(!isOpen)
-      } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-        if (!isOpen) {
-          setOpen(true)
+      // Click outside to close
+      const onPointerDown = (e: Event) => {
+        if (!root.isConnected) return document.removeEventListener('mousedown', onPointerDown)
+        if (isOpen && !root.contains(e.target as Node)) {
+          setOpen(false)
         }
       }
+      document.addEventListener('mousedown', onPointerDown)
     })
+  }
 
-    // Click outside to close
-    document.addEventListener('mousedown', (e) => {
-      if (isOpen && !root.contains(e.target as Node)) {
-        setOpen(false)
-      }
-    })
-  })
+  initLanguageSelectors()
+  document.addEventListener('astro:after-swap', initLanguageSelectors)
 </script>

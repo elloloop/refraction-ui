@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { createMascot, getMascotMoodStyles, startMascotBlinkInterval } from '../src/mascot.js'
-import { mascotVariants } from '../src/mascot.styles.js'
+import { mascotStylesheet, mascotTokens, mascotVariants } from '../src/mascot.styles.js'
 
 describe('createMascot', () => {
   it('returns role img and appropriate description', () => {
@@ -32,24 +32,40 @@ describe('mascotVariants', () => {
   })
 
   it('reflects size changes', () => {
-    expect(mascotVariants({ size: 'sm' })).toContain('w-24')
-    expect(mascotVariants({ size: 'xl' })).toContain('w-64')
+    expect(mascotVariants({ size: 'sm' })).toContain('w-[var(--rfr-mascot-width-sm,6rem)]')
+    expect(mascotVariants({ size: 'xl' })).toContain('w-[var(--rfr-mascot-width-xl,16rem)]')
   })
 
   it('reflects animation classes', () => {
-    expect(mascotVariants({ animation: 'bounce' })).toContain('animate-bounce')
+    expect(mascotVariants({ animation: 'bounce' })).toContain('rfr-mascot-bounce')
     expect(mascotVariants({ animation: 'float' })).toContain('rfr-mascot-float')
+  })
+})
+
+describe('mascotStylesheet', () => {
+  it('lets a brand set every colour, over the one of the mood', () => {
+    expect(mascotStylesheet).toContain('fill: var(--rfr-mascot-shell-bg, hsl(var(--rfr-mascot-shell)))')
+    for (const { variable } of Object.values(mascotTokens.tokens)) {
+      const read = mascotStylesheet.includes(`var(${variable}`) || variable.startsWith('--rfr-mascot-width')
+      expect(read, `${variable} is read`).toBe(true)
+    }
+  })
+
+  it('moves only for people who did not ask for less motion', () => {
+    const [still, moving] = mascotStylesheet.split('@media (prefers-reduced-motion: no-preference)')
+    expect(still).not.toContain('animation:')
+    expect(moving).toContain('.rfr-mascot-bounce[data-bobbing="true"] .m-bob')
   })
 })
 
 describe('getMascotMoodStyles', () => {
   it('maps each mood to specific CSS variables', () => {
     const happyStyles = getMascotMoodStyles('happy')
-    expect(happyStyles['--rfr-mascot-shell']).toBe('var(--primary, 138 60% 51%)')
-    
+    expect(happyStyles['--rfr-mascot-shell']).toBe('138 60% 51%')
+
     const thinkStyles = getMascotMoodStyles('think')
     expect(thinkStyles['--rfr-mascot-shell']).toBe('250 65% 55%')
-    
+
     const waveStyles = getMascotMoodStyles('wave')
     expect(waveStyles['--rfr-mascot-shell']).toBe('24 85% 50%')
   })
@@ -73,6 +89,26 @@ describe('startMascotBlinkInterval', () => {
     cleanup()
     vi.useRealTimers()
   })
+
+  it('does not open the eyes after it was stopped', async () => {
+    vi.useFakeTimers()
+    const onBlink = vi.fn()
+    const stop = startMascotBlinkInterval(onBlink, 1000, 100)
+    await vi.advanceTimersByTimeAsync(1000)
+    stop()
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(onBlink.mock.calls).toEqual([[true]])
+    vi.useRealTimers()
+  })
+
+  it('does not blink for people who asked for less motion', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('window', { matchMedia: () => ({ matches: true }) })
+    const onBlink = vi.fn()
+    startMascotBlinkInterval(onBlink, 1000, 100)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(onBlink).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  })
 })
-
-

@@ -1,0 +1,277 @@
+[
+  {
+    "id": "actions",
+    "name": "Actions",
+    "short": "Actions",
+    "about": "What people press.",
+    "components": [
+      {"slug": "button", "name": "Button", "about": "Every weight, size and state, with a spinner built in", "also": ["cta", "submit", "press", "loading"], "size": "lead", "sketch": "button"},
+      {"slug": "social-auth-button", "name": "Social Auth Button", "about": "Sign in with Google, GitHub, Microsoft or Apple", "also": ["oauth", "login", "sso", "sign in"], "sketch": "button"},
+      {"slug": "icon-button", "name": "Icon Button", "about": "An icon that always has a name and room to tap", "also": ["toolbar", "mute", "toggle"], "sketch": "button"},
+      {"slug": "split-button", "name": "Split Button", "about": "One main action, the rest behind a caret", "also": ["menu button", "dropdown button"], "sketch": "button"},
+      {"slug": "segmented-control", "name": "Segmented Control", "about": "One choice from a few, side by side", "also": ["toggle group", "button group", "pills", "switcher"], "sketch": "button"},
+      {"slug": "action-list", "name": "Action List", "about": "Rows that each do one thing", "also": ["menu", "clickable rows"], "sketch": "list"},
+      {"slug": "keyboard-shortcut", "name": "Keyboard Shortcut", "about": "Shows a shortcut and listens for it", "also": ["hotkey", "kbd", "key binding"], "sketch": "button"},
+      {"slug": "keycap", "name": "Keycap", "about": "A key as it is printed, at rest or pressed", "also": ["kbd", "keyboard", "key"], "size": "wide", "sketch": "button"}
+    ]
+  },
+  {
+    "id": "inputs",
+    "name": "Inputs",
+    "short": "Inputs",
+    "about": "What people type, tick and choose.",
+    "components": [
+      {"slug": "form", "name": "Form", "about": "Labels, errors and ids wired to react-hook-form", "also": ["validation", "react-hook-form"], "size": "lead", "sketch": "field"},
+      {"slug": "input", "name": "Input", "about": "One line of text, with room for an icon", "also": ["text field", "text box", "email"], "sketch": "field"},
+      {"slug": "textarea", "name": "Textarea", "about": "Several lines of text", "also": ["multiline", "comment box"], "sketch": "field"},
+      {"slug": "field", "name": "Field", "about": "A label and a hint for any control", "also": ["label", "hint", "form row"], "sketch": "field"},
+      {"slug": "input-group", "name": "Input Group", "about": "An input joined to its prefix, icon or button", "also": ["addon", "prefix", "suffix"], "sketch": "field"},
+      {"slug": "search-bar", "name": "Search Bar", "about": "Search as you type, with suggestions", "also": ["autocomplete", "find"], "sketch": "field"},
+      {"slug": "password-input", "name": "Password Input", "about": "A password you can reveal", "also": ["secret", "show", "hide", "login"], "sketch": "field"},
+      {"slug": "otp-input", "name": "OTP Input", "about": "One box per digit, and paste just works", "also": ["one-time code", "pin", "verification", "2fa"], "sketch": "field"},
+      {"slug": "select", "name": "Select", "about": "A styled list that opens under its field", "also": ["dropdown", "picker", "listbox"], "sketch": "list"},
+      {"slug": "native-select", "name": "Native Select", "about": "The platform's own picker, styled to match", "also": ["dropdown", "mobile picker"], "sketch": "field"},
+      {"slug": "combobox", "name": "Combobox", "about": "Type to narrow a list, then pick", "also": ["autocomplete", "typeahead", "searchable select"], "sketch": "list"},
+      {"slug": "multi-combobox", "name": "Multi Combobox", "about": "Pick several, each one a chip", "also": ["tags input", "multi select", "invite people", "chips"], "sketch": "field"},
+      {"slug": "checkbox", "name": "Checkbox", "about": "On, off or partly on", "also": ["tick", "indeterminate", "select all"], "sketch": "choice"},
+      {"slug": "radio", "name": "Radio", "about": "One answer from a short list", "also": ["radio group", "option"], "sketch": "choice"},
+      {"slug": "switch", "name": "Switch", "about": "A setting that applies at once", "also": ["toggle", "on off"], "sketch": "choice"},
+      {"slug": "slider", "name": "Slider", "about": "A value along a range", "also": ["range", "volume"], "sketch": "field"},
+      {"slug": "swatch-picker", "name": "Swatch Picker", "about": "One colour from a few", "also": ["color picker", "colour", "palette"], "sketch": "choice"},
+      {"slug": "rating-scale", "name": "Rating Scale", "about": "How much, from one end to the other", "also": ["stars", "likert", "survey", "score"], "sketch": "choice"},
+      {"slug": "file-upload", "name": "File Upload", "about": "Drop files here, and see them arrive", "also": ["dropzone", "drag and drop", "attachment"], "sketch": "field"},
+      {"slug": "inline-editor", "name": "Inline Editor", "about": "Text that turns into a field when you edit it", "also": ["edit in place", "rename"], "sketch": "field"},
+      {"slug": "command-input", "name": "Command Input", "about": "Text that reacts to @ and /", "also": ["mention", "slash command", "trigger"], "sketch": "field"},
+      {"slug": "location-selector", "name": "Location Selector", "about": "Country and language, side by side", "also": ["country", "region", "locale"], "sketch": "field"},
+      {"slug": "language-selector", "name": "Language Selector", "about": "One language or several, in groups", "also": ["locale", "i18n", "translation"], "sketch": "list"},
+      {"slug": "version-selector", "name": "Version Selector", "about": "Pick a version, the latest one marked", "also": ["release", "docs version"], "sketch": "list"},
+      {"slug": "payment", "name": "Payment", "about": "The surface a checkout form sits on", "also": ["checkout", "credit card", "billing"], "sketch": "card"}
+    ]
+  },
+  {
+    "id": "dates",
+    "name": "Dates and time",
+    "short": "Dates",
+    "about": "Days, hours and meetings.",
+    "components": [
+      {"slug": "event-calendar", "name": "Event Calendar", "about": "Day, week and month, with overlapping events side by side", "also": ["schedule", "meetings", "agenda", "week view"], "size": "lead", "sketch": "calendar"},
+      {"slug": "calendar", "name": "Calendar", "about": "A month to pick a day from", "also": ["month", "day picker"], "sketch": "calendar"},
+      {"slug": "date-picker", "name": "Date Picker", "about": "A date, and a time when you need one", "also": ["calendar", "datetime", "due date"], "sketch": "field"},
+      {"slug": "time-picker", "name": "Time Picker", "about": "Type 930, 9:30pm or 21:30", "also": ["clock", "hour", "schedule"], "sketch": "field"},
+      {"slug": "slot-picker", "name": "Slot Picker", "about": "A day, then a free time on it", "also": ["booking", "appointment", "availability"], "sketch": "calendar"}
+    ]
+  },
+  {
+    "id": "overlays",
+    "name": "Menus and dialogs",
+    "short": "Overlays",
+    "about": "What opens on top.",
+    "components": [
+      {"slug": "dialog", "name": "Dialog", "about": "One question, and the page waits", "also": ["modal", "popup", "confirm", "alert"], "size": "lead", "sketch": "dialog"},
+      {"slug": "sheet", "name": "Sheet", "about": "A panel that slides in from any edge", "also": ["drawer", "side panel", "slide over"], "sketch": "dialog"},
+      {"slug": "popover", "name": "Popover", "about": "A small panel tied to its button", "also": ["popup", "flyout", "bubble"], "sketch": "menu"},
+      {"slug": "tooltip", "name": "Tooltip", "about": "A word of help on hover and focus", "also": ["hint", "help", "title"], "sketch": "tooltip"},
+      {"slug": "dropdown-menu", "name": "Dropdown Menu", "about": "Actions in a list, under a button", "also": ["menu", "options", "overflow"], "sketch": "menu"},
+      {"slug": "context-menu", "name": "Context Menu", "about": "The right-click menu, with submenus", "also": ["right click", "long press"], "sketch": "menu"},
+      {"slug": "command", "name": "Command", "about": "A list you search with the keyboard", "also": ["palette", "cmdk", "launcher"], "sketch": "menu"},
+      {"slug": "command-dialog", "name": "Command Dialog", "about": "Search everything from one shortcut", "also": ["command palette", "cmdk", "spotlight", "quick switcher"], "size": "wide", "sketch": "menu"},
+      {"slug": "shortcuts-dialog", "name": "Shortcuts Dialog", "about": "Every shortcut the app has, in one place", "also": ["keyboard help", "hotkeys", "cheat sheet"], "sketch": "menu"},
+      {"slug": "feedback-dialog", "name": "Feedback Dialog", "about": "A short form that asks what people think", "also": ["survey", "report", "contact"], "sketch": "dialog"},
+      {"slug": "floating-panel", "name": "Floating Panel", "about": "A small window that snaps to a corner", "also": ["picture in picture", "pip", "mini player"], "sketch": "dialog"},
+      {"slug": "image-viewer", "name": "Image Viewer", "about": "A closer look, with zoom and pan", "also": ["lightbox", "gallery", "photo"], "sketch": "media"}
+    ]
+  },
+  {
+    "id": "feedback",
+    "name": "Status and feedback",
+    "short": "Feedback",
+    "about": "How things stand, and what just changed.",
+    "components": [
+      {"slug": "toast", "name": "Toast", "about": "News that leaves by itself", "also": ["notification", "alert", "message"], "size": "wide", "sketch": "toast"},
+      {"slug": "snackbar", "name": "Snackbar", "about": "A short message with one way back", "also": ["undo", "notification"], "sketch": "toast"},
+      {"slug": "callout", "name": "Callout", "about": "A note, a tip or a warning in the text", "also": ["alert", "admonition", "banner", "notice"], "sketch": "toast"},
+      {"slug": "badge", "name": "Badge", "about": "A word that says what state it is in", "also": ["label", "tag", "pill"], "sketch": "badge"},
+      {"slug": "status-badge", "name": "Status Badge", "about": "A status with a dot or an icon", "also": ["state", "pending", "label"], "sketch": "badge"},
+      {"slug": "color-chip", "name": "Color Chip", "about": "A label that keeps its colour", "also": ["tag", "category", "speaker", "colour"], "sketch": "badge"},
+      {"slug": "status-indicator", "name": "Status Indicator", "about": "Is the system up?", "also": ["uptime", "health", "dot"], "sketch": "badge"},
+      {"slug": "live-dot", "name": "Live Dot", "about": "A dot that breathes while something is live", "also": ["recording", "pulse", "on air"], "sketch": "badge"},
+      {"slug": "progress-display", "name": "Progress Display", "about": "A bar, badges and the numbers behind them", "also": ["progress bar", "loading", "percent"], "sketch": "chart"},
+      {"slug": "mastery-bar", "name": "Mastery Bar", "about": "How far along a skill is", "also": ["progress bar", "skill", "level"], "sketch": "chart"},
+      {"slug": "radial-gauge", "name": "Radial Gauge", "about": "A score on a dial", "also": ["progress ring", "donut", "score", "meter"], "sketch": "gauge"},
+      {"slug": "skeleton", "name": "Skeleton", "about": "The shape of what is still loading", "also": ["placeholder", "loading", "shimmer"], "sketch": "text"},
+      {"slug": "spinner", "name": "Spinner", "about": "Turns while something of unknown length goes on", "also": ["loader", "loading", "busy", "progress"], "sketch": "badge"},
+      {"slug": "empty-state", "name": "Empty State", "about": "What to say when there is nothing yet", "also": ["zero state", "no results", "blank"], "sketch": "badge"},
+      {"slug": "cookie-consent", "name": "Cookie Consent", "about": "Ask once, by category, and remember", "also": ["gdpr", "privacy", "banner"], "sketch": "toast"},
+      {"slug": "install-prompt", "name": "Install Prompt", "about": "Offers to install the web app", "also": ["pwa", "banner", "app"], "sketch": "toast"}
+    ]
+  },
+  {
+    "id": "navigation",
+    "name": "Navigation",
+    "short": "Navigation",
+    "about": "Where you are, and where to go.",
+    "components": [
+      {"slug": "navbar", "name": "Navbar", "about": "The bar across the top of a site", "also": ["header", "top bar", "menu"], "size": "wide", "sketch": "nav"},
+      {"slug": "tabs", "name": "Tabs", "about": "Views that share one place", "also": ["tab bar", "switcher"], "size": "wide", "sketch": "nav"},
+      {"slug": "sidebar-component", "name": "Sidebar", "about": "Sections and links down the side", "also": ["side nav", "menu", "drawer"], "sketch": "list"},
+      {"slug": "nav-item", "name": "Nav Item", "about": "A destination, and how much waits there", "also": ["sidebar link", "unread count"], "sketch": "list"},
+      {"slug": "collapsible-rail", "name": "Collapsible Rail", "about": "A side rail that folds to its icons", "also": ["sidebar", "side nav", "overlay"], "sketch": "list"},
+      {"slug": "bottom-nav", "name": "Bottom Nav", "about": "The tab bar at the bottom of a phone", "also": ["tab bar", "mobile"], "sketch": "nav"},
+      {"slug": "adaptive-tab-nav", "name": "Adaptive Tab Nav", "about": "Pills up top, a tab bar on a phone", "also": ["responsive tabs", "tab bar"], "sketch": "nav"},
+      {"slug": "mobile-nav", "name": "Mobile Nav", "about": "A menu button and the links behind it", "also": ["hamburger", "menu"], "sketch": "nav"},
+      {"slug": "breadcrumbs", "name": "Breadcrumbs", "about": "The way back up", "also": ["path", "trail"], "sketch": "nav"},
+      {"slug": "pagination", "name": "Pagination", "about": "One page at a time", "also": ["pages", "next", "previous"], "sketch": "nav"},
+      {"slug": "steps", "name": "Steps", "about": "Where you are in a process", "also": ["stepper", "progress", "checkout"], "size": "wide", "sketch": "steps"},
+      {"slug": "wizard", "name": "Wizard", "about": "A long form, one step at a time", "also": ["stepper", "onboarding", "multi-step"], "sketch": "steps"},
+      {"slug": "step-card", "name": "Step Card", "about": "A setup step that knows when it is done", "also": ["permissions", "onboarding", "checklist"], "sketch": "card"},
+      {"slug": "table-of-contents", "name": "Table of Contents", "about": "The headings of a page, and which one you are at", "also": ["toc", "on this page", "outline"], "sketch": "list"},
+      {"slug": "skip-to-content", "name": "Skip to Content", "about": "Straight past the menu, for keyboard users", "also": ["skip link", "accessibility", "a11y"], "sketch": "nav"},
+      {"slug": "footer", "name": "Footer", "about": "The last row of a site", "also": ["site links", "copyright"], "size": "wide", "sketch": "nav"}
+    ]
+  },
+  {
+    "id": "layout",
+    "name": "Layout",
+    "short": "Layout",
+    "about": "What holds everything else.",
+    "components": [
+      {"slug": "app-shell", "name": "App Shell", "about": "Sidebar, header and content that fit any screen", "also": ["dashboard", "frame", "scaffold"], "size": "lead", "sketch": "shell"},
+      {"slug": "card", "name": "Card", "about": "A title, some content and a footer on one surface", "also": ["panel", "box", "tile"], "sketch": "card"},
+      {"slug": "link-card", "name": "Link Card", "about": "A card that is one link", "also": ["clickable card", "teaser"], "sketch": "card"},
+      {"slug": "card-grid", "name": "Card Grid", "about": "Cards in as many columns as fit", "also": ["columns", "tiles", "responsive"], "sketch": "card"},
+      {"slug": "accordion", "name": "Accordion", "about": "Headings that open one after the other", "also": ["faq", "expand", "disclosure"], "sketch": "list"},
+      {"slug": "collapsible", "name": "Collapsible", "about": "Show more, show less", "also": ["expand", "disclosure", "toggle"], "sketch": "card"},
+      {"slug": "carousel", "name": "Carousel", "about": "Questions that open their answers, one at a time", "also": ["accordion", "faq", "expand"], "sketch": "list"},
+      {"slug": "resizable-layout", "name": "Resizable Layout", "about": "Panes with a divider you can drag", "also": ["split view", "splitter", "panels"], "size": "wide", "sketch": "shell"},
+      {"slug": "separator", "name": "Separator", "about": "A thin line, with a label if you like", "also": ["divider", "rule", "hr"], "sketch": "text"},
+      {"slug": "page-header", "name": "Page Header", "about": "The title of a screen and its actions", "also": ["heading", "title bar"], "sketch": "text"},
+      {"slug": "pane-header", "name": "Pane Header", "about": "The bar across the top of a pane", "also": ["toolbar", "title", "back"], "sketch": "nav"},
+      {"slug": "media-frame", "name": "Media Frame", "about": "Holds its shape while the picture loads", "also": ["aspect ratio", "image", "letterbox"], "size": "wide", "sketch": "media"},
+      {"slug": "device-frame", "name": "Device Frame", "about": "A phone or tablet around your screenshot", "also": ["mockup", "iphone", "ipad"], "sketch": "media"},
+      {"slug": "browser-chrome-mock", "name": "Browser Chrome Mock", "about": "A browser window around anything", "also": ["mockup", "screenshot", "window"], "size": "wide", "sketch": "media"}
+    ]
+  },
+  {
+    "id": "data",
+    "name": "Data",
+    "short": "Data",
+    "about": "Rows, numbers and progress.",
+    "components": [
+      {"slug": "data-table", "name": "Data Table", "about": "Sort, filter and read a lot of rows", "also": ["grid", "spreadsheet", "sorting"], "size": "lead", "sketch": "table"},
+      {"slug": "table", "name": "Table", "about": "Plain, semantic rows for any content", "also": ["rows", "columns", "grid"], "sketch": "table"},
+      {"slug": "stat-grid", "name": "Stat Grid", "about": "A few big numbers", "also": ["kpi", "metrics", "figures"], "sketch": "chart"},
+      {"slug": "list-item", "name": "List Item", "about": "A row with a face, a line and a count", "also": ["row", "cell", "inbox"], "sketch": "list"},
+      {"slug": "virtual-list", "name": "Virtual List", "about": "Thousands of rows, only the visible ones drawn", "also": ["virtualized", "infinite scroll", "windowing"], "sketch": "list"},
+      {"slug": "charts", "name": "Charts", "about": "Bars, lines and pies from small parts", "also": ["bar chart", "pie", "graph", "svg"], "size": "lead", "sketch": "chart"},
+      {"slug": "line-chart", "name": "Line Chart", "about": "Several series on one scale", "also": ["graph", "trend", "time series"], "sketch": "chart"},
+      {"slug": "funnel-chart", "name": "Funnel Chart", "about": "Who stayed at each step, and who left", "also": ["conversion", "drop-off"], "sketch": "chart"},
+      {"slug": "sortable-list", "name": "Sortable List", "about": "Rows you drag, or move with the arrow keys", "also": ["drag and drop", "reorder"], "sketch": "list"},
+      {"slug": "task-list", "name": "Task List", "about": "To-dos in groups, done one by one or in bulk", "also": ["todo", "due", "checklist"], "sketch": "list"},
+      {"slug": "checklist", "name": "Checklist", "about": "Things to tick off, and how many are left", "also": ["todo", "tasks"], "sketch": "choice"},
+      {"slug": "timeline", "name": "Timeline", "about": "What happened, in order", "also": ["history", "activity", "agenda"], "sketch": "steps"},
+      {"slug": "kanban-board", "name": "Kanban Board", "about": "Cards that move from stage to stage", "also": ["pipeline", "trello", "columns"], "size": "wide", "sketch": "board"}
+    ]
+  },
+  {
+    "id": "messaging",
+    "name": "Messaging",
+    "short": "Messaging",
+    "about": "People, and what they say to each other.",
+    "components": [
+      {"slug": "conversation", "name": "Conversation", "about": "A whole chat, and you bring the backend", "also": ["chat", "messages", "assistant", "inbox"], "size": "lead", "sketch": "message"},
+      {"slug": "composer", "name": "Composer", "about": "Write, mention, attach, send", "also": ["chat input", "message box", "prompt"], "size": "wide", "sketch": "field"},
+      {"slug": "message-row", "name": "Message Row", "about": "One message, and all you can do with it", "also": ["chat bubble", "reply"], "size": "wide", "sketch": "message"},
+      {"slug": "thread-view", "name": "Thread View", "about": "Replies in order, with who and when", "also": ["comments", "discussion"], "sketch": "message"},
+      {"slug": "thread-summary", "name": "Thread Summary", "about": "Who replied, how many and when", "also": ["replies", "comments"], "sketch": "message"},
+      {"slug": "avatar", "name": "Avatar", "about": "A face, or the initials when there is none", "also": ["user", "profile picture", "photo"], "sketch": "people"},
+      {"slug": "avatar-group", "name": "Avatar Group", "about": "Everyone who is here, in a small space", "also": ["stack", "facepile", "team"], "sketch": "people"},
+      {"slug": "presence-indicator", "name": "Presence Indicator", "about": "Online, away, busy or gone", "also": ["status", "availability", "dot"], "sketch": "people"},
+      {"slug": "reaction-bar", "name": "Reaction Bar", "about": "The reactions under a message, counted", "also": ["emoji", "likes"], "sketch": "badge"},
+      {"slug": "reaction-tray", "name": "Reaction Tray", "about": "The usual reactions, and the rest behind More", "also": ["emoji", "quick reactions"], "sketch": "badge"},
+      {"slug": "emoji-picker", "name": "Emoji Picker", "about": "Every emoji, by category or by name", "also": ["smiley", "stickers"], "sketch": "picker"},
+      {"slug": "emoji-glyph", "name": "Emoji Glyph", "about": "The same emoji on every platform", "also": ["smiley", "animated", "twemoji"], "sketch": "people"},
+      {"slug": "gif-picker", "name": "GIF Picker", "about": "Search and send, from any provider", "also": ["animation", "stickers"], "sketch": "picker"},
+      {"slug": "link-preview", "name": "Link Preview", "about": "What is behind a link, before you click", "also": ["unfurl", "embed", "card"], "sketch": "card"},
+      {"slug": "file-card", "name": "File Card", "about": "A file, its size and how far the upload is", "also": ["attachment", "document", "download"], "sketch": "card"},
+      {"slug": "voice-note", "name": "Voice Note", "about": "A recording you can scrub through", "also": ["audio message", "player", "waveform"], "sketch": "audio"},
+      {"slug": "pinned-bar", "name": "Pinned Bar", "about": "What was pinned, always one click away", "also": ["pin", "announcement"], "sketch": "nav"},
+      {"slug": "jump-to-latest", "name": "Jump to Latest", "about": "Back to the newest message", "also": ["scroll to bottom", "new messages"], "sketch": "button"},
+      {"slug": "markup-text", "name": "Markup Text", "about": "Bold, mentions and safe links in a line of text", "also": ["rich text", "mention", "inline"], "sketch": "text"}
+    ]
+  },
+  {
+    "id": "calls",
+    "name": "Calls and media",
+    "short": "Calls",
+    "about": "Seeing and hearing each other.",
+    "components": [
+      {"slug": "video-stage", "name": "Video Stage", "about": "The people, the screen share and who is speaking", "also": ["meeting", "call", "presentation"], "size": "lead", "sketch": "call"},
+      {"slug": "video-grid", "name": "Video Grid", "about": "Everyone at the size that fits", "also": ["meeting", "participants"], "sketch": "call"},
+      {"slug": "video-tile", "name": "Video Tile", "about": "One person, their name and their microphone", "also": ["participant", "camera"], "sketch": "call"},
+      {"slug": "call-controls", "name": "Call Controls", "about": "Mute, camera, share, leave", "also": ["meeting toolbar", "microphone"], "size": "wide", "sketch": "nav"},
+      {"slug": "pre-call-lobby", "name": "Pre-Call Lobby", "about": "Check the camera and microphone before you join", "also": ["green room", "device check"], "sketch": "call"},
+      {"slug": "incoming-call-card", "name": "Incoming Call Card", "about": "Someone is calling: take it or not", "also": ["ringing", "accept", "decline"], "sketch": "card"},
+      {"slug": "audio-room", "name": "Audio Room", "about": "Faces that light up as they speak", "also": ["voice chat", "spaces"], "sketch": "people"},
+      {"slug": "live-captions", "name": "Live Captions", "about": "The words, while they are being said", "also": ["subtitles", "accessibility"], "size": "wide", "sketch": "text"},
+      {"slug": "live-transcript", "name": "Live Transcript", "about": "Who said what, as they say it", "also": ["speech to text", "notes"], "sketch": "message"},
+      {"slug": "floating-reactions", "name": "Floating Reactions", "about": "Emoji that rise and fade over a call", "also": ["emoji burst", "applause"], "sketch": "people"},
+      {"slug": "voice-pill", "name": "Voice Pill", "about": "Who is speaking, and how loud", "also": ["assistant", "microphone", "speaking"], "sketch": "audio"},
+      {"slug": "waveform", "name": "Waveform", "about": "Sound as a moving shape", "also": ["audio", "visualizer", "recording"], "size": "wide", "sketch": "audio"},
+      {"slug": "level-bars", "name": "Level Bars", "about": "Is the microphone picking me up?", "also": ["audio meter", "volume", "vu"], "sketch": "audio"},
+      {"slug": "video-player", "name": "Video Player", "about": "Play, scrub, full screen", "also": ["media", "movie"], "sketch": "call"}
+    ]
+  },
+  {
+    "id": "code",
+    "name": "Code and content",
+    "short": "Code",
+    "about": "What people read, write and run.",
+    "components": [
+      {"slug": "code-editor", "name": "Code Editor", "about": "A quiet place to write a few lines of code", "also": ["ide", "snippet", "playground"], "size": "wide", "sketch": "code"},
+      {"slug": "code-block", "name": "Code Block", "about": "Code on a page, with a header if you like", "also": ["snippet", "pre", "example"], "sketch": "code"},
+      {"slug": "diff-viewer", "name": "Diff Viewer", "about": "Before and after, side by side or in line", "also": ["compare", "changes", "review", "monaco"], "size": "lead", "sketch": "code"},
+      {"slug": "file-tree", "name": "File Tree", "about": "Folders and files, by mouse or keyboard", "also": ["explorer", "treeview", "directory"], "sketch": "list"},
+      {"slug": "editor-tabs", "name": "Editor Tabs", "about": "Open files, and which ones are not saved", "also": ["ide", "tab bar"], "sketch": "nav"},
+      {"slug": "editor-status-bar", "name": "Editor Status Bar", "about": "Line, column and language", "also": ["ide", "footer"], "sketch": "nav"},
+      {"slug": "terminal", "name": "Terminal", "about": "What the program printed", "also": ["console", "output", "shell", "log"], "size": "wide", "sketch": "code"},
+      {"slug": "test-results", "name": "Test Results", "about": "What passed, what failed and why", "also": ["unit tests", "ci", "assertions"], "sketch": "list"},
+      {"slug": "markdown-renderer", "name": "Markdown Renderer", "about": "Markdown as finished text", "also": ["md", "prose", "article"], "sketch": "text"},
+      {"slug": "rich-editor", "name": "Rich Editor", "about": "The engine of a text editor: you draw the toolbar", "also": ["wysiwyg", "contenteditable", "headless"], "sketch": "text"},
+      {"slug": "highlight-text", "name": "Highlight Text", "about": "Marks the words that match", "also": ["search", "mark", "find"], "sketch": "text"},
+      {"slug": "slide-viewer", "name": "Slide Viewer", "about": "Slides, one after the other", "also": ["presentation", "deck", "powerpoint"], "sketch": "media"},
+      {"slug": "sandbox-frame", "name": "Sandbox Frame", "about": "Other people's HTML, safely behind glass", "also": ["iframe", "email", "untrusted"], "sketch": "media"},
+      {"slug": "content-protection", "name": "Content Protection", "about": "A watermark, and no easy copying", "also": ["copyright", "right click", "watermark"], "sketch": "media"},
+      {"slug": "logger", "name": "Logger", "about": "Errors and events, with a privacy policy in between", "also": ["telemetry", "analytics", "tracing", "headless"], "sketch": "code"}
+    ]
+  },
+  {
+    "id": "canvas",
+    "name": "Canvas",
+    "short": "Canvas",
+    "about": "Surfaces you pan, zoom and draw on.",
+    "components": [
+      {"slug": "flow-editor", "name": "Flow Editor", "about": "Boxes you move, and the arrows that follow", "also": ["diagram", "nodes", "flowchart"], "size": "lead", "sketch": "canvas"},
+      {"slug": "infinite-canvas", "name": "Infinite Canvas", "about": "A surface without edges", "also": ["pan", "zoom", "whiteboard"], "size": "wide", "sketch": "canvas"},
+      {"slug": "sticky-note", "name": "Sticky Note", "about": "A thought on coloured paper", "also": ["post-it", "whiteboard"], "sketch": "note"},
+      {"slug": "graph-view", "name": "Graph View", "about": "What depends on what", "also": ["network", "nodes", "knowledge graph"], "size": "wide", "sketch": "canvas"},
+      {"slug": "hierarchy-canvas", "name": "Hierarchy Canvas", "about": "A tree of cards, down or across", "also": ["org chart", "tree", "connectors"], "sketch": "canvas"},
+      {"slug": "mini-map", "name": "Mini Map", "about": "The whole board in a corner", "also": ["overview", "navigator"], "sketch": "canvas"},
+      {"slug": "live-cursors", "name": "Live Cursors", "about": "Where everyone else is pointing", "also": ["multiplayer", "collaboration", "presence"], "sketch": "canvas"}
+    ]
+  },
+  {
+    "id": "marketing",
+    "name": "Marketing",
+    "short": "Marketing",
+    "about": "Pages that explain and sell.",
+    "components": [
+      {"slug": "pricing-card", "name": "Pricing Card", "about": "A plan, what is in it and what it costs", "also": ["tier", "subscription", "plans"], "size": "lead", "sketch": "card"},
+      {"slug": "section-head", "name": "Section Head", "about": "A kicker, a title and a line of text", "also": ["heading", "landing page"], "sketch": "text"},
+      {"slug": "numbered-steps", "name": "Numbered Steps", "about": "How it works, in order", "also": ["how it works", "process"], "size": "wide", "sketch": "steps"},
+      {"slug": "audience-feature-card", "name": "Audience Feature Card", "about": "What is in it for whom", "also": ["persona", "features"], "sketch": "card"},
+      {"slug": "brand-network-cell", "name": "Brand Network Cell", "about": "The other products in the family", "also": ["related products", "cross-promotion"], "sketch": "card"},
+      {"slug": "marquee-strip", "name": "Marquee Strip", "about": "Names that scroll past, or stand still", "also": ["logos", "ticker", "partners"], "size": "wide", "sketch": "nav"},
+      {"slug": "animated-text", "name": "Animated Text", "about": "Words that take turns, or type themselves", "also": ["typewriter", "rotating words", "headline"], "sketch": "text"}
+    ]
+  }
+]

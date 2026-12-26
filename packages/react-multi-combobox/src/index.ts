@@ -5,3 +5,19 @@ export {
   type MultiComboboxFilter,
   type MultiComboboxMessages,
 } from './multi-combobox.js'
+
+export {
+  multiComboboxFieldVariants,
+  multiComboboxChipListClass,
+  multiComboboxChipClass,
+  multiComboboxChipLabelClass,
+  multiComboboxChipRemoveClass,
+  multiComboboxInputClass,
+  multiComboboxPopoverClass,
+  multiComboboxListboxClass,
+  multiComboboxOptionVariants,
+  multiComboboxOptionLabelClass,
+  multiComboboxCheckClass,
+  multiComboboxTokens,
+  multiComboboxVariants,
+} from '@refraction-ui/multi-combobox'

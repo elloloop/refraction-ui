@@ -16,24 +16,14 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
 
 const { shape, width, height, animate, class: className, style, ...props } = Astro.props
 const api = createSkeleton({ shape, animate })
-const classes = cn(skeletonVariants({ shape }), className)
+const classes = cn(skeletonVariants({ shape, animate: animate === false ? 'false' : 'true' }), className)
 
-const styleObj: Record<string, string | number> = {}
-if (width !== undefined) styleObj.width = width
-if (height !== undefined) styleObj.height = height
-
-// Merge any existing inline styles
-const existingStyle = typeof style === 'string' ? style : ''
-const extraStyle = Object.entries(styleObj)
-  .map(([k, v]) => `${k}: ${typeof v === 'number' ? `${v}px` : v}`)
-  .join('; ')
-const mergedStyle = [existingStyle, extraStyle].filter(Boolean).join('; ') || undefined
+const pixels = (value?: string | number) => (typeof value === 'number' ? `${value}px` : value)
+const size = { width: pixels(width), height: pixels(height) }
 ---
 
 <div
   class={classes}
-  style={mergedStyle}
-  {...api.ariaProps}
-  {...api.dataAttributes}
-  {...props}
+  style={typeof style === 'string' ? [size, style] : { ...size, ...style }}
+  {...{ ...api.ariaProps, ...api.dataAttributes, ...props }}
 />

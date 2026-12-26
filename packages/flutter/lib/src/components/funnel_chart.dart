@@ -1,8 +1,90 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import '../internal/funnel_math.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
-import '../theme/refraction_theme_data.dart';
+
+/// The look of a [RefractionFunnelChart]. What a field leaves out comes from
+/// the theme's tokens; a text style is laid over the one they give.
+class RefractionFunnelChartStyle
+    extends RefractionComponentStyle<RefractionFunnelChartStyle> {
+  /// Behind a step. Defaults to [RefractionColors.card].
+  final Color? backgroundColor;
+
+  /// The outline of a step. Defaults to [RefractionColors.border].
+  final Color? borderColor;
+
+  /// The thickness of the outline.
+  final double? borderWidth;
+
+  /// The corners of a step.
+  final BorderRadius? borderRadius;
+
+  /// The room around the content of a step.
+  final EdgeInsetsGeometry? padding;
+
+  /// The room between number, name and figures.
+  final double? gap;
+
+  /// The bar of a step. Defaults to a tint of [RefractionColors.primary].
+  final Color? barColor;
+
+  /// The number of a step.
+  final Color? iconColor;
+
+  /// The name of a step.
+  final TextStyle? labelStyle;
+
+  /// The count of a step.
+  final TextStyle? valueStyle;
+
+  /// The description, the share, and what a step gained.
+  final TextStyle? noteStyle;
+
+  /// How many continued.
+  final TextStyle? conversionStyle;
+
+  /// How many were lost.
+  final TextStyle? droppedStyle;
+
+  /// Creates a style. Everything is optional.
+  const RefractionFunnelChartStyle({
+    this.backgroundColor,
+    this.borderColor,
+    this.borderWidth,
+    this.borderRadius,
+    this.padding,
+    this.gap,
+    this.barColor,
+    this.iconColor,
+    this.labelStyle,
+    this.valueStyle,
+    this.noteStyle,
+    this.conversionStyle,
+    this.droppedStyle,
+  });
+
+  @override
+  RefractionFunnelChartStyle merge(RefractionFunnelChartStyle? other) {
+    if (other == null) return this;
+    return RefractionFunnelChartStyle(
+      backgroundColor: backgroundColor ?? other.backgroundColor,
+      borderColor: borderColor ?? other.borderColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      borderRadius: borderRadius ?? other.borderRadius,
+      padding: padding ?? other.padding,
+      gap: gap ?? other.gap,
+      barColor: barColor ?? other.barColor,
+      iconColor: iconColor ?? other.iconColor,
+      labelStyle: other.labelStyle?.merge(labelStyle) ?? labelStyle,
+      valueStyle: other.valueStyle?.merge(valueStyle) ?? valueStyle,
+      noteStyle: other.noteStyle?.merge(noteStyle) ?? noteStyle,
+      conversionStyle:
+          other.conversionStyle?.merge(conversionStyle) ?? conversionStyle,
+      droppedStyle: other.droppedStyle?.merge(droppedStyle) ?? droppedStyle,
+    );
+  }
+}
 
 /// One step of a [RefractionFunnelChart].
 @immutable
@@ -66,6 +148,10 @@ class RefractionFunnelChart extends StatelessWidget {
   /// Names the whole chart for a screen reader.
   final String semanticLabel;
 
+  /// The look of this funnel. What it leaves out comes from the
+  /// [RefractionFunnelChartStyle] of the theme, and then from its tokens.
+  final RefractionFunnelChartStyle? style;
+
   /// Creates a funnel.
   const RefractionFunnelChart({
     super.key,
@@ -78,6 +164,7 @@ class RefractionFunnelChart extends StatelessWidget {
     this.droppedLabel = _dropped,
     this.gainedLabel = _gained,
     this.semanticLabel = 'Funnel',
+    this.style,
   }) : assert(
          minBarPercent >= 0 && minBarPercent <= 100,
          'minBarPercent is a percent',
@@ -85,12 +172,13 @@ class RefractionFunnelChart extends StatelessWidget {
 
   static String _share(String percent) => '$percent of top';
   static String _conversion(String percent) => '$percent continue';
-  static String _dropped(String count) => '−$count dropped';
+  static String _dropped(String count) =>
+      count == '0' ? '0 dropped' : '−$count dropped';
   static String _gained(String count) => '+$count added';
 
   @override
   Widget build(BuildContext context) {
-    final theme = context.refractionTheme;
+    final look = _Look.of(context, style);
     final value = formatValue ?? groupThousands;
     final percent = formatPercent ?? (p) => '${p.toStringAsFixed(1)}%';
     final figures = funnelFigures([
@@ -115,6 +203,8 @@ class RefractionFunnelChart extends StatelessWidget {
                 children: [
                   MergeSemantics(
                     child: _Bar(
+                      look: look,
+                      number: i + 1,
                       step: steps[i],
                       value: value(steps[i].value),
                       share: shareLabel(percent(figures[i].shareOfTop)),
@@ -123,7 +213,7 @@ class RefractionFunnelChart extends StatelessWidget {
                   ),
                   if (figures[i].conversion case final conversion?)
                     _transition(
-                      theme,
+                      look,
                       conversionLabel(percent(conversion)),
                       figures[i].dropped!,
                       value,
@@ -137,49 +227,154 @@ class RefractionFunnelChart extends StatelessWidget {
   }
 
   Widget _transition(
-    RefractionThemeData theme,
+    _Look look,
     String conversion,
     num dropped,
     String Function(num) value,
-  ) {
-    final style = theme.textStyle.copyWith(
-      color: theme.colors.mutedForeground,
-      fontSize: 11,
-    );
-    final strong = style.copyWith(fontWeight: FontWeight.w600);
-    return MergeSemantics(
-      child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(18, 6, 0, 6),
-        child: Wrap(
-          spacing: 8,
-          children: [
-            Text(
-              conversion,
-              style: strong.copyWith(color: theme.colors.success),
-            ),
-            ExcludeSemantics(child: Text('·', style: style)),
-            Text(
-              dropped < 0
-                  ? gainedLabel(value(-dropped))
-                  : droppedLabel(value(dropped)),
-              style: dropped < 0
-                  ? strong
-                  : strong.copyWith(color: theme.colors.destructive),
-            ),
-          ],
+  ) => MergeSemantics(
+    child: Padding(
+      padding: look.transitionPadding,
+      child: Wrap(
+        spacing: look.dotGap,
+        children: [
+          Text(conversion, style: look.conversion),
+          ExcludeSemantics(child: Text('·', style: look.note)),
+          Text(
+            dropped < 0
+                ? gainedLabel(value(-dropped))
+                : droppedLabel(value(dropped)),
+            style: dropped > 0 ? look.dropped : look.gained,
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// What a funnel is drawn with, once style, theme style and tokens are joined.
+class _Look {
+  final Decoration background;
+  final Decoration outline;
+  final Color bar;
+
+  /// The least width of a number, so that the names stand in one line.
+  final double numberWidth;
+  final EdgeInsetsGeometry padding;
+  final double gap;
+  final EdgeInsetsGeometry transitionPadding;
+  final double dotGap;
+  final TextStyle number;
+  final TextStyle label;
+  final TextStyle value;
+  final TextStyle note;
+  final TextStyle conversion;
+  final TextStyle dropped;
+  final TextStyle gained;
+
+  const _Look({
+    required this.background,
+    required this.outline,
+    required this.bar,
+    required this.numberWidth,
+    required this.padding,
+    required this.gap,
+    required this.transitionPadding,
+    required this.dotGap,
+    required this.number,
+    required this.label,
+    required this.value,
+    required this.note,
+    required this.conversion,
+    required this.dropped,
+    required this.gained,
+  });
+
+  factory _Look.of(BuildContext context, RefractionFunnelChartStyle? own) {
+    final theme = context.refractionTheme;
+    final colors = theme.colors;
+    final type = theme.resolvedTypography;
+    final themed = theme.componentStyle<RefractionFunnelChartStyle>();
+    final style = own?.merge(themed) ?? themed;
+    final direction = Directionality.of(context);
+    final radius = style?.borderRadius ?? BorderRadius.circular(theme.radiusLg);
+    final padding =
+        style?.padding ??
+        EdgeInsets.symmetric(
+          horizontal: theme.spacingLg,
+          vertical: theme.spacingMd,
+        );
+    final gap = style?.gap ?? theme.spacingMd;
+    final inside = padding.resolve(direction);
+    final numberWidth = MediaQuery.textScalerOf(context).scale(16);
+    final note = type.caption
+        .copyWith(color: colors.mutedForeground)
+        .merge(style?.noteStyle);
+    final strong = note.copyWith(fontWeight: FontWeight.w500);
+    return _Look(
+      background: BoxDecoration(
+        color: style?.backgroundColor ?? colors.card,
+        borderRadius: radius,
+      ),
+      outline: BoxDecoration(
+        borderRadius: radius,
+        border: Border.all(
+          color: style?.borderColor ?? colors.border,
+          width: style?.borderWidth ?? theme.borderWidth,
         ),
       ),
+      bar: style?.barColor ?? colors.primary.withValues(alpha: 0.15),
+      numberWidth: numberWidth,
+      padding: padding,
+      gap: gap,
+      // Under the name of the step: past the padding, the number and the gap.
+      transitionPadding: EdgeInsetsDirectional.fromSTEB(
+        (direction == TextDirection.ltr ? inside.left : inside.right) +
+            numberWidth +
+            gap,
+        theme.spacingSm,
+        0,
+        theme.spacingSm,
+      ),
+      dotGap: theme.spacingSm,
+      number: note.copyWith(
+        color: style?.iconColor ?? colors.primaryText,
+        fontWeight: FontWeight.w600,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+      label: type.body
+          .copyWith(color: colors.foreground, fontWeight: FontWeight.w600)
+          .merge(style?.labelStyle),
+      value: type.body
+          .apply(fontSizeFactor: 8 / 7)
+          .copyWith(
+            color: colors.foreground,
+            fontWeight: FontWeight.w600,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          )
+          .merge(style?.valueStyle),
+      note: note,
+      conversion: strong
+          .copyWith(color: colors.successText)
+          .merge(style?.conversionStyle),
+      dropped: strong
+          .copyWith(color: colors.destructiveText)
+          .merge(style?.droppedStyle),
+      gained: strong,
     );
   }
 }
 
 class _Bar extends StatelessWidget {
+  final _Look look;
+  final int number;
   final RefractionFunnelStep step;
   final String value;
   final String share;
   final double barPercent;
 
   const _Bar({
+    required this.look,
+    required this.number,
     required this.step,
     required this.value,
     required this.share,
@@ -187,89 +382,81 @@ class _Bar extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    final theme = context.refractionTheme;
-    final colors = theme.colors;
-    final radius = BorderRadius.circular(theme.radiusLg);
-    final quiet = theme.textStyle.copyWith(color: colors.mutedForeground);
-    final strong = theme.textStyle.copyWith(
-      color: colors.foreground,
-      fontWeight: FontWeight.w700,
-    );
-
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(color: colors.background, borderRadius: radius),
-      // In front, so that the fill does not paint over the outline.
-      foregroundDecoration: BoxDecoration(
-        borderRadius: radius,
-        border: Border.all(color: colors.border),
-      ),
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: ExcludeSemantics(
-              child: FractionallySizedBox(
-                alignment: AlignmentDirectional.centerStart,
-                widthFactor: barPercent / 100,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: colors.accent,
-                    border: BorderDirectional(
-                      end: BorderSide(color: colors.primary, width: 2),
-                    ),
+  Widget build(BuildContext context) => Container(
+    clipBehavior: Clip.antiAlias,
+    decoration: look.background,
+    // In front, so that the bar does not paint over the outline.
+    foregroundDecoration: look.outline,
+    child: Stack(
+      children: [
+        Positioned.fill(
+          child: ExcludeSemantics(
+            child: FractionallySizedBox(
+              alignment: AlignmentDirectional.centerStart,
+              widthFactor: barPercent / 100,
+              child: DecoratedBox(decoration: BoxDecoration(color: look.bar)),
+            ),
+          ),
+        ),
+        Padding(
+          padding: look.padding,
+          child: Row(
+            spacing: look.gap,
+            children: [
+              // Which step it is. No icon: a chevron looked like a row that
+              // opens. The list says the place to a screen reader.
+              ExcludeSemantics(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minWidth: look.numberWidth),
+                  child: Text(
+                    '$number',
+                    textAlign: TextAlign.center,
+                    style: look.number,
                   ),
                 ),
               ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            child: Row(
-              spacing: 12,
-              children: [
-                ExcludeSemantics(
-                  child: Icon(
-                    Icons.chevron_right,
-                    size: 15,
-                    color: colors.primary,
-                  ),
-                ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(step.label, style: strong.copyWith(fontSize: 13)),
-                      if (step.description case final description?)
-                        Text(description, style: quiet.copyWith(fontSize: 11)),
-                    ],
-                  ),
-                ),
-                Flexible(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        value,
-                        textAlign: TextAlign.end,
-                        style: strong.copyWith(
-                          fontSize: 15,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
+              Expanded(
+                // The figures end at the edge, whatever room they need.
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  spacing: look.gap,
+                  children: [
+                    Flexible(
+                      flex: 3,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(step.label, style: look.label),
+                          if (step.description case final description?)
+                            Text(description, style: look.note),
+                        ],
                       ),
-                      Text(
-                        share,
-                        textAlign: TextAlign.end,
-                        style: quiet.copyWith(fontSize: 10.5),
+                    ),
+                    Flexible(
+                      flex: 2,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            value,
+                            textAlign: TextAlign.end,
+                            style: look.value,
+                          ),
+                          Text(
+                            share,
+                            textAlign: TextAlign.end,
+                            style: look.note,
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
-      ),
-    );
-  }
+        ),
+      ],
+    ),
+  );
 }

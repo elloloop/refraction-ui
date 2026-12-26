@@ -315,7 +315,7 @@ describe('long-press', () => {
   it('fires after the default delay, not before', () => {
     const onLongPress = vi.fn()
     render({ onLongPress })
-    pointer('pointerdown', body(), { clientX: 5, clientY: 5 })
+    pointer('pointerdown', body(), { pointerType: 'touch', clientX: 5, clientY: 5 })
     act(() => vi.advanceTimersByTime(MESSAGE_ROW_LONG_PRESS_DELAY_MS - 1))
     expect(onLongPress).not.toHaveBeenCalled()
     act(() => vi.advanceTimersByTime(1))
@@ -325,7 +325,7 @@ describe('long-press', () => {
   it('honours a custom delay', () => {
     const onLongPress = vi.fn()
     render({ onLongPress, longPressDelay: 800 })
-    pointer('pointerdown', body())
+    pointer('pointerdown', body(), { pointerType: 'touch' })
     act(() => vi.advanceTimersByTime(MESSAGE_ROW_LONG_PRESS_DELAY_MS))
     expect(onLongPress).not.toHaveBeenCalled()
     act(() => vi.advanceTimersByTime(300))
@@ -335,13 +335,13 @@ describe('long-press', () => {
   it('tolerates jitter but is cancelled by a selection drag', () => {
     const onLongPress = vi.fn()
     render({ onLongPress })
-    pointer('pointerdown', body(), { clientX: 0, clientY: 0 })
+    pointer('pointerdown', body(), { pointerType: 'touch', clientX: 0, clientY: 0 })
     pointer('pointermove', body(), { clientX: MESSAGE_ROW_LONG_PRESS_MOVE_TOLERANCE_PX, clientY: 0 })
     act(() => vi.advanceTimersByTime(MESSAGE_ROW_LONG_PRESS_DELAY_MS))
     expect(onLongPress).toHaveBeenCalledTimes(1)
 
     pointer('pointerup', body())
-    pointer('pointerdown', body(), { clientX: 0, clientY: 0 })
+    pointer('pointerdown', body(), { pointerType: 'touch', clientX: 0, clientY: 0 })
     pointer('pointermove', body(), { clientX: 30, clientY: 4 })
     act(() => vi.advanceTimersByTime(MESSAGE_ROW_LONG_PRESS_DELAY_MS * 2))
     expect(onLongPress).toHaveBeenCalledTimes(1)
@@ -350,9 +350,9 @@ describe('long-press', () => {
   it('is cancelled by an early release or a pointercancel (e.g. scroll)', () => {
     const onLongPress = vi.fn()
     render({ onLongPress })
-    pointer('pointerdown', body())
+    pointer('pointerdown', body(), { pointerType: 'touch' })
     pointer('pointerup', body())
-    pointer('pointerdown', body())
+    pointer('pointerdown', body(), { pointerType: 'touch' })
     pointer('pointercancel', body())
     act(() => vi.advanceTimersByTime(MESSAGE_ROW_LONG_PRESS_DELAY_MS * 2))
     expect(onLongPress).not.toHaveBeenCalled()
@@ -361,15 +361,31 @@ describe('long-press', () => {
   it('ignores presses on controls, secondary buttons and tombstones', () => {
     const onLongPress = vi.fn()
     render({ onLongPress, actions: actions() })
-    pointer('pointerdown', button('Reply'))
+    pointer('pointerdown', button('Reply'), { pointerType: 'touch' })
     act(() => vi.advanceTimersByTime(MESSAGE_ROW_LONG_PRESS_DELAY_MS))
     pointer('pointerup', button('Reply'))
-    pointer('pointerdown', body(), { button: 2 })
+    pointer('pointerdown', body(), { pointerType: 'touch', button: 2 })
     act(() => vi.advanceTimersByTime(MESSAGE_ROW_LONG_PRESS_DELAY_MS))
     render({ onLongPress, tombstone: true })
-    pointer('pointerdown', body())
+    pointer('pointerdown', body(), { pointerType: 'touch' })
     act(() => vi.advanceTimersByTime(MESSAGE_ROW_LONG_PRESS_DELAY_MS))
     expect(onLongPress).not.toHaveBeenCalled()
+  })
+
+  it('fires for a held pen, never for a held mouse button', () => {
+    const onLongPress = vi.fn()
+    const onTap = vi.fn()
+    render({ onLongPress, onTap })
+    pointer('pointerdown', body(), { pointerType: 'mouse' })
+    act(() => vi.advanceTimersByTime(MESSAGE_ROW_LONG_PRESS_DELAY_MS * 4))
+    expect(onLongPress).not.toHaveBeenCalled()
+    pointer('pointerup', body())
+    click(body())
+    expect(onTap).toHaveBeenCalledTimes(1)
+
+    pointer('pointerdown', body(), { pointerType: 'pen' })
+    act(() => vi.advanceTimersByTime(MESSAGE_ROW_LONG_PRESS_DELAY_MS))
+    expect(onLongPress).toHaveBeenCalledTimes(1)
   })
 
   it('swallows the click and the touch contextmenu that follow it', () => {

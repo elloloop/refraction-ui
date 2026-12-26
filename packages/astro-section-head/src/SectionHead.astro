@@ -35,7 +35,7 @@ const {
 const { dataAttributes } = createSectionHead({ align })
 ---
 
-<div class={cn(sectionHeadVariants({ align }), className)} {...dataAttributes} {...rest}>
+<div class={cn(sectionHeadVariants({ align }), className)} {...{ ...dataAttributes, ...rest }}>
   {kicker && <p class={sectionHeadKickerClass}>{kicker}</p>}
   <Tag class={sectionHeadTitleClass}>
     {title ?? <slot />}

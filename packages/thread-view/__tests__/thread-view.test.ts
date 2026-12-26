@@ -250,19 +250,19 @@ describe('styles', () => {
   })
 
   it('exports avatar styles', () => {
-    expect(threadAvatarStyles).toContain('rounded-full')
+    expect(threadAvatarStyles).toContain('rounded-[var(--rfr-avatar-radius,var(--avatar-radius,9999px))]')
   })
 
   it('exports author styles', () => {
-    expect(threadAuthorStyles).toContain('font-semibold')
+    expect(threadAuthorStyles).toContain('[font-weight:var(--rfr-thread-view-author-font-weight,600)]')
   })
 
   it('exports timestamp styles', () => {
-    expect(threadTimestampStyles).toContain('text-xs')
+    expect(threadTimestampStyles).toContain('text-[length:var(--rfr-thread-view-meta-font-size,var(--font-size-xs,0.75rem))]')
   })
 
   it('exports body styles', () => {
-    expect(threadBodyStyles).toContain('text-sm')
+    expect(threadBodyStyles).toContain('text-[length:var(--rfr-thread-view-font-size,var(--font-size-sm,0.875rem))]')
   })
 
   it('exports reactions styles', () => {

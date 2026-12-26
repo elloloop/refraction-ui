@@ -70,6 +70,15 @@ export function MessageReplies({ thread, onOpenThread }) {
   )
 }`
 
+const brandCode = `/* Once for the whole app, or on any element around some lines. */
+:root {
+  --rfr-thread-summary-label-fg: hsl(var(--foreground));
+  --rfr-thread-summary-label-font-weight: 600;
+  --rfr-thread-summary-bg-hover: hsl(var(--accent));
+  --rfr-thread-summary-radius: 999px;
+  --rfr-avatar-group-border: hsl(var(--card)); /* the surface behind the faces */
+}`
+
 const code = (text: string) => (
   <code className="text-xs bg-muted px-1 rounded">{text}</code>
 )
@@ -79,7 +88,7 @@ export default function ThreadSummaryPage() {
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
@@ -91,51 +100,40 @@ export default function ThreadSummaryPage() {
       </div>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Basic</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Example</h2>
         <p className="text-sm text-muted-foreground">
-          Stacked replier {code('avatars')}, a {code('label')} and a{' '}
-          {code('detail')}. Click anywhere on the line, or focus it and press
-          Enter or Space, to call {code('onTap')}.
+          Press the line to open the replies. Here {code('semanticLabel')} also says whose message they
+          belong to, for people who cannot see it.
         </p>
-        <ThreadSummaryExamples section="basic" />
+        <ThreadSummaryExamples section="in-message" />
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
+        <InstallCommand frameworkPackages={{ react: '@refraction-ui/react' }} />
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Under a message</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
+        <CodeBlock frameworks={{ react: usageCode }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Size and number of faces</h2>
         <p className="text-sm text-muted-foreground">
-          Give a fuller {code('semanticLabel')} when the visible text needs
-          context for screen-reader users, such as whose message the thread
-          belongs to.
+          {code('avatarSize')} takes the sizes of {code('Avatar')}, here {code('xs')} and then{' '}
+          {code('sm')}. {code('maxAvatars')} says how many faces show at most: 3, unless you change
+          it, as in the last line.
         </p>
-        <ThreadSummaryExamples section="in-message" />
+        <ThreadSummaryExamples section="sizes" />
       </section>
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Narrow rows</h2>
         <p className="text-sm text-muted-foreground">
-          The line wraps the detail onto a second line rather than overflowing
-          a narrow column.
+          In a narrow column the detail moves to a second line; nothing is cut off.
         </p>
         <ThreadSummaryExamples section="narrow" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Avatar size and cap</h2>
-        <p className="text-sm text-muted-foreground">
-          {code('avatarSize')} uses the {code('Avatar')} size scale;{' '}
-          {code('maxAvatars')} (default 3) caps the stack.
-        </p>
-        <ThreadSummaryExamples section="sizes" />
-      </section>
-
-      <section className="space-y-3">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
-        <InstallCommand packageName="@refraction-ui/react" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
-        <CodeBlock code={usageCode} />
       </section>
 
       <section className="space-y-3">
@@ -164,6 +162,19 @@ export default function ThreadSummaryPage() {
             {code('prefers-reduced-motion')}.
           </li>
         </ul>
+      </section>
+
+      <div className="h-px bg-border" />
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          Every colour, corner, size and room is a custom property. What you do not set follows the
+          theme. The faces follow Avatar and AvatarGroup; on a surface other than the page, give the
+          gap between them its colour.
+        </p>
+        <ThreadSummaryExamples section="branded" />
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <div className="h-px bg-border" />

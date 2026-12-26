@@ -2,10 +2,14 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+
+import '../internal/focus_ring.dart';
 import '../internal/label_tooltip.dart';
+import '../internal/menu_look.dart';
 import '../internal/pressable.dart';
 import '../internal/roving_grid.dart';
-import '../theme/refraction_theme.dart';
+import '../theme/refraction_component_style.dart';
+import 'dropdown_menu.dart';
 
 /// One reaction in a [RefractionReactionTray].
 @immutable
@@ -30,6 +34,62 @@ class RefractionReactionOption {
     required this.label,
     this.isActive = false,
   });
+}
+
+/// The look of a [RefractionReactionTray].
+///
+/// What a field leaves out comes from the theme's tokens.
+///
+/// ```dart
+/// RefractionReactionTrayStyle(
+///   menu: RefractionMenuStyle(borderRadius: BorderRadius.circular(32)),
+///   gap: 8,
+/// )
+/// ```
+class RefractionReactionTrayStyle
+    extends RefractionComponentStyle<RefractionReactionTrayStyle> {
+  /// The surface, the corners of a reaction, and what is under the pointer:
+  /// the look that every menu has.
+  final RefractionMenuStyle? menu;
+
+  /// The room between the reactions.
+  final double? gap;
+
+  /// The fill of a reaction that is the reader's.
+  final Color? selectedBackground;
+
+  /// The fill of a reaction that is the reader's, under the pointer.
+  final Color? selectedHoverBackground;
+
+  /// The outline of a reaction that is the reader's.
+  final Color? selectedBorderColor;
+
+  /// The width of that outline.
+  final double? selectedBorderWidth;
+
+  /// Creates a style. Everything is optional.
+  const RefractionReactionTrayStyle({
+    this.menu,
+    this.gap,
+    this.selectedBackground,
+    this.selectedHoverBackground,
+    this.selectedBorderColor,
+    this.selectedBorderWidth,
+  });
+
+  @override
+  RefractionReactionTrayStyle merge(RefractionReactionTrayStyle? other) {
+    if (other == null) return this;
+    return RefractionReactionTrayStyle(
+      menu: menu?.merge(other.menu) ?? other.menu,
+      gap: gap ?? other.gap,
+      selectedBackground: selectedBackground ?? other.selectedBackground,
+      selectedHoverBackground:
+          selectedHoverBackground ?? other.selectedHoverBackground,
+      selectedBorderColor: selectedBorderColor ?? other.selectedBorderColor,
+      selectedBorderWidth: selectedBorderWidth ?? other.selectedBorderWidth,
+    );
+  }
 }
 
 /// A few reactions to choose from, with the rest behind a button.
@@ -82,6 +142,10 @@ class RefractionReactionTray extends StatefulWidget {
   /// The name of the tray for a screen reader.
   final String semanticLabel;
 
+  /// The look of this one tray. What it leaves out comes from the
+  /// [RefractionReactionTrayStyle] of the theme, and then from its tokens.
+  final RefractionReactionTrayStyle? style;
+
   /// Creates a tray of reactions.
   const RefractionReactionTray({
     super.key,
@@ -95,6 +159,7 @@ class RefractionReactionTray extends StatefulWidget {
     this.glyphSize = 24,
     this.autofocus = false,
     this.semanticLabel = 'Reactions',
+    this.style,
   }) : assert(inlineCount >= 0, 'inlineCount must not be negative'),
        assert(cellSize >= 44, 'a finger needs 44 pixels'),
        assert(glyphSize > 0 && glyphSize <= cellSize, 'glyphs fit in a cell');
@@ -104,11 +169,6 @@ class RefractionReactionTray extends StatefulWidget {
 }
 
 class _RefractionReactionTrayState extends State<RefractionReactionTray> {
-  static const double _gap = 4;
-
-  /// The space and the border around the cells, on both sides.
-  static const double _edges = 10;
-
   final _focus = RovingGridFocus();
   late bool _expanded = widget.initiallyExpanded;
   String? _popping;
@@ -142,37 +202,49 @@ class _RefractionReactionTrayState extends State<RefractionReactionTray> {
   }
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final total = widget.options.length;
-      final step = widget.cellSize + _gap;
-      final fit = constraints.hasBoundedWidth
-          ? math.max(1, (constraints.maxWidth - _edges + _gap) ~/ step)
-          : total + 1;
-      // The button for the rest takes a cell of the first row.
-      final wanted = math.min(widget.inlineCount, total);
-      final inline = wanted < total || wanted > fit
-          ? math.min(wanted, fit - 1)
-          : wanted;
-      final overflow = inline < total;
-      final columns = math.max(1, overflow ? inline + 1 : inline);
-      final cells = <Widget Function(FocusNode)>[
-        for (final option in widget.options.take(inline))
-          (node) => _option(option, node),
-        if (overflow) ...[
-          (node) => _toggle(inline, node),
-          if (_expanded)
-            for (final option in widget.options.skip(inline))
-              (node) => _option(option, node),
-        ],
-      ];
-      _focus.resize(cells.length);
-      return _grid(cells, columns);
-    },
-  );
+  Widget build(BuildContext context) {
+    final style = RefractionComponentStyle.resolve(context, widget.style);
+    final look = MenuLook.of(context, style?.menu);
+    final gap = style?.gap ?? look.theme.spacingXs;
+    final edges = look.padding.horizontal + 2 * look.borderWidth;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final total = widget.options.length;
+        final step = widget.cellSize + gap;
+        final fit = constraints.hasBoundedWidth
+            ? math.max(1, (constraints.maxWidth - edges + gap) ~/ step)
+            : total + 1;
+        // The button for the rest takes a cell of the first row.
+        final wanted = math.min(widget.inlineCount, total);
+        final inline = wanted < total || wanted > fit
+            ? math.min(wanted, fit - 1)
+            : wanted;
+        final overflow = inline < total;
+        final columns = math.max(1, overflow ? inline + 1 : inline);
+        Widget option(RefractionReactionOption option, FocusNode node) =>
+            _option(option, node, look, style);
+        final cells = <Widget Function(FocusNode)>[
+          for (final each in widget.options.take(inline))
+            (node) => option(each, node),
+          if (overflow) ...[
+            (node) => _toggle(inline, node, look),
+            if (_expanded)
+              for (final each in widget.options.skip(inline))
+                (node) => option(each, node),
+          ],
+        ];
+        _focus.resize(cells.length);
+        return _grid(cells, columns, look, gap);
+      },
+    );
+  }
 
-  Widget _grid(List<Widget Function(FocusNode)> cells, int columns) {
-    final theme = context.refractionTheme;
+  Widget _grid(
+    List<Widget Function(FocusNode)> cells,
+    int columns,
+    MenuLook look,
+    double gap,
+  ) {
     final direction = Directionality.of(context);
     return Semantics(
       container: true,
@@ -185,22 +257,17 @@ class _RefractionReactionTrayState extends State<RefractionReactionTray> {
         onKeyEvent: (_, event) =>
             _focus.onKey(event, columns: columns, direction: direction),
         child: Container(
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: theme.colors.popover,
-            borderRadius: BorderRadius.circular(theme.radiusLg),
-            border: Border.all(color: theme.colors.border),
-            boxShadow: theme.elevationMd,
-          ),
+          padding: look.padding,
+          decoration: look.surface(),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: _gap,
+            spacing: gap,
             children: [
               for (var row = 0; row < cells.length; row += columns)
                 Row(
                   mainAxisSize: MainAxisSize.min,
-                  spacing: _gap,
+                  spacing: gap,
                   children: [
                     for (
                       var i = row;
@@ -221,14 +288,15 @@ class _RefractionReactionTrayState extends State<RefractionReactionTray> {
     required String label,
     required FocusNode focusNode,
     required VoidCallback onPressed,
-    required Color? background,
-    required Widget child,
-    Color? border,
+    required MenuLook look,
+    required Widget Function(bool hovered) child,
+    Color? background,
+    Color? hoverBackground,
+    BoxBorder? border,
     bool? toggled,
     bool? expanded,
   }) {
-    final theme = context.refractionTheme;
-    final colors = theme.colors;
+    final ringWidth = look.theme.focusRingWidth;
     return LabelTooltip(
       label: label,
       child: Pressable(
@@ -239,86 +307,109 @@ class _RefractionReactionTrayState extends State<RefractionReactionTray> {
           toggled: toggled,
           expanded: expanded,
           child: AnimatedContainer(
-            duration: MediaQuery.disableAnimationsOf(context)
-                ? Duration.zero
-                : const Duration(milliseconds: 150),
+            duration: motionOf(context),
+            curve: look.theme.motionCurve,
             width: widget.cellSize,
             height: widget.cellSize,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: hovered && border == null ? colors.accent : background,
-              borderRadius: BorderRadius.circular(theme.radiusLg),
-              border: Border.all(
-                color: focused ? colors.ring : border ?? Colors.transparent,
-                width: 2,
-              ),
+              color: hovered
+                  ? hoverBackground ?? look.activeBackground
+                  : background,
+              borderRadius: look.itemBorderRadius,
+              border: border,
             ),
-            child: ExcludeSemantics(child: child),
+            // Inside the edge: the reactions stand close, and a ring around
+            // one would touch the next.
+            foregroundDecoration: focusRing(
+              shown: focused,
+              color: look.ringColor,
+              width: ringWidth,
+              borderRadius: look.itemBorderRadius,
+              gap: -ringWidth,
+            ),
+            child: ExcludeSemantics(child: child(hovered)),
           ),
         ),
       ),
     );
   }
 
-  Widget _option(RefractionReactionOption option, FocusNode node) {
-    final theme = context.refractionTheme;
-    final colors = theme.colors;
+  Widget _option(
+    RefractionReactionOption option,
+    FocusNode node,
+    MenuLook look,
+    RefractionReactionTrayStyle? style,
+  ) {
+    final theme = look.theme;
+    final selected = option.isActive;
+    Color tint(double alpha) => Color.alphaBlend(
+      theme.colors.primary.withValues(alpha: alpha),
+      look.background,
+    );
     return _cell(
       label: option.label,
       focusNode: node,
       onPressed: () => _select(option),
-      toggled: option.isActive,
-      background: option.isActive
-          ? colors.primary.withValues(alpha: 0.1)
+      look: look,
+      toggled: selected,
+      background: selected ? style?.selectedBackground ?? tint(0.08) : null,
+      hoverBackground: selected
+          ? style?.selectedHoverBackground ??
+                style?.selectedBackground ??
+                tint(0.16)
           : null,
-      border: option.isActive ? colors.primary : null,
-      child: AnimatedScale(
-        scale: _popping == option.id ? 1.25 : 1,
-        duration: const Duration(milliseconds: 150),
-        curve: Curves.easeOut,
-        // The cell has one size, so the glyph has one as well.
-        child: MediaQuery.withNoTextScaling(
-          child: IconTheme.merge(
-            data: IconThemeData(
-              size: widget.glyphSize,
-              color: colors.foreground,
-            ),
-            child: DefaultTextStyle(
-              style: theme.textStyle.copyWith(
-                color: colors.foreground,
-                fontSize: widget.glyphSize,
-                height: 1,
+      border: selected
+          ? Border.all(
+              color: style?.selectedBorderColor ?? theme.colors.primary,
+              width: style?.selectedBorderWidth ?? look.borderWidth,
+            )
+          : null,
+      child: (hovered) {
+        final ink = hovered && !selected
+            ? look.activeForeground
+            : look.foreground;
+        return AnimatedScale(
+          scale: _popping == option.id ? 1.25 : 1,
+          duration: motionOf(context),
+          curve: theme.motionCurve,
+          // The cell has one size, so the glyph has one as well.
+          child: MediaQuery.withNoTextScaling(
+            child: IconTheme.merge(
+              data: IconThemeData(size: widget.glyphSize, color: ink),
+              child: DefaultTextStyle(
+                style: theme.textStyle.copyWith(
+                  color: ink,
+                  fontSize: widget.glyphSize,
+                  height: 1,
+                ),
+                child: option.glyph,
               ),
-              child: option.glyph,
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
-  Widget _toggle(int index, FocusNode node) {
-    final colors = context.refractionColors;
-    return _cell(
-      label: _expanded ? widget.fewerLabel : widget.moreLabel,
-      focusNode: node,
-      onPressed: () => setState(() {
-        _expanded = !_expanded;
-        _focus.current = index;
-      }),
-      expanded: _expanded,
-      background: colors.muted,
-      child: AnimatedRotation(
-        turns: _expanded ? 0.5 : 0,
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 150),
-        child: Icon(
-          Icons.keyboard_arrow_down,
-          size: 20,
-          color: colors.mutedForeground,
-        ),
+  Widget _toggle(int index, FocusNode node, MenuLook look) => _cell(
+    label: _expanded ? widget.fewerLabel : widget.moreLabel,
+    focusNode: node,
+    onPressed: () => setState(() {
+      _expanded = !_expanded;
+      _focus.current = index;
+    }),
+    look: look,
+    expanded: _expanded,
+    child: (hovered) => AnimatedRotation(
+      turns: _expanded ? 0.5 : 0,
+      duration: motionOf(context),
+      curve: look.theme.motionCurve,
+      child: Icon(
+        Icons.keyboard_arrow_down,
+        size: 20,
+        color: hovered ? look.activeForeground : look.iconColor,
       ),
-    );
-  }
+    ),
+  );
 }

@@ -9,8 +9,12 @@ import {
   computeContextMenuPosition,
   computeContextSubmenuPosition,
   contextMenuContentVariants,
+  contextMenuIndicatorClass,
   contextMenuItemVariants,
   contextMenuLabelVariants,
+  contextMenuSeparatorClass,
+  contextMenuShortcutClass,
+  contextMenuTokens,
   exceedsContextMenuLongPressTolerance,
   findContextMenuTypeaheadIndex,
   getContextMenuElementAnchor,
@@ -22,7 +26,14 @@ import {
   isContextSubmenuCloseKey,
   isContextSubmenuOpenKey,
 } from '../src/index.js'
-import { menuContentVariants, menuItemVariants } from '@refraction-ui/dropdown-menu'
+import {
+  menuContentVariants,
+  menuItemVariants,
+  menuLabelClass,
+  menuSeparatorClass,
+  menuShortcutClass,
+  menuTokens,
+} from '@refraction-ui/dropdown-menu'
 
 const VIEWPORT = { width: 1000, height: 800 }
 const MENU = { width: 200, height: 300 }
@@ -305,14 +316,35 @@ describe('styles', () => {
   })
 
   it('shows a focus-visible ring on rows', () => {
-    expect(contextMenuItemVariants()).toContain('focus-visible:ring-2 focus-visible:ring-ring')
+    expect(contextMenuItemVariants()).toContain('focus-visible:[outline:2px_solid_var(--rfr-menu-ring,hsl(var(--ring)))]')
   })
 
   it('applies destructive tone and inset variants', () => {
-    expect(contextMenuItemVariants({ variant: 'destructive' })).toContain('text-destructive')
-    expect(contextMenuItemVariants()).not.toContain('text-destructive')
-    expect(contextMenuItemVariants({ inset: 'true' })).toContain('pl-8')
-    expect(contextMenuLabelVariants({ inset: 'true' })).toContain('pl-8')
-    expect(contextMenuLabelVariants()).not.toContain('pl-8')
+    expect(contextMenuItemVariants({ variant: 'destructive' })).toContain('--destructive-text')
+    expect(contextMenuItemVariants()).not.toContain('--destructive-text')
+    expect(contextMenuItemVariants({ inset: 'true' })).toContain('pl-[calc(')
+    expect(contextMenuLabelVariants({ inset: 'true' })).toContain('pl-[calc(')
+    expect(contextMenuLabelVariants()).not.toContain('pl-[calc(')
+  })
+
+  it('draws headings, separators and shortcuts as DropdownMenu does', () => {
+    expect(contextMenuLabelVariants()).toContain(menuLabelClass)
+    expect(contextMenuSeparatorClass).toBe(menuSeparatorClass)
+    expect(contextMenuShortcutClass).toBe(menuShortcutClass)
+  })
+})
+
+describe('contextMenuTokens', () => {
+  it('holds every shared menu property and its own', () => {
+    expect(contextMenuTokens.name).toBe('context-menu')
+    expect(contextMenuTokens.tokens).toMatchObject(menuTokens.tokens)
+    expect(contextMenuTokens.tokens['destructive-fg'].variable).toBe('--rfr-context-menu-destructive-fg')
+  })
+
+  it('reads its own properties with the declared fallbacks', () => {
+    const classes = [contextMenuItemVariants({ variant: 'destructive' }), contextMenuIndicatorClass].join(' ')
+    for (const { variable, fallback } of Object.values(contextMenuTokens.tokens)) {
+      if (variable.startsWith('--rfr-context-menu-')) expect(classes).toContain(`var(${variable},${fallback})`)
+    }
   })
 })

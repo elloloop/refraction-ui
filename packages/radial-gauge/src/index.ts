@@ -4,6 +4,10 @@ export {
   polarToCartesian,
   describeArc,
   gaugeStrokeDashoffset,
+  formatGaugeValue,
+  gaugeValueText,
+  gaugeTextScale,
+  gaugeTextTransform,
   resolveZoneTone,
   createRadialGauge,
   GAUGE_SIZE_PX,
@@ -15,12 +19,15 @@ export {
 } from './radial-gauge.js'
 
 export {
+  radialGaugeTokens,
   radialGaugeRootVariants,
   gaugeTrackClass,
   gaugeArcClass,
   gaugeArcToneVariants,
   gaugeLabelClass,
+  gaugeLabelSizeVariants,
   gaugeSublabelClass,
+  gaugeSublabelSizeVariants,
   GAUGE_LABEL_FONT_SIZE,
   GAUGE_SUBLABEL_FONT_SIZE,
 } from './radial-gauge.styles.js'

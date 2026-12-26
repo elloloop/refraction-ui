@@ -1,3 +1,5 @@
+import { PROVIDER_MARKS, type ProviderMark } from './provider-marks.js'
+
 export type SocialProvider = 'google' | 'github' | 'microsoft' | 'apple'
 
 /** "Continue with …" label shown on each provider's button. */
@@ -32,11 +34,14 @@ export interface SocialAuthButtonAPI {
   label: string
   /** Whether the brand mark should render monochrome. */
   mono: boolean
+  /** The brand mark as path data. */
+  mark: ProviderMark
 }
 
 /**
  * Framework-agnostic core for a social sign-in button. Returns the provider
- * label, monochrome hint, and the `data-provider` styling hook. No React/JSX.
+ * label, brand mark, monochrome hint, and the `data-provider` styling hook. No
+ * React/JSX.
  */
 export function createSocialAuthButton(
   props: SocialAuthButtonProps,
@@ -47,5 +52,6 @@ export function createSocialAuthButton(
     dataAttributes: { 'data-provider': provider },
     label: PROVIDER_LABELS[provider],
     mono: PROVIDER_MONO[provider],
+    mark: PROVIDER_MARKS[provider],
   }
 }

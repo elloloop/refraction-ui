@@ -27,6 +27,7 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
+    "@refraction-ui/dropdown-menu": "workspace:*",
     "@refraction-ui/react-dropdown-menu": "workspace:*",
     "@refraction-ui/react-highlight-text": "workspace:*",
     "@refraction-ui/shared": "workspace:*"

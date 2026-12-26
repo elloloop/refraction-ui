@@ -41,6 +41,12 @@ describe('IconButton (SSR)', () => {
     expect(render({ iconSize: 20 })).toContain('width:1.25rem;height:1.25rem')
   })
 
+  it('leaves the glyph size to a class without iconSize, so a brand can set it', () => {
+    const html = render({ size: 'xs' })
+    expect(html).toContain('w-[var(--rfr-icon-button-icon-size-xs,0.875rem)]')
+    expect(html).not.toContain('width:0.875rem')
+  })
+
   it('is a plain button (no aria-pressed) unless pressed is given', () => {
     expect(render()).not.toContain('aria-pressed')
     expect(render({ pressed: true })).toContain('aria-pressed="true"')
@@ -49,22 +55,33 @@ describe('IconButton (SSR)', () => {
   })
 
   it('uses Button variants and maps size onto the square icon sizes', () => {
-    expect(render()).toContain('hover:bg-accent') // ghost default
-    expect(render({ variant: 'destructive' })).toContain('bg-destructive')
-    expect(render()).toContain('h-9 w-9')
-    expect(render({ size: 'sm' })).toContain('h-8 w-8')
-    expect(render({ size: 'xs' })).toContain('h-7 w-7')
+    expect(render()).toContain('hover:bg-[var(--rfr-button-ghost-bg-hover,hsl(var(--accent)))]') // ghost default
+    expect(render({ variant: 'destructive' })).toContain(
+      'bg-[var(--rfr-button-destructive-bg,hsl(var(--destructive)))]',
+    )
+    const square = (height: string) => `h-[${height}] w-[${height}]`
+    expect(render()).toContain(square('var(--rfr-icon-button-height,var(--rfr-button-height,var(--input-height,2.5rem)))'))
+    expect(render({ size: 'sm' })).toContain(
+      square('var(--rfr-icon-button-height-sm,var(--rfr-button-height-sm,max(1.5rem,calc(var(--input-height,2.5rem)-0.5rem))))'),
+    )
+    expect(render({ size: 'xs' })).toContain(
+      square('var(--rfr-icon-button-height-xs,var(--rfr-button-height-xs,max(1.5rem,calc(var(--input-height,2.5rem)-0.75rem))))'),
+    )
   })
 
   it('gives a pressed ghost button a fill plus a non-colour inset cue', () => {
     const html = render({ pressed: true })
-    expect(html).toContain('bg-accent text-accent-foreground shadow-inner')
+    expect(html).toContain(
+      'bg-[var(--rfr-icon-button-bg-pressed,hsl(var(--accent)))] text-[color:var(--rfr-icon-button-fg-pressed,hsl(var(--accent-foreground)))] [box-shadow:var(--rfr-icon-button-shadow-pressed,inset_',
+    )
   })
 
   it('renders a visible focus ring and stops transitions under reduced motion', () => {
     const html = render()
-    expect(html).toContain('focus-visible:ring-2')
-    expect(html).toContain('focus-visible:ring-ring')
+    expect(html).toContain('focus-visible:[outline-offset:2px]')
+    expect(html).toContain(
+      'focus-visible:[outline:2px_solid_var(--rfr-icon-button-ring,var(--rfr-button-ring,hsl(var(--ring))))]',
+    )
     expect(html).toContain('motion-reduce:transition-none')
   })
 

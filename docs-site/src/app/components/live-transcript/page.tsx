@@ -95,99 +95,39 @@ const entries = [
 
 <LiveTranscript entries={entries} class="max-h-96" />`
 
+const brandCode = `/* Once for the whole app, or on any element around some transcripts. */
+:root {
+  --rfr-live-transcript-me-bg: hsl(var(--category-1-wash));
+  --rfr-live-transcript-timestamp-fg: hsl(var(--foreground)/0.75);
+  --rfr-live-transcript-them-bg: transparent;
+  --rfr-live-transcript-bubble-radius: 0px;
+  --rfr-live-transcript-gap: 1.5rem;
+  --rfr-live-transcript-font-size: 1rem;
+}`
+
 export default function LiveTranscriptPage() {
   return (
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Live Transcript</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          A speaker-attributed transcript panel for audio rooms and meetings.
-          Consecutive entries from the same speaker are automatically merged into
-          a single block so the panel stays readable. It can show both sides of
-          a call, interim lines that settle into finals, and follow the live
-          line until the reader scrolls back. The container is a live
-          region (<code className="text-sm bg-muted px-1 rounded">role="log"</code>{' '}
-          <code className="text-sm bg-muted px-1 rounded">aria-live="polite"</code>)
-          so screen readers announce new entries without interrupting the user,
-          and it is focusable so a reader can scroll it from the keyboard (pass{' '}
-          <code className="text-sm bg-muted px-1 rounded">tabIndex=&#123;-1&#125;</code> to opt out).
+          A transcript of a call or a meeting that names each speaker. It shows
+          both sides of a call, lines that are still being heard, and follows the
+          newest line until the reader scrolls back.
         </p>
       </div>
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Basic</h2>
         <p className="text-sm text-muted-foreground">
-          Pass an array of entries; the panel renders each speaker in order.
+          Pass the entries in order; each speaker gets a name and the time they spoke.
         </p>
         <LiveTranscriptExamples section="basic" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Grouped consecutive</h2>
-        <p className="text-sm text-muted-foreground">
-          When the same speaker has multiple consecutive entries, they are merged
-          under one speaker header. Speaker colors can be applied via{' '}
-          <code className="text-xs bg-muted px-1 rounded">speakerColor</code> on
-          each entry.
-        </p>
-        <LiveTranscriptExamples section="grouped" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Compact</h2>
-        <p className="text-sm text-muted-foreground">
-          The <code className="text-xs bg-muted px-1 rounded">compact</code> prop
-          tightens spacing for dense side-panel layouts.
-        </p>
-        <LiveTranscriptExamples section="compact" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Me and them</h2>
-        <p className="text-sm text-muted-foreground">
-          Give each entry a{' '}
-          <code className="text-xs bg-muted px-1 rounded">side</code> of{' '}
-          <code className="text-xs bg-muted px-1 rounded">'me'</code> or{' '}
-          <code className="text-xs bg-muted px-1 rounded">'them'</code> for a two-party
-          call. Your lines sit at the end edge and theirs at the start edge, each
-          in its own bubble and under its speaker name, so the sides read without
-          relying on colour.
-        </p>
-        <LiveTranscriptExamples section="sides" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Interim lines</h2>
-        <p className="text-sm text-muted-foreground">
-          A line marked{' '}
-          <code className="text-xs bg-muted px-1 rounded">interim</code> is still being
-          heard: it is muted with a dotted underline, screen readers hear it as
-          still listening, and it is left out of the log&apos;s announcements while
-          it changes. Pass each recogniser result to{' '}
-          <code className="text-xs bg-muted px-1 rounded">applyTranscriptUpdate</code>:
-          each side keeps one interim line, the final replaces it and is
-          announced once, and finals from both sides are ordered by{' '}
-          <code className="text-xs bg-muted px-1 rounded">startMs</code>.
-        </p>
-        <LiveTranscriptExamples section="interim" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Auto-follow</h2>
-        <p className="text-sm text-muted-foreground">
-          With <code className="text-xs bg-muted px-1 rounded">autoFollow</code> the
-          panel keeps the newest line in view. Scroll up to read back and it
-          stops moving under you; a <strong>Jump to live</strong> control appears
-          at the bottom. Scrolling back down or using the control picks the live
-          line up again. The jump scrolls without animation when reduced motion
-          is preferred. Step through the call below, then scroll up.
-        </p>
-        <LiveTranscriptExamples section="live" />
       </section>
 
       <section className="space-y-3">
@@ -202,6 +142,97 @@ export default function LiveTranscriptPage() {
           The Astro component renders sides and interim lines on the server.
           Auto-follow needs live updates, so it is part of the React component.
         </p>
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Grouped consecutive</h2>
+        <p className="text-sm text-muted-foreground">
+          When the same speaker has multiple consecutive entries, they are merged
+          under one name. Give an entry a{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">speakerColor</code> to
+          tell the names apart.
+        </p>
+        <LiveTranscriptExamples section="grouped" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Compact</h2>
+        <p className="text-sm text-muted-foreground">
+          The <code className="text-xs bg-muted px-1 rounded-sm">compact</code> prop
+          tightens spacing for dense side-panel layouts.
+        </p>
+        <LiveTranscriptExamples section="compact" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Me and them</h2>
+        <p className="text-sm text-muted-foreground">
+          Give each entry a{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">side</code> of{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">'me'</code> or{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">'them'</code> for a two-party
+          call. Your lines sit at the end edge and theirs at the start edge, each
+          in its own bubble and under its speaker name, so the sides read without
+          relying on colour.
+        </p>
+        <LiveTranscriptExamples section="sides" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Interim lines</h2>
+        <p className="text-sm text-muted-foreground">
+          A line marked{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">interim</code> is still being
+          heard: it is muted with a dotted underline, screen readers hear it as
+          still listening, and it is left out of the log&apos;s announcements while
+          it changes. Pass each recogniser result to{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">applyTranscriptUpdate</code>:
+          each side keeps one interim line, the final replaces it and is
+          announced once, and finals from both sides are ordered by{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">startMs</code>.
+        </p>
+        <LiveTranscriptExamples section="interim" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Auto-follow</h2>
+        <p className="text-sm text-muted-foreground">
+          With <code className="text-xs bg-muted px-1 rounded-sm">autoFollow</code> the
+          panel keeps the newest line in view. Scroll up to read back and it
+          stops moving under you; a <strong>Jump to live</strong> control appears
+          at the bottom. Scrolling back down or using the control picks the live
+          line up again. The jump scrolls without animation when reduced motion
+          is preferred. Step through the call below, then scroll up.
+        </p>
+        <LiveTranscriptExamples section="live" />
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Accessibility</h2>
+        <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+          <li>
+            The panel is a live region (<code className="text-xs bg-muted px-1 rounded-sm">role="log"</code>,{' '}
+            <code className="text-xs bg-muted px-1 rounded-sm">aria-live="polite"</code>), so screen readers
+            announce new lines without interrupting.
+          </li>
+          <li>
+            It takes keyboard focus, so it can be scrolled without a mouse. Pass{' '}
+            <code className="text-xs bg-muted px-1 rounded-sm">tabIndex=&#123;-1&#125;</code> to leave it out of the
+            tab order.
+          </li>
+          <li>
+            An interim line is announced only once it is final, and is marked by its underline as well as its colour.
+          </li>
+        </ul>
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          The bubbles, room, names, times and lines are custom properties. Each one left out follows the theme;{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">liveTranscriptTokens</code> lists them all.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <div className="h-px bg-border" />

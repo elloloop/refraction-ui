@@ -5,6 +5,8 @@ export interface CollapsibleProps {
   defaultOpen?: boolean
   onOpenChange?: (open: boolean) => void
   disabled?: boolean
+  /** Prefix for generated ids; an adapter passes a stable one for hydration. */
+  idPrefix?: string
 }
 
 export interface CollapsibleAPI {
@@ -44,7 +46,7 @@ export function createCollapsible(props: CollapsibleProps = {}): CollapsibleAPI 
 
   const isControlled = controlledOpen !== undefined
   let internalOpen = isControlled ? controlledOpen : defaultOpen
-  const contentId = generateId('rfr-collapsible')
+  const contentId = props.idPrefix ? `${props.idPrefix}-content` : generateId('rfr-collapsible')
 
   const setOpen = (next: boolean) => {
     if (disabled) return

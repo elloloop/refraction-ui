@@ -20,7 +20,7 @@ const api = createPresence({ status, showLabel, label })
 const classes = cn(presenceContainerStyles, className)
 ---
 
-<span class={classes} {...api.ariaProps} {...props}>
+<span class={classes} {...{ ...api.ariaProps, ...props }}>
   <span class={presenceDotVariants({ status, size })}></span>
   {api.showLabel && <span class={presenceLabelStyles}>{api.label}</span>}
 </span>

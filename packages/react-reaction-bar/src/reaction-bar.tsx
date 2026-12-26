@@ -4,6 +4,7 @@ import {
   reactionBarStyles,
   reactionPillVariants,
   reactionAddButtonStyles,
+  reactionAddIconStyles,
   reactionOverflowButtonStyles,
   reactionChipStyles,
   reactionTooltipStyles,
@@ -29,6 +30,22 @@ function measureTooltipAlign(tooltip: HTMLElement): ReactorsTooltipAlign {
     direction: getComputedStyle(chip).direction === 'rtl' ? 'rtl' : 'ltr',
   })
 }
+
+/** A smiling face with a plus: a bare plus would read like one more "+N". */
+const AddIcon = (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+    className={reactionAddIconStyles}
+  >
+    <path d="M22 11v1a10 10 0 1 1-9-10M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01M16 5h6M19 2v6" />
+  </svg>
+)
 
 export interface ReactionBarProps {
   reactions: Reaction[]
@@ -189,7 +206,7 @@ export const ReactionBar = React.forwardRef<HTMLDivElement, ReactionBarProps>(
               onAddReaction(event.currentTarget),
             ...api.addButtonAriaProps,
           },
-          '+',
+          AddIcon,
         ),
     )
   },

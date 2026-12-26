@@ -40,7 +40,7 @@ describe('StatsGrid (React)', () => {
 
   it('applies color variant to stat cards', () => {
     const html = renderToString(React.createElement(StatsGrid, { stats }))
-    expect(html).toContain('bg-success/10')
+    expect(html).toContain('--rfr-progress-display-stat-success-bg')
   })
 })
 
@@ -74,11 +74,18 @@ describe('ProgressBar (React)', () => {
     expect(html).toContain('width:100%')
   })
 
+  it('says no more than the maximum, and stays empty without one', () => {
+    const over = renderToString(React.createElement(ProgressBar, { value: 150 }))
+    expect(over).toContain('aria-valuenow="100"')
+    const none = renderToString(React.createElement(ProgressBar, { value: 0, max: 0 }))
+    expect(none).toContain('width:0%')
+  })
+
   it('applies size variant', () => {
     const html = renderToString(
       React.createElement(ProgressBar, { value: 50, size: 'lg' }),
     )
-    expect(html).toContain('h-3')
+    expect(html).toContain('--rfr-progress-display-bar-height-lg')
   })
 })
 
@@ -108,14 +115,14 @@ describe('BadgeDisplay (React)', () => {
     const html = renderToString(
       React.createElement(BadgeDisplay, { badges }),
     )
-    expect(html).toContain('opacity-100')
+    expect(html).toContain('--rfr-progress-display-badge-bg')
   })
 
   it('applies locked variant to locked badges', () => {
     const html = renderToString(
       React.createElement(BadgeDisplay, { badges }),
     )
-    expect(html).toContain('opacity-50')
+    expect(html).toContain('--rfr-progress-display-badge-locked-icon-opacity')
     expect(html).toContain('grayscale')
   })
 
@@ -132,5 +139,14 @@ describe('BadgeDisplay (React)', () => {
     )
     expect(html).toContain('aria-label="First Win: Win your first game"')
     expect(html).toContain('aria-label="Perfect: Get a perfect score (locked)"')
+  })
+
+  it('is a list of badges, whose icons are not read out', () => {
+    const html = renderToString(
+      React.createElement(BadgeDisplay, { badges }),
+    )
+    expect(html.match(/role="list"/g)).toHaveLength(1)
+    expect(html.match(/role="listitem"/g)).toHaveLength(2)
+    expect(html.match(/aria-hidden="true"/g)).toHaveLength(2)
   })
 })

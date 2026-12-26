@@ -1,55 +1,72 @@
 import * as React from 'react'
-import { arcPath } from '@refraction-ui/charts'
+import {
+  chartsClasses,
+  combineDimensions,
+  computePie,
+  formatChartValue,
+  markAttributes,
+  seriesOpacity,
+  NO_MARGIN,
+  SERIES_COLORS,
+} from '@refraction-ui/charts'
+import { usePlot } from './chart-context.js'
+import { ChartSvg } from './svg.js'
+import type { ChartSvgAttributes } from './svg.js'
 
-const DEFAULT_COLORS = [
-  '#4e79a7', '#f28e2b', '#e15759', '#76b7b2',
-  '#59a14f', '#edc948', '#b07aa1', '#ff9da7',
-  '#9c755f', '#bab0ac',
-]
-
-export interface PieChartProps<T = unknown> {
+export interface PieChartProps<T = unknown> extends ChartSvgAttributes {
   data: T[]
   value: (d: T) => number
   width?: number
   height?: number
+  /** Any CSS colours, in the order of the data. The theme's chart colours by default. */
   colors?: string[]
+  /** What a slice stands for. It is said with its value. */
+  label?: (d: T) => string
+  /** What a value says beside its slice and to a screen reader. */
+  formatValue?: (value: number) => string
   className?: string
 }
+
+type SlicesProps<T> = Pick<PieChartProps<T>, 'data' | 'value' | 'colors' | 'label' | 'formatValue'>
 
 export function PieChart<T>({
   data,
   value,
   width = 300,
   height = 300,
-  colors = DEFAULT_COLORS,
-  className,
+  colors,
+  label,
+  formatValue,
+  ...rest
 }: PieChartProps<T>) {
-  const cx = width / 2
-  const cy = height / 2
-  const radius = Math.min(cx, cy) - 10
+  return (
+    <ChartSvg dimensions={combineDimensions({ width, height, margin: NO_MARGIN })} minPlotHeight={0} {...rest}>
+      <Slices data={data} value={value} colors={colors} label={label} formatValue={formatValue} />
+    </ChartSvg>
+  )
+}
 
+function Slices<T>({ data, value, colors, label, formatValue = formatChartValue }: SlicesProps<T>) {
+  const { width, height, transform } = usePlot()
   const values = data.map(value)
-  const total = values.reduce((sum, v) => sum + v, 0)
-
-  let currentAngle = -Math.PI / 2
-
-  const arcs = data.map((_, i) => {
-    const sliceAngle = (values[i] / total) * Math.PI * 2
-    const startAngle = currentAngle
-    const endAngle = currentAngle + sliceAngle
-    currentAngle = endAngle
-    return { startAngle, endAngle, color: colors[i % colors.length] }
-  })
+  const { cx, cy, radius, slices, centers, empty } = computePie(values, width, height)
+  const palette = colors ?? SERIES_COLORS
 
   return (
-    <svg width={width} height={height} className={className}>
-      {arcs.map((arc, i) => (
-        <path
-          key={i}
-          d={arcPath(cx, cy, radius, arc.startAngle, arc.endAngle)}
-          fill={arc.color}
-        />
-      ))}
-    </svg>
+    <g transform={transform}>
+      {empty && <circle className={chartsClasses.empty} cx={cx} cy={cy} r={radius} />}
+      {slices.map((d, i) => {
+        const text = { label: label?.(data[i]), value: formatValue(values[i]) }
+        return (
+          <path
+            key={i}
+            d={d}
+            fill={palette[i % palette.length]}
+            fillOpacity={colors ? undefined : seriesOpacity(i)}
+            {...markAttributes({ ...centers[i], reachX: 0, reachY: 0, ...text })}
+          />
+        )
+      })}
+    </g>
   )
 }

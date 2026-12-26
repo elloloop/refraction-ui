@@ -5,6 +5,8 @@ import {
   toastCloseClass,
   toastContentClass,
   toastDescriptionClass,
+  toastIconClass,
+  toastIconPaths,
   toastTitleClass,
   toastVariants,
   DEFAULT_TOAST_DISMISS_LABEL,
@@ -127,6 +129,35 @@ describe('programmatic toasts (window.__rfr_toast)', () => {
     expect(message.textContent).toBe('Saved')
     expect(lastToast().querySelector('[data-rfr-toast-title]')).toBeNull()
     expect(lastToast().querySelector('[data-rfr-toast-action]')).toBeNull()
+  })
+
+  it('draws the icon of a status in front of the text, and none without a status', () => {
+    mount(TOASTER())
+    for (const variant of ['success', 'error', 'warning'] as const) {
+      showToast({ message: 'Saved', variant })
+      const icon = lastToast().firstElementChild!
+      expect(icon.className).toBe(toastIconClass)
+      expect(icon.getAttribute('aria-hidden')).toBe('true')
+      expect(icon.querySelector('svg path')?.getAttribute('d')).toBe(toastIconPaths[variant])
+    }
+    showToast({ message: 'Saved' })
+    expect(lastToast().querySelector('[data-rfr-toast-icon]')).toBeNull()
+  })
+
+  it('takes a copy of an icon of the caller, or leaves the icon out', () => {
+    mount(TOASTER())
+    const star = document.createElement('b')
+    star.textContent = '★'
+    showToast({ message: 'One', variant: 'success', icon: star })
+    showToast({ message: 'Two', variant: 'success', icon: star })
+    expect(toasts().map((toast) => toast.querySelector('[data-rfr-toast-icon]')?.innerHTML)).toEqual([
+      '<b>★</b>',
+      '<b>★</b>',
+    ])
+    expect(announcer('polite').textContent).toBe('OneTwo')
+
+    showToast({ message: 'Three', variant: 'success', icon: false })
+    expect(lastToast().querySelector('[data-rfr-toast-icon]')).toBeNull()
   })
 
   it('names the dismiss button with the toaster dismissLabel', () => {

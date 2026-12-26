@@ -125,9 +125,9 @@ describe('tooltipContentVariants', () => {
   it('returns base classes', () => {
     const classes = tooltipContentVariants()
     expect(classes).toContain('z-50')
-    expect(classes).toContain('rounded-md')
-    expect(classes).toContain('bg-primary')
-    expect(classes).toContain('text-xs')
+    expect(classes).toContain('rounded-[var(--rfr-tooltip-radius,')
+    expect(classes).toContain('bg-[var(--rfr-tooltip-bg,hsl(var(--primary)))]')
+    expect(classes).toContain('text-[length:var(--rfr-tooltip-font-size,var(--font-size-xs,0.75rem))]')
   })
 
   it('appends custom className', () => {
@@ -252,10 +252,10 @@ describe('createTooltip – contentProps.role is "tooltip"', () => {
 
 describe('tooltipContentVariants – side variants', () => {
   it.each([
-    ['top', 'animate-slide-down-fade'],
-    ['bottom', 'animate-slide-up-fade'],
-    ['left', 'animate-slide-right-fade'],
-    ['right', 'animate-slide-left-fade'],
+    ['top', 'origin-bottom'],
+    ['bottom', 'origin-top'],
+    ['left', 'origin-right'],
+    ['right', 'origin-left'],
   ] as const)('side "%s" produces class "%s"', (side, expected) => {
     const classes = tooltipContentVariants({ side })
     expect(classes).toContain(expected)

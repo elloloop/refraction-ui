@@ -10,6 +10,7 @@
  *   - fallback: shown while loading / when unauthenticated (no roles check)
  *   - unauthorized: shown when user lacks required roles
  */
+import { authGuardMessageClass, authGuardSpinnerClass } from '@refraction-ui/auth'
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
@@ -37,28 +38,8 @@ const rolesJSON = JSON.stringify(roles ?? [])
   <!-- Loading / fallback state (hidden once auth resolves) -->
   <div data-rfr-auth-state="loading">
     <slot name="fallback">
-      <div class="flex items-center justify-center p-8" aria-busy="true" aria-label="Checking authentication">
-        <svg
-          class="animate-spin h-6 w-6"
-          xmlns="http://www.w3.org/2000/svg"
-          fill="none"
-          viewBox="0 0 24 24"
-          aria-hidden="true"
-        >
-          <circle
-            class="opacity-25"
-            cx="12"
-            cy="12"
-            r="10"
-            stroke="currentColor"
-            stroke-width="4"
-          />
-          <path
-            class="opacity-75"
-            fill="currentColor"
-            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-          />
-        </svg>
+      <div class={authGuardMessageClass} role="status" aria-busy="true" aria-label="Checking authentication">
+        <span class={authGuardSpinnerClass} aria-hidden="true"></span>
       </div>
     </slot>
   </div>
@@ -71,7 +52,7 @@ const rolesJSON = JSON.stringify(roles ?? [])
   <!-- Unauthorized (hidden unless roles check fails) -->
   <div data-rfr-auth-state="unauthorized" style="display:none;">
     <slot name="unauthorized">
-      <div class="flex items-center justify-center p-8 text-muted-foreground" role="alert">
+      <div class={authGuardMessageClass} role="alert">
         <p>You do not have permission to view this content.</p>
       </div>
     </slot>
@@ -80,54 +61,47 @@ const rolesJSON = JSON.stringify(roles ?? [])
 
 <script is:inline>
   ;(function () {
-    document.querySelectorAll('[data-rfr-auth-guard]').forEach(function (guard) {
-      var redirect = guard.getAttribute('data-rfr-auth-redirect')
+    // Each guard brings this script; the first one looks after them all.
+    if (window.__rfr_auth_guards) return window.__rfr_auth_guards()
+
+    var user = null
+    var known = false
+
+    function show(guard) {
       var roles = []
       try {
         roles = JSON.parse(guard.getAttribute('data-rfr-auth-roles') || '[]')
       } catch (_) { /* */ }
-
-      var loadingEl = guard.querySelector('[data-rfr-auth-state="loading"]')
-      var authedEl = guard.querySelector('[data-rfr-auth-state="authenticated"]')
-      var unauthEl = guard.querySelector('[data-rfr-auth-state="unauthorized"]')
-
-      function showState(state) {
-        if (loadingEl) loadingEl.style.display = state === 'loading' ? '' : 'none'
-        if (authedEl) authedEl.style.display = state === 'authenticated' ? '' : 'none'
-        if (unauthEl) unauthEl.style.display = state === 'unauthorized' ? '' : 'none'
+      var redirect = guard.getAttribute('data-rfr-auth-redirect')
+      if (!user && redirect) {
+        window.location.href = redirect
+        return
       }
-
-      function hasAnyRole(user, requiredRoles) {
-        if (!requiredRoles || requiredRoles.length === 0) return true
-        if (!user || !user.roles) return false
-        return requiredRoles.some(function (r) { return user.roles.indexOf(r) !== -1 })
-      }
-
-      function handleAuth(user) {
-        if (!user) {
-          if (redirect) {
-            window.location.href = redirect
-          } else {
-            showState('loading')
-          }
-          return
-        }
-        if (roles.length > 0 && !hasAnyRole(user, roles)) {
-          showState('unauthorized')
-          return
-        }
-        showState('authenticated')
-      }
-
-      // Listen for custom auth events dispatched by the auth system
-      window.addEventListener('rfr:auth:state', function (e) {
-        handleAuth(e.detail && e.detail.user)
+      var allowed = roles.length === 0 || (user && user.roles && roles.some(function (role) { return user.roles.indexOf(role) !== -1 }))
+      var state = !user ? 'loading' : allowed ? 'authenticated' : 'unauthorized'
+      Array.prototype.forEach.call(guard.children, function (part) {
+        part.style.display = part.getAttribute('data-rfr-auth-state') === state ? '' : 'none'
       })
+    }
 
-      // Check if auth state is already available
-      if (window.__rfr_auth && window.__rfr_auth._ready) {
-        handleAuth(window.__rfr_auth.user)
-      }
+    function showAll() {
+      if (known) document.querySelectorAll('[data-rfr-auth-guard]').forEach(show)
+    }
+
+    // What the auth system says, by its event or because it was there first.
+    window.addEventListener('rfr:auth:state', function (e) {
+      user = (e.detail && e.detail.user) || null
+      known = true
+      showAll()
     })
+    window.__rfr_auth_guards = function () {
+      if (window.__rfr_auth && window.__rfr_auth._ready) {
+        user = window.__rfr_auth.user || null
+        known = true
+      }
+      showAll()
+    }
+    document.addEventListener('astro:after-swap', window.__rfr_auth_guards)
+    window.__rfr_auth_guards()
   })()
 </script>

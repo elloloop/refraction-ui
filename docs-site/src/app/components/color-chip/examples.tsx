@@ -2,6 +2,8 @@
 
 import * as React from 'react'
 import { ColorChip, COLOR_CHIP_CATEGORIES, colorFor } from '@refraction-ui/react-color-chip'
+import { Button } from '@refraction-ui/react-button'
+import { Input } from '@refraction-ui/react-input'
 
 export type ColorChipExampleSection = 'basic' | 'hint' | 'editable' | 'palette' | 'transcript'
 
@@ -9,7 +11,7 @@ interface ColorChipExamplesProps {
   section: ColorChipExampleSection
 }
 
-const frame = 'rounded-xl border border-border bg-card p-8'
+const frame = 'rounded-xl border border-border bg-card p-4 sm:p-8'
 
 const SPEAKERS = ['Ada Lovelace', 'Grace Hopper', 'Alan Turing', 'Katherine Johnson']
 
@@ -84,19 +86,17 @@ function EditableExample() {
         <label className="sr-only" htmlFor="color-chip-rename">
           Speaker name
         </label>
-        <input
+        <Input
           id="color-chip-rename"
+          size="sm"
           autoFocus
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
-          className="h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          className="w-52"
         />
-        <button
-          type="submit"
-          className="h-9 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-        >
+        <Button type="submit" size="sm">
           Save
-        </button>
+        </Button>
       </form>
     )
   }

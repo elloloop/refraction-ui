@@ -4,8 +4,11 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../internal/button_look.dart';
 import '../internal/clock_text.dart';
+import '../internal/even_or_stacked.dart';
 import '../internal/pressable.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'avatar.dart';
 
@@ -31,6 +34,147 @@ enum RefractionIncomingCallLayout {
 
   /// The whole content of a small window of its own.
   window,
+}
+
+/// The look of a [RefractionIncomingCallCard]. What a field leaves out comes
+/// from the theme's tokens.
+class RefractionIncomingCallCardStyle
+    extends RefractionComponentStyle<RefractionIncomingCallCardStyle> {
+  /// The surface. Defaults to [RefractionColors.card].
+  final Color? background;
+
+  /// The outline of the overlay. Defaults to [RefractionColors.border].
+  final Color? borderColor;
+
+  /// The width of the outline.
+  final double? borderWidth;
+
+  /// The corners of the overlay. A window has none.
+  final BorderRadius? borderRadius;
+
+  /// The shadow of the overlay.
+  final List<BoxShadow>? shadow;
+
+  /// How wide the overlay grows.
+  final double? width;
+
+  /// The room inside the edge.
+  final EdgeInsetsGeometry? padding;
+
+  /// The room between avatar, text, time left and buttons.
+  final double? gap;
+
+  /// The caller's name.
+  final TextStyle? titleStyle;
+
+  /// What kind of call it is, and where it is from.
+  final TextStyle? descriptionStyle;
+
+  /// The width and height of the avatar.
+  final double? avatarSize;
+
+  /// The ring around the avatar and its pulse while it rings. Defaults to
+  /// [RefractionColors.primary].
+  final Color? haloColor;
+
+  /// The width of the ring around the avatar.
+  final double? haloWidth;
+
+  /// The time left, in the bar. Defaults to [RefractionColors.primary].
+  final Color? barColor;
+
+  /// The time gone, in the bar. Defaults to [RefractionColors.muted].
+  final Color? barTrackColor;
+
+  /// The height of the bar.
+  final double? barHeight;
+
+  /// The least height of the buttons.
+  final double? buttonHeight;
+
+  /// The corners of the buttons. Defaults to fully round.
+  final BorderRadius? buttonRadius;
+
+  /// The words on the buttons.
+  final TextStyle? buttonTextStyle;
+
+  /// The fill of Accept. Defaults to [RefractionColors.success].
+  final Color? acceptColor;
+
+  /// The words and the icon on Accept.
+  final Color? acceptForeground;
+
+  /// The fill of Decline. Defaults to [RefractionColors.destructive].
+  final Color? declineColor;
+
+  /// The words and the icon on Decline.
+  final Color? declineForeground;
+
+  /// The ring around whatever has the keyboard's focus.
+  final Color? focusRingColor;
+
+  /// Creates a style. Everything is optional.
+  const RefractionIncomingCallCardStyle({
+    this.background,
+    this.borderColor,
+    this.borderWidth,
+    this.borderRadius,
+    this.shadow,
+    this.width,
+    this.padding,
+    this.gap,
+    this.titleStyle,
+    this.descriptionStyle,
+    this.avatarSize,
+    this.haloColor,
+    this.haloWidth,
+    this.barColor,
+    this.barTrackColor,
+    this.barHeight,
+    this.buttonHeight,
+    this.buttonRadius,
+    this.buttonTextStyle,
+    this.acceptColor,
+    this.acceptForeground,
+    this.declineColor,
+    this.declineForeground,
+    this.focusRingColor,
+  });
+
+  @override
+  RefractionIncomingCallCardStyle merge(
+    RefractionIncomingCallCardStyle? other,
+  ) {
+    if (other == null) return this;
+    return RefractionIncomingCallCardStyle(
+      background: background ?? other.background,
+      borderColor: borderColor ?? other.borderColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      borderRadius: borderRadius ?? other.borderRadius,
+      shadow: shadow ?? other.shadow,
+      width: width ?? other.width,
+      padding: padding ?? other.padding,
+      gap: gap ?? other.gap,
+      titleStyle: other.titleStyle?.merge(titleStyle) ?? titleStyle,
+      descriptionStyle:
+          other.descriptionStyle?.merge(descriptionStyle) ?? descriptionStyle,
+      avatarSize: avatarSize ?? other.avatarSize,
+      haloColor: haloColor ?? other.haloColor,
+      haloWidth: haloWidth ?? other.haloWidth,
+      barColor: barColor ?? other.barColor,
+      barTrackColor: barTrackColor ?? other.barTrackColor,
+      barHeight: barHeight ?? other.barHeight,
+      buttonHeight: buttonHeight ?? other.buttonHeight,
+      buttonRadius: buttonRadius ?? other.buttonRadius,
+      buttonTextStyle:
+          other.buttonTextStyle?.merge(buttonTextStyle) ?? buttonTextStyle,
+      acceptColor: acceptColor ?? other.acceptColor,
+      acceptForeground: acceptForeground ?? other.acceptForeground,
+      declineColor: declineColor ?? other.declineColor,
+      declineForeground: declineForeground ?? other.declineForeground,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+    );
+  }
 }
 
 /// A ringing call, with Accept and Decline.
@@ -102,6 +246,10 @@ class RefractionIncomingCallCard extends StatefulWidget {
   /// The words for the time left, given as `m:ss`.
   final String Function(String time) countdownLabel;
 
+  /// The look of this one card. What it leaves out comes from the
+  /// [RefractionIncomingCallCardStyle] of the theme, and then from its tokens.
+  final RefractionIncomingCallCardStyle? style;
+
   /// Creates a ringing call.
   const RefractionIncomingCallCard({
     super.key,
@@ -122,6 +270,7 @@ class RefractionIncomingCallCard extends StatefulWidget {
     this.acceptLabel = 'Accept',
     this.declineLabel = 'Decline',
     this.countdownLabel = _endsIn,
+    this.style,
   });
 
   static String _endsIn(String time) => 'Ends in $time';
@@ -136,7 +285,7 @@ class _RefractionIncomingCallCardState extends State<RefractionIncomingCallCard>
   final _node = FocusNode(debugLabel: 'incoming call');
   late final _pulse = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1200),
+    duration: const Duration(milliseconds: 1500),
   );
   Timer? _ticker;
 
@@ -243,16 +392,17 @@ class _RefractionIncomingCallCardState extends State<RefractionIncomingCallCard>
     RefractionIncomingCallKind.video => Icons.videocam,
   };
 
-  Widget _avatar(BuildContext context) {
-    final colors = context.refractionColors;
-    final initials = widget.callerName
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((word) => word.isNotEmpty)
-        .take(2)
-        .map((word) => word.characters.first)
-        .join();
-    const size = 72.0;
+  Widget _avatar(BuildContext context, RefractionIncomingCallCardStyle? look) {
+    final theme = context.refractionTheme;
+    final colors = theme.colors;
+    final avatar = theme.componentStyle<RefractionAvatarStyle>();
+    final halo = look?.haloColor ?? colors.primary;
+    final haloWidth = look?.haloWidth ?? 4;
+    // The gap between the picture and its ring.
+    const gap = 2.0;
+    final corners =
+        (avatar?.borderRadius ?? BorderRadius.circular(theme.radiusPill)) +
+        BorderRadius.all(Radius.circular(gap + haloWidth));
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final pulsing = !_expired && !reduceMotion;
     if (pulsing && !_pulse.isAnimating) {
@@ -268,34 +418,33 @@ class _RefractionIncomingCallCardState extends State<RefractionIncomingCallCard>
           if (pulsing)
             Positioned.fill(
               child: ScaleTransition(
-                scale: Tween<double>(begin: 1, end: 1.5).animate(_pulse),
+                scale: Tween<double>(begin: 0.9, end: 1.5).animate(_pulse),
                 child: FadeTransition(
                   opacity: Tween<double>(begin: 0.4, end: 0).animate(_pulse),
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: colors.primary,
+                      color: halo,
+                      borderRadius: corners,
                     ),
                   ),
                 ),
               ),
             ),
           Container(
-            padding: const EdgeInsets.all(2),
+            // The ring keeps its room when the time is up, so nothing moves.
+            padding: const EdgeInsets.all(gap),
             decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: colors.card,
+              color: look?.background ?? colors.card,
+              borderRadius: corners,
               border: Border.all(
-                width: _expired ? 2 : 4,
-                color: _expired
-                    ? colors.border
-                    : colors.primary.withValues(alpha: 0.3),
+                width: haloWidth,
+                color: _expired ? colors.border : halo.withValues(alpha: 0.3),
               ),
             ),
             child: RefractionAvatar(
               imageUrl: widget.imageUrl,
-              fallbackText: initials,
-              size: size,
+              fallbackText: widget.callerName,
+              size: look?.avatarSize ?? 72,
             ),
           ),
         ],
@@ -303,7 +452,11 @@ class _RefractionIncomingCallCardState extends State<RefractionIncomingCallCard>
     );
   }
 
-  Widget _countdown(BuildContext context, Duration left) {
+  Widget _countdown(
+    BuildContext context,
+    Duration left,
+    RefractionIncomingCallCardStyle? look,
+  ) {
     final theme = context.refractionTheme;
     final colors = theme.colors;
     final total = _total;
@@ -311,14 +464,13 @@ class _RefractionIncomingCallCardState extends State<RefractionIncomingCallCard>
     final shown = Duration(seconds: (left.inMilliseconds / 1000).ceil());
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     return Column(
-      spacing: 6,
+      spacing: theme.spacingSm,
       children: [
         Text(
           widget.countdownLabel(clockText(shown)),
           textAlign: TextAlign.center,
-          style: theme.textStyle.copyWith(
-            fontSize: 12,
-            color: colors.mutedForeground,
+          style: theme.resolvedTypography.caption.copyWith(
+            color: look?.descriptionStyle?.color ?? colors.mutedForeground,
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
@@ -327,8 +479,8 @@ class _RefractionIncomingCallCardState extends State<RefractionIncomingCallCard>
             child: ClipRRect(
               borderRadius: BorderRadius.circular(theme.radiusPill),
               child: Container(
-                height: 4,
-                color: colors.muted,
+                height: look?.barHeight ?? 4,
+                color: look?.barTrackColor ?? colors.muted,
                 alignment: AlignmentDirectional.centerStart,
                 child: AnimatedFractionallySizedBox(
                   duration: reduceMotion
@@ -340,7 +492,7 @@ class _RefractionIncomingCallCardState extends State<RefractionIncomingCallCard>
                     left.inMicroseconds / total.inMicroseconds,
                   ),
                   heightFactor: 1,
-                  child: ColoredBox(color: colors.primary),
+                  child: ColoredBox(color: look?.barColor ?? colors.primary),
                 ),
               ),
             ),
@@ -351,6 +503,7 @@ class _RefractionIncomingCallCardState extends State<RefractionIncomingCallCard>
 
   Widget _button(
     BuildContext context, {
+    required RefractionIncomingCallCardStyle? look,
     required IconData icon,
     required String label,
     required Color color,
@@ -358,36 +511,37 @@ class _RefractionIncomingCallCardState extends State<RefractionIncomingCallCard>
     required VoidCallback onPressed,
   }) {
     final theme = context.refractionTheme;
+    final type = theme.resolvedTypography;
     return Pressable(
       onPressed: onPressed,
-      builder: (context, hovered, focused) => Container(
-        constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: hovered ? color.withValues(alpha: 0.9) : color,
-          borderRadius: BorderRadius.circular(theme.radiusPill),
+      builder: (context, hovered, focused) => ButtonBox(
+        constraints: BoxConstraints(
+          minHeight: look?.buttonHeight ?? 44,
+          minWidth: 44,
         ),
-        // Drawn over the button, so that the ring shows on either colour.
-        foregroundDecoration: focused
-            ? BoxDecoration(
-                borderRadius: BorderRadius.circular(theme.radiusPill),
-                border: Border.all(color: theme.colors.ring, width: 3),
-              )
-            : null,
+        padding: EdgeInsets.symmetric(
+          horizontal: theme.spacingMd,
+          vertical: theme.spacingXs,
+        ),
+        decoration: BoxDecoration(
+          color: hovered ? color.withValues(alpha: color.a * 0.9) : color,
+          borderRadius:
+              look?.buttonRadius ?? BorderRadius.circular(theme.radiusPill),
+        ),
+        focusRing: focused ? look?.focusRingColor ?? theme.colors.ring : null,
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
-          spacing: 8,
+          spacing: theme.spacingSm,
           children: [
             Icon(icon, size: 18, color: foreground),
             Flexible(
               child: Text(
                 label,
                 textAlign: TextAlign.center,
-                style: theme.textStyle.copyWith(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: foreground,
-                ),
+                style: type.body
+                    .copyWith(fontWeight: type.label.fontWeight)
+                    .merge(look?.buttonTextStyle)
+                    .copyWith(color: foreground),
               ),
             ),
           ],
@@ -400,33 +554,36 @@ class _RefractionIncomingCallCardState extends State<RefractionIncomingCallCard>
   Widget build(BuildContext context) {
     final theme = context.refractionTheme;
     final colors = theme.colors;
+    final type = theme.resolvedTypography;
+    final look = RefractionComponentStyle.resolve(context, widget.style);
     final window = widget.layout == RefractionIncomingCallLayout.window;
     final left = _remaining;
     final detail = widget.detail;
-    final success = colors.success;
     final ringed =
         _node.hasPrimaryFocus &&
         FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
+    final description = type.body
+        .copyWith(color: colors.mutedForeground)
+        .merge(look?.descriptionStyle);
 
     final content = Padding(
-      padding: const EdgeInsets.all(24),
+      padding: look?.padding ?? EdgeInsets.all(theme.spacingXl),
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        spacing: 16,
+        spacing: look?.gap ?? 20,
         children: [
-          _avatar(context),
+          _avatar(context, look),
           ExcludeSemantics(
             child: Column(
-              spacing: 4,
+              spacing: theme.spacingXs,
               children: [
                 Text(
                   widget.callerName,
                   textAlign: TextAlign.center,
-                  style: theme.textStyle.copyWith(
-                    fontSize: window ? 24 : 18,
-                    fontWeight: FontWeight.w600,
-                    color: colors.cardForeground,
-                  ),
+                  style: type.title
+                      .apply(fontSizeFactor: window ? 1.2 : 0.9)
+                      .copyWith(color: colors.cardForeground)
+                      .merge(look?.titleStyle),
                 ),
                 Text.rich(
                   TextSpan(
@@ -438,7 +595,7 @@ class _RefractionIncomingCallCardState extends State<RefractionIncomingCallCard>
                           child: Icon(
                             _kindIcon,
                             size: 16,
-                            color: colors.mutedForeground,
+                            color: description.color,
                           ),
                         ),
                       ),
@@ -446,51 +603,35 @@ class _RefractionIncomingCallCardState extends State<RefractionIncomingCallCard>
                     ],
                   ),
                   textAlign: TextAlign.center,
-                  style: theme.textStyle.copyWith(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: colors.mutedForeground,
-                  ),
+                  style: description,
                 ),
                 if (detail != null)
-                  Text(
-                    detail,
-                    textAlign: TextAlign.center,
-                    style: theme.textStyle.copyWith(
-                      fontSize: 14,
-                      color: colors.mutedForeground,
-                    ),
-                  ),
+                  Text(detail, textAlign: TextAlign.center, style: description),
               ],
             ),
           ),
-          if (left != null) _countdown(context, left),
-          Row(
-            spacing: 12,
+          if (left != null) _countdown(context, left, look),
+          EvenOrStacked(
+            gap: theme.spacingMd,
             children: [
-              Expanded(
-                child: _button(
-                  context,
-                  icon: Icons.call_end,
-                  label: widget.declineLabel,
-                  color: colors.destructive,
-                  foreground: colors.destructiveForeground,
-                  onPressed: widget.onDecline,
-                ),
+              _button(
+                context,
+                look: look,
+                icon: Icons.call_end,
+                label: widget.declineLabel,
+                color: look?.declineColor ?? colors.destructive,
+                foreground:
+                    look?.declineForeground ?? colors.destructiveForeground,
+                onPressed: widget.onDecline,
               ),
-              Expanded(
-                child: _button(
-                  context,
-                  icon: _kindIcon,
-                  label: widget.acceptLabel,
-                  color: success,
-                  foreground:
-                      ThemeData.estimateBrightnessForColor(success) ==
-                          Brightness.dark
-                      ? Colors.white
-                      : Colors.black,
-                  onPressed: widget.onAccept,
-                ),
+              _button(
+                context,
+                look: look,
+                icon: _kindIcon,
+                label: widget.acceptLabel,
+                color: look?.acceptColor ?? colors.success,
+                foreground: look?.acceptForeground ?? colors.successForeground,
+                onPressed: widget.onAccept,
               ),
             ],
           ),
@@ -498,7 +639,9 @@ class _RefractionIncomingCallCardState extends State<RefractionIncomingCallCard>
       ),
     );
 
-    final radius = BorderRadius.circular(window ? 0 : theme.radiusLg);
+    final radius = window
+        ? BorderRadius.zero
+        : look?.borderRadius ?? BorderRadius.circular(theme.radiusLg);
     return Semantics(
       container: true,
       explicitChildNodes: true,
@@ -511,19 +654,33 @@ class _RefractionIncomingCallCardState extends State<RefractionIncomingCallCard>
         child: Container(
           width: window ? double.infinity : null,
           height: window ? double.infinity : null,
-          constraints: window ? null : const BoxConstraints(maxWidth: 384),
+          constraints: window
+              ? null
+              : BoxConstraints(maxWidth: look?.width ?? 352),
+          clipBehavior: window ? Clip.none : Clip.antiAlias,
           decoration: BoxDecoration(
-            color: colors.card,
+            color: look?.background ?? colors.card,
             borderRadius: radius,
-            border: window ? null : Border.all(color: colors.border),
-            boxShadow: window ? null : theme.heavyShadow,
+            boxShadow: window ? null : look?.shadow ?? theme.elevationLg,
           ),
           foregroundDecoration: ringed
               ? BoxDecoration(
                   borderRadius: radius,
-                  border: Border.all(color: colors.ring, width: 2),
+                  border: Border.all(
+                    color: look?.focusRingColor ?? colors.ring,
+                    width: theme.focusRingWidth,
+                  ),
                 )
-              : null,
+              // Never null: one that comes and goes builds the card anew.
+              : window
+              ? const BoxDecoration()
+              : BoxDecoration(
+                  borderRadius: radius,
+                  border: Border.all(
+                    color: look?.borderColor ?? colors.border,
+                    width: look?.borderWidth ?? theme.borderWidth,
+                  ),
+                ),
           alignment: window ? Alignment.center : null,
           child: SingleChildScrollView(child: content),
         ),

@@ -1,5 +1,6 @@
 ---
 import { cn } from '@refraction-ui/shared'
+import { connectParts } from './dropdown-menu-parts.js'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
   /** Whether the menu starts open */
@@ -7,26 +8,29 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
 }
 
 const { defaultOpen = false, class: className, ...props } = Astro.props
+const parts = connectParts((await Astro.slots.render('default')) ?? '', defaultOpen)
 ---
 
 <div
   data-rfr-dropdown-menu
-  data-rfr-dropdown-default-open={defaultOpen}
   data-state={defaultOpen ? 'open' : 'closed'}
   class={cn('relative inline-block', className)}
   {...props}
 >
-  <slot />
+  <Fragment set:html={parts} />
 </div>
 
 <script>
+  import { placeBeside, returnMenuFocus, type Align } from '@refraction-ui/shared'
+
+  const ROOT = '[data-rfr-dropdown-menu]'
+
   function initDropdownMenus() {
-    document.querySelectorAll<HTMLElement>('[data-rfr-dropdown-menu]').forEach((root) => {
+    document.querySelectorAll<HTMLElement>(ROOT).forEach((root) => {
       if (root.hasAttribute('data-rfr-dropdown-init')) return
       root.setAttribute('data-rfr-dropdown-init', '')
 
-      const defaultOpen = root.getAttribute('data-rfr-dropdown-default-open') === 'true'
-      let isOpen = defaultOpen
+      let isOpen = root.dataset.state === 'open'
 
       const trigger = root.querySelector<HTMLElement>('[data-rfr-dropdown-trigger]')
       const content = root.querySelector<HTMLElement>('[data-rfr-dropdown-content]')
@@ -36,11 +40,10 @@ const { defaultOpen = false, class: className, ...props } = Astro.props
         return Array.from(content.querySelectorAll<HTMLElement>('[role="menuitem"]:not([data-disabled])'))
       }
 
+      // Past the last item comes the first one again.
       function focusItem(index: number) {
         const items = getItems()
-        if (items.length === 0) return
-        const clamped = Math.max(0, Math.min(index, items.length - 1))
-        items[clamped].focus()
+        items[(index + items.length) % items.length]?.focus({ preventScroll: true })
       }
 
       function getCurrentIndex(): number {
@@ -48,7 +51,32 @@ const { defaultOpen = false, class: className, ...props } = Astro.props
         return items.indexOf(document.activeElement as HTMLElement)
       }
 
-      function setState(open: boolean) {
+      // The menu is absolute in the root, so it scrolls along with its trigger.
+      function place() {
+        if (!root.isConnected) return window.removeEventListener('resize', place)
+        if (!content || !trigger || content.hasAttribute('hidden')) return
+        content.style.left = content.style.top = content.style.maxHeight = ''
+        const width = content.offsetWidth
+        // A class such as `left-auto right-0` lines it up with the trigger's end, `mt-2` widens the gap.
+        const isAtEnd = content.dataset.align === 'start' && content.offsetLeft !== 0 && Math.abs(content.offsetLeft + width - root.offsetWidth) <= 1
+        const gap = parseFloat(getComputedStyle(content).marginTop) || 0
+        const at = root.getBoundingClientRect()
+        const position = placeBeside({
+          trigger: trigger.getBoundingClientRect(),
+          content: { width, height: content.offsetHeight },
+          viewport: { width: window.innerWidth, height: window.innerHeight },
+          side: 'bottom',
+          align: isAtEnd ? 'end' : (content.dataset.align as Align),
+          offset: gap,
+        })
+        content.style.left = `${position.left - at.left}px`
+        content.style.top = `${position.top - at.top - gap}px`
+        content.style.transformOrigin = position.transformOrigin
+        if (position.maxHeight !== undefined) content.style.maxHeight = `${position.maxHeight}px`
+      }
+      window.addEventListener('resize', place)
+
+      function setState(open: boolean, returnFocus = true) {
         isOpen = open
         const state = open ? 'open' : 'closed'
         root.setAttribute('data-state', state)
@@ -57,11 +85,12 @@ const { defaultOpen = false, class: className, ...props } = Astro.props
 
         if (open) {
           content?.removeAttribute('hidden')
+          place()
           // Focus first menu item
           requestAnimationFrame(() => focusItem(0))
         } else {
+          if (returnFocus) returnMenuFocus(trigger)
           content?.setAttribute('hidden', '')
-          trigger?.focus()
         }
 
         root.dispatchEvent(new CustomEvent('rfr-dropdown-change', { detail: { open }, bubbles: true }))
@@ -70,12 +99,10 @@ const { defaultOpen = false, class: className, ...props } = Astro.props
       // Trigger click
       trigger?.addEventListener('click', () => setState(!isOpen))
 
-      // Click outside to close
-      document.addEventListener('click', (e) => {
-        if (!isOpen) return
-        if (!root.contains(e.target as Node)) {
-          setState(false)
-        }
+      // A press outside closes it. What was pressed keeps the focus it takes.
+      document.addEventListener('pointerdown', function outside(e) {
+        if (!root.isConnected) return document.removeEventListener('pointerdown', outside)
+        if (isOpen && !root.contains(e.target as Node)) setState(false, false)
       })
 
       // Keyboard navigation
@@ -96,7 +123,7 @@ const { defaultOpen = false, class: className, ...props } = Astro.props
           case 'ArrowUp': {
             e.preventDefault()
             const idx = getCurrentIndex()
-            focusItem(idx - 1)
+            focusItem(idx < 0 ? -1 : idx - 1)
             break
           }
           case 'Home':
@@ -105,7 +132,11 @@ const { defaultOpen = false, class: className, ...props } = Astro.props
             break
           case 'End':
             e.preventDefault()
-            focusItem(getItems().length - 1)
+            focusItem(-1)
+            break
+          case 'Tab':
+            // On to what comes after the trigger, not to the next item.
+            setState(false)
             break
           case 'Enter':
           case ' ':
@@ -118,6 +149,12 @@ const { defaultOpen = false, class: className, ...props } = Astro.props
         }
       })
 
+      // Pointer and keyboard move one highlight, the focus.
+      content?.addEventListener('pointermove', (e) => {
+        const item = (e.target as HTMLElement).closest<HTMLElement>('[role="menuitem"]:not([data-disabled])')
+        if (item && item !== document.activeElement) item.focus({ preventScroll: true })
+      })
+
       // Menu item clicks close the menu
       content?.addEventListener('click', (e) => {
         const item = (e.target as HTMLElement).closest<HTMLElement>('[role="menuitem"]')
@@ -126,10 +163,7 @@ const { defaultOpen = false, class: className, ...props } = Astro.props
         }
       })
 
-      // Set initial state
-      if (!defaultOpen) {
-        content?.setAttribute('hidden', '')
-      }
+      place()
     })
   }
 

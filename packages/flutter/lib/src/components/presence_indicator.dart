@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../theme/refraction_colors.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
 /// The specific presence state of the user.
@@ -31,6 +33,45 @@ enum RefractionPresenceSize {
   lg,
 }
 
+/// The look of a [RefractionPresenceIndicator].
+///
+/// What a field leaves out comes from the theme's tokens.
+class RefractionPresenceIndicatorStyle
+    extends RefractionComponentStyle<RefractionPresenceIndicatorStyle> {
+  /// The dots of single statuses.
+  final Map<RefractionPresenceStatus, Color> dotColors;
+
+  /// The width and height of the dot in single sizes.
+  final Map<RefractionPresenceSize, double> dotSizes;
+
+  /// The room between the dot and the label.
+  final double? gap;
+
+  /// The label, on top of the theme's text.
+  final TextStyle? textStyle;
+
+  /// Creates a style. Everything is optional.
+  const RefractionPresenceIndicatorStyle({
+    this.dotColors = const {},
+    this.dotSizes = const {},
+    this.gap,
+    this.textStyle,
+  });
+
+  @override
+  RefractionPresenceIndicatorStyle merge(
+    RefractionPresenceIndicatorStyle? other,
+  ) {
+    if (other == null) return this;
+    return RefractionPresenceIndicatorStyle(
+      dotColors: {...other.dotColors, ...dotColors},
+      dotSizes: {...other.dotSizes, ...dotSizes},
+      gap: gap ?? other.gap,
+      textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
+    );
+  }
+}
+
 /// A small widget used to indicate a user's presence or availability status.
 ///
 /// Can be displayed standalone or layered over an avatar. Supports showing
@@ -58,6 +99,10 @@ class RefractionPresenceIndicator extends StatelessWidget {
   /// Optional custom color to override the default color for the given [status].
   final Color? customColor;
 
+  /// The look of this one indicator. What it leaves out comes from the
+  /// [RefractionPresenceIndicatorStyle] of the theme, and then from its tokens.
+  final RefractionPresenceIndicatorStyle? style;
+
   const RefractionPresenceIndicator({
     super.key,
     required this.status,
@@ -65,6 +110,7 @@ class RefractionPresenceIndicator extends StatelessWidget {
     this.label,
     this.size = RefractionPresenceSize.md,
     this.customColor,
+    this.style,
   });
 
   /// The default labels for each status.
@@ -76,13 +122,37 @@ class RefractionPresenceIndicator extends StatelessWidget {
     RefractionPresenceStatus.dnd: 'Do Not Disturb',
   };
 
-  /// The default colors for each status (using standard Tailwind palette values).
+  /// The color of each status in [colors], which the dots are drawn with.
+  static Color colorFor(
+    RefractionColors colors,
+    RefractionPresenceStatus status,
+  ) => switch (status) {
+    RefractionPresenceStatus.online => colors.success,
+    RefractionPresenceStatus.offline => colors.neutral,
+    RefractionPresenceStatus.away => colors.warning,
+    // The fill is a dark red on dark themes, where a dot of it is lost.
+    RefractionPresenceStatus.busy ||
+    RefractionPresenceStatus.dnd => colors.destructiveText,
+  };
+
+  /// One color for each status, whatever the theme.
+  @Deprecated('The dots follow the theme: use colorFor')
   static const Map<RefractionPresenceStatus, Color> defaultColors = {
-    RefractionPresenceStatus.online: Color(0xFF22C55E), // green-500
-    RefractionPresenceStatus.offline: Color(0xFF9CA3AF), // gray-400
-    RefractionPresenceStatus.away: Color(0xFFEAB308), // yellow-500
-    RefractionPresenceStatus.busy: Color(0xFFEF4444), // red-500
-    RefractionPresenceStatus.dnd: Color(0xFFEF4444), // red-500
+    RefractionPresenceStatus.online: Color(
+      0xFF22C55E,
+    ), // token-check: allow deprecated
+    RefractionPresenceStatus.offline: Color(
+      0xFF9CA3AF,
+    ), // token-check: allow deprecated
+    RefractionPresenceStatus.away: Color(
+      0xFFEAB308,
+    ), // token-check: allow deprecated
+    RefractionPresenceStatus.busy: Color(
+      0xFFEF4444,
+    ), // token-check: allow deprecated
+    RefractionPresenceStatus.dnd: Color(
+      0xFFEF4444,
+    ), // token-check: allow deprecated
   };
 
   /// The pixel dimension for each size.
@@ -95,8 +165,12 @@ class RefractionPresenceIndicator extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = RefractionTheme.of(context).data;
-    final dotColor = customColor ?? defaultColors[status]!;
-    final dotSize = _sizeDimensions[size]!;
+    final style = RefractionComponentStyle.resolve(context, this.style);
+    final dotColor =
+        customColor ??
+        style?.dotColors[status] ??
+        colorFor(theme.colors, status);
+    final dotSize = style?.dotSizes[size] ?? _sizeDimensions[size]!;
     final displayText = label ?? defaultLabels[status]!;
 
     final dot = Container(
@@ -111,19 +185,23 @@ class RefractionPresenceIndicator extends StatelessWidget {
 
     return Semantics(
       label: displayText,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          dot,
-          const SizedBox(width: 6.0), // gap-1.5 equivalent
-          Text(
-            displayText,
-            style: theme.textStyle.copyWith(
-              color: theme.colors.mutedForeground,
-              fontSize: 14.0, // text-sm
+      // The label above says it once.
+      child: ExcludeSemantics(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            dot,
+            SizedBox(width: style?.gap ?? theme.spacingXs * 1.5),
+            Flexible(
+              child: Text(
+                displayText,
+                style: theme.resolvedTypography.body
+                    .copyWith(color: theme.colors.mutedForeground)
+                    .merge(style?.textStyle),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

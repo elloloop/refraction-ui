@@ -60,6 +60,19 @@ export function computeGridColumns(count: number): number {
   return 6
 }
 
+/** How many tiles are left over for the last row, from none to five. */
+export type VideoGridRest = '0' | '1' | '2' | '3' | '4' | '5'
+
+/**
+ * The tiles left over for the last row, and how many tile widths they move to
+ * stand in its middle.
+ */
+export function videoGridRest(count: number): { rest: VideoGridRest; shift: number } {
+  const columns = computeGridColumns(count)
+  const rest = count % columns
+  return { rest: String(rest) as VideoGridRest, shift: rest === 0 ? 0 : (columns - rest) / 2 }
+}
+
 /**
  * Label the meeting size as a human-readable bucket.
  *

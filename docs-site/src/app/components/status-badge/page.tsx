@@ -15,7 +15,7 @@ const statusBadgeProps = [
     type: "'default' | 'primary' | 'secondary' | 'destructive' | 'outline' | 'success' | 'warning' | 'tertiary' | 'positive' | 'caution' | 'done'",
     default: "'outline'",
     description:
-      "One of Badge's variants, with Badge's exact styles. Pair a dot with `outline` or `secondary`: a dot in the same colour as a filled variant disappears.",
+      "One of Badge's variants. Pair a dot with `outline` or `secondary`: a dot in the same colour as a filled variant disappears.",
   },
   {
     name: 'icon',
@@ -27,14 +27,14 @@ const statusBadgeProps = [
     name: 'dotColor',
     type: "'primary' | 'success' | 'destructive' | 'warning' | 'info' | 'pending' | 'neutral' | 'muted'",
     description:
-      'Semantic colour token for a leading LiveDot, never a raw CSS colour (anything else is ignored). Omit for no dot.',
+      'Colour of a leading dot, by its name in the theme. A CSS colour is ignored. Omit for no dot.',
   },
   {
     name: 'pulsing',
     type: 'boolean',
     default: 'false',
     description:
-      'The status is still being worked out: draws a breathing LiveDot in `dotColor` (or `pending`). Under reduced motion the halo holds still.',
+      'The status is still being worked out: draws a breathing dot in `dotColor`, or in `pending`. Its halo holds still for people who asked for less motion.',
   },
   {
     name: 'className',
@@ -53,12 +53,21 @@ export function MicrophoneStatus({ state }: { state: 'checking' | 'allowed' | 'o
 
 const code = 'text-xs bg-muted px-1 rounded'
 
+const brandCode = `/* Once for the whole app, or on any element around some of them. */
+:root {
+  --rfr-badge-radius: 4px;
+  --rfr-badge-outline-border: hsl(var(--foreground) / 0.25);
+  --rfr-status-badge-gap: 0.5rem;
+  --rfr-status-badge-icon-size: 0.875rem;
+  --rfr-live-dot-radius: 1px;
+}`
+
 export default function StatusBadgePage() {
   return (
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
@@ -80,11 +89,23 @@ export default function StatusBadgePage() {
         <StatusBadgeExamples section="basic" />
       </section>
 
+      <section className="space-y-3">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
+        <InstallCommand frameworkPackages={{ react: '@refraction-ui/react' }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
+        <CodeBlock frameworks={{ react: usageCode }} />
+      </section>
+
+      <div className="h-px bg-border" />
+
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Dot colours</h2>
         <p className="text-sm text-muted-foreground">
-          <code className={code}>dotColor</code> takes a LiveDot token name, so the dot
-          follows light, dark and system themes.
+          <code className={code}>dotColor</code> takes the name of a colour of the theme, so the
+          dot follows it in light and dark.
         </p>
         <StatusBadgeExamples section="dot-colors" />
       </section>
@@ -109,13 +130,19 @@ export default function StatusBadgePage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Variants</h2>
         <p className="text-sm text-muted-foreground">
-          Every Badge variant, with Badge&apos;s own styles.
+          <code className={code}>variant</code> takes those of Badge. A dot goes with{' '}
+          <code className={code}>outline</code> and <code className={code}>secondary</code>; the
+          filled ones say it with their own colour.
         </p>
         <StatusBadgeExamples section="variants" />
       </section>
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">On a setup screen</h2>
+        <p className="text-sm text-muted-foreground">
+          One in each row, in the same place, lets the eye run down the list and stop at the one
+          that needs something.
+        </p>
         <StatusBadgeExamples section="setup-screen" />
       </section>
 
@@ -142,18 +169,23 @@ export default function StatusBadgePage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Why it builds on Badge</h2>
-        <p className="text-sm text-muted-foreground">
-          StatusBadge reuses Badge&apos;s <code className={code}>badgeVariants</code>{' '}
-          rather than StatusIndicator. It is a pill that takes Badge&apos;s{' '}
-          <code className={code}>variant</code> names, and StatusIndicator is a bare dot
-          with a muted caption, no surface and its own status types. The dot comes from
-          LiveDot, which takes the same theme tokens and handles reduced motion. It
-          renders a <code className={code}>&lt;span&gt;</code> (Badge renders a{' '}
-          <code className={code}>&lt;div&gt;</code>), so it can sit inside a sentence,
-          list row or button. It always uses Badge&apos;s <code className={code}>md</code>{' '}
-          size because the <code className={code}>sm</code> size sets its text in pixels.
-        </p>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Badge, Status Badge or Status Indicator</h2>
+        <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
+          <li>
+            <strong className="font-medium text-foreground">Status Badge</strong> is for the state
+            something is in, such as a permission or a check that is still running. It is a{' '}
+            <code className={code}>&lt;span&gt;</code>, so it can stand in a sentence, a row of a
+            list or a button.
+          </li>
+          <li>
+            <strong className="font-medium text-foreground">Badge</strong> is for a tag or a count.
+            It has the same variants, and a smaller size that a Status Badge has not.
+          </li>
+          <li>
+            <strong className="font-medium text-foreground">Status Indicator</strong> is a dot with
+            words and no pill around them, for a list of services that is mostly in order.
+          </li>
+        </ul>
       </section>
 
       <section className="space-y-3">
@@ -191,14 +223,13 @@ export default function StatusBadgePage() {
         </ul>
       </section>
 
-      <section className="space-y-3">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
-        <InstallCommand frameworkPackages={{ react: '@refraction-ui/react' }} />
-      </section>
-
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
-        <CodeBlock frameworks={{ react: usageCode }} />
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          It is drawn with Badge and LiveDot, so their custom properties reach it. The room around its mark and the size of its icon are its own;{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">statusBadgeTokens</code> lists them all.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <div className="h-px bg-border" />

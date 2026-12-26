@@ -1,4 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../internal/focus_ring.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
 /// A rectangle in 2-D space.
@@ -29,7 +35,8 @@ class MiniMapRect {
   int get hashCode => Object.hash(x, y, width, height);
 
   @override
-  String toString() => 'MiniMapRect(x: $x, y: $y, width: $width, height: $height)';
+  String toString() =>
+      'MiniMapRect(x: $x, y: $y, width: $width, height: $height)';
 }
 
 /// A single item to be represented as a dot on the minimap.
@@ -49,7 +56,101 @@ class MiniMapItem {
   });
 }
 
-/// MiniMap — a canvas/editor overview map.
+/// How a [RefractionMiniMap] looks. What is left out follows the theme.
+class RefractionMiniMapStyle
+    extends RefractionComponentStyle<RefractionMiniMapStyle> {
+  /// The fill of the box.
+  final Color? background;
+
+  /// The line around the box.
+  final Color? borderColor;
+
+  /// The width of that line.
+  final double? borderWidth;
+
+  /// The corners of the box.
+  final BorderRadius? borderRadius;
+
+  /// The shadow of the box, for one that lies over a canvas. None by default.
+  final List<BoxShadow>? shadow;
+
+  /// The fill of an item.
+  final Color? dotColor;
+
+  /// The corners of an item.
+  final BorderRadius? dotBorderRadius;
+
+  /// The fill of the viewport.
+  final Color? viewportColor;
+
+  /// The line around the viewport.
+  final Color? viewportBorderColor;
+
+  /// The width of that line.
+  final double? viewportBorderWidth;
+
+  /// The corners of the viewport.
+  final BorderRadius? viewportBorderRadius;
+
+  /// The focus ring of a map that moves the viewport.
+  final Color? focusRingColor;
+
+  /// The width of the focus ring.
+  final double? focusRingWidth;
+
+  /// Creates a style. Everything is optional.
+  const RefractionMiniMapStyle({
+    this.background,
+    this.borderColor,
+    this.borderWidth,
+    this.borderRadius,
+    this.shadow,
+    this.dotColor,
+    this.dotBorderRadius,
+    this.viewportColor,
+    this.viewportBorderColor,
+    this.viewportBorderWidth,
+    this.viewportBorderRadius,
+    this.focusRingColor,
+    this.focusRingWidth,
+  });
+
+  @override
+  RefractionMiniMapStyle merge(RefractionMiniMapStyle? other) {
+    if (other == null) return this;
+    return RefractionMiniMapStyle(
+      background: background ?? other.background,
+      borderColor: borderColor ?? other.borderColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      borderRadius: borderRadius ?? other.borderRadius,
+      shadow: shadow ?? other.shadow,
+      dotColor: dotColor ?? other.dotColor,
+      dotBorderRadius: dotBorderRadius ?? other.dotBorderRadius,
+      viewportColor: viewportColor ?? other.viewportColor,
+      viewportBorderColor: viewportBorderColor ?? other.viewportBorderColor,
+      viewportBorderWidth: viewportBorderWidth ?? other.viewportBorderWidth,
+      viewportBorderRadius: viewportBorderRadius ?? other.viewportBorderRadius,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+      focusRingWidth: focusRingWidth ?? other.focusRingWidth,
+    );
+  }
+}
+
+/// All of a canvas or an editor in small, with a rectangle around the part that
+/// is in view.
+///
+/// With [onViewportChange] a tap, a drag and the arrow keys move that part.
+///
+/// ```dart
+/// RefractionMiniMap(
+///   items: const [
+///     MiniMapItem(id: 'a', x: 0, y: 0, width: 120, height: 60),
+///     MiniMapItem(id: 'b', x: 300, y: 200, width: 120, height: 60),
+///   ],
+///   viewport: viewport,
+///   onViewportChange: (centre) => setState(() => moveTo(centre)),
+/// )
+/// ```
 class RefractionMiniMap extends StatefulWidget {
   /// Items to render as dots on the minimap.
   final List<MiniMapItem> items;
@@ -63,12 +164,18 @@ class RefractionMiniMap extends StatefulWidget {
   /// Height of the minimap box in px.
   final double height;
 
-  /// Padding inset in px (applied to all sides).
+  /// The least room in px between the content and each side.
   final double padding;
 
-  /// Called when the user clicks or drags in the minimap, with the new
-  /// world-space viewport center `{ x, y }`.
+  /// Called when the user clicks or drags in the minimap, or presses an arrow
+  /// key on it, with the new world-space viewport center `{ x, y }`.
   final ValueChanged<Offset>? onViewportChange;
+
+  /// What a screen reader calls the map.
+  final String semanticLabel;
+
+  /// How the map looks, before the theme.
+  final RefractionMiniMapStyle? style;
 
   const RefractionMiniMap({
     super.key,
@@ -78,6 +185,8 @@ class RefractionMiniMap extends StatefulWidget {
     this.height = 140.0,
     this.padding = 8.0,
     this.onViewportChange,
+    this.semanticLabel = 'Minimap',
+    this.style,
   });
 
   @override
@@ -85,126 +194,157 @@ class RefractionMiniMap extends StatefulWidget {
 }
 
 class _RefractionMiniMapState extends State<RefractionMiniMap> {
-  bool _isDragging = false;
+  /// How far from the edge the line of a larger viewport stays.
+  static const double _inset = 3;
 
-  MiniMapRect _computeContentBounds() {
-    if (widget.items.isEmpty) {
-      return const MiniMapRect(x: 0, y: 0, width: 0, height: 0);
-    }
+  bool _dragging = false;
+  bool _focused = false;
 
-    double minX = double.infinity;
-    double minY = double.infinity;
-    double maxX = -double.infinity;
-    double maxY = -double.infinity;
-
+  Rect get _content {
+    if (widget.items.isEmpty) return Rect.zero;
+    var left = double.infinity;
+    var top = double.infinity;
+    var right = double.negativeInfinity;
+    var bottom = double.negativeInfinity;
     for (final item in widget.items) {
-      final double right = item.x + (item.width ?? 0.0);
-      final double bottom = item.y + (item.height ?? 0.0);
-      if (item.x < minX) minX = item.x;
-      if (item.y < minY) minY = item.y;
-      if (right > maxX) maxX = right;
-      if (bottom > maxY) maxY = bottom;
+      left = math.min(left, item.x);
+      top = math.min(top, item.y);
+      right = math.max(right, item.x + (item.width ?? 0));
+      bottom = math.max(bottom, item.y + (item.height ?? 0));
     }
-
-    return MiniMapRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY);
+    return Rect.fromLTRB(left, top, right, bottom);
   }
 
-  double _computeMiniScale(MiniMapRect bounds) {
-    final double availW = widget.width - widget.padding * 2.0;
-    final double availH = widget.height - widget.padding * 2.0;
-    if (availW <= 0.0 || availH <= 0.0) return 1.0;
-    if (bounds.width == 0.0 || bounds.height == 0.0) return 1.0;
-    return (availW / bounds.width < availH / bounds.height)
-        ? (availW / bounds.width)
-        : (availH / bounds.height);
-  }
-
-  Offset _worldToMini(Offset point, MiniMapRect bounds, double scale) {
-    return Offset(
-      (point.dx - bounds.x) * scale + widget.padding,
-      (point.dy - bounds.y) * scale + widget.padding,
+  /// What fits [content] into the box. Content in one line is fitted along that
+  /// line, and a single point keeps its size.
+  double _scaleOf(Rect content) {
+    final width = widget.width - widget.padding * 2;
+    final height = widget.height - widget.padding * 2;
+    if (width <= 0 || height <= 0) return 1;
+    if (content.width == 0 && content.height == 0) return 1;
+    return math.min(
+      content.width == 0 ? double.infinity : width / content.width,
+      content.height == 0 ? double.infinity : height / content.height,
     );
   }
 
-  Offset _miniToWorld(Offset miniPoint, MiniMapRect bounds, double scale) {
-    return Offset(
-      (miniPoint.dx - widget.padding) / scale + bounds.x,
-      (miniPoint.dy - widget.padding) / scale + bounds.y,
+  /// Where an item is drawn. One without a size is a point: its dot lies around
+  /// it. No dot is too small to see.
+  static Rect _dot(MiniMapItem item, double scale, Offset origin) {
+    double side(double? length) => math.max(
+      4,
+      length == null || length == 0 ? math.min(8, 8 * scale) : length * scale,
+    );
+    return Rect.fromCenter(
+      center:
+          Offset(
+                item.x + (item.width ?? 0) / 2,
+                item.y + (item.height ?? 0) / 2,
+              ) *
+              scale +
+          origin,
+      width: side(item.width),
+      height: side(item.height),
     );
   }
 
-  void _handleGesture(Offset localPosition, MiniMapRect bounds, double scale) {
-    if (widget.onViewportChange == null) return;
-    final worldOffset = _miniToWorld(localPosition, bounds, scale);
-    widget.onViewportChange?.call(worldOffset);
+  /// Moves the view by a part of itself.
+  void _moveBy(Offset share) {
+    final viewport = widget.viewport;
+    if (viewport == null) return;
+    widget.onViewportChange?.call(
+      Offset(
+        viewport.x + viewport.width * (0.5 + share.dx),
+        viewport.y + viewport.height * (0.5 + share.dy),
+      ),
+    );
+  }
+
+  KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
+    if (event is KeyUpEvent || widget.viewport == null) {
+      return KeyEventResult.ignored;
+    }
+    final share = switch (event.logicalKey) {
+      LogicalKeyboardKey.arrowLeft => const Offset(-0.1, 0),
+      LogicalKeyboardKey.arrowRight => const Offset(0.1, 0),
+      LogicalKeyboardKey.arrowUp => const Offset(0, -0.1),
+      LogicalKeyboardKey.arrowDown => const Offset(0, 0.1),
+      _ => null,
+    };
+    if (share == null) return KeyEventResult.ignored;
+    _moveBy(share);
+    return KeyEventResult.handled;
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context).data;
+    final theme = context.refractionTheme;
     final colors = theme.colors;
+    final look = RefractionComponentStyle.resolve(context, widget.style);
+    final radius =
+        look?.borderRadius ?? BorderRadius.circular(theme.borderRadius);
+    BorderRadius corner(double most) =>
+        BorderRadius.circular(math.min(most, theme.borderRadius));
 
-    final bounds = _computeContentBounds();
-    final scale = _computeMiniScale(bounds);
+    final box = Size(widget.width, widget.height);
+    final content = _content;
+    final scale = _scaleOf(content);
+    // The content lies in the middle of the box.
+    final origin = box.center(Offset.zero) - content.center * scale;
 
-    Offset? viewportPos;
-    double? viewportW;
-    double? viewportH;
+    final viewport = widget.viewport;
+    final view = viewport == null
+        ? null
+        : Offset(viewport.x, viewport.y) * scale + origin &
+              Size(viewport.width, viewport.height) * scale;
+    final seen = view?.intersect((Offset.zero & box).deflate(_inset));
+    final dotColor =
+        look?.dotColor ?? colors.mutedForeground.withValues(alpha: 0.4);
 
-    if (widget.viewport != null) {
-      final miniPoint = _worldToMini(
-        Offset(widget.viewport!.x, widget.viewport!.y),
-        bounds,
-        scale,
-      );
-      viewportPos = miniPoint;
-      viewportW = widget.viewport!.width * scale;
-      viewportH = widget.viewport!.height * scale;
-    }
-
-    Widget content = Container(
+    Widget map = Container(
       width: widget.width,
       height: widget.height,
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(theme.borderRadius),
-        border: Border.all(color: colors.border),
+        color: look?.background ?? colors.card,
+        borderRadius: radius,
+        boxShadow: look?.shadow,
+      ),
+      foregroundDecoration: BoxDecoration(
+        borderRadius: radius,
+        border: Border.all(
+          color: look?.borderColor ?? colors.border,
+          width: look?.borderWidth ?? theme.borderWidth,
+        ),
       ),
       child: Stack(
-        clipBehavior: Clip.none,
         children: [
-          // Dots represent items
-          for (final item in widget.items) ...[
-            () {
-              final pos = _worldToMini(Offset(item.x, item.y), bounds, scale);
-              final w = mathMax(4.0, (item.width ?? 8.0) * scale);
-              final h = mathMax(4.0, (item.height ?? 8.0) * scale);
-              return Positioned(
-                left: pos.dx,
-                top: pos.dy,
-                width: w,
-                height: h,
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: colors.muted,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              );
-            }(),
-          ],
-          // Viewport indicator
-          if (viewportPos != null && viewportW != null && viewportH != null)
-            Positioned(
-              left: viewportPos.dx,
-              top: viewportPos.dy,
-              width: viewportW,
-              height: viewportH,
+          for (final item in widget.items)
+            Positioned.fromRect(
+              rect: _dot(item, scale, origin),
               child: Container(
                 decoration: BoxDecoration(
-                  color: colors.primary.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(2),
-                  border: Border.all(color: colors.primary, width: 1.5),
+                  color: dotColor,
+                  borderRadius: look?.dotBorderRadius ?? corner(2),
+                ),
+              ),
+            ),
+          if (seen != null && seen.width > 0 && seen.height > 0)
+            Positioned.fromRect(
+              rect: seen,
+              child: Container(
+                decoration: BoxDecoration(
+                  color:
+                      look?.viewportColor ??
+                      colors.primary.withValues(alpha: 0.08),
+                  // Follows the corners of the box, which would cut it off.
+                  borderRadius:
+                      look?.viewportBorderRadius ??
+                      corner(math.max(3, theme.borderRadius - 3)),
+                  border: Border.all(
+                    color: look?.viewportBorderColor ?? colors.primary,
+                    width: look?.viewportBorderWidth ?? 1.5,
+                  ),
                 ),
               ),
             ),
@@ -212,36 +352,56 @@ class _RefractionMiniMapState extends State<RefractionMiniMap> {
       ),
     );
 
-    if (widget.onViewportChange != null) {
-      content = GestureDetector(
-        onPanStart: (details) {
-          setState(() {
-            _isDragging = true;
-          });
-          _handleGesture(details.localPosition, bounds, scale);
-        },
-        onPanUpdate: (details) {
-          if (_isDragging) {
-            _handleGesture(details.localPosition, bounds, scale);
-          }
-        },
-        onPanEnd: (details) {
-          setState(() {
-            _isDragging = false;
-          });
-        },
-        onTapDown: (details) {
-          _handleGesture(details.localPosition, bounds, scale);
-        },
-        child: MouseRegion(
-          cursor: _isDragging ? SystemMouseCursors.grabbing : SystemMouseCursors.grab,
-          child: content,
-        ),
-      );
+    final onChange = widget.onViewportChange;
+    if (onChange == null) {
+      return Semantics(label: widget.semanticLabel, image: true, child: map);
     }
 
-    return content;
+    void moveTo(Offset at) => onChange((at - origin) / scale);
+    void end() => setState(() => _dragging = false);
+    map = GestureDetector(
+      // A screen reader has no place to point at; it scrolls instead.
+      excludeFromSemantics: true,
+      onPanStart: (details) {
+        setState(() => _dragging = true);
+        moveTo(details.localPosition);
+      },
+      onPanUpdate: (details) => moveTo(details.localPosition),
+      onPanEnd: (_) => end(),
+      onPanCancel: end,
+      onTapDown: (details) => moveTo(details.localPosition),
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration:
+            focusRing(
+              shown: _focused,
+              color: look?.focusRingColor ?? colors.ring,
+              width: look?.focusRingWidth ?? theme.focusRingWidth,
+              borderRadius: radius,
+            ) ??
+            const BoxDecoration(),
+        child: map,
+      ),
+    );
+    return Semantics(
+      container: true,
+      label: widget.semanticLabel,
+      onScrollLeft: () => _moveBy(const Offset(0.5, 0)),
+      onScrollRight: () => _moveBy(const Offset(-0.5, 0)),
+      onScrollUp: () => _moveBy(const Offset(0, 0.5)),
+      onScrollDown: () => _moveBy(const Offset(0, -0.5)),
+      child: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onKeyEvent: _handleKey,
+        child: FocusableActionDetector(
+          mouseCursor: _dragging
+              ? SystemMouseCursors.grabbing
+              : SystemMouseCursors.grab,
+          onShowFocusHighlight: (shown) => setState(() => _focused = shown),
+          child: map,
+        ),
+      ),
+    );
   }
-
-  double mathMax(double a, double b) => a > b ? a : b;
 }

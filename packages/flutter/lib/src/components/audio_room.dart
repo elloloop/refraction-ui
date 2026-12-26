@@ -1,5 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import '../internal/avatar_frame.dart';
+import '../internal/focus_ring.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import 'avatar.dart';
 
 /// Participant model for [RefractionAudioRoom].
 class RefractionAudioParticipant {
@@ -32,9 +38,121 @@ class RefractionAudioParticipant {
   });
 }
 
+/// The look of a [RefractionAudioRoom] and a [RefractionSpeakingOrb]. What a
+/// field leaves out comes from the theme's tokens.
+///
+/// An orb is an avatar with its states around it, so [avatar], and then the
+/// theme's [RefractionAvatarStyle], gives its fill, initials and corners.
+class RefractionAudioRoomStyle
+    extends RefractionComponentStyle<RefractionAudioRoomStyle> {
+  /// The room around the people.
+  final EdgeInsetsGeometry? padding;
+
+  /// The room between two people in a row.
+  final double? gap;
+
+  /// The room between two rows.
+  final double? rowGap;
+
+  /// The width a person takes, name included.
+  final double? itemWidth;
+
+  /// The width and height of an orb.
+  final double? orbSize;
+
+  /// The orb itself.
+  final RefractionAvatarStyle? avatar;
+
+  /// The ring around whoever speaks. Defaults to [RefractionColors.primary].
+  final Color? speakingColor;
+
+  /// The width of that ring.
+  final double? speakingBorderWidth;
+
+  /// The glow outside that ring. Defaults to a fifth of [speakingColor].
+  final Color? speakingGlowColor;
+
+  /// The name below an orb.
+  final TextStyle? nameStyle;
+
+  /// The width and height of the badges.
+  final double? badgeSize;
+
+  /// The corners of the badges. Defaults to fully round.
+  final BorderRadius? badgeRadius;
+
+  /// The gap around a badge: the color of the surface the room is on. Defaults
+  /// to [RefractionColors.background].
+  final Color? badgeBorderColor;
+
+  /// The badge of a muted microphone. Defaults to
+  /// [RefractionColors.destructive].
+  final Color? mutedBadgeColor;
+
+  /// Its icon.
+  final Color? mutedBadgeForeground;
+
+  /// The badge of a raised hand. Defaults to [RefractionColors.warning].
+  final Color? handBadgeColor;
+
+  /// Its icon.
+  final Color? handBadgeForeground;
+
+  /// Creates a style. Everything is optional.
+  const RefractionAudioRoomStyle({
+    this.padding,
+    this.gap,
+    this.rowGap,
+    this.itemWidth,
+    this.orbSize,
+    this.avatar,
+    this.speakingColor,
+    this.speakingBorderWidth,
+    this.speakingGlowColor,
+    this.nameStyle,
+    this.badgeSize,
+    this.badgeRadius,
+    this.badgeBorderColor,
+    this.mutedBadgeColor,
+    this.mutedBadgeForeground,
+    this.handBadgeColor,
+    this.handBadgeForeground,
+  });
+
+  @override
+  RefractionAudioRoomStyle merge(RefractionAudioRoomStyle? other) {
+    if (other == null) return this;
+    return RefractionAudioRoomStyle(
+      padding: padding ?? other.padding,
+      gap: gap ?? other.gap,
+      rowGap: rowGap ?? other.rowGap,
+      itemWidth: itemWidth ?? other.itemWidth,
+      orbSize: orbSize ?? other.orbSize,
+      avatar: avatar?.merge(other.avatar) ?? other.avatar,
+      speakingColor: speakingColor ?? other.speakingColor,
+      speakingBorderWidth: speakingBorderWidth ?? other.speakingBorderWidth,
+      // A new ring does not keep the glow of the old one.
+      speakingGlowColor:
+          speakingGlowColor ??
+          (speakingColor == null ? other.speakingGlowColor : null),
+      nameStyle: other.nameStyle?.merge(nameStyle) ?? nameStyle,
+      badgeSize: badgeSize ?? other.badgeSize,
+      badgeRadius: badgeRadius ?? other.badgeRadius,
+      badgeBorderColor: badgeBorderColor ?? other.badgeBorderColor,
+      mutedBadgeColor: mutedBadgeColor ?? other.mutedBadgeColor,
+      mutedBadgeForeground: mutedBadgeForeground ?? other.mutedBadgeForeground,
+      handBadgeColor: handBadgeColor ?? other.handBadgeColor,
+      handBadgeForeground: handBadgeForeground ?? other.handBadgeForeground,
+    );
+  }
+}
+
 /// A circular avatar for one audio-room participant.
 ///
 /// Features an animated speaking ring, mic-muted badge, and hand-raised badge.
+/// The ring and its glow lie around the orb and take no room, so nothing moves
+/// when somebody starts to speak. A screen reader says the name and then the
+/// states.
 class RefractionSpeakingOrb extends StatelessWidget {
   /// Participant display name; used for initials and accessibility label.
   final String name;
@@ -51,6 +169,10 @@ class RefractionSpeakingOrb extends StatelessWidget {
   /// Whether this participant has raised their hand.
   final bool handRaised;
 
+  /// The look of this one orb. What it leaves out comes from the
+  /// [RefractionAudioRoomStyle] of the theme, and then from its tokens.
+  final RefractionAudioRoomStyle? style;
+
   /// Creates a [RefractionSpeakingOrb].
   const RefractionSpeakingOrb({
     super.key,
@@ -59,167 +181,164 @@ class RefractionSpeakingOrb extends StatelessWidget {
     this.speaking = false,
     this.muted = false,
     this.handRaised = false,
+    this.style,
   });
 
-  String _getInitials(String name) {
+  static const double _size = 80;
+
+  static String _getInitials(String name) {
     final words = name
         .trim()
         .split(RegExp(r'\s+'))
-        .where((w) => RegExp(r'[A-Za-z]').hasMatch(w))
+        .where((word) => RegExp(r'\p{L}', unicode: true).hasMatch(word))
+        .map((word) => word.characters.first)
         .toList();
     if (words.isEmpty) return '';
-    if (words.length == 1) return words[0][0].toUpperCase();
-    return (words.first[0] + words.last[0]).toUpperCase();
+    return (words.length == 1 ? words.first : words.first + words.last)
+        .toUpperCase();
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context);
+    final theme = RefractionTheme.of(context).data;
     final colors = theme.colors;
+    final look = RefractionComponentStyle.resolve(context, style);
+    final avatar = RefractionComponentStyle.resolve(context, look?.avatar);
+    final size = look?.orbSize ?? avatar?.size ?? _size;
+    final corners =
+        avatar?.borderRadius ?? BorderRadius.circular(theme.radiusPill);
 
-    final initials = _getInitials(name);
+    final ringColor = look?.speakingColor ?? colors.primary;
+    final ringWidth = look?.speakingBorderWidth ?? 3;
+    // The gap between the picture and the ring.
+    const gap = 2.0;
+    final reach = Radius.circular(gap + ringWidth);
+    final motion = motionOf(context);
 
-    Widget orb = Container(
-      width: 80.0,
-      height: 80.0,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: colors.muted,
-      ),
-      alignment: Alignment.center,
-      child: avatarUrl != null
-          ? ClipOval(
-              child: Image.network(
-                avatarUrl!,
-                width: 80.0,
-                height: 80.0,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) => Text(
-                  initials,
-                  style: TextStyle(
-                    color: colors.mutedForeground,
-                    fontSize: 20.0,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            )
-          : Text(
-              initials,
-              style: TextStyle(
-                color: colors.mutedForeground,
-                fontSize: 20.0,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-    );
-
-    // Apply ring decorations
-    if (speaking) {
-      orb = Container(
-        padding: const EdgeInsets.all(2.0),
+    Widget badge(IconData icon, Color fill, Color ink) {
+      final badgeSize = look?.badgeSize ?? 24;
+      return Container(
+        width: badgeSize,
+        height: badgeSize,
         decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(color: colors.primary, width: 4.0),
-          boxShadow: [
-            BoxShadow(
-              color: colors.primary.withValues(alpha: 0.25),
-              spreadRadius: 4.0,
-            ),
-            BoxShadow(
-              color: colors.primary.withValues(alpha: 0.35),
-              blurRadius: 16.0,
-              spreadRadius: 4.0,
-            ),
-          ],
+          color: fill,
+          borderRadius:
+              look?.badgeRadius ?? BorderRadius.circular(theme.radiusPill),
+          border: Border.all(
+            color: look?.badgeBorderColor ?? colors.background,
+            width: 2,
+            strokeAlign: BorderSide.strokeAlignOutside,
+          ),
         ),
-        child: orb,
-      );
-    } else {
-      orb = Container(
-        padding: const EdgeInsets.all(2.0),
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(color: colors.border, width: 2.0),
-        ),
-        child: orb,
-      );
-    }
-
-    if (muted) {
-      orb = Opacity(
-        opacity: 0.6,
-        child: orb,
+        alignment: Alignment.center,
+        child: Icon(icon, size: badgeSize * 0.6, color: ink),
       );
     }
 
     return Semantics(
-      label: name,
+      container: true,
       image: true,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          orb,
-          if (muted)
-            Positioned(
-              bottom: 0,
-              right: 0,
-              child: Container(
-                width: 24.0,
-                height: 24.0,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: colors.destructive,
-                  border: Border.all(color: colors.background, width: 2.0),
-                ),
-                alignment: Alignment.center,
-                child: Icon(
-                  Icons.mic_off,
-                  size: 12.0,
-                  color: colors.destructiveForeground,
-                ),
-              ),
-            ),
-          if (handRaised)
-            Positioned(
-              top: 0,
-              right: 0,
-              child: Container(
-                width: 24.0,
-                height: 24.0,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: colors.warning,
-                  border: Border.all(color: colors.background, width: 2.0),
-                ),
-                alignment: Alignment.center,
-                child: const Text(
-                  '✋',
-                  style: TextStyle(
-                    fontSize: 10.0,
-                    height: 1.0,
+      label: [
+        name,
+        if (speaking) 'Speaking',
+        if (muted) 'Muted',
+        if (handRaised) 'Hand raised',
+      ].join(', '),
+      child: ExcludeSemantics(
+        child: SizedBox.square(
+          dimension: size,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned.fill(
+                left: -gap - ringWidth,
+                top: -gap - ringWidth,
+                right: -gap - ringWidth,
+                bottom: -gap - ringWidth,
+                child: AnimatedScale(
+                  scale: speaking ? 1 : 0.9,
+                  duration: motion,
+                  curve: theme.motionCurve,
+                  child: AnimatedOpacity(
+                    opacity: speaking ? 1 : 0,
+                    duration: motion,
+                    curve: theme.motionCurve,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: corners + BorderRadius.all(reach),
+                        border: Border.all(color: ringColor, width: ringWidth),
+                      ),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: corners + BorderRadius.all(reach),
+                          border: Border.all(
+                            color:
+                                look?.speakingGlowColor ??
+                                ringColor.withValues(alpha: 0.2),
+                            width: 4,
+                            strokeAlign: BorderSide.strokeAlignOutside,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
-        ],
+              AvatarFrame(
+                size: size,
+                style: avatar,
+                text: _getInitials(name),
+                imageUrl: avatarUrl,
+              ),
+              if (muted)
+                PositionedDirectional(
+                  bottom: 0,
+                  end: 0,
+                  child: badge(
+                    Icons.mic_off,
+                    look?.mutedBadgeColor ?? colors.destructive,
+                    look?.mutedBadgeForeground ?? colors.destructiveForeground,
+                  ),
+                ),
+              if (handRaised)
+                PositionedDirectional(
+                  top: 0,
+                  end: 0,
+                  child: badge(
+                    Icons.back_hand_outlined,
+                    look?.handBadgeColor ?? colors.warning,
+                    look?.handBadgeForeground ?? colors.warningForeground,
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
 }
 
-/// A responsive grid of [RefractionSpeakingOrb]s for an audio-only meeting.
+/// Rows of [RefractionSpeakingOrb]s for an audio-only meeting.
+///
+/// One person stands alone, up to four stand in twos, up to nine in threes and
+/// more in fours; where the room is narrow, fewer stand in a row. It fills the
+/// height it is given and scrolls when the people do not fit.
 class RefractionAudioRoom extends StatelessWidget {
   /// List of participants to render as speaking orbs.
   final List<RefractionAudioParticipant> participants;
+
+  /// The look of this one room. What it leaves out comes from the
+  /// [RefractionAudioRoomStyle] of the theme, and then from its tokens.
+  final RefractionAudioRoomStyle? style;
 
   /// Creates a [RefractionAudioRoom].
   const RefractionAudioRoom({
     super.key,
     required this.participants,
+    this.style,
   });
 
-  int _orbColumns(int count) {
+  static int _orbColumns(int count) {
     if (count <= 1) return 1;
     if (count <= 4) return 2;
     if (count <= 9) return 3;
@@ -228,47 +347,78 @@ class RefractionAudioRoom extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context);
-    final colors = theme.colors;
+    final theme = RefractionTheme.of(context).data;
+    final type = theme.resolvedTypography;
+    final look = RefractionComponentStyle.resolve(context, style);
+    final gap = look?.gap ?? theme.spacingSm;
+    final padding =
+        (look?.padding ??
+                EdgeInsets.symmetric(
+                  horizontal: theme.spacingLg,
+                  vertical: theme.spacingXl,
+                ))
+            .resolve(Directionality.of(context));
 
-    final cols = _orbColumns(participants.length);
+    Widget person(RefractionAudioParticipant person, double width) => SizedBox(
+      key: ValueKey(person.id),
+      width: width,
+      child: Column(
+        spacing: theme.spacingLg,
+        children: [
+          RefractionSpeakingOrb(
+            name: person.name,
+            avatarUrl: person.avatarUrl,
+            speaking: person.speaking,
+            muted: person.muted,
+            handRaised: person.handRaised,
+            style: style,
+          ),
+          // The orb has said the name.
+          ExcludeSemantics(
+            child: Text(
+              person.name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: type.body
+                  .copyWith(
+                    fontWeight: type.label.fontWeight,
+                    color: theme.colors.foreground,
+                  )
+                  .merge(look?.nameStyle),
+            ),
+          ),
+        ],
+      ),
+    );
 
     return Semantics(
       container: true,
       label: 'Audio room',
-      child: GridView.builder(
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: cols,
-          crossAxisSpacing: 24.0,
-          mainAxisSpacing: 24.0,
-          childAspectRatio: 0.8,
-        ),
-        padding: const EdgeInsets.all(24.0),
-        itemCount: participants.length,
-        itemBuilder: (context, index) {
-          final p = participants[index];
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              RefractionSpeakingOrb(
-                name: p.name,
-                avatarUrl: p.avatarUrl,
-                speaking: p.speaking,
-                muted: p.muted,
-                handRaised: p.handRaised,
-              ),
-              const SizedBox(height: 8.0),
-              Text(
-                p.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 14.0,
-                  fontWeight: FontWeight.w500,
-                  color: colors.foreground,
-                ),
-              ),
-            ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final room = math.max(0.0, constraints.maxWidth - padding.horizontal);
+          final width = math.min(look?.itemWidth ?? 104, room);
+          final fitting = width == 0 ? 1 : (room + gap) ~/ (width + gap);
+          final columns = math.max(
+            1,
+            math.min(_orbColumns(participants.length), fitting),
+          );
+          return ListView.separated(
+            padding: padding,
+            itemCount: (participants.length / columns).ceil(),
+            separatorBuilder: (_, _) =>
+                SizedBox(height: look?.rowGap ?? theme.spacingXl),
+            itemBuilder: (context, row) => Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: gap,
+              children: [
+                for (final one
+                    in participants.skip(row * columns).take(columns))
+                  person(one, width),
+              ],
+            ),
           );
         },
       ),

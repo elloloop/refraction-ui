@@ -1,6 +1,19 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { buttonVariants } from '@refraction-ui/button'
 import { resetIdCounter } from '@refraction-ui/shared'
-import { createFeedbackDialog, feedbackDialogVariants } from '../src/index.js'
+import {
+  createFeedbackDialog,
+  feedbackButtonStyles,
+  feedbackDialogButtonVariants,
+  feedbackDialogCommentStyles,
+  feedbackDialogEmailStyles,
+  feedbackDialogErrorStyles,
+  feedbackDialogFieldsStyles,
+  feedbackDialogSuccessMessageStyles,
+  feedbackDialogSuccessStyles,
+  feedbackDialogTokens,
+  feedbackDialogVariants,
+} from '../src/index.js'
 
 beforeEach(() => {
   resetIdCounter()
@@ -156,12 +169,75 @@ describe('feedbackDialogVariants', () => {
     const classes = feedbackDialogVariants()
     expect(classes).toContain('fixed')
     expect(classes).toContain('z-50')
-    expect(classes).toContain('rounded-lg')
+    expect(classes).toContain('rounded-[var(--rfr-dialog-radius,')
   })
 
   it('applies type variant', () => {
     const classes = feedbackDialogVariants({ type: 'video' })
-    expect(classes).toContain('max-w-lg')
+    expect(classes).toContain('[--rfr-dialog-width:var(--rfr-feedback-dialog-video-width,32rem)]')
+    expect(classes).not.toContain('--rfr-feedback-dialog-width')
+  })
+})
+
+describe('feedbackDialogTokens', () => {
+  const classes = [
+    feedbackDialogVariants(),
+    feedbackDialogVariants({ type: 'video' }),
+    feedbackDialogFieldsStyles,
+    feedbackDialogCommentStyles,
+    feedbackDialogErrorStyles,
+    feedbackDialogSuccessStyles,
+    feedbackDialogSuccessMessageStyles,
+  ].join(' ')
+
+  it.each(Object.entries(feedbackDialogTokens.tokens))('%s is read with the fallback it declares', (_, token) => {
+    expect(classes).toContain(`var(${token.variable},${token.fallback})`)
+  })
+})
+
+describe('fields and buttons', () => {
+  it('follow the properties of the text area, the input and the button', () => {
+    expect(feedbackDialogCommentStyles).toContain('var(--rfr-textarea-bg,hsl(var(--background)))')
+    expect(feedbackDialogEmailStyles).toContain('var(--rfr-input-bg,hsl(var(--background)))')
+    expect(feedbackDialogButtonVariants()).toContain('var(--rfr-button-bg,hsl(var(--primary)))')
+    expect(feedbackDialogButtonVariants({ variant: 'outline' })).toContain('var(--rfr-button-outline-bg,')
+  })
+
+  it('show their focus, and move nothing when the reader asks for less motion', () => {
+    for (const classes of [
+      feedbackDialogCommentStyles,
+      feedbackDialogEmailStyles,
+      feedbackDialogButtonVariants(),
+      feedbackButtonStyles,
+    ]) {
+      expect(classes).toContain('focus-visible:[outline:2px_solid_')
+      expect(classes).toContain('motion-reduce:transition-none')
+    }
+  })
+
+  it('the opening button leaves its look to a class of the consumer', () => {
+    const own = feedbackButtonStyles.split(' ')
+    for (const utility of ['bg-', 'text-', 'px-', 'rounded-', 'inline-flex']) {
+      expect(own.some((name) => name.startsWith(utility))).toBe(false)
+      expect(own.some((name) => name.startsWith(`[:where(&)]:${utility}`))).toBe(true)
+    }
+  })
+
+  it('the opening button has the look of Button', () => {
+    const look = (classes: string) =>
+      classes
+        .split(' ')
+        .filter((name) => name.includes('--rfr-button-'))
+        // The opening button has no loading state.
+        .filter((name) => !name.startsWith('data-[loading]:'))
+        .map((name) =>
+          name
+            .replace('[:where(&:hover)]:', 'hover:')
+            .replace('[:where(&)]:', '')
+            .replace(/^min-h-/, 'h-'),
+        )
+        .sort()
+    expect(look(feedbackButtonStyles)).toEqual(look(buttonVariants()))
   })
 })
 
@@ -224,6 +300,29 @@ describe('submit flow - isSubmitting and isSubmitted', () => {
     await api.submit()
     expect(api.state.isSubmitting).toBe(false)
     expect(api.state.isSubmitted).toBe(false)
+  })
+
+  it('isFailed tells that it was not sent, until it is tried again', async () => {
+    const onSubmit = vi.fn().mockRejectedValueOnce(new Error('fail'))
+    const api = createFeedbackDialog({ onSubmit })
+    expect(api.state.isFailed).toBe(false)
+    api.setField('comment', 'Some feedback')
+    await api.submit()
+    expect(api.state.isFailed).toBe(true)
+    expect(api.formState.comment).toBe('Some feedback')
+    const again = api.submit()
+    expect(api.state.isFailed).toBe(false)
+    await again
+    expect(api.state.isFailed).toBe(false)
+    expect(api.state.isSubmitted).toBe(true)
+  })
+
+  it('reset clears isFailed', async () => {
+    const api = createFeedbackDialog({ onSubmit: () => Promise.reject(new Error('fail')) })
+    api.setField('comment', 'Some feedback')
+    await api.submit()
+    api.reset()
+    expect(api.state.isFailed).toBe(false)
   })
 
   it('submit without onSubmit callback still sets isSubmitted', async () => {

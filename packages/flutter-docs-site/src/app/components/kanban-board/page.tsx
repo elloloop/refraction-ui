@@ -11,7 +11,8 @@ export default function KanbanBoardPage() {
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">KanbanBoard</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          Flutter implementation of the KanbanBoard component.
+          Cards in columns, one for each stage. With <code>onCardMove</code> people move them with a mouse or a finger,
+          with Shift and the arrow keys, or with the menu of the button on each card.
         </p>
       </div>
 
@@ -21,15 +22,50 @@ export default function KanbanBoardPage() {
         <div className="h-4"></div>
         <CodeBlock 
           language="dart"
-          code={`import 'package:refraction_ui/refraction_ui.dart';
+          code={`import 'package:flutter/material.dart';
+import 'package:refraction_ui/refraction_ui.dart';
 
-class MyKanbanBoardExample extends StatelessWidget {
+typedef Task = ({String id, String title, String stage});
+
+class MyBoard extends StatefulWidget {
+  const MyBoard({super.key});
+
   @override
-  Widget build(BuildContext context) {
-    return KanbanBoard(
-      // Add props here
-    );
-  }
+  State<MyBoard> createState() => _MyBoardState();
+}
+
+class _MyBoardState extends State<MyBoard> {
+  List<Task> tasks = [
+    (id: '1', title: 'Write the outline', stage: 'todo'),
+    (id: '2', title: 'Draw the map', stage: 'doing'),
+  ];
+
+  @override
+  Widget build(BuildContext context) => RefractionKanbanBoard<Task>(
+    columns: const [
+      KanbanColumnDef(id: 'todo', title: 'To do'),
+      KanbanColumnDef(id: 'doing', title: 'Doing', limit: 3),
+    ],
+    cards: tasks,
+    getCardKey: (task) => task.id,
+    getCardColumnId: (task) => task.stage,
+    getCardLabel: (task) => task.title,
+    renderCard: (task, column) =>
+        RefractionKanbanCard(child: Text(task.title)),
+    // Leave this out for a board that only shows its cards.
+    onCardMove: (move) => setState(() {
+      tasks = move.applyTo(
+        tasks,
+        getCardKey: (task) => task.id,
+        getCardColumnId: (task) => task.stage,
+        setCardColumnId: (task, stage) =>
+            (id: task.id, title: task.title, stage: stage),
+      );
+    }),
+    onAddCard: (columnId) {
+      // Open your form for a new card.
+    },
+  );
 }`} />
       </section>
     </div>

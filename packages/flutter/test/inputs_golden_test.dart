@@ -88,7 +88,7 @@ void main() {
                       ..addScenario('Compact selects', compactSelects(context)))
                     .build(),
           ),
-          size: const Size(480, 560),
+          size: const Size(480, 640),
         );
         await picture(tester, 'controls');
       });

@@ -1,4 +1,5 @@
 ---
+import CheckIcon from './CheckIcon.astro'
 import {
   createWizard,
   getStepState,
@@ -6,6 +7,7 @@ import {
   wizardRailVariants,
   wizardStepItemVariants,
   wizardStepIndicatorVariants,
+  wizardStepTextVariants,
   wizardStepLabelVariants,
   wizardStepOptionalClass,
   wizardConnectorVariants,
@@ -18,10 +20,18 @@ import {
 } from '@refraction-ui/wizard'
 import { cn } from '@refraction-ui/shared'
 
+/**
+ * What stands in the default slot is shown at every step, and what stands in
+ * the slot `step-0`, `step-1` and so on at that step only. The wizard sends
+ * `rfr-wizard-step`, whose `detail` holds the `index`, when the step changes,
+ * and `rfr-wizard-complete` when the last one is done.
+ */
 interface Props extends astroHTML.JSX.HTMLAttributes {
   /** Step definitions for the rail. */
   steps: WizardStep[]
-  /** Current step index (0-based). */
+  /** Step index (0-based) the wizard starts at. */
+  step?: number
+  /** The same as `step`. */
   currentStep?: number
   /** Orientation of the step rail. */
   orientation?: WizardOrientation
@@ -37,7 +47,8 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
 
 const {
   steps,
-  currentStep = 0,
+  step = 0,
+  currentStep = step,
   orientation = 'vertical',
   nextLabel = 'Next',
   backLabel = 'Back',
@@ -55,58 +66,46 @@ const { ariaProps, dataAttributes } = createWizard({
   count: steps.length,
   orientation,
 })
+const contents = await Promise.all(steps.map((_, i) => Astro.slots.has(`step-${i}`) ? Astro.slots.render(`step-${i}`) : undefined))
 ---
 
-<div class={cn(wizardVariants({ orientation }), className)} {...ariaProps} {...dataAttributes} {...rest}>
+<div data-rfr-wizard class={cn(wizardVariants({ orientation }), className)} {...{ ...ariaProps, ...dataAttributes, ...rest }}>
   <!-- Step Rail -->
   <nav aria-label="Progress" class={wizardRailVariants({ orientation })}>
     {
       stepStates.map((state, i) => {
         const isLast = i === stepStates.length - 1
         return (
-          <>
-            <div class={wizardStepItemVariants({ orientation, status: state.status })}>
-              <span
-                aria-current={state.status === 'current' ? 'step' : undefined}
-                class={wizardStepIndicatorVariants({ status: state.status })}
-              >
-                {state.status === 'complete' ? (
-                  <svg
-                    aria-hidden="true"
-                    xmlns="http://www.w3.org/2000/svg"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2.5"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    class="size-4"
-                  >
-                    <polyline points="20 6 9 17 4 12" />
-                  </svg>
-                ) : (
-                  <span>{state.index + 1}</span>
-                )}
+          <div
+            data-rfr-wizard-item={state.step.optional ? 'optional' : ''}
+            class={wizardStepItemVariants({ orientation, status: state.status })}
+          >
+            <span
+              data-rfr-wizard-indicator
+              aria-current={state.status === 'current' ? 'step' : undefined}
+              class={wizardStepIndicatorVariants({ status: state.status })}
+            >
+              {state.status === 'complete' ? <CheckIcon /> : <span>{state.index + 1}</span>}
+            </span>
+            <div class={wizardStepTextVariants({ orientation })}>
+              <span data-rfr-wizard-label class={wizardStepLabelVariants({ status: state.status })}>
+                {state.step.label}
               </span>
-              <div class="flex flex-col">
-                <span class={wizardStepLabelVariants({ status: state.status })}>
-                  {state.step.label}
-                </span>
-                {state.step.optional && (
-                  <span class={wizardStepOptionalClass}>(Optional)</span>
-                )}
-              </div>
+              {state.step.optional && (
+                <span class={wizardStepOptionalClass}>(Optional)</span>
+              )}
             </div>
             {!isLast && (
               <div
                 aria-hidden="true"
+                data-rfr-wizard-connector
                 class={wizardConnectorVariants({
                   orientation,
                   complete: state.status === 'complete' ? 'true' : 'false',
                 })}
               />
             )}
-          </>
+          </div>
         )
       })
     }
@@ -116,22 +115,37 @@ const { ariaProps, dataAttributes } = createWizard({
   <div class={wizardContentClass}>
     <div class="flex-1">
       <slot />
+      {contents.map((content, i) => content && (
+        <div data-rfr-wizard-content={i} hidden={i !== currentStep}><Fragment set:html={content} /></div>
+      ))}
     </div>
 
     <div class={wizardFooterClass}>
-      <button type="button" disabled={currentStep === 0} class={wizardSecondaryButtonVariants()}>
+      <button type="button" disabled={currentStep === 0} class={wizardSecondaryButtonVariants()} data-rfr-wizard-back>
         {backLabel}
       </button>
 
-      {isOptional && (
-        <button type="button" class={wizardSecondaryButtonVariants()}>
-          {skipLabel}
-        </button>
-      )}
+      <button type="button" hidden={!isOptional} class={wizardSecondaryButtonVariants()} data-rfr-wizard-skip>
+        {skipLabel}
+      </button>
 
-      <button type="button" class={wizardPrimaryButtonVariants()}>
+      <button
+        type="button"
+        class={wizardPrimaryButtonVariants()}
+        data-rfr-wizard-next
+        data-next={nextLabel}
+        data-complete={completeLabel}
+      >
         {isLastStep ? completeLabel : nextLabel}
       </button>
     </div>
   </div>
+  <template data-rfr-wizard-check><CheckIcon /></template>
 </div>
+
+<script>
+  import { initWizards } from './wizard-client.js'
+
+  initWizards()
+  document.addEventListener('astro:after-swap', initWizards)
+</script>

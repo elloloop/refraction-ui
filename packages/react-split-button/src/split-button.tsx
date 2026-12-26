@@ -274,7 +274,10 @@ export const SplitButtonTrigger = React.forwardRef<HTMLButtonElement, SplitButto
         disabled={isDisabled}
         className={cn(
           buttonVariants({ variant: ctx.api.variant, size: ctx.api.size }),
-          splitButtonTriggerVariants({ divider: ctx.api.divider }),
+          splitButtonTriggerVariants({
+            divider: ctx.api.divider,
+            filled: ctx.api.filled ? 'true' : 'false',
+          }),
           className,
         )}
         {...trigger.ariaProps}

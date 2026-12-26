@@ -16,16 +16,42 @@ const snackbarProps = [
 ]
 
 const usageCode = `import { useState } from 'react'
-import { Snackbar } from '@refraction-ui/react'
+import { Button, Snackbar } from '@refraction-ui/react'
 
 export function ArchiveButton({ archive, restore }: { archive: () => void; restore: () => void }) {
   const [open, setOpen] = useState(false)
+
+  function handleArchive() {
+    archive()
+    setOpen(true)
+  }
+
   return (
     <>
-      <button onClick={() => { archive(); setOpen(true) }}>Archive</button>
-      <Snackbar open={open} message="Item archived" actionLabel="Undo" onAction={restore} onClose={() => setOpen(false)} />
+      <Button onClick={handleArchive}>Archive</Button>
+      <Snackbar
+        open={open}
+        message="Message archived"
+        actionLabel="Undo"
+        onAction={restore}
+        onClose={() => setOpen(false)}
+      />
     </>
   )
+}`
+
+const dockCode = `.has-player {
+  --snackbar-dock-height: 4rem;
+}`
+
+const brandCode = `/* Once for the whole app. */
+:root {
+  --rfr-snackbar-bg: hsl(var(--foreground));
+  --rfr-snackbar-fg: hsl(var(--background));
+  --rfr-snackbar-action-fg: hsl(var(--background));
+  --rfr-snackbar-dismiss-fg: hsl(var(--background) / 0.7);
+  --rfr-snackbar-radius: var(--radius-pill);
+  --rfr-snackbar-border-width: 0px;
 }`
 
 export default function SnackbarPage() {
@@ -33,7 +59,7 @@ export default function SnackbarPage() {
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
@@ -45,18 +71,12 @@ export default function SnackbarPage() {
       </div>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">With an action</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Example</h2>
         <p className="text-sm text-muted-foreground">
-          Taking the action closes it with the reason <code className="text-xs bg-muted px-1 rounded">action</code>.
-          Use a Toast instead when several messages can be on screen at once.
+          Archive a message, and take it back with Undo. On your page the bar sits at the bottom of the window. When several
+          messages can be on screen at once, use a Toast.
         </p>
         <SnackbarExamples section="action" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Message only</h2>
-        <p className="text-sm text-muted-foreground">Without an action it still has a dismiss button, and is announced politely.</p>
-        <SnackbarExamples section="plain" />
       </section>
 
       <section className="space-y-4">
@@ -66,7 +86,35 @@ export default function SnackbarPage() {
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
-        <CodeBlock frameworks={{ react: usageCode, astro: '<!-- Astro implementation pending -->' }} />
+        <CodeBlock frameworks={{ react: usageCode }} />
+      </section>
+
+      <div className="h-px bg-border" />
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Message only</h2>
+        <p className="text-sm text-muted-foreground">Without an action it still has its dismiss button. A screen reader reads it once it has finished what it was saying.</p>
+        <SnackbarExamples section="plain" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Above a bar at the bottom</h2>
+        <p className="text-sm text-muted-foreground">
+          On a phone it stands above a Bottom Nav or an Adaptive Tab Nav that is docked there. When your page has another
+          bar at the bottom, say how tall it is.
+        </p>
+        <CodeBlock code={dockCode} language="css" />
+      </section>
+
+      <div className="h-px bg-border" />
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          Fill, outline, corners, room, type, shadow and motion are custom properties. Each one left out follows the
+          theme; <code className="text-xs bg-muted px-1 rounded">snackbarTokens</code> lists them all.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <section className="space-y-4">

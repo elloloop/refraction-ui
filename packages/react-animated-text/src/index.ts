@@ -11,6 +11,7 @@ export {
   type AnimatedTextAPI,
   type TypewriterState,
   type TypewriterAPI,
+  animatedTextTokens,
   animatedTextVariants,
   typewriterVariants,
 } from '@refraction-ui/animated-text'

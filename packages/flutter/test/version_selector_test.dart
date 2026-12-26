@@ -1,7 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+import 'package:refraction_ui/src/internal/menu_look.dart';
+import 'choice_helper.dart';
+import 'open_sweep.dart';
+import 'theme_sweep.dart';
+import 'widget_test_helper.dart';
 
 void main() {
   Widget buildTestWidget({required Widget child, RefractionThemeData? theme}) {
@@ -205,16 +211,12 @@ void main() {
         ),
       );
 
-      final semantics = tester.widget<Semantics>(
-        find
-            .descendant(
-              of: find.byType(RefractionVersionSelector),
-              matching: find.byType(Semantics),
-            )
-            .first,
+      final handle = tester.ensureSemantics();
+      expect(
+        tester.getSemantics(find.text('Select version...')),
+        isSemantics(isButton: true, hasEnabledState: true, isEnabled: true),
       );
-      expect(semantics.properties.button, true);
-      expect(semantics.properties.enabled, true);
+      handle.dispose();
     });
 
     testWidgets('semantics is disabled when disabled: true', (tester) async {
@@ -227,16 +229,12 @@ void main() {
         ),
       );
 
-      final semantics = tester.widget<Semantics>(
-        find
-            .descendant(
-              of: find.byType(RefractionVersionSelector),
-              matching: find.byType(Semantics),
-            )
-            .first,
+      final handle = tester.ensureSemantics();
+      expect(
+        tester.getSemantics(find.text('Select version...')),
+        isSemantics(isButton: true, hasEnabledState: true, isEnabled: false),
       );
-      expect(semantics.properties.button, true);
-      expect(semantics.properties.enabled, false);
+      handle.dispose();
     });
 
     testWidgets('shows unknown value correctly as placeholder if not found', (
@@ -293,7 +291,7 @@ void main() {
         ),
       );
 
-      expect(find.byIcon(Icons.arrow_drop_down), findsOneWidget);
+      expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
     });
 
     // We can add 30-40 more test cases easily by looping or explicit checks
@@ -359,5 +357,108 @@ void main() {
         isTrue,
       );
     });
+
+    testWidgets('chooses by keyboard and gives the focus back', (tester) async {
+      String? chosen;
+      await tester.pumpWidget(
+        buildTestWidget(
+          child: RefractionVersionSelector(
+            versions: defaultOptions,
+            value: 'v1.0.0',
+            onChanged: (value) => chosen = value,
+          ),
+        ),
+      );
+      await press(tester, LogicalKeyboardKey.tab);
+      final from = FocusManager.instance.primaryFocus;
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      await press(tester, LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(chosen, 'v2.0.0');
+      expect(find.byType(MenuRow), findsNothing);
+      expect(FocusManager.instance.primaryFocus, from);
+    });
+
+    testWidgets('is as high as an input, with the badge after its label', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        themed(
+          RefractionVersionSelector(versions: defaultOptions, value: 'v2.0.0'),
+        ),
+      );
+      expect(
+        tester.getSize(find.byType(RefractionVersionSelector)).height,
+        RefractionThemeData.minimalLight().controlHeightMd,
+      );
+      final gap =
+          tester.getRect(find.text('Latest')).left -
+          tester.getRect(find.text('v2.0.0')).right;
+      expect(gap, inInclusiveRange(8, 20));
+    });
+
+    testWidgets("its style goes before the theme's, which goes before tokens", (
+      tester,
+    ) async {
+      final tokens = RefractionThemeData.minimalLight();
+      const own = Color(0xFF123456);
+      const branded = Color(0xFF654321);
+      Color? badge() =>
+          DefaultTextStyle.of(tester.element(find.text('Latest'))).style.color;
+      Future<BoxDecoration> drawn({bool inTheme = false, bool ownOne = false}) {
+        return tester
+            .pumpWidget(
+              themed(
+                RefractionVersionSelector(
+                  versions: defaultOptions,
+                  value: 'v2.0.0',
+                  style: ownOne
+                      ? const RefractionVersionSelectorStyle(borderColor: own)
+                      : null,
+                ),
+                theme: inTheme
+                    ? tokens.copyWith(
+                        componentStyles: const [
+                          RefractionVersionSelectorStyle(
+                            borderColor: branded,
+                            badgeForeground: branded,
+                          ),
+                        ],
+                      )
+                    : tokens,
+              ),
+            )
+            .then((_) => tester.pumpAndSettle())
+            .then((_) => look(drawnBox(tester, find.text('v2.0.0'))));
+      }
+
+      expect((await drawn()).border!.top.color, tokens.colors.input);
+      expect((await drawn(inTheme: true)).border!.top.color, branded);
+      expect(badge(), branded);
+      final both = await drawn(inTheme: true, ownOne: true);
+      expect(both.border!.top.color, own);
+      expect(badge(), branded);
+    });
+
+    expectReadableInEveryTheme(
+      'a version selector, empty and chosen',
+      () => Column(
+        children: [
+          for (final value in [null, 'v1.0.0', 'v2.0.0'])
+            RefractionVersionSelector(versions: defaultOptions, value: value),
+        ],
+      ),
+    );
+
+    // Once with the badge on the active row and once on a plain one.
+    for (final value in ['v1.0.0', 'v2.0.0']) {
+      expectReadableWhenOpen(
+        'an open version selector at $value',
+        () => RefractionVersionSelector(versions: defaultOptions, value: value),
+        (tester) => tester.tap(find.byType(RefractionVersionSelector)),
+      );
+    }
   });
 }

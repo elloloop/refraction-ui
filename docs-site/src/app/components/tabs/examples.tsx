@@ -1,110 +1,113 @@
 'use client'
 
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@refraction-ui/react-tabs'
+import * as React from 'react'
+import { Badge } from '@refraction-ui/react-badge'
+import { Field } from '@refraction-ui/react-field'
+import { Input } from '@refraction-ui/react-input'
+import { Switch } from '@refraction-ui/react-switch'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@refraction-ui/react-tabs'
 
-export function TabsExample() {
+const notifications = [
+  { label: 'Email', desc: 'About activity on your account' },
+  { label: 'Push', desc: 'On the devices where you are signed in' },
+  { label: 'Weekly digest', desc: 'What happened, every Monday' },
+]
+
+function Heading({ title, children }: { title: string; children: string }) {
   return (
-    <div className="rounded-xl border border-border bg-card p-8">
-      <Tabs defaultValue="account" className="w-full">
+    <div className="space-y-1">
+      <h3 className="text-base font-semibold text-foreground">{title}</h3>
+      <p className="text-sm text-muted-foreground">{children}</p>
+    </div>
+  )
+}
+
+const sections = [
+  { value: 'profile', name: 'Profile', text: 'Your picture, your name and what others see of you.' },
+  { value: 'security', name: 'Security', text: 'Your password, and the devices where you are signed in.' },
+  { value: 'members', name: 'Members', text: 'Who is in the team, and what each of them may do.' },
+  { value: 'invoices', name: 'Invoices', text: 'Only the owner of the team sees these.', disabled: true },
+]
+
+export function VerticalTabsExample() {
+  return (
+    <div className="rounded-[var(--card-radius,var(--radius))] border border-border bg-card p-6 sm:p-8">
+      <Tabs defaultValue="security" orientation="vertical" className="flex items-start gap-6 sm:gap-8">
+        <TabsList className="shrink-0">
+          {sections.map(({ value, name, disabled }) => (
+            <TabsTrigger key={value} value={value} disabled={disabled}>
+              {name}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        {sections.map(({ value, name, text }) => (
+          <TabsContent key={value} value={value} className="min-w-0 pt-1">
+            <Heading title={name}>{text}</Heading>
+          </TabsContent>
+        ))}
+      </Tabs>
+    </div>
+  )
+}
+
+export function TabsExample({ initial = 'account' }: { initial?: 'account' | 'notifications' | 'billing' }) {
+  const [on, setOn] = React.useState<Record<string, boolean>>({ Email: true, 'Weekly digest': true })
+  return (
+    <div className="rounded-[var(--card-radius,var(--radius))] border border-border bg-card p-6 sm:p-8">
+      <Tabs defaultValue={initial} className="w-full">
         <TabsList>
           <TabsTrigger value="account">Account</TabsTrigger>
           <TabsTrigger value="notifications">Notifications</TabsTrigger>
           <TabsTrigger value="billing">Billing</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="account" className="mt-6">
-          <div className="space-y-6">
-            <div>
-              <h3 className="text-lg font-semibold text-foreground">Account Settings</h3>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Manage your account details and preferences.
-              </p>
-            </div>
-            <div className="grid gap-4 max-w-lg">
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-foreground">Display Name</label>
-                <div className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm text-foreground">
-                  Jane Cooper
-                </div>
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-foreground">Email</label>
-                <div className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm text-foreground">
-                  jane@example.com
-                </div>
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-foreground">Role</label>
-                <div className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm text-muted-foreground">
-                  Admin
-                </div>
-              </div>
-            </div>
+        <TabsContent value="account" className="mt-6 max-w-lg space-y-6">
+          <Heading title="Account">Your name and how to reach you.</Heading>
+          <div className="space-y-4">
+            <Field label="Display name">
+              <Input defaultValue="Jane Cooper" />
+            </Field>
+            <Field label="Email">
+              <Input type="email" defaultValue="jane@example.com" />
+            </Field>
           </div>
         </TabsContent>
 
-        <TabsContent value="notifications" className="mt-6">
-          <div className="space-y-6">
-            <div>
-              <h3 className="text-lg font-semibold text-foreground">Notification Preferences</h3>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Choose what notifications you want to receive.
-              </p>
-            </div>
-            <div className="space-y-4 max-w-lg">
-              {[
-                { label: 'Email notifications', desc: 'Receive email about account activity', checked: true },
-                { label: 'Push notifications', desc: 'Receive push notifications on your devices', checked: false },
-                { label: 'Weekly digest', desc: 'Get a weekly summary of activity', checked: true },
-              ].map((item) => (
-                <div key={item.label} className="flex items-start justify-between rounded-lg border border-border p-4">
-                  <div className="space-y-0.5">
-                    <div className="text-sm font-medium text-foreground">{item.label}</div>
-                    <div className="text-xs text-muted-foreground">{item.desc}</div>
-                  </div>
-                  <div className={`mt-0.5 h-5 w-9 rounded-full transition-colors ${item.checked ? 'bg-primary' : 'bg-muted'} relative`}>
-                    <div className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform ${item.checked ? 'translate-x-4' : 'translate-x-0.5'}`} />
-                  </div>
+        <TabsContent value="notifications" className="mt-6 max-w-lg space-y-6">
+          <Heading title="Notifications">Choose what you want to hear about.</Heading>
+          <div className="divide-y divide-border">
+            {notifications.map((item) => (
+              <div key={item.label} className="flex items-center justify-between gap-6 py-3 first:pt-0 last:pb-0">
+                <div className="space-y-0.5">
+                  <div className="text-sm font-medium text-foreground">{item.label}</div>
+                  <div className="text-sm text-muted-foreground">{item.desc}</div>
                 </div>
-              ))}
-            </div>
+                <Switch
+                  checked={on[item.label] ?? false}
+                  onCheckedChange={(checked) => setOn({ ...on, [item.label]: checked })}
+                  aria-label={item.label}
+                />
+              </div>
+            ))}
           </div>
         </TabsContent>
 
-        <TabsContent value="billing" className="mt-6">
-          <div className="space-y-6">
-            <div>
-              <h3 className="text-lg font-semibold text-foreground">Billing Information</h3>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Manage your subscription and payment methods.
-              </p>
+        <TabsContent value="billing" className="mt-6 max-w-lg space-y-6">
+          <Heading title="Billing">Your plan and how you pay for it.</Heading>
+          <div className="divide-y divide-border">
+            <div className="flex items-center justify-between gap-6 pb-4">
+              <div className="space-y-0.5">
+                <div className="text-sm font-medium text-foreground">Pro</div>
+                <div className="text-sm text-muted-foreground">$29 a month</div>
+              </div>
+              <Badge variant="success">Active</Badge>
             </div>
-            <div className="max-w-lg space-y-4">
-              <div className="rounded-lg border border-border p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <div className="text-sm font-medium text-foreground">Pro Plan</div>
-                    <div className="text-xs text-muted-foreground">$29/month, billed monthly</div>
-                  </div>
-                  <span className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
-                    Active
-                  </span>
-                </div>
+            <div className="flex items-center justify-between gap-6 pt-4">
+              <div className="space-y-0.5">
+                <div className="text-sm font-medium text-foreground">Card ending in 4242</div>
+                <div className="text-sm text-muted-foreground">Expires 12/2027</div>
               </div>
-              <div className="rounded-lg border border-border p-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-8 w-12 items-center justify-center rounded bg-muted text-xs font-bold text-muted-foreground">
-                      VISA
-                    </div>
-                    <div>
-                      <div className="text-sm font-medium text-foreground">Visa ending in 4242</div>
-                      <div className="text-xs text-muted-foreground">Expires 12/2027</div>
-                    </div>
-                  </div>
-                  <span className="text-xs text-muted-foreground">Default</span>
-                </div>
-              </div>
+              <span className="text-sm text-muted-foreground">Default</span>
             </div>
           </div>
         </TabsContent>

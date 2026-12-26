@@ -23,8 +23,9 @@ class RefractionTypography {
   /// inherit the ambient font family.
   final String? fontBody;
 
-  /// Monospace font family for code and tabular numerals. Advertised as a
-  /// token for consumers; not applied to any role in the default scale.
+  /// Monospace font family for code, file paths and time codes. When unset,
+  /// those use the platform's own monospace font, never [fontBody]: lines of
+  /// code only line up in a font of equal widths.
   final String? fontMono;
 
   /// Serif font family. Advertised as a token for consumers; not applied to
@@ -78,39 +79,46 @@ class RefractionTypography {
     fontSize: 32,
     fontWeight: FontWeight.w700,
     height: 1.15,
+    leadingDistribution: TextLeadingDistribution.even,
     letterSpacing: -0.5,
   );
   static const TextStyle _headlineBase = TextStyle(
     fontSize: 28,
     fontWeight: FontWeight.w700,
     height: 1.2,
+    leadingDistribution: TextLeadingDistribution.even,
     letterSpacing: -0.4,
   );
   static const TextStyle _titleBase = TextStyle(
     fontSize: 20,
     fontWeight: FontWeight.w600,
     height: 1.3,
+    leadingDistribution: TextLeadingDistribution.even,
     letterSpacing: -0.2,
   );
   static const TextStyle _bodyBase = TextStyle(
     fontSize: 14,
     fontWeight: FontWeight.w400,
     height: 1.5,
+    leadingDistribution: TextLeadingDistribution.even,
   );
   static const TextStyle _labelBase = TextStyle(
     fontSize: 13,
     fontWeight: FontWeight.w500,
     height: 1.4,
+    leadingDistribution: TextLeadingDistribution.even,
   );
   static const TextStyle _captionBase = TextStyle(
     fontSize: 12,
     fontWeight: FontWeight.w400,
     height: 1.4,
+    leadingDistribution: TextLeadingDistribution.even,
   );
   static const TextStyle _kickerBase = TextStyle(
     fontSize: 11,
     fontWeight: FontWeight.w600,
     height: 1.3,
+    leadingDistribution: TextLeadingDistribution.even,
     letterSpacing: 0.8,
   );
 
@@ -163,7 +171,6 @@ class RefractionTypography {
     return copyWith(
       fontDisplay: fontDisplay ?? base,
       fontBody: fontBody ?? base,
-      fontMono: fontMono ?? base,
       fontSerif: fontSerif ?? base,
     );
   }

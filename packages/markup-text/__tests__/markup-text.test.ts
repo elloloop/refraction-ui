@@ -459,8 +459,8 @@ describe('createMarkupText and styles', () => {
   })
 
   it('adds a focus ring only to interactive mentions', () => {
-    expect(markupTextMentionVariants({ interactive: 'true' })).toContain('focus-visible:ring-2')
-    expect(markupTextMentionVariants()).not.toContain('focus-visible:ring-2')
+    expect(markupTextMentionVariants({ interactive: 'true' })).toContain('focus-visible:[outline:2px_solid_var(--rfr-markup-text-ring,')
+    expect(markupTextMentionVariants()).not.toContain('focus-visible:[outline:2px_solid_var(--rfr-markup-text-ring,')
   })
 
   it('is deterministic for the same input', () => {

@@ -12,16 +12,19 @@ Widget _icon(IconData icon, String label) => RefractionButton(
 
 @widgetbook.UseCase(name: 'Split view', type: RefractionPaneHeader)
 Widget defaultPaneHeader(BuildContext context) {
+  // A phone shows one pane at a time.
+  final both = MediaQuery.sizeOf(context).width >= 600;
   return Row(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      SizedBox(
-        width: 200,
-        child: RefractionPaneHeader(
-          title: const Text('Messages'),
-          actions: [_icon(Icons.edit_outlined, 'New message')],
+      if (both)
+        SizedBox(
+          width: 200,
+          child: RefractionPaneHeader(
+            title: const Text('Messages'),
+            actions: [_icon(Icons.edit_outlined, 'New message')],
+          ),
         ),
-      ),
       Expanded(
         child: RefractionPaneHeader(
           leading: _icon(Icons.arrow_back, 'Back'),

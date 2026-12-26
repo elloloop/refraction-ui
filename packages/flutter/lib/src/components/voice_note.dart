@@ -1,7 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../internal/clock_text.dart';
+import '../internal/focus_ring.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'button.dart';
 import 'icon_button.dart';
@@ -69,6 +73,113 @@ class RefractionVoiceNoteLabels {
   static String _position(String elapsed, String total) => '$elapsed of $total';
 }
 
+/// The look of a [RefractionVoiceNote]. What a field leaves out comes from the
+/// theme's tokens.
+class RefractionVoiceNoteStyle
+    extends RefractionComponentStyle<RefractionVoiceNoteStyle> {
+  /// The surface.
+  final Color? background;
+
+  /// The outline.
+  final Color? borderColor;
+
+  /// The outline of a note that cannot be played.
+  final Color? errorBorderColor;
+
+  /// The outline's width.
+  final double? borderWidth;
+
+  /// The corners.
+  final BorderRadius? borderRadius;
+
+  /// The shadows around it. There are none by default.
+  final List<BoxShadow>? shadow;
+
+  /// The room around the player.
+  final EdgeInsetsGeometry? padding;
+
+  /// The room between the buttons and the waveform.
+  final double? gap;
+
+  /// The width at which it stops growing. Defaults to 384.
+  final double? maxWidth;
+
+  /// The part of the waveform already played.
+  final Color? playedColor;
+
+  /// The rest of the waveform.
+  final Color? unplayedColor;
+
+  /// The line at the place in the note.
+  final Color? playheadColor;
+
+  /// That line's width. Defaults to 2.
+  final double? playheadWidth;
+
+  /// The ring around the waveform that has the keyboard's focus.
+  final Color? focusRingColor;
+
+  /// The time, and the words while the note loads.
+  final Color? timeColor;
+
+  /// The words of a note that cannot be played, and their icon.
+  final Color? errorColor;
+
+  /// The words of the speed button. Defaults to those of a ghost button.
+  final Color? speedColor;
+
+  /// The line under the waveform, on top of the theme's caption. Its color is
+  /// [timeColor] or [errorColor].
+  final TextStyle? timeStyle;
+
+  /// Creates a style. Everything is optional.
+  const RefractionVoiceNoteStyle({
+    this.background,
+    this.borderColor,
+    this.errorBorderColor,
+    this.borderWidth,
+    this.borderRadius,
+    this.shadow,
+    this.padding,
+    this.gap,
+    this.maxWidth,
+    this.playedColor,
+    this.unplayedColor,
+    this.playheadColor,
+    this.playheadWidth,
+    this.focusRingColor,
+    this.timeColor,
+    this.errorColor,
+    this.speedColor,
+    this.timeStyle,
+  });
+
+  @override
+  RefractionVoiceNoteStyle merge(RefractionVoiceNoteStyle? other) {
+    if (other == null) return this;
+    return RefractionVoiceNoteStyle(
+      background: background ?? other.background,
+      borderColor: borderColor ?? other.borderColor,
+      errorBorderColor: errorBorderColor ?? other.errorBorderColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      borderRadius: borderRadius ?? other.borderRadius,
+      shadow: shadow ?? other.shadow,
+      padding: padding ?? other.padding,
+      gap: gap ?? other.gap,
+      maxWidth: maxWidth ?? other.maxWidth,
+      playedColor: playedColor ?? other.playedColor,
+      unplayedColor: unplayedColor ?? other.unplayedColor,
+      playheadColor: playheadColor ?? other.playheadColor,
+      playheadWidth: playheadWidth ?? other.playheadWidth,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+      timeColor: timeColor ?? other.timeColor,
+      errorColor: errorColor ?? other.errorColor,
+      speedColor: speedColor ?? other.speedColor,
+      timeStyle: other.timeStyle?.merge(timeStyle) ?? timeStyle,
+    );
+  }
+}
+
 /// A small player for a spoken message: play, a waveform to seek on, the time
 /// and the speed.
 ///
@@ -123,6 +234,12 @@ class RefractionVoiceNote extends StatefulWidget {
   /// The words the player shows and says.
   final RefractionVoiceNoteLabels labels;
 
+  /// The look of this one player. What it leaves out comes from the
+  /// [RefractionVoiceNoteStyle] of the theme, and then from its tokens. Its
+  /// buttons have the look of a [RefractionIconButton] and a
+  /// [RefractionButton].
+  final RefractionVoiceNoteStyle? style;
+
   /// Creates a voice note player.
   const RefractionVoiceNote({
     super.key,
@@ -137,6 +254,7 @@ class RefractionVoiceNote extends StatefulWidget {
     this.rates = const [1, 1.5, 2],
     this.onRateChanged,
     this.labels = const RefractionVoiceNoteLabels(),
+    this.style,
   });
 
   @override
@@ -145,6 +263,13 @@ class RefractionVoiceNote extends StatefulWidget {
 
 class _RefractionVoiceNoteState extends State<RefractionVoiceNote> {
   static const _step = Duration(seconds: 5);
+
+  /// The room each control takes, for a finger to hit it.
+  static const _button = 44.0;
+
+  /// How high a silent moment is still drawn: as a dot, so that the track runs
+  /// on through a pause.
+  static const _silence = 0.1;
 
   double? _rate;
   bool _focused = false;
@@ -209,21 +334,36 @@ class _RefractionVoiceNoteState extends State<RefractionVoiceNote> {
     widget.onSeek(_length * share);
   }
 
-  Widget _wave(Color color) => RefractionWaveform(
-    samples: widget.samples,
+  /// The bars to draw, against the loudest of them.
+  List<double> get _bars {
+    if (widget.samples.isEmpty) return const [_silence];
+    final bars = [
+      for (final sample in widget.samples) sample.isFinite ? sample.abs() : 0.0,
+    ];
+    final floor = bars.fold(1.0, math.max) * _silence;
+    return [for (final bar in bars) math.max(bar, floor)];
+  }
+
+  Widget _wave(List<double> bars, Color color) => RefractionWaveform(
+    samples: bars,
     paused: true,
     smoothing: 0,
     color: color,
     height: 32,
   );
 
-  Widget _track(BuildContext context, double progress) {
+  Widget _track(
+    BuildContext context,
+    double progress,
+    RefractionVoiceNoteStyle? style,
+  ) {
     final theme = context.refractionTheme;
     final colors = theme.colors;
     final labels = widget.labels;
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final enabled = widget.status != RefractionVoiceNoteStatus.error;
     final at = _within(widget.position);
+    final bars = _bars;
     String said(Duration time) =>
         labels.position(clockText(_within(time)), clockText(_length));
 
@@ -257,19 +397,20 @@ class _RefractionVoiceNoteState extends State<RefractionVoiceNote> {
               onHorizontalDragUpdate: (details) =>
                   _seekTo(details.localPosition.dx, constraints.maxWidth),
               child: Container(
-                height: 44,
+                height: _button,
                 alignment: Alignment.center,
-                foregroundDecoration:
-                    _focused &&
-                        FocusManager.instance.highlightMode ==
-                            FocusHighlightMode.traditional
-                    ? BoxDecoration(
-                        borderRadius: BorderRadius.circular(theme.radiusSm),
-                        border: Border.all(color: colors.ring, width: 2),
-                      )
-                    : null,
+                foregroundDecoration: focusRing(
+                  shown:
+                      _focused &&
+                      FocusManager.instance.highlightMode ==
+                          FocusHighlightMode.traditional,
+                  color: style?.focusRingColor ?? colors.ring,
+                  width: theme.focusRingWidth,
+                  borderRadius: BorderRadius.circular(theme.radiusSm),
+                  gap: 0,
+                ),
                 child: Opacity(
-                  opacity: enabled ? 1 : 0.5,
+                  opacity: enabled ? 1 : theme.disabledOpacity,
                   child: ExcludeSemantics(
                     child: SizedBox(
                       height: 32,
@@ -279,19 +420,36 @@ class _RefractionVoiceNoteState extends State<RefractionVoiceNote> {
                         child: Stack(
                           fit: StackFit.expand,
                           children: [
-                            _wave(colors.mutedForeground),
+                            _wave(
+                              bars,
+                              style?.unplayedColor ??
+                                  colors.mutedForeground.withValues(
+                                    alpha: 0.45,
+                                  ),
+                            ),
                             ClipRect(
                               clipper: _Played(progress),
-                              child: _wave(colors.primary),
-                            ),
-                            // Marks the place without relying on colour.
-                            Align(
-                              alignment: Alignment(progress * 2 - 1, 0),
-                              child: Container(
-                                width: 2,
-                                color: colors.foreground,
+                              child: _wave(
+                                bars,
+                                style?.playedColor ?? colors.primary,
                               ),
                             ),
+                            // Marks the place without relying on colour.
+                            if (enabled)
+                              Align(
+                                alignment: Alignment(progress * 2 - 1, 0),
+                                child: Container(
+                                  width: style?.playheadWidth ?? 2,
+                                  decoration: BoxDecoration(
+                                    color:
+                                        style?.playheadColor ??
+                                        colors.foreground,
+                                    borderRadius: BorderRadius.circular(
+                                      theme.radiusPill,
+                                    ),
+                                  ),
+                                ),
+                              ),
                           ],
                         ),
                       ),
@@ -310,6 +468,7 @@ class _RefractionVoiceNoteState extends State<RefractionVoiceNote> {
   Widget build(BuildContext context) {
     final theme = context.refractionTheme;
     final colors = theme.colors;
+    final style = RefractionComponentStyle.resolve(context, widget.style);
     final labels = widget.labels;
     final status = widget.status;
     final failed = status == RefractionVoiceNoteStatus.error;
@@ -322,11 +481,14 @@ class _RefractionVoiceNoteState extends State<RefractionVoiceNote> {
         : 0.0;
     // With no length known, the elapsed time still runs.
     final elapsed = known ? _within(widget.position) : widget.position;
-    final small = theme.textStyle.copyWith(
-      fontSize: 12,
-      color: failed ? colors.destructive : colors.mutedForeground,
-      fontFeatures: const [FontFeature.tabularFigures()],
-    );
+    final timeColor = style?.timeColor ?? colors.mutedForeground;
+    final errorColor = style?.errorColor ?? colors.destructiveText;
+    final small = theme.resolvedTypography.caption
+        .copyWith(fontFeatures: const [FontFeature.tabularFigures()])
+        .merge(style?.timeStyle)
+        .copyWith(color: failed ? errorColor : timeColor);
+    final gap = style?.gap ?? theme.spacingSm;
+    final borderWidth = style?.borderWidth ?? theme.borderWidth;
     final speed = _speed;
     final speedText =
         '${speed == speed.roundToDouble() ? speed.round() : speed}×';
@@ -337,14 +499,21 @@ class _RefractionVoiceNoteState extends State<RefractionVoiceNote> {
       explicitChildNodes: true,
       label: labels.group,
       child: Container(
-        constraints: const BoxConstraints(maxWidth: 384),
-        padding: const EdgeInsets.all(8),
+        constraints: BoxConstraints(maxWidth: style?.maxWidth ?? 384),
+        padding: style?.padding ?? EdgeInsets.all(theme.spacingSm),
         decoration: BoxDecoration(
-          color: colors.card,
-          borderRadius: BorderRadius.circular(theme.radiusLg),
-          border: Border.all(
-            color: failed ? colors.destructive : colors.border,
-          ),
+          color: style?.background ?? colors.card,
+          borderRadius:
+              style?.borderRadius ?? BorderRadius.circular(theme.radiusLg),
+          border: borderWidth > 0
+              ? Border.all(
+                  color: failed
+                      ? style?.errorBorderColor ?? colors.destructive
+                      : style?.borderColor ?? colors.border,
+                  width: borderWidth,
+                )
+              : null,
+          boxShadow: style?.shadow,
         ),
         // The time and the messages have the width below, where large text in
         // a narrow space still has room.
@@ -353,7 +522,7 @@ class _RefractionVoiceNoteState extends State<RefractionVoiceNote> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
-              spacing: 8,
+              spacing: gap,
               children: [
                 RefractionIconButton(
                   icon: Icon(playing ? Icons.pause : Icons.play_arrow),
@@ -365,7 +534,7 @@ class _RefractionVoiceNoteState extends State<RefractionVoiceNote> {
                       ? widget.onPause
                       : widget.onPlay,
                 ),
-                Expanded(child: _track(context, progress)),
+                Expanded(child: _track(context, progress, style)),
                 Semantics(
                   container: true,
                   button: true,
@@ -375,65 +544,78 @@ class _RefractionVoiceNoteState extends State<RefractionVoiceNote> {
                   excludeSemantics: true,
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(
-                      minWidth: 44,
-                      minHeight: 44,
+                      minWidth: _button,
+                      minHeight: _button,
                     ),
                     child: RefractionButton(
                       variant: RefractionButtonVariant.ghost,
                       size: RefractionButtonSize.sm,
                       onPressed: failed ? null : _nextRate,
+                      style: RefractionButtonStyle(
+                        foreground: style?.speedColor,
+                      ),
                       child: Text(speedText),
                     ),
                   ),
                 ),
               ],
             ),
-            if (failed || loading)
-              Semantics(
-                container: true,
-                liveRegion: true,
-                child: Row(
-                  spacing: 4,
-                  children: [
-                    if (failed)
-                      Icon(
-                        Icons.error_outline,
-                        size: 12,
-                        color: colors.destructive,
-                      )
-                    else
-                      SizedBox.square(
-                        dimension: 12,
-                        child: ExcludeSemantics(
-                          child: CircularProgressIndicator(
-                            value: reduceMotion ? 0.75 : null,
-                            strokeWidth: 2,
-                            color: colors.mutedForeground,
+            Padding(
+              // Under the waveform, past the play button.
+              padding: EdgeInsetsDirectional.only(start: _button + gap),
+              child: failed || loading
+                  ? Semantics(
+                      container: true,
+                      liveRegion: true,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: theme.spacingXs,
+                        children: [
+                          // As tall as a line, so it stays on the first one
+                          // when the words wrap.
+                          SizedBox(
+                            height:
+                                MediaQuery.textScalerOf(
+                                  context,
+                                ).scale(small.fontSize ?? 12) *
+                                (small.height ?? 1.3),
+                            child: Center(
+                              child: failed
+                                  ? Icon(
+                                      Icons.error_outline,
+                                      size: 14,
+                                      color: errorColor,
+                                    )
+                                  : SizedBox.square(
+                                      dimension: 12,
+                                      child: ExcludeSemantics(
+                                        child: CircularProgressIndicator(
+                                          value: reduceMotion ? 0.75 : null,
+                                          strokeWidth: 2,
+                                          color: timeColor,
+                                        ),
+                                      ),
+                                    ),
+                            ),
                           ),
-                        ),
+                          Flexible(
+                            child: Text(
+                              failed ? labels.error : labels.loading,
+                              style: small,
+                            ),
+                          ),
+                        ],
                       ),
-                    Flexible(
+                    )
+                  // The waveform already says where playback is.
+                  : ExcludeSemantics(
                       child: Text(
-                        failed ? labels.error : labels.loading,
+                        '${clockText(elapsed)} / ${clockText(length)}',
+                        textDirection: TextDirection.ltr,
                         style: small,
                       ),
                     ),
-                  ],
-                ),
-              )
-            else
-              // The waveform already says where playback is.
-              Padding(
-                // Under the waveform, past the play button.
-                padding: const EdgeInsetsDirectional.only(start: 52),
-                child: ExcludeSemantics(
-                  child: Text(
-                    '${clockText(elapsed)} / ${clockText(length)}',
-                    textDirection: TextDirection.ltr,
-                    style: small,
-                  ),
-                ),
-              ),
+            ),
           ],
         ),
       ),

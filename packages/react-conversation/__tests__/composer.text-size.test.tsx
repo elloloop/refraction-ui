@@ -46,6 +46,8 @@ describe('Composer trigger menu text size (jsdom)', () => {
     const heading = menu!.firstElementChild as HTMLElement
     expect(heading.textContent).toBe('Commands')
     expect(heading.className).not.toMatch(PIXEL_TEXT)
-    expect(heading.className.split(/\s+/)).toContain('text-[0.625rem]')
+    expect(heading.className.split(/\s+/)).toContain(
+      'text-[length:var(--rfr-menu-label-font-size,var(--font-size-xs,0.75rem))]',
+    )
   })
 })

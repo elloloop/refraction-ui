@@ -26,7 +26,6 @@
   },
   "dependencies": {
     "@refraction-ui/context-menu": "workspace:*",
-    "@refraction-ui/dropdown-menu": "workspace:*",
     "@refraction-ui/shared": "workspace:*"
   },
   "peerDependencies": {

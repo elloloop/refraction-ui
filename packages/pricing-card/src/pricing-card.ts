@@ -3,6 +3,8 @@ import type { AccessibilityProps } from '@refraction-ui/shared'
 /** CTA button/link visual variant. */
 export type PricingCtaVariant = 'default' | 'outline'
 
+export type PricingCardNameLevel = 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6'
+
 export interface PricingCardOptions {
   /** Whether this card is highlighted as the featured / recommended plan. */
   featured?: boolean

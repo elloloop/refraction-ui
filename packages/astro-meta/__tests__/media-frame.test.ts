@@ -32,7 +32,7 @@ describe('astro-media-frame', () => {
     const root = tag(html, 'media-frame')
     expect(root).toContain('data-orientation="square"')
     expect(root).toContain('aspect-ratio:1')
-    expect(root).toContain('bg-muted')
+    expect(root).toContain('bg-[var(--rfr-media-frame-bg,hsl(var(--muted)))]')
     expect(html).not.toContain('media-frame-label')
   })
 

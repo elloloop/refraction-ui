@@ -50,6 +50,13 @@ export type {
 } from './skip-link.js'
 
 export type {
+  Placement,
+  PlacementInput,
+} from './placement.js'
+
+export type { ListPlacement } from './list.js'
+
+export type {
   DevFeedbackRecord,
   DevFeedbackSink,
 } from './dev-feedback.js'
@@ -71,6 +78,9 @@ export { FOCUSABLE_SELECTOR, getFocusableElements, createFocusTrap } from './foc
 export { createLiveRegion } from './live-region.js'
 export { prefersReducedMotion, getAnimationDuration } from './motion.js'
 export { createSkipLink } from './skip-link.js'
+export { touchTextClass } from './touch-text.js'
+export { placeBeside } from './placement.js'
+export { computeListPlacement, openList } from './list.js'
 export {
   devWarn,
   devError,
@@ -85,3 +95,11 @@ export {
   captureLibraryOriginError,
 } from './library-origin-error.js'
 export { REDACTED, isSecretParameter, scrubUrl, scrubPath, scrubText } from './scrub.js'
+
+export { isWithinPath } from './path.js'
+
+export { returnMenuFocus } from './menu-focus.js'
+
+export { lockScroll } from './scroll-lock.js'
+
+export { keepInVisibleArea } from './visible-area.js'

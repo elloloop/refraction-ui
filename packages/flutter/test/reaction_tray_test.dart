@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
 
 final _options = [
@@ -261,5 +262,76 @@ void main() {
     expect(focused(), 'Reaction 1');
     await tester.pumpWidget(tray(0));
     expect(tester.takeException(), isNull);
+  });
+
+  expectReadableInEveryTheme(
+    'a tray of reactions',
+    () => RefractionReactionTray(options: _options, initiallyExpanded: true),
+    size: const Size(420, 200),
+  );
+
+  testWidgets('its style beats the theme style, which beats the tokens', (
+    tester,
+  ) async {
+    const own = Color(0xFF112233);
+    const themeColor = Color(0xFF445566);
+    Future<(Color?, Color?)> drawn(
+      List<RefractionComponentStyle<dynamic>> styles, [
+      RefractionReactionTrayStyle? style,
+    ]) async {
+      await tester.pumpWidget(
+        themed(
+          theme: RefractionThemeData.light().copyWith(componentStyles: styles),
+          RefractionReactionTray(
+            key: UniqueKey(),
+            options: _options,
+            style: style,
+          ),
+        ),
+      );
+      Color? color(Finder box) =>
+          (tester.widget<AnimatedContainer>(box).decoration! as BoxDecoration)
+              .color;
+      final surface = tester.widget<Container>(
+        find
+            .descendant(
+              of: find.byType(RefractionReactionTray),
+              matching: find.byWidgetPredicate(
+                (w) => w is Container && w.decoration is BoxDecoration,
+              ),
+            )
+            .first,
+      );
+      return (
+        (surface.decoration! as BoxDecoration).color,
+        color(
+          find.ancestor(
+            of: find.text('g1'),
+            matching: find.byType(AnimatedContainer),
+          ),
+        ),
+      );
+    }
+
+    final colors = RefractionThemeData.light().colors;
+    final tokens = await drawn([]);
+    expect(tokens.$1, colors.popover);
+    expect(tokens.$2, isNot(themeColor));
+
+    const styles = <RefractionComponentStyle<dynamic>>[
+      RefractionMenuStyle(background: themeColor),
+      RefractionReactionTrayStyle(selectedBackground: themeColor),
+    ];
+    expect(await drawn(styles), (themeColor, themeColor));
+    expect(
+      await drawn(
+        styles,
+        const RefractionReactionTrayStyle(
+          menu: RefractionMenuStyle(background: own),
+          selectedBackground: own,
+        ),
+      ),
+      (own, own),
+    );
   });
 }

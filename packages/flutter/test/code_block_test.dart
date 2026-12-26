@@ -1,0 +1,172 @@
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:refraction_ui/refraction_ui.dart';
+
+import 'theme_sweep.dart';
+
+void main() {
+  final copied = <String>[];
+
+  setUp(() {
+    copied.clear();
+    TestWidgetsFlutterBinding.ensureInitialized();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied.add((call.arguments as Map)['text'] as String);
+          }
+          return null;
+        });
+  });
+
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, null);
+  });
+
+  Future<void> show(
+    WidgetTester tester,
+    Widget child, {
+    RefractionThemeData? data,
+  }) => tester.pumpWidget(
+    MaterialApp(
+      home: RefractionTheme(
+        data: data ?? RefractionThemeData.light(),
+        child: Scaffold(body: child),
+      ),
+    ),
+  );
+
+  testWidgets('Copies the code, says so, and is ready again', (tester) async {
+    await show(tester, const RefractionCodeBlock(code: 'let x = 1;'));
+    await tester.tap(find.text('Copy'));
+    await tester.pump();
+    expect(copied, ['let x = 1;']);
+    expect(find.text('Copied'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Copied'));
+    await tester.pump(const Duration(milliseconds: 1500));
+    expect(find.text('Copied'), findsOneWidget, reason: 'copied once more');
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Copy'), findsOneWidget);
+  });
+
+  testWidgets('Goes away while the button still says Copied', (tester) async {
+    await show(tester, const RefractionCodeBlock(code: 'x'));
+    await tester.tap(find.text('Copy'));
+    await tester.pump();
+    await show(tester, const SizedBox());
+    await tester.pump(const Duration(seconds: 3));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Has no header without a language and a copy button', (
+    tester,
+  ) async {
+    await show(
+      tester,
+      const RefractionCodeBlock(code: 'x', showCopyButton: false),
+    );
+    expect(find.byType(RefractionButton), findsNothing);
+    expect(find.byType(Text), findsOneWidget);
+  });
+
+  testWidgets('Arrow keys scroll a long line', (tester) async {
+    await show(
+      tester,
+      RefractionCodeBlock(code: 'word ' * 200, showCopyButton: false),
+    );
+    await tester.pump();
+    final scroll = tester.widget<SingleChildScrollView>(
+      find.byType(SingleChildScrollView),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    expect(scroll.controller!.offset, greaterThan(0));
+  });
+
+  testWidgets(
+    'Its style beats the style of the theme, which beats the tokens',
+    (tester) async {
+      const code = RefractionCodeBlock(code: 'x', showCopyButton: false);
+      Color? fill() =>
+          (tester.widget<Container>(find.byType(Container).first).decoration!
+                  as BoxDecoration)
+              .color;
+      TextStyle text() => tester.widget<Text>(find.text('x')).style!;
+
+      final tokens = RefractionThemeData.light();
+      await show(tester, code);
+      expect(fill(), tokens.colors.surfaceSubtle);
+      expect(text().color, tokens.colors.foreground);
+
+      const red = Color(0xFFAA0000);
+      const blue = Color(0xFF0000AA);
+      final themed = tokens.copyWith(
+        componentStyles: const [
+          RefractionCodeBlockStyle(
+            background: red,
+            codeStyle: TextStyle(color: red, fontSize: 18),
+          ),
+        ],
+      );
+      await show(tester, code, data: themed);
+      expect(fill(), red);
+      expect(text().color, red);
+
+      await show(
+        tester,
+        const RefractionCodeBlock(
+          code: 'x',
+          showCopyButton: false,
+          style: RefractionCodeBlockStyle(
+            background: blue,
+            codeStyle: TextStyle(color: blue),
+          ),
+        ),
+        data: themed,
+      );
+      expect(fill(), blue);
+      expect(text().color, blue);
+      expect(text().fontSize, 18);
+    },
+  );
+
+  expectReadableInEveryTheme(
+    'A code block',
+    () => const Column(
+      children: [
+        RefractionCodeBlock(
+          language:
+              'a-language-with-a-name-that-is-far-too-long-for-the-header',
+          code: 'final greeting = "hello";',
+        ),
+        RefractionCodeBlock(code: 'final greeting = "hello";'),
+        RefractionCodeBlock(language: 'dart', showCopyButton: false, code: ''),
+      ],
+    ),
+    size: const Size(360, 700),
+  );
+
+  for (final MapEntry(key: name, value: data) in themeSweep.entries) {
+    testWidgets('"Copied" is readable under the pointer in $name', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await show(tester, const RefractionCodeBlock(code: 'x'), data: data);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(find.text('Copy')));
+      await tester.tap(find.text('Copy'));
+      await tester.pumpAndSettle(const Duration(milliseconds: 100));
+      expect(find.text('Copied'), findsOneWidget);
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+      await tester.pump(const Duration(seconds: 3));
+      handle.dispose();
+    });
+  }
+}

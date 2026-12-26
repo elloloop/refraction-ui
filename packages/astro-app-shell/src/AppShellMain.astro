@@ -2,6 +2,7 @@
 /**
  * AppShellMain — main content area wrapper (flex column).
  */
+import { appShellMainStyles } from '@refraction-ui/app-shell'
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {}
@@ -10,7 +11,7 @@ const { class: className, ...props } = Astro.props
 ---
 
 <div
-  class={cn('flex flex-1 flex-col min-w-0 h-full', className)}
+  class={cn(appShellMainStyles, className)}
   data-rfr-shell-main
   {...props}
 >

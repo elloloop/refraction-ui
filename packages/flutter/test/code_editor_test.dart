@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'theme_sweep.dart';
+
 void main() {
   Widget buildTestWidget(Widget child) {
     return MaterialApp(
@@ -102,5 +104,139 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(value, 'const x = 1;');
+  });
+
+  testWidgets(
+    'Its style beats the style of the theme, which beats the tokens',
+    (tester) async {
+      Color? fill() {
+        final frame = tester.widget<AnimatedContainer>(
+          find.byType(AnimatedContainer),
+        );
+        return (frame.decoration! as BoxDecoration).color;
+      }
+
+      TextStyle code() =>
+          tester.widget<EditableText>(find.byType(EditableText)).style;
+
+      Future<void> show(
+        RefractionThemeData data, [
+        RefractionCodeEditorStyle? style,
+      ]) => tester.pumpWidget(
+        MaterialApp(
+          home: RefractionTheme(
+            data: data,
+            child: Scaffold(body: RefractionCodeEditor(style: style)),
+          ),
+        ),
+      );
+
+      final tokens = RefractionThemeData.light();
+      await show(tokens);
+      expect(fill(), tokens.colors.background);
+      expect(code().fontSize, tokens.resolvedTypography.body.fontSize);
+
+      const red = Color(0xFFAA0000);
+      const blue = Color(0xFF0000AA);
+      final themed = tokens.copyWith(
+        componentStyles: const [
+          RefractionCodeEditorStyle(
+            background: red,
+            codeStyle: TextStyle(fontSize: 18, height: 2),
+          ),
+        ],
+      );
+      await show(themed);
+      await tester.pumpAndSettle();
+      expect(fill(), red);
+      expect(code().fontSize, 18);
+
+      await show(
+        themed,
+        const RefractionCodeEditorStyle(
+          background: blue,
+          codeStyle: TextStyle(fontSize: 20),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(fill(), blue);
+      expect(code().fontSize, 20);
+      expect(code().height, 2);
+    },
+  );
+
+  testWidgets('The frame shows that the code has the focus', (tester) async {
+    await tester.pumpWidget(buildTestWidget(const RefractionCodeEditor()));
+    Border? ring() =>
+        (tester
+                        .widget<AnimatedContainer>(
+                          find.byType(AnimatedContainer),
+                        )
+                        .foregroundDecoration!
+                    as BoxDecoration)
+                .border
+            as Border?;
+
+    expect(ring(), isNull);
+    await tester.tap(find.byType(EditableText));
+    await tester.pumpAndSettle();
+    expect(ring()!.top.color, RefractionThemeData.light().colors.ring);
+  });
+
+  testWidgets('Keeps working when its controller is taken away', (
+    tester,
+  ) async {
+    final controller = TextEditingController(text: 'one');
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      buildTestWidget(RefractionCodeEditor(controller: controller)),
+    );
+    await tester.pumpWidget(buildTestWidget(const RefractionCodeEditor()));
+    await tester.enterText(find.byType(EditableText), 'two');
+    expect(controller.text, 'one');
+    expect(find.text('two'), findsOneWidget);
+  });
+
+  testWidgets('A long name of a language leaves room for the actions', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestWidget(
+        SizedBox(
+          width: 240,
+          child: RefractionCodeEditor(
+            language: 'a-language-with-a-name-that-does-not-fit',
+            actions: [
+              RefractionCodeEditorAction(label: 'Format', onClick: () {}),
+              RefractionCodeEditorAction(label: 'Copy', onClick: () {}),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('Copy'), findsOneWidget);
+  });
+
+  expectReadableInEveryTheme('A code editor', () {
+    final actions = [
+      RefractionCodeEditorAction(label: 'Format', onClick: () {}),
+      RefractionCodeEditorAction(label: 'Copy', onClick: () {}),
+    ];
+    return Column(
+      children: [
+        RefractionCodeEditor(language: 'sql', actions: actions),
+        RefractionCodeEditor(
+          language: 'dart',
+          placeholder: 'Type some code',
+          actions: actions,
+        ),
+        const RefractionCodeEditor(
+          language: 'python',
+          placeholder: 'No code yet',
+          readOnly: true,
+        ),
+      ],
+    );
   });
 }

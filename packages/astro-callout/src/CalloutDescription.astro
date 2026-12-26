@@ -10,8 +10,7 @@ const api = createCalloutDescription()
 
 <div
   class={cn(calloutDescriptionVariants(), className)}
-  {...api.dataAttributes}
-  {...props}
+  {...{ ...api.dataAttributes, ...props }}
 >
   <slot />
 </div>

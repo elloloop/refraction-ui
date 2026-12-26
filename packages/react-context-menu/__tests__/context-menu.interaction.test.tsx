@@ -310,6 +310,31 @@ describe('long-press', () => {
   })
 })
 
+describe('the focus after a choice', () => {
+  function choose(onSelect?: () => void) {
+    render(
+      <>
+        <Harness onSelect={onSelect} />
+        <input />
+      </>,
+    )
+    $('[data-testid="row"]').focus()
+    press('ContextMenu')
+    press('Enter')
+    expect(menus()).toHaveLength(0)
+  }
+
+  it('goes back to what the menu was opened from', () => {
+    choose()
+    expect(document.activeElement).toBe($('[data-testid="row"]'))
+  })
+
+  it('stays where the choice has put it', () => {
+    choose(() => $('input').focus())
+    expect(document.activeElement).toBe($('input'))
+  })
+})
+
 describe('roving focus and typeahead', () => {
   function openWithKeyboard() {
     render(<Harness />)

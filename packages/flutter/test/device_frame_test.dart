@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'theme_sweep.dart';
+
 void main() {
   Widget buildTestApp(Widget child) {
     return RefractionTheme(
@@ -335,11 +337,11 @@ void main() {
           ),
         ),
       );
-      // width = 812 * 0.4 = 324.8
+      // It is on the side, at the head of the phone: 375 * 0.4 = 150 long.
       final notchFinder = find.byWidgetPredicate((widget) {
         if (widget is Container) {
           final box = widget.constraints;
-          return box?.maxWidth == 324.8 && box?.maxHeight == 30;
+          return box?.maxWidth == 30 && box?.maxHeight == 150;
         }
         return false;
       });
@@ -680,7 +682,7 @@ void main() {
       );
       expect(
         (homeInd.decoration as BoxDecoration).color,
-        const Color(0xFFD1D5DB),
+        RefractionThemeData.light().colors.foreground.withValues(alpha: 0.4),
       );
     });
   });
@@ -730,4 +732,85 @@ void main() {
       expect(find.byType(RefractionDeviceFrame), findsNWidgets(4));
     });
   });
+
+  group('Look', () {
+    BoxDecoration frameOf(WidgetTester tester) =>
+        tester.widget<Container>(getFrameContainer().first).decoration!
+            as BoxDecoration;
+
+    Widget themed({RefractionDeviceFrameStyle? own, bool withStyle = true}) =>
+        MaterialApp(
+          home: RefractionTheme(
+            data: RefractionThemeData.light().copyWith(
+              componentStyles: withStyle
+                  ? const [
+                      RefractionDeviceFrameStyle(
+                        bodyColor: Color(0xFF123456),
+                        radius: 30,
+                      ),
+                    ]
+                  : const [],
+            ),
+            child: Center(
+              child: FittedBox(child: RefractionDeviceFrame(style: own)),
+            ),
+          ),
+        );
+
+    testWidgets('its own style wins over the theme, and that over the device', (
+      tester,
+    ) async {
+      await tester.pumpWidget(themed(withStyle: false));
+      expect(frameOf(tester).color, Colors.black);
+      expect(frameOf(tester).borderRadius, BorderRadius.circular(44));
+
+      await tester.pumpWidget(themed());
+      expect(frameOf(tester).color, const Color(0xFF123456));
+      expect(frameOf(tester).borderRadius, BorderRadius.circular(30));
+
+      await tester.pumpWidget(
+        themed(own: const RefractionDeviceFrameStyle(radius: 50)),
+      );
+      expect(frameOf(tester).color, const Color(0xFF123456));
+      expect(frameOf(tester).borderRadius, BorderRadius.circular(50));
+      expect(
+        tester.widget<ClipRRect>(find.byType(ClipRRect)).borderRadius,
+        BorderRadius.circular(44),
+      );
+    });
+
+    testWidgets('the body and the notch are one colour', (tester) async {
+      await tester.pumpWidget(
+        themed(own: const RefractionDeviceFrameStyle(bodyColor: Colors.teal)),
+      );
+      final notch = tester.widget<Container>(
+        find.byWidgetPredicate(
+          (w) => w is Container && w.constraints?.maxHeight == 30,
+        ),
+      );
+      expect((notch.decoration! as BoxDecoration).color, Colors.teal);
+      expect((frameOf(tester).border! as Border).top.color, Colors.teal);
+    });
+  });
+
+  expectReadableInEveryTheme(
+    'every device frame',
+    () => Wrap(
+      children: [
+        for (final device in RefractionDeviceType.values)
+          for (final orientation in RefractionDeviceOrientation.values)
+            SizedBox(
+              width: 300,
+              height: 300,
+              child: FittedBox(
+                child: RefractionDeviceFrame(
+                  device: device,
+                  orientation: orientation,
+                  child: const Center(child: Text('On the screen')),
+                ),
+              ),
+            ),
+      ],
+    ),
+  );
 }

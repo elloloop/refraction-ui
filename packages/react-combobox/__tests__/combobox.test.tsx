@@ -109,11 +109,11 @@ describe('ComboboxTrigger', () => {
     const sm = renderToString(
       h(Combobox, null, h(ComboboxTrigger, { size: 'sm' })),
     )
-    expect(sm).toContain('h-8')
+    expect(sm).toContain('h-[var(--rfr-combobox-height-sm,calc(var(--input-height,2.5rem)-0.5rem))]')
     const lg = renderToString(
       h(Combobox, null, h(ComboboxTrigger, { size: 'lg' })),
     )
-    expect(lg).toContain('h-10')
+    expect(lg).toContain('h-[var(--rfr-combobox-height-lg,calc(var(--input-height,2.5rem)+0.25rem))]')
   })
 
   it('applies custom className', () => {

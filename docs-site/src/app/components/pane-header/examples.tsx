@@ -4,6 +4,7 @@ import * as React from 'react'
 import { PaneHeader, paneHeaderHeightStyle } from '@refraction-ui/react-pane-header'
 import { Avatar, AvatarFallback } from '@refraction-ui/react-avatar'
 import { Button } from '@refraction-ui/react-button'
+import { Face, Letter } from '../cast'
 
 interface PaneHeaderExamplesProps {
   section: 'basic' | 'tappable' | 'split-view' | 'truncation'
@@ -43,7 +44,8 @@ const ICON = {
   close: 'M18 6 6 18M6 6l12 12',
 }
 
-function IconAction({ label, icon }: { label: string; icon: keyof typeof ICON }) {
+/** An icon button for the bar. */
+export function IconAction({ label, icon }: { label: string; icon: keyof typeof ICON }) {
   return (
     <Button variant="ghost" size="icon" className={iconButtonClass} aria-label={label}>
       <Icon d={ICON[icon]} />
@@ -51,7 +53,7 @@ function IconAction({ label, icon }: { label: string; icon: keyof typeof ICON })
   )
 }
 
-function ContactAvatar({ initials }: { initials: string }) {
+export function ContactAvatar({ initials }: { initials: string }) {
   // The title already names the person, so the avatar stays unnamed (decorative).
   return (
     <Avatar size="sm">
@@ -60,15 +62,28 @@ function ContactAvatar({ initials }: { initials: string }) {
   )
 }
 
+/** What was said, on the side of whoever said it. */
+function Message({ mine = false, children }: { mine?: boolean; children: React.ReactNode }) {
+  return (
+    <p
+      className={`w-fit max-w-[85%] rounded-lg px-3 py-1.5 text-sm ${
+        mine ? 'ms-auto bg-primary text-primary-foreground' : 'bg-muted text-foreground'
+      }`}
+    >
+      {children}
+    </p>
+  )
+}
+
 export function PaneHeaderExamples({ section }: PaneHeaderExamplesProps) {
   if (section === 'basic') {
     return (
-      <section aria-label="Basic pane" className="overflow-hidden rounded-xl border border-border bg-card">
+      <section aria-label="Conversation" className="overflow-hidden rounded-xl border border-border bg-background">
         <PaneHeader
           headingLevel={DEMO_HEADING_LEVEL}
           leading={<IconAction label="Back" icon="back" />}
-          avatar={<ContactAvatar initials="AR" />}
-          title="Ana Ruiz"
+          avatar={<Face who="katherine" size="sm" />}
+          title="Katherine Johnson"
           subtitle="Online"
           actions={
             <>
@@ -77,7 +92,11 @@ export function PaneHeaderExamples({ section }: PaneHeaderExamplesProps) {
             </>
           }
         />
-        <div className="p-6 text-sm text-muted-foreground">Conversation…</div>
+        <div className="flex flex-col gap-2 p-4">
+          <Message>Are you on the early train tomorrow?</Message>
+          <Message mine>Yes, coach four. I&apos;ll bring the coffee.</Message>
+          <Message>Then I&apos;ll bring the slides.</Message>
+        </div>
       </section>
     )
   }
@@ -92,7 +111,7 @@ export function PaneHeaderExamples({ section }: PaneHeaderExamplesProps) {
       // so the rules under the three panes run straight across.
       <div
         style={paneHeaderHeightStyle(SPLIT_VIEW_HEADER_HEIGHT)}
-        className="grid overflow-hidden rounded-xl border border-border bg-card sm:grid-cols-[1fr_2fr_1fr]"
+        className="grid overflow-hidden rounded-xl border border-border bg-background sm:grid-cols-[1fr_1.5fr_1fr]"
       >
         <section aria-labelledby="split-inbox-title" className="min-w-0 border-border sm:border-e">
           <PaneHeader
@@ -101,7 +120,11 @@ export function PaneHeaderExamples({ section }: PaneHeaderExamplesProps) {
             title="Inbox"
             actions={<IconAction label="Search messages" icon="search" />}
           />
-          <div className="p-4 text-sm text-muted-foreground">12 conversations</div>
+          <div className="px-4 py-2">
+            <Letter who="grace" line="The build is green again" />
+            <Letter who="alan" line="Lunch at one?" />
+            <Letter who="margaret" line="Notes from Tuesday" />
+          </div>
         </section>
         <section aria-labelledby="split-chat-title" className="min-w-0 border-border sm:border-e">
           <PaneHeader
@@ -114,7 +137,10 @@ export function PaneHeaderExamples({ section }: PaneHeaderExamplesProps) {
             titleTapHint="Show channel details"
             actions={<IconAction label="Start call" icon="call" />}
           />
-          <div className="p-4 text-sm text-muted-foreground">Messages…</div>
+          <div className="flex flex-col gap-2 p-4">
+            <Message>Which blue did we pick for the charts?</Message>
+            <Message mine>The darker one. It reads better on white.</Message>
+          </div>
         </section>
         <section aria-labelledby="split-thread-title" className="min-w-0">
           <PaneHeader
@@ -124,7 +150,10 @@ export function PaneHeaderExamples({ section }: PaneHeaderExamplesProps) {
             subtitle="Design team"
             actions={<IconAction label="Close thread" icon="close" />}
           />
-          <div className="p-4 text-sm text-muted-foreground">Replies…</div>
+          <div className="flex flex-col gap-2 p-4">
+            <Message>And in dark mode?</Message>
+            <Message mine>One step lighter.</Message>
+          </div>
         </section>
       </div>
     )
@@ -132,12 +161,12 @@ export function PaneHeaderExamples({ section }: PaneHeaderExamplesProps) {
 
   if (section === 'truncation') {
     return (
-      <section aria-label="Narrow pane" className="max-w-xs overflow-hidden rounded-xl border border-border bg-card">
+      <section aria-label="Narrow pane" className="max-w-xs overflow-hidden rounded-xl border border-border bg-background">
         <PaneHeader
           headingLevel={DEMO_HEADING_LEVEL}
           leading={<IconAction label="Back" icon="back" />}
           avatar={<ContactAvatar initials="QP" />}
-          title="Quarterly planning — product, design and engineering leads"
+          title="Quarterly planning: product, design and engineering leads"
           subtitle="Ana, Ben, Chidi, Dana, Eli and 14 others"
           actions={
             <>
@@ -146,7 +175,10 @@ export function PaneHeaderExamples({ section }: PaneHeaderExamplesProps) {
             </>
           }
         />
-        <div className="p-6 text-sm text-muted-foreground">The title gives way; the actions stay.</div>
+        <div className="flex flex-col gap-2 p-4">
+          <Message>Draft agenda is in the folder.</Message>
+          <Message mine>Thanks, reading it now.</Message>
+        </div>
       </section>
     )
   }
@@ -157,18 +189,18 @@ export function PaneHeaderExamples({ section }: PaneHeaderExamplesProps) {
 function TappableExample() {
   const [opens, setOpens] = React.useState(0)
   return (
-    <section aria-label="Tappable pane" className="overflow-hidden rounded-xl border border-border bg-card">
+    <section aria-label="Pane with a title you can press" className="overflow-hidden rounded-xl border border-border bg-background">
       <PaneHeader
         headingLevel={DEMO_HEADING_LEVEL}
-        avatar={<ContactAvatar initials="AR" />}
-        title="Ana Ruiz"
+        avatar={<Face who="grace" size="sm" />}
+        title="Grace Hopper"
         subtitle="Last seen 5 minutes ago"
         onTitleTap={() => setOpens((n) => n + 1)}
         titleTapHint="Show contact details"
         actions={<IconAction label="Start call" icon="call" />}
       />
-      <p className="p-6 text-sm text-muted-foreground" aria-live="polite">
-        {opens === 0 ? 'Tap or press Enter on the name to open details.' : `Details opened ${opens} ${opens === 1 ? 'time' : 'times'}.`}
+      <p className="p-4 text-sm text-muted-foreground" aria-live="polite">
+        {opens === 0 ? 'Press the name to open the details.' : `Details opened ${opens} ${opens === 1 ? 'time' : 'times'}.`}
       </p>
     </section>
   )

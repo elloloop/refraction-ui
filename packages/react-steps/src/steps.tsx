@@ -9,6 +9,7 @@ import {
   stepsVariants,
   stepVariants,
   stepIndicatorVariants,
+  stepContentVariants,
   stepTitleVariants,
   stepDescriptionVariants,
 } from '@refraction-ui/steps'
@@ -20,7 +21,7 @@ export interface StepsProps extends React.HTMLAttributes<HTMLDivElement> {
 
 export const Steps = React.forwardRef<HTMLDivElement, StepsProps>(
   function Steps({ className, orientation, ...props }, ref) {
-    const api = createSteps()
+    const api = createSteps(orientation)
     return (
       <div
         ref={ref}
@@ -38,7 +39,7 @@ export interface StepProps extends React.HTMLAttributes<HTMLDivElement> {
 
 export const Step = React.forwardRef<HTMLDivElement, StepProps>(
   function Step({ className, status, ...props }, ref) {
-    const api = createStep()
+    const api = createStep(status)
     return (
       <div
         ref={ref}
@@ -56,7 +57,7 @@ export interface StepIndicatorProps extends React.HTMLAttributes<HTMLDivElement>
 
 export const StepIndicator = React.forwardRef<HTMLDivElement, StepIndicatorProps>(
   function StepIndicator({ className, status, ...props }, ref) {
-    const api = createStepIndicator()
+    const api = createStepIndicator(status)
     return (
       <div
         ref={ref}
@@ -74,7 +75,7 @@ export const StepContent = React.forwardRef<HTMLDivElement, React.HTMLAttributes
     return (
       <div
         ref={ref}
-        className={cn('flex-1 pb-8', className)}
+        className={cn(stepContentVariants(), className)}
         {...api.dataAttributes}
         {...props}
       />

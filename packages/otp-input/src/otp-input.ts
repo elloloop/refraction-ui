@@ -47,12 +47,24 @@ export interface OtpInputAPI {
       onSetValue?: (index: number, values: string[]) => void
     },
   ) => KeyboardHandlerMap
-  /** Parse a paste string into values array */
+  /** The value of every box for a code that is pasted or filled in at once */
   parsePaste: (text: string) => string[]
   /** Root container ARIA props */
   rootAriaProps: Partial<AccessibilityProps>
   /** Whether interaction should be blocked */
   isInteractive: boolean
+}
+
+/**
+ * The character that was typed into a box, where `text` is all that stands in
+ * it now and `held` what it held before. Undefined for a whole code at once,
+ * from the browser's autofill or a keyboard's suggestion: that one goes through
+ * `parsePaste` into every box.
+ */
+export function getTypedCharacter(text: string, held: string): string | undefined {
+  if (text.length <= 1) return text
+  if (text.length === 2 && held !== '' && text.includes(held)) return text.replace(held, '')
+  return undefined
 }
 
 export function createOtpInput(props: OtpInputProps = {}): OtpInputAPI {
@@ -105,7 +117,7 @@ export function createOtpInput(props: OtpInputProps = {}): OtpInputAPI {
     const isFilled = values[index] !== ''
 
     const ariaProps: Partial<AccessibilityProps> = {
-      'aria-label': `Digit ${index + 1} of ${length}`,
+      'aria-label': `${type === 'number' ? 'Digit' : 'Character'} ${index + 1} of ${length}`,
     }
 
     const dataAttributes: Record<string, string> = {
@@ -175,7 +187,8 @@ export function createOtpInput(props: OtpInputProps = {}): OtpInputAPI {
   }
 
   function parsePaste(text: string): string[] {
-    const chars = type === 'number' ? text.replace(/[^0-9]/g, '') : text
+    // A code is often sent in groups, "604 318".
+    const chars = text.replace(type === 'number' ? /[^0-9]/g : /\s/g, '')
     return Array.from({ length }, (_, i) => chars.charAt(i) || '')
   }
 

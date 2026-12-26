@@ -1,12 +1,40 @@
 import { cva } from '@refraction-ui/shared'
+import type { TokenContract } from '@refraction-ui/shared'
 
 /** Horizontal alignment, named after Flutter's `TextAlign` values. */
 export type MarkupTextAlign = 'start' | 'end' | 'left' | 'right' | 'center' | 'justify'
 
-const FOCUS_RING = [
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-  'focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-].join(' ')
+/**
+ * Every custom property marked-up text reads. A brand sets any of them; each
+ * falls back to the theme's tokens. Size and colour of the text itself are
+ * those of the text around it.
+ */
+export const markupTextTokens: TokenContract = {
+  name: 'markup-text',
+  tokens: {
+    'strong-fg': { variable: '--rfr-markup-text-strong-fg', fallback: 'inherit', description: 'Bold text' },
+    'strong-font-weight': { variable: '--rfr-markup-text-strong-font-weight', fallback: '600', description: 'Weight of bold text' },
+    link: { variable: '--rfr-markup-text-link', fallback: 'hsl(var(--primary-text,var(--primary)))', description: 'Links' },
+    'link-hover': { variable: '--rfr-markup-text-link-hover', fallback: 'hsl(var(--primary-text,var(--primary)))', description: 'Links under the pointer' },
+    'link-font-weight': { variable: '--rfr-markup-text-link-font-weight', fallback: 'inherit', description: 'Weight of links' },
+    'code-bg': { variable: '--rfr-markup-text-code-bg', fallback: 'hsl(var(--foreground)/0.07)', description: 'Fill of code' },
+    'code-fg': { variable: '--rfr-markup-text-code-fg', fallback: 'hsl(var(--foreground))', description: 'Code' },
+    'code-radius': { variable: '--rfr-markup-text-code-radius', fallback: 'min(var(--radius),0.375em)', description: 'Corners of code' },
+    'code-padding-x': { variable: '--rfr-markup-text-code-padding-x', fallback: '0.375em', description: 'Room left and right of code' },
+    'code-font-family': { variable: '--rfr-markup-text-code-font-family', fallback: 'var(--font-mono,ui-monospace,monospace)', description: 'Typeface of code' },
+    'code-font-size': { variable: '--rfr-markup-text-code-font-size', fallback: '0.875em', description: 'Size of code, in the size of the text around it' },
+    'mention-bg': { variable: '--rfr-markup-text-mention-bg', fallback: 'hsl(var(--accent))', description: 'Fill of a mention' },
+    'mention-bg-hover': { variable: '--rfr-markup-text-mention-bg-hover', fallback: 'color-mix(in srgb,hsl(var(--accent-foreground)) 10%,hsl(var(--accent)))', description: 'Fill of a mention under the pointer, when it is a button' },
+    'mention-fg': { variable: '--rfr-markup-text-mention-fg', fallback: 'hsl(var(--accent-foreground))', description: 'Text of a mention' },
+    'mention-fg-hover': { variable: '--rfr-markup-text-mention-fg-hover', fallback: 'hsl(var(--accent-foreground))', description: 'Text of a mention under the pointer, when it is a button' },
+    'mention-radius': { variable: '--rfr-markup-text-mention-radius', fallback: 'min(var(--radius),0.375em)', description: 'Corners of a mention' },
+    'mention-font-weight': { variable: '--rfr-markup-text-mention-font-weight', fallback: '500', description: 'Weight of a mention' },
+    ring: { variable: '--rfr-markup-text-ring', fallback: 'hsl(var(--ring))', description: 'Focus ring of links and mentions' },
+  },
+}
+
+const FOCUS_RING =
+  'focus-visible:[outline:2px_solid_var(--rfr-markup-text-ring,hsl(var(--ring)))] focus-visible:[outline-offset:2px]'
 
 /**
  * Root element. Long URLs and unbroken strings wrap instead of overflowing.
@@ -32,15 +60,18 @@ export const markupTextVariants = cva({
 })
 
 /** A `**bold**` run (Flutter `strongStyle`'s default). */
-export const markupTextStrongClass = 'font-semibold'
+export const markupTextStrongClass =
+  'text-[color:var(--rfr-markup-text-strong-fg,inherit)] [font-weight:var(--rfr-markup-text-strong-font-weight,600)]'
 
 /** Inline `` `code` ``; sized relative to the surrounding text. */
 export const markupTextCodeClass =
-  'rounded-sm bg-muted px-1 py-0.5 font-mono text-[0.875em] text-foreground'
+  'box-decoration-clone rounded-[var(--rfr-markup-text-code-radius,min(var(--radius),0.375em))] bg-[var(--rfr-markup-text-code-bg,hsl(var(--foreground)/0.07))] px-[var(--rfr-markup-text-code-padding-x,0.375em)] py-[0.125em] [font-family:var(--rfr-markup-text-code-font-family,var(--font-mono,ui-monospace,monospace))] text-[length:var(--rfr-markup-text-code-font-size,0.875em)] text-[color:var(--rfr-markup-text-code-fg,hsl(var(--foreground)))]'
 
 /** Auto-linked URL: underlined so it is never identified by colour alone. */
 export const markupTextLinkClass = [
-  'rounded-sm text-primary underline underline-offset-2 hover:decoration-2',
+  'rounded-sm text-[color:var(--rfr-markup-text-link,hsl(var(--primary-text,var(--primary))))] [font-weight:var(--rfr-markup-text-link-font-weight,inherit)]',
+  'underline decoration-current/40 underline-offset-[0.2em]',
+  'hover:text-[color:var(--rfr-markup-text-link-hover,hsl(var(--primary-text,var(--primary))))] hover:decoration-current',
   'transition-colors motion-reduce:transition-none',
   FOCUS_RING,
 ].join(' ')
@@ -50,12 +81,12 @@ export const markupTextLinkClass = [
  * consumer handles mention clicks.
  */
 export const markupTextMentionVariants = cva({
-  base: 'inline rounded-sm bg-accent px-1 font-medium text-accent-foreground',
+  base: 'inline box-decoration-clone rounded-[var(--rfr-markup-text-mention-radius,min(var(--radius),0.375em))] bg-[var(--rfr-markup-text-mention-bg,hsl(var(--accent)))] px-[0.25em] py-[0.0625em] [font-weight:var(--rfr-markup-text-mention-font-weight,500)] text-[color:var(--rfr-markup-text-mention-fg,hsl(var(--accent-foreground)))]',
   variants: {
     interactive: {
       true: [
         'cursor-pointer border-0 transition-colors motion-reduce:transition-none',
-        'hover:bg-primary hover:text-primary-foreground',
+        'hover:bg-[var(--rfr-markup-text-mention-bg-hover,color-mix(in_srgb,hsl(var(--accent-foreground))_10%,hsl(var(--accent))))] hover:text-[color:var(--rfr-markup-text-mention-fg-hover,hsl(var(--accent-foreground)))]',
         FOCUS_RING,
       ].join(' '),
       false: '',

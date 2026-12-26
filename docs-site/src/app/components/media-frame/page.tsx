@@ -38,7 +38,7 @@ const mediaFrameProps = [
   {
     name: 'className',
     type: 'string',
-    description: 'Additional CSS classes for the frame, such as a width or a radius.',
+    description: 'Additional CSS classes for the frame, such as a width. The corners follow the theme; `rounded-none` takes them away.',
   },
   {
     name: 'style',
@@ -51,21 +51,29 @@ const usageCode = `import { MediaFrame } from '@refraction-ui/react'
 
 export function Preview({ src, width, height }: { src: string; width: number; height: number }) {
   return (
-    <MediaFrame ratio={width / height} label={\`\${width}×\${height}\`} className="w-64 rounded-md">
+    <MediaFrame ratio={width / height} label={\`\${width}×\${height}\`} className="w-64">
       <img src={src} alt="Rendered preview" className="absolute inset-0 h-full w-full object-cover" />
     </MediaFrame>
   )
 }`
 
 const astroUsageCode =
-  "---\nimport { MediaFrame } from '@refraction-ui/astro'\n---\n\n<MediaFrame ratio=\"16:9\" label=\"1920×1080 · MP4\" class=\"w-64 rounded-md\">\n  <img src=\"/poster.jpg\" alt=\"Rendered preview\" class=\"absolute inset-0 h-full w-full object-cover\" />\n</MediaFrame>"
+  "---\nimport { MediaFrame } from '@refraction-ui/astro'\n---\n\n<MediaFrame ratio=\"16:9\" label=\"1920×1080 · MP4\" class=\"w-64\">\n  <img src=\"/poster.jpg\" alt=\"Rendered preview\" class=\"absolute inset-0 h-full w-full object-cover\" />\n</MediaFrame>"
+
+const brandCode = `/* Once for the whole app, or on any element around some of them. */
+:root {
+  --rfr-media-frame-radius: 1.25rem;
+  --rfr-media-frame-label-bg: hsl(var(--primary));
+  --rfr-media-frame-label-fg: hsl(var(--primary-foreground));
+  --rfr-media-frame-label-radius: 9999px;
+}`
 
 export default function MediaFramePage() {
   return (
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
@@ -88,6 +96,16 @@ export default function MediaFramePage() {
           <code className="text-xs bg-muted px-1 rounded">portrait</code>) for styling.
         </p>
         <MediaFrameExamples section="ratios" />
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
+        <InstallCommand frameworkPackages={{ react: '@refraction-ui/react', astro: '@refraction-ui/astro' }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
+        <CodeBlock frameworks={{ react: usageCode, astro: astroUsageCode }} />
       </section>
 
       <section className="space-y-4">
@@ -118,14 +136,15 @@ export default function MediaFramePage() {
         <MediaFrameExamples section="corners" />
       </section>
 
-      <section className="space-y-3">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
-        <InstallCommand frameworkPackages={{ react: '@refraction-ui/react', astro: '@refraction-ui/astro' }} />
-      </section>
+      <div className="h-px bg-border" />
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
-        <CodeBlock frameworks={{ react: usageCode, astro: astroUsageCode }} />
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          The surface, the edge, the corners and the caption are custom properties. Each one left out follows the
+          theme; <code className="text-xs bg-muted px-1 rounded-sm">mediaFrameTokens</code> lists them all.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <div className="h-px bg-border" />

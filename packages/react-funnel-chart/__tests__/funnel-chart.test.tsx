@@ -23,6 +23,12 @@ describe('FunnelChart (SSR)', () => {
     expect(html).toContain('1,000')
   })
 
+  it('numbers the steps, and shows no arrow that looks as if a step could be opened', () => {
+    const html = render()
+    expect(html).not.toContain('<svg')
+    expect([...html.matchAll(/aria-hidden="true">(\d+)<\/span>/g)].map(([, number]) => number)).toEqual(['1', '2', '3'])
+  })
+
   it('draws bars at their share, clamped to the minimum width', () => {
     const html = render({ minBarPercent: 5 })
     expect(html).toContain('width:100%')
@@ -39,5 +45,20 @@ describe('FunnelChart (SSR)', () => {
     expect(html).toContain('25% moved on')
     expect(html).toContain('750 left')
     expect((html.match(/moved on/g) ?? []).length).toBe(2)
+  })
+
+  it('says what a step gained, and does not colour it as a loss', () => {
+    const grown = [
+      { id: 'a', label: 'A', value: 10 },
+      { id: 'b', label: 'B', value: 15 },
+      { id: 'c', label: 'C', value: 15 },
+    ]
+    const html = render({ steps: grown })
+    expect(html).toContain('+5 added')
+    expect(html).toContain('0 dropped')
+    expect(html).not.toContain('−')
+    expect(html).not.toContain('--rfr-funnel-chart-dropped-fg')
+    expect(render({ steps: grown, gainedLabel: (n) => `${n} more` })).toContain('5 more')
+    expect(render()).toContain('--rfr-funnel-chart-dropped-fg')
   })
 })

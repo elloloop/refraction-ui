@@ -106,7 +106,7 @@ const referenceServer = `import {
   createNodeRelayServer,
   createGA4Forwarder,
   createAzureForwarder,
-} from '@refraction-ui/analytics-relay-reference'
+} from './analytics-relay-reference' // your copy of it
 
 const srv = createNodeRelayServer({
   writeKeys: ['WRITE_KEY'],
@@ -152,7 +152,7 @@ export default function AnalyticsPage() {
           Analytics
         </h1>
         <p className="text-lg text-muted-foreground leading-relaxed">
-          <code className="text-foreground">@refraction-ui/analytics</code> is a
+          <code className="text-foreground">createAnalytics</code> is a
           neutral <strong>Segment-spec collector/router</strong>. The app
           instruments <strong>once</strong> and never names a vendor; the
           library fans the canonical event envelope out to N pluggable sinks
@@ -377,9 +377,9 @@ export default function AnalyticsPage() {
         <p className="text-muted-foreground leading-relaxed">
           The repo ships an executable, dependency-free reference relay,{' '}
           <code className="text-foreground">
-            @refraction-ui/analytics-relay-reference
-          </code>{' '}
-          (internal — never published). It implements the wire contract above
+            packages/analytics-relay-reference
+          </code>
+          . It is there to read and copy, and is not on npm. It implements the wire contract above
           and fans out to GA4 (Measurement Protocol) and Azure App Insights. The
           core <code>http</code> sink is conformance-tested against it
           end-to-end over a real socket (batch, beacon path, retry codes,

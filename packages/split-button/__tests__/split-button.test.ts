@@ -6,10 +6,13 @@ import {
   createSplitButtonTrigger,
   resolveSplitButtonMenuLabel,
   resolveSplitButtonDivider,
+  isSplitButtonFilled,
   resolveSplitButtonDirection,
   resolveSplitButtonMenuAlign,
   isSplitButtonPartDisabled,
   getSplitButtonTriggerKeyIntent,
+  splitButtonTokens,
+  splitButtonCaretClass,
   splitButtonGroupClass,
   splitButtonActionClass,
   splitButtonTriggerVariants,
@@ -46,6 +49,21 @@ describe('resolveSplitButtonDivider', () => {
     'draws a hairline for %s',
     (variant) => {
       expect(resolveSplitButtonDivider(variant)).toBe('hairline')
+    },
+  )
+})
+
+describe('isSplitButtonFilled', () => {
+  it.each<ButtonVariant>(['ghost', 'link'])('knows %s has no fill at rest', (variant) => {
+    expect(isSplitButtonFilled(variant)).toBe(false)
+    expect(createSplitButton({ variant }).filled).toBe(false)
+  })
+
+  it.each<ButtonVariant>(['default', 'outline', 'secondary', 'soft', 'tertiary', 'destructive'])(
+    'knows %s has one',
+    (variant) => {
+      expect(isSplitButtonFilled(variant)).toBe(true)
+      expect(createSplitButton({ variant }).filled).toBe(true)
     },
   )
 })
@@ -200,8 +218,8 @@ describe('styles', () => {
       expect(classes(value)).toEqual(
         expect.arrayContaining([
           'focus-visible:z-10',
-          'focus-visible:ring-ring',
-          'focus-visible:ring-offset-background',
+          'focus-visible:[outline:2px_solid_var(--rfr-split-button-ring,var(--rfr-button-ring,hsl(var(--ring))))]',
+          'focus-visible:[box-shadow:0_0_0_2px_var(--rfr-split-button-ring-gap-bg,hsl(var(--background)))]',
           'motion-reduce:transition-none',
         ]),
       )
@@ -215,11 +233,56 @@ describe('styles', () => {
   })
 
   it('divides with a shared border or a translucent text-colour hairline', () => {
-    expect(classes(splitButtonTriggerVariants({ divider: 'shared-border' }))).toContain('-ms-px')
+    // The overlap is the border's own width, so a thick one is not drawn twice.
+    expect(classes(splitButtonTriggerVariants({ divider: 'shared-border' }))).toContain(
+      '[margin-inline-start:calc(-1*var(--rfr-button-border-width,max(1px,var(--border-width,1px))))]',
+    )
+    expect(buttonVariants({ variant: 'outline' })).toContain(
+      'var(--rfr-button-border-width,max(1px,var(--border-width,1px)))',
+    )
     expect(classes(splitButtonTriggerVariants({ divider: 'hairline' }))).toEqual(
-      expect.arrayContaining(['border-s', 'border-s-current/25']),
+      expect.arrayContaining([
+        'before:start-0',
+        'before:w-[var(--rfr-split-button-divider-width,1px)]',
+        'before:bg-[var(--rfr-split-button-divider-bg,color-mix(in_srgb,currentColor_25%,transparent))]',
+      ]),
     )
     expect(splitButtonTriggerVariants()).toBe(splitButtonTriggerVariants({ divider: 'hairline' }))
+  })
+
+  it('runs the hairline edge to edge on a fill and shortens it without one', () => {
+    expect(classes(splitButtonTriggerVariants({ filled: 'true' }))).toContain('before:inset-y-0')
+    expect(classes(splitButtonTriggerVariants({ filled: 'false' }))).toContain('before:inset-y-1/4')
+    expect(classes(splitButtonTriggerVariants({ divider: 'shared-border' })).join(' ')).not.toContain('before:')
+  })
+
+  it('tints the caret while its menu is open', () => {
+    expect(splitButtonTriggerVariants()).toContain('data-[state=open]:[background-image:')
+  })
+
+  it('sets what Button also sets through the same utility, so its own property wins', () => {
+    // Tailwind writes classes of one utility in the order of their names.
+    const button = classes(buttonVariants({ size: 'icon' }))
+    const ring = (value: string) => value.startsWith('focus-visible:[outline:')
+    for (const value of [splitButtonActionClass, splitButtonTriggerVariants()]) {
+      expect(classes(value).find(ring)! > button.find(ring)!).toBe(true)
+    }
+    // Button's width has no specificity, so any width of the caret wins.
+    expect(button.filter((value) => /(^|:)w-\[/.test(value)).every((value) => value.startsWith('[:where(&)]:'))).toBe(true)
+    expect(classes(splitButtonTriggerVariants()).some((value) => value.startsWith('w-['))).toBe(true)
+  })
+
+  it('declares every custom property it reads, and reads every one it declares', () => {
+    const all = [
+      splitButtonActionClass,
+      splitButtonCaretClass,
+      splitButtonTriggerVariants({ divider: 'shared-border' }),
+      splitButtonTriggerVariants({ filled: 'true' }),
+      splitButtonTriggerVariants({ filled: 'false' }),
+    ].join(' ')
+    const read = new Set([...all.matchAll(/var\((--rfr-split-button-[a-z-]+)/g)].map((match) => match[1]))
+    const declared = Object.values(splitButtonTokens.tokens).map((token) => token.variable)
+    expect([...read].sort()).toEqual([...declared].sort())
   })
 
   it('pins each hit area to the seam so the two never overlap', () => {
@@ -244,12 +307,13 @@ describe('styles', () => {
       splitButtonHitAreaVariants({ part: 'action' }),
       splitButtonHitAreaVariants({ part: 'trigger' }),
     ].join(' ')
-    expect(all).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(|hsl\(|\[(?:#|rgb|hsl)/i)
+    // `hsl(var(--…))` is a token; anything else in there would be a colour of its own.
+    expect(all).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(|hsl\((?!var\(--)/i)
   })
 
   it('layers on Button’s own size classes rather than a second size table', () => {
     // The caret takes the action's size class, so heights always agree.
-    expect(buttonVariants({ size: 'lg' })).toContain('h-10')
-    expect(splitButtonTriggerVariants()).not.toMatch(/\bh-\d/)
+    expect(buttonVariants({ size: 'lg' })).toContain('h-[var(--rfr-button-height-lg,calc(var(--input-height,2.5rem)+0.25rem))]')
+    expect(splitButtonTriggerVariants()).not.toMatch(/(?:^|\s)h-/)
   })
 })

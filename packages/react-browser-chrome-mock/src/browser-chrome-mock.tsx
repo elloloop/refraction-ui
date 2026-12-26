@@ -4,10 +4,12 @@ import {
   splitUrl,
   browserChromeMockVariants,
   chromeBarClass,
-  trafficDotClass,
+  trafficDotsClass,
+  trafficDotVariants,
   urlBarClass,
   urlDomainClass,
   statusBadgeVariants,
+  recordingDotClass,
   contentAreaClass,
   type BrowserChromeStatus,
 } from '@refraction-ui/browser-chrome-mock'
@@ -24,8 +26,7 @@ export interface BrowserChromeMockProps
 }
 
 /** Three traffic-light dots rendered in the chrome bar. */
-// macOS window-chrome realism, not status tones — deliberately not tokenized.
-const TRAFFIC_DOTS = ['bg-red-400', 'bg-yellow-400', 'bg-green-400'] as const
+const TRAFFIC_DOTS = ['close', 'minimize', 'zoom'] as const
 
 /**
  * BrowserChromeMock — a decorative browser window frame.
@@ -53,9 +54,9 @@ export const BrowserChromeMock = React.forwardRef<
       {/* Chrome toolbar */}
       <div className={chromeBarClass}>
         {/* Traffic-light dots */}
-        <div className="flex items-center gap-1.5 shrink-0">
-          {TRAFFIC_DOTS.map((color) => (
-            <span key={color} className={cn(trafficDotClass, color)} />
+        <div className={trafficDotsClass} aria-hidden="true">
+          {TRAFFIC_DOTS.map((button) => (
+            <span key={button} className={trafficDotVariants({ button })} />
           ))}
         </div>
 
@@ -69,7 +70,7 @@ export const BrowserChromeMock = React.forwardRef<
         {status && (
           <div className={statusBadgeVariants({ status })}>
             {status === 'rec' && (
-              <span className="size-1.5 rounded-full bg-destructive animate-pulse" />
+              <span className={recordingDotClass} aria-hidden="true" />
             )}
             {status}
           </div>

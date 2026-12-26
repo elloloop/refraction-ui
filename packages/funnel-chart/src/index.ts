@@ -7,4 +7,4 @@ export {
   type FunnelChartRow,
 } from './funnel-chart.js'
 
-export { funnelChartClasses } from './funnel-chart.styles.js'
+export { funnelChartClasses, funnelChartTokens } from './funnel-chart.styles.js'

@@ -12,5 +12,8 @@ export {
   VOICE_NOTE_SEEK_STEP_SECONDS,
   formatVoiceNoteTime,
   getVoiceNoteValueText,
+  voiceNoteTokens,
   voiceNoteVariants,
+  voiceNoteStatusVariants,
+  voiceNoteTrackVariants,
 } from '@refraction-ui/voice-note'

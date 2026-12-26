@@ -2,9 +2,13 @@ import { describe, it, expect } from 'vitest'
 import {
   contentBounds,
   miniScale,
+  miniOffset,
   worldToMini,
+  itemRectInMini,
   viewportRectInMini,
+  clipToMini,
   createMiniMap,
+  miniMapTokens,
 } from '../src/index.js'
 
 describe('contentBounds', () => {
@@ -54,6 +58,51 @@ describe('miniScale', () => {
   })
 })
 
+describe('content in one line', () => {
+  it('is fitted along that line', () => {
+    const row = { x: 0, y: 0, width: 1000, height: 0 }
+    expect(miniScale(row, 200, 140, 0)).toBeCloseTo(0.2)
+  })
+})
+
+describe('miniOffset', () => {
+  it('puts the content in the middle of the box', () => {
+    const content = { x: 50, y: 50, width: 100, height: 100 }
+    const scale = miniScale(content, 200, 140, 20)
+    const start = miniOffset(content, scale, 200, 140)
+    expect(start).toEqual({ x: 50, y: 20 })
+    expect(worldToMini({ x: 100, y: 100 }, content, scale, start)).toEqual({ x: 100, y: 70 })
+  })
+})
+
+describe('clipToMini', () => {
+  it('leaves a rectangle in the box as it is', () => {
+    const rect = { x: 10, y: 10, width: 50, height: 40 }
+    expect(clipToMini(rect, 200, 140)).toEqual(rect)
+  })
+
+  it('keeps the four sides of one that reaches beyond it', () => {
+    expect(clipToMini({ x: -50, y: 20, width: 500, height: 40 }, 200, 140, 3)).toEqual({
+      x: 3,
+      y: 20,
+      width: 194,
+      height: 40,
+    })
+  })
+
+  it('gives nothing for one outside of it', () => {
+    expect(clipToMini({ x: 300, y: 0, width: 50, height: 50 }, 200, 140)).toBeNull()
+  })
+})
+
+describe('miniMapTokens', () => {
+  it('names every property after the component', () => {
+    for (const { variable } of Object.values(miniMapTokens.tokens)) {
+      expect(variable).toMatch(/^--rfr-mini-map-/)
+    }
+  })
+})
+
 describe('worldToMini', () => {
   it('maps the top-left corner of content to ~padding', () => {
     const content = { x: 50, y: 50, width: 500, height: 400 }
@@ -70,6 +119,37 @@ describe('worldToMini', () => {
     // (150-100)*0.5=25, (250-200)*0.5=25
     expect(pt.x).toBeCloseTo(25)
     expect(pt.y).toBeCloseTo(25)
+  })
+})
+
+describe('itemRectInMini', () => {
+  const content = { x: 0, y: 0, width: 100, height: 100 }
+
+  it('scales an item that has a size', () => {
+    expect(itemRectInMini({ id: 'a', x: 10, y: 20, width: 30, height: 40 }, content, 2, 0)).toEqual({
+      x: 20,
+      y: 40,
+      width: 60,
+      height: 80,
+    })
+  })
+
+  it('draws a point around its place, and small items large enough to see', () => {
+    expect(itemRectInMini({ id: 'a', x: 50, y: 50 }, content, 1, 0)).toEqual({
+      x: 46,
+      y: 46,
+      width: 8,
+      height: 8,
+    })
+    // Neither a far-away view nor a close one makes a dot vanish or swell.
+    expect(itemRectInMini({ id: 'a', x: 50, y: 50 }, content, 0.1, 0).width).toBe(4)
+    expect(itemRectInMini({ id: 'a', x: 50, y: 50 }, content, 20, 0).width).toBe(8)
+    expect(itemRectInMini({ id: 'a', x: 50, y: 50, width: 10, height: 10 }, content, 0.1, 0)).toEqual({
+      x: 3.5,
+      y: 3.5,
+      width: 4,
+      height: 4,
+    })
   })
 })
 

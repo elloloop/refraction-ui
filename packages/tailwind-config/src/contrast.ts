@@ -123,6 +123,21 @@ const THEME_PAIRS: { pair: string; fg: string; bg: string; largeText?: boolean }
   { pair: 'muted-foreground / muted', fg: '--muted-foreground', bg: '--muted' },
   { pair: 'accent-foreground / accent', fg: '--accent-foreground', bg: '--accent' },
   { pair: 'destructive-foreground / destructive', fg: '--destructive-foreground', bg: '--destructive' },
+  ...['success', 'warning', 'info', 'pending', 'positive', 'caution', 'tertiary', 'primary-soft', 'tertiary-soft', 'neutral'].map((n) => ({
+    pair: `${n}-foreground / ${n}`,
+    fg: `--${n}-foreground`,
+    bg: `--${n}`,
+  })),
+  // A status or the brand colour as words, on every surface they are written on.
+  ...['primary', 'destructive', 'success', 'warning', 'info', 'pending'].flatMap((n) =>
+    ['background', 'card', 'popover', 'muted'].map((surface) => ({
+      pair: `${n}-text / ${surface}`,
+      fg: `--${n}-text`,
+      bg: `--${surface}`,
+    })),
+  ),
+  { pair: 'placeholder / background', fg: '--placeholder', bg: '--background' },
+  { pair: 'muted-foreground / card', fg: '--muted-foreground', bg: '--card' },
   { pair: 'card-foreground / card', fg: '--card-foreground', bg: '--card' },
   { pair: 'popover-foreground / popover', fg: '--popover-foreground', bg: '--popover' },
   { pair: 'sidebar-foreground / sidebar-background', fg: '--sidebar-foreground', bg: '--sidebar-background' },

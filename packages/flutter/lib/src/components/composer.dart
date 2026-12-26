@@ -10,12 +10,23 @@ import 'package:super_clipboard/super_clipboard.dart';
 
 import '../core/composer_core.dart';
 import '../core/composer_types.dart';
+import '../internal/field_frame.dart';
+import '../internal/field_text.dart';
+import '../internal/focus_ring.dart';
+import '../internal/menu_look.dart';
+import '../internal/pressable.dart';
+import '../theme/hsl_color.dart';
 import '../theme/refraction_colors.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import '../theme/refraction_theme_data.dart';
+import '../theme/refraction_typography.dart';
 
+import 'button.dart';
 import 'composer_clipboard.dart';
 import 'composer_clipboard_selection_stub.dart'
     if (dart.library.js_interop) 'composer_clipboard_selection_web.dart';
+import 'dropdown_menu.dart';
 import 'emoji_picker.dart' show EmojiData;
 import 'editable_emoji_artwork.dart';
 import '../data/unicode_emoji.dart';
@@ -84,7 +95,8 @@ class ComposerDensityTokens {
   /// Text line height in logical pixels (pre text-scaling).
   final double lineHeight;
 
-  /// Font size paired with [lineHeight].
+  /// Font size paired with [lineHeight], in a theme whose body text has the
+  /// standard size; both grow and shrink with it.
   final double fontSize;
 
   const ComposerDensityTokens._({
@@ -107,6 +119,7 @@ class ComposerDensityTokens {
     hitTargetSize: 40,
     gutter: 4,
     lineHeight: 20,
+    // token-check: allow the step of the density, scaled by the theme's text
     fontSize: 14,
   );
 
@@ -119,6 +132,7 @@ class ComposerDensityTokens {
     hitTargetSize: 44,
     gutter: 4,
     lineHeight: 22,
+    // token-check: allow the step of the density, scaled by the theme's text
     fontSize: 16,
   );
 
@@ -131,6 +145,7 @@ class ComposerDensityTokens {
     hitTargetSize: 48,
     gutter: 8,
     lineHeight: 26,
+    // token-check: allow the step of the density, scaled by the theme's text
     fontSize: 18,
   );
 
@@ -145,6 +160,245 @@ class ComposerDensityTokens {
         return spacious;
     }
   }
+}
+
+/// The look of a [RefractionComposer], down to the pixel. What a field leaves
+/// out comes from the theme's tokens, and the sizes from the density.
+///
+/// ```dart
+/// RefractionComposerStyle(
+///   borderRadius: BorderRadius.circular(12),
+///   sendColor: const Color(0xFF0B6E4F),
+/// )
+/// ```
+class RefractionComposerStyle
+    extends RefractionComponentStyle<RefractionComposerStyle> {
+  /// The fill of the pill.
+  final Color? background;
+
+  /// The outline of the pill.
+  final Color? borderColor;
+
+  /// The outline's width.
+  final double? borderWidth;
+
+  /// The corners of the pill. By default its ends are round.
+  final BorderRadius? borderRadius;
+
+  /// A ring around the pill while it has the focus. By default there is none:
+  /// the caret shows it.
+  final Color? focusRingColor;
+
+  /// The shadows under the pill.
+  final List<BoxShadow>? shadow;
+
+  /// The room between the pill's edge and what is in it.
+  final EdgeInsetsGeometry? padding;
+
+  /// The text.
+  final Color? foreground;
+
+  /// The hint while the field is empty.
+  final Color? placeholderColor;
+
+  /// The text and the hint, on top of the theme's at the size of the density.
+  /// Their colors are [foreground] and [placeholderColor].
+  final TextStyle? textStyle;
+
+  /// Behind a mention, a command or another token in the text.
+  final Color? tokenBackground;
+
+  /// The letters of a token. Defaults to [foreground].
+  final Color? tokenForeground;
+
+  /// The attach button.
+  final Color? iconColor;
+
+  /// The send button while there is something to send.
+  final Color? sendColor;
+
+  /// The stop button.
+  final Color? stopColor;
+
+  /// What went wrong: the banner, a failed attachment, a counter at zero.
+  final Color? errorColor;
+
+  /// The fill of an attachment and of a notice.
+  final Color? chipBackground;
+
+  /// The name of an attachment.
+  final Color? chipForeground;
+
+  /// The outline of an attachment.
+  final Color? chipBorderColor;
+
+  /// The corners of an attachment and of a notice.
+  final BorderRadius? chipBorderRadius;
+
+  /// The fill of the panel below the pill.
+  final Color? panelBackground;
+
+  /// The list of mentions and commands, before the theme's own menu style.
+  final RefractionMenuStyle? menu;
+
+  /// Creates a style. Everything is optional.
+  const RefractionComposerStyle({
+    this.background,
+    this.borderColor,
+    this.borderWidth,
+    this.borderRadius,
+    this.focusRingColor,
+    this.shadow,
+    this.padding,
+    this.foreground,
+    this.placeholderColor,
+    this.textStyle,
+    this.tokenBackground,
+    this.tokenForeground,
+    this.iconColor,
+    this.sendColor,
+    this.stopColor,
+    this.errorColor,
+    this.chipBackground,
+    this.chipForeground,
+    this.chipBorderColor,
+    this.chipBorderRadius,
+    this.panelBackground,
+    this.menu,
+  });
+
+  @override
+  RefractionComposerStyle merge(RefractionComposerStyle? other) {
+    if (other == null) return this;
+    return RefractionComposerStyle(
+      background: background ?? other.background,
+      borderColor: borderColor ?? other.borderColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      borderRadius: borderRadius ?? other.borderRadius,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+      shadow: shadow ?? other.shadow,
+      padding: padding ?? other.padding,
+      foreground: foreground ?? other.foreground,
+      placeholderColor: placeholderColor ?? other.placeholderColor,
+      textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
+      tokenBackground: tokenBackground ?? other.tokenBackground,
+      tokenForeground: tokenForeground ?? foreground ?? other.tokenForeground,
+      iconColor: iconColor ?? other.iconColor,
+      sendColor: sendColor ?? other.sendColor,
+      stopColor: stopColor ?? other.stopColor,
+      errorColor: errorColor ?? other.errorColor,
+      chipBackground: chipBackground ?? other.chipBackground,
+      chipForeground: chipForeground ?? other.chipForeground,
+      chipBorderColor: chipBorderColor ?? other.chipBorderColor,
+      chipBorderRadius: chipBorderRadius ?? other.chipBorderRadius,
+      panelBackground: panelBackground ?? other.panelBackground,
+      menu: menu?.merge(other.menu) ?? other.menu,
+    );
+  }
+}
+
+/// What a composer is drawn with: its style first, then the theme's tokens.
+class _ComposerLook {
+  const _ComposerLook(
+    this.theme,
+    this.style,
+    this.density, {
+    required this.fill,
+  });
+
+  final RefractionThemeData theme;
+  final RefractionComposerStyle? style;
+  final ComposerDensityTokens density;
+
+  /// The fill of the pill in its state now.
+  final Color fill;
+
+  static final double _bodySize = const RefractionTypography().body.fontSize!;
+
+  /// A little to spare for what a screen rounds off.
+  static const double _readable = ColorMath.textContrast + 0.1;
+
+  /// An icon needs less contrast than text.
+  static const double _visible = 3;
+
+  RefractionColors get colors => theme.colors;
+
+  /// The text, at the size of the density in a theme with standard body text.
+  TextStyle get textStyle {
+    final body = theme.resolvedTypography.body;
+    return fieldText(
+      body
+          .copyWith(
+            fontSize:
+                density.fontSize * (body.fontSize ?? _bodySize) / _bodySize,
+            height: density.lineHeight / density.fontSize,
+          )
+          .merge(style?.textStyle),
+    ).copyWith(color: foreground);
+  }
+
+  /// One line of text, before the scaling of the device.
+  double get lineHeight {
+    final text = textStyle;
+    return text.fontSize! *
+        (text.height ?? density.lineHeight / density.fontSize);
+  }
+
+  TextStyle get caption => theme.resolvedTypography.caption;
+
+  Color get foreground => style?.foreground ?? colors.foreground;
+  Color get placeholder =>
+      style?.placeholderColor ??
+      ColorMath.readableOn(colors.placeholder, [fill], minimum: _readable);
+  Color get tokenBackground =>
+      style?.tokenBackground ?? colors.primary.withValues(alpha: 0.16);
+  Color get tokenForeground => style?.tokenForeground ?? foreground;
+
+  Color get icon => style?.iconColor ?? colors.mutedForeground;
+  Color get send =>
+      style?.sendColor ??
+      ColorMath.readableOn(colors.primaryText, [fill], minimum: _visible);
+  Color get stop =>
+      style?.stopColor ??
+      ColorMath.readableOn(colors.destructiveText, [fill], minimum: _visible);
+
+  /// What went wrong, to be read on the page and on [errorTint].
+  Color get error =>
+      style?.errorColor ??
+      ColorMath.readableOn(colors.destructiveText, [
+        colors.background,
+        Color.alphaBlend(errorTint, colors.background),
+      ], minimum: _readable);
+  Color get errorTint =>
+      (style?.errorColor ?? colors.destructiveText).withValues(alpha: 0.1);
+
+  Color get chipBackground => style?.chipBackground ?? colors.muted;
+  Color get chipForeground => style?.chipForeground ?? colors.foreground;
+  Color get chipBorder => style?.chipBorderColor ?? colors.border;
+  BorderRadius get chipRadius =>
+      style?.chipBorderRadius ?? BorderRadius.circular(theme.radiusSm);
+
+  /// Second in rank, on the fill of a chip.
+  Color get chipMuted => ColorMath.readableOn(colors.mutedForeground, [
+    chipBackground,
+  ], minimum: _readable);
+}
+
+/// Hands the look of a composer to what is in it.
+class _ComposerScope extends InheritedWidget {
+  const _ComposerScope({required this.look, required super.child});
+
+  final _ComposerLook look;
+
+  static _ComposerLook? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_ComposerScope>()?.look;
+
+  @override
+  bool updateShouldNotify(_ComposerScope oldWidget) =>
+      look.theme != oldWidget.look.theme ||
+      look.style != oldWidget.look.style ||
+      look.density != oldWidget.look.density ||
+      look.fill != oldWidget.look.fill;
 }
 
 /// Resolves the platform-default Enter behavior: physical Enter submits on
@@ -672,12 +926,10 @@ class _RefractionComposerTextEditingController extends TextEditingController {
     required bool withComposing,
   }) {
     final tokens = _core.state.tokens;
-    final colors = RefractionTheme.maybeOf(context)?.colors;
+    final look = _ComposerScope.maybeOf(context);
     // While composing (or on any transient desync) fall back to the
     // default projection, which honors the composing underline.
-    if (colors == null ||
-        value.composing.isValid ||
-        _core.state.value != text) {
+    if (look == null || value.composing.isValid || _core.state.value != text) {
       return super.buildTextSpan(
         context: context,
         style: style,
@@ -687,8 +939,8 @@ class _RefractionComposerTextEditingController extends TextEditingController {
     // Chip-like token runs using only what TextSpan supports — no
     // WidgetSpan inside an editable surface (issue #426 §4.4).
     final tokenStyle = (style ?? const TextStyle()).copyWith(
-      color: colors.accentForeground,
-      background: Paint()..color = colors.accent.withValues(alpha: 0.16),
+      color: look.tokenForeground,
+      background: Paint()..color = look.tokenBackground,
     );
     final children = <TextSpan>[];
     var cursor = 0;
@@ -927,6 +1179,9 @@ class RefractionComposer extends StatefulWidget {
   /// Optional platform reader override, useful for deterministic integration tests.
   final ComposerClipboardReader? clipboardReader;
 
+  /// The look of this one composer, before the theme's own composer style.
+  final RefractionComposerStyle? style;
+
   /// Creates a [RefractionComposer].
   const RefractionComposer({
     super.key,
@@ -971,6 +1226,7 @@ class RefractionComposer extends StatefulWidget {
     this.onImagesPasted,
     this.onPasteError,
     this.clipboardReader,
+    this.style,
   });
 
   @override
@@ -979,14 +1235,6 @@ class RefractionComposer extends StatefulWidget {
 
 class _RefractionComposerState extends State<RefractionComposer>
     with TickerProviderStateMixin {
-  // One easing family across every composer transition (issue #426 §7.10):
-  // easeOutCubic base ~180ms; exits are faster than entries.
-  static const Duration _growDuration = Duration(milliseconds: 180);
-  static const Duration _overlayInDuration = Duration(milliseconds: 160);
-  static const Duration _overlayOutDuration = Duration(milliseconds: 100);
-  static const Duration _primarySwapDuration = Duration(milliseconds: 160);
-  static const Curve _growCurve = Curves.easeOutCubic;
-
   /// Deltas larger than this per change are non-incremental
   /// (paste/dictation) and snap without animation (issue #426 §3.1).
   static const int _snapDeltaThreshold = 2;
@@ -1016,7 +1264,11 @@ class _RefractionComposerState extends State<RefractionComposer>
   final Object _tapRegionGroupId = Object();
   late final AnimationController _overlayAnimation;
   String _lastValue = '';
-  Duration _resizeDuration = _growDuration;
+
+  /// Whether the last change came at once (paste, dictation) and is not grown
+  /// into.
+  bool _snaps = false;
+  final ScrollController _menuScroll = ScrollController();
   bool _noticeVisible = false;
   bool _pasteFailed = false;
   Timer? _noticeTimer;
@@ -1041,15 +1293,22 @@ class _RefractionComposerState extends State<RefractionComposer>
     _ownsFocusNode = widget.focusNode == null;
     _focusNode.addListener(_handleFocusChanged);
     _panelWasOpen = _resolveAccessoryPanelOpen();
-    _overlayAnimation = AnimationController(
-      vsync: this,
-      duration: _overlayInDuration,
-      reverseDuration: _overlayOutDuration,
-    );
+    _overlayAnimation = AnimationController(vsync: this);
     _lastValue = _controller.state.value;
     if (kIsWeb) {
       ClipboardEvents.instance?.registerPasteEventListener(_browserPaste);
     }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Going is quicker than coming, and never no time at all: the fade is what
+    // a person who asked for less motion still gets.
+    final motion = RefractionTheme.of(context).data.motionDuration;
+    _overlayAnimation
+      ..duration = motion
+      ..reverseDuration = motion * 0.5;
   }
 
   RefractionComposerController _createController() {
@@ -1124,6 +1383,7 @@ class _RefractionComposerState extends State<RefractionComposer>
     if (_ownsFocusNode) _focusNode.dispose();
     _undoController.dispose();
     _overlayAnimation.dispose();
+    _menuScroll.dispose();
     if (_ownsController) _controller.dispose();
     super.dispose();
   }
@@ -1213,9 +1473,7 @@ class _RefractionComposerState extends State<RefractionComposer>
     final state = _controller.state;
     if (state.value != _lastValue) {
       final delta = (state.value.length - _lastValue.length).abs();
-      _resizeDuration = delta > _snapDeltaThreshold
-          ? Duration.zero
-          : _growDuration;
+      _snaps = delta > _snapDeltaThreshold;
       _lastValue = state.value;
       widget.onChanged?.call(state.value);
     }
@@ -1316,10 +1574,12 @@ class _RefractionComposerState extends State<RefractionComposer>
     if (state.suggestion.isOpen) {
       if (key == LogicalKeyboardKey.arrowDown) {
         _controller.moveSuggestionNext();
+        _revealActiveRow();
         return KeyEventResult.handled;
       }
       if (key == LogicalKeyboardKey.arrowUp) {
         _controller.moveSuggestionPrevious();
+        _revealActiveRow();
         return KeyEventResult.handled;
       }
       if (key == LogicalKeyboardKey.enter ||
@@ -1406,9 +1666,10 @@ class _RefractionComposerState extends State<RefractionComposer>
 
   void _showOverlay() {
     if (!mounted) return;
-    final theme = RefractionTheme.of(context);
     _overlayEntry = OverlayEntry(
       builder: (overlayContext) {
+        final theme = RefractionTheme.of(context);
+        final style = RefractionComponentStyle.resolve(context, widget.style);
         final pillBox =
             _pillKey.currentContext?.findRenderObject() as RenderBox?;
         final width = (pillBox != null && pillBox.hasSize)
@@ -1417,7 +1678,15 @@ class _RefractionComposerState extends State<RefractionComposer>
         var anchorBelow = false;
         if (pillBox != null && pillBox.attached && pillBox.hasSize) {
           final origin = pillBox.localToGlobal(Offset.zero);
-          anchorBelow = origin.dy < _overlayFlipThreshold;
+          final screen = MediaQuery.of(overlayContext);
+          final roomBelow =
+              screen.size.height -
+              screen.viewInsets.bottom -
+              origin.dy -
+              pillBox.size.height;
+          // Above, unless there is little room and more of it below.
+          anchorBelow =
+              origin.dy < _overlayFlipThreshold && roomBelow > origin.dy;
         }
         return Stack(
           children: [
@@ -1447,7 +1716,14 @@ class _RefractionComposerState extends State<RefractionComposer>
                     child: _animatedOverlayChild(
                       overlayContext,
                       anchorBelow,
-                      _buildSuggestionPanel(theme),
+                      // The overlay may lie above the theme.
+                      RefractionTheme(
+                        data: theme.data,
+                        child: MenuStyleScope(
+                          style: style?.menu,
+                          child: Builder(builder: _buildSuggestionPanel),
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -1469,11 +1745,9 @@ class _RefractionComposerState extends State<RefractionComposer>
     bool anchorBelow,
     Widget child,
   ) {
-    final reduceMotion = MediaQuery.of(overlayContext).disableAnimations;
-    final curved = CurvedAnimation(
-      parent: _overlayAnimation,
-      curve: _growCurve,
-      reverseCurve: _growCurve,
+    final reduceMotion = MediaQuery.disableAnimationsOf(overlayContext);
+    final curved = _overlayAnimation.drive(
+      CurveTween(curve: RefractionTheme.of(context).data.motionCurve),
     );
     final fade = FadeTransition(
       opacity: curved,
@@ -1519,12 +1793,38 @@ class _RefractionComposerState extends State<RefractionComposer>
     _overlayEntry = null;
   }
 
-  Widget _buildSuggestionPanel(RefractionTheme theme) {
-    final colors = theme.colors;
+  /// The height of one row of the list. All have the same, so that the active
+  /// one can be brought into view before it is laid out.
+  double _rowExtent(BuildContext context, MenuLook look) {
+    final text = look.itemTextStyle;
+    final line = MediaQuery.textScalerOf(
+      context,
+    ).scale(text.fontSize! * (text.height ?? 1.5));
+    return math.max(look.itemHeight, line + look.itemPadding.vertical);
+  }
+
+  double _menuRowExtent = 0;
+
+  /// The arrow keys reach rows that are scrolled out of the list.
+  void _revealActiveRow() {
+    if (!_menuScroll.hasClients) return;
+    final position = _menuScroll.position;
+    final top = _controller.state.suggestion.activeIndex * _menuRowExtent;
+    final bottom = top + _menuRowExtent;
+    if (top < position.pixels) {
+      position.jumpTo(top);
+    } else if (bottom > position.pixels + position.viewportDimension) {
+      position.jumpTo(bottom - position.viewportDimension);
+    }
+  }
+
+  Widget _buildSuggestionPanel(BuildContext context) {
+    final look = MenuLook.of(context);
     final state = _controller.state;
     final suggestion = state.suggestion;
     final trigger = state.activeTrigger;
     final strings = widget.strings;
+    final rowExtent = _menuRowExtent = _rowExtent(context, look);
 
     Widget body;
     if (suggestion.error != null) {
@@ -1535,30 +1835,21 @@ class _RefractionComposerState extends State<RefractionComposer>
             _controller.retrySuggestions,
           ) ??
           Padding(
-            padding: const EdgeInsetsDirectional.all(12),
-            child: Row(
+            padding: EdgeInsets.all(look.theme.spacingLg),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Expanded(
-                  child: Text(
-                    strings.suggestionsError,
-                    style: TextStyle(color: colors.destructive, fontSize: 13),
-                  ),
+                Text(
+                  strings.suggestionsError,
+                  textAlign: TextAlign.center,
+                  style: look.itemTextStyle.copyWith(color: look.destructive),
                 ),
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: _controller.retrySuggestions,
-                  child: Semantics(
-                    button: true,
-                    label: strings.retryLabel,
-                    child: Text(
-                      strings.retryLabel,
-                      style: TextStyle(
-                        color: colors.primary,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
+                SizedBox(height: look.theme.spacingSm),
+                RefractionButton(
+                  variant: RefractionButtonVariant.outline,
+                  size: RefractionButtonSize.sm,
+                  onPressed: _controller.retrySuggestions,
+                  child: Text(strings.retryLabel),
                 ),
               ],
             ),
@@ -1566,48 +1857,48 @@ class _RefractionComposerState extends State<RefractionComposer>
     } else if (suggestion.loading && suggestion.items.isEmpty) {
       body =
           widget.overlayLoadingBuilder?.call(context) ??
-          Padding(
-            padding: const EdgeInsetsDirectional.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var i = 0; i < 2; i++)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(bottom: 8),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final width in const [0.6, 0.4])
+                Container(
+                  height: rowExtent,
+                  padding: look.itemPadding,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: FractionallySizedBox(
+                    widthFactor: width,
                     child: Container(
-                      height: 12,
+                      height: look.theme.spacingMd,
                       decoration: BoxDecoration(
-                        color: colors.muted,
-                        borderRadius: BorderRadius.circular(4),
+                        color: look.theme.colors.muted,
+                        borderRadius: look.itemBorderRadius,
                       ),
                     ),
                   ),
-              ],
-            ),
+                ),
+            ],
           );
     } else if (suggestion.items.isEmpty) {
       body =
           widget.overlayEmptyBuilder?.call(context, trigger?.query ?? '') ??
-          Padding(
-            padding: const EdgeInsetsDirectional.all(12),
-            child: Text(
-              strings.suggestionsEmpty,
-              style: TextStyle(color: colors.mutedForeground, fontSize: 13),
-            ),
+          SizedBox(
+            width: double.infinity,
+            child: MenuEmpty(strings.suggestionsEmpty),
           );
     } else {
       final maxVisible = trigger?.trigger.maxVisibleResults ?? 6;
-      const rowExtent = 40.0;
       body = ConstrainedBox(
         constraints: BoxConstraints(
           maxHeight: rowExtent * math.min(maxVisible, suggestion.items.length),
         ),
         child: ListView.builder(
+          controller: _menuScroll,
           shrinkWrap: true,
-          padding: const EdgeInsets.symmetric(vertical: 4),
+          padding: EdgeInsets.zero,
+          itemExtent: rowExtent,
           itemCount: suggestion.items.length,
           itemBuilder: (rowContext, index) => _buildSuggestionRow(
-            theme,
+            rowContext,
             suggestion.items[index],
             index,
             index == suggestion.activeIndex,
@@ -1623,49 +1914,58 @@ class _RefractionComposerState extends State<RefractionComposer>
       label:
           '${strings.suggestionsLabel}, ${strings.suggestionCount(suggestion.items.length)}',
       child: Container(
-        decoration: BoxDecoration(
-          color: colors.popover,
-          borderRadius: BorderRadius.circular(theme.borderRadius),
-          border: Border.all(color: colors.border),
-          boxShadow: theme.data.heavyShadow,
-        ),
+        padding: look.padding,
+        decoration: look.surface(),
         child: body,
       ),
     );
   }
 
   Widget _buildSuggestionRow(
-    RefractionTheme theme,
+    BuildContext context,
     ComposerCandidate candidate,
     int index,
     bool active,
     String triggerId,
   ) {
-    final colors = theme.colors;
-    final content =
-        widget.overlayItemBuilder?.call(context, candidate, active: active) ??
-        Row(
-          children: [
-            Expanded(
+    final look = MenuLook.of(context);
+    final custom = widget.overlayItemBuilder?.call(
+      context,
+      candidate,
+      active: active,
+    );
+    final Widget content;
+    if (custom != null) {
+      content = Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: custom,
+      );
+    } else {
+      content = Row(
+        spacing: look.itemGap,
+        children: [
+          Expanded(
+            child: Text(
+              candidate.display,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          if (candidate.subtitle case final subtitle?)
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 160),
               child: Text(
-                candidate.display,
+                subtitle,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: active
-                      ? colors.accentForeground
-                      : colors.popoverForeground,
-                  fontSize: 14,
-                ),
+                style: active
+                    ? look.shortcutStyle.copyWith(color: look.activeForeground)
+                    : look.shortcutStyle,
               ),
             ),
-            if (candidate.subtitle != null)
-              Text(
-                candidate.subtitle!,
-                style: TextStyle(color: colors.mutedForeground, fontSize: 12),
-              ),
-          ],
-        );
+        ],
+      );
+    }
     void commit() {
       _controller.core.cancelDeferredDismiss();
       _controller.applySuggestion(index);
@@ -1687,13 +1987,7 @@ class _RefractionComposerState extends State<RefractionComposer>
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: commit,
-          child: Container(
-            height: 40,
-            padding: const EdgeInsetsDirectional.symmetric(horizontal: 12),
-            alignment: AlignmentDirectional.centerStart,
-            color: active ? colors.accent : Colors.transparent,
-            child: content,
-          ),
+          child: MenuRow(active: active, child: content),
         ),
       ),
     );
@@ -1703,13 +1997,29 @@ class _RefractionComposerState extends State<RefractionComposer>
 
   @override
   Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context);
+    final theme = RefractionTheme.of(context).data;
     final colors = theme.colors;
+    final style = RefractionComponentStyle.resolve(context, widget.style);
     final tokens = ComposerDensityTokens.resolve(widget.density);
     final state = _controller.state;
     final mediaQuery = MediaQuery.of(context);
-    final disableAnimations = mediaQuery.disableAnimations;
+    final motion = motionOf(context);
+    final still = motion == Duration.zero;
+    final curve = theme.motionCurve;
     final strings = widget.strings;
+    final filled = widget.surface == ComposerSurface.filled;
+    final look = _ComposerLook(
+      theme,
+      style,
+      tokens,
+      fill:
+          style?.background ??
+          (filled || widget.disabled
+              ? colors.muted
+              : widget.readOnly
+              ? colors.surfaceSubtle
+              : colors.background),
+    );
 
     // Remember the tallest soft-keyboard inset seen so the accessory panel
     // occupies exactly that space (no layout jump on the swap — #432 Gap 3).
@@ -1726,7 +2036,7 @@ class _RefractionComposerState extends State<RefractionComposer>
 
     final scaledLineHeight = MediaQuery.textScalerOf(
       context,
-    ).scale(tokens.lineHeight);
+    ).scale(look.lineHeight);
     final growCeiling = math.max(
       scaledLineHeight,
       math.min(
@@ -1735,11 +2045,7 @@ class _RefractionComposerState extends State<RefractionComposer>
       ),
     );
 
-    final textStyle = theme.data.textStyle.copyWith(
-      fontSize: tokens.fontSize,
-      height: tokens.lineHeight / tokens.fontSize,
-      color: widget.disabled ? colors.mutedForeground : colors.foreground,
-    );
+    final textStyle = look.textStyle;
 
     final textField = TextField(
       key: _textFieldKey,
@@ -1785,7 +2091,7 @@ class _RefractionComposerState extends State<RefractionComposer>
         hintText: widget.disabled
             ? (widget.disabledPlaceholder ?? widget.placeholder)
             : widget.placeholder,
-        hintStyle: textStyle.copyWith(color: colors.mutedForeground),
+        hintStyle: textStyle.copyWith(color: look.placeholder),
         isDense: true,
         border: InputBorder.none,
         enabledBorder: InputBorder.none,
@@ -1800,7 +2106,6 @@ class _RefractionComposerState extends State<RefractionComposer>
     // Reduced motion and non-incremental changes (paste/dictation) snap by
     // dropping AnimatedSize entirely — a zero-duration AnimatedSize is not
     // legal (it re-dirties itself during its own layout).
-    final resizeDuration = disableAnimations ? Duration.zero : _resizeDuration;
     Widget sizedField = ConstrainedBox(
       constraints: BoxConstraints(maxHeight: growCeiling),
       child: Actions(
@@ -1825,7 +2130,7 @@ class _RefractionComposerState extends State<RefractionComposer>
           runs: _textController.value.composing.isValid
               ? const []
               : refractionUnicodeEmojiRuns(_textController.text),
-          size: mediaQuery.textScaler.scale(tokens.fontSize),
+          size: mediaQuery.textScaler.scale(textStyle.fontSize!),
         ),
       ),
     );
@@ -1848,10 +2153,10 @@ class _RefractionComposerState extends State<RefractionComposer>
         child: sizedField,
       );
     }
-    if (resizeDuration > Duration.zero) {
+    if (!still && !_snaps) {
       sizedField = AnimatedSize(
-        duration: resizeDuration,
-        curve: _growCurve,
+        duration: motion,
+        curve: curve,
         alignment: Alignment.bottomCenter,
         child: sizedField,
       );
@@ -1862,7 +2167,14 @@ class _RefractionComposerState extends State<RefractionComposer>
         // geometric reordering moves the focused DOM input and blurs it.
         sortKey: const OrdinalSortKey(1),
         label: strings.fieldLabel,
-        child: sizedField,
+        child: TextSelectionTheme(
+          data: TextSelectionThemeData(
+            cursorColor: colors.primary,
+            selectionColor: colors.primary.withValues(alpha: 0.2),
+            selectionHandleColor: colors.primary,
+          ),
+          child: sizedField,
+        ),
       ),
     );
 
@@ -1874,7 +2186,7 @@ class _RefractionComposerState extends State<RefractionComposer>
                 semanticLabel: strings.attachLabel,
                 sortKey: const OrdinalSortKey(0),
                 onPressed: widget.disabled ? null : widget.onAttachRequested,
-                icon: Icon(Icons.attach_file, color: colors.mutedForeground),
+                icon: Icon(Icons.attach_file, color: look.icon),
               )
             : null);
     final trailing = widget.trailingBuilder?.call(context, _controller);
@@ -1885,7 +2197,7 @@ class _RefractionComposerState extends State<RefractionComposer>
     );
     final primaryChild =
         widget.primaryBuilder?.call(context, primaryContext) ??
-        _buildDefaultPrimary(tokens, colors, primaryContext);
+        _buildDefaultPrimary(look, primaryContext);
     // Morph the primary action (send ⇄ mic ⇄ stop) with a cross-fade + tiny
     // scale so the swap never jumps (issue #426 §7.10). The default slots
     // carry distinct keys (send/stop) so those morph, while a plain
@@ -1893,10 +2205,10 @@ class _RefractionComposerState extends State<RefractionComposer>
     // host `primaryBuilder` gets the morph by keying its own children (e.g.
     // ValueKey('mic') vs ValueKey('send')). Instant under reduced motion.
     final primary = AnimatedSwitcher(
-      duration: disableAnimations ? Duration.zero : _primarySwapDuration,
-      switchInCurve: _growCurve,
-      switchOutCurve: _growCurve,
-      transitionBuilder: (child, animation) => disableAnimations
+      duration: motion,
+      switchInCurve: curve,
+      switchOutCurve: curve,
+      transitionBuilder: (child, animation) => still
           ? child
           : FadeTransition(
               opacity: animation,
@@ -1914,72 +2226,76 @@ class _RefractionComposerState extends State<RefractionComposer>
     // the hairline to the foreground token (the palette is the contrast
     // lever); `filled` sits on a secondary surface, `outlined` on the page.
     final highContrast = mediaQuery.highContrast;
-    final borderColor = highContrast ? colors.foreground : colors.border;
-    final Color fillColor;
-    if (widget.disabled) {
-      fillColor = colors.muted;
-    } else if (widget.surface == ComposerSurface.filled) {
-      fillColor = colors.muted;
-    } else {
-      fillColor = colors.background;
-    }
-    final pill = Container(
+    final outline = highContrast
+        ? colors.foreground
+        : style?.borderColor ?? (filled ? colors.border : null);
+    final pill = FieldFrame(
       key: _pillKey,
-      constraints: BoxConstraints(minHeight: tokens.minHeight),
-      alignment: AlignmentDirectional.center,
-      decoration: BoxDecoration(
-        color: fillColor,
-        border: Border.all(color: borderColor),
-        borderRadius: BorderRadius.circular(tokens.minHeight / 2),
-      ),
-      child: Padding(
-        padding: EdgeInsetsDirectional.fromSTEB(
-          tokens.paddingHorizontal,
-          tokens.paddingVertical,
-          tokens.paddingHorizontal,
-          tokens.paddingVertical,
-        ),
-        child:
-            widget.layoutBuilder?.call(
-              context,
-              editor: textArea,
-              primary: primary,
-              leading: leading,
-              trailing: trailing,
-            ) ??
-            Row(
-              // §2.3 invariant: slots bottom-anchor against the text area and
-              // never grow with it — no layout branching on line count.
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                if (leading != null) ...[
-                  if (widget.leadingBuilder == null)
-                    leading
-                  else
+      focused: style?.focusRingColor != null && _focusNode.hasFocus,
+      disabled: widget.disabled,
+      onTap: _focusNode.requestFocus,
+      stateColor: state.error == null ? null : look.error,
+      background: look.fill,
+      borderColor: outline,
+      hoverBorderColor: outline,
+      focusRingColor: style?.focusRingColor,
+      borderWidth: style?.borderWidth,
+      borderRadius:
+          style?.borderRadius ?? BorderRadius.circular(tokens.minHeight / 2),
+      shadow: style?.shadow,
+      minHeight: tokens.minHeight,
+      // One line is less high than the pill: it stays in its middle.
+      child: Center(
+        heightFactor: 1,
+        child: Padding(
+          padding:
+              style?.padding ??
+              EdgeInsets.symmetric(
+                horizontal: tokens.paddingHorizontal,
+                vertical: tokens.paddingVertical,
+              ),
+          child:
+              widget.layoutBuilder?.call(
+                context,
+                editor: textArea,
+                primary: primary,
+                leading: leading,
+                trailing: trailing,
+              ) ??
+              Row(
+                // §2.3 invariant: slots bottom-anchor against the text area and
+                // never grow with it — no layout branching on line count.
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  if (leading != null) ...[
+                    if (widget.leadingBuilder == null)
+                      leading
+                    else
+                      Semantics(
+                        container: true,
+                        sortKey: const OrdinalSortKey(0),
+                        child: leading,
+                      ),
+                    SizedBox(width: tokens.gutter),
+                  ],
+                  Expanded(child: textArea),
+                  if (trailing != null) ...[
+                    SizedBox(width: tokens.gutter),
                     Semantics(
                       container: true,
-                      sortKey: const OrdinalSortKey(0),
-                      child: leading,
+                      sortKey: const OrdinalSortKey(2),
+                      child: trailing,
                     ),
-                  SizedBox(width: tokens.gutter),
-                ],
-                Expanded(child: textArea),
-                if (trailing != null) ...[
+                  ],
                   SizedBox(width: tokens.gutter),
                   Semantics(
                     container: true,
-                    sortKey: const OrdinalSortKey(2),
-                    child: trailing,
+                    sortKey: const OrdinalSortKey(3),
+                    child: primary,
                   ),
                 ],
-                SizedBox(width: tokens.gutter),
-                Semantics(
-                  container: true,
-                  sortKey: const OrdinalSortKey(3),
-                  child: primary,
-                ),
-              ],
-            ),
+              ),
+        ),
       ),
     );
 
@@ -1990,45 +2306,32 @@ class _RefractionComposerState extends State<RefractionComposer>
       children: [
         _AttachmentTray(
           attachments: state.attachments,
-          colors: colors,
-          theme: theme,
           strings: strings,
-          reduceMotion: disableAnimations,
           bottomGap: tokens.gutter,
-          duration: _growDuration,
-          curve: _growCurve,
           onRemove: widget.disabled ? null : _controller.removeAttachment,
         ),
-        if (state.error != null) ...[
-          _ComposerBanner(
-            text: state.error!,
-            foreground: colors.destructive,
-            background: colors.destructive.withValues(alpha: 0.1),
-            theme: theme,
-          ),
+        if (state.error case final error?) ...[
+          _ComposerBanner(text: error, isError: true),
           SizedBox(height: tokens.gutter),
         ],
         if (_pasteFailed) ...[
-          _ComposerBanner(
-            text: strings.pasteFailedNotice,
-            foreground: colors.destructive,
-            background: colors.destructive.withValues(alpha: 0.1),
-            theme: theme,
-          ),
+          _ComposerBanner(text: strings.pasteFailedNotice, isError: true),
           SizedBox(height: tokens.gutter),
         ],
         if (_noticeVisible) ...[
-          _ComposerBanner(
-            text: strings.trimmedNotice,
-            foreground: colors.mutedForeground,
-            background: colors.muted,
-            theme: theme,
-          ),
+          _ComposerBanner(text: strings.trimmedNotice),
           SizedBox(height: tokens.gutter),
         ],
         CompositedTransformTarget(
           link: _layerLink,
-          child: Focus(onKeyEvent: _handleKeyEvent, child: pill),
+          // It only listens: the field and the buttons take the focus.
+          child: Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            includeSemantics: false,
+            onKeyEvent: _handleKeyEvent,
+            child: pill,
+          ),
         ),
         if (counter != null && counter.isVisible)
           Padding(
@@ -2043,11 +2346,12 @@ class _RefractionComposerState extends State<RefractionComposer>
                 label: strings.counterSemantics(counter.remaining),
                 child: Text(
                   '${counter.remaining}',
-                  style: TextStyle(
-                    fontSize: 12,
+                  style: look.caption.copyWith(
                     color: counter.isAtLimit
-                        ? colors.destructive
+                        ? look.error
                         : colors.mutedForeground,
+                    // It counts down in place.
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ),
@@ -2057,10 +2361,7 @@ class _RefractionComposerState extends State<RefractionComposer>
           _AccessoryPanel(
             open: panelOpen,
             height: panelHeight,
-            reduceMotion: disableAnimations,
-            duration: _growDuration,
-            curve: _growCurve,
-            colors: colors,
+            look: look,
             bottomSafeInset: widget.padSafeArea
                 ? mediaQuery.viewPadding.bottom
                 : 0.0,
@@ -2076,30 +2377,33 @@ class _RefractionComposerState extends State<RefractionComposer>
         ? ((keyboardOpen || panelOpen) ? 0.0 : mediaQuery.viewPadding.bottom)
         : 0.0;
 
-    return TapRegion(
-      groupId: _tapRegionGroupId,
-      onTapOutside: _handleTapOutside,
-      child: AnimatedPadding(
-        duration: disableAnimations ? Duration.zero : _growDuration,
-        curve: _growCurve,
-        padding: EdgeInsets.only(bottom: bottomInset),
-        child: dock,
+    return _ComposerScope(
+      look: look,
+      child: TapRegion(
+        groupId: _tapRegionGroupId,
+        onTapOutside: _handleTapOutside,
+        child: AnimatedPadding(
+          duration: motion,
+          curve: curve,
+          padding: EdgeInsets.only(bottom: bottomInset),
+          child: dock,
+        ),
       ),
     );
   }
 
   Widget _buildDefaultPrimary(
-    ComposerDensityTokens tokens,
-    RefractionColors colors,
+    _ComposerLook look,
     ComposerPrimaryContext primary,
   ) {
+    final tokens = look.density;
     if (primary.isBusy) {
       return _ComposerActionSlot(
         key: const ValueKey('composer-primary-stop'),
         tokens: tokens,
         semanticLabel: widget.strings.stopLabel,
         onPressed: widget.onStop,
-        icon: Icon(Icons.stop_rounded, color: colors.destructive),
+        icon: Icon(Icons.stop_rounded, color: look.stop),
       );
     }
     return _ComposerActionSlot(
@@ -2110,7 +2414,7 @@ class _RefractionComposerState extends State<RefractionComposer>
       // Directional glyph: mirrors under RTL (attach/emoji glyphs do not).
       icon: Icon(
         Icons.send_rounded,
-        color: primary.canSend ? colors.primary : colors.mutedForeground,
+        color: primary.canSend ? look.send : look.icon,
       ),
     );
   }
@@ -2193,26 +2497,76 @@ class _ComposerActionSlot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final data = RefractionTheme.of(context).data;
+    final look = _ComposerScope.maybeOf(context);
     return _OversizedHitBox(
       slotWidth: tokens.iconSlotSize,
-      slotHeight: MediaQuery.textScalerOf(context).scale(tokens.lineHeight),
+      slotHeight: MediaQuery.textScalerOf(
+        context,
+      ).scale(look?.lineHeight ?? tokens.lineHeight),
       hitSize: tokens.hitTargetSize,
-      child: Semantics(
-        container: true,
-        sortKey: sortKey,
-        button: true,
-        enabled: onPressed != null,
-        label: semanticLabel,
-        child: IconButton(
-          padding: EdgeInsets.zero,
-          constraints: BoxConstraints.tightFor(
-            width: tokens.hitTargetSize,
-            height: tokens.hitTargetSize,
+      // The name and the focus of the button inside are said of one thing.
+      child: MergeSemantics(
+        child: Semantics(
+          sortKey: sortKey,
+          button: true,
+          enabled: onPressed != null,
+          label: semanticLabel,
+          child: IconButton(
+            padding: EdgeInsets.zero,
+            constraints: BoxConstraints.tightFor(
+              width: tokens.hitTargetSize,
+              height: tokens.hitTargetSize,
+            ),
+            iconSize: tokens.iconSlotSize * 0.72,
+            onPressed: onPressed,
+            style: ButtonStyle(
+              foregroundColor: WidgetStatePropertyAll(
+                look?.icon ?? data.colors.mutedForeground,
+              ),
+              overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+              splashFactory: NoSplash.splashFactory,
+              backgroundBuilder: (context, states, child) => Stack(
+                alignment: Alignment.center,
+                children: [_disc(context, states), ?child],
+              ),
+            ),
+            icon: icon,
           ),
-          iconSize: tokens.iconSlotSize * 0.72,
-          onPressed: onPressed,
-          icon: icon,
         ),
+      ),
+    );
+  }
+
+  /// What shows the pointer, a press and the focus: as large as the slot, for
+  /// the target reaches over the edge of the pill.
+  Widget _disc(BuildContext context, Set<WidgetState> states) {
+    final data = RefractionTheme.of(context).data;
+    final tint = states.contains(WidgetState.disabled)
+        ? 0.0
+        : states.contains(WidgetState.pressed)
+        ? 0.16
+        : states.contains(WidgetState.hovered)
+        ? 0.08
+        : 0.0;
+    return AnimatedContainer(
+      duration: motionOf(context),
+      curve: data.motionCurve,
+      width: tokens.iconSlotSize,
+      height: tokens.iconSlotSize,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: data.colors.foreground.withValues(alpha: tint),
+      ),
+      foregroundDecoration: focusRing(
+        shown:
+            states.contains(WidgetState.focused) &&
+            FocusManager.instance.highlightMode ==
+                FocusHighlightMode.traditional,
+        color: data.colors.ring,
+        width: data.focusRingWidth,
+        shape: BoxShape.circle,
+        gap: 0,
       ),
     );
   }
@@ -2315,24 +2669,14 @@ class _RenderOversizedHitBox extends RenderShiftedBox {
 /// under reduced motion both collapse to an opacity-only fade.
 class _AttachmentTray extends StatelessWidget {
   final List<ComposerAttachment> attachments;
-  final RefractionColors colors;
-  final RefractionTheme theme;
   final RefractionComposerStrings strings;
-  final bool reduceMotion;
   final double bottomGap;
-  final Duration duration;
-  final Curve curve;
   final void Function(String id)? onRemove;
 
   const _AttachmentTray({
     required this.attachments,
-    required this.colors,
-    required this.theme,
     required this.strings,
-    required this.reduceMotion,
     required this.bottomGap,
-    required this.duration,
-    required this.curve,
     required this.onRemove,
   });
 
@@ -2349,11 +2693,13 @@ class _AttachmentTray extends StatelessWidget {
     // Nothing to animate when empty — render no box (keeps the grow
     // AnimatedSize the only one in the tree, and adds no spacing).
     if (attachments.isEmpty) return const SizedBox.shrink();
+    final data = RefractionTheme.of(context).data;
+    final motion = motionOf(context);
     final content = Padding(
       padding: EdgeInsetsDirectional.only(bottom: bottomGap),
       child: Wrap(
-        spacing: 4,
-        runSpacing: 4,
+        spacing: data.spacingXs,
+        runSpacing: data.spacingXs,
         children: [
           for (final attachment in attachments)
             _AttachmentChip(
@@ -2361,11 +2707,8 @@ class _AttachmentTray extends StatelessWidget {
               // (no false entrance) while a new id animates in.
               key: ValueKey(attachment.id),
               attachment: attachment,
-              colors: colors,
-              theme: theme,
               strings: strings,
               icon: _kindIcons[attachment.kind],
-              reduceMotion: reduceMotion,
               onRemove: onRemove,
             ),
         ],
@@ -2373,10 +2716,10 @@ class _AttachmentTray extends StatelessWidget {
     );
     // A zero-duration AnimatedSize re-dirties itself during layout, so under
     // reduced motion drop the widget entirely and swap content instantly.
-    if (reduceMotion) return content;
+    if (motion == Duration.zero) return content;
     return AnimatedSize(
-      duration: duration,
-      curve: curve,
+      duration: motion,
+      curve: data.motionCurve,
       alignment: Alignment.topCenter,
       child: content,
     );
@@ -2387,21 +2730,15 @@ class _AttachmentTray extends StatelessWidget {
 /// mounted (opacity-only under reduced motion).
 class _AttachmentChip extends StatefulWidget {
   final ComposerAttachment attachment;
-  final RefractionColors colors;
-  final RefractionTheme theme;
   final RefractionComposerStrings strings;
   final IconData? icon;
-  final bool reduceMotion;
   final void Function(String id)? onRemove;
 
   const _AttachmentChip({
     super.key,
     required this.attachment,
-    required this.colors,
-    required this.theme,
     required this.strings,
     required this.icon,
-    required this.reduceMotion,
     required this.onRemove,
   });
 
@@ -2411,123 +2748,152 @@ class _AttachmentChip extends StatefulWidget {
 
 class _AttachmentChipState extends State<_AttachmentChip>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  late final Animation<double> _curved;
+  /// High enough for the target of its remove button.
+  static const double _height = 32;
+
+  AnimationController? _entrance;
 
   @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 160),
-      value: widget.reduceMotion ? 1.0 : 0.0,
-    );
-    _curved = CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
-    if (!widget.reduceMotion) _controller.forward();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Only a chip that is new comes in; without motion it is simply there.
+    _entrance ??= AnimationController(vsync: this, duration: motionOf(context))
+      ..forward();
   }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _entrance?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = widget.colors;
+    final look = _ComposerScope.maybeOf(context)!;
+    final data = look.theme;
     final attachment = widget.attachment;
     final isError = attachment.status == ComposerAttachmentStatus.error;
-    final foreground = isError ? colors.destructive : colors.foreground;
+    // One place says what it is and how it is doing, so that a chip does not
+    // change its width on the way.
+    final Widget sign = switch (attachment.status) {
+      ComposerAttachmentStatus.uploading => SizedBox.square(
+        dimension: 14,
+        child: CircularProgressIndicator(
+          strokeWidth: 2,
+          value: attachment.progress,
+          color: look.chipMuted,
+          backgroundColor: look.chipBorder,
+        ),
+      ),
+      ComposerAttachmentStatus.error => Icon(
+        Icons.error_outline,
+        size: 16,
+        color: look.error,
+        semanticLabel: attachment.errorMessage,
+      ),
+      _ => Icon(widget.icon, size: 16, color: look.chipMuted),
+    };
     final chip = Container(
-      padding: const EdgeInsetsDirectional.fromSTEB(8, 4, 4, 4),
+      constraints: const BoxConstraints(minHeight: _height),
+      padding: EdgeInsetsDirectional.only(
+        start: data.spacingSm,
+        end: widget.onRemove == null ? data.spacingSm : 0,
+      ),
       decoration: BoxDecoration(
-        color: colors.muted,
-        borderRadius: BorderRadius.circular(widget.theme.borderRadius),
-        border: Border.all(color: isError ? colors.destructive : colors.border),
+        color: isError
+            ? Color.alphaBlend(look.errorTint, data.colors.background)
+            : look.chipBackground,
+        borderRadius: look.chipRadius,
+        border: Border.all(
+          color: isError ? look.error : look.chipBorder,
+          width: data.borderWidth,
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(widget.icon, size: 14, color: colors.mutedForeground),
-          const SizedBox(width: 4),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 160),
-            child: Text(
-              attachment.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12, color: foreground),
-            ),
-          ),
-          if (attachment.status == ComposerAttachmentStatus.uploading) ...[
-            const SizedBox(width: 4),
-            SizedBox(
-              width: 10,
-              height: 10,
-              child: CircularProgressIndicator(
-                strokeWidth: 1.5,
-                value: attachment.progress,
-                color: colors.mutedForeground,
+          SizedBox(width: 16, child: Center(heightFactor: 1, child: sign)),
+          SizedBox(width: data.spacingSm),
+          Flexible(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 160),
+              child: Text(
+                attachment.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: look.caption.copyWith(
+                  color: isError ? look.error : look.chipForeground,
+                ),
               ),
             ),
-          ],
-          if (widget.onRemove != null) ...[
-            const SizedBox(width: 2),
-            Semantics(
-              container: true,
-              button: true,
-              label: widget.strings.removeAttachmentLabel(attachment.name),
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => widget.onRemove!(attachment.id),
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.all(2),
+          ),
+          if (widget.onRemove case final onRemove?)
+            Pressable(
+              onPressed: () => onRemove(attachment.id),
+              builder: (context, hovered, focused) => Container(
+                width: 28,
+                height: _height - 2 * data.borderWidth,
+                alignment: Alignment.center,
+                child: Container(
+                  foregroundDecoration: focusRing(
+                    shown: focused,
+                    color: data.colors.ring,
+                    width: data.focusRingWidth,
+                    shape: BoxShape.circle,
+                  ),
                   child: Icon(
                     Icons.close,
-                    size: 14,
-                    color: colors.mutedForeground,
+                    size: 16,
+                    color: hovered ? look.chipForeground : look.chipMuted,
+                    semanticLabel: widget.strings.removeAttachmentLabel(
+                      attachment.name,
+                    ),
                   ),
                 ),
               ),
             ),
-          ],
         ],
       ),
     );
-    if (widget.reduceMotion) return chip;
+    if (motionOf(context) == Duration.zero) return chip;
+    final entrance = _entrance!.drive(CurveTween(curve: data.motionCurve));
     return FadeTransition(
-      opacity: _curved,
+      opacity: entrance,
       alwaysIncludeSemantics: true,
       child: ScaleTransition(
-        scale: Tween<double>(begin: 0.8, end: 1.0).animate(_curved),
+        scale: entrance.drive(Tween<double>(begin: 0.9, end: 1)),
         child: chip,
       ),
     );
   }
 }
 
+/// A line above the pill: what went wrong, or what was done to the text.
 class _ComposerBanner extends StatelessWidget {
   final String text;
-  final Color foreground;
-  final Color background;
-  final RefractionTheme theme;
+  final bool isError;
 
-  const _ComposerBanner({
-    required this.text,
-    required this.foreground,
-    required this.background,
-    required this.theme,
-  });
+  const _ComposerBanner({required this.text, this.isError = false});
 
   @override
   Widget build(BuildContext context) {
+    final look = _ComposerScope.maybeOf(context)!;
     return Container(
-      padding: const EdgeInsetsDirectional.fromSTEB(12, 6, 12, 6),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(theme.borderRadius),
+      // Its text starts where that of the pill's edge does.
+      padding: EdgeInsets.symmetric(
+        horizontal: look.density.paddingHorizontal,
+        vertical: look.theme.spacingSm,
       ),
-      child: Text(text, style: TextStyle(fontSize: 12, color: foreground)),
+      decoration: BoxDecoration(
+        color: isError ? look.errorTint : look.chipBackground,
+        borderRadius: look.chipRadius,
+      ),
+      child: Text(
+        text,
+        style: look.caption.copyWith(
+          color: isError ? look.error : look.chipMuted,
+        ),
+      ),
     );
   }
 }
@@ -2539,20 +2905,14 @@ class _ComposerBanner extends StatelessWidget {
 class _AccessoryPanel extends StatelessWidget {
   final bool open;
   final double height;
-  final bool reduceMotion;
-  final Duration duration;
-  final Curve curve;
-  final RefractionColors colors;
+  final _ComposerLook look;
   final double bottomSafeInset;
   final WidgetBuilder builder;
 
   const _AccessoryPanel({
     required this.open,
     required this.height,
-    required this.reduceMotion,
-    required this.duration,
-    required this.curve,
-    required this.colors,
+    required this.look,
     required this.bottomSafeInset,
     required this.builder,
   });
@@ -2566,8 +2926,13 @@ class _AccessoryPanel extends StatelessWidget {
       child: open
           ? DecoratedBox(
               decoration: BoxDecoration(
-                color: colors.background,
-                border: Border(top: BorderSide(color: colors.border)),
+                color: look.style?.panelBackground ?? look.colors.background,
+                border: Border(
+                  top: BorderSide(
+                    color: look.colors.border,
+                    width: look.theme.borderWidth,
+                  ),
+                ),
               ),
               child: Padding(
                 padding: EdgeInsets.only(bottom: bottomSafeInset),
@@ -2578,10 +2943,11 @@ class _AccessoryPanel extends StatelessWidget {
     );
     // ClipRect keeps the panel content from painting past the collapsing box.
     final clipped = ClipRect(child: content);
-    if (reduceMotion) return clipped;
+    final motion = motionOf(context);
+    if (motion == Duration.zero) return clipped;
     return AnimatedSize(
-      duration: duration,
-      curve: curve,
+      duration: motion,
+      curve: look.theme.motionCurve,
       alignment: Alignment.topCenter,
       child: clipped,
     );

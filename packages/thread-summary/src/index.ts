@@ -11,7 +11,9 @@ export {
 } from './thread-summary.js'
 
 export {
+  threadSummaryTokens,
   threadSummaryClass,
+  threadSummaryAvatarsVariants,
   threadSummaryAvatarsClass,
   threadSummaryAvatarClass,
   threadSummaryLabelClass,

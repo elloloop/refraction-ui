@@ -4,8 +4,13 @@
     // The meta is built by build.mjs (copies + rewrites adapter sources);
     // tsc only typechecks the hand-maintained meta entry and the test harness.
     "noEmit": true,
-    "rootDir": ".",
-    "types": ["node"]
+    // Some examples are those of the docs site.
+    "rootDir": "../..",
+    "types": ["node"],
+    // As in the tests, the packages of this repository are read from their sources.
+    "paths": {
+      "@refraction-ui/*": ["../*/src/index.ts", "../*/src/index.tsx"]
+    }
   },
-  "include": ["src", "__tests__", "vitest.config.ts"]
+  "include": ["src", "__tests__", "browser_test", "vitest.config.ts"]
 }

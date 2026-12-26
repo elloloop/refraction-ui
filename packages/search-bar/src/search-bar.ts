@@ -8,12 +8,14 @@ export interface SearchBarProps {
   debounceMs?: number
   placeholder?: string
   loading?: boolean
+  /** Prefix for generated ids; an adapter passes a stable one for hydration. */
+  idPrefix?: string
 }
 
 export interface SearchBarAPI {
   /** Current state */
   state: { value: string; isSearching: boolean }
-  /** Props to spread on the input element */
+  /** For an input with a list of results. One without a list is `role="searchbox"` and says nothing of a list. */
   inputProps: {
     role: 'combobox'
     'aria-expanded': boolean
@@ -45,7 +47,7 @@ export function createSearchBar(props: SearchBarProps = {}): SearchBarAPI {
     loading = false,
   } = props
 
-  const listId = generateId('rfr-search-list')
+  const listId = props.idPrefix ? `${props.idPrefix}-list` : generateId('rfr-search-list')
 
   let currentValue = initialValue
   let isSearching = loading
@@ -62,11 +64,11 @@ export function createSearchBar(props: SearchBarProps = {}): SearchBarAPI {
       clearTimeout(debounceTimer)
     }
 
-    if (value.length > 0) {
+    if (value.length > 0 && onSearch) {
       isSearching = true
       state.isSearching = true
       debounceTimer = setTimeout(() => {
-        onSearch?.(value)
+        onSearch(value)
         isSearching = false
         state.isSearching = false
       }, debounceMs)

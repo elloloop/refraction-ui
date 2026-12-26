@@ -3,124 +3,141 @@ import { PropsTable } from '@/components/props-table'
 import { CodeBlock } from '@/components/code-block'
 import { InstallCommand } from '@/components/install-command'
 
-const code = 'text-xs bg-muted px-1 rounded'
+const code = 'text-xs bg-muted px-1 rounded-sm'
 
 const incomingCallCardProps = [
   {
     name: 'callerName',
     type: 'string',
-    description: "The caller's name. Required; it is the dialog's accessible name and the source of the avatar initials.",
+    description: "Required. Who is calling. The avatar shows its initials when there is no picture.",
   },
   {
     name: 'avatarSrc',
     type: 'string',
-    description: "Caller's avatar image. Initials from `callerName` are shown until it loads or if it fails.",
+    description: "The caller's picture. The initials show until it is there.",
   },
   {
     name: 'kind',
     type: "'audio' | 'video'",
     default: "'audio'",
-    description: 'The call kind. Picks the description and the Accept icon (handset or camera).',
+    description: 'The kind of call. It changes the line under the name and the icon of Accept.',
   },
   {
     name: 'kindLabel',
     type: 'string',
-    description: 'Overrides the default "Incoming audio call" / "Incoming video call" description, e.g. for translation.',
+    description: 'Your own words in place of “Incoming audio call” or “Incoming video call”.',
   },
   {
     name: 'context',
     type: 'React.ReactNode',
-    description: 'Optional context, such as the meeting, channel or team the call comes from. Part of the accessible description.',
+    description: 'Where the call comes from, such as a meeting or a team.',
   },
   {
     name: 'onAccept',
     type: '() => void',
-    description: 'Required. Called when the user presses Accept.',
+    description: 'Required. Called when Accept is pressed.',
   },
   {
     name: 'onDecline',
     type: '() => void',
-    description: 'Required. Called when the user presses Decline, on Esc with `escapeBehavior="decline"`, and when the countdown expires without an `onTimeout`.',
+    description: 'Required. Called when Decline is pressed, on Esc with `escapeBehavior="decline"`, and when the time is up and there is no `onTimeout`.',
   },
   {
     name: 'onDismiss',
     type: '() => void',
-    description: 'Called on Esc with `escapeBehavior="dismiss"`: hide the card but leave the call ringing.',
+    description: 'Called on Esc with `escapeBehavior="dismiss"`. Hide the card here; the call goes on ringing.',
   },
   {
     name: 'onTimeout',
     type: '() => void',
-    description: 'Called once when the countdown reaches zero. Falls back to `onDecline` when omitted.',
+    description: 'Called once when the time is up. Without it, `onDecline` is called.',
   },
   {
     name: 'acceptLabel',
     type: 'string',
     default: "'Accept'",
-    description: 'Visible text of the Accept button.',
+    description: 'The words on Accept.',
   },
   {
     name: 'declineLabel',
     type: 'string',
     default: "'Decline'",
-    description: 'Visible text of the Decline button.',
+    description: 'The words on Decline.',
   },
   {
     name: 'timeoutSeconds',
     type: 'number',
-    description: 'Length of the ring in seconds. Shows a countdown; without `remaining` the card counts down on its own.',
+    description: 'How long the call rings, in seconds. Shows the time left, which the card counts down itself.',
   },
   {
     name: 'remaining',
     type: 'number',
-    description: 'Seconds left when the app drives the countdown (controlled). The card then never ticks itself.',
+    description: 'The seconds left, when your app keeps the time. The card then counts nothing itself.',
   },
   {
     name: 'countdownLabel',
     type: '(remainingSeconds: number) => string',
-    default: '`Ends in m:ss`',
-    description: 'Visible countdown text for the seconds left.',
+    default: 'Ends in m:ss',
+    description: 'The words for the time left.',
   },
   {
     name: 'escapeBehavior',
     type: "'none' | 'decline' | 'dismiss'",
     default: "'none'",
-    description: 'What Esc does while focus is in the card.',
+    description: 'What Esc does while the focus is in the card.',
   },
   {
     name: 'layout',
     type: "'overlay' | 'window'",
     default: "'overlay'",
-    description: 'A floating card over the app (fixed, top-right from `sm`), or the whole content of a small separate window.',
+    description: 'A card over your app, at the top right on a wide screen, or all of a small window of its own.',
   },
   {
     name: 'autoFocus',
     type: 'boolean',
     default: 'true',
-    description: 'Move focus to the card on mount, and back to the previous element on unmount.',
+    description: 'Move the focus to the card when it appears, and back when it goes.',
   },
   {
     name: 'className',
     type: 'string',
-    description: 'Additional CSS classes to apply to the card.',
+    description: 'Classes for the card.',
   },
 ]
 
 const usageCode = `import { IncomingCallCard } from '@refraction-ui/react'
 
-export function Ringing({ call, onAnswer, onReject, onMissed }) {
+interface RingingProps {
+  call: { from: { name: string; avatarUrl: string }; video: boolean; team: string }
+  onAnswer: () => void
+  onReject: () => void
+  onHide: () => void
+  onMissed: () => void
+}
+
+export function Ringing({ call, onAnswer, onReject, onHide, onMissed }: RingingProps) {
   return (
     <IncomingCallCard
       callerName={call.from.name}
       avatarSrc={call.from.avatarUrl}
       kind={call.video ? 'video' : 'audio'}
-      context={call.channelName}
+      context={call.team}
       timeoutSeconds={30}
       escapeBehavior="dismiss"
       onAccept={onAnswer}
       onDecline={onReject}
+      onDismiss={onHide}
       onTimeout={onMissed}
     />
   )
+}`
+
+const brandCode = `.our-app {
+  --rfr-incoming-call-card-radius: 1.75rem;
+  --rfr-incoming-call-card-width: 20rem;
+  --rfr-incoming-call-card-halo-border: hsl(var(--success) / 0.4);
+  --rfr-incoming-call-card-pulse-bg: hsl(var(--success) / 0.4);
+  --rfr-incoming-call-card-button-radius: 0.75rem;
 }`
 
 export default function IncomingCallCardPage() {
@@ -128,57 +145,50 @@ export default function IncomingCallCardPage() {
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Incoming Call Card</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          A ringing call with Accept and Decline — impossible to miss, and impossible
-          to answer by accident. Shows the caller, the call kind, optional context and
-          an optional countdown, as an in-app overlay or as a small call window.
+          Someone is calling: who it is, where from, and how long it still rings, with Accept and Decline. It is
+          hard to miss and hard to answer by accident, over your app or in a small window of its own.
         </p>
       </div>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Overlay</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Over your app</h2>
         <p className="text-sm text-muted-foreground">
-          Start a call: the card appears over the app and takes focus, so it is
-          announced. Press Esc to dismiss it, let the 20-second countdown run out,
-          or use the buttons. Clicking outside does nothing.
+          Answer, decline, or let the 20 seconds run out. With{' '}
+          <code className={code}>escapeBehavior=&quot;dismiss&quot;</code> Esc hides the card and the call goes on
+          ringing. A click beside the card does nothing.
         </p>
         <IncomingCallCardExamples section="overlay" />
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Video call with context</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Video call</h2>
         <p className="text-sm text-muted-foreground">
-          <code className={code}>kind=&quot;video&quot;</code> swaps the description and
-          the Accept icon; <code className={code}>context</code> names where the call
-          comes from. Here Esc declines. The examples below pass{' '}
-          <code className={code}>autoFocus={'{false}'}</code> so the page does not jump
-          on load; in an app, keep the default.
+          <code className={code}>kind=&quot;video&quot;</code> changes the line under the name and the icon of
+          Accept. <code className={code}>context</code> says where the call comes from.
         </p>
         <IncomingCallCardExamples section="video" />
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Separate window</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">A window of its own</h2>
         <p className="text-sm text-muted-foreground">
-          <code className={code}>layout=&quot;window&quot;</code> fills its container, for
-          a small always-on-top call window. Give the window&apos;s{' '}
-          <code className={code}>html</code>, <code className={code}>body</code> and root a
-          full height.
+          <code className={code}>layout=&quot;window&quot;</code> fills whatever it is in, such as the small call
+          window of a desktop app. The words on the buttons are yours to set.
         </p>
         <IncomingCallCardExamples section="window" />
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">App-driven countdown</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Your own clock</h2>
         <p className="text-sm text-muted-foreground">
-          Pass <code className={code}>remaining</code> when your app owns the clock (for
-          example, synced to the server&apos;s ring deadline). The card renders it and
-          calls <code className={code}>onTimeout</code> once at zero.
+          Pass <code className={code}>remaining</code> when your app knows how long the call still rings. The card
+          shows it, and calls <code className={code}>onTimeout</code> once at zero.
         </p>
         <IncomingCallCardExamples section="countdown" />
       </section>
@@ -194,37 +204,39 @@ export default function IncomingCallCardPage() {
       </section>
 
       <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          Every part follows the theme. To change one, set its custom property on the card or on
+          anything around it; <code className={code}>incomingCallCardTokens</code> lists them all.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
+      </section>
+
+      <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Accessibility</h2>
         <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
           <li>
-            <code className={code}>role=&quot;alertdialog&quot;</code>, named by the caller
-            (<code className={code}>aria-labelledby</code>) and described by the call kind
-            and context (<code className={code}>aria-describedby</code>).
+            The card takes the focus when it appears, so a screen reader says who is calling, what kind of call it
+            is and where it comes from.
           </li>
           <li>
-            On mount, focus moves to the card itself (<code className={code}>tabIndex=-1</code>),
-            not to Accept, so it is announced and a stray Enter or Space does nothing.
-            Tab reaches Decline, then Accept. Focus returns to where it was when the card
-            unmounts.
+            The focus is on the card and not on Accept, so a stray Enter or Space answers nothing. Tab goes to
+            Decline, then to Accept. When the card goes, the focus returns to where it was.
           </li>
           <li>
-            It is not modal: the app stays usable while the call rings, and an outside
-            click never dismisses it. Esc does only what{' '}
-            <code className={code}>escapeBehavior</code> says (nothing by default).
+            Your app stays usable while it rings. Esc does nothing unless you set{' '}
+            <code className={code}>escapeBehavior</code>.
           </li>
           <li>
-            Accept and Decline are real buttons with visible text and distinct icons
-            (handset or camera, and a hung-up handset), at least 44 px tall — colour is
-            never the only cue.
+            Accept and Decline each have words and an icon of their own beside their colour, and are at least 44
+            pixels high.
           </li>
           <li>
-            The countdown is a <code className={code}>role=&quot;timer&quot;</code>, which is
-            not announced every second; its progress bar is decorative.
+            The time left is not read out every second.
           </li>
           <li>
-            Under <code className={code}>prefers-reduced-motion</code> the ring pulse is
-            removed and a static halo remains. The component plays no audio — ringing
-            sounds are up to your app.
+            For people who ask for less motion, the pulse around the picture stands still. The card makes no sound;
+            the ringing is up to your app.
           </li>
         </ul>
       </section>

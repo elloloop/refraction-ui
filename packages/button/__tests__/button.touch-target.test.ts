@@ -3,9 +3,9 @@ import { createButton } from '../src/button.js'
 import { buttonTouchTargetStyles, buttonVariants } from '../src/button.styles.js'
 
 const ICON_SIZES = [
-  { size: 'icon', box: 'h-9 w-9' },
-  { size: 'icon-sm', box: 'h-8 w-8' },
-  { size: 'icon-xs', box: 'h-7 w-7' },
+  { size: 'icon', box: '[:where(&)]:h-[var(--rfr-button-height,var(--input-height,2.5rem))] [:where(&)]:w-[var(--rfr-button-height,var(--input-height,2.5rem))]' },
+  { size: 'icon-sm', box: '[:where(&)]:h-[var(--rfr-button-height-sm,max(1.5rem,calc(var(--input-height,2.5rem)-0.5rem)))] [:where(&)]:w-[var(--rfr-button-height-sm,max(1.5rem,calc(var(--input-height,2.5rem)-0.5rem)))]' },
+  { size: 'icon-xs', box: '[:where(&)]:h-[var(--rfr-button-height-xs,max(1.5rem,calc(var(--input-height,2.5rem)-0.75rem)))] [:where(&)]:w-[var(--rfr-button-height-xs,max(1.5rem,calc(var(--input-height,2.5rem)-0.75rem)))]' },
 ] as const
 
 const tokens = (classes: string) => classes.split(/\s+/)

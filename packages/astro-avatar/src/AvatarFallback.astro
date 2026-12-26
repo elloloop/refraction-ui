@@ -3,15 +3,17 @@ import { avatarFallbackVariants, type AvatarSize } from '@refraction-ui/avatar'
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
+  /** Default: the size of the avatar around it. */
   size?: AvatarSize
 }
 
-const { size = 'md', class: className, ...props } = Astro.props
+// avatar-parts.ts reads the fallback from its first attribute on.
+const { size, class: className, ...props } = Astro.props
 ---
 
 <span
-  class={cn(avatarFallbackVariants({ size }), className)}
-  data-rfr-avatar-fallback
+  data-rfr-avatar-fallback={size ?? 'auto'}
+  class={cn(avatarFallbackVariants({ size: size ?? 'md' }), className)}
   {...props}
 >
   <slot />

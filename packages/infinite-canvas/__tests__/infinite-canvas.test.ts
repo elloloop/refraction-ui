@@ -2,8 +2,14 @@ import { describe, it, expect } from 'vitest'
 import {
   clampZoom,
   fitTransform,
+  zoomAt,
+  pinchTransform,
+  infiniteCanvasVariants,
+  canvasGridStyle,
   transformToCss,
   createInfiniteCanvas,
+  measureCanvasContent,
+  type CanvasPinch,
 } from '../src/index.js'
 
 describe('clampZoom', () => {
@@ -58,6 +64,70 @@ describe('fitTransform', () => {
   })
 })
 
+describe('fitTransform range', () => {
+  it('keeps to the range it is given', () => {
+    const small = { minX: 0, minY: 0, maxX: 10, maxY: 10 }
+    expect(fitTransform(small, 800, 600, 32, 0.5, 2).zoom).toBe(2)
+    expect(fitTransform({ ...small, maxX: 9000 }, 800, 600, 32, 0.5, 2).zoom).toBe(0.5)
+  })
+})
+
+describe('zoomAt', () => {
+  it('leaves what is under the point where it is', () => {
+    const before = { zoom: 1, x: 30, y: -20 }
+    const point = { x: 200, y: 100 }
+    const after = zoomAt(before, 2, point)
+    const under = (t: typeof before) => [(point.x - t.x) / t.zoom, (point.y - t.y) / t.zoom]
+    expect(under(after)).toEqual(under(before))
+    expect(after.zoom).toBe(2)
+  })
+})
+
+describe('pinchTransform', () => {
+  const start: CanvasPinch = [{ x: 100, y: 100 }, { x: 200, y: 100 }]
+
+  it('zooms by how far the fingers part, around the middle between them', () => {
+    const before = { zoom: 1, x: 30, y: -20 }
+    const after = pinchTransform(before, start, [{ x: 50, y: 100 }, { x: 250, y: 100 }])
+    expect(after.zoom).toBe(2)
+    const under = (t: typeof before) => [(150 - t.x) / t.zoom, (100 - t.y) / t.zoom]
+    expect(under(after)).toEqual(under(before))
+  })
+
+  it('moves with two fingers that keep their distance', () => {
+    expect(pinchTransform({ zoom: 1, x: 0, y: 0 }, start, [{ x: 130, y: 90 }, { x: 230, y: 90 }])).toEqual({ zoom: 1, x: 30, y: -10 })
+  })
+
+  it('keeps to its range, and to a number when both fingers are on one spot', () => {
+    expect(pinchTransform({ zoom: 1, x: 0, y: 0 }, start, [{ x: 0, y: 100 }, { x: 900, y: 100 }], 0.5, 2).zoom).toBe(2)
+    expect(pinchTransform({ zoom: 1, x: 0, y: 0 }, start, [{ x: 150, y: 100 }, { x: 150, y: 100 }], 0.5, 2).zoom).toBe(0.5)
+    expect(pinchTransform({ zoom: 1, x: 0, y: 0 }, [start[0], start[0]], start).zoom).toBe(4)
+  })
+
+  it('takes both fingers from the page only where the canvas moves', () => {
+    expect(infiniteCanvasVariants({ pan: 'true' }).split(' ')).toContain('touch-none')
+    expect(infiniteCanvasVariants({ pan: 'false' })).not.toContain('touch-none')
+  })
+})
+
+describe('canvasGridStyle', () => {
+  it('moves the dots with the content and puts one on its origin', () => {
+    expect(canvasGridStyle({ zoom: 1, x: 10, y: 20 })).toEqual({
+      backgroundSize: 'calc(var(--rfr-infinite-canvas-grid-gap, 1.5rem) * 1) calc(var(--rfr-infinite-canvas-grid-gap, 1.5rem) * 1)',
+      backgroundPosition:
+        'calc(10px - var(--rfr-infinite-canvas-grid-gap, 1.5rem) * 1 / 2) calc(20px - var(--rfr-infinite-canvas-grid-gap, 1.5rem) * 1 / 2)',
+    })
+  })
+
+  it('keeps the dots a readable distance apart at any zoom', () => {
+    for (const zoom of [0.1, 0.25, 0.6, 1, 1.4, 2, 4, 7]) {
+      const scale = Number(/\* ([\d.]+)\)/.exec(canvasGridStyle({ zoom, x: 0, y: 0 }).backgroundSize)![1])
+      expect(scale).toBeGreaterThan(0.7)
+      expect(scale).toBeLessThan(1.42)
+    }
+  })
+})
+
 describe('transformToCss', () => {
   it('produces the correct CSS string', () => {
     expect(transformToCss({ zoom: 1, x: 0, y: 0 })).toBe(
@@ -82,5 +152,36 @@ describe('createInfiniteCanvas', () => {
 
   it('defaults data-zoom to 1', () => {
     expect(createInfiniteCanvas().dataAttributes['data-zoom']).toBe(1)
+  })
+})
+
+describe('measureCanvasContent', () => {
+  const box = (left: number, top: number, width: number, height: number, hidden = false) => ({
+    getAttribute: () => (hidden ? 'true' : null),
+    getBoundingClientRect: () => ({ left, top, right: left + width, bottom: top + height, width, height }),
+  })
+  const layer = (children: unknown[]) =>
+    ({ children, getBoundingClientRect: () => ({ left: 10, top: 20 }) }) as unknown as HTMLElement
+
+  it('is the box around the children, in canvas coordinates', () => {
+    expect(measureCanvasContent(layer([box(30, 40, 20, 20), box(50, 80, 60, 40)]), 2)).toEqual({
+      minX: 10,
+      minY: 10,
+      maxX: 50,
+      maxY: 50,
+    })
+  })
+
+  it('leaves out decoration and what takes no space', () => {
+    expect(measureCanvasContent(layer([box(0, 0, 500, 500, true), box(10, 20, 8, 8), box(400, 0, 0, 0)]), 1)).toEqual({
+      minX: 0,
+      minY: 0,
+      maxX: 8,
+      maxY: 8,
+    })
+  })
+
+  it('is undefined when there is nothing to measure', () => {
+    expect(measureCanvasContent(layer([]), 1)).toBeUndefined()
   })
 })

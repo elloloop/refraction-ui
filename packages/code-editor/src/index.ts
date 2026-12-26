@@ -6,4 +6,11 @@ export {
   type CodeEditorTheme,
 } from './code-editor.js'
 
-export { codeEditorVariants, codeEditorTokens } from './code-editor.styles.js'
+export {
+  codeEditorVariants,
+  codeEditorHeaderStyles,
+  codeEditorActionsStyles,
+  codeEditorActionStyles,
+  codeEditorInputStyles,
+  codeEditorTokens,
+} from './code-editor.styles.js'

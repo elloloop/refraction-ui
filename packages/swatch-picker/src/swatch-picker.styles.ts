@@ -1,20 +1,51 @@
 import { cva } from '@refraction-ui/shared'
+import type { TokenContract } from '@refraction-ui/shared'
+
+/** Every custom property a swatch picker reads. A brand sets any of them; each falls back to the theme's tokens. */
+export const swatchPickerTokens: TokenContract = {
+  name: 'swatch-picker',
+  tokens: {
+    size: { variable: '--rfr-swatch-picker-size', fallback: '1.75rem', description: 'Width and height of a swatch' },
+    radius: { variable: '--rfr-swatch-picker-radius', fallback: 'var(--radius-pill,9999px)', description: 'Corners of a swatch' },
+    gap: { variable: '--rfr-swatch-picker-gap', fallback: '0.75rem', description: 'Room between swatches' },
+    border: { variable: '--rfr-swatch-picker-border', fallback: 'hsl(var(--foreground)/0.12)', description: 'Line inside the edge of a swatch, which shows one in the colour of the page' },
+    'border-hover': { variable: '--rfr-swatch-picker-border-hover', fallback: 'hsl(var(--muted-foreground)/0.6)', description: 'Ring around a swatch under the pointer' },
+    'border-checked': { variable: '--rfr-swatch-picker-border-checked', fallback: 'hsl(var(--foreground))', description: 'Ring around the chosen swatch' },
+    fg: { variable: '--rfr-swatch-picker-fg', fallback: 'hsl(var(--background))', description: 'Tick' },
+    'fg-edge': { variable: '--rfr-swatch-picker-fg-edge', fallback: 'hsl(var(--foreground)/0.7)', description: 'Edge of the tick, which shows it on a swatch of its own colour' },
+    ring: { variable: '--rfr-swatch-picker-ring', fallback: 'hsl(var(--ring))', description: 'Focus ring' },
+    duration: { variable: '--rfr-swatch-picker-duration', fallback: 'var(--transition-duration,150ms)', description: 'Time a ring takes to appear' },
+    'disabled-opacity': { variable: '--rfr-swatch-picker-disabled-opacity', fallback: 'var(--disabled-opacity,0.5)', description: 'Opacity while disabled' },
+  },
+}
 
 /** The row of swatches. */
 export const swatchPickerVariants = cva({
-  base: 'flex flex-wrap gap-2',
+  base: 'flex flex-wrap [:where(&)]:gap-[var(--rfr-swatch-picker-gap,0.75rem)]',
 })
 
-/** One round swatch. The radio before it is hidden, so the swatch shows its focus and its choice. */
+/**
+ * One round swatch. The radio before it is hidden, so the swatch shows its
+ * choice, as a ring, and its focus, as a second ring around that one.
+ */
 export const swatchVariants = cva({
-  base: 'flex size-7 items-center justify-center rounded-full ring-offset-2 ring-offset-background peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-disabled:opacity-50',
+  base: 'relative flex size-[var(--rfr-swatch-picker-size,1.75rem)] items-center justify-center rounded-[var(--rfr-swatch-picker-radius,var(--radius-pill,9999px))] [box-shadow:inset_0_0_0_1px_var(--rfr-swatch-picker-border,hsl(var(--foreground)/0.12))] [outline-offset:2px] transition-[outline-color,box-shadow] duration-[var(--rfr-swatch-picker-duration,var(--transition-duration,150ms))] motion-reduce:transition-none peer-focus-visible:after:pointer-events-none peer-focus-visible:after:absolute peer-focus-visible:after:-inset-1.5 peer-focus-visible:after:rounded-[calc(var(--rfr-swatch-picker-radius,var(--radius-pill,9999px))_+_0.375rem)] peer-focus-visible:after:content-[\'\'] peer-focus-visible:after:[outline:2px_solid_var(--rfr-swatch-picker-ring,hsl(var(--ring)))] peer-disabled:opacity-[var(--rfr-swatch-picker-disabled-opacity,var(--disabled-opacity,0.5))]',
   variants: {
     chosen: {
-      true: 'ring-2 ring-foreground',
-      false: '',
+      true: '[outline:2px_solid_var(--rfr-swatch-picker-border-checked,hsl(var(--foreground)))]',
+      false: '[outline:2px_solid_transparent] peer-enabled:hover:[outline-color:var(--rfr-swatch-picker-border-hover,hsl(var(--muted-foreground)/0.6))]',
     },
   },
   defaultVariants: {
     chosen: 'false',
   },
 })
+
+/** The tick on the chosen swatch, half as wide as the swatch. */
+export const swatchTickClass = 'size-1/2'
+
+/** The edge around the tick, drawn under it: a swatch can have any colour, the tick's too. */
+export const swatchTickEdgeClass = '[stroke:var(--rfr-swatch-picker-fg-edge,hsl(var(--foreground)/0.7))]'
+
+/** The tick itself. */
+export const swatchTickMarkClass = '[stroke:var(--rfr-swatch-picker-fg,hsl(var(--background)))]'

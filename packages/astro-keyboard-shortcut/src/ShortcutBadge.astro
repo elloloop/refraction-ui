@@ -1,8 +1,8 @@
 ---
 import {
-  createKeyboardShortcut,
   formatShortcut,
   shortcutBadgeStyles,
+  shortcutComboStyles,
   shortcutKeyStyles,
   shortcutSeparatorStyles,
 } from '@refraction-ui/keyboard-shortcut'
@@ -17,25 +17,40 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
 
 const { keys, platform = true, class: className, ...props } = Astro.props
 
-const api = createKeyboardShortcut({ keys, onTrigger: () => {}, enabled: false })
-const displayKeys = platform ? api.platformDisplay : api.display
-const isMacDisplay = platform && displayKeys !== api.display
+// The page is written before anyone knows who reads it, so it holds the keys as
+// words; the script below puts a Mac's own signs in their place on a Mac.
+const macDisplay = formatShortcut(keys, true)
+const mac = platform && macDisplay !== formatShortcut(keys, false)
+  ? { 'data-rfr-shortcut-mac': macDisplay, 'data-rfr-shortcut-mac-class': cn(shortcutBadgeStyles, className) }
+  : {}
 ---
 
 <kbd
-  aria-hidden="true"
-  role="presentation"
-  class={cn(shortcutBadgeStyles, className)}
-  {...props}
+  class={cn(shortcutComboStyles, className)}
+  {...{ 'aria-hidden': 'true', role: 'presentation', ...mac, ...props }}
 >
-  {isMacDisplay ? (
-    <span>{displayKeys}</span>
-  ) : (
-    keys.map((key, i) => (
-      <>
-        {i > 0 && <span class={shortcutSeparatorStyles}>+</span>}
-        <span class={shortcutKeyStyles}>{formatShortcut([key], false)}</span>
-      </>
-    ))
-  )}
+  {keys.map((key, i) => (
+    <>
+      {i > 0 && <span class={shortcutSeparatorStyles}>+</span>}
+      <span class={shortcutKeyStyles}>{formatShortcut([key], false)}</span>
+    </>
+  ))}
 </kbd>
+
+<script>
+  import { isMacPlatform } from '@refraction-ui/keyboard-shortcut'
+
+  function writeForMac() {
+    if (!isMacPlatform()) return
+    document.querySelectorAll<HTMLElement>('[data-rfr-shortcut-mac]').forEach((badge) => {
+      const signs = document.createElement('span')
+      signs.textContent = badge.getAttribute('data-rfr-shortcut-mac')
+      badge.className = badge.getAttribute('data-rfr-shortcut-mac-class') ?? ''
+      badge.replaceChildren(signs)
+      badge.removeAttribute('data-rfr-shortcut-mac')
+    })
+  }
+
+  writeForMac()
+  document.addEventListener('astro:after-swap', writeForMac)
+</script>

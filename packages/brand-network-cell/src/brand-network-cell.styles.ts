@@ -1,19 +1,56 @@
+import { badgeVariants } from '@refraction-ui/badge'
 import { cva } from '@refraction-ui/shared'
+import type { TokenContract } from '@refraction-ui/shared'
 
 /**
- * Root card container. The `current` variant adds the primary ring that signals
- * "You are here". Background and border come from semantic tokens so the card
- * works in both light and dark themes without callers touching class names.
+ * Every custom property a brand network cell reads. A brand sets any of them;
+ * each falls back to the theme's tokens. Its badge follows `--rfr-badge-*` for
+ * the rest.
+ */
+export const brandNetworkCellTokens: TokenContract = {
+  name: 'brand-network-cell',
+  tokens: {
+    radius: { variable: '--rfr-brand-network-cell-radius', fallback: 'var(--card-radius,var(--radius))', description: 'Corners' },
+    'border-width': { variable: '--rfr-brand-network-cell-border-width', fallback: 'var(--border-width,1px)', description: 'Outline width' },
+    border: { variable: '--rfr-brand-network-cell-border', fallback: 'hsl(var(--border))', description: 'Outline' },
+    bg: { variable: '--rfr-brand-network-cell-bg', fallback: 'hsl(var(--card))', description: 'Fill' },
+    fg: { variable: '--rfr-brand-network-cell-fg', fallback: 'hsl(var(--card-foreground))', description: 'Text' },
+    shadow: { variable: '--rfr-brand-network-cell-shadow', fallback: 'var(--card-shadow,var(--shadow-sm))', description: 'Shadow' },
+    padding: { variable: '--rfr-brand-network-cell-padding', fallback: 'calc(var(--card-padding,1.5rem)/1.5)', description: 'Room inside' },
+    'current-border': { variable: '--rfr-brand-network-cell-current-border', fallback: 'hsl(var(--primary))', description: 'Outline of the current cell' },
+    'glyph-size': { variable: '--rfr-brand-network-cell-glyph-size', fallback: '2.5rem', description: 'Height and width of the glyph box' },
+    'glyph-radius': { variable: '--rfr-brand-network-cell-glyph-radius', fallback: 'calc(var(--radius)-2px)', description: 'Corners of the glyph box' },
+    'glyph-bg': { variable: '--rfr-brand-network-cell-glyph-bg', fallback: 'hsl(var(--primary-soft,var(--accent)))', description: 'Fill of the glyph box when the cell names none' },
+    'glyph-fg': { variable: '--rfr-brand-network-cell-glyph-fg', fallback: 'hsl(var(--primary-soft-foreground,var(--accent-foreground)))', description: 'Text of the glyph when the cell names none' },
+    'domain-font-size': { variable: '--rfr-brand-network-cell-domain-font-size', fallback: 'var(--font-size-base,1rem)', description: 'Text size of the domain' },
+    'domain-font-weight': { variable: '--rfr-brand-network-cell-domain-font-weight', fallback: 'var(--heading-weight,600)', description: 'Weight of the domain' },
+    'body-fg': { variable: '--rfr-brand-network-cell-body-fg', fallback: 'hsl(var(--muted-foreground))', description: 'Text of the body' },
+    'body-font-size': { variable: '--rfr-brand-network-cell-body-font-size', fallback: 'var(--font-size-sm,0.875rem)', description: 'Text size of the body and the link' },
+    'link-fg': { variable: '--rfr-brand-network-cell-link-fg', fallback: 'hsl(var(--primary-text,var(--primary)))', description: 'Text of the link' },
+    ring: { variable: '--rfr-brand-network-cell-ring', fallback: 'hsl(var(--ring))', description: 'Focus ring of the link' },
+    'badge-bg': { variable: '--rfr-brand-network-cell-badge-bg', fallback: 'hsl(var(--primary-soft,var(--accent)))', description: 'Fill of the badge' },
+    'badge-fg': { variable: '--rfr-brand-network-cell-badge-fg', fallback: 'hsl(var(--primary-soft-foreground,var(--accent-foreground)))', description: 'Text of the badge' },
+    'badge-border': { variable: '--rfr-brand-network-cell-badge-border', fallback: 'transparent', description: 'Outline of the badge' },
+  },
+}
+
+/**
+ * The surface of Card. The current cell is outlined in the primary colour; the
+ * second line lies outside the box, so its content sits where its neighbours'
+ * does.
+ *
+ * `[:where(&)]:` gives a class no specificity: a consumer's `p-0`, `border-0`
+ * or `shadow-none` wins, whatever the order in the stylesheet.
  */
 export const brandNetworkCellVariants = cva({
   base: [
-    'relative rounded-xl border border-border bg-card p-4',
-    'flex flex-col gap-3 transition-shadow',
+    'relative flex flex-col rounded-[var(--rfr-brand-network-cell-radius,var(--card-radius,var(--radius)))] border-solid [:where(&)]:border-[length:var(--rfr-brand-network-cell-border-width,var(--border-width,1px))]',
+    'bg-[var(--rfr-brand-network-cell-bg,hsl(var(--card)))] text-[color:var(--rfr-brand-network-cell-fg,hsl(var(--card-foreground)))] [:where(&)]:[box-shadow:var(--rfr-brand-network-cell-shadow,var(--card-shadow,var(--shadow-sm)))] [:where(&)]:p-[var(--rfr-brand-network-cell-padding,calc(var(--card-padding,1.5rem)/1.5))]',
   ].join(' '),
   variants: {
     current: {
-      true: 'ring-1 ring-primary',
-      false: '',
+      true: 'border-[color:var(--rfr-brand-network-cell-current-border,hsl(var(--primary)))] [outline:1px_solid_var(--rfr-brand-network-cell-current-border,hsl(var(--primary)))]',
+      false: 'border-[color:var(--rfr-brand-network-cell-border,hsl(var(--border)))]',
     },
   },
   defaultVariants: {
@@ -22,25 +59,30 @@ export const brandNetworkCellVariants = cva({
 })
 
 /**
- * Square glyph box — the brand monogram or icon.
- * Background and text colour are caller-provided via inline `style` (brand
- * tints vary per product); this class only controls geometry and typography.
+ * Square glyph box: the brand monogram or icon. The colours of a brand come
+ * from the caller through inline `style`; without them the box takes the soft
+ * tint of the theme.
  */
 export const brandNetworkCellGlyphClass =
-  'flex size-10 items-center justify-center rounded-lg text-sm font-bold'
+  'flex size-[var(--rfr-brand-network-cell-glyph-size,2.5rem)] shrink-0 items-center justify-center overflow-hidden rounded-[var(--rfr-brand-network-cell-glyph-radius,calc(var(--radius)-2px))] bg-[var(--rfr-brand-network-cell-glyph-bg,hsl(var(--primary-soft,var(--accent))))] text-sm font-bold leading-none text-[color:var(--rfr-brand-network-cell-glyph-fg,hsl(var(--primary-soft-foreground,var(--accent-foreground))))]'
+
+/** Holds the domain and the badge beside it; the badge moves below a long domain. */
+export const brandNetworkCellDomainRowClass = 'mt-3 flex flex-wrap items-center gap-x-2 gap-y-1'
 
 /** Domain / product name row. */
-export const brandNetworkCellDomainClass = 'font-semibold text-foreground'
+export const brandNetworkCellDomainClass =
+  'min-w-0 [overflow-wrap:anywhere] text-[length:var(--rfr-brand-network-cell-domain-font-size,var(--font-size-base,1rem))] [font-weight:var(--rfr-brand-network-cell-domain-font-weight,var(--heading-weight,600))] leading-snug'
 
-/**
- * "You are here" badge shown beside the domain when `current` is true.
- * Uses semantic token colours so it inherits the active theme automatically.
- */
-export const brandNetworkCellCurrentBadgeClass =
-  'inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary'
+/** "You are here", beside the domain when `current` is true: our Badge, in the soft tint. */
+export const brandNetworkCellCurrentBadgeClass = `${badgeVariants()} shrink-0 whitespace-nowrap [--rfr-badge-bg:var(--rfr-brand-network-cell-badge-bg,hsl(var(--primary-soft,var(--accent))))] [--rfr-badge-fg:var(--rfr-brand-network-cell-badge-fg,hsl(var(--primary-soft-foreground,var(--accent-foreground))))] [--rfr-badge-border:var(--rfr-brand-network-cell-badge-border,transparent)]`
 
 /** Supporting body text below the domain. */
-export const brandNetworkCellBodyClass = 'text-sm text-muted-foreground'
+export const brandNetworkCellBodyClass =
+  'mt-1 text-[length:var(--rfr-brand-network-cell-body-font-size,var(--font-size-sm,0.875rem))] leading-[var(--line-height-normal,1.5)] text-[color:var(--rfr-brand-network-cell-body-fg,hsl(var(--muted-foreground)))]'
 
-/** Inline link row rendered at the bottom of the card. */
-export const brandNetworkCellLinkClass = 'text-sm text-primary'
+/** Holds the link at the bottom of the cell, so links line up across a row. */
+export const brandNetworkCellLinkRowClass = 'mt-auto pt-3 leading-5'
+
+/** Inline link at the bottom of the card. */
+export const brandNetworkCellLinkClass =
+  'rounded-sm text-[length:var(--rfr-brand-network-cell-body-font-size,var(--font-size-sm,0.875rem))] font-medium text-[color:var(--rfr-brand-network-cell-link-fg,hsl(var(--primary-text,var(--primary))))] underline-offset-4 hover:underline focus-visible:[outline:2px_solid_var(--rfr-brand-network-cell-ring,hsl(var(--ring)))] focus-visible:[outline-offset:2px]'

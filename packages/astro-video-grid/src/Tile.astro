@@ -1,0 +1,131 @@
+---
+/**
+ * One tile of the grid: the same classes, icons and texts as VideoTile, which
+ * this package cannot import.
+ */
+import {
+  createVideoTile,
+  getInitials,
+  getVideoTileLabel,
+  videoTileDefaultLabels as labels,
+  videoTileVariants,
+  videoTileEdgeVariants,
+  videoTileNameChipClass,
+  videoTileNameClass,
+  videoTileScreenShareLabelClass,
+  videoTileMicIconClass,
+  videoTileSpeakingIconClass,
+  videoTileAvatarFallbackClass,
+  videoTileAvatarCircleClass,
+  videoTileInitialsClass,
+  videoTileInitialsSvg,
+  videoTileTopStartClass,
+  videoTileTopEndClass,
+  videoTileBadgeVariants,
+  videoTileIcons,
+  type VideoTileData,
+} from '@refraction-ui/video-tile'
+
+interface Props {
+  participant: VideoTileData
+  /** Fill the parent instead of keeping a 16:9 aspect ratio. */
+  fill?: boolean
+}
+
+const { participant, fill = false } = Astro.props
+const { name, avatarUrl, micState = 'on', speaking, pinned, handRaised, screenShare } = participant
+const { ariaProps, dataAttributes, emphasis } = createVideoTile({ speaking, pinned, handRaised, screenShare })
+const label = getVideoTileLabel(name, { screenShare })
+// Behind a picture they wait, for if it fails to load.
+const Initials = avatarUrl ? 'template' : Fragment
+const icon = {
+  viewBox: '0 0 24 24',
+  fill: 'none',
+  stroke: 'currentColor',
+  'stroke-linecap': 'round',
+  'stroke-linejoin': 'round',
+  'aria-hidden': 'true',
+} as const
+---
+
+<div
+  class={videoTileVariants({ fill: fill ? 'true' : 'false' })}
+  aria-label={label}
+  {...ariaProps}
+  {...dataAttributes}
+>
+  <div class={videoTileAvatarFallbackClass}>
+    {avatarUrl && (
+      <img src={avatarUrl} alt={name} class={videoTileAvatarCircleClass} data-rfr-video-tile-picture />
+    )}
+    <Initials>
+      <div class={videoTileAvatarCircleClass} aria-hidden="true">
+        <svg viewBox={videoTileInitialsSvg.viewBox} class={videoTileInitialsClass}>
+          <text
+            x={videoTileInitialsSvg.x}
+            y={videoTileInitialsSvg.y}
+            font-size={videoTileInitialsSvg.fontSize}
+            text-anchor="middle"
+            dominant-baseline="central"
+            fill="currentColor"
+          >{getInitials(name)}</text>
+        </svg>
+      </div>
+    </Initials>
+  </div>
+
+  <div class={videoTileEdgeVariants({ emphasis })} data-emphasis={emphasis} aria-hidden="true"></div>
+
+  {handRaised && (
+    <div class={videoTileTopStartClass}>
+      <span class={videoTileBadgeVariants({ tone: 'hand' })} role="img" aria-label={labels.handRaised} title={labels.handRaised}>
+        <svg {...icon} stroke-width={videoTileIcons.hand.strokeWidth}>
+          {videoTileIcons.hand.paths.map((d) => <path d={d} />)}
+        </svg>
+      </span>
+    </div>
+  )}
+
+  {pinned && (
+    <div class={videoTileTopEndClass}>
+      <span class={videoTileBadgeVariants({ tone: 'pinned' })} role="img" aria-label={labels.pinned} title={labels.pinned}>
+        <svg {...icon} stroke-width={videoTileIcons.pin.strokeWidth}>
+          {videoTileIcons.pin.paths.map((d) => <path d={d} />)}
+        </svg>
+      </span>
+    </div>
+  )}
+
+  <div class={videoTileNameChipClass}>
+    {speaking && (
+      <span class={videoTileSpeakingIconClass} role="img" aria-label={labels.speaking}>
+        <svg {...icon} stroke-width={videoTileIcons.speaking.strokeWidth}>
+          {videoTileIcons.speaking.paths.map((d) => <path d={d} />)}
+        </svg>
+      </span>
+    )}
+    {screenShare && (
+      <span class={videoTileScreenShareLabelClass}>
+        <svg {...icon} stroke-width={videoTileIcons.screen.strokeWidth}>
+          {videoTileIcons.screen.paths.map((d) => <path d={d} />)}
+        </svg>
+      </span>
+    )}
+    <span class={videoTileNameClass}>{label}</span>
+    {micState === 'muted' && (
+      <span class={videoTileMicIconClass} role="img" aria-label={labels.muted}>
+        <svg {...icon} stroke-width={videoTileIcons.muted.strokeWidth}>
+          {videoTileIcons.muted.paths.map((d) => <path d={d} />)}
+        </svg>
+      </span>
+    )}
+  </div>
+</div>
+
+<script>
+  import { initVideoTilePictures } from '@refraction-ui/video-tile'
+
+  const init = () => initVideoTilePictures(document)
+  init()
+  document.addEventListener('astro:after-swap', init)
+</script>

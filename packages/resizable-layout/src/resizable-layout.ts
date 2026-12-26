@@ -12,6 +12,25 @@ export interface ResizableLayoutProps {
   persistKey?: string
 }
 
+/** What tells assistive technology where the line between two panes stands. */
+export interface ResizableDividerAriaProps {
+  role: 'separator'
+  /** The direction of the line itself: upright between panes that are side by side. */
+  'aria-orientation': Orientation
+  /** The size of the pane before the divider, and how far that can go. */
+  'aria-valuenow'?: number
+  'aria-valuemin'?: number
+  'aria-valuemax'?: number
+}
+
+/** The parts of a keyboard event that are read, from a browser or from React. */
+export interface ResizeKeyEvent {
+  key: string
+  altKey?: boolean
+  ctrlKey?: boolean
+  metaKey?: boolean
+}
+
 export interface ResizableLayoutAPI {
   /** Current pane sizes as percentages */
   sizes: number[]
@@ -21,11 +40,21 @@ export interface ResizableLayoutAPI {
   onResize: (delta: number) => void
   /** End the current resize operation */
   endResize: () => void
+  /**
+   * Move a divider with the keyboard: the arrow keys along the layout step it,
+   * Home and End take it as far as it goes. Returns whether the key was one of them.
+   */
+  resizeWithKey: (index: number, event: ResizeKeyEvent, rtl?: boolean) => boolean
+  /** ARIA attributes of the divider at an index, for the sizes of now */
+  getDividerAriaProps: (index: number) => ResizableDividerAriaProps
   /** Generate CSS custom properties for pane sizes */
   getCSSVariables: () => Record<string, string>
   /** Current orientation */
   orientation: Orientation
 }
+
+/** How far one press of an arrow key moves a divider, in percent of the layout. */
+const KEY_STEP = 5
 
 /**
  * Clamp a value between min and max.
@@ -120,6 +149,58 @@ export function createResizableLayout(props: ResizableLayoutProps = {}): Resizab
     }
   }
 
+  /** How small and how large the pane before a divider can get. */
+  function getRange(index: number): { min: number; max: number } | null {
+    if (sizes[index] === undefined || sizes[index + 1] === undefined) return null
+    const total = sizes[index] + sizes[index + 1]
+    return {
+      min: Math.max(getMinSize(index), total - getMaxSize(index + 1)),
+      max: Math.min(getMaxSize(index), total - getMinSize(index + 1)),
+    }
+  }
+
+  function resizeWithKey(index: number, event: ResizeKeyEvent, rtl = false): boolean {
+    // With one of these held the key belongs to the browser: Alt+Left goes back.
+    if (event.altKey || event.ctrlKey || event.metaKey) return false
+    const range = getRange(index)
+    if (!range) return false
+
+    const [less, more] =
+      orientation === 'vertical'
+        ? ['ArrowUp', 'ArrowDown']
+        : rtl
+          ? ['ArrowRight', 'ArrowLeft']
+          : ['ArrowLeft', 'ArrowRight']
+    const deltas: Record<string, number | undefined> = {
+      [less]: -KEY_STEP,
+      [more]: KEY_STEP,
+      Home: range.min - sizes[index],
+      End: range.max - sizes[index],
+    }
+    const delta = deltas[event.key]
+    if (delta === undefined) return false
+
+    startResize(index)
+    onResize(delta)
+    endResize()
+    return true
+  }
+
+  function getDividerAriaProps(index: number): ResizableDividerAriaProps {
+    const line = {
+      role: 'separator',
+      'aria-orientation': orientation === 'horizontal' ? 'vertical' : 'horizontal',
+    } as const
+    const range = getRange(index)
+    if (!range) return line
+    return {
+      ...line,
+      'aria-valuenow': Math.round(sizes[index]),
+      'aria-valuemin': Math.round(range.min),
+      'aria-valuemax': Math.round(range.max),
+    }
+  }
+
   function getCSSVariables(): Record<string, string> {
     const vars: Record<string, string> = {}
     for (let i = 0; i < sizes.length; i++) {
@@ -133,6 +214,8 @@ export function createResizableLayout(props: ResizableLayoutProps = {}): Resizab
     startResize,
     onResize,
     endResize,
+    resizeWithKey,
+    getDividerAriaProps,
     getCSSVariables,
     orientation,
   }

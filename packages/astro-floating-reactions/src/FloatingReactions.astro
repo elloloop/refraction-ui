@@ -37,24 +37,24 @@ const { ariaProps, dataAttributes, itemDataAttributes } = createFloatingReaction
 
 <div
   class={cn(floatingReactionsVariants({ active: reactions.length > 0 ? 'true' : 'false' }), className)}
-  {...ariaProps}
-  {...dataAttributes}
-  {...rest}
+  {...{ ...ariaProps, ...dataAttributes, ...rest }}
 >
   <style is:inline set:html={floatingReactionsStyles} />
   {
     (reactions || []).map((reaction) => {
       const left = laneOffsetPercent(reaction.lane ?? 0, lanes)
       return (
-        <span
-          class={floatingReactionItemClass}
-          style={`left:${left}%`}
-          aria-hidden="true"
-          {...itemDataAttributes}
-        >
-          {reaction.emoji}
+        <>
+          <span
+            class={floatingReactionItemClass}
+            style={`left:${left}%`}
+            aria-hidden="true"
+            {...itemDataAttributes}
+          >
+            {reaction.emoji}
+          </span>
           <span class={floatingReactionLabelClass}>{reaction.emoji}</span>
-        </span>
+        </>
       )
     })
   }

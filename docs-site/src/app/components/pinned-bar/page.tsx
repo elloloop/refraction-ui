@@ -10,30 +10,30 @@ const pinnedBarProps = [
     name: 'items',
     type: 'PinnedBarItem[]',
     description:
-      'The pinned messages in display order: `{ id, author, snippet }`. `id` must be stable. Renders nothing when empty.',
+      'The pinned messages in order, each with an `id` that stays the same, an `author` and a `snippet`. With none, there is no bar.',
   },
   {
     name: 'index',
     type: 'number',
-    description: 'Controlled index of the pin being shown. Out-of-range values are clamped.',
+    description: 'Which pin is shown, when you keep it yourself. A number past the end shows the last one.',
   },
   {
     name: 'defaultIndex',
     type: 'number',
     default: '0',
     description:
-      'Initial index for uncontrolled usage. Uncontrolled, the bar follows the shown pin when pins are added or removed around it.',
+      'Which pin is shown first, when the bar keeps it. It stays on that pin when others are added or removed.',
   },
   {
     name: 'onIndexChange',
     type: '(index: number) => void',
-    description: 'Called with the new index when previous / next is pressed.',
+    description: 'Called with the new index when previous or next is pressed.',
   },
   {
     name: 'onOpen',
     type: '(item: PinnedBarItem) => void',
     description:
-      'Makes the author + snippet a button that jumps to that message. Without it the snippet is plain text.',
+      'Called when the message is pressed, to jump to it. Without it the message is plain text.',
   },
   {
     name: 'onOpenList',
@@ -43,23 +43,23 @@ const pinnedBarProps = [
   {
     name: 'onUnpin',
     type: '(item: PinnedBarItem) => void',
-    description: 'Shows the unpin button; called with the current pin. Remove it from `items` yourself.',
+    description: 'Shows the unpin button, and is called with the pin on show. Take it out of `items` yourself.',
   },
   {
     name: 'collapsed',
     type: 'boolean',
-    description: 'Controlled collapsed state.',
+    description: 'Whether the bar is collapsed, when you keep it yourself.',
   },
   {
     name: 'defaultCollapsed',
     type: 'boolean',
     default: 'false',
-    description: 'Initial collapsed state for uncontrolled usage.',
+    description: 'Starts collapsed, when the bar keeps it.',
   },
   {
     name: 'onCollapsedChange',
     type: '(collapsed: boolean) => void',
-    description: 'Called when the collapse toggle is pressed.',
+    description: 'Called when the bar is collapsed or opened.',
   },
   {
     name: 'labels',
@@ -76,95 +76,69 @@ const pinnedBarProps = [
 
 const usageCode = `import { PinnedBar } from '@refraction-ui/react'
 
-export function ChannelHeader({ pins, onJump, onShowPins, onUnpin }) {
+const pins = [
+  { id: 'p1', author: 'Ada Lovelace', snippet: 'Standup moves to 10:30 from Monday. The invite is updated.' },
+  { id: 'p2', author: 'Alan Turing', snippet: 'Migration plan for the auth service is ready for review.' },
+]
+
+export function ChannelPins({ goToMessage, openPins }) {
+  return <PinnedBar items={pins} onOpen={(pin) => goToMessage(pin.id)} onOpenList={openPins} />
+}`
+
+const brandCode = `/* Once for the whole app, or on any element around the bar. */
+:root {
+  --rfr-pinned-bar-bg: hsl(var(--primary-soft));
+  --rfr-pinned-bar-accent-border-width: 4px;
+  --rfr-pinned-bar-icon-fg: hsl(var(--primary-text));
+  --rfr-pinned-bar-bg-hover: hsl(var(--accent));
+  --rfr-pinned-bar-text-font-size: 0.8125rem;
+}`
+
+const controlledCode = `import { useState } from 'react'
+import { PinnedBar, locatePinnedBarIndex } from '@refraction-ui/react'
+
+export function ChannelPins({ initialPins }) {
+  const [pins, setPins] = useState(initialPins)
+  const [index, setIndex] = useState(initialPins.length - 1)
+
   return (
     <PinnedBar
-      items={pins} // [{ id, author, snippet }]
-      onOpen={(pin) => onJump(pin.id)}
-      onOpenList={onShowPins}
-      onUnpin={(pin) => onUnpin(pin.id)}
+      items={pins}
+      index={index}
+      onIndexChange={setIndex}
+      onUnpin={(pin) => {
+        const remaining = pins.filter((p) => p.id !== pin.id)
+        setPins(remaining)
+        setIndex(Math.max(locatePinnedBarIndex(remaining, { id: pin.id, index }), 0))
+      }}
     />
   )
 }`
-
-const controlledCode = `import { PinnedBar, locatePinnedBarIndex } from '@refraction-ui/react'
-
-const [index, setIndex] = React.useState(0)
-
-<PinnedBar
-  items={pins}
-  index={index}
-  onIndexChange={setIndex}
-  onUnpin={(pin) => {
-    const remaining = pins.filter((p) => p.id !== pin.id)
-    setPins(remaining)
-    // Same rule the uncontrolled bar uses: follow the pin, or keep the slot.
-    setIndex(Math.max(locatePinnedBarIndex(remaining, { id: pin.id, index }), 0))
-  }}
-/>`
 
 export default function PinnedBarPage() {
   return (
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Pinned Bar</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          The pinned-items strip above a conversation: the current pin&apos;s author and a
-          one-line snippet with its position, previous / next, the full list, unpin, and a
-          collapse toggle — so pinned messages stay one click away.
+          The strip above a conversation that keeps its pinned messages one click away. It shows one pin at a
+          time, who wrote it and its first line, with buttons to step through the others.
         </p>
       </div>
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Basic</h2>
         <p className="text-sm text-muted-foreground">
-          Previous and next <strong>wrap</strong>: next on the last pin goes back to the first.
-          Clicking the snippet calls <code className={code}>onOpen</code> to jump to the message;
-          the list button calls <code className={code}>onOpenList</code>.
+          Next on the last pin goes back to the first. Pressing the message calls{' '}
+          <code className={code}>onOpen</code>, so you can jump to it, and the list button calls{' '}
+          <code className={code}>onOpenList</code>.
         </p>
         <PinnedBarExamples section="basic" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Unpin (controlled)</h2>
-        <p className="text-sm text-muted-foreground">
-          <code className={code}>onUnpin</code> hands you the current pin; remove it from{' '}
-          <code className={code}>items</code>. This example starts on the last pin: unpinning it
-          moves to the new last pin rather than jumping back to the first.
-        </p>
-        <PinnedBarExamples section="unpin" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Collapsed</h2>
-        <p className="text-sm text-muted-foreground">
-          Collapsing hides the pin and controls and shows a count instead. Control it with{' '}
-          <code className={code}>collapsed</code> / <code className={code}>onCollapsedChange</code>{' '}
-          or leave it uncontrolled with <code className={code}>defaultCollapsed</code>.
-        </p>
-        <PinnedBarExamples section="collapsed" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Single pin</h2>
-        <p className="text-sm text-muted-foreground">
-          With one pin there is nothing to step through, so previous / next are not rendered.
-        </p>
-        <PinnedBarExamples section="single" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Custom labels</h2>
-        <p className="text-sm text-muted-foreground">
-          Every string is overridable through <code className={code}>labels</code>, including the
-          position format (here <code className={code}>2/5</code>) and the announcement.
-        </p>
-        <PinnedBarExamples section="labels" />
       </section>
 
       <section className="space-y-3">
@@ -175,14 +149,64 @@ export default function PinnedBarPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
         <CodeBlock frameworks={{ react: usageCode }} />
+      </section>
+
+      <div className="h-px bg-border" />
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Unpin</h2>
         <p className="text-sm text-muted-foreground">
-          Uncontrolled, the bar keeps showing the same pin when others are added or removed, and
-          shows the pin that slid into place when the current one is removed. With a controlled{' '}
-          <code className={code}>index</code>, apply the same rule with{' '}
-          <code className={code}>locatePinnedBarIndex</code>:
+          <code className={code}>onUnpin</code> hands you the current pin; remove it from{' '}
+          <code className={code}>items</code>. This example starts on the last pin: unpinning it
+          moves to the new last pin rather than jumping back to the first.
+        </p>
+        <PinnedBarExamples section="unpin" />
+        <p className="text-sm text-muted-foreground">
+          The bar does this by itself while it keeps the index. When you keep it, in{' '}
+          <code className={code}>index</code>, let <code className={code}>locatePinnedBarIndex</code> find the
+          place.
         </p>
         <CodeBlock frameworks={{ react: controlledCode }} />
       </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Collapsed</h2>
+        <p className="text-sm text-muted-foreground">
+          Collapsed, the bar shows only how many pins there are. Keep the state yourself with{' '}
+          <code className={code}>collapsed</code> and <code className={code}>onCollapsedChange</code>, or say
+          how it starts with <code className={code}>defaultCollapsed</code>.
+        </p>
+        <PinnedBarExamples section="collapsed" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Single pin</h2>
+        <p className="text-sm text-muted-foreground">
+          With one pin there is nothing to step through, so there are no previous and next buttons.
+        </p>
+        <PinnedBarExamples section="single" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Your own words</h2>
+        <p className="text-sm text-muted-foreground">
+          Every word comes from <code className={code}>labels</code>: the names of the buttons, the way the
+          position is written and what a screen reader says.
+        </p>
+        <PinnedBarExamples section="labels" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          Every colour, corner, line, size and room is a custom property. What you do not set follows
+          the theme. The controls follow <code className={code}>Button</code> and{' '}
+          <code className={code}>IconButton</code>.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
+      </section>
+
+      <div className="h-px bg-border" />
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Accessibility</h2>
@@ -213,17 +237,14 @@ export default function PinnedBarPage() {
           <li>
             The collapse toggle is a disclosure: <code className={code}>aria-expanded</code> and{' '}
             <code className={code}>aria-controls</code>, with the chevron direction and label
-            changing too — nothing is conveyed by colour alone.
+            changing too, so nothing rests on colour alone.
           </li>
           <li>
-            Uses semantic tokens only, rem-based text, the shared focus-visible ring, and no
-            motion beyond colour transitions, which stop under{' '}
-            <code className={code}>prefers-reduced-motion</code>.
+            Text grows with the reader&apos;s own text size, focus is always visible, and the only motion, a
+            change of colour, stops under <code className={code}>prefers-reduced-motion</code>.
           </li>
         </ul>
       </section>
-
-      <div className="h-px bg-border" />
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Props</h2>

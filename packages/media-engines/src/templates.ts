@@ -46,7 +46,9 @@ export const TEMPLATES: Record<string, ProjectTemplate> = {
       { id: 'sfx', name: 'Sound Effects', type: 'audio', muted: false, clips: [] },
     ],
     speakers: [
+      // token-check: allow part of the project's data, which its owner changes
       { id: 'host', name: 'Host', color: '#3b82f6' },
+      // token-check: allow part of the project's data, which its owner changes
       { id: 'guest', name: 'Guest', color: '#ef4444' },
     ],
   },

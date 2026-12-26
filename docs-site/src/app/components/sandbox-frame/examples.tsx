@@ -26,10 +26,21 @@ const NEWSLETTER_HTML = `
 
 const SHORT_HTML = `<p><strong>Build #4821 passed.</strong> 312 tests, 0 failures, 4m 12s.</p>`
 
-const LONG_HTML = Array.from(
-  { length: 24 },
-  (_, i) => `<p>Line ${i + 1}: auto-height reports this document's real height to the parent.</p>`,
-).join('')
+const LONG_HTML = `
+<h3>Harbour office, week 41</h3>
+<p>Four storms passed and two of them closed the pier. Nobody was hurt, and every boat is back on its mooring.</p>
+<ul>
+  <li><strong>Monday</strong>: the east light was out from 02:10 to 03:40. The lamp is new.</li>
+  <li><strong>Tuesday</strong>: 38 boats in, 41 out. The crane was tested and passed.</li>
+  <li><strong>Wednesday</strong>: the pier closed at noon with gusts of 52 knots.</li>
+  <li><strong>Thursday</strong>: the pier opened again at seven, after a walk along all of it.</li>
+  <li><strong>Friday</strong>: divers cleared a net from the channel in forty minutes.</li>
+</ul>
+<h3>Next week</h3>
+<p>The dredger comes on Tuesday and stays for three days. Leave the north side of the channel free, and expect it to be loud from eight until five.</p>
+<p>Spring tide is on Thursday at 11:20. The lower car park will be under water for about an hour, as it is every year.</p>
+<p>The office is closed on Friday afternoon. Call the duty phone for anything that cannot wait.</p>
+`
 
 const HOSTILE_HTML = `
 <p>This message tries five things. None of them work:</p>
@@ -68,7 +79,7 @@ function StatesExample() {
 export function SandboxFrameExamples({ section }: SandboxFrameExamplesProps) {
   if (section === 'basic') {
     return (
-      <div className="rounded-xl border border-border bg-card p-6">
+      <div className="rounded-xl border border-border bg-card p-4 sm:p-6">
         <SandboxFrame title="Release notes email" html={NEWSLETTER_HTML} maxHeight={240} />
       </div>
     )
@@ -76,16 +87,16 @@ export function SandboxFrameExamples({ section }: SandboxFrameExamplesProps) {
 
   if (section === 'auto-height') {
     return (
-      <div className="grid gap-4 rounded-xl border border-border bg-card p-6 md:grid-cols-2">
+      <div className="grid items-start gap-4 rounded-xl border border-border bg-card p-4 sm:p-6 md:grid-cols-2">
         <SandboxFrame title="Build status" html={SHORT_HTML} allowScripts maxHeight={240} />
-        <SandboxFrame title="Long report" html={LONG_HTML} allowScripts maxHeight={240} />
+        <SandboxFrame title="Harbour report" html={LONG_HTML} allowScripts maxHeight={240} />
       </div>
     )
   }
 
   if (section === 'hostile') {
     return (
-      <div className="rounded-xl border border-border bg-card p-6">
+      <div className="rounded-xl border border-border bg-card p-4 sm:p-6">
         <SandboxFrame title="Untrusted message" html={HOSTILE_HTML} allowScripts maxHeight={320} />
       </div>
     )
@@ -93,7 +104,7 @@ export function SandboxFrameExamples({ section }: SandboxFrameExamplesProps) {
 
   if (section === 'states') {
     return (
-      <div className="rounded-xl border border-border bg-card p-6">
+      <div className="rounded-xl border border-border bg-card p-4 sm:p-6">
         <StatesExample />
       </div>
     )

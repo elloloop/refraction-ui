@@ -41,6 +41,7 @@ import {
   type ImageViewerPoint,
   type ImageViewerTransform,
 } from '../src/index.js'
+import * as styles from '../src/image-viewer.styles.js'
 
 // An 800×600 stage showing a 400×300 fitted image: at 2× the image exactly
 // fills the stage, so pan bounds are 0 at ≤2× and grow beyond.
@@ -589,5 +590,17 @@ describe('styles', () => {
   it('places nav buttons on logical sides', () => {
     expect(imageViewerNavVariants({ side: 'start' })).toContain('start-2')
     expect(imageViewerNavVariants({ side: 'end' })).toContain('end-2')
+  })
+
+  it('lists exactly the custom properties the classes read', () => {
+    const classes = [
+      ...Object.values(styles).filter((value) => typeof value === 'string'),
+      styles.imageViewerStageVariants(),
+      styles.imageViewerImageVariants({ animate: 'true' }),
+      styles.imageViewerNavVariants(),
+    ].join(' ')
+    const read = new Set(classes.match(/--rfr-image-viewer-[\w-]+/g))
+    const listed = Object.values(styles.imageViewerTokens.tokens).map((token) => token.variable)
+    expect([...read].sort()).toEqual([...listed].sort())
   })
 })

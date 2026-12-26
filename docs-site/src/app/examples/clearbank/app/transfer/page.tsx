@@ -95,7 +95,7 @@ export default function TransferMoney() {
                   value={amount}
                   onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ''))}
                   placeholder="0.00"
-                  className="w-48 bg-transparent text-center text-5xl font-bold text-foreground placeholder:text-muted-foreground/30 focus:outline-none"
+                  className="w-48 bg-transparent text-center text-5xl font-bold text-foreground placeholder:text-muted-foreground focus:outline-none"
                 />
               </div>
               <p className="mt-2 text-xs text-muted-foreground">

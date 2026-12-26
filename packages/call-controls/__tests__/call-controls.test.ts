@@ -1,5 +1,14 @@
 import { describe, it, expect } from 'vitest'
-import { controlTone, createCallControls } from '../src/index.js'
+import { menuTokens } from '@refraction-ui/dropdown-menu'
+import {
+  callControlButtonVariants,
+  callControlsCapsuleVariants,
+  callControlsPanelItemClass,
+  callControlsTokens,
+  callControlsVariants,
+  controlTone,
+  createCallControls,
+} from '../src/index.js'
 
 describe('controlTone', () => {
   it('returns destructive for leave', () => {
@@ -42,5 +51,30 @@ describe('createCallControls', () => {
   it('returns data-component attribute', () => {
     const { dataAttributes } = createCallControls()
     expect(dataAttributes['data-component']).toBe('call-controls')
+  })
+})
+
+describe('look', () => {
+  it('declares every custom property it reads, with the same fallback', () => {
+    const { tokens } = callControlsTokens
+    expect(tokens['button-size']).toMatchObject({ variable: '--rfr-call-controls-button-size', fallback: '2.75rem' })
+    expect(callControlButtonVariants()).toContain('h-[var(--rfr-call-controls-button-size,2.75rem)]')
+    expect(menuTokens.tokens['item-height']).toMatchObject({ variable: '--rfr-menu-item-height', fallback: '2rem' })
+    expect(callControlsPanelItemClass).toContain('min-h-[var(--rfr-menu-item-height,2rem)]')
+  })
+
+  it('gives each size its own classes, so none has to win over another', () => {
+    for (const property of ['px-', 'py-', 'gap-']) {
+      for (const size of ['sm', 'md'] as const) {
+        const own = callControlsVariants({ size }).split(' ').filter((cls) => cls.startsWith(property))
+        expect(own).toHaveLength(1)
+      }
+    }
+  })
+
+  it('fills both halves of a capsule with the tone of the toggle', () => {
+    expect(callControlsCapsuleVariants({ tone: 'destructive' })).toContain(
+      'bg-[var(--rfr-call-controls-button-destructive-bg,hsl(var(--destructive)))]',
+    )
   })
 })

@@ -3,6 +3,7 @@
 import * as React from 'react'
 import { StatusBadge, type StatusBadgeVariant } from '@refraction-ui/react-status-badge'
 import { LIVE_DOT_COLORS } from '@refraction-ui/react-live-dot'
+import { Button } from '@refraction-ui/react-button'
 
 export type StatusBadgeExampleSection =
   | 'basic'
@@ -25,6 +26,10 @@ const VARIANTS: StatusBadgeVariant[] = [
   'success',
   'warning',
   'destructive',
+  'tertiary',
+  'positive',
+  'caution',
+  'done',
 ]
 
 /** Simulated check time for the pulsing demo. */
@@ -92,7 +97,7 @@ export function StatusBadgeExamples({ section }: StatusBadgeExamplesProps) {
 
   if (section === 'setup-screen') {
     return (
-      <ul className={`${frame} flex flex-col divide-y divide-border p-0`}>
+      <ul className="flex max-w-md flex-col divide-y divide-border rounded-xl border border-border bg-card">
         <PermissionRow name="Camera" badge={<StatusBadge label="Allowed" dotColor="success" />} />
         <PermissionRow name="Microphone" badge={<StatusBadge label="Checking…" pulsing />} />
         <PermissionRow name="Notifications" badge={<StatusBadge label="Off" dotColor="muted" />} />
@@ -138,13 +143,9 @@ function PulsingExample() {
           pulsing={checking}
         />
       </span>
-      <button
-        type="button"
-        onClick={() => setChecking(true)}
-        className="inline-flex min-h-11 items-center rounded-md border border-input bg-background px-4 text-sm font-medium text-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-      >
+      <Button variant="outline" onClick={() => setChecking(true)}>
         Check again
-      </button>
+      </Button>
     </div>
   )
 }

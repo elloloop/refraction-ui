@@ -1,6 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+
+import 'choice_helper.dart';
+import 'theme_sweep.dart';
+import 'widget_test_helper.dart';
+
+/// The circle around the number [text].
+Finder drawnFinder(String text) => find
+    .ancestor(of: find.text(text), matching: find.byType(AnimatedContainer))
+    .first;
 
 void main() {
   Widget buildApp(Widget child) {
@@ -584,6 +594,174 @@ void main() {
       // Default connector is a Container with color. We expect no Text('CustomConnector').
       expect(find.text('CustomConnector'), findsNothing);
       expect(find.byType(Container), findsWidgets);
+    });
+  });
+
+  group('RefractionSteps Look', () {
+    const steps = [
+      RefractionStepItem(
+        title: Text('Account'),
+        description: Text('Who you are.'),
+      ),
+      RefractionStepItem(
+        title: Text('Team'),
+        description: Text('Who you work with.'),
+      ),
+      RefractionStepItem(title: Text('Done')),
+    ];
+
+    expectReadableInEveryTheme(
+      'steps',
+      () => Column(
+        children: [
+          const RefractionSteps(currentStep: 1, steps: steps),
+          RefractionSteps(
+            currentStep: 1,
+            orientation: Axis.horizontal,
+            onStepTap: (_) {},
+            steps: steps,
+          ),
+        ],
+      ),
+    );
+
+    testWidgets('a step is one button, for a mouse and for the keyboard', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final tapped = <int>[];
+      await tester.pumpWidget(
+        themed(
+          RefractionSteps(currentStep: 1, steps: steps, onStepTap: tapped.add),
+          width: 300,
+        ),
+      );
+      await tester.tap(find.text('Who you are.'));
+      await press(tester, LogicalKeyboardKey.tab);
+      expect(ring(drawnBox(tester, find.text('1'))), isNotNull);
+      expect(ring(drawnBox(tester, find.text('2'))), isNull);
+      await press(tester, LogicalKeyboardKey.tab);
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(tapped, [0, 1]);
+
+      expect(
+        tester.getSemantics(find.text('Team')),
+        isSemantics(isButton: true, isSelected: true, hasTapAction: true),
+      );
+      expect(
+        tester.getSemantics(find.text('Done')),
+        isSemantics(isButton: true, isSelected: false, hasTapAction: true),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('a title is level with its circle, at every text size', (
+      tester,
+    ) async {
+      for (final scale in [1.0, 2.0, 4.0]) {
+        await tester.pumpWidget(
+          MediaQuery.withClampedTextScaling(
+            minScaleFactor: scale,
+            maxScaleFactor: scale,
+            child: themed(
+              const RefractionSteps(
+                steps: [RefractionStepItem(title: Text('A'))],
+              ),
+              width: 300,
+            ),
+          ),
+        );
+        final circle = tester.getRect(find.byType(AnimatedContainer));
+        final title = tester.getRect(find.text('A'));
+        expect(
+          title.center.dy,
+          moreOrLessEquals(circle.center.dy, epsilon: 4 * scale),
+          reason: 'at $scale',
+        );
+        expect(circle.size, const Size(32, 32));
+      }
+    });
+
+    testWidgets('the lines of a row run from circle to circle', (tester) async {
+      await tester.pumpWidget(
+        themed(
+          const RefractionSteps(
+            currentStep: 1,
+            orientation: Axis.horizontal,
+            steps: steps,
+          ),
+          width: 600,
+        ),
+      );
+      final first = tester.getRect(drawnFinder('1'));
+      final second = tester.getRect(drawnFinder('2'));
+      expect(first.center.dx, 200);
+      expect(second.center.dx - first.center.dx, 200);
+      expect(
+        tester.getCenter(find.text('Account')).dx,
+        moreOrLessEquals(first.center.dx, epsilon: 0.5),
+      );
+    });
+
+    testWidgets('a style beats the theme style, which beats the tokens', (
+      tester,
+    ) async {
+      const own = Color(0xFF112233);
+      const brand = Color(0xFF445566);
+      final data = RefractionThemeData.light().copyWith(
+        componentStyles: const [
+          RefractionStepsStyle(
+            indicatorSize: 40,
+            titleColor: brand,
+            states: {
+              RefractionStepState.completed: RefractionStepsStyle(
+                indicatorBackground: brand,
+              ),
+            },
+          ),
+        ],
+      );
+      Color? ink() =>
+          DefaultTextStyle.of(tester.element(find.text('Account'))).style.color;
+      BoxDecoration circle() => look(drawnBox(tester, find.text('1')));
+
+      await tester.pumpWidget(
+        themed(
+          const RefractionSteps(currentStep: 1, steps: steps),
+          theme: data,
+        ),
+      );
+      expect(ink(), brand);
+      expect(circle().color, brand);
+      expect(tester.getSize(drawnFinder('1')), const Size(40, 40));
+
+      await tester.pumpWidget(
+        themed(
+          const RefractionSteps(
+            currentStep: 1,
+            steps: steps,
+            style: RefractionStepsStyle(
+              titleColor: own,
+              indicatorBackground: own,
+            ),
+          ),
+          theme: data,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(ink(), own);
+      expect(circle().color, own);
+      expect(tester.getSize(drawnFinder('1')), const Size(40, 40));
+
+      await tester.pumpWidget(
+        themed(
+          const RefractionSteps(currentStep: 1, steps: steps),
+          theme: RefractionThemeData.light(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(ink(), RefractionThemeData.light().colors.foreground);
+      expect(circle().color, RefractionThemeData.light().colors.primary);
     });
   });
 }

@@ -35,9 +35,10 @@ export function clampPercent(value: number): number {
  * Build the framework-agnostic progressbar props for a mastery bar.
  *
  * Returns `role="progressbar"` ARIA attributes plus data attributes; adapters
- * spread these onto their track element.
+ * spread these onto their track element. The bar is named by `leadingLabel`,
+ * unless the adapter gives it an `aria-label` of its own.
  */
-export function createMasteryBar({ value }: Pick<MasteryBarProps, 'value'>): MasteryBarAPI {
+export function createMasteryBar({ value, leadingLabel }: Pick<MasteryBarProps, 'value' | 'leadingLabel'>): MasteryBarAPI {
   const clamped = clampPercent(value)
 
   const ariaProps: Record<string, string | number | boolean> = {
@@ -45,6 +46,7 @@ export function createMasteryBar({ value }: Pick<MasteryBarProps, 'value'>): Mas
     'aria-valuenow': clamped,
     'aria-valuemin': 0,
     'aria-valuemax': 100,
+    ...(leadingLabel ? { 'aria-label': leadingLabel } : {}),
   }
 
   const dataAttributes: Record<string, string> = {

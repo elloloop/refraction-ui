@@ -5,4 +5,5 @@ export {
   type BadgeVariant,
   type BadgeSize,
   badgeVariants,
+  badgeTokens,
 } from '@refraction-ui/badge'

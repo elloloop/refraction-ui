@@ -4,7 +4,17 @@ import {
   slideViewerVariants,
   progressBarVariants,
   slideTypeBadgeVariants,
+  slideViewerBookmarkVariants,
+  slideViewerContentClass,
+  slideViewerCounterClass,
+  slideViewerEmptyClass,
+  slideViewerFooterClass,
+  slideViewerHeaderClass,
+  slideViewerNavButtonVariants,
+  slideViewerProgressFillClass,
+  slideViewerProseClass,
   type SlideData,
+  type SlideViewerAPI,
   type BookmarkType,
   type SlideType,
 } from '@refraction-ui/slide-viewer'
@@ -21,6 +31,15 @@ export interface SlideViewerProps {
   size?: 'compact' | 'default' | 'full'
   /** Render function for custom slide content */
   renderSlide?: (slide: SlideData, index: number) => React.ReactNode
+}
+
+/** Whether a key pressed on the element moves its own caret or value. */
+function takesArrowKeys(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  return (
+    target.isContentEditable ||
+    ['INPUT', 'TEXTAREA', 'SELECT', 'AUDIO', 'VIDEO'].includes(target.tagName)
+  )
 }
 
 /**
@@ -45,26 +64,57 @@ export const SlideViewer = React.forwardRef<HTMLDivElement, SlideViewerProps>(
     const [, setTick] = React.useState(0)
     const rerender = () => setTick((t) => t + 1)
 
-    const apiRef = React.useRef(
-      createSlideViewer({ slides, initialSlide, onSlideChange, onComplete }),
-    )
-    const api = apiRef.current
+    const callbacks = React.useRef({ onSlideChange, onComplete })
+    callbacks.current = { onSlideChange, onComplete }
 
-    const containerClasses = cn(slideViewerVariants({ size }), className)
-    const currentSlide = slides[api.state.currentSlide]
-    const slideAriaProps = api.getSlideAriaProps()
+    // The core reads the deck once. Another deck, such as one that has loaded,
+    // gets a new core that goes on at the same slide with the same bookmarks.
+    const deckRef = React.useRef<{ slides: SlideData[]; api: SlideViewerAPI } | null>(null)
+    if (deckRef.current?.slides !== slides) {
+      const before = deckRef.current?.api
+      const api = createSlideViewer({
+        slides,
+        initialSlide: before?.state.totalSlides ? before.state.currentSlide : initialSlide,
+        onSlideChange: (index) => callbacks.current.onSlideChange?.(index),
+        onComplete: () => callbacks.current.onComplete?.(),
+      })
+      before?.state.bookmarks.forEach((type, slide) => api.state.bookmarks.set(slide, type))
+      deckRef.current = { slides, api }
+    }
+    const api = deckRef.current.api
+
+    const index = api.state.currentSlide
+    const currentSlide: SlideData | undefined = slides[index]
+    // React writes the slide again for a new object, which would start its video over.
+    const slideContent = currentSlide?.content ?? ''
+    const slideHtml = React.useMemo(() => ({ __html: slideContent }), [slideContent])
+    const isLast = index === api.state.totalSlides - 1
+    const isBookmarked = api.state.bookmarks.has(index)
+
+    // The next slide starts at its top, wherever the one before was scrolled to.
+    const contentRef = React.useRef<HTMLDivElement>(null)
+    React.useEffect(() => {
+      if (contentRef.current) contentRef.current.scrollTop = 0
+    }, [index])
+
     // The core's keyboard handlers mutate state in place; re-render after a
     // handled key so the counter, progress bar, and buttons stay in sync.
-    function handleKeyDown(event: KeyboardEvent) {
+    function handleKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+      if (event.altKey || event.ctrlKey || event.metaKey || takesArrowKeys(event.target)) return
       const handler =
         api.keyboardHandlers[event.key as keyof typeof api.keyboardHandlers]
       if (!handler) return
-      handler(event)
+      handler(event as unknown as KeyboardEvent)
       rerender()
     }
 
     function handlePrev() {
       api.prev()
+      // On the first slide the button turns off and would drop the focus, and
+      // with it the arrow keys: the viewer takes it.
+      if (api.state.currentSlide === 0) {
+        contentRef.current?.parentElement?.focus({ preventScroll: true })
+      }
       rerender()
     }
 
@@ -78,66 +128,73 @@ export const SlideViewer = React.forwardRef<HTMLDivElement, SlideViewerProps>(
       rerender()
     }
 
-    const isBookmarked = api.state.bookmarks.has(api.state.currentSlide)
-
     return (
       <div
         ref={ref}
-        className={containerClasses}
-        onKeyDown={handleKeyDown as unknown as React.KeyboardEventHandler}
+        className={cn(slideViewerVariants({ size }), className)}
+        onKeyDown={handleKeyDown}
         tabIndex={0}
       >
-        {/* Progress bar */}
-        <div className={progressBarVariants({ position: 'top' })}>
+        {/* The counter below says the same in words. */}
+        <div className={progressBarVariants({ position: 'top' })} aria-hidden="true">
           <div
-            className="h-full bg-primary transition-all duration-300"
+            className={slideViewerProgressFillClass}
             style={{ width: `${api.progress * 100}%` }}
           />
         </div>
 
-        {/* Header with type badge and bookmark */}
-        <div className="flex items-center justify-between px-4 py-2 border-b">
-          <div className="flex items-center gap-2">
+        <div className={slideViewerHeaderClass}>
+          <div className="flex items-center gap-2.5">
             {currentSlide && (
               <span className={slideTypeBadgeVariants({ type: currentSlide.type })}>
                 {currentSlide.type}
               </span>
             )}
-            <span className="text-sm text-muted-foreground">
-              {api.state.currentSlide + 1} / {api.state.totalSlides}
+            <span className={slideViewerCounterClass}>
+              {currentSlide ? index + 1 : 0} / {api.state.totalSlides}
             </span>
           </div>
           <button
             type="button"
             onClick={() => handleBookmark('important')}
-            className={cn(
-              'px-2 py-1 rounded text-xs transition-colors',
-              isBookmarked
-                ? 'bg-yellow-100 text-yellow-800'
-                : 'hover:bg-muted text-muted-foreground',
-            )}
+            disabled={!currentSlide}
+            className={slideViewerBookmarkVariants({ bookmarked: isBookmarked ? 'true' : 'false' })}
             aria-pressed={isBookmarked}
             aria-label="Toggle bookmark"
           >
+            <svg
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M18 21l-6-4-6 4V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z" />
+            </svg>
             {isBookmarked ? 'Bookmarked' : 'Bookmark'}
           </button>
         </div>
 
-        {/* Slide content */}
-        <div className="flex-1 overflow-auto p-6" {...slideAriaProps}>
-          {currentSlide &&
-            (renderSlide
-              ? renderSlide(currentSlide, api.state.currentSlide)
-              : <div dangerouslySetInnerHTML={{ __html: currentSlide.content }} />)}
+        <div ref={contentRef} className={slideViewerContentClass} {...api.getSlideAriaProps()}>
+          {!currentSlide ? (
+            <p className={slideViewerEmptyClass}>No slides</p>
+          ) : renderSlide ? (
+            renderSlide(currentSlide, index)
+          ) : (
+            <div
+              className={slideViewerProseClass}
+              dangerouslySetInnerHTML={slideHtml}
+            />
+          )}
         </div>
 
-        {/* Navigation buttons */}
-        <div className="flex items-center justify-between px-4 py-3 border-t">
+        <div className={slideViewerFooterClass}>
           <button
             type="button"
             onClick={handlePrev}
-            disabled={api.state.currentSlide === 0}
-            className="px-4 py-2 rounded text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed hover:bg-muted transition-colors"
+            disabled={index === 0}
+            className={slideViewerNavButtonVariants({ variant: 'outline' })}
             aria-label="Previous slide"
           >
             Previous
@@ -145,14 +202,11 @@ export const SlideViewer = React.forwardRef<HTMLDivElement, SlideViewerProps>(
           <button
             type="button"
             onClick={handleNext}
-            className="px-4 py-2 rounded text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
-            aria-label={
-              api.state.currentSlide === api.state.totalSlides - 1
-                ? 'Complete'
-                : 'Next slide'
-            }
+            disabled={!currentSlide}
+            className={slideViewerNavButtonVariants({ variant: 'primary' })}
+            aria-label={isLast ? 'Complete' : 'Next slide'}
           >
-            {api.state.currentSlide === api.state.totalSlides - 1 ? 'Complete' : 'Next'}
+            {isLast ? 'Complete' : 'Next'}
           </button>
         </div>
       </div>

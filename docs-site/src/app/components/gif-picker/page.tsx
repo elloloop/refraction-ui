@@ -19,7 +19,7 @@ const gifPickerProps = [
     name: 'onSearch',
     type: "(query: string, tab: 'popular' | 'recent' | 'yours') => void",
     description:
-      'Loader. Called with the trimmed query and tab after typing settles, on Enter, and immediately on tab change. The component never fetches.',
+      'Called when it is time to load: with the query and the tab, once typing pauses, on Enter, and at once when the tab changes. The picker itself never fetches.',
   },
   {
     name: 'onLoadMore',
@@ -30,7 +30,7 @@ const gifPickerProps = [
     name: 'hasMore',
     type: 'boolean',
     default: 'false',
-    description: 'Whether another page exists.',
+    description: 'Whether there is another page to load.',
   },
   {
     name: 'status',
@@ -47,13 +47,13 @@ const gifPickerProps = [
   {
     name: 'tab',
     type: "'popular' | 'recent' | 'yours'",
-    description: 'Active tab (controlled).',
+    description: 'The open tab, if you hold it yourself.',
   },
   {
     name: 'defaultTab',
     type: "'popular' | 'recent' | 'yours'",
     default: "'popular'",
-    description: 'Initial tab (uncontrolled).',
+    description: 'The tab that is open at first.',
   },
   {
     name: 'onTabChange',
@@ -70,13 +70,13 @@ const gifPickerProps = [
     name: 'defaultQuery',
     type: 'string',
     default: "''",
-    description: 'Initial search text (assumed to match the initial `results`).',
+    description: 'Search text at first. The first `results` should be its answer.',
   },
   {
     name: 'debounceMs',
     type: 'number',
     default: '300',
-    description: 'Delay between the last keystroke and `onSearch` (`GIF_PICKER_DEFAULT_DEBOUNCE_MS`).',
+    description: 'Milliseconds between the last key and `onSearch`.',
   },
   {
     name: 'columns',
@@ -88,23 +88,23 @@ const gifPickerProps = [
     name: 'reducedMotion',
     type: 'boolean',
     description:
-      'Force still images. When unset, stills are used whenever the user prefers reduced motion.',
+      'Shows still pictures to everyone. Left out, only readers who asked for less motion get them.',
   },
   {
     name: 'labels',
     type: 'GifPickerLabelOverrides',
     description:
-      'Override any visible or announced text (search, tabs, empty/loading/error copy, result count, …).',
+      'Your words for any text, shown or read out: search, tabs, loading, errors, the empty grid, the number of results.',
   },
   {
     name: 'emptyState',
     type: 'React.ReactNode',
-    description: 'Custom content for the empty state, e.g. an upload prompt on the Yours tab.',
+    description: 'Your own content for an empty grid, such as an upload button under Yours.',
   },
   {
     name: 'attribution',
     type: 'React.ReactNode',
-    description: 'Provider attribution slot shown in the footer (e.g. "Powered by …").',
+    description: 'What your provider asks you to show, at the foot of the picker.',
   },
   {
     name: 'size',
@@ -115,38 +115,59 @@ const gifPickerProps = [
   {
     name: 'className',
     type: 'string',
-    description: 'Additional CSS classes to apply.',
+    description: 'Classes for the picker.',
   },
 ]
 
-const usageCode = `import { GifPicker, type GifPickerItem } from '@refraction-ui/react'
+const usageCode = `import { useEffect, useState } from 'react'
+import { GifPicker, type GifPickerItem, type GifPickerStatus, type GifPickerTab } from '@refraction-ui/react'
+import { findGifs } from './gifs' // your provider, its answer mapped to GifPickerItem[]
 
-export function ComposerGifs({ onSend }: { onSend: (gif: GifPickerItem) => void }) {
-  const [results, setResults] = React.useState<GifPickerItem[]>([])
-  const [status, setStatus] = React.useState<'ready' | 'loading' | 'error'>('loading')
+export function MessageGifs({ onSend }: { onSend: (gif: GifPickerItem) => void }) {
+  const [request, setRequest] = useState<{ query: string; tab: GifPickerTab }>({ query: '', tab: 'popular' })
+  const [gifs, setGifs] = useState<GifPickerItem[]>([])
+  const [status, setStatus] = useState<GifPickerStatus>('loading')
 
-  const load = React.useCallback(async (query: string, tab: 'popular' | 'recent' | 'yours') => {
+  useEffect(() => {
+    let current = true
     setStatus('loading')
-    try {
-      setResults(await myGifProvider.search({ query, tab })) // your API, mapped to GifPickerItem
-      setStatus('ready')
-    } catch {
-      setStatus('error')
+    findGifs(request.query, request.tab).then(
+      (found) => {
+        if (!current) return
+        setGifs(found)
+        setStatus('ready')
+      },
+      () => current && setStatus('error'),
+    )
+    return () => {
+      current = false
     }
-  }, [])
-
-  React.useEffect(() => { load('', 'popular') }, [load])
+  }, [request])
 
   return (
     <GifPicker
-      results={results}
+      results={gifs}
       status={status}
-      onSearch={load}
-      onRetry={() => load('', 'popular')}
+      onSearch={(query, tab) => setRequest({ query, tab })}
+      onRetry={() => setRequest({ ...request })}
       onSelect={onSend}
-      attribution={<span>Powered by My Provider</span>}
+      attribution="Powered by your provider"
     />
   )
+}`
+
+const brandCode = `/* The surface is every menu's, the search field every field's: set once, and all of them change. */
+:root {
+  --rfr-menu-radius: 1.75rem;
+  --rfr-input-radius: 999px;
+
+  /* The picker's alone. */
+  --rfr-gif-picker-padding: 1rem;
+  --rfr-gif-picker-max-height: 26rem;
+  --rfr-gif-picker-item-gap: 0.75rem;
+  --rfr-gif-picker-item-radius: 1rem;
+  --rfr-gif-picker-badge-bg: hsl(var(--foreground));
+  --rfr-gif-picker-badge-fg: hsl(var(--background));
 }`
 
 export default function GifPickerPage() {
@@ -154,24 +175,22 @@ export default function GifPickerPage() {
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">GIF Picker</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          A searchable GIF grid with Popular, Recent and Yours tabs for a message composer. It is
-          provider-agnostic: you pass the results and a loader, and the picker handles debounced
-          search, lazy aspect-preserving images, reduced motion, badges, keyboard navigation and
-          the empty, loading and error states.
+          Finds the right GIF for a message, among the popular ones, the last ones sent and your own. The GIFs come
+          from any provider you like: you load them, and the picker does the rest.
         </p>
       </div>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Basic</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Answer with a GIF</h2>
         <p className="text-sm text-muted-foreground">
-          Wired to a small in-memory provider. Type to search (debounced), switch tabs, load more,
-          and pick a GIF — picks appear under Recent. Your own GIFs carry an “In review” badge.
+          Search, switch tabs, load more and pick one. It is sent, and from then on it is under Recent. Under Yours, a
+          badge says which GIFs are still in review.
         </p>
         <GifPickerExamples section="basic" />
       </section>
@@ -179,9 +198,9 @@ export default function GifPickerPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Loading, error and empty</h2>
         <p className="text-sm text-muted-foreground">
-          Set <code className="text-xs bg-muted px-1 rounded">status</code> from your loader. Pass{' '}
-          <code className="text-xs bg-muted px-1 rounded">onRetry</code> to offer a retry button; the
-          empty message depends on the tab and the query.
+          Set <code className="text-xs bg-muted px-1 rounded-sm">status</code> to what your loader is doing. With{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">onRetry</code> the error offers another try. The words
+          for an empty grid depend on the tab and the search.
         </p>
         <GifPickerExamples section="states" />
       </section>
@@ -189,21 +208,31 @@ export default function GifPickerPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Reduced motion</h2>
         <p className="text-sm text-muted-foreground">
-          Under <code className="text-xs bg-muted px-1 rounded">prefers-reduced-motion: reduce</code>{' '}
-          the still <code className="text-xs bg-muted px-1 rounded">previewUrl</code> is shown instead
-          of the animation. <code className="text-xs bg-muted px-1 rounded">reducedMotion</code> forces it.
+          Readers who ask their system for less motion see the still{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">previewUrl</code> of each GIF.{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">reducedMotion</code> shows it to everyone.
         </p>
         <GifPickerExamples section="reduced-motion" />
       </section>
 
       <section className="space-y-3">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
-        <InstallCommand packageName="@refraction-ui/react" />
+        <InstallCommand frameworkPackages={{ react: '@refraction-ui/react' }} />
       </section>
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
-        <CodeBlock code={usageCode} />
+        <CodeBlock frameworks={{ react: usageCode }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          Every part is a custom property, and each one left out follows the theme.{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">gifPickerTokens</code> lists its own, and{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">menuTokens</code> those every menu shares.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <section className="space-y-3">

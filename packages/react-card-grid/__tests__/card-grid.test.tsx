@@ -3,9 +3,8 @@ import * as React from 'react'
 import { renderToString } from 'react-dom/server'
 import { CardGrid } from '../src/card-grid.js'
 
-// SSR suite — structure only. The card-grid core is currently hollow:
-// `columns` is accepted but produces no column classes or attributes, so these
-// tests pin the structural contract (data-slot, passthrough) rather than layout.
+// SSR suite: the structural contract (data-slot, passthrough) and the number of
+// columns, which reaches the stylesheet as a custom property.
 
 describe('CardGrid (React)', () => {
   it('renders a div with the card-grid data-slot', () => {
@@ -45,8 +44,21 @@ describe('CardGrid (React)', () => {
   it('accepts a columns prop and keeps the same structural contract', () => {
     const html = renderToString(React.createElement(CardGrid, { columns: 2 }, 'x'))
     expect(html).toContain('data-slot="card-grid"')
-    // No column count leaks into attributes (hollow core today).
+    // The prop itself never leaks into the markup.
     expect(html).not.toContain('columns')
     expect(html).not.toContain('data-columns')
+  })
+
+  it('hands the number of columns to the grid', () => {
+    expect(renderToString(React.createElement(CardGrid, { columns: 2 }, 'x'))).toContain(
+      'style="--rfr-card-grid-count:2"',
+    )
+    expect(renderToString(React.createElement(CardGrid, null, 'x'))).not.toContain('style=')
+  })
+
+  it('keeps a caller\'s own style beside it', () => {
+    const html = renderToString(React.createElement(CardGrid, { columns: 4, style: { rowGap: 40 } }, 'x'))
+    expect(html).toContain('--rfr-card-grid-count:4')
+    expect(html).toContain('row-gap:40px')
   })
 })

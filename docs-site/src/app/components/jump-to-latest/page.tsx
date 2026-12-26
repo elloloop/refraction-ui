@@ -17,13 +17,12 @@ const jumpToLatestProps = [
     type: "'latest' | 'first-unread'",
     default: "'latest'",
     description:
-      "'latest' scrolls to the end. 'first-unread' scrolls to the first item that arrived while away and marks them read, so the next press goes to the end.",
+      "`latest` scrolls to the end. `first-unread` scrolls to the first item that arrived while away and marks them read, so the next press goes to the end.",
   },
   {
     name: 'formatNewCount',
     type: '(count: number) => string',
-    default: '`1 new message` / `N new messages`',
-    description: 'Pluralised pill text for the number of new items.',
+    description: 'Pill text for the number of new items. Without it: `1 new message`, `3 new messages`.',
   },
   {
     name: 'latestLabel',
@@ -88,7 +87,7 @@ const useJumpToLatestOptions = [
     type: 'boolean',
     default: 'false',
     description:
-      'Plain scrollers only: keep a reader who is at the end there as items arrive. A VirtualList with `anchor="end"` already does this.',
+      'Plain scrollers only: keep a reader who is at the end there, as items arrive and as the last one grows while it is being written. A reader who scrolls up is never pulled back. A VirtualList with `anchor="end"` already does this.',
   },
   {
     name: 'scrollToItem',
@@ -98,10 +97,11 @@ const useJumpToLatestOptions = [
   },
 ]
 
-const plainCode = `import { JumpToLatest, useJumpToLatest } from '@refraction-ui/react'
+const plainCode = `import { useRef } from 'react'
+import { JumpToLatest, useJumpToLatest } from '@refraction-ui/react'
 
 export function Chat({ messages }) {
-  const scrollRef = React.useRef<HTMLDivElement>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
   const jtl = useJumpToLatest({
     scrollRef,
     keys: messages.map((m) => m.id),
@@ -128,10 +128,25 @@ export function Chat({ messages }) {
   )
 }`
 
-const virtualListCode = `import { JumpToLatest, useJumpToLatest, VirtualList, type VirtualListHandle } from '@refraction-ui/react'
+const brandCode = `/* Once for the whole app, or on any element around the pill. */
+:root {
+  --rfr-jump-to-latest-bg: hsl(var(--popover));
+  --rfr-jump-to-latest-fg: hsl(var(--popover-foreground));
+  --rfr-jump-to-latest-border: hsl(var(--border));
+  --rfr-jump-to-latest-radius: 0.5rem;
+  --rfr-jump-to-latest-height: 2.5rem;
+}`
+
+const virtualListCode = `import { useRef } from 'react'
+import {
+  JumpToLatest,
+  useJumpToLatest,
+  VirtualList,
+  type VirtualListHandle,
+} from '@refraction-ui/react'
 
 export function Chat({ messages }) {
-  const listRef = React.useRef<VirtualListHandle>(null)
+  const listRef = useRef<VirtualListHandle>(null)
   const jtl = useJumpToLatest({ listRef, keys: messages.map((m) => m.id) })
 
   return (
@@ -148,7 +163,6 @@ export function Chat({ messages }) {
       />
       <JumpToLatest
         controller={jtl}
-        jumpTo="first-unread"
         className="absolute bottom-4 left-1/2 -translate-x-1/2"
       />
     </div>
@@ -160,52 +174,27 @@ export default function JumpToLatestPage() {
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Jump to Latest</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          A pill that returns a scrolled-back reader to the newest item. It appears when the
-          conversation is scrolled away from its end, counts what arrived since (“3 new messages”),
-          and announces new arrivals politely. The <code className={code}>useJumpToLatest</code>{' '}
-          hook tracks the scroll position of a plain scroller or a VirtualList.
+          A pill that brings a reader who scrolled back to the newest item. It counts what arrived
+          since, and a screen reader hears it too. The <code className="text-sm bg-muted px-1 rounded">useJumpToLatest</code>{' '}
+          hook follows any element that scrolls, or a VirtualList.
         </p>
       </div>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Plain scroller</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">In a conversation</h2>
         <p className="text-sm text-muted-foreground">
-          Pass a <code className={code}>scrollRef</code> and the item{' '}
-          <code className={code}>keys</code>. Scroll up, then receive messages: the pill counts
-          them. With <code className={code}>stickToEnd</code> a reader at the end stays there as
-          messages arrive. The scroller can render later than the hook (behind a loading state)
-          or be swapped for another; the hook moves its listener to whichever element the ref
-          holds after each render.
+          You scrolled back and three messages came in. The pill counts them, and takes you to the
+          newest one. With <code className={code}>stickToEnd</code> a reader who is at the end stays
+          there as messages arrive, and while a long answer is still being written. Scroll up in
+          the middle of it, and it lets you read.
         </p>
         <JumpToLatestExamples section="plain" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">With VirtualList</h2>
-        <p className="text-sm text-muted-foreground">
-          Pass the VirtualList&apos;s ref as <code className={code}>listRef</code>. The hook uses
-          the same at-end maths and threshold as the list, and jumps through its handle, so a
-          bottom-anchored list resumes sticking to the end.
-        </p>
-        <JumpToLatestExamples section="virtual-list" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Jump to first unread</h2>
-        <p className="text-sm text-muted-foreground">
-          <code className={code}>jumpTo=&quot;first-unread&quot;</code> takes the reader to the
-          first item they missed. A VirtualList needs nothing more; a plain scroller provides{' '}
-          <code className={code}>scrollToItem</code>. This example also overrides the pluralisation
-          with <code className={code}>formatNewCount</code> and{' '}
-          <code className={code}>latestLabel</code>.
-        </p>
-        <JumpToLatestExamples section="first-unread" />
       </section>
 
       <section className="space-y-3">
@@ -216,9 +205,32 @@ export default function JumpToLatestPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
         <CodeBlock code={plainCode} />
-        <p className="text-sm text-muted-foreground">With a VirtualList:</p>
+      </section>
+
+      <div className="h-px bg-border" />
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">With VirtualList</h2>
+        <p className="text-sm text-muted-foreground">
+          Pass the VirtualList&apos;s ref as <code className={code}>listRef</code>. The hook and
+          the list agree on where the end is, and after a jump the list sticks to it again.
+        </p>
+        <JumpToLatestExamples section="virtual-list" />
         <CodeBlock code={virtualListCode} />
       </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Jump to first unread</h2>
+        <p className="text-sm text-muted-foreground">
+          <code className={code}>jumpTo=&quot;first-unread&quot;</code> takes the reader to the
+          first item they missed. A VirtualList needs nothing more; a plain scroller brings{' '}
+          <code className={code}>scrollToItem</code>. The words are yours too, with{' '}
+          <code className={code}>formatNewCount</code> and <code className={code}>latestLabel</code>.
+        </p>
+        <JumpToLatestExamples section="first-unread" />
+      </section>
+
+      <div className="h-px bg-border" />
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Accessibility</h2>
@@ -229,7 +241,7 @@ export default function JumpToLatestPage() {
           </li>
           <li>
             Its accessible name is its visible text (“3 new messages”, or “Jump to latest”); the
-            arrow is decorative. The count is spelled out, never shown by colour alone.
+            arrow is decorative. The count is spelled out, never shown by color alone.
           </li>
           <li>
             At the end the pill fades out but stays mounted, with{' '}
@@ -251,6 +263,17 @@ export default function JumpToLatestPage() {
             appears and disappears without animating then too.
           </li>
         </ul>
+      </section>
+
+      <div className="h-px bg-border" />
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it your own</h2>
+        <p className="text-sm text-muted-foreground">
+          Every color, corner, shadow, size and room is a custom property. What you do not set
+          follows <code className={code}>Button</code> and the theme.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <div className="h-px bg-border" />

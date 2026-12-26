@@ -18,13 +18,21 @@ export function FrameworkProvider({ children }: { children: ReactNode }) {
   const [framework, setFrameworkState] = useState<Framework>('react')
 
   useEffect(() => {
-    const saved = localStorage.getItem('rfr-framework') as Framework
-    if (saved) setFrameworkState(saved)
+    try {
+      const saved = localStorage.getItem('rfr-framework') as Framework
+      if (saved) setFrameworkState(saved)
+    } catch {
+      // A browser that keeps nothing starts with React.
+    }
   }, [])
 
   const setFramework = (f: Framework) => {
     setFrameworkState(f)
-    localStorage.setItem('rfr-framework', f)
+    try {
+      localStorage.setItem('rfr-framework', f)
+    } catch {
+      // The choice holds until the page is left.
+    }
   }
 
   return (

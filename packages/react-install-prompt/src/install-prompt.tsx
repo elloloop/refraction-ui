@@ -1,6 +1,10 @@
 import * as React from 'react'
 import {
   createInstallPrompt,
+  installPromptActionsClass,
+  installPromptDismissClass,
+  installPromptInstallClass,
+  installPromptMessageClass,
   installPromptVariants,
   type InstallPromptProps as CoreInstallPromptProps,
   type StorageAdapter,
@@ -8,7 +12,7 @@ import {
 import { cn } from '@refraction-ui/shared'
 
 export interface InstallPromptProps extends React.HTMLAttributes<HTMLDivElement> {
-  /** Delay in ms before showing. Default: 3000 */
+  /** Delay in ms before showing. With 0 it shows as soon as the browser offers to install. Default: 3000 */
   delay?: number
   /** Storage key for dismissed state. Default: 'rfr-install-dismissed' */
   storageKey?: string
@@ -63,26 +67,35 @@ export const InstallPrompt = React.forwardRef<HTMLDivElement, InstallPromptProps
       storageRef.current = createLocalStorage()
     }
 
-    const api = createInstallPrompt({ delay, storageKey }, storageRef.current)
+    const api = React.useMemo(() => createInstallPrompt({ delay, storageKey }, storageRef.current), [delay, storageKey])
     const [visible, setVisible] = React.useState(false)
     const promptEventRef = React.useRef<{ prompt(): void } | null>(null)
 
     React.useEffect(() => {
       if (api.state.isDismissed) return
+      let waited = delay <= 0
+
+      const showWhenReady = () => {
+        if (waited && promptEventRef.current && !api.state.isDismissed) {
+          api.show()
+          setVisible(true)
+        }
+      }
 
       const handleBeforeInstall = (e: Event) => {
         e.preventDefault()
         promptEventRef.current = e as unknown as { prompt(): void }
+        showWhenReady()
       }
 
       window.addEventListener('beforeinstallprompt', handleBeforeInstall)
 
-      const timer = setTimeout(() => {
-        if (promptEventRef.current && !api.state.isDismissed) {
-          api.show()
-          setVisible(true)
-        }
-      }, delay)
+      const timer = waited
+        ? undefined
+        : setTimeout(() => {
+            waited = true
+            showWhenReady()
+          }, delay)
 
       return () => {
         window.removeEventListener('beforeinstallprompt', handleBeforeInstall)
@@ -96,25 +109,27 @@ export const InstallPrompt = React.forwardRef<HTMLDivElement, InstallPromptProps
 
     return (
       <div ref={ref} className={classes} {...api.ariaProps} {...props}>
-        <span>{message}</span>
-        <div>
+        <span className={installPromptMessageClass}>{message}</span>
+        <div className={installPromptActionsClass}>
           <button
             type="button"
-            onClick={() => {
-              api.install(promptEventRef.current ?? undefined)
-              setVisible(false)
-            }}
-          >
-            {installLabel}
-          </button>
-          <button
-            type="button"
+            className={installPromptDismissClass}
             onClick={() => {
               api.dismiss()
               setVisible(false)
             }}
           >
             {dismissLabel}
+          </button>
+          <button
+            type="button"
+            className={installPromptInstallClass}
+            onClick={() => {
+              api.install(promptEventRef.current ?? undefined)
+              setVisible(false)
+            }}
+          >
+            {installLabel}
           </button>
         </div>
       </div>

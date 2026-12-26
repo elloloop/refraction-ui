@@ -3,7 +3,7 @@ import { PropsTable } from '@/components/props-table'
 import { CodeBlock } from '@/components/code-block'
 import { InstallCommand } from '@/components/install-command'
 
-const code = 'text-xs bg-muted px-1 rounded'
+const code = 'text-xs bg-muted px-1 rounded-sm'
 
 const navItemProps = [
   {
@@ -19,7 +19,7 @@ const navItemProps = [
   {
     name: 'activeIcon',
     type: 'React.ReactNode',
-    description: 'Icon shown instead of `icon` while `selected` (e.g. a filled variant).',
+    description: 'Icon shown instead of `icon` while `selected` such as a filled one.',
   },
   {
     name: 'count',
@@ -30,7 +30,7 @@ const navItemProps = [
     name: 'maxCount',
     type: 'number',
     default: '99',
-    description: 'Cap for the visible count; above it the badge reads `"<maxCount>+"`.',
+    description: 'Cap for the visible count; above it the badge reads `99+`.',
   },
   {
     name: 'selected',
@@ -58,7 +58,7 @@ const navItemProps = [
     name: 'formatCountLabel',
     type: '(count: number, display: string) => string',
     default: '(_, display) => `${display} unread`',
-    description: 'Wording for the count in the accessible name. Receives the raw count and the capped text ("99+").',
+    description: 'Wording for the count in the accessible name. Receives the raw count and the capped text, such as `99+`.',
   },
   {
     name: 'liveDot',
@@ -78,25 +78,47 @@ const navItemProps = [
   },
 ]
 
-const usageCode = `import { NavItem } from '@refraction-ui/react'
+const usageCode = `import { useState } from 'react'
+import { MessageSquare, Phone, SquareCheck } from 'lucide-react'
+import { NavItem } from '@refraction-ui/react'
 
-export function Sidebar({ current, onNavigate, unread }) {
+export function Sidebar() {
+  const [current, setCurrent] = useState('chats')
+
   return (
     <nav aria-label="Workspace">
       <NavItem
         label="Chats"
-        icon={<ChatIcon />}
-        activeIcon={<ChatIconFilled />}
-        count={unread}
+        count={2}
+        icon={<MessageSquare />}
+        activeIcon={<MessageSquare fill="currentColor" />}
         selected={current === 'chats'}
-        onTap={() => onNavigate('chats')}
+        onTap={() => setCurrent('chats')}
       />
-      {/* Render as a link */}
-      <NavItem asChild label="Calls" icon={<CallIcon />}>
+      <NavItem
+        label="Tasks"
+        count={140}
+        icon={<SquareCheck />}
+        selected={current === 'tasks'}
+        onTap={() => setCurrent('tasks')}
+      />
+      {/* As a link */}
+      <NavItem asChild label="Calls" icon={<Phone />}>
         <a href="/calls" />
       </NavItem>
     </nav>
   )
+}`
+
+const brandCode = `:root {
+  --rfr-nav-radius: 9999px;
+  --rfr-nav-bg-current: hsl(var(--primary));
+  --rfr-nav-fg-current: hsl(var(--primary-foreground));
+  --rfr-nav-item-indicator-width: 0px;
+  --rfr-nav-item-height: 3rem;
+  /* The badge has to stand out on the filled item too. */
+  --rfr-nav-item-count-bg: hsl(var(--foreground));
+  --rfr-nav-item-count-fg: hsl(var(--background));
 }`
 
 export default function NavItemPage() {
@@ -104,7 +126,7 @@ export default function NavItemPage() {
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
@@ -125,13 +147,23 @@ export default function NavItemPage() {
         <NavItemExamples section="basic" />
       </section>
 
+      <section className="space-y-3">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
+        <InstallCommand frameworkPackages={{ react: '@refraction-ui/react' }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
+        <CodeBlock frameworks={{ react: usageCode }} />
+      </section>
+
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Counts</h2>
         <p className="text-sm text-muted-foreground">
           Counts above <code className={code}>maxCount</code> (99 by default) show as
-          &quot;99+&quot;. The accessible name speaks the count (&quot;Inbox, 99+
-          unread&quot;); pass <code className={code}>formatCountLabel</code> to change
-          the wording or language.
+          &ldquo;99+&rdquo;; Drafts stops at 9. A screen reader hears &ldquo;Inbox, 99+
+          unread&rdquo;. <code className={code}>formatCountLabel</code> changes the words
+          or the language, here to &ldquo;Reviews, 3 open&rdquo;.
         </p>
         <NavItemExamples section="counts" />
       </section>
@@ -157,8 +189,8 @@ export default function NavItemPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Live dot</h2>
         <p className="text-sm text-muted-foreground">
-          <code className={code}>liveDot</code> takes any node, such as a LiveDot,
-          and places it at the row end or on the icon corner. Say what it means in{' '}
+          <code className={code}>liveDot</code> takes any node, here a LiveDot,
+          and puts it at the end of the row or on the corner of the icon. Say what it means in{' '}
           <code className={code}>semanticLabel</code>.
         </p>
         <NavItemExamples section="live" />
@@ -182,7 +214,7 @@ export default function NavItemPage() {
           </li>
           <li>
             The collapsed tooltip opens on hover and keyboard focus and closes on
-            blur or <kbd>Escape</kbd>. Its entrance animation stops under{' '}
+            blur or <kbd className={code}>Escape</kbd>. Its entrance animation stops under{' '}
             <code className={code}>prefers-reduced-motion</code>. Toggling{' '}
             <code className={code}>collapsed</code> keeps keyboard focus on the item.
           </li>
@@ -193,14 +225,14 @@ export default function NavItemPage() {
         </ul>
       </section>
 
-      <section className="space-y-3">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
-        <InstallCommand frameworkPackages={{ react: '@refraction-ui/react' }} />
-      </section>
-
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
-        <CodeBlock frameworks={{ react: usageCode }} />
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          The colours, corners, sizes, type and bar of an item are custom properties. The ones that start with{' '}
+          <code className={code}>--rfr-nav-</code> are shared with every other navigation. Each one left out follows the theme;{' '}
+          <code className={code}>navItemTokens</code> lists them all.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <div className="h-px bg-border" />

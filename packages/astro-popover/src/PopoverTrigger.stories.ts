@@ -4,6 +4,7 @@ const meta = {
   title: 'Astro/PopoverTrigger',
   component: Component,
   argTypes: {
+    asChild: { control: 'boolean' },
     default: { control: 'text' },
   },
 }

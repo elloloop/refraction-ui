@@ -8,6 +8,7 @@ export {
   isColorChipCategory,
   COLOR_CHIP_CATEGORY_COUNT,
   COLOR_CHIP_CATEGORIES,
+  colorChipTokens,
   colorChipVariants,
   colorChipWashClasses,
   colorChipDotClasses,

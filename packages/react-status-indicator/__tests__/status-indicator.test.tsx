@@ -93,12 +93,12 @@ describe('StatusIndicator (React)', () => {
 
 describe('StatusIndicator (React) – status variants', () => {
   it.each([
-    ['success', 'Success', 'bg-success'],
-    ['error', 'Error', 'bg-destructive'],
-    ['warning', 'Warning', 'bg-warning'],
-    ['info', 'Info', 'bg-info'],
-    ['pending', 'Pending', 'bg-pending'],
-    ['neutral', 'Neutral', 'bg-neutral'],
+    ['success', 'Success', 'bg-[var(--rfr-status-indicator-success-bg,hsl(var(--success)))]'],
+    ['error', 'Error', 'bg-[var(--rfr-status-indicator-error-bg,hsl(var(--destructive-text,var(--destructive))))]'],
+    ['warning', 'Warning', 'bg-[var(--rfr-status-indicator-warning-bg,hsl(var(--warning)))]'],
+    ['info', 'Info', 'bg-[var(--rfr-status-indicator-info-bg,hsl(var(--info)))]'],
+    ['pending', 'Pending', 'bg-[var(--rfr-status-indicator-pending-bg,hsl(var(--pending)))]'],
+    ['neutral', 'Neutral', 'bg-[var(--rfr-status-indicator-neutral-bg,hsl(var(--neutral)))]'],
   ] as const)(
     'type "%s" renders label "%s" with dot color "%s"',
     (type, label, colorClass) => {
@@ -142,31 +142,31 @@ describe('StatusIndicator (React) – pulse', () => {
     const html = renderToString(
       React.createElement(StatusIndicator, { type: 'pending' }),
     )
-    expect(html).toContain('animate-pulse')
+    expect(html).toContain('animate-[pulse_')
   })
 
   it('non-pending types do not pulse by default', () => {
     const html = renderToString(
       React.createElement(StatusIndicator, { type: 'success' }),
     )
-    expect(html).not.toContain('animate-pulse')
+    expect(html).not.toContain('animate-[pulse_')
   })
 
   it('pulse can be enabled explicitly on any type', () => {
     const html = renderToString(
       React.createElement(StatusIndicator, { type: 'error', pulse: true }),
     )
-    expect(html).toContain('animate-pulse')
+    expect(html).toContain('animate-[pulse_')
     // The type color is kept on the pulsing dot
-    expect(html).toContain('bg-destructive')
+    expect(html).toContain('bg-[var(--rfr-status-indicator-error-bg,hsl(var(--destructive-text,var(--destructive))))]')
   })
 
   it('pulse can be disabled explicitly on pending', () => {
     const html = renderToString(
       React.createElement(StatusIndicator, { type: 'pending', pulse: false }),
     )
-    expect(html).not.toContain('animate-pulse')
-    expect(html).toContain('bg-pending')
+    expect(html).not.toContain('animate-[pulse_')
+    expect(html).toContain('bg-[var(--rfr-status-indicator-pending-bg,hsl(var(--pending)))]')
   })
 })
 
@@ -177,24 +177,24 @@ describe('StatusIndicator (React) – structure and styling', () => {
     )
     expect(html).toContain('inline-flex')
     expect(html).toContain('items-center')
-    expect(html).toContain('gap-1.5')
+    expect(html).toContain('gap-[var(--rfr-status-indicator-gap,0.375rem)]')
   })
 
-  it('dot has fixed size and rounded-full shape', () => {
+  it('dot has a fixed size, never shrinks and is round', () => {
     const html = renderToString(
       React.createElement(StatusIndicator, { type: 'success' }),
     )
-    expect(html).toContain('h-2')
-    expect(html).toContain('w-2')
-    expect(html).toContain('rounded-full')
+    expect(html).toContain('size-[var(--rfr-status-indicator-size,0.5rem)]')
+    expect(html).toContain('rounded-[var(--rfr-status-indicator-radius,9999px)]')
+    expect(html).toContain('shrink-0')
   })
 
   it('visible label uses muted text styles', () => {
     const html = renderToString(
       React.createElement(StatusIndicator, { type: 'info' }),
     )
-    expect(html).toContain('text-sm')
-    expect(html).toContain('text-muted-foreground')
+    expect(html).toContain('text-[length:var(--rfr-status-indicator-font-size,var(--font-size-sm,0.875rem))]')
+    expect(html).toContain('text-[color:var(--rfr-status-indicator-fg,hsl(var(--muted-foreground)))]')
   })
 
   it('shows the visible label by default', () => {

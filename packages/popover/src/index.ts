@@ -4,4 +4,11 @@ export {
   type PopoverAPI,
 } from './popover.js'
 
-export { popoverContentVariants } from './popover.styles.js'
+export { popoverButtonClass, popoverContentVariants, popoverTokens } from './popover.styles.js'
+
+export {
+  computePopoverPosition,
+  isPopoverSheet,
+  type PopoverPosition,
+  type PopoverPositionInput,
+} from './popover.position.js'

@@ -30,8 +30,8 @@
     "@refraction-ui/conversation": "workspace:*",
     "@refraction-ui/react-markdown-renderer": "workspace:*",
     "@refraction-ui/rich-editor": "workspace:*",
-    "@refraction-ui/thread-view": "workspace:*",
-    "@refraction-ui/shared": "workspace:*"
+    "@refraction-ui/shared": "workspace:*",
+    "@refraction-ui/thread-view": "workspace:*"
   },
   "peerDependencies": {
     "react": ">=18",

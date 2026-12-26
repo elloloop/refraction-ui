@@ -14,10 +14,12 @@ export {
 } from './wizard.js'
 
 export {
+  wizardTokens,
   wizardVariants,
   wizardRailVariants,
   wizardStepItemVariants,
   wizardStepIndicatorVariants,
+  wizardStepTextVariants,
   wizardStepLabelVariants,
   wizardStepOptionalClass,
   wizardConnectorVariants,

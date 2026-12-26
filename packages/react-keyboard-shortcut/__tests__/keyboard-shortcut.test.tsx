@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
 import * as React from 'react'
 import { renderToString } from 'react-dom/server'
 import {
@@ -8,12 +8,18 @@ import {
   ShortcutHint,
 } from '../src/keyboard-shortcut.js'
 
-// SSR note: modern Node exposes a global `navigator` (platform 'MacIntel' on
-// macOS), so the core's `isMac()` is host-dependent. Tests that assert
-// individual key spans pass `platform: false` for a deterministic,
-// cross-platform render; the platform-default path is only asserted on its
-// platform-independent structure (kbd + presentation ARIA).
+afterEach(() => vi.unstubAllGlobals())
+
 describe('ShortcutBadge (React SSR)', () => {
+  it('writes the same markup on every server, so a Mac can take it over', () => {
+    const badge = React.createElement(ShortcutBadge, { keys: ['Meta', 'K'] })
+    vi.stubGlobal('navigator', { platform: 'MacIntel', userAgent: '' })
+    const onMac = renderToString(badge)
+    vi.stubGlobal('navigator', { platform: 'Linux x86_64', userAgent: '' })
+    expect(onMac).toBe(renderToString(badge))
+    expect(onMac).toContain('>Meta</span>')
+  })
+
   it('renders a kbd element with presentation ARIA', () => {
     const html = renderToString(React.createElement(ShortcutBadge, { keys: ['Ctrl', 'K'] }))
     expect(html).toContain('<kbd')
@@ -51,7 +57,7 @@ describe('ShortcutBadge (React SSR)', () => {
     )
     expect(html).toContain('my-badge')
     // Default styles are preserved alongside the custom class.
-    expect(html).toContain('font-mono')
+    expect(html).toContain('[font-family:var(--rfr-keyboard-shortcut-font-family,')
   })
 })
 

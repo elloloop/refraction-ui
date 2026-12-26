@@ -23,5 +23,8 @@
     "directory": "packages/astro-calendar"
   },
   "homepage": "https://elloloop.github.io/refraction-ui/",
-  "private": true
+  "private": true,
+  "scripts": {
+    "test": "vitest run"
+  }
 }

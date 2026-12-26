@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+
+import 'theme_sweep.dart';
 
 void main() {
   Widget buildTestApp(Widget child) {
@@ -512,5 +515,150 @@ void main() {
         1.0,
       );
     });
+  });
+
+  group('RefractionCollapsible for keyboard and screen reader', () {
+    Widget details({
+      bool open = false,
+      bool disabled = false,
+      RefractionCollapsibleStyle? style,
+    }) => RefractionCollapsible(
+      defaultOpen: open,
+      disabled: disabled,
+      style: style,
+      child: Column(
+        children: [
+          const RefractionCollapsibleTrigger(child: Text('Details')),
+          RefractionCollapsibleContent(
+            child: TextButton(onPressed: () {}, child: const Text('Inside')),
+          ),
+        ],
+      ),
+    );
+
+    testWidgets('Enter opens it, and closed content takes no focus', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildTestApp(details()));
+      final inside = find.byType(TextButton);
+      bool focused() => Focus.of(tester.element(find.text('Inside'))).hasFocus;
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(inside, findsOneWidget);
+      expect(focused(), isFalse);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<SizeTransition>(find.byType(SizeTransition))
+            .sizeFactor
+            .value,
+        1.0,
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(focused(), isTrue);
+    });
+
+    testWidgets('a screen reader hears whether it is open', (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(buildTestApp(details()));
+      Matcher trigger({required bool expanded}) => isSemantics(
+        label: 'Details',
+        isButton: true,
+        hasExpandedState: true,
+        isExpanded: expanded,
+      );
+      expect(
+        tester.getSemantics(find.text('Details')),
+        trigger(expanded: false),
+      );
+      expect(find.bySemanticsLabel('Inside'), findsNothing);
+      await tester.tap(find.text('Details'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSemantics(find.text('Details')),
+        trigger(expanded: true),
+      );
+      expect(find.bySemanticsLabel('Inside'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('a system that asks for less motion gets none', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(disableAnimations: true),
+            child: RefractionTheme(
+              data: RefractionThemeData.minimalLight(),
+              child: Scaffold(body: details()),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Details'));
+      await tester.pump();
+      await tester.pump();
+      expect(
+        tester
+            .widget<SizeTransition>(find.byType(SizeTransition))
+            .sizeFactor
+            .value,
+        1.0,
+      );
+    });
+
+    testWidgets('its own style wins over the theme, and the theme over the '
+        'tokens', (tester) async {
+      final light = RefractionThemeData.minimalLight();
+      Future<double> look(
+        List<RefractionComponentStyle<dynamic>> themed, [
+        RefractionCollapsibleStyle? own,
+      ]) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: RefractionTheme(
+              data: light.copyWith(componentStyles: themed),
+              child: Scaffold(body: details(disabled: true, style: own)),
+            ),
+          ),
+        );
+        return tester
+            .widget<Opacity>(
+              find.descendant(
+                of: find.byType(RefractionCollapsibleTrigger),
+                matching: find.byType(Opacity),
+              ),
+            )
+            .opacity;
+      }
+
+      expect(await look(const []), light.disabledOpacity);
+      const themed = <RefractionComponentStyle<dynamic>>[
+        RefractionCollapsibleStyle(disabledOpacity: 0.3),
+      ];
+      expect(await look(themed), 0.3);
+      expect(
+        await look(
+          themed,
+          const RefractionCollapsibleStyle(disabledOpacity: 0.7),
+        ),
+        0.7,
+      );
+    });
+
+    expectReadableInEveryTheme(
+      'an open collapsible',
+      () => const RefractionCollapsible(
+        defaultOpen: true,
+        child: Column(
+          children: [
+            RefractionCollapsibleTrigger(child: Text('Details')),
+            RefractionCollapsibleContent(child: Text('Inside')),
+          ],
+        ),
+      ),
+    );
   });
 }

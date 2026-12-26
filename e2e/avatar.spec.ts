@@ -25,7 +25,8 @@ async function overhang(dot: Locator) {
     let x: number
     let y: number
     let outsideBy: number
-    if (el.parentElement!.className.includes('rounded-full')) {
+    const radius = parseFloat(getComputedStyle(el.parentElement!).borderTopLeftRadius)
+    if (radius >= a.width / 2) {
       const R = a.width / 2
       const ac = { x: a.left + R, y: a.top + R }
       const len = Math.hypot(dc.x - ac.x, dc.y - ac.y)

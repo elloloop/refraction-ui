@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'theme_sweep.dart';
+
 void main() {
   Widget buildApp(Widget child) {
     return MaterialApp(
@@ -41,7 +43,7 @@ void main() {
       final title = tester.widget<Text>(find.text('Delete failed'));
       expect(
         title.style!.color,
-        RefractionThemeData.light().colors.destructive,
+        RefractionThemeData.light().colors.destructiveText,
       );
     });
 
@@ -67,4 +69,187 @@ void main() {
       expect(retries, 1);
     });
   });
+
+  BoxDecoration boxOf(WidgetTester tester) =>
+      tester
+              .widget<Container>(
+                find
+                    .descendant(
+                      of: find.byType(RefractionAlert),
+                      matching: find.byType(Container),
+                    )
+                    .first,
+              )
+              .decoration!
+          as BoxDecoration;
+
+  testWidgets('warning and success have their own colors', (tester) async {
+    final colors = RefractionThemeData.light().colors;
+    for (final (variant, color) in [
+      (RefractionAlertVariant.warning, colors.warningText),
+      (RefractionAlertVariant.success, colors.successText),
+    ]) {
+      await tester.pumpWidget(
+        buildApp(RefractionAlert(title: 'Title', variant: variant)),
+      );
+      expect(tester.widget<Text>(find.text('Title')).style!.color, color);
+    }
+  });
+
+  testWidgets('each status has an icon of its own, and a plain notice none', (
+    tester,
+  ) async {
+    Future<IconData?> iconOf(RefractionAlertVariant variant) async {
+      await tester.pumpWidget(
+        buildApp(RefractionAlert(title: 'Title', variant: variant)),
+      );
+      final icon = find.byType(Icon);
+      return icon.evaluate().isEmpty ? null : tester.widget<Icon>(icon).icon;
+    }
+
+    expect(await iconOf(RefractionAlertVariant.standard), isNull);
+    expect(
+      await iconOf(RefractionAlertVariant.destructive),
+      Icons.cancel_outlined,
+    );
+    expect(
+      await iconOf(RefractionAlertVariant.warning),
+      Icons.warning_amber_rounded,
+    );
+    expect(
+      await iconOf(RefractionAlertVariant.success),
+      Icons.check_circle_outline,
+    );
+  });
+
+  testWidgets('its icon can be replaced or left out', (tester) async {
+    Widget draw({Widget? icon, bool showIcon = true}) => buildApp(
+      RefractionAlert(
+        title: 'Title',
+        variant: RefractionAlertVariant.warning,
+        icon: icon,
+        showIcon: showIcon,
+      ),
+    );
+    await tester.pumpWidget(draw(icon: const Icon(Icons.star)));
+    expect(find.byIcon(Icons.star), findsOneWidget);
+    expect(find.byType(Icon), findsOneWidget);
+
+    await tester.pumpWidget(draw(showIcon: false));
+    expect(find.byType(Icon), findsNothing);
+  });
+
+  testWidgets('is said by a screen reader when it appears', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(buildApp(const RefractionAlert(title: 'Offline')));
+    expect(
+      tester.getSemantics(find.text('Offline')).flagsCollection.isLiveRegion,
+      isTrue,
+    );
+    handle.dispose();
+  });
+
+  testWidgets('the icon is in the middle of the first line, at any text size', (
+    tester,
+  ) async {
+    for (final scale in [1.0, 2.0]) {
+      await tester.pumpWidget(
+        MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+          child: buildApp(
+            const RefractionAlert(
+              icon: Icon(Icons.star, key: Key('icon')),
+              title: 'One line',
+              description: 'More below it',
+            ),
+          ),
+        ),
+      );
+      expect(
+        tester.getCenter(find.byKey(const Key('icon'))).dy,
+        closeTo(tester.getCenter(find.text('One line')).dy, 0.51),
+      );
+    }
+  });
+
+  testWidgets('a style beats the theme style, which beats the tokens', (
+    tester,
+  ) async {
+    const own = Color(0xFF112233);
+    const themed = Color(0xFF445566);
+    final data = RefractionThemeData.light().copyWith(
+      componentStyles: const [
+        RefractionAlertStyle(
+          background: themed,
+          borderRadius: BorderRadius.zero,
+          borderWidth: 0,
+          variants: {
+            RefractionAlertVariant.success: RefractionAlertStyle(
+              foreground: themed,
+            ),
+          },
+        ),
+      ],
+    );
+    Widget draw(
+      RefractionAlertVariant variant, [
+      RefractionAlertStyle? style,
+    ]) => MaterialApp(
+      home: RefractionTheme(
+        data: data,
+        child: RefractionAlert(
+          title: 'Title',
+          description: 'Text',
+          variant: variant,
+          style: style,
+        ),
+      ),
+    );
+    Color? titleColor() => tester.widget<Text>(find.text('Title')).style!.color;
+
+    await tester.pumpWidget(draw(RefractionAlertVariant.success));
+    expect(boxOf(tester).color, themed);
+    expect(boxOf(tester).borderRadius, BorderRadius.zero);
+    expect(boxOf(tester).border, isNull);
+    expect(titleColor(), themed);
+
+    await tester.pumpWidget(draw(RefractionAlertVariant.warning));
+    expect(titleColor(), data.colors.warningText);
+
+    await tester.pumpWidget(
+      draw(
+        RefractionAlertVariant.success,
+        const RefractionAlertStyle(background: own),
+      ),
+    );
+    expect(boxOf(tester).color, own);
+    expect(boxOf(tester).borderRadius, BorderRadius.zero);
+    expect(titleColor(), themed);
+  });
+
+  expectReadableInEveryTheme(
+    'every alert',
+    () => Column(
+      spacing: 8,
+      children: [
+        for (final variant in RefractionAlertVariant.values)
+          RefractionAlert(
+            icon: variant == RefractionAlertVariant.standard
+                ? const Icon(Icons.info_outline)
+                : null,
+            action: IntrinsicWidth(
+              child: RefractionButton(
+                variant: RefractionButtonVariant.outline,
+                size: RefractionButtonSize.sm,
+                onPressed: () {},
+                child: const Text('Retry'),
+              ),
+            ),
+            title: 'Something about ${variant.name}',
+            description: 'What it means, and what can be done about it.',
+            variant: variant,
+          ),
+      ],
+    ),
+  );
 }

@@ -13,7 +13,7 @@ export interface FooterProps {
   copyright?: string
   socialLinks?: SocialLink[]
   columns?: FooterColumn[]
-  /** Year for the default copyrightText. Default: ambient current year — inject to avoid year-boundary SSR/CSR mismatch. */
+  /** Year in the default copyright text. Default: the current one; pass it so that server and client agree around New Year. */
   year?: number
 }
 

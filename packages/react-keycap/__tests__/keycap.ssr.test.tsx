@@ -34,7 +34,7 @@ describe('Keycap (SSR)', () => {
     expect(out).toContain('data-pressed="true"')
     expect(out).toContain('data-highlighted="true"')
     expect(out).toContain('translate-y-px')
-    expect(out).toContain('ring-2')
+    expect(out).toContain('--rfr-keycap-ring-highlighted')
   })
 
   it('applies minWidth and merges style and className', () => {

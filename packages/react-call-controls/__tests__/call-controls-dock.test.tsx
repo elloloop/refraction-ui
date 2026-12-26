@@ -106,8 +106,8 @@ describe('CallControls dock mode (SSR)', () => {
     const doc = dom(render(full))
     const camera = doc.querySelector('[data-control="camera"]') as HTMLElement
     const mic = doc.querySelector('[data-control="mic"]') as HTMLElement
-    expect(camera.className).toContain('bg-destructive')
-    expect(mic.className).toContain('bg-muted')
+    expect(camera.className).toContain('bg-[var(--rfr-call-controls-button-destructive-bg,hsl(var(--destructive)))]')
+    expect(mic.className).toContain('bg-[var(--rfr-call-controls-button-bg,hsl(var(--muted)))]')
   })
 
   it('renders the leave button only when onLeave is given', () => {
@@ -150,7 +150,7 @@ describe('CallControls dock mode (SSR)', () => {
     const menu = React.createElement('button', { type: 'button', 'aria-label': 'Microphone options' })
     const doc = dom(render({ mic: { active: false, onToggle: noop, menu } }))
     const capsule = doc.querySelector('[data-call-controls-capsule]') as HTMLElement
-    expect(capsule.className).toContain('bg-destructive')
+    expect(capsule.className).toContain('bg-[var(--rfr-call-controls-button-destructive-bg,hsl(var(--destructive)))]')
     const buttons = Array.from(capsule.querySelectorAll('button'))
     expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Microphone', 'Microphone options'])
     expect(buttons[0]?.getAttribute('aria-pressed')).toBe('false')

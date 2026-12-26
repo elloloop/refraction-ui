@@ -53,22 +53,28 @@ function render(ui: React.ReactElement) {
 interface FakeScroller {
   el: HTMLDivElement
   scrollTo: ReturnType<typeof vi.fn>
+  /** Its last item gets longer, as an answer that is being written. */
+  grow: (px: number) => void
+  /** `display: none`, and back. */
+  setHidden: (hidden: boolean) => void
 }
 
-/** Give `el` fixed layout: VIEWPORT tall, ROW px per child item. */
+/** Give `el` fixed layout: VIEWPORT tall, ROW px per child item and what they grew by. */
 function stubLayout(el: HTMLDivElement): FakeScroller {
   let top = 0
+  let grown = 0
+  let hidden = false
   const max = () => Math.max(0, el.scrollHeight - VIEWPORT)
-  Object.defineProperty(el, 'clientHeight', { configurable: true, get: () => VIEWPORT })
+  Object.defineProperty(el, 'clientHeight', { configurable: true, get: () => (hidden ? 0 : VIEWPORT) })
   Object.defineProperty(el, 'scrollHeight', {
     configurable: true,
-    get: () => el.childElementCount * ROW,
+    get: () => (hidden ? 0 : el.childElementCount * ROW + grown),
   })
   Object.defineProperty(el, 'scrollTop', {
     configurable: true,
-    get: () => top,
+    get: () => (hidden ? 0 : top),
     set: (value: number) => {
-      top = Math.min(Math.max(0, value), max())
+      if (!hidden) top = Math.min(Math.max(0, value), max())
     },
   })
   const scrollTo = vi.fn((options: ScrollToOptions) => {
@@ -76,7 +82,43 @@ function stubLayout(el: HTMLDivElement): FakeScroller {
     el.dispatchEvent(new Event('scroll'))
   })
   el.scrollTo = scrollTo as unknown as HTMLElement['scrollTo']
-  return { el, scrollTo }
+  return {
+    el,
+    scrollTo,
+    grow: (px) => {
+      grown += px
+      FakeResizeObserver.resize(el.lastElementChild!)
+    },
+    setHidden: (value) => {
+      hidden = value
+      FakeResizeObserver.resize(el)
+    },
+  }
+}
+
+/** jsdom has no ResizeObserver. This one hears of a resize when a test says so. */
+class FakeResizeObserver {
+  static readonly all: FakeResizeObserver[] = []
+  readonly targets = new Set<Element>()
+  readonly callback: () => void
+  constructor(callback: () => void) {
+    this.callback = callback
+    FakeResizeObserver.all.push(this)
+  }
+  observe(target: Element) {
+    this.targets.add(target)
+  }
+  unobserve(target: Element) {
+    this.targets.delete(target)
+  }
+  disconnect() {
+    this.targets.clear()
+  }
+  static resize(target: Element) {
+    act(() => {
+      for (const observer of FakeResizeObserver.all) if (observer.targets.has(target)) observer.callback()
+    })
+  }
 }
 
 /** The reader drags the scrollbar. */
@@ -317,6 +359,102 @@ describe('JumpToLatest with a plain scroller (jsdom)', () => {
     scrollTo(scroller.el, 0)
     render(<CountChat count={24} onScroller={onScroller} />)
     expect(pill().textContent).toBe('4 new messages')
+  })
+})
+
+// ---- content that grows ------------------------------------------------------------
+
+describe('JumpToLatest while the last item grows (jsdom)', () => {
+  beforeEach(() => {
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver)
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    FakeResizeObserver.all.length = 0
+  })
+
+  /** Longer than the threshold, so one step already leaves the end. */
+  const STEP = JUMP_TO_LATEST_DEFAULT_THRESHOLD + 8
+  const endOf = (el: HTMLElement) => el.scrollHeight - VIEWPORT
+
+  it('stickToEnd follows it while the reader is at the end', () => {
+    const { scroller } = mountChat(ids(20), { options: { stickToEnd: true } })
+    const { el, grow } = scroller()
+    for (let i = 0; i < 3; i++) {
+      grow(STEP)
+      expect(el.scrollTop).toBe(endOf(el))
+      expect(pill().dataset.state).toBe('hidden')
+    }
+  })
+
+  it('never pulls back a reader who scrolled up, not even one who only just started to', () => {
+    const { scroller } = mountChat(ids(20), { options: { stickToEnd: true } })
+    const { el, grow } = scroller()
+    const position = endOf(el) - 5
+    scrollTo(el, position)
+    grow(STEP)
+    expect(el.scrollTop).toBe(position)
+    expect(pill().dataset.state).toBe('visible')
+    expect(pill().textContent).toBe('Jump to latest')
+
+    // Back at the end, the reader follows again.
+    scrollTo(el, el.scrollHeight)
+    grow(STEP)
+    expect(el.scrollTop).toBe(endOf(el))
+  })
+
+  it('without stickToEnd leaves the reader and shows the pill', () => {
+    const { scroller } = mountChat(ids(20))
+    const { el, grow } = scroller()
+    const position = el.scrollTop
+    grow(STEP)
+    expect(el.scrollTop).toBe(position)
+    expect(pill().dataset.state).toBe('visible')
+  })
+
+  it('follows an item that arrived later', async () => {
+    const { scroller, renderWith } = mountChat(ids(20), { options: { stickToEnd: true } })
+    renderWith(ids(21))
+    // The hook hears of the new element in a microtask.
+    await act(async () => {})
+    const { el, grow } = scroller()
+    grow(STEP)
+    expect(el.scrollTop).toBe(endOf(el))
+  })
+
+  it('reaches the end when the item grows during a smooth jump', () => {
+    const { scroller } = mountChat(ids(20), { options: { stickToEnd: true } })
+    const { el, grow, scrollTo: animated } = scroller()
+    scrollTo(el, 0)
+    animated.mockImplementation(() => {}) // still on its way
+    click(pill())
+    grow(STEP)
+    expect(el.scrollTop).toBe(endOf(el))
+    expect(pill().dataset.state).toBe('hidden')
+  })
+
+  it('leaves the reader where they were when the scroller is hidden and shown again', () => {
+    const { scroller } = mountChat(ids(20), { options: { stickToEnd: true } })
+    const { el, grow, setHidden } = scroller()
+    scrollTo(el, 100)
+    setHidden(true)
+    grow(STEP)
+    setHidden(false)
+    expect(el.scrollTop).toBe(100)
+    expect(pill().dataset.state).toBe('visible')
+
+    scrollTo(el, el.scrollHeight)
+    setHidden(true)
+    grow(STEP)
+    setHidden(false)
+    expect(el.scrollTop).toBe(endOf(el))
+  })
+
+  it('stops watching on unmount', () => {
+    mountChat(ids(20))
+    expect(FakeResizeObserver.all.some((observer) => observer.targets.size > 0)).toBe(true)
+    render(<></>)
+    expect(FakeResizeObserver.all.some((observer) => observer.targets.size > 0)).toBe(false)
   })
 })
 

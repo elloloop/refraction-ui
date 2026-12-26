@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import * as React from 'react'
 import { renderToString } from 'react-dom/server'
@@ -17,9 +18,9 @@ describe('CommandInput (React)', () => {
 
   it('renders a contentEditable input area with base classes', () => {
     const html = renderToString(React.createElement(CommandInput, null))
-    expect(html).toContain('contentEditable="true"')
-    expect(html).toContain('min-h-[40px]')
-    expect(html).toContain('border-gray-300')
+    expect(html).toContain('contentEditable="plaintext-only"')
+    expect(html).toContain('min-h-[var(--rfr-command-input-height,var(--input-height,2.5rem))]')
+    expect(html).toContain('border-[color:var(--rfr-command-input-border,hsl(var(--input)))]')
   })
 
   it('appends a custom className to the wrapper', () => {
@@ -34,6 +35,11 @@ describe('CommandInput (React)', () => {
     )
     expect(html).toContain('aria-label="Command"')
     expect(html).toContain('id="cmd"')
+  })
+
+  it('gives the field its placeholder, which the empty field shows', () => {
+    const html = renderToString(<CommandInput placeholder="Message the team" />)
+    expect(html).toMatch(/role="textbox"[^>]*empty:before:content-\[attr\(placeholder\)\][^>]*placeholder="Message the team"/)
   })
 
   it('does not render the controlled value during SSR (applied on mount)', () => {

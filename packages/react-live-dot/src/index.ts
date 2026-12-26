@@ -5,6 +5,7 @@ export {
   liveDotCoreVariants,
   liveDotHaloVariants,
   liveDotColorClasses,
+  liveDotTokens,
   LIVE_DOT_COLORS,
   LIVE_DOT_SIZES,
   type LiveDotColor,

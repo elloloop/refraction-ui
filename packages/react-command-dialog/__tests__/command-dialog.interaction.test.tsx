@@ -100,6 +100,13 @@ function type(value: string) {
   })
 }
 
+it('shades the whole window, whatever margin a stack around it sets', () => {
+  render(<div className="space-y-4"><Harness defaultOpen /></div>)
+  const shade = document.querySelector('.fixed.inset-0')!
+  expect(shade.parentElement).toBe(document.body)
+  expect(shade.compareDocumentPosition(dialog()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+})
+
 describe('opening by shortcut', () => {
   it('opens on Ctrl+K, focuses the search input, and Escape returns focus to the opener', () => {
     const onOpenChange = vi.fn()

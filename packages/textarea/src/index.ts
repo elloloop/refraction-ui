@@ -4,4 +4,4 @@ export {
   type TextareaAPI,
 } from './textarea.js'
 
-export { textareaVariants } from './textarea.styles.js'
+export { textareaVariants, textareaTokens } from './textarea.styles.js'

@@ -14,4 +14,6 @@ export {
   progressBarVariants,
   slideTypeBadgeVariants,
   slideViewerTokens,
+  slideViewerBookmarkVariants,
+  slideViewerNavButtonVariants,
 } from '@refraction-ui/slide-viewer'

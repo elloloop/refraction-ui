@@ -1,0 +1,10 @@
+---
+import { paymentButtonClass } from '@refraction-ui/payment'
+import { cn } from '@refraction-ui/shared'
+
+interface Props extends astroHTML.JSX.ButtonHTMLAttributes {}
+
+const { class: className, ...props } = Astro.props
+---
+
+<button class={cn(paymentButtonClass, className)} {...props}><slot /></button>

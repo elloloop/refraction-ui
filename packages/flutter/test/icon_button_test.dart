@@ -1,8 +1,12 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+import 'package:refraction_ui/src/theme/hsl_color.dart';
+
+import 'theme_sweep.dart';
 
 void main() {
   /// What a screen reader gets for the whole control.
@@ -13,16 +17,19 @@ void main() {
 
   final colors = RefractionThemeData.minimalLight().colors;
 
-  Widget app(Widget child, {TextDirection direction = TextDirection.ltr}) =>
-      MaterialApp(
-        home: RefractionTheme(
-          data: RefractionThemeData.minimalLight(),
-          child: Directionality(
-            textDirection: direction,
-            child: Scaffold(body: Center(child: child)),
-          ),
-        ),
-      );
+  Widget app(
+    Widget child, {
+    TextDirection direction = TextDirection.ltr,
+    RefractionThemeData? data,
+  }) => MaterialApp(
+    home: RefractionTheme(
+      data: data ?? RefractionThemeData.minimalLight(),
+      child: Directionality(
+        textDirection: direction,
+        child: Scaffold(body: Center(child: child)),
+      ),
+    ),
+  );
 
   Future<TestGesture> hover(WidgetTester tester, Finder finder) async {
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
@@ -40,6 +47,253 @@ void main() {
               )
               .decoration!
           as BoxDecoration;
+
+  /// The colour of the focus ring, which lies over the square.
+  Color? ring(WidgetTester tester) {
+    final lines = tester
+        .widgetList<DecoratedBox>(
+          find.descendant(of: button, matching: find.byType(DecoratedBox)),
+        )
+        .where((box) => box.position == DecorationPosition.foreground);
+    final border = (lines.first.decoration as BoxDecoration).border;
+    return (border as Border?)?.top.color;
+  }
+
+  Color ink(WidgetTester tester) =>
+      IconTheme.of(tester.element(find.byType(Icon))).color!;
+
+  expectReadableInEveryTheme(
+    'every icon button',
+    () => Wrap(
+      children: [
+        for (final variant in RefractionButtonVariant.values)
+          for (final size in RefractionIconButtonSize.values)
+            RefractionIconButton(
+              icon: const Text('A'),
+              label: variant.name,
+              variant: variant,
+              size: size,
+              onPressed: () {},
+            ),
+        RefractionIconButton(
+          icon: const Text('A'),
+          label: 'on',
+          pressed: true,
+          onPressed: () {},
+        ),
+      ],
+    ),
+  );
+
+  testWidgets('every icon stands out from its fill, under the pointer too', (
+    tester,
+  ) async {
+    for (final MapEntry(key: name, value: data) in themeSweep.entries) {
+      for (final (variant, pressed) in [
+        for (final variant in RefractionButtonVariant.values) (variant, null),
+        (RefractionButtonVariant.ghost, true),
+      ]) {
+        await tester.pumpWidget(
+          app(
+            data: data,
+            RefractionIconButton(
+              icon: const Icon(Icons.add),
+              label: 'Add',
+              variant: variant,
+              pressed: pressed,
+              showTooltip: false,
+              onPressed: () {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        void check(String state) => expect(
+          ColorMath.contrast(
+            ink(tester),
+            Color.alphaBlend(square(tester).color!, data.colors.background),
+          ),
+          greaterThanOrEqualTo(3),
+          reason: '$name, ${variant.name}, $state',
+        );
+        check('at rest');
+        final mouse = await hover(tester, find.byType(RefractionIconButton));
+        check('under the pointer');
+        await mouse.removePointer();
+      }
+    }
+  });
+
+  testWidgets('a style beats the theme style, which beats the tokens', (
+    tester,
+  ) async {
+    const own = Color(0xFF112233);
+    const themed = Color(0xFF445566);
+    const every = Color(0xFF778899);
+    final tokens = RefractionThemeData.minimalLight().copyWith(
+      controlHeightMd: 40,
+    );
+    final everyButton = tokens.copyWith(
+      componentStyles: const [RefractionButtonStyle(background: every)],
+    );
+    final iconButtons = tokens.copyWith(
+      componentStyles: const [
+        RefractionButtonStyle(
+          background: every,
+          borderRadius: BorderRadius.zero,
+        ),
+        RefractionIconButtonStyle(
+          button: RefractionButtonStyle(background: themed),
+          sizes: {
+            RefractionIconButtonSize.md: RefractionIconButtonStyle(
+              dimension: 48,
+              iconSize: 24,
+            ),
+          },
+        ),
+      ],
+    );
+    for (final (data, style, fill, side, glyph) in [
+      (tokens, null, colors.primary, 40.0, 16.0),
+      (everyButton, null, every, 40.0, 16.0),
+      (iconButtons, null, themed, 48.0, 24.0),
+      (
+        iconButtons,
+        const RefractionIconButtonStyle(
+          button: RefractionButtonStyle(background: own),
+          iconSize: 20,
+        ),
+        own,
+        48.0,
+        // A size's correction wins over what holds for every size.
+        20.0,
+      ),
+    ]) {
+      await tester.pumpWidget(
+        app(
+          data: data,
+          RefractionIconButton(
+            icon: const Icon(Icons.add),
+            label: 'Add',
+            variant: RefractionButtonVariant.primary,
+            style: style,
+            onPressed: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(square(tester).color, fill);
+      expect(tester.getSize(find.byType(Container)), Size.square(side));
+      expect(tester.getSize(find.byType(Icon)), Size.square(glyph));
+    }
+    expect(square(tester).borderRadius, BorderRadius.zero);
+  });
+
+  testWidgets('what the button itself is given wins over its style', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(
+        RefractionIconButton(
+          icon: const Icon(Icons.add),
+          label: 'Add',
+          iconSize: 18,
+          style: const RefractionIconButtonStyle(iconSize: 30),
+          onPressed: () {},
+        ),
+      ),
+    );
+    expect(tester.getSize(find.byType(Icon)), const Size(18, 18));
+  });
+
+  testWidgets('a toggle that is on has colours of its own', (tester) async {
+    const fill = Color(0xFF112233);
+    const icon = Color(0xFFEEDDCC);
+    const edge = Color(0xFF445566);
+    await tester.pumpWidget(
+      app(
+        RefractionIconButton(
+          icon: const Icon(Icons.format_bold),
+          label: 'Bold',
+          pressed: true,
+          style: const RefractionIconButtonStyle(
+            pressedBackground: fill,
+            pressedForeground: icon,
+            pressedBorderColor: edge,
+          ),
+          onPressed: () {},
+        ),
+      ),
+    );
+    expect(square(tester).color, fill);
+    expect((square(tester).border! as Border).top.color, edge);
+    expect(ink(tester), icon);
+    // It is on already, so the pointer changes nothing.
+    await hover(tester, find.byType(RefractionIconButton));
+    expect(square(tester).color, fill);
+  });
+
+  testWidgets('a fill fades in without a flash of grey', (tester) async {
+    await tester.pumpWidget(
+      app(
+        RefractionIconButton(
+          icon: const Icon(Icons.search),
+          label: 'Search',
+          onPressed: () {},
+        ),
+      ),
+    );
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(find.byType(RefractionIconButton)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    final halfway = square(tester).color!;
+    expect(halfway.a, inExclusiveRange(0, 1));
+    expect(halfway.withValues(alpha: 1), colors.accent);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('a shadow lies around a fill one can see through, not under it', (
+    tester,
+  ) async {
+    const boundary = Key('boundary');
+    await tester.pumpWidget(
+      app(
+        RepaintBoundary(
+          key: boundary,
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: RefractionIconButton(
+              icon: const Icon(Icons.search),
+              label: 'Search',
+              minTapTarget: 0,
+              style: const RefractionIconButtonStyle(
+                button: RefractionButtonStyle(
+                  shadow: [
+                    BoxShadow(color: Color(0xFFFF0000), offset: Offset(0, 10)),
+                  ],
+                ),
+              ),
+              onPressed: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    final image = await tester.runAsync(
+      () => tester
+          .renderObject<RenderRepaintBoundary>(find.byKey(boundary))
+          .toImage(),
+    );
+    final bytes = (await tester.runAsync(image!.toByteData))!;
+    int alphaAt(int x, int y) => bytes.getUint8((y * image.width + x) * 4 + 3);
+    final middle = image.width ~/ 2;
+    // Low in the button, where the shadow would show, and just below it.
+    expect(alphaAt(middle, image.height - 20 - 4), 0);
+    expect(alphaAt(middle, image.height - 20 + 4), 255);
+    image.dispose();
+  });
 
   testWidgets('says its name once and is pressed by tap, Enter and Space', (
     tester,
@@ -124,6 +378,7 @@ void main() {
           ),
         ),
       );
+      await tester.pumpAndSettle();
       expect(
         tester.getSemantics(button),
         isSemantics(label: 'Bold', hasToggledState: true, isToggled: on),
@@ -151,6 +406,36 @@ void main() {
     expect(find.text('Search'), findsNothing);
   });
 
+  testWidgets('the tooltip looks like every other one', (tester) async {
+    const brand = Color(0xFF112233);
+    await tester.pumpWidget(
+      app(
+        RefractionTheme(
+          data: RefractionThemeData.minimalLight().copyWith(
+            componentStyles: const [
+              RefractionTooltipStyle(
+                background: brand,
+                maxWidth: 100,
+                textStyle: TextStyle(fontSize: 17),
+              ),
+            ],
+          ),
+          child: RefractionIconButton(
+            icon: const Icon(Icons.search),
+            label: 'Search in this project',
+            onPressed: () {},
+          ),
+        ),
+      ),
+    );
+    await hover(tester, find.byType(RefractionIconButton));
+    final tooltip = tester.widget<Tooltip>(find.byType(Tooltip));
+    expect((tooltip.decoration! as BoxDecoration).color, brand);
+    final text = find.text('Search in this project');
+    expect(tester.getSize(text).width, lessThanOrEqualTo(100));
+    expect(tester.widget<Text>(text).style?.fontSize, 17);
+  });
+
   testWidgets('the tooltip shows with the focus, and Escape hides it', (
     tester,
   ) async {
@@ -166,7 +451,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pumpAndSettle();
     expect(find.text('Search'), findsOneWidget);
-    expect((square(tester).border! as Border).top.color, colors.ring);
+    expect(ring(tester), colors.ring);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.text('Search'), findsNothing);

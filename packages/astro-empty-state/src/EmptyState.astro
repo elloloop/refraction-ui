@@ -7,10 +7,17 @@ import {
   emptyStateTitleClass,
   emptyStateDescriptionClass,
   emptyStateActionsClass,
+  type EmptyStateTitleLevel,
   type EmptyStateTone,
 } from '@refraction-ui/empty-state'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
+  /** Primary heading. With markup in it, use the slot of the same name. */
+  title?: string
+  /** Heading element of the title. Defaults to `h3`; pick the level that fits the page outline. */
+  as?: EmptyStateTitleLevel
+  /** Supporting copy. With markup in it, use the slot of the same name. */
+  description?: string
   /** Tone that tints the icon chip. Defaults to `neutral`. */
   tone?: EmptyStateTone
   /** Wrap the content in a bordered card surface. */
@@ -18,6 +25,9 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
 }
 
 const {
+  title,
+  as: Heading = 'h3',
+  description,
   tone = 'neutral',
   bordered = false,
   class: className,
@@ -31,7 +41,7 @@ const classes = cn(
 )
 ---
 
-<div class={classes} {...api.dataAttributes} {...props}>
+<div class={classes} {...{ ...api.dataAttributes, ...props }}>
   {
     Astro.slots.has('icon') && (
       <div aria-hidden="true" class={emptyStateIconChipVariants({ tone })}>
@@ -39,11 +49,11 @@ const classes = cn(
       </div>
     )
   }
-  <h3 class={emptyStateTitleClass}><slot name="title" /></h3>
+  <Heading class={emptyStateTitleClass}><slot name="title">{title}</slot></Heading>
   {
-    Astro.slots.has('description') && (
+    (description || Astro.slots.has('description')) && (
       <p class={emptyStateDescriptionClass}>
-        <slot name="description" />
+        <slot name="description">{description}</slot>
       </p>
     )
   }

@@ -2,10 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
+import '../internal/field_frame.dart';
+import '../internal/field_text.dart';
 import '../internal/shortcut_rows.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'button.dart';
 import 'dialog.dart';
+import 'input.dart';
 import 'keycap.dart';
 
 /// One shortcut that a [RefractionShortcutsDialog] lists.
@@ -79,6 +83,60 @@ class RefractionShortcutsDialogMessages {
       count == 1 ? '1 shortcut' : '$count shortcuts';
 }
 
+/// The look of a [RefractionShortcutsDialog], down to the pixel.
+///
+/// What [dialog] leaves out comes from the theme's own [RefractionDialogStyle],
+/// what [search] leaves out from its [RefractionInputStyle], and the rest from
+/// its tokens. The keys have the look of every [RefractionKeycap].
+class RefractionShortcutsDialogStyle
+    extends RefractionComponentStyle<RefractionShortcutsDialogStyle> {
+  /// The dialog itself: its fill, corners, title and so on.
+  final RefractionDialogStyle? dialog;
+
+  /// The search field.
+  final RefractionInputStyle? search;
+
+  /// How high the list is, on a screen with room for it.
+  final double? height;
+
+  /// The heading of a group, on top of the theme's caption text.
+  final TextStyle? headingStyle;
+
+  /// What a shortcut does, on top of the theme's body text.
+  final TextStyle? rowStyle;
+
+  /// The line between two rows.
+  final Color? dividerColor;
+
+  /// The room around a row.
+  final EdgeInsetsGeometry? rowPadding;
+
+  /// Creates a style. Everything is optional.
+  const RefractionShortcutsDialogStyle({
+    this.dialog,
+    this.search,
+    this.height,
+    this.headingStyle,
+    this.rowStyle,
+    this.dividerColor,
+    this.rowPadding,
+  });
+
+  @override
+  RefractionShortcutsDialogStyle merge(RefractionShortcutsDialogStyle? other) {
+    if (other == null) return this;
+    return RefractionShortcutsDialogStyle(
+      dialog: dialog?.merge(other.dialog) ?? other.dialog,
+      search: search?.merge(other.search) ?? other.search,
+      height: height ?? other.height,
+      headingStyle: other.headingStyle?.merge(headingStyle) ?? headingStyle,
+      rowStyle: other.rowStyle?.merge(rowStyle) ?? rowStyle,
+      dividerColor: dividerColor ?? other.dividerColor,
+      rowPadding: rowPadding ?? other.rowPadding,
+    );
+  }
+}
+
 /// Keyboard shortcut help: every shortcut, grouped, with a search.
 ///
 /// Around a screen, it opens on ⌘/ (Ctrl+/ on other keyboards) and on `?`,
@@ -112,6 +170,9 @@ class RefractionShortcutsDialog extends StatefulWidget {
   /// The words that it shows.
   final RefractionShortcutsDialogMessages messages;
 
+  /// The look of this one dialog, before the theme's own.
+  final RefractionShortcutsDialogStyle? style;
+
   /// Creates the help around [child].
   const RefractionShortcutsDialog({
     super.key,
@@ -121,6 +182,7 @@ class RefractionShortcutsDialog extends StatefulWidget {
     this.platform,
     this.groupOrder,
     this.messages = const RefractionShortcutsDialogMessages(),
+    this.style,
   });
 
   /// Opens the list. It closes on Escape, on a press outside and on its close
@@ -133,40 +195,48 @@ class RefractionShortcutsDialog extends StatefulWidget {
     List<String>? groupOrder,
     RefractionShortcutsDialogMessages messages =
         const RefractionShortcutsDialogMessages(),
-  }) => RefractionDialog.show<void>(
-    context: context,
-    title: Text(messages.title),
-    content: SizedBox(
-      width: 640,
-      height: 480,
-      child: _ShortcutList(
-        shortcuts: [
-          ...shortcuts,
-          if (listOpenShortcut)
-            for (final keys in const [
-              ['Mod', '/'],
-              ['?'],
-            ])
-              RefractionShortcutEntry(
-                keys: keys,
-                description: messages.openShortcut,
-              ),
-        ],
-        platform: platform ?? RefractionKeyPlatform.current,
-        groupOrder: groupOrder ?? [messages.generalGroup],
-        messages: messages,
-      ),
-    ),
-    actions: [
-      Builder(
-        builder: (context) => RefractionButton(
-          variant: RefractionButtonVariant.outline,
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(messages.close),
+    RefractionShortcutsDialogStyle? style,
+  }) {
+    final resolved = RefractionComponentStyle.resolve(context, style);
+    const wide = RefractionDialogStyle(maxWidth: 672);
+    final dialog = resolved?.dialog?.merge(wide) ?? wide;
+    return RefractionDialog.show<void>(
+      context: context,
+      style: dialog,
+      title: Text(messages.title),
+      content: SizedBox(
+        width: dialog.maxWidth,
+        height: resolved?.height ?? 480,
+        child: _ShortcutList(
+          shortcuts: [
+            ...shortcuts,
+            if (listOpenShortcut)
+              for (final keys in const [
+                ['Mod', '/'],
+                ['?'],
+              ])
+                RefractionShortcutEntry(
+                  keys: keys,
+                  description: messages.openShortcut,
+                ),
+          ],
+          platform: platform ?? RefractionKeyPlatform.current,
+          groupOrder: groupOrder ?? [messages.generalGroup],
+          messages: messages,
+          style: resolved,
         ),
       ),
-    ],
-  );
+      actions: [
+        Builder(
+          builder: (context) => RefractionButton(
+            variant: RefractionButtonVariant.outline,
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(messages.close),
+          ),
+        ),
+      ],
+    );
+  }
 
   @override
   State<RefractionShortcutsDialog> createState() =>
@@ -217,6 +287,7 @@ class _RefractionShortcutsDialogState extends State<RefractionShortcutsDialog> {
       platform: widget.platform,
       groupOrder: widget.groupOrder,
       messages: widget.messages,
+      style: widget.style,
     );
     return true;
   }
@@ -232,6 +303,7 @@ class _ShortcutList extends StatefulWidget {
     required this.platform,
     required this.groupOrder,
     required this.messages,
+    required this.style,
   });
 
   final List<RefractionShortcutEntry> shortcuts;
@@ -239,12 +311,30 @@ class _ShortcutList extends StatefulWidget {
   final List<String> groupOrder;
   final RefractionShortcutsDialogMessages messages;
 
+  /// A resolved one.
+  final RefractionShortcutsDialogStyle? style;
+
   @override
   State<_ShortcutList> createState() => _ShortcutListState();
 }
 
 class _ShortcutListState extends State<_ShortcutList> {
+  final _searchFocus = FocusNode();
   String _query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _searchFocus.addListener(_onSearchFocus);
+  }
+
+  @override
+  void dispose() {
+    _searchFocus.dispose();
+    super.dispose();
+  }
+
+  void _onSearchFocus() => setState(() {});
 
   bool get _apple => widget.platform == RefractionKeyPlatform.apple;
 
@@ -276,7 +366,14 @@ class _ShortcutListState extends State<_ShortcutList> {
   Widget build(BuildContext context) {
     final theme = context.refractionTheme;
     final colors = theme.colors;
-    final muted = theme.textStyle.copyWith(color: colors.mutedForeground);
+    final style = widget.style;
+    final muted = theme.resolvedTypography.body.copyWith(
+      color: colors.mutedForeground,
+    );
+    // The rows scroll away under the search, so it has the dialog's fill.
+    final fill =
+        RefractionComponentStyle.resolve(context, style?.dialog)?.background ??
+        colors.popover;
     // A heading is a String, a row under it a ShortcutRow.
     final items = <Object>[
       for (final (group, rows) in _sections()) ...[group, ...rows],
@@ -285,41 +382,26 @@ class _ShortcutListState extends State<_ShortcutList> {
       slivers: [
         SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Text(widget.messages.description, style: muted),
+            padding: EdgeInsets.only(bottom: theme.spacingLg),
+            child: Text(
+              widget.messages.description,
+              style: DefaultTextStyle.of(context).style,
+            ),
           ),
         ),
         PinnedHeaderSliver(
           child: ColoredBox(
-            color: colors.popover,
-            child: Semantics(
-              label: widget.messages.searchLabel,
-              child: TextField(
-                autofocus: true,
-                autocorrect: false,
-                onChanged: _search,
-                style: theme.textStyle.copyWith(color: colors.foreground),
-                decoration: InputDecoration(
-                  hintText: widget.messages.searchPlaceholder,
-                  hintStyle: muted,
-                  isDense: true,
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(theme.radiusMd),
-                    borderSide: BorderSide(color: colors.input),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(theme.radiusMd),
-                    borderSide: BorderSide(color: colors.ring, width: 2),
-                  ),
-                ),
-              ),
+            color: fill,
+            child: Padding(
+              padding: EdgeInsets.only(bottom: theme.spacingXs),
+              child: _searchField(context),
             ),
           ),
         ),
         if (items.isEmpty)
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 32),
+              padding: EdgeInsets.symmetric(vertical: theme.spacingXl * 2),
               child: Text(
                 widget.messages.empty,
                 style: muted,
@@ -330,17 +412,26 @@ class _ShortcutListState extends State<_ShortcutList> {
         SliverList.builder(
           itemCount: items.length,
           itemBuilder: (context, index) => switch (items[index]) {
-            final ShortcutRow row => _row(context, row),
+            final ShortcutRow row => _row(
+              context,
+              row,
+              last: index + 1 == items.length || items[index + 1] is String,
+            ),
             final heading => Semantics(
               header: true,
               child: Padding(
-                padding: const EdgeInsets.only(top: 20, bottom: 4),
+                padding: EdgeInsets.only(
+                  top: index == 0 ? theme.spacingMd : theme.spacingXl,
+                  bottom: theme.spacingXs,
+                ),
                 child: Text(
                   '$heading',
-                  style: muted.copyWith(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: theme.resolvedTypography.caption
+                      .copyWith(
+                        color: colors.mutedForeground,
+                        fontWeight: FontWeight.w600,
+                      )
+                      .merge(style?.headingStyle),
                 ),
               ),
             ),
@@ -350,9 +441,66 @@ class _ShortcutListState extends State<_ShortcutList> {
     );
   }
 
-  Widget _row(BuildContext context, ShortcutRow row) {
+  Widget _searchField(BuildContext context) {
     final theme = context.refractionTheme;
     final colors = theme.colors;
+    final style = RefractionComponentStyle.resolve(
+      context,
+      widget.style?.search,
+    );
+    final text = fieldText(
+      theme.resolvedTypography.body.merge(style?.textStyle),
+    );
+    return FieldFrame(
+      focused: _searchFocus.hasFocus,
+      disabled: false,
+      onTap: _searchFocus.requestFocus,
+      background: style?.background,
+      borderColor: style?.borderColor,
+      hoverBorderColor: style?.hoverBorderColor,
+      focusRingColor: style?.focusRingColor,
+      borderWidth: style?.borderWidth,
+      borderRadius: style?.borderRadius,
+      minHeight: style?.height ?? theme.controlHeightMd,
+      padding:
+          style?.padding ??
+          EdgeInsets.symmetric(
+            horizontal: theme.spacingMd,
+            vertical: theme.spacingXs,
+          ),
+      shadow: style?.shadow,
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              label: widget.messages.searchLabel,
+              child: TextField(
+                focusNode: _searchFocus,
+                autofocus: true,
+                autocorrect: false,
+                onChanged: _search,
+                style: text.copyWith(
+                  color: style?.foreground ?? colors.foreground,
+                ),
+                cursorColor: colors.primary,
+                decoration: InputDecoration.collapsed(
+                  hintText: widget.messages.searchPlaceholder,
+                  hintStyle: text.copyWith(
+                    color: style?.placeholderColor ?? colors.placeholder,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _row(BuildContext context, ShortcutRow row, {required bool last}) {
+    final theme = context.refractionTheme;
+    final colors = theme.colors;
+    final type = theme.resolvedTypography;
     final alternative = widget.messages.alternative;
     return MergeSemantics(
       child: Semantics(
@@ -362,40 +510,50 @@ class _ShortcutListState extends State<_ShortcutList> {
         excludeSemantics: true,
         child: Container(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(vertical: 8),
+          padding:
+              widget.style?.rowPadding ??
+              EdgeInsets.symmetric(vertical: theme.spacingSm),
           decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: colors.border)),
+            border: last || theme.borderWidth == 0
+                ? null
+                : Border(
+                    bottom: BorderSide(
+                      color: widget.style?.dividerColor ?? colors.border,
+                      width: theme.borderWidth,
+                    ),
+                  ),
           ),
           // The keys drop under the words when both do not fit on a line.
           child: Wrap(
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 16,
-            runSpacing: 8,
+            spacing: theme.spacingLg,
+            runSpacing: theme.spacingSm,
             children: [
               Text(
                 row.description,
-                style: theme.textStyle.copyWith(color: colors.foreground),
+                style: type.body
+                    .copyWith(color: colors.popoverForeground)
+                    .merge(widget.style?.rowStyle),
               ),
               Wrap(
                 crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                runSpacing: 4,
+                spacing: theme.spacingSm,
+                runSpacing: theme.spacingXs,
                 children: [
                   for (final (index, combo) in row.combos.indexed) ...[
                     if (index > 0)
                       Text(
                         alternative,
-                        style: theme.textStyle.copyWith(
+                        style: type.caption.copyWith(
                           color: colors.mutedForeground,
-                          fontSize: 12,
                         ),
                       ),
                     Wrap(
                       // A combination reads left to right in any language.
                       textDirection: TextDirection.ltr,
-                      spacing: 4,
-                      runSpacing: 4,
+                      spacing: theme.spacingXs,
+                      runSpacing: theme.spacingXs,
                       children: [
                         for (final key in combo)
                           RefractionKeycap(

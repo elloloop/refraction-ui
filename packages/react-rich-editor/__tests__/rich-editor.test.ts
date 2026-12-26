@@ -31,11 +31,11 @@ function type(editor: ReturnType<typeof createEditor>, text: string) {
 }
 
 describe('react-rich-editor adapter module', () => {
-  it('loads and currently exports no components (coming soon)', async () => {
+  it('exports the shared look, and no component yet (coming soon)', async () => {
     const mod = await import('../src/index.js')
-    // The adapter is a structured stub; when the component lands this test
-    // should be replaced with real adapter tests.
-    expect(Object.keys(mod)).toHaveLength(0)
+    // The adapter has no component; when one lands, real adapter tests
+    // replace this one.
+    expect(Object.keys(mod).sort()).toEqual(['richEditorTokens', 'richEditorVariants'])
   })
 })
 

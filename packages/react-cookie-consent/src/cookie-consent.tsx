@@ -1,5 +1,31 @@
 import * as React from 'react'
 import { cn } from '@refraction-ui/shared'
+import {
+  cookieConsentBackButtonClass,
+  cookieConsentBadgeClass,
+  cookieConsentCategoryClass,
+  cookieConsentClass,
+  cookieConsentDescriptionClass,
+  cookieConsentDetailClass,
+  cookieConsentHeaderClass,
+  cookieConsentIconClass,
+  cookieConsentLabelClass,
+  cookieConsentLinkClass,
+  cookieConsentListClass,
+  cookieConsentOutlineButtonClass,
+  cookieConsentPanelClass,
+  cookieConsentPositionClass,
+  cookieConsentPrimaryButtonClass,
+  cookieConsentPromptActionsClass,
+  cookieConsentPromptClass,
+  cookieConsentQuietButtonClass,
+  cookieConsentSettingsActionsClass,
+  cookieConsentSettingsClass,
+  cookieConsentSwitchClass,
+  cookieConsentSwitchThumbClass,
+  cookieConsentTextClass,
+  cookieConsentTitleClass,
+} from '@refraction-ui/cookie-consent'
 import type { UseCookieConsentResult } from './use-cookie-consent.js'
 
 const h = React.createElement
@@ -17,30 +43,22 @@ export interface CookieConsentProps {
   className?: string
 }
 
-const btnBase = 'inline-flex items-center justify-center rounded-lg px-3.5 py-2 text-sm font-medium transition-colors'
-const btnPrimary = cn(btnBase, 'bg-primary text-primary-foreground hover:opacity-90')
-const btnGhost = cn(btnBase, 'border border-border hover:bg-accent')
-const btnLink = 'text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline'
-
 /** A compact switch toggle. Required categories render a static "Always on". */
 function Toggle({
   checked,
   disabled,
   onChange,
   label,
+  describedBy,
 }: {
   checked: boolean
   disabled?: boolean
   onChange: (v: boolean) => void
   label: string
+  describedBy?: string
 }) {
-  if (disabled) {
-    return h(
-      'span',
-      { className: 'rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground' },
-      'Always on',
-    )
-  }
+  if (disabled) return h('span', { className: cookieConsentBadgeClass }, 'Always on')
+  const way = checked ? 'on' : 'off'
   return h(
     'button',
     {
@@ -48,27 +66,16 @@ function Toggle({
       role: 'switch',
       'aria-checked': checked,
       'aria-label': label,
+      'aria-describedby': describedBy,
       onClick: () => onChange(!checked),
-      className: cn(
-        'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors',
-        checked ? 'bg-primary' : 'bg-muted',
-      ),
+      className: cookieConsentSwitchClass[way],
     },
-    h('span', {
-      className: cn(
-        'inline-block h-4 w-4 transform rounded-full bg-background shadow transition-transform',
-        checked ? 'translate-x-[1.125rem]' : 'translate-x-0.5',
-      ),
-    }),
+    h('span', { className: cookieConsentSwitchThumbClass[way] }),
   )
 }
 
 function CookieIcon() {
-  return h(
-    'div',
-    { className: 'flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-xl', 'aria-hidden': true },
-    '🍪',
-  )
+  return h('div', { className: cookieConsentIconClass, 'aria-hidden': true }, '🍪')
 }
 
 /**
@@ -87,73 +94,87 @@ export const CookieConsent = React.forwardRef<HTMLDivElement, CookieConsentProps
   }: CookieConsentProps, ref) {
   const { state, acceptAll, rejectAll, savePreferences, setPreference } = consent
   const [settings, setSettings] = React.useState(false)
+  const id = React.useId()
+  const customizeRef = React.useRef<HTMLButtonElement>(null)
+  const settingsTitleRef = React.useRef<HTMLParagraphElement>(null)
+
+  // The button that was pressed goes away with its view, so the focus moves
+  // into the other one instead of falling back to the page.
+  const turned = React.useRef(false)
+  const turnTo = (view: boolean) => {
+    turned.current = true
+    setSettings(view)
+  }
+  React.useEffect(() => {
+    if (!turned.current) return
+    turned.current = false
+    ;(settings ? settingsTitleRef.current : customizeRef.current)?.focus()
+  }, [settings])
 
   if (!state.open) return null
 
-  const wrapper = cn('fixed inset-x-0 z-50 p-4', position === 'bottom' ? 'bottom-0' : 'top-0', className)
-  const panel = 'mx-auto max-w-2xl overflow-hidden rounded-2xl border border-border bg-background shadow-lg'
-
   const policy = policyUrl
-    ? h('a', { href: policyUrl, target: '_blank', rel: 'noreferrer', className: cn(btnLink, 'whitespace-nowrap') }, policyLabel)
+    ? h('a', { href: policyUrl, target: '_blank', rel: 'noreferrer', className: cookieConsentLinkClass }, policyLabel)
     : null
 
   // — compact prompt —
   const promptView = h(
     'div',
-    { className: 'flex flex-col gap-4 p-5 sm:flex-row sm:items-center' },
+    { className: cookieConsentPromptClass },
     h(CookieIcon),
     h(
       'div',
-      { className: 'min-w-0 flex-1' },
-      h('p', { className: 'text-sm font-semibold' }, title),
+      { className: cookieConsentTextClass },
+      h('p', { className: cookieConsentTitleClass }, title),
       h(
         'p',
-        { className: 'mt-0.5 text-sm leading-relaxed text-muted-foreground' },
+        { className: cookieConsentDescriptionClass },
         description,
         policy ? h(React.Fragment, null, ' ', policy) : null,
       ),
     ),
     h(
       'div',
-      { className: 'flex flex-wrap items-center gap-2 sm:shrink-0' },
-      h('button', { type: 'button', className: btnLink, onClick: () => setSettings(true) }, 'Customize'),
-      h('button', { type: 'button', className: btnGhost, onClick: () => rejectAll() }, 'Reject all'),
-      h('button', { type: 'button', className: btnPrimary, onClick: () => acceptAll() }, 'Accept all'),
+      { className: cookieConsentPromptActionsClass },
+      h('button', { ref: customizeRef, type: 'button', className: cookieConsentQuietButtonClass, onClick: () => turnTo(true) }, 'Customize'),
+      h('button', { type: 'button', className: cookieConsentOutlineButtonClass, onClick: () => rejectAll() }, 'Reject all'),
+      h('button', { type: 'button', className: cookieConsentPrimaryButtonClass, onClick: () => acceptAll() }, 'Accept all'),
     ),
   )
 
   // — settings —
   const settingsView = h(
     'div',
-    { className: 'p-5' },
+    { className: cookieConsentSettingsClass },
     h(
       'div',
-      { className: 'flex items-center gap-3' },
+      { className: cookieConsentHeaderClass },
       h(CookieIcon),
       h(
         'div',
-        null,
-        h('p', { className: 'text-sm font-semibold' }, 'Cookie preferences'),
-        h('p', { className: 'text-xs text-muted-foreground' }, 'Toggle the categories you want to allow.'),
+        { className: cookieConsentTextClass },
+        h('p', { ref: settingsTitleRef, tabIndex: -1, className: cookieConsentTitleClass }, 'Cookie preferences'),
+        h('p', { className: cookieConsentDetailClass }, 'Toggle the categories you want to allow.'),
       ),
     ),
     h(
       'div',
-      { className: 'mt-4 space-y-2' },
+      { className: cookieConsentListClass },
       ...state.categories.map((cat) =>
         h(
           'div',
-          { key: cat.id, className: 'flex items-center justify-between gap-4 rounded-xl border border-border p-3' },
+          { key: cat.id, className: cookieConsentCategoryClass },
           h(
             'div',
-            { className: 'min-w-0' },
-            h('p', { className: 'text-sm font-medium' }, cat.label),
-            cat.description ? h('p', { className: 'mt-0.5 text-xs text-muted-foreground' }, cat.description) : null,
+            { className: cookieConsentTextClass },
+            h('p', { className: cookieConsentLabelClass }, cat.label),
+            cat.description ? h('p', { id: `${id}-${cat.id}`, className: cookieConsentDetailClass }, cat.description) : null,
           ),
           h(Toggle, {
             checked: !!state.preferences[cat.id],
             disabled: cat.required,
             label: cat.label,
+            describedBy: cat.description ? `${id}-${cat.id}` : undefined,
             onChange: (v: boolean) => setPreference(cat.id, v),
           }),
         ),
@@ -161,17 +182,23 @@ export const CookieConsent = React.forwardRef<HTMLDivElement, CookieConsentProps
     ),
     h(
       'div',
-      { className: 'mt-4 flex flex-wrap items-center gap-2' },
-      h('button', { type: 'button', className: btnLink, onClick: () => setSettings(false) }, '← Back'),
-      h('button', { type: 'button', className: cn(btnGhost, 'sm:ml-auto'), onClick: () => acceptAll() }, 'Accept all'),
-      h('button', { type: 'button', className: btnPrimary, onClick: () => savePreferences(state.preferences) }, 'Save preferences'),
+      { className: cookieConsentSettingsActionsClass },
+      h('button', { type: 'button', className: cookieConsentBackButtonClass, onClick: () => turnTo(false) }, '← Back'),
+      h('button', { type: 'button', className: cookieConsentOutlineButtonClass, onClick: () => acceptAll() }, 'Accept all'),
+      h('button', { type: 'button', className: cookieConsentPrimaryButtonClass, onClick: () => savePreferences(state.preferences) }, 'Save preferences'),
     ),
   )
 
   return h(
     'div',
-    { ref, className: wrapper, role: 'dialog', 'aria-label': 'Cookie consent', 'aria-modal': false },
-    h('div', { className: panel }, settings ? settingsView : promptView),
+    {
+      ref,
+      className: cn(cookieConsentClass, cookieConsentPositionClass[position], className),
+      role: 'dialog',
+      'aria-label': 'Cookie consent',
+      'aria-modal': false,
+    },
+    h('div', { className: cookieConsentPanelClass }, settings ? settingsView : promptView),
   )
   },
 )

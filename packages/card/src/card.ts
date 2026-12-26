@@ -1,7 +1,7 @@
 import type { AccessibilityProps } from '@refraction-ui/shared'
 
 /**
- * Visual tone of a card (issue #485).
+ * Visual tone of a card.
  * - `default` — the standard surface (activates the `--rfr-card-*` contract).
  * - `subtle` — a lower-emphasis container on the subtle surface token.
  * - `tertiary` — a tinted second-brand-accent card.

@@ -44,7 +44,7 @@ describe('LevelBars (SSR)', () => {
 
   it('uses the semantic colour token class and no raw colour', () => {
     const html = renderToString(<LevelBars levels={[0.5]} color="success" />)
-    expect(html).toContain('bg-success')
+    expect(html).toContain('var(--rfr-level-bars-success-bg,hsl(var(--success)))')
     expect(html).toContain('data-color="success"')
     expect(html).not.toMatch(/#[0-9a-f]{3,6}|rgb\(/i)
   })

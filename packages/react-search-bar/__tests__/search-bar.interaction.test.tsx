@@ -215,6 +215,13 @@ describe('loading spinner', () => {
     expect(spinner()).toBeNull()
   })
 
+  it('shows the clear button and no spinner while typing without `onSearch`', () => {
+    render(<SearchBar onValueChange={() => {}} />)
+    typeText('ab')
+    expect(spinner()).toBeNull()
+    expect(clearButton()).not.toBeNull()
+  })
+
   it('renders the spinner immediately when loading is set', () => {
     render(React.createElement(SearchBar, { loading: true }))
     expect(spinner()).not.toBeNull()
@@ -244,6 +251,28 @@ describe('clear button', () => {
     click(clearButton()!)
     expect(input().value).toBe('')
     expect(onValueChange).toHaveBeenLastCalledWith('')
+  })
+
+  it.each(['disabled', 'readOnly'])('is not there while the bar is %s', (state) => {
+    render(React.createElement(SearchBar, { defaultValue: 'abc', [state]: true }))
+    expect(clearButton()).toBeNull()
+  })
+
+  it('makes way for the spinner while `loading` is on, whenever that starts', () => {
+    render(React.createElement(SearchBar, { defaultValue: 'abc' }))
+    expect(clearButton()).not.toBeNull()
+    render(React.createElement(SearchBar, { defaultValue: 'abc', loading: true }))
+    expect(clearButton()).toBeNull()
+    expect(document.querySelector('[aria-label="Loading"]')).not.toBeNull()
+    render(React.createElement(SearchBar, { defaultValue: 'abc' }))
+    expect(clearButton()).not.toBeNull()
+  })
+
+  it('clicking it puts the focus back into the input', () => {
+    render(React.createElement(SearchBar, { defaultValue: 'abc' }))
+    act(() => clearButton()!.focus())
+    click(clearButton()!)
+    expect(document.activeElement).toBe(input())
   })
 
   it('clicking it hides the clear button again', () => {
@@ -332,6 +361,12 @@ describe('suggestions', () => {
     expect(listbox()!.textContent).toContain('Apricot')
   })
 
+  it('opens the results from the bar itself, so they lie right below it', () => {
+    renderWithSuggestions({ defaultValue: 'a', className: 'my-search' })
+    expect(listbox()!.parentElement).toBe(input().parentElement)
+    expect(listbox()!.parentElement!.classList).toContain('my-search')
+  })
+
   it('removes the results list after clearing', () => {
     renderWithSuggestions()
     typeText('a')
@@ -359,10 +394,227 @@ describe('suggestions', () => {
     expect(onPick).toHaveBeenCalledTimes(1)
   })
 
+  describe('with the keyboard', () => {
+    const highlighted = () => container.querySelector('[role="option"][aria-selected="true"]')
+    const named = () => document.getElementById(input().getAttribute('aria-activedescendant') ?? '')
+
+    it('the arrows go through the rows that can be chosen, and the focus stays in the field', () => {
+      render(
+        React.createElement(
+          SearchBar,
+          { defaultValue: 'a' },
+          React.createElement(
+            SearchResults,
+            null,
+            React.createElement(SearchResultItem, null, 'Apple'),
+            React.createElement(SearchResultItem, { 'aria-disabled': true }, 'Avocado'),
+            React.createElement(SearchResultItem, { id: 'mine' }, 'Apricot'),
+          ),
+        ),
+      )
+      input().focus()
+      expect(highlighted()).toBeNull()
+      keyDown('ArrowDown')
+      expect(highlighted()?.textContent).toBe('Apple')
+      expect(highlighted()?.hasAttribute('data-highlighted')).toBe(true)
+      expect(named()).toBe(highlighted())
+      keyDown('ArrowDown')
+      expect(highlighted()?.textContent).toBe('Apricot')
+      expect(input().getAttribute('aria-activedescendant')).toBe('mine')
+      keyDown('ArrowDown')
+      expect(highlighted()?.textContent).toBe('Apple')
+      keyDown('ArrowUp')
+      expect(highlighted()?.textContent).toBe('Apricot')
+      expect(container.querySelectorAll('[aria-selected="true"]')).toHaveLength(1)
+      expect(document.activeElement).toBe(input())
+    })
+
+    it('Enter picks the highlighted row, and searches when there is none', () => {
+      const onSearch = vi.fn()
+      const onPick = vi.fn()
+      render(
+        React.createElement(
+          SearchBar,
+          { defaultValue: 'a', onSearch },
+          React.createElement(
+            SearchResults,
+            null,
+            React.createElement(SearchResultItem, { onClick: onPick }, 'Apple'),
+          ),
+        ),
+      )
+      keyDown('ArrowDown')
+      keyDown('Enter')
+      expect(onPick).toHaveBeenCalledTimes(1)
+      expect(onSearch).not.toHaveBeenCalled()
+      expect(highlighted()).toBeNull()
+      expect(input().hasAttribute('aria-activedescendant')).toBe(false)
+      keyDown('Enter')
+      expect(onPick).toHaveBeenCalledTimes(1)
+      expect(onSearch).toHaveBeenCalledWith('a')
+    })
+
+    it('typing on takes the highlight away', () => {
+      renderWithSuggestions({ defaultValue: 'a' })
+      keyDown('ArrowDown')
+      expect(highlighted()).not.toBeNull()
+      setValue('ap')
+      expect(highlighted()).toBeNull()
+      expect(input().hasAttribute('aria-activedescendant')).toBe(false)
+    })
+
+    it('leaves a hidden list alone, and a row that hides its list keeps no highlight', () => {
+      const onPick = vi.fn(() => {
+        listbox()!.hidden = true
+      })
+      render(
+        React.createElement(
+          SearchBar,
+          { defaultValue: 'a' },
+          React.createElement(
+            SearchResults,
+            null,
+            React.createElement(SearchResultItem, { onClick: onPick }, 'Apple'),
+          ),
+        ),
+      )
+      keyDown('ArrowDown')
+      keyDown('Enter')
+      expect(onPick).toHaveBeenCalledTimes(1)
+      expect(highlighted()).toBeNull()
+      keyDown('ArrowDown')
+      expect(highlighted()).toBeNull()
+    })
+
+    it("tells the page's own handler first, which can keep a key", () => {
+      const onKeyDown = vi.fn((event: React.KeyboardEvent) => event.preventDefault())
+      renderWithSuggestions({ defaultValue: 'a', onKeyDown })
+      keyDown('ArrowDown')
+      expect(onKeyDown).toHaveBeenCalledTimes(1)
+      expect(highlighted()).toBeNull()
+    })
+  })
+
   it('input aria-controls points at the rendered list id', () => {
     renderWithSuggestions({ defaultValue: 'a' })
     const controls = input().getAttribute('aria-controls')
     expect(controls).toBeTruthy()
     expect(listbox()!.id).toBe(controls)
+  })
+})
+
+describe('recent searches', () => {
+  const recentSearches = ['refund', 'invite']
+
+  function focus() {
+    act(() => input().focus())
+  }
+
+  const rows = () => Array.from(container.querySelectorAll<HTMLElement>('[role="option"]'))
+
+  it('open while the empty field has the focus, and close with it', () => {
+    render(<SearchBar recentSearches={recentSearches} />)
+    expect(listbox()).toBeNull()
+    focus()
+    expect(listbox()!.getAttribute('aria-label')).toBe('Recent searches')
+    expect(rows().map((row) => row.textContent)).toEqual(recentSearches)
+    expect(input().getAttribute('aria-expanded')).toBe('true')
+    expect(input().getAttribute('aria-controls')).toBe(listbox()!.id)
+    act(() => input().blur())
+    expect(listbox()).toBeNull()
+    expect(input().getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('make room for the results once something is typed, and come back when it is gone', () => {
+    render(
+      <SearchBar recentSearches={recentSearches} recentLabel="Before">
+        <SearchResults aria-label="Results">
+          <SearchResultItem>Apple</SearchResultItem>
+        </SearchResults>
+      </SearchBar>,
+    )
+    focus()
+    setValue('a')
+    expect(container.querySelectorAll('[role="listbox"]')).toHaveLength(1)
+    expect(listbox()!.getAttribute('aria-label')).toBe('Results')
+    setValue('')
+    expect(listbox()!.getAttribute('aria-label')).toBe('Before')
+  })
+
+  it('search again at once when one is chosen', () => {
+    const onSearch = vi.fn()
+    const onValueChange = vi.fn()
+    render(<SearchBar recentSearches={recentSearches} onSearch={onSearch} onValueChange={onValueChange} />)
+    focus()
+    click(rows()[1])
+    expect(input().value).toBe('invite')
+    expect(onValueChange).toHaveBeenCalledWith('invite')
+    expect(onSearch).toHaveBeenCalledExactlyOnceWith('invite')
+    expect(listbox()).toBeNull()
+    expect(spinner()).toBeNull()
+  })
+
+  it('go through with the arrow keys, and Escape closes them', () => {
+    const onSearch = vi.fn()
+    render(<SearchBar recentSearches={recentSearches} onSearch={onSearch} />)
+    focus()
+    keyDown('Escape')
+    expect(listbox()).toBeNull()
+    keyDown('ArrowDown')
+    expect(listbox()).not.toBeNull()
+    keyDown('ArrowDown')
+    expect(input().getAttribute('aria-activedescendant')).toBe(rows()[0].id)
+    keyDown('Enter')
+    expect(input().value).toBe('refund')
+    expect(onSearch).toHaveBeenCalledExactlyOnceWith('refund')
+  })
+
+  it('stay away from a field that cannot be changed', () => {
+    render(<SearchBar recentSearches={recentSearches} readOnly />)
+    focus()
+    expect(listbox()).toBeNull()
+  })
+
+  it("leave the page's own handlers in place", () => {
+    const onFocus = vi.fn()
+    const onBlur = vi.fn()
+    render(<SearchBar recentSearches={recentSearches} onFocus={onFocus} onBlur={onBlur} />)
+    focus()
+    act(() => input().blur())
+    expect(onFocus).toHaveBeenCalledTimes(1)
+    expect(onBlur).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('what the field is to a screen reader', () => {
+  const said = () => ['role', 'aria-expanded', 'aria-controls', 'aria-autocomplete'].map((name) => input().getAttribute(name))
+
+  it('is a search field without a list, also once something is typed', () => {
+    render(<SearchBar />)
+    setValue('a')
+    expect(said()).toEqual(['searchbox', null, null, null])
+  })
+
+  it('is a combobox as long as it has a list, however deep', () => {
+    const List = () => (
+      <SearchResults aria-label="Results">
+        <SearchResultItem>Apple</SearchResultItem>
+      </SearchResults>
+    )
+    render(<SearchBar defaultValue="a"><List /></SearchBar>)
+    expect(said()).toEqual(['combobox', 'true', listbox()!.id, 'list'])
+    render(<SearchBar defaultValue="a">{null}</SearchBar>)
+    expect(said()).toEqual(['searchbox', null, null, null])
+  })
+
+  it('is a closed combobox while something is typed over its recent searches', () => {
+    render(<SearchBar recentSearches={['refund']} />)
+    setValue('a')
+    expect(said()).toEqual(['combobox', 'false', null, 'list'])
+  })
+
+  it("can name a list of the page's own", () => {
+    render(<SearchBar role="combobox" aria-expanded={false} aria-controls="places" />)
+    expect(said()).toEqual(['combobox', 'false', 'places', null])
   })
 })

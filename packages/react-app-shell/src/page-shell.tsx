@@ -1,6 +1,10 @@
 import * as React from 'react'
 import {
   createPageShell,
+  pageShellNavVariants,
+  pageShellSectionStyles,
+  pageShellFooterStyles,
+  pageShellFooterGridVariants,
   type PageShellConfig,
   type SectionConfig,
   type PageShellAPI,
@@ -80,17 +84,15 @@ export interface PageShellNavProps {
 function Nav({ children, className }: PageShellNavProps) {
   const { api } = usePageShell()
 
-  const stickyClass = api.config.navSticky ? 'sticky top-0 z-40' : ''
-  const transparentClass = api.config.navTransparent ? 'bg-transparent' : 'bg-background border-b'
-
   return React.createElement(
     'nav',
     {
       ...api.navAriaProps,
       className: cn(
-        'flex items-center h-[var(--page-nav-height)] px-4 sm:px-6 lg:px-8',
-        stickyClass,
-        transparentClass,
+        pageShellNavVariants({
+          sticky: api.config.navSticky ? 'true' : 'false',
+          transparent: api.config.navTransparent ? 'true' : 'false',
+        }),
         className,
       ),
     },
@@ -122,7 +124,7 @@ function Section({
   return React.createElement(
     'section',
     {
-      className: cn('py-12', sectionClasses, className),
+      className: cn(pageShellSectionStyles, sectionClasses, className),
     },
     children,
   )
@@ -146,18 +148,13 @@ function Footer({ children, className, columns }: PageShellFooterProps) {
     'footer',
     {
       ...api.footerAriaProps,
-      className: cn(
-        'border-t bg-muted py-12 px-4 sm:px-6 lg:px-8',
-        className,
-      ),
+      className: cn(pageShellFooterStyles, className),
     },
     React.createElement(
       'div',
       {
-        className: `mx-auto max-w-[var(--page-max-width)] grid gap-8`,
-        style: {
-          gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
-        },
+        className: pageShellFooterGridVariants({ columns: cols > 1 ? 'many' : 'one' }),
+        style: { '--page-footer-grid': `repeat(${cols}, minmax(0, 1fr))` } as React.CSSProperties,
       },
       children,
     ),

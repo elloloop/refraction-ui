@@ -31,8 +31,11 @@ export interface ToastAction {
   onClick: () => void
 }
 
-/** Options accepted by `toast(message, opts)`. Every field is optional. */
-export interface ToastOptions {
+/**
+ * Options accepted by `toast(message, opts)`. Every field is optional. `Icon`
+ * is what the adapter can draw, such as a React node.
+ */
+export interface ToastOptions<Icon = never> {
   /** Visual variant (default: `'default'`). */
   variant?: ToastVariant
   /** Auto-dismiss duration in ms (default: `DEFAULT_TOAST_DURATION`). `0` keeps the toast until it is dismissed. */
@@ -41,6 +44,12 @@ export interface ToastOptions {
   title?: string
   /** An action button, such as "Undo". */
   action?: ToastAction
+  /**
+   * Drawn in place of the icon of the variant. `false` leaves the icon out:
+   * then say the status in words, because color alone does not tell it to
+   * everyone.
+   */
+  icon?: Icon | false
 }
 
 /** Icon name for each toast variant — non-color indicator for colorblind safety */
@@ -201,7 +210,7 @@ export function getToastAnnouncement(
 }
 
 /** Entry in the toast manager */
-export interface ToastEntry {
+export interface ToastEntry<Icon = never> {
   id: string
   message: string
   variant: ToastVariant
@@ -211,11 +220,13 @@ export interface ToastEntry {
   title?: string
   /** The toast's action button, when set. */
   action?: ToastAction
+  /** Drawn in place of the icon of the variant, when set; `false` for no icon. */
+  icon?: Icon | false
 }
 
-export interface ToastManagerAPI {
+export interface ToastManagerAPI<Icon = never> {
   /** Add a new toast. Returns the toast id. */
-  toast(message: string, opts?: ToastOptions): string
+  toast(message: string, opts?: ToastOptions<Icon>): string
   /** Dismiss a toast by id */
   dismiss(id: string): void
   /**
@@ -230,9 +241,9 @@ export interface ToastManagerAPI {
    */
   resume(id: string): void
   /** Current toast list (read-only) */
-  readonly toasts: ReadonlyArray<ToastEntry>
+  readonly toasts: ReadonlyArray<ToastEntry<Icon>>
   /** Subscribe to toast list changes. Returns unsubscribe function. */
-  subscribe(fn: (toasts: ReadonlyArray<ToastEntry>) => void): () => void
+  subscribe(fn: (toasts: ReadonlyArray<ToastEntry<Icon>>) => void): () => void
 }
 
 export interface ToastManagerConfig {
@@ -247,11 +258,13 @@ interface Countdown {
   startedAt: number
 }
 
-export function createToastManager(config: ToastManagerConfig = {}): ToastManagerAPI {
+export function createToastManager<Icon = never>(
+  config: ToastManagerConfig = {},
+): ToastManagerAPI<Icon> {
   // Injection boundary: ambient time is the default; inject `now` for deterministic createdAt.
   const now = config.now ?? (() => Date.now())
-  let toasts: ToastEntry[] = []
-  const listeners = new Set<(toasts: ReadonlyArray<ToastEntry>) => void>()
+  let toasts: ToastEntry<Icon>[] = []
+  const listeners = new Set<(toasts: ReadonlyArray<ToastEntry<Icon>>) => void>()
   const countdowns = new Map<string, Countdown>()
 
   function notify(): void {
@@ -294,11 +307,11 @@ export function createToastManager(config: ToastManagerConfig = {}): ToastManage
     startCountdown(id, countdown)
   }
 
-  function toast(message: string, opts: ToastOptions = {}): string {
+  function toast(message: string, opts: ToastOptions<Icon> = {}): string {
     const id = generateId('rfr-toast')
     const duration = opts.duration ?? DEFAULT_TOAST_DURATION
 
-    const entry: ToastEntry = {
+    const entry: ToastEntry<Icon> = {
       id,
       message,
       variant: opts.variant ?? 'default',
@@ -306,6 +319,7 @@ export function createToastManager(config: ToastManagerConfig = {}): ToastManage
       createdAt: now(),
       ...(opts.title !== undefined && { title: opts.title }),
       ...(opts.action !== undefined && { action: opts.action }),
+      ...(opts.icon !== undefined && { icon: opts.icon }),
     }
 
     toasts = [...toasts, entry]
@@ -320,7 +334,7 @@ export function createToastManager(config: ToastManagerConfig = {}): ToastManage
     return id
   }
 
-  function subscribe(fn: (toasts: ReadonlyArray<ToastEntry>) => void): () => void {
+  function subscribe(fn: (toasts: ReadonlyArray<ToastEntry<Icon>>) => void): () => void {
     listeners.add(fn)
     return () => {
       listeners.delete(fn)

@@ -39,7 +39,7 @@ describe('SwatchPicker', () => {
     expect(group.getAttribute('aria-label')).toBe('Colour')
     expect(radios().map((radio) => [radio.getAttribute('aria-label'), radio.checked])).toEqual([['Gray', false], ['Red', true], ['Blue', false]])
     expect(container.querySelectorAll('svg')).toHaveLength(1)
-    expect(radios()[1].nextElementSibling!.className).toContain('ring-foreground')
+    expect(radios()[1].nextElementSibling!.className).toContain('[outline:2px_solid_var(--rfr-swatch-picker-border-checked,hsl(var(--foreground)))]')
     expect(radios()[1].nextElementSibling!.className).toContain('bg-destructive')
   })
 

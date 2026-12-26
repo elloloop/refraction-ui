@@ -3,6 +3,8 @@
 // Change ANY value here and it reflects across ALL pages.
 // ============================================================
 
+import { siteFile } from '@/app/components/site-files'
+
 export const features = [
   {
     title: 'Stories',
@@ -43,14 +45,14 @@ export const features = [
 ]
 
 export const stories = [
-  { name: 'Your Story', avatar: <img src="/assets/people/ea/ea-4-portrait.jpg" className="w-full h-full object-cover rounded-full" alt="You" />, isOwn: true, seen: false },
-  { name: 'sophia_art', avatar: <img src="/assets/people/eu/eu-3-portrait.jpg" className="w-full h-full object-cover rounded-full" alt="SA" />, isOwn: false, seen: false },
-  { name: 'mike.travels', avatar: <img src="/assets/people/af/af-1-portrait.jpg" className="w-full h-full object-cover rounded-full" alt="MT" />, isOwn: false, seen: false },
-  { name: 'cooking_with_j', avatar: <img src="/assets/people/am/am-2-portrait.jpg" className="w-full h-full object-cover rounded-full" alt="CJ" />, isOwn: false, seen: false },
-  { name: 'fit.emma', avatar: <img src="/assets/people/ea/ea-2-portrait.jpg" className="w-full h-full object-cover rounded-full" alt="FE" />, isOwn: false, seen: true },
-  { name: 'alex.dev', avatar: <img src="/assets/people/sa/sa-1-portrait.jpg" className="w-full h-full object-cover rounded-full" alt="AD" />, isOwn: false, seen: false },
-  { name: 'natalie.photo', avatar: <img src="/assets/people/me/me-1-portrait.jpg" className="w-full h-full object-cover rounded-full" alt="NP" />, isOwn: false, seen: true },
-  { name: 'james_music', avatar: <img src="/assets/people/eu/eu-1-portrait.jpg" className="w-full h-full object-cover rounded-full" alt="JM" />, isOwn: false, seen: true },
+  { name: 'Your Story', avatar: <img src={siteFile('assets/people/ea/ea-4-portrait.jpg')} className="w-full h-full object-cover rounded-full" alt="You" />, isOwn: true, seen: false },
+  { name: 'sophia_art', avatar: <img src={siteFile('assets/people/eu/eu-3-portrait.jpg')} className="w-full h-full object-cover rounded-full" alt="SA" />, isOwn: false, seen: false },
+  { name: 'mike.travels', avatar: <img src={siteFile('assets/people/af/af-1-portrait.jpg')} className="w-full h-full object-cover rounded-full" alt="MT" />, isOwn: false, seen: false },
+  { name: 'cooking_with_j', avatar: <img src={siteFile('assets/people/am/am-2-portrait.jpg')} className="w-full h-full object-cover rounded-full" alt="CJ" />, isOwn: false, seen: false },
+  { name: 'fit.emma', avatar: <img src={siteFile('assets/people/ea/ea-2-portrait.jpg')} className="w-full h-full object-cover rounded-full" alt="FE" />, isOwn: false, seen: true },
+  { name: 'alex.dev', avatar: <img src={siteFile('assets/people/sa/sa-1-portrait.jpg')} className="w-full h-full object-cover rounded-full" alt="AD" />, isOwn: false, seen: false },
+  { name: 'natalie.photo', avatar: <img src={siteFile('assets/people/me/me-1-portrait.jpg')} className="w-full h-full object-cover rounded-full" alt="NP" />, isOwn: false, seen: true },
+  { name: 'james_music', avatar: <img src={siteFile('assets/people/eu/eu-1-portrait.jpg')} className="w-full h-full object-cover rounded-full" alt="JM" />, isOwn: false, seen: true },
 ]
 
 export const posts = [
@@ -58,7 +60,7 @@ export const posts = [
     id: 1,
     username: 'sophia_art',
     avatar: 'SA',
-    imageColor: 'from-primary/80 to-primary', imageNode: <img src="/assets/scenes/scene-cafe.jpg" className="w-full h-full object-cover" alt="Post" />,
+    imageColor: 'from-primary/80 to-primary', imageNode: <img src={siteFile('assets/scenes/scene-cafe.jpg')} className="w-full h-full object-cover" alt="Post" />,
     imageAspect: 'aspect-square',
     likes: 2847,
     caption: 'Golden hour at the studio. New collection dropping this Friday.',
@@ -71,7 +73,7 @@ export const posts = [
     id: 2,
     username: 'mike.travels',
     avatar: 'MT',
-    imageColor: 'from-accent to-primary/60', imageNode: <img src="/assets/scenes/scene-campus.jpg" className="w-full h-full object-cover" alt="Post" />,
+    imageColor: 'from-accent to-primary/60', imageNode: <img src={siteFile('assets/scenes/scene-campus.jpg')} className="w-full h-full object-cover" alt="Post" />,
     imageAspect: 'aspect-[4/5]',
     likes: 5621,
     caption: 'Lost in the Swiss Alps. This planet never stops amazing me.',
@@ -84,7 +86,7 @@ export const posts = [
     id: 3,
     username: 'cooking_with_j',
     avatar: 'CJ',
-    imageColor: 'from-primary to-accent', imageNode: <img src="/assets/scenes/scene-kitchen.jpg" className="w-full h-full object-cover" alt="Post" />,
+    imageColor: 'from-primary to-accent', imageNode: <img src={siteFile('assets/scenes/scene-kitchen.jpg')} className="w-full h-full object-cover" alt="Post" />,
     imageAspect: 'aspect-square',
     likes: 1203,
     caption: 'Homemade pasta from scratch. Recipe in bio! #foodie #homemade #pasta',
@@ -97,7 +99,7 @@ export const posts = [
     id: 4,
     username: 'alex.dev',
     avatar: 'AD',
-    imageColor: 'from-primary/70 to-primary', imageNode: <img src="/assets/scenes/scene-office.jpg" className="w-full h-full object-cover" alt="Post" />,
+    imageColor: 'from-primary/70 to-primary', imageNode: <img src={siteFile('assets/scenes/scene-office.jpg')} className="w-full h-full object-cover" alt="Post" />,
     imageAspect: 'aspect-[4/5]',
     likes: 892,
     caption: 'Late night coding session. Building something cool with React Server Components.',
@@ -110,7 +112,7 @@ export const posts = [
     id: 5,
     username: 'fit.emma',
     avatar: 'FE',
-    imageColor: 'from-accent to-primary', imageNode: <img src="/assets/scenes/scene-park.jpg" className="w-full h-full object-cover" alt="Post" />,
+    imageColor: 'from-accent to-primary', imageNode: <img src={siteFile('assets/scenes/scene-park.jpg')} className="w-full h-full object-cover" alt="Post" />,
     imageAspect: 'aspect-square',
     likes: 3456,
     caption: 'Morning run done. 10K in under 45 min - new personal best! Who else ran today?',
@@ -123,7 +125,7 @@ export const posts = [
     id: 6,
     username: 'natalie.photo',
     avatar: 'NP',
-    imageColor: 'from-primary to-primary/60', imageNode: <img src="/assets/scenes/scene-clinic.jpg" className="w-full h-full object-cover" alt="Post" />,
+    imageColor: 'from-primary to-primary/60', imageNode: <img src={siteFile('assets/scenes/scene-clinic.jpg')} className="w-full h-full object-cover" alt="Post" />,
     imageAspect: 'aspect-[4/5]',
     likes: 7234,
     caption: 'Portrait session with @sophia_art. Natural light only. No retouching needed.',
@@ -166,7 +168,7 @@ export const gridItems = [
 export const profileData = {
   username: 'alex.johnson',
   name: 'Alex Johnson',
-  avatar: <img src="/assets/people/ea/ea-4-portrait.jpg" className="w-full h-full object-cover rounded-full" alt="AJ" />,
+  avatar: <img src={siteFile('assets/people/ea/ea-4-portrait.jpg')} className="w-full h-full object-cover rounded-full" alt="AJ" />,
   bio: 'Design engineer & photographer. Building beautiful interfaces.\nSan Francisco, CA',
   posts: 248,
   followers: 12400,

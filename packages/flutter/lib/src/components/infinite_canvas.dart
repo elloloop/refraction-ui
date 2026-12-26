@@ -1,6 +1,14 @@
+import 'dart:math' as math;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../internal/card_surface.dart';
+import '../internal/focus_ring.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import 'icon_button.dart';
 
 /// Transform state for an infinite canvas viewport.
 class CanvasTransform {
@@ -8,11 +16,7 @@ class CanvasTransform {
   final double x;
   final double y;
 
-  const CanvasTransform({
-    required this.zoom,
-    required this.x,
-    required this.y,
-  });
+  const CanvasTransform({required this.zoom, required this.x, required this.y});
 
   @override
   bool operator ==(Object other) =>
@@ -58,7 +62,83 @@ class CanvasBounds {
   int get hashCode => Object.hash(minX, minY, maxX, maxY);
 }
 
+/// The look of a [RefractionInfiniteCanvas].
+///
+/// What a field leaves out comes from the theme's tokens.
+class RefractionInfiniteCanvasStyle
+    extends RefractionComponentStyle<RefractionInfiniteCanvasStyle> {
+  /// The canvas.
+  final Color? background;
+
+  /// The dots of the grid.
+  final Color? gridColor;
+
+  /// The room between two dots at a zoom of 1.
+  final double? gridSpacing;
+
+  /// The radius of a dot.
+  final double? gridDotRadius;
+
+  /// The panel of the zoom buttons.
+  final Color? controlsBackground;
+
+  /// The line around that panel.
+  final Color? controlsBorderColor;
+
+  /// The corners of that panel.
+  final BorderRadius? controlsBorderRadius;
+
+  /// The shadow of that panel.
+  final List<BoxShadow>? controlsShadow;
+
+  /// The zoom buttons.
+  final RefractionIconButtonStyle? controlButton;
+
+  /// The focus ring, drawn inside the canvas.
+  final Color? focusRingColor;
+
+  /// The width of that ring.
+  final double? focusRingWidth;
+
+  /// Creates a style. Everything is optional.
+  const RefractionInfiniteCanvasStyle({
+    this.background,
+    this.gridColor,
+    this.gridSpacing,
+    this.gridDotRadius,
+    this.controlsBackground,
+    this.controlsBorderColor,
+    this.controlsBorderRadius,
+    this.controlsShadow,
+    this.controlButton,
+    this.focusRingColor,
+    this.focusRingWidth,
+  });
+
+  @override
+  RefractionInfiniteCanvasStyle merge(RefractionInfiniteCanvasStyle? other) {
+    if (other == null) return this;
+    return RefractionInfiniteCanvasStyle(
+      background: background ?? other.background,
+      gridColor: gridColor ?? other.gridColor,
+      gridSpacing: gridSpacing ?? other.gridSpacing,
+      gridDotRadius: gridDotRadius ?? other.gridDotRadius,
+      controlsBackground: controlsBackground ?? other.controlsBackground,
+      controlsBorderColor: controlsBorderColor ?? other.controlsBorderColor,
+      controlsBorderRadius: controlsBorderRadius ?? other.controlsBorderRadius,
+      controlsShadow: controlsShadow ?? other.controlsShadow,
+      controlButton:
+          controlButton?.merge(other.controlButton) ?? other.controlButton,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+      focusRingWidth: focusRingWidth ?? other.focusRingWidth,
+    );
+  }
+}
+
 /// InfiniteCanvas — a pan/zoom viewport foundation.
+///
+/// The wheel and a pinch zoom around the pointer or fingers; dragging and the
+/// arrow keys move the canvas.
 class RefractionInfiniteCanvas extends StatefulWidget {
   /// Controlled zoom level.
   final double? zoom;
@@ -69,7 +149,7 @@ class RefractionInfiniteCanvas extends StatefulWidget {
   /// Controlled pan offset (y).
   final double? y;
 
-  /// Whether pointer-drag-to-pan is enabled (uncontrolled mode).
+  /// Whether dragging, the wheel and the arrow keys move and zoom the canvas.
   final bool pan;
 
   /// Minimum zoom level (default 0.25).
@@ -81,10 +161,11 @@ class RefractionInfiniteCanvas extends StatefulWidget {
   /// Show a dot-grid background.
   final bool showGrid;
 
-  /// Show the zoom-controls overlay (+, −, fit).
+  /// Show the zoom-controls overlay (−, +, fit).
   final bool showControls;
 
-  /// Called when the transform changes (wheel or drag in uncontrolled mode).
+  /// Called when the wheel, a drag, a key or a zoom button changes the
+  /// transform.
   final ValueChanged<CanvasTransform>? onTransformChange;
 
   /// Content bounds used by the fit/reset control.
@@ -92,6 +173,10 @@ class RefractionInfiniteCanvas extends StatefulWidget {
 
   /// Children rendered on the infinite canvas.
   final Widget? child;
+
+  /// The look of this one canvas. What it leaves out comes from the
+  /// [RefractionInfiniteCanvasStyle] of the theme, and then from its tokens.
+  final RefractionInfiniteCanvasStyle? style;
 
   const RefractionInfiniteCanvas({
     super.key,
@@ -106,10 +191,12 @@ class RefractionInfiniteCanvas extends StatefulWidget {
     this.onTransformChange,
     this.contentBounds,
     this.child,
+    this.style,
   });
 
   @override
-  State<RefractionInfiniteCanvas> createState() => _RefractionInfiniteCanvasState();
+  State<RefractionInfiniteCanvas> createState() =>
+      _RefractionInfiniteCanvasState();
 }
 
 class _RefractionInfiniteCanvasState extends State<RefractionInfiniteCanvas> {
@@ -121,12 +208,36 @@ class _RefractionInfiniteCanvasState extends State<RefractionInfiniteCanvas> {
   double get x => widget.x ?? _x;
   double get y => widget.y ?? _y;
 
+  /// Nobody would act on a new transform, so the canvas is a still picture.
+  bool get _still => _controlled && widget.onTransformChange == null;
+
+  bool get _controlled =>
+      widget.zoom != null || widget.x != null || widget.y != null;
+
+  /// How far an arrow key moves the canvas.
+  static const double _keyStep = 40;
+
   double _startZoom = 1.0;
-  Offset _startOffset = Offset.zero;
-  Offset _startPan = Offset.zero;
+
+  /// The point of the content that was under the fingers at the start.
+  Offset _startPoint = Offset.zero;
+
+  bool _panning = false;
+  bool _showFocus = false;
+
+  late final FocusNode _focusNode = FocusNode(
+    debugLabel: 'RefractionInfiniteCanvas',
+    onKeyEvent: _handleKey,
+  );
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
 
   void _applyTransform(CanvasTransform next) {
-    if (widget.zoom == null && widget.x == null && widget.y == null) {
+    if (!_controlled) {
       setState(() {
         _zoom = next.zoom;
         _x = next.x;
@@ -137,31 +248,57 @@ class _RefractionInfiniteCanvasState extends State<RefractionInfiniteCanvas> {
   }
 
   void _handleScaleStart(ScaleStartDetails details) {
-    if (!widget.pan) return;
     _startZoom = zoom;
-    _startPan = Offset(x, y);
-    _startOffset = details.localFocalPoint;
+    _startPoint = (details.localFocalPoint - Offset(x, y)) / zoom;
+    setState(() => _panning = true);
   }
 
   void _handleScaleUpdate(ScaleUpdateDetails details) {
-    if (!widget.pan) return;
-    final double nextZoom = (_startZoom * details.scale).clamp(widget.minZoom, widget.maxZoom);
-    final Offset delta = details.localFocalPoint - _startOffset;
-    final double nextX = _startPan.dx + delta.dx;
-    final double nextY = _startPan.dy + delta.dy;
-
-    final next = CanvasTransform(zoom: nextZoom, x: nextX, y: nextY);
-    _applyTransform(next);
+    final next = (_startZoom * details.scale).clamp(
+      widget.minZoom,
+      widget.maxZoom,
+    );
+    final corner = details.localFocalPoint - _startPoint * next;
+    _applyTransform(CanvasTransform(zoom: next, x: corner.dx, y: corner.dy));
   }
 
-  void _handleZoomIn() {
-    final nextZoom = (zoom * 1.25).clamp(widget.minZoom, widget.maxZoom);
-    _applyTransform(CanvasTransform(zoom: nextZoom, x: x, y: y));
+  /// Zooms with the content under [point] staying where it is.
+  void _zoomTo(double wanted, Offset point) {
+    final next = wanted.clamp(widget.minZoom, widget.maxZoom);
+    if (next == zoom) return;
+    final corner = point - (point - Offset(x, y)) * (next / zoom);
+    _applyTransform(CanvasTransform(zoom: next, x: corner.dx, y: corner.dy));
   }
 
-  void _handleZoomOut() {
-    final nextZoom = (zoom / 1.25).clamp(widget.minZoom, widget.maxZoom);
-    _applyTransform(CanvasTransform(zoom: nextZoom, x: x, y: y));
+  void _handlePointerSignal(PointerSignalEvent event) {
+    if (_still) return;
+    if (event is! PointerScrollEvent) return;
+    // Claimed, or a page around the canvas would scroll as well.
+    GestureBinding.instance.pointerSignalResolver.register(
+      event,
+      (_) => _zoomTo(
+        zoom * math.exp(-event.scrollDelta.dy * 0.001),
+        event.localPosition,
+      ),
+    );
+  }
+
+  KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
+    if (event is KeyUpEvent || !node.hasPrimaryFocus) {
+      return KeyEventResult.ignored;
+    }
+    final step = switch (event.logicalKey) {
+      LogicalKeyboardKey.arrowLeft => const Offset(_keyStep, 0),
+      LogicalKeyboardKey.arrowRight => const Offset(-_keyStep, 0),
+      LogicalKeyboardKey.arrowUp => const Offset(0, _keyStep),
+      LogicalKeyboardKey.arrowDown => const Offset(0, -_keyStep),
+      _ => null,
+    };
+    if (step == null) return KeyEventResult.ignored;
+    _applyTransform(
+      CanvasTransform(zoom: zoom, x: x + step.dx, y: y + step.dy),
+    );
+    return KeyEventResult.handled;
   }
 
   void _handleFit(Size viewportSize) {
@@ -172,17 +309,23 @@ class _RefractionInfiniteCanvasState extends State<RefractionInfiniteCanvas> {
       final double contentH = bounds.maxY - bounds.minY;
 
       if (contentW > 0 && contentH > 0) {
-        final double availW = viewportSize.width - padding * 2;
-        final double availH = viewportSize.height - padding * 2;
-        final double rawZoom = (availW / contentW < availH / contentH) ? (availW / contentW) : (availH / contentH);
-        final double nextZoom = rawZoom.clamp(widget.minZoom, widget.maxZoom);
-
-        final double scaledW = contentW * nextZoom;
-        final double scaledH = contentH * nextZoom;
-        final double nextX = (viewportSize.width - scaledW) / 2 - bounds.minX * nextZoom;
-        final double nextY = (viewportSize.height - scaledH) / 2 - bounds.minY * nextZoom;
-
-        _applyTransform(CanvasTransform(zoom: nextZoom, x: nextX, y: nextY));
+        final double nextZoom = math
+            .min(
+              (viewportSize.width - padding * 2) / contentW,
+              (viewportSize.height - padding * 2) / contentH,
+            )
+            .clamp(widget.minZoom, widget.maxZoom);
+        _applyTransform(
+          CanvasTransform(
+            zoom: nextZoom,
+            x:
+                (viewportSize.width - contentW * nextZoom) / 2 -
+                bounds.minX * nextZoom,
+            y:
+                (viewportSize.height - contentH * nextZoom) / 2 -
+                bounds.minY * nextZoom,
+          ),
+        );
         return;
       }
     }
@@ -191,23 +334,28 @@ class _RefractionInfiniteCanvasState extends State<RefractionInfiniteCanvas> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context).data;
+    final theme = context.refractionTheme;
     final colors = theme.colors;
+    final style = RefractionComponentStyle.resolve(context, widget.style);
+    final ringWidth = style?.focusRingWidth ?? theme.focusRingWidth;
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final Size viewportSize = Size(constraints.maxWidth, constraints.maxHeight);
+        final viewportSize = Size(constraints.maxWidth, constraints.maxHeight);
 
-        Widget content = Container(
-          color: colors.background,
+        Widget content = ColoredBox(
+          color: style?.background ?? colors.background,
           child: Stack(
-            clipBehavior: Clip.none,
             children: [
               if (widget.showGrid)
                 Positioned.fill(
                   child: CustomPaint(
                     painter: _InfiniteCanvasGridPainter(
-                      color: colors.border,
+                      color:
+                          style?.gridColor ??
+                          colors.mutedForeground.withValues(alpha: 0.35),
+                      spacing: style?.gridSpacing ?? 24,
+                      radius: style?.gridDotRadius ?? 1,
                       zoom: zoom,
                       x: x,
                       y: y,
@@ -227,94 +375,128 @@ class _RefractionInfiniteCanvasState extends State<RefractionInfiniteCanvas> {
           ),
         );
 
-        if (widget.pan) {
-          content = Listener(
-            onPointerSignal: (pointerSignal) {
-              if (pointerSignal is PointerScrollEvent) {
-                final double delta = -pointerSignal.scrollDelta.dy * 0.001;
-                final double nextZoom = (zoom + zoom * delta).clamp(widget.minZoom, widget.maxZoom);
-                _applyTransform(CanvasTransform(zoom: nextZoom, x: x, y: y));
-              }
-            },
-            child: GestureDetector(
-              onScaleStart: _handleScaleStart,
-              onScaleUpdate: _handleScaleUpdate,
+        if (widget.pan && !_still) {
+          content = MouseRegion(
+            cursor: _panning
+                ? SystemMouseCursors.grabbing
+                : SystemMouseCursors.grab,
+            child: Listener(
+              onPointerSignal: _handlePointerSignal,
+              child: GestureDetector(
+                onScaleStart: _handleScaleStart,
+                onScaleUpdate: _handleScaleUpdate,
+                onScaleEnd: (_) => setState(() => _panning = false),
+                child: content,
+              ),
+            ),
+          );
+          content = FocusableActionDetector(
+            focusNode: _focusNode,
+            onShowFocusHighlight: (shown) => setState(() => _showFocus = shown),
+            onFocusChange: (_) => setState(() {}),
+            // Told below, with the name.
+            includeFocusSemantics: false,
+            child: Semantics(
+              container: true,
+              focusable: true,
+              focused: _focusNode.hasPrimaryFocus,
+              label: 'Infinite canvas',
+              explicitChildNodes: true,
               child: content,
             ),
           );
         }
 
-        return Stack(
-          children: [
-            Positioned.fill(child: content),
-            if (widget.showControls)
-              Positioned(
-                bottom: 16,
-                right: 16,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _buildZoomButton(
-                      label: '+',
-                      tooltip: 'Zoom in',
-                      onPressed: _handleZoomIn,
-                      colors: colors,
-                      theme: theme,
+        // What is moved past the edge ends there.
+        return ClipRect(
+          child: Stack(
+            children: [
+              Positioned.fill(child: content),
+              if (_showFocus)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration:
+                          focusRing(
+                            shown: true,
+                            color: style?.focusRingColor ?? colors.ring,
+                            width: ringWidth,
+                            gap: -ringWidth,
+                          ) ??
+                          const BoxDecoration(),
                     ),
-                    const SizedBox(width: 4),
-                    _buildZoomButton(
-                      label: '−',
-                      tooltip: 'Zoom out',
-                      onPressed: _handleZoomOut,
-                      colors: colors,
-                      theme: theme,
-                    ),
-                    const SizedBox(width: 4),
-                    _buildZoomButton(
-                      label: '⊞',
-                      tooltip: 'Fit to content',
-                      onPressed: () => _handleFit(viewportSize),
-                      colors: colors,
-                      theme: theme,
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-          ],
+              if (widget.showControls)
+                PositionedDirectional(
+                  bottom: theme.spacingMd,
+                  end: theme.spacingMd,
+                  child: _controls(style, viewportSize),
+                ),
+            ],
+          ),
         );
       },
     );
   }
 
-  Widget _buildZoomButton({
-    required String label,
-    required String tooltip,
-    required VoidCallback onPressed,
-    required dynamic colors,
-    required dynamic theme,
-  }) {
-    return Material(
-      color: colors.card,
-      type: MaterialType.canvas,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(theme.borderRadius),
-        side: BorderSide(color: colors.border),
+  Widget _controls(RefractionInfiniteCanvasStyle? style, Size viewportSize) {
+    final theme = context.refractionTheme;
+    final middle = viewportSize.center(Offset.zero);
+    final touch = switch (Theme.of(context).platform) {
+      TargetPlatform.android || TargetPlatform.iOS => true,
+      _ => false,
+    };
+
+    Widget button(String label, IconData icon, VoidCallback? onPressed) =>
+        RefractionIconButton(
+          icon: Icon(icon),
+          label: label,
+          onPressed: onPressed,
+          size: RefractionIconButtonSize.xs,
+          // Together the buttons are one bar; only a finger needs more room.
+          minTapTarget: touch ? 44 : 0,
+          style: const RefractionIconButtonStyle(
+            iconSize: 16,
+          ).merge(style?.controlButton),
+        );
+
+    return DecoratedBox(
+      decoration: cardSurface(
+        theme,
+        background: style?.controlsBackground,
+        borderColor: style?.controlsBorderColor,
+        borderRadius:
+            style?.controlsBorderRadius ??
+            BorderRadius.circular(theme.radiusMd + 2),
+        shadow: style?.controlsShadow,
       ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(theme.borderRadius),
-        onTap: onPressed,
-        child: Container(
-          width: 32,
-          height: 32,
-          alignment: Alignment.center,
-          child: Text(
-            label,
-            style: TextStyle(
-              color: colors.foreground,
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
+      child: Padding(
+        padding: EdgeInsets.all(theme.borderWidth + 2),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: touch ? 0 : 2,
+          children: [
+            button(
+              'Zoom out',
+              Icons.remove,
+              zoom <= widget.minZoom
+                  ? null
+                  : () => _zoomTo(zoom / 1.25, middle),
             ),
-          ),
+            button(
+              'Zoom in',
+              Icons.add,
+              zoom >= widget.maxZoom
+                  ? null
+                  : () => _zoomTo(zoom * 1.25, middle),
+            ),
+            button(
+              'Fit to content',
+              Icons.fit_screen,
+              () => _handleFit(viewportSize),
+            ),
+          ],
         ),
       ),
     );
@@ -323,12 +505,16 @@ class _RefractionInfiniteCanvasState extends State<RefractionInfiniteCanvas> {
 
 class _InfiniteCanvasGridPainter extends CustomPainter {
   final Color color;
+  final double spacing;
+  final double radius;
   final double zoom;
   final double x;
   final double y;
 
   _InfiniteCanvasGridPainter({
     required this.color,
+    required this.spacing,
+    required this.radius,
     required this.zoom,
     required this.x,
     required this.y,
@@ -336,17 +522,17 @@ class _InfiniteCanvasGridPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill;
+    final paint = Paint()..color = color;
 
-    final double spacing = 24.0 * zoom;
-    final double startX = x % spacing;
-    final double startY = y % spacing;
+    // Zoomed far out the dots would run together and far in be miles apart, so
+    // every second one goes, or one more comes in between.
+    final step =
+        spacing * zoom * math.pow(2, (-math.log(zoom) / math.ln2).round());
+    if (step <= 0) return;
 
-    for (double px = startX - spacing; px < size.width + spacing; px += spacing) {
-      for (double py = startY - spacing; py < size.height + spacing; py += spacing) {
-        canvas.drawCircle(Offset(px, py), 1.0, paint);
+    for (double px = x % step - step; px < size.width + step; px += step) {
+      for (double py = y % step - step; py < size.height + step; py += step) {
+        canvas.drawCircle(Offset(px, py), radius, paint);
       }
     }
   }
@@ -354,6 +540,8 @@ class _InfiniteCanvasGridPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _InfiniteCanvasGridPainter oldDelegate) {
     return oldDelegate.color != color ||
+        oldDelegate.spacing != spacing ||
+        oldDelegate.radius != radius ||
         oldDelegate.zoom != zoom ||
         oldDelegate.x != x ||
         oldDelegate.y != y;

@@ -7,68 +7,50 @@ const dialogProps = [
   {
     name: 'open',
     type: 'boolean',
-    description: 'Controlled open state.',
+    description: 'Whether it is open, when your own state decides. Give it `onOpenChange` too.',
   },
   {
     name: 'defaultOpen',
     type: 'boolean',
     default: 'false',
-    description: 'Initial open state for uncontrolled usage.',
+    description: 'Whether it starts open, when it looks after itself.',
   },
   {
     name: 'onOpenChange',
     type: '(open: boolean) => void',
-    description: 'Callback when open state changes.',
+    description: 'Called when the trigger, a close button, the shade or Escape opens or closes it.',
   },
   {
     name: 'modal',
     type: 'boolean',
     default: 'true',
-    description: 'Whether the dialog behaves as a modal.',
+    description:
+      'Whether the focus moves into the panel, stays there, and returns to the trigger when it closes. The page behind does not scroll in the meantime.',
   },
 ]
 
-const subComponents = [
+const parts = [
   {
     name: 'DialogTrigger',
-    type: 'ButtonHTMLAttributes',
-    description: 'Button that toggles the dialog open/closed.',
+    type: 'button',
+    description: 'Opens the dialog. With `asChild` your own button is the trigger, instead of one inside another.',
   },
   {
     name: 'DialogOverlay',
-    type: 'HTMLAttributes<HTMLDivElement>',
-    description: 'Backdrop overlay that closes dialog on click.',
+    type: 'div',
+    description: 'The shade over the window. A click on it closes the dialog. The panel may stand next to it or in it.',
   },
   {
     name: 'DialogContent',
-    type: 'HTMLAttributes<HTMLDivElement>',
-    description: 'The dialog content panel. Modal dialogs focus the first available control (or the panel), contain Tab navigation, restore focus on close, and handle Escape. Set modal=false to leave keyboard focus unchanged.',
+    type: 'div',
+    description:
+      'The panel, in the middle of the window, or of what a phone’s keyboard leaves of it. It scrolls when it is higher than that.',
   },
-  {
-    name: 'DialogHeader',
-    type: 'HTMLAttributes<HTMLDivElement>',
-    description: 'Header section with flex column layout.',
-  },
-  {
-    name: 'DialogTitle',
-    type: 'HTMLAttributes<HTMLHeadingElement>',
-    description: 'Dialog title (h2) linked via aria-labelledby.',
-  },
-  {
-    name: 'DialogDescription',
-    type: 'HTMLAttributes<HTMLParagraphElement>',
-    description: 'Dialog description linked via aria-describedby.',
-  },
-  {
-    name: 'DialogFooter',
-    type: 'HTMLAttributes<HTMLDivElement>',
-    description: 'Footer section with action buttons layout.',
-  },
-  {
-    name: 'DialogClose',
-    type: 'ButtonHTMLAttributes',
-    description: 'Button that closes the dialog.',
-  },
+  { name: 'DialogHeader', type: 'div', description: 'Title and description, one above the other.' },
+  { name: 'DialogTitle', type: 'h2', description: 'What the dialog is about. A screen reader says it when the dialog opens.' },
+  { name: 'DialogDescription', type: 'p', description: 'One or two sentences more, read after the title.' },
+  { name: 'DialogFooter', type: 'div', description: 'The buttons: side by side, or on a phone one above the other with the main one first.' },
+  { name: 'DialogClose', type: 'button', description: 'Closes the dialog. Give it the looks of a button with `buttonVariants`.' },
 ]
 
 const usageCode = `import {
@@ -82,40 +64,148 @@ const usageCode = `import {
   DialogFooter,
   DialogClose,
   Button,
+  buttonVariants,
 } from '@refraction-ui/react'
 
-export function MyDialog() {
+export function DeleteProject({ onDelete }: { onDelete: () => void }) {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button>Open Dialog</Button>
+        <Button variant="outline">Delete project</Button>
       </DialogTrigger>
-      <DialogOverlay>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Are you sure?</DialogTitle>
-            <DialogDescription>
-              This action cannot be undone.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button variant="outline">Cancel</Button>
-            </DialogClose>
-            <Button>Confirm</Button>
-          </DialogFooter>
-        </DialogContent>
-      </DialogOverlay>
+      <DialogOverlay />
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Delete this project?</DialogTitle>
+          <DialogDescription>
+            Its files are removed for everyone. This cannot be undone.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <DialogClose className={buttonVariants({ variant: 'outline' })}>
+            Cancel
+          </DialogClose>
+          <DialogClose
+            className={buttonVariants({ variant: 'destructive' })}
+            onClick={onDelete}
+          >
+            Delete project
+          </DialogClose>
+        </DialogFooter>
+      </DialogContent>
     </Dialog>
   )
 }`
+
+const astroUsageCode = `---
+import {
+  Button,
+  Dialog,
+  DialogTrigger,
+  DialogOverlay,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+  DialogClose,
+  buttonVariants,
+} from '@refraction-ui/astro'
+---
+
+<Dialog>
+  <DialogTrigger asChild>
+    <Button variant="outline">Delete project</Button>
+  </DialogTrigger>
+  <DialogOverlay />
+  <DialogContent>
+    <DialogHeader>
+      <DialogTitle>Delete this project?</DialogTitle>
+      <DialogDescription>
+        Its files are removed for everyone. This cannot be undone.
+      </DialogDescription>
+    </DialogHeader>
+    <DialogFooter>
+      <DialogClose class={buttonVariants({ variant: 'outline' })}>
+        Cancel
+      </DialogClose>
+      <DialogClose
+        id="delete-project"
+        class={buttonVariants({ variant: 'destructive' })}
+      >
+        Delete project
+      </DialogClose>
+    </DialogFooter>
+  </DialogContent>
+</Dialog>`
+
+const controlledCode = `import { useState, type FormEvent } from 'react'
+import {
+  Button,
+  Dialog,
+  DialogTrigger,
+  DialogOverlay,
+  DialogContent,
+  DialogTitle,
+  DialogFooter,
+  DialogClose,
+  Input,
+  buttonVariants,
+} from '@refraction-ui/react'
+
+export function EditProfile({ onSave }: { onSave: (data: FormData) => void }) {
+  const [open, setOpen] = useState(false)
+
+  const save = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    onSave(new FormData(event.currentTarget))
+    setOpen(false)
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="outline">Edit profile</Button>
+      </DialogTrigger>
+      <DialogOverlay />
+      <DialogContent>
+        <DialogTitle>Edit profile</DialogTitle>
+        <form onSubmit={save} className="space-y-5">
+          <Input name="name" aria-label="Name" required />
+          <DialogFooter>
+            <DialogClose className={buttonVariants({ variant: 'outline' })}>
+              Cancel
+            </DialogClose>
+            <Button type="submit">Save changes</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}`
+
+const brandCode = `/* Once for the whole app, or on one dialog through its style or class. */
+:root {
+  --rfr-dialog-radius: 0;
+  --rfr-dialog-width: 28rem;
+  --rfr-dialog-padding-x: 2rem;
+  --rfr-dialog-padding-y: 2rem;
+  --rfr-dialog-border: hsl(var(--foreground));
+  --rfr-dialog-shadow: none;
+  --rfr-dialog-title-font-weight: 700;
+  --rfr-dialog-overlay-bg: hsl(var(--primary) / 0.4);
+}`
+
+function Code({ children }: { children: React.ReactNode }) {
+  return <code className="whitespace-nowrap text-xs bg-muted px-1 rounded-sm">{children}</code>
+}
 
 export default function DialogPage() {
   return (
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
           <span className="inline-flex items-center rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
@@ -124,50 +214,70 @@ export default function DialogPage() {
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Dialog</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          A modal dialog with compound components for trigger, overlay, content, and actions.
-          Uses the headless <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">@refraction-ui/dialog</code> core.
+          A panel over the page that asks one question or takes one small form, and waits for the answer.
         </p>
       </div>
 
-      {/* Live Example — first */}
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Live Example</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Example</h2>
         <p className="text-sm text-muted-foreground">
-          Click a button to open a dialog. Press Escape or click the overlay to close.
+          Each button opens one: a small form, a question before something is lost, and a long text that scrolls
+          between its title and its button.
         </p>
         <DialogExample />
       </section>
 
-      {/* Install */}
       <section className="space-y-3">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
         <InstallCommand frameworkPackages={{ react: '@refraction-ui/react', astro: '@refraction-ui/astro' }} />
       </section>
 
-      {/* Code */}
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
-        <CodeBlock frameworks={{ react: usageCode, astro: '<!-- Astro implementation pending -->' }} />
+        <CodeBlock frameworks={{ react: usageCode, astro: astroUsageCode }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Closing it yourself</h2>
+        <p className="text-sm text-muted-foreground">
+          <Code>DialogClose</Code> closes at once. A form should close only once it is sent, so keep <Code>open</Code> in
+          your own state.
+        </p>
+        <CodeBlock code={controlledCode} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          Fill, outline, corners, shadow, width, room, type and the shade behind it are custom properties. Each one left
+          out follows the theme; <Code>dialogTokens</Code> lists them all.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Accessibility</h2>
+        <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
+          <li>Opening moves the focus to the first control in the panel. Tab stays inside until it closes.</li>
+          <li>Escape or a click on the shade closes it, and the focus returns to the button that opened it.</li>
+          <li>
+            <Code>DialogTitle</Code> names the dialog for a screen reader. Without one, give <Code>DialogContent</Code> an{' '}
+            <Code>aria-label</Code>.
+          </li>
+        </ul>
       </section>
 
       <div className="h-px bg-border" />
 
-      {/* Props */}
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Dialog Props</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Dialog props</h2>
         <PropsTable props={dialogProps} />
       </section>
 
-      {/* Sub-components */}
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Compound Components</h2>
-        <PropsTable
-          props={subComponents.map((c) => ({
-            name: c.name,
-            type: c.type,
-            description: c.description,
-          }))}
-        />
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Parts</h2>
+        <p className="text-sm text-muted-foreground">Each takes the attributes of the element it is.</p>
+        <PropsTable props={parts} />
       </section>
     </div>
   )

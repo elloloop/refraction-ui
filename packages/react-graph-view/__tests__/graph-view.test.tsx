@@ -43,6 +43,8 @@ describe('GraphView (SSR)', () => {
     expect(html).toContain('<svg')
     // Two edges → two <path> elements.
     expect((html.match(/<path/g) ?? []).length).toBe(2)
+    // Each with a head of two strokes, so that its direction can be seen.
+    expect((html.match(/ M \S+ \S+ L \S+ \S+ L \S+ \S+"/g) ?? []).length).toBe(2)
   })
 
   it('applies mastery state data-attribute on node chips', () => {
@@ -78,5 +80,34 @@ describe('GraphView (SSR)', () => {
     const html = render({ nodes: [], edges: [] })
     expect(html).toContain('role="group"')
     expect(html).not.toContain('<path')
+  })
+
+  it('makes nodes buttons only when a click does something', () => {
+    const read = render({ nodes, edges })
+    expect(read).not.toContain('<button')
+    expect(read).toContain('<span class="sr-only">, <!-- -->Mastered</span>')
+    const click = render({ nodes, edges, onNodeClick: () => {} })
+    expect(click.match(/<button/g)).toHaveLength(4)
+    expect(click).toContain('aria-label="Arrays" aria-description="Mastered"')
+  })
+
+  it('says the states in the words it is given', () => {
+    const labels = {
+      mastered: 'Gelernt',
+      'in-progress': 'In Arbeit',
+      'not-started': 'Offen',
+      highlight: 'Als Nächstes',
+      legend: 'Legende',
+    }
+    const read = render({ nodes, edges, labels, showLegend: true })
+    expect(read).toContain('aria-label="Legende"')
+    expect(read).toContain('<span class="sr-only">, <!-- -->Gelernt</span>')
+    expect(render({ nodes, edges, labels, onNodeClick: () => {} })).toContain('aria-description="In Arbeit"')
+    expect(read).not.toMatch(/Mastered|In Progress|Not Started|Highlight|Graph legend/)
+  })
+
+  it('has a height of its own, which a class can change', () => {
+    const html = render({ nodes, edges, className: 'h-96' })
+    expect(html).toContain('[:where(&amp;)]:h-[var(--rfr-graph-view-height,20rem)] h-96')
   })
 })

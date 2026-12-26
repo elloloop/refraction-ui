@@ -33,9 +33,18 @@ import {
   type MultiComboboxMove,
   type MultiComboboxOption,
 } from '@refraction-ui/multi-combobox'
-import { cn } from '@refraction-ui/shared'
+import { cn, placeBeside } from '@refraction-ui/shared'
 
 export type { MultiComboboxOption, MultiComboboxFilter, MultiComboboxMessages }
+
+/** Layout can only be read in a browser; on the server the effect does nothing. */
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? React.useLayoutEffect : React.useEffect
+
+/** Gap between the field and its popup, in px. */
+const OFFSET = 4
+
+/** Holds the popup inside the window; only set when it does not fit. */
+const AVAILABLE_HEIGHT = '--multi-combobox-available-height'
 
 /** Visually hidden but read by screen readers (the polite live region). */
 const VISUALLY_HIDDEN_CLASS = 'sr-only'
@@ -111,6 +120,7 @@ function MultiComboboxInner<T extends MultiComboboxOption>(
     'aria-label': ariaLabel,
     'aria-labelledby': ariaLabelledBy,
     'aria-describedby': ariaDescribedBy,
+    'aria-invalid': ariaInvalid,
     messages: messageOverrides,
     className,
     onBlur,
@@ -142,6 +152,9 @@ function MultiComboboxInner<T extends MultiComboboxOption>(
   const optionId = (index: number) => `${baseId}-option-${index}`
 
   const rootRef = React.useRef<HTMLDivElement | null>(null)
+  const fieldRef = React.useRef<HTMLDivElement | null>(null)
+  const popupRef = React.useRef<HTMLDivElement | null>(null)
+  const listRef = React.useRef<HTMLUListElement | null>(null)
   const inputRef = React.useRef<HTMLInputElement | null>(null)
   const optionRefs = React.useRef<(HTMLLIElement | null)[]>([])
 
@@ -188,6 +201,56 @@ function MultiComboboxInner<T extends MultiComboboxOption>(
     if (activeIndex < 0) return
     optionRefs.current[activeIndex]?.scrollIntoView?.({ block: 'nearest' })
   }, [activeIndex])
+
+  // The tallest the popup has been since it opened: typing makes it shorter, and
+  // must not make it jump to the other side.
+  const wantedHeightRef = React.useRef(0)
+  const place = React.useCallback(() => {
+    const field = fieldRef.current
+    const popup = popupRef.current
+    const list = listRef.current
+    if (!field || !popup || !list) return
+    // Let go to see how high it wants to be. That can move the list, so it is put back below.
+    const { scrollTop } = list
+    popup.style.removeProperty(AVAILABLE_HEIGHT)
+    wantedHeightRef.current = Math.max(wantedHeightRef.current, popup.offsetHeight)
+    const { side, maxHeight } = placeBeside({
+      trigger: field.getBoundingClientRect(),
+      content: { width: popup.offsetWidth, height: wantedHeightRef.current },
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+      side: 'bottom',
+      offset: OFFSET,
+    })
+    popup.dataset.side = side
+    if (maxHeight === undefined) return
+    popup.style.setProperty(AVAILABLE_HEIGHT, `${maxHeight}px`)
+    list.scrollTop = scrollTop
+  }, [])
+
+  // After every render: filtering, new options and further lines of chips change
+  // what has to fit.
+  useIsomorphicLayoutEffect(() => {
+    if (open) {
+      place()
+      return
+    }
+    wantedHeightRef.current = 0
+    popupRef.current?.style.removeProperty(AVAILABLE_HEIGHT)
+  })
+
+  React.useEffect(() => {
+    if (!open) return
+    const placeOnScroll = (event: Event) => {
+      // Scrolling the list itself moves nothing.
+      if (!popupRef.current?.contains(event.target as Node)) place()
+    }
+    window.addEventListener('resize', place)
+    window.addEventListener('scroll', placeOnScroll, true)
+    return () => {
+      window.removeEventListener('resize', place)
+      window.removeEventListener('scroll', placeOnScroll, true)
+    }
+  }, [open, place])
 
   const setQuery = (next: string) => {
     if (!isQueryControlled) setInternalQuery(next)
@@ -305,11 +368,18 @@ function MultiComboboxInner<T extends MultiComboboxOption>(
       onBlur={handleBlur}
     >
       <div
+        ref={fieldRef}
+        data-disabled={disabled ? 'true' : undefined}
         className={multiComboboxFieldVariants({ disabled: disabled ? 'true' : 'false' })}
         onClick={handleFieldClick}
       >
         {value.length > 0 && (
-          <ul className={multiComboboxChipListClass} aria-label={messages.selectedListLabel}>
+          // The role is written out: some browsers drop it from a list without a box.
+          <ul
+            role="list"
+            className={multiComboboxChipListClass}
+            aria-label={messages.selectedListLabel}
+          >
             {value.map((option) => (
               <li key={option.value} className={multiComboboxChipClass} data-value={option.value}>
                 <span className={multiComboboxChipLabelClass}>{option.label}</span>
@@ -339,17 +409,19 @@ function MultiComboboxInner<T extends MultiComboboxOption>(
           aria-label={ariaLabel}
           aria-labelledby={ariaLabelledBy}
           aria-describedby={ariaDescribedBy}
+          aria-invalid={ariaInvalid}
           {...api.inputAriaProps}
           onChange={handleInputChange}
           onKeyDown={handleKeyDown}
         />
       </div>
 
-      <div className={multiComboboxPopoverClass} hidden={!open}>
+      <div ref={popupRef} className={multiComboboxPopoverClass} hidden={!open}>
         {open && full && max !== undefined && (
           <div className={multiComboboxStatusClass}>{messages.maxReached(max)}</div>
         )}
         <ul
+          ref={listRef}
           className={multiComboboxListboxClass}
           aria-label={ariaLabel}
           aria-labelledby={ariaLabelledBy}
@@ -472,7 +544,7 @@ function CheckIcon() {
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      <path d="M20 6 9 17l-5-5" />
+      <path d="M20 6L9 17l-5-5" />
     </svg>
   )
 }

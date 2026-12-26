@@ -6,6 +6,8 @@ export interface PopoverProps {
   defaultOpen?: boolean
   onOpenChange?: (open: boolean) => void
   placement?: Side
+  /** Prefix for generated ids; an adapter passes a stable one for hydration. */
+  idPrefix?: string
 }
 
 export interface PopoverAPI {
@@ -44,7 +46,7 @@ export function createPopover(props: PopoverProps = {}): PopoverAPI {
     placement = 'bottom',
   } = props
 
-  const contentId = generateId('rfr-popover')
+  const contentId = props.idPrefix ? `${props.idPrefix}-content` : generateId('rfr-popover')
 
   let isOpen = controlledOpen ?? defaultOpen
 

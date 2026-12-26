@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'theme_sweep.dart';
+import 'widget_test_helper.dart';
+
 void main() {
   final theme = RefractionThemeData.minimalLight();
 
@@ -98,5 +101,56 @@ void main() {
       findsOneWidget,
     );
     semantics.dispose();
+  });
+
+  testWidgets('a style beats the theme style, which beats the tokens', (
+    tester,
+  ) async {
+    const own = Color(0xFF112233);
+    const brand = Color(0xFF445566);
+    final branded = RefractionThemeData.minimalLight().copyWith(
+      componentStyles: const [
+        RefractionLiveDotStyle(
+          color: brand,
+          size: 11,
+          duration: Duration(seconds: 4),
+        ),
+      ],
+    );
+    await tester.pumpWidget(themed(const RefractionLiveDot(), theme: branded));
+    expect(fills(tester), everyElement(brand));
+    expect(tester.getSize(find.byType(RefractionLiveDot)), const Size(11, 11));
+    // Three quarters of a breath, after which the halo is gone.
+    await tester.pump(const Duration(milliseconds: 1000));
+    expect(haloOpacity(tester), greaterThan(0));
+    await tester.pump(const Duration(milliseconds: 2100));
+    expect(haloOpacity(tester), 0);
+
+    await tester.pumpWidget(
+      themed(
+        const RefractionLiveDot(style: RefractionLiveDotStyle(color: own)),
+        theme: branded,
+      ),
+    );
+    expect(fills(tester), everyElement(own));
+    expect(tester.getSize(find.byType(RefractionLiveDot)), const Size(11, 11));
+  });
+
+  testWidgets('can be told from the surface in every theme', (tester) async {
+    for (final MapEntry(key: name, value: data) in themeSweep.entries) {
+      for (final color in [
+        data.colors.success,
+        data.colors.warning,
+        data.colors.info,
+        data.colors.pending,
+        data.colors.destructiveText,
+      ]) {
+        await tester.pumpWidget(
+          themed(RefractionLiveDot(live: false, color: color), theme: data),
+        );
+        expect(tester.takeException(), isNull, reason: name);
+        expect(fills(tester), everyElement(color), reason: name);
+      }
+    }
   });
 }

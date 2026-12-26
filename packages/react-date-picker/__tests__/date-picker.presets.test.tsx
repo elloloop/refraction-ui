@@ -4,10 +4,12 @@ import * as React from 'react'
 import { act } from 'react'
 import { renderToString } from 'react-dom/server'
 import { createRoot, hydrateRoot, type Root } from 'react-dom/client'
-import { DatePicker, type DatePickerProps } from '../src/date-picker.js'
+import { DatePicker as AnyDatePicker, type DatePickerProps } from '../src/date-picker.js'
 import { createDefaultDatePresets } from '../src/index.js'
 
-// Choosing a preset in a browser-like DOM: what reaches onChange, and when.
+// Choosing a preset beside the browser's own field (`native`) in a browser-like
+// DOM: what reaches onChange, and when.
+const DatePicker = (props: DatePickerProps) => React.createElement(AnyDatePicker, { ...props, native: true })
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
@@ -137,5 +139,31 @@ describe('DatePicker presets', () => {
     } finally {
       errors.mockRestore()
     }
+  })
+})
+
+describe('the browser\'s own field', () => {
+  const input = () => host.querySelector('input')!
+
+  async function type(value: string) {
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input(), value)
+      input().dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  }
+
+  it('gives the chosen day in local time', async () => {
+    const onChange = vi.fn()
+    await render({ onChange })
+    await type('2026-10-18')
+    expect(onChange).toHaveBeenCalledWith(new Date(2026, 9, 18))
+  })
+
+  it('tells when the date is deleted', async () => {
+    const onClear = vi.fn()
+    await render({ defaultValue: SATURDAY, onClear })
+    await type('')
+    expect(onClear).toHaveBeenCalledTimes(1)
+    expect(input().value).toBe('')
   })
 })

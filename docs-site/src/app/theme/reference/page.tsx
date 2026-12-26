@@ -33,7 +33,7 @@ const essentialCategories: Category[] = [
       { name: '--primary', controls: 'Primary brand color (buttons, links, active states)', accepts: 'HSL: H S% L%', defaultValue: '250 50% 50%' },
       { name: '--primary-foreground', controls: 'Text on primary color', accepts: 'HSL: H S% L%', defaultValue: '0 0% 100%' },
       { name: '--secondary', controls: 'Secondary actions and subdued surfaces', accepts: 'HSL: H S% L%', defaultValue: '240 5% 96%' },
-      { name: '--secondary-foreground', controls: 'Text on secondary color', accepts: 'HSL: H S% L%', defaultValue: '240 4% 44%' },
+      { name: '--secondary-foreground', controls: 'Text on secondary color', accepts: 'HSL: H S% L%', defaultValue: '240 4% 22%' },
       { name: '--muted', controls: 'Subdued backgrounds (disabled states, secondary surfaces)', accepts: 'HSL: H S% L%', defaultValue: '240 5% 96%' },
       { name: '--muted-foreground', controls: 'Subdued text (placeholders, secondary labels)', accepts: 'HSL: H S% L%', defaultValue: '240 4% 44%' },
       { name: '--accent', controls: 'Highlighted/hover backgrounds', accepts: 'HSL: H S% L%', defaultValue: '250 30% 95%' },
@@ -89,10 +89,10 @@ const advancedCategories: Category[] = [
       { name: '--sidebar-border', controls: 'Sidebar border color', accepts: 'HSL: H S% L%', defaultValue: '240 6% 92%' },
       { name: '--sidebar-ring', controls: 'Sidebar focus ring', accepts: 'HSL: H S% L%', defaultValue: '250 50% 50%' },
       { name: '--chart-1', controls: 'Primary chart color', accepts: 'HSL: H S% L%', defaultValue: '250 50% 50%' },
-      { name: '--chart-2', controls: 'Second chart color', accepts: 'HSL: H S% L%', defaultValue: '173 80% 36%' },
-      { name: '--chart-3', controls: 'Third chart color', accepts: 'HSL: H S% L%', defaultValue: '38 92% 50%' },
-      { name: '--chart-4', controls: 'Fourth chart color', accepts: 'HSL: H S% L%', defaultValue: '330 65% 50%' },
-      { name: '--chart-5', controls: 'Fifth chart color', accepts: 'HSL: H S% L%', defaultValue: '201 96% 42%' },
+      { name: '--chart-2', controls: 'Second chart color', accepts: 'HSL: H S% L%', defaultValue: '171 88% 34%' },
+      { name: '--chart-3', controls: 'Third chart color', accepts: 'HSL: H S% L%', defaultValue: '33 87% 44%' },
+      { name: '--chart-4', controls: 'Fourth chart color', accepts: 'HSL: H S% L%', defaultValue: '331 65% 46%' },
+      { name: '--chart-5', controls: 'Fifth chart color', accepts: 'HSL: H S% L%', defaultValue: '202 96% 42%' },
     ],
   },
   {
@@ -142,6 +142,7 @@ const advancedCategories: Category[] = [
       { name: '--spacing-scale', controls: 'Global spacing multiplier (affects all spacing)', accepts: '0.85-1.2', defaultValue: '1' },
       { name: '--card-padding', controls: 'Internal padding of card components', accepts: 'rem value', defaultValue: '1.5rem' },
       { name: '--input-height', controls: 'Height of input fields', accepts: 'rem value', defaultValue: '2.5rem' },
+      { name: '--input-touch-font-size', controls: 'Least text size of a field on a touch screen; a phone zooms into a smaller one', accepts: 'px or rem value', defaultValue: '16px' },
       { name: '--container-max-width', controls: 'Max width of the main content container', accepts: 'px value', defaultValue: '1280px' },
     ],
   },
@@ -284,7 +285,7 @@ export default function ThemeReferencePage() {
                   href={`#essential-${i}`}
                   className="text-sm text-muted-foreground hover:text-primary transition-colors py-0.5"
                 >
-                  {cat.title} <span className="text-xs text-muted-foreground/60">({cat.vars.length})</span>
+                  {cat.title} <span className="text-xs text-muted-foreground">({cat.vars.length})</span>
                 </a>
               ))}
             </div>
@@ -298,7 +299,7 @@ export default function ThemeReferencePage() {
                   href={`#advanced-${i}`}
                   className="text-sm text-muted-foreground hover:text-primary transition-colors py-0.5"
                 >
-                  {cat.title} <span className="text-xs text-muted-foreground/60">({cat.vars.length})</span>
+                  {cat.title} <span className="text-xs text-muted-foreground">({cat.vars.length})</span>
                 </a>
               ))}
             </div>

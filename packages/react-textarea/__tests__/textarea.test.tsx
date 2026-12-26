@@ -11,17 +11,17 @@ describe('Textarea (React)', () => {
 
   it('applies default size classes', () => {
     const html = renderToString(React.createElement(Textarea))
-    expect(html).toContain('min-h-[60px]')
+    expect(html).toContain('min-h-[var(--rfr-textarea-height,calc(var(--input-height,2.5rem)*1.5))]')
   })
 
   it('applies sm size classes', () => {
     const html = renderToString(React.createElement(Textarea, { size: 'sm' }))
-    expect(html).toContain('min-h-[40px]')
+    expect(html).toContain('min-h-[var(--rfr-textarea-height-sm,var(--input-height,2.5rem))]')
   })
 
   it('applies lg size classes', () => {
     const html = renderToString(React.createElement(Textarea, { size: 'lg' }))
-    expect(html).toContain('min-h-[80px]')
+    expect(html).toContain('min-h-[var(--rfr-textarea-height-lg,calc(var(--input-height,2.5rem)*2))]')
   })
 
   it('sets disabled state', () => {
@@ -95,26 +95,26 @@ describe('Textarea (React) - rows attribute', () => {
 describe('Textarea (React) - size variants', () => {
   it('sm size renders min-h-[40px]', () => {
     const html = renderToString(React.createElement(Textarea, { size: 'sm' }))
-    expect(html).toContain('min-h-[40px]')
+    expect(html).toContain('min-h-[var(--rfr-textarea-height-sm,var(--input-height,2.5rem))]')
   })
 
   it('default size renders min-h-[60px]', () => {
     const html = renderToString(React.createElement(Textarea, { size: 'default' }))
-    expect(html).toContain('min-h-[60px]')
+    expect(html).toContain('min-h-[var(--rfr-textarea-height,calc(var(--input-height,2.5rem)*1.5))]')
   })
 
   it('lg size renders min-h-[80px]', () => {
     const html = renderToString(React.createElement(Textarea, { size: 'lg' }))
-    expect(html).toContain('min-h-[80px]')
+    expect(html).toContain('min-h-[var(--rfr-textarea-height-lg,calc(var(--input-height,2.5rem)*2))]')
   })
 
   it('all three size variants produce different min-heights', () => {
     const smHtml = renderToString(React.createElement(Textarea, { size: 'sm' }))
     const defaultHtml = renderToString(React.createElement(Textarea, { size: 'default' }))
     const lgHtml = renderToString(React.createElement(Textarea, { size: 'lg' }))
-    expect(smHtml).toContain('min-h-[40px]')
-    expect(defaultHtml).toContain('min-h-[60px]')
-    expect(lgHtml).toContain('min-h-[80px]')
+    expect(smHtml).toContain('min-h-[var(--rfr-textarea-height-sm,var(--input-height,2.5rem))]')
+    expect(defaultHtml).toContain('min-h-[var(--rfr-textarea-height,calc(var(--input-height,2.5rem)*1.5))]')
+    expect(lgHtml).toContain('min-h-[var(--rfr-textarea-height-lg,calc(var(--input-height,2.5rem)*2))]')
   })
 })
 
@@ -142,6 +142,13 @@ describe('Textarea (React) - rows contract', () => {
   it('renders no rows attribute when rows is not provided', () => {
     const html = renderToString(React.createElement(Textarea))
     expect(html).not.toContain('rows=')
+  })
+
+  it('maxRows lets it grow, and a style of its own wins', () => {
+    const html = renderToString(React.createElement(Textarea, { maxRows: 8, style: { fieldSizing: 'fixed', color: 'red' } as React.CSSProperties }))
+    expect(html).toContain('max-height:calc(8 * 1lh')
+    expect(html).toContain('field-sizing:fixed')
+    expect(html).toContain('color:red')
   })
 
   it('maxRows is consumed by the component and not leaked as a DOM attribute', () => {
@@ -199,8 +206,8 @@ describe('Textarea (React) - form attributes', () => {
 
   it('aria-invalid={false} does not render aria-invalid or data-invalid', () => {
     const html = renderToString(React.createElement(Textarea, { 'aria-invalid': false }))
-    expect(html).not.toContain('aria-invalid')
-    expect(html).not.toContain('data-invalid')
+    // The attributes, not the class list, which names them for its hover outline.
+    expect(html).not.toMatch(/\s(aria|data)-invalid=/)
   })
 
   it('aria-label passes through', () => {
@@ -215,35 +222,43 @@ describe('Textarea (React) - base styling', () => {
   it('base classes include w-full rounded-md border-input', () => {
     const html = renderToString(React.createElement(Textarea))
     expect(html).toContain('w-full')
-    expect(html).toContain('rounded-md')
-    expect(html).toContain('border-input')
+    expect(html).toContain('rounded-[var(--rfr-textarea-radius,calc(var(--radius)-2px))]')
+    expect(html).toContain('border-[color:var(--rfr-textarea-border,hsl(var(--input)))]')
   })
 
   it('base classes include padding, text size and shadow', () => {
     const html = renderToString(React.createElement(Textarea))
-    expect(html).toContain('px-3')
-    expect(html).toContain('py-2')
-    expect(html).toContain('text-sm')
-    expect(html).toContain('shadow-sm')
+    expect(html).toContain('px-[var(--rfr-textarea-padding-x,0.75rem)]')
+    expect(html).toContain('py-[var(--rfr-textarea-padding-y,0.5rem)]')
+    expect(html).toContain('text-[length:var(--rfr-textarea-font-size,var(--font-size-sm,0.875rem))]')
+    expect(html).toContain('[box-shadow:var(--rfr-textarea-shadow,var(--shadow-sm))]')
   })
 
   it('base classes include placeholder and focus ring styles', () => {
     const html = renderToString(React.createElement(Textarea))
-    expect(html).toContain('placeholder:text-muted-foreground')
-    expect(html).toContain('focus-visible:ring-1')
-    expect(html).toContain('focus-visible:ring-ring')
+    expect(html).toContain('placeholder:text-[color:var(--rfr-textarea-placeholder,hsl(var(--placeholder,var(--muted-foreground))))]')
+    expect(html).toContain('focus-visible:[outline:2px_solid_var(--rfr-textarea-ring,hsl(var(--ring)))]')
+    expect(html).toContain('focus-visible:[outline-offset:-1px]')
   })
 
   it('base classes include disabled cursor and opacity styles', () => {
     const html = renderToString(React.createElement(Textarea))
     expect(html).toContain('disabled:cursor-not-allowed')
-    expect(html).toContain('disabled:opacity-50')
+    expect(html).toContain('disabled:opacity-[var(--rfr-textarea-disabled-opacity,var(--disabled-opacity,0.5))]')
   })
 
   it('sm size adds text-xs, lg size adds text-base', () => {
     const sm = renderToString(React.createElement(Textarea, { size: 'sm' }))
     const lg = renderToString(React.createElement(Textarea, { size: 'lg' }))
-    expect(sm).toContain('text-xs')
-    expect(lg).toContain('text-base')
+    expect(sm).toContain('text-[length:var(--rfr-textarea-font-size-sm,var(--font-size-xs,0.75rem))]')
+    expect(lg).toContain('text-[length:var(--rfr-textarea-font-size-lg,var(--font-size-base,1rem))]')
+  })
+})
+
+describe('Textarea (React) - aria-invalid as a string', () => {
+  it('marks the text area invalid like the boolean', () => {
+    const html = renderToString(React.createElement(Textarea, { 'aria-invalid': 'true' }))
+    expect(html).toContain('aria-invalid="true"')
+    expect(html).toContain('data-invalid')
   })
 })

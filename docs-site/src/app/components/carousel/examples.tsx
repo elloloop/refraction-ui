@@ -32,7 +32,7 @@ const items = [
 export function CarouselExamples({ section }: CarouselExamplesProps) {
   if (section === 'multiple') {
     return (
-      <div className="rounded-xl border border-border bg-card p-8">
+      <div className="max-w-lg rounded-xl border border-border bg-card px-5 py-1">
         <Carousel type="multiple" defaultValue={['shipping', 'support']} className="w-full">
           {items.map((item) => (
             <CarouselItem key={item.value} value={item.value}>
@@ -47,7 +47,7 @@ export function CarouselExamples({ section }: CarouselExamplesProps) {
 
   // single + collapsible
   return (
-    <div className="rounded-xl border border-border bg-card p-8">
+    <div className="max-w-lg rounded-xl border border-border bg-card px-5 py-1">
       <Carousel type="single" collapsible defaultValue="shipping" className="w-full">
         {items.map((item) => (
           <CarouselItem key={item.value} value={item.value}>

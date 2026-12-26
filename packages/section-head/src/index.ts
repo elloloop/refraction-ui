@@ -6,6 +6,7 @@ export {
 } from './section-head.js'
 
 export {
+  sectionHeadTokens,
   sectionHeadVariants,
   sectionHeadKickerClass,
   sectionHeadTitleClass,

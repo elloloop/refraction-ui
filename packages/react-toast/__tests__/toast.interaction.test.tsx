@@ -11,7 +11,7 @@ import {
   type UseToastReturn,
   type ToastEntry,
 } from '../src/toast.js'
-import { TOAST_ANNOUNCEMENT_LIFETIME_MS, type ToastOptions } from '@refraction-ui/toast'
+import { TOAST_ANNOUNCEMENT_LIFETIME_MS, toastTitleClass, type ToastOptions } from '@refraction-ui/toast'
 
 // React 19 expects this flag when running tests outside a browser bundler.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -115,7 +115,7 @@ describe('useToast – show', () => {
     showToast('Broke', { variant: 'error' })
     const alert = toastEls()[0]
     expect(alert).toBeDefined()
-    expect(alert!.className).toContain('from-destructive/10')
+    expect(alert!.className).toContain('bg-[image:linear-gradient(var(--rfr-toast-error-bg,')
   })
 })
 
@@ -373,11 +373,14 @@ describe('ARIA live region', () => {
 })
 
 describe('title', () => {
+  const titleOf = (toast: Element) =>
+    Array.from(toast.querySelectorAll('div')).find((el) => el.className === toastTitleClass)
+
   it('renders the title above the message', () => {
     renderToaster()
     showToast('Your changes were saved', { title: 'Saved' })
     const toast = toastEls()[0]!
-    const title = toast.querySelector('.font-semibold')
+    const title = titleOf(toast)
     expect(title?.textContent).toBe('Saved')
     expect(title?.nextElementSibling?.textContent).toBe('Your changes were saved')
   })
@@ -386,7 +389,7 @@ describe('title', () => {
     renderToaster()
     showToast('Plain')
     const toast = toastEls()[0]!
-    expect(toast.querySelector('.font-semibold')).toBeNull()
+    expect(titleOf(toast)).toBeUndefined()
     expect(toast.querySelector('.flex-1')?.textContent).toBe('Plain')
   })
 })
@@ -405,7 +408,7 @@ describe('action', () => {
     showToast('Message deleted', { action: { label: 'Undo', onClick: () => {} } })
     const button = actionButton('Undo')
     expect(button.type).toBe('button')
-    expect(button.className).toContain('focus-visible:ring-2')
+    expect(button.className).toContain('focus-visible:[outline:2px_solid_')
   })
 
   it('runs the callback once and closes the toast', () => {
@@ -481,7 +484,7 @@ describe('keyboard', () => {
     showToast('Hallo')
     const button = toastEls()[0]!.querySelector('button')!
     expect(button.getAttribute('aria-label')).toBe('Schließen')
-    expect(button.className).toContain('focus-visible:ring-2')
+    expect(button.className).toContain('focus-visible:[outline:2px_solid_')
     expect(button.querySelector('[aria-hidden="true"]')?.textContent).toBe('\u00d7')
   })
 })

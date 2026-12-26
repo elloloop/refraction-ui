@@ -30,6 +30,65 @@ export {
 
 export type { Point } from './geometry.js'
 
+// Where everything in a chart goes
+export {
+  axisTicks,
+  computeBarLabels,
+  computeBars,
+  computeDomain,
+  computeHistogram,
+  layoutHistogram,
+  computePie,
+  computeScatter,
+  niceDomain,
+  seriesOpacity,
+  thinLabels,
+  AXIS_LABEL_ROOM,
+  DEFAULT_SERIES_COLOR,
+  SERIES_COLORS,
+} from './layout.js'
+
+export type {
+  AxisTick,
+  BarRect,
+  HistogramLayout,
+  PieLayout,
+  ScatterLayout,
+  TickOptions,
+} from './layout.js'
+
+// How it is drawn in the width it has
+export {
+  fitChart,
+  partTransform,
+  plotTransform,
+  watchWidth,
+  NO_MARGIN,
+  NO_STRETCH,
+} from './fit.js'
+
+export type { ChartFit, Stretch } from './fit.js'
+
+// The value of one bar, point or slice
+export {
+  barMark,
+  chartMarks,
+  describeMarks,
+  formatChartValue,
+  markAt,
+  markAttributes,
+  markText,
+  nextMark,
+  readMark,
+  tooltipBox,
+  ACTIVE_POINT_RADIUS,
+} from './marks.js'
+
+export type { ChartMark, DrawnMark } from './marks.js'
+
+// Styles
+export { chartsClasses, chartsTokens } from './charts.styles.js'
+
 // Chart
 export {
   createChart,

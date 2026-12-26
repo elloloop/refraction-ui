@@ -1,16 +1,23 @@
 ---
+import { InfiniteCanvas } from '@refraction-ui/astro-infinite-canvas'
 import {
   createGraphView,
-  graphEdgePath,
+  graphArrowPath,
   summarizeStates,
+  resolveGraphViewLabels,
+  graphViewHeightClass,
   graphViewVariants,
   graphNodeVariants,
   graphNodeLabelClass,
   graphEdgeClass,
+  graphCanvasClass,
+  graphLegendClass,
   graphLegendChipVariants,
+  graphLegendCountClass,
   type GraphNode,
   type GraphEdge,
   type GraphNodeState,
+  type GraphViewLabels,
 } from '@refraction-ui/graph-view'
 import { cn } from '@refraction-ui/shared'
 
@@ -21,89 +28,111 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   edges: GraphEdge[]
   /** Show a legend summarising mastery-state counts. */
   showLegend?: boolean
+  /** Your own words for the states and the legend, or another language. */
+  labels?: Partial<GraphViewLabels>
+  /**
+   * Makes the nodes buttons. Pressing one sends an `rfr-graph-node-click`
+   * event, whose `detail` holds the `id` of the node.
+   */
+  interactive?: boolean
 }
 
-const { nodes, edges, showLegend = false, class: className, ...rest } = Astro.props
+const { nodes, edges, showLegend = false, labels, interactive = false, class: className, ...rest } = Astro.props
 
 const api = createGraphView()
 const summary = summarizeStates(nodes)
 
-const STATE_LABELS: Record<GraphNodeState, string> = {
-  mastered: 'Mastered',
-  'in-progress': 'In Progress',
-  'not-started': 'Not Started',
-  highlight: 'Highlight',
-}
+const words = resolveGraphViewLabels(labels)
 
 const LEGEND_ORDER: GraphNodeState[] = ['mastered', 'in-progress', 'not-started', 'highlight']
-
-const padding = 80
-const xs = nodes.map((n) => n.x)
-const ys = nodes.map((n) => n.y)
-const svgWidth = nodes.length === 0 ? 400 : Math.max(...xs) + padding * 2
-const svgHeight = nodes.length === 0 ? 300 : Math.max(...ys) + padding * 2
 
 // Build node lookup for edge resolution
 const nodeMap = new Map<string, GraphNode>(nodes.map((n) => [n.id, n]))
 ---
 
 <div
-  class={cn(graphViewVariants(), className)}
-  {...api.ariaProps}
-  {...api.dataAttributes}
-  {...rest}
+  class={cn(graphViewVariants(), graphViewHeightClass, className)}
+  data-rfr-graph-view
+  {...{ ...api.ariaProps, ...api.dataAttributes, ...rest }}
 >
-  <div class="relative" style={`width:${svgWidth}px;height:${svgHeight}px;`}>
-    <!-- SVG edge layer -->
+  <InfiniteCanvas showGrid showControls class={graphCanvasClass}>
+    <!-- The lines lie behind the nodes, and reach as far as those do. -->
     <svg
-      width={svgWidth}
-      height={svgHeight}
+      width="1"
+      height="1"
       aria-hidden="true"
-      style="position:absolute;top:0;left:0;pointer-events:none;"
+      class="pointer-events-none absolute left-0 top-0 overflow-visible"
     >
       {
         edges.map((edge) => {
           const source = nodeMap.get(edge.source)
           const target = nodeMap.get(edge.target)
           if (!source || !target) return null
-          return <path d={graphEdgePath(source, target)} class={graphEdgeClass} />
+          return <path d={graphArrowPath(source, target)} class={graphEdgeClass} />
         })
       }
     </svg>
 
-    <!-- Node chips -->
     {
       nodes.map((node) => {
         const state: GraphNodeState = node.state ?? 'not-started'
-        return (
-          <span
-            data-state={state}
+        const place = `left:${node.x}px;top:${node.y}px;`
+        return interactive ? (
+          <button
+            type="button"
             aria-label={node.label}
-            class={graphNodeVariants({ state, interactive: 'false' })}
-            style={`left:${node.x}px;top:${node.y}px;`}
+            aria-description={words[state]}
+            data-state={state}
+            data-rfr-graph-node={node.id}
+            class={graphNodeVariants({ state, interactive: 'true' })}
+            style={place}
           >
             <span class={graphNodeLabelClass}>{node.label}</span>
+          </button>
+        ) : (
+          <span data-state={state} class={graphNodeVariants({ state })} style={place}>
+            <span class={graphNodeLabelClass}>{node.label}</span>
+            <span class="sr-only">, {words[state]}</span>
           </span>
         )
       })
     }
-  </div>
+  </InfiniteCanvas>
 
   <!-- Optional legend -->
   {
-    showLegend && (
+    showLegend && nodes.length > 0 && (
       <div
         role="list"
-        aria-label="Graph legend"
-        class="flex flex-wrap gap-1.5 p-3"
+        aria-label={words.legend}
+        class={graphLegendClass}
       >
         {LEGEND_ORDER.filter((s) => summary[s] > 0).map((s) => (
           <span role="listitem" class={graphLegendChipVariants({ state: s })}>
-            {STATE_LABELS[s]}
-            <span class="opacity-70">{summary[s]}</span>
+            {words[s]}
+            <span class={graphLegendCountClass}>{summary[s]}</span>
           </span>
         ))}
       </div>
     )
   }
 </div>
+
+<script>
+  function initGraphViews() {
+    document.querySelectorAll<HTMLElement>('[data-rfr-graph-view]').forEach((root) => {
+      if (root.hasAttribute('data-rfr-graph-view-init')) return
+      root.setAttribute('data-rfr-graph-view-init', '')
+      root.addEventListener('click', (event) => {
+        const node = (event.target as Element).closest<HTMLElement>('[data-rfr-graph-node]')
+        if (!node) return
+        root.dispatchEvent(
+          new CustomEvent('rfr-graph-node-click', { bubbles: true, detail: { id: node.dataset.rfrGraphNode } }),
+        )
+      })
+    })
+  }
+
+  initGraphViews()
+  document.addEventListener('astro:after-swap', initGraphViews)
+</script>

@@ -31,7 +31,8 @@ export const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
     const handleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
       if (e.key === ' ') {
         e.preventDefault()
-        if (api.isInteractive) {
+        // A key held down repeats; the switch turns once.
+        if (api.isInteractive && !e.repeat) {
           onCheckedChange?.(!checked)
         }
       }

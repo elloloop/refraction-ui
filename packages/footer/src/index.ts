@@ -6,4 +6,14 @@ export {
   type FooterAPI,
 } from './footer.js'
 
-export { footerVariants } from './footer.styles.js'
+export {
+  footerBottomVariants,
+  footerColumnListClass,
+  footerColumnTitleClass,
+  footerColumnsClass,
+  footerInnerClass,
+  footerLinkClass,
+  footerSocialClass,
+  footerTokens,
+  footerVariants,
+} from './footer.styles.js'

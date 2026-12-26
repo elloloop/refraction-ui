@@ -12,4 +12,5 @@ export {
   presenceDotVariants,
   presenceContainerStyles,
   presenceLabelStyles,
+  presenceIndicatorTokens,
 } from './presence-indicator.styles.js'

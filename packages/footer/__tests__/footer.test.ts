@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { createFooter } from '../src/footer.js'
-import { footerVariants } from '../src/footer.styles.js'
+import * as styles from '../src/footer.styles.js'
+
+const { footerVariants, footerBottomVariants, footerTokens } = styles
 
 describe('createFooter', () => {
   it('provides contentinfo role', () => {
@@ -110,14 +112,45 @@ describe('createFooter - ARIA', () => {
 
 describe('footerVariants', () => {
   it('includes border-t', () => {
-    expect(footerVariants()).toContain('border-t')
+    expect(footerVariants()).toContain('border-t-[length:var(--rfr-footer-border-width')
   })
 
   it('includes bg-background', () => {
-    expect(footerVariants()).toContain('bg-background')
+    expect(footerVariants()).toContain('bg-[var(--rfr-footer-bg,hsl(var(--background)))]')
   })
 
   it('includes vertical padding', () => {
-    expect(footerVariants()).toContain('py-8')
+    expect(footerVariants()).toContain('py-[var(--rfr-footer-padding-y,2rem)]')
+  })
+})
+
+describe('footer look', () => {
+  const classes = [
+    footerVariants(),
+    footerBottomVariants({ divided: 'true' }),
+    ...Object.values(styles).filter((value) => typeof value === 'string'),
+  ].join(' ')
+
+  it('reads every custom property it declares, with the fallback it declares', () => {
+    for (const { variable, fallback } of Object.values(footerTokens.tokens)) {
+      expect(classes).toContain(`var(${variable},${fallback.replaceAll(' ', '_')})`)
+    }
+  })
+
+  it('declares every custom property it reads', () => {
+    const declared = Object.values(footerTokens.tokens).map((token) => token.variable)
+    for (const [name] of classes.matchAll(/--rfr-[a-z-]+/g)) expect(declared).toContain(name)
+  })
+
+  it('gives a column title its own size, whatever size the page gives its headings', () => {
+    expect(styles.footerColumnTitleClass).toContain(
+      'text-[length:var(--rfr-footer-title-font-size,var(--rfr-footer-font-size,var(--font-size-sm,0.875rem)))]',
+    )
+    expect(styles.footerColumnTitleClass).toContain('leading-normal')
+  })
+
+  it('has a line above the last row only below columns', () => {
+    expect(footerBottomVariants({ divided: 'true' })).toContain('border-t-')
+    expect(footerBottomVariants()).not.toContain('border-t-')
   })
 })

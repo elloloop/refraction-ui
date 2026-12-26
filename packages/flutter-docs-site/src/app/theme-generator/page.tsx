@@ -28,7 +28,7 @@ export default function ThemeGeneratorPage() {
     'primary': '250 50% 50%',
     'primary-foreground': '0 0% 100%',
     'secondary': '240 5% 96%',
-    'secondary-foreground': '240 4% 44%',
+    'secondary-foreground': '240 4% 22%',
     'destructive': '0 84% 50%',
     'destructive-foreground': '0 0% 100%',
     'muted': '240 5% 96%',

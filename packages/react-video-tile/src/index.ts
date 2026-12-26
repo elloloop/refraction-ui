@@ -5,4 +5,12 @@ export {
   type VideoTileData,
   type VideoTileLabels,
 } from './video-tile.js'
-export { getVideoTileLabel, videoTileDefaultLabels } from '@refraction-ui/video-tile'
+export {
+  getVideoTileLabel,
+  videoTileDefaultLabels,
+  videoTileTokens,
+  videoTileBadgeVariants,
+  videoTileEdgeVariants,
+  videoTileMediaVariants,
+  videoTileVariants,
+} from '@refraction-ui/video-tile'

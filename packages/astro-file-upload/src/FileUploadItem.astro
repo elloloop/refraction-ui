@@ -1,0 +1,91 @@
+---
+/**
+ * One file of the list. Without `file` it is the pattern the client script
+ * fills in for a file of that status.
+ */
+import {
+  formatFileSize,
+  fileUploadFileItemStyles,
+  fileUploadFileIconVariants,
+  fileUploadFileNameStyles,
+  fileUploadFileMetaStyles,
+  fileUploadFileErrorStyles,
+  fileUploadProgressStyles,
+  fileUploadProgressBarStyles,
+  fileUploadRetryButtonStyles,
+  fileUploadRemoveButtonStyles,
+  fileUploadIconPaths,
+  type FileEntry,
+  type FileStatus,
+} from '@refraction-ui/file-upload'
+
+interface Props {
+  status: FileStatus
+  file?: FileEntry
+  retry?: boolean
+}
+
+const { status, file, retry = false } = Astro.props
+const settled = status === 'complete' || status === 'error'
+const percent = Math.round(file?.progress ?? 0)
+
+const icon = {
+  viewBox: '0 0 24 24',
+  fill: 'none',
+  stroke: 'currentColor',
+  'stroke-width': 1.75,
+  'stroke-linecap': 'round',
+  'stroke-linejoin': 'round',
+  'aria-hidden': 'true',
+} as const
+---
+
+<li class={fileUploadFileItemStyles} tabindex="-1" data-status={status} data-rfr-file-upload-id={file?.id}>
+  <span
+    class={fileUploadFileIconVariants({ status })}
+    role={status === 'complete' ? 'img' : undefined}
+    aria-label={status === 'complete' ? 'Uploaded' : undefined}
+  >
+    <svg {...icon}>{fileUploadIconPaths[settled ? status : 'file'].map((d) => <path d={d} />)}</svg>
+  </span>
+  <div class="min-w-0 flex-1">
+    <div class={fileUploadFileNameStyles} title={file?.name}><bdi data-rfr-file-upload-name>{file?.name}</bdi></div>
+    <div class={fileUploadFileMetaStyles}>
+      <span data-rfr-file-upload-size>{file && formatFileSize(file.size)}</span>
+      {status === 'uploading' && <span aria-hidden="true" data-rfr-file-upload-percent>{`${percent}%`}</span>}
+    </div>
+    {status === 'uploading' && (
+      <div
+        class={fileUploadProgressStyles}
+        role="progressbar"
+        aria-label={file && `Uploading ${file.name}`}
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-valuenow={String(percent)}
+      >
+        <div class={fileUploadProgressBarStyles} style={`width: ${file?.progress ?? 0}%`}></div>
+      </div>
+    )}
+    {status === 'error' && (
+      <div role="alert" class={fileUploadFileErrorStyles} hidden={!file?.error} data-rfr-file-upload-reason>{file?.error}</div>
+    )}
+  </div>
+  {status === 'error' && retry && (
+    <button
+      type="button"
+      class={fileUploadRetryButtonStyles}
+      aria-label={file && `Retry ${file.name}`}
+      data-rfr-file-upload-retry
+    >
+      <svg {...icon}>{fileUploadIconPaths.retry.map((d) => <path d={d} />)}</svg>
+    </button>
+  )}
+  <button
+    type="button"
+    class={fileUploadRemoveButtonStyles}
+    aria-label={file && `Remove ${file.name}`}
+    data-rfr-file-upload-remove
+  >
+    <svg {...icon}>{fileUploadIconPaths.remove.map((d) => <path d={d} />)}</svg>
+  </button>
+</li>

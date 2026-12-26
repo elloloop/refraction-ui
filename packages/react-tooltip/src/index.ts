@@ -10,4 +10,5 @@ export {
 // Re-export headless types for convenience
 export {
   tooltipContentVariants,
+  tooltipTokens,
 } from '@refraction-ui/tooltip'

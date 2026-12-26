@@ -4,6 +4,7 @@ export { StatusBadge, type StatusBadgeProps } from './status-badge.js'
 export {
   statusBadgeVariants,
   statusBadgeIconClasses,
+  statusBadgeTokens,
   STATUS_BADGE_DEFAULT_VARIANT,
   STATUS_BADGE_PULSING_DOT_COLOR,
   type StatusBadgeLeading,

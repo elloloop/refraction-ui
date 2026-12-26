@@ -11,6 +11,10 @@ export {
   type CalendarAPI,
   type CalendarDay,
   type CalendarState,
+  type CalendarLabels,
+  type CalendarWeekday,
+  resolveWeekStart,
+  calendarTokens,
   calendarVariants,
   dayVariants,
 } from '@refraction-ui/calendar'

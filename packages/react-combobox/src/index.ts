@@ -9,13 +9,6 @@ export {
   ComboboxMatch,
   ComboboxEmpty,
   useComboboxQuery,
-  comboboxTriggerVariants,
-  comboboxFieldVariants,
-  comboboxContentVariants,
-  comboboxInputVariants,
-  comboboxListVariants,
-  comboboxItemVariants,
-  comboboxEmptyVariants,
   type ComboboxProps,
   type ComboboxTriggerProps,
   type ComboboxFieldProps,
@@ -28,5 +21,19 @@ export {
   type ComboboxOption,
   type ComboboxFilter,
 } from './combobox.js'
+
+export {
+  comboboxTriggerVariants,
+  comboboxValueClass,
+  comboboxIconClass,
+  comboboxFieldVariants,
+  comboboxContentVariants,
+  comboboxInputVariants,
+  comboboxListVariants,
+  comboboxItemVariants,
+  comboboxCheckClass,
+  comboboxEmptyVariants,
+  comboboxTokens,
+} from './combobox.styles.js'
 
 export type { ComboboxAlign } from './placement.js'

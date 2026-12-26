@@ -1,4 +1,4 @@
-import { AudioRoomExamples, SpeakingOrbDemo } from './examples'
+import { AudioRoomExamples } from './examples'
 import { PropsTable } from '@/components/props-table'
 import { CodeBlock } from '@/components/code-block'
 import { InstallCommand } from '@/components/install-command'
@@ -7,77 +7,73 @@ const audioRoomProps = [
   {
     name: 'participants',
     type: 'AudioParticipant[]',
-    description:
-      'List of participants to render as speaking orbs. Each entry must have `id` and `name`.',
+    description: 'Required. The people in the room, in the order in which they stand.',
+  },
+  {
+    name: 'aria-label',
+    type: 'string',
+    description: 'What the room is called for assistive technology, such as the subject of the talk.',
   },
   {
     name: 'className',
     type: 'string',
-    description: 'Additional CSS classes applied to the grid container.',
+    description: 'Added to the classes of the room. It is `class` in Astro.',
   },
+]
+
+const participantProps = [
+  { name: 'id', type: 'string', description: 'Required. Tells one person from another.' },
+  { name: 'name', type: 'string', description: 'Required. Shown below the orb, and read out together with the states.' },
+  { name: 'avatarUrl', type: 'string', description: 'The picture. Without one, or when it fails to load, the orb shows initials.' },
+  { name: 'speaking', type: 'boolean', default: 'false', description: 'Puts a ring around the orb.' },
+  { name: 'muted', type: 'boolean', default: 'false', description: 'Puts a crossed-out microphone at the lower corner.' },
+  { name: 'handRaised', type: 'boolean', default: 'false', description: 'Puts a hand at the upper corner.' },
 ]
 
 const speakingOrbProps = [
-  {
-    name: 'name',
-    type: 'string',
-    description:
-      'Participant display name. Used for the initials fallback and `aria-label`.',
-  },
-  {
-    name: 'avatarUrl',
-    type: 'string',
-    description: 'Avatar image URL. Falls back to initials when absent.',
-  },
-  {
-    name: 'speaking',
-    type: 'boolean',
-    default: 'false',
-    description: 'When true, an animated ring is shown around the orb.',
-  },
-  {
-    name: 'muted',
-    type: 'boolean',
-    default: 'false',
-    description: 'When true, the orb is dimmed and a muted badge is shown.',
-  },
-  {
-    name: 'handRaised',
-    type: 'boolean',
-    default: 'false',
-    description: 'When true, a raised-hand badge is shown at the top-right.',
-  },
-  {
-    name: 'className',
-    type: 'string',
-    description: 'Additional CSS classes applied to the orb element.',
-  },
+  { name: 'name', type: 'string', description: 'Required. Read out together with the states, and the source of the initials.' },
+  { name: 'avatarUrl', type: 'string', description: 'The picture. Without one, or when it fails to load, the orb shows initials.' },
+  { name: 'speaking', type: 'boolean', default: 'false', description: 'Puts a ring around the orb.' },
+  { name: 'muted', type: 'boolean', default: 'false', description: 'Puts a crossed-out microphone at the lower corner.' },
+  { name: 'handRaised', type: 'boolean', default: 'false', description: 'Puts a hand at the upper corner.' },
+  { name: 'className', type: 'string', description: 'Added to the classes of the orb.' },
 ]
 
-const audioParticipantType = `interface AudioParticipant {
-  id: string
-  name: string
-  avatarUrl?: string
-  speaking?: boolean
-  muted?: boolean
-  handRaised?: boolean
+const usageCode = `import { AudioRoom } from '@refraction-ui/react'
+
+const people = [
+  { id: '1', name: 'Katherine Johnson', avatarUrl: '/katherine.jpg', speaking: true },
+  { id: '2', name: 'Alan Turing', avatarUrl: '/alan.jpg', muted: true },
+  { id: '3', name: 'Barbara Liskov', handRaised: true },
+]
+
+export function Talk() {
+  return <AudioRoom participants={people} aria-label="Friday talk" />
 }`
 
-const usageCode = `import { AudioRoom, SpeakingOrb } from '@refraction-ui/react'
+const astroUsageCode = `---
+import { AudioRoom } from '@refraction-ui/astro'
 
-const participants = [
-  { id: '1', name: 'Alice Chen', speaking: true },
-  { id: '2', name: 'Bob Smith', muted: true },
-  { id: '3', name: 'Carol White', handRaised: true },
+const people = [
+  { id: '1', name: 'Katherine Johnson', avatarUrl: '/katherine.jpg', speaking: true },
+  { id: '2', name: 'Alan Turing', avatarUrl: '/alan.jpg', muted: true },
+  { id: '3', name: 'Barbara Liskov', handRaised: true },
 ]
+---
 
-export function MyRoom() {
-  return <AudioRoom participants={participants} aria-label="Audio room" />
-}
+<AudioRoom participants={people} aria-label="Friday talk" />`
 
-// Or compose individual orbs:
-export function MyOrb() {
-  return <SpeakingOrb name="Alice Chen" speaking />
+const orbCode = `import { SpeakingOrb } from '@refraction-ui/react'
+
+<SpeakingOrb name="Katherine Johnson" avatarUrl="/katherine.jpg" speaking />`
+
+const brandCode = `/* Around the rooms you want to change, or on :root. */
+.talk {
+  --rfr-audio-room-orb-size: 6rem;
+  --rfr-audio-room-item-width: 7rem;
+  --rfr-audio-room-speaking-border: hsl(var(--success));
+  --rfr-audio-room-speaking-bg: hsl(var(--success) / 0.3);
+  --rfr-avatar-radius: 1.5rem;
 }`
 
 export default function AudioRoomPage() {
@@ -85,54 +81,23 @@ export default function AudioRoomPage() {
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Audio Room</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          An animated speaking-orb grid for audio-only meetings. Renders circular
-          avatars (with initials fallback), a speaking ring, a muted badge, and a
-          raised-hand badge. Column count adapts automatically to the number of
-          participants.
+          The people of a call without video, with whoever speaks, is muted or raises a hand marked on their picture.
         </p>
       </div>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Basic room</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">A talk</h2>
         <p className="text-sm text-muted-foreground">
-          Pass a list of participants — each needs an <code className="text-xs bg-muted px-1 rounded">id</code> and{' '}
-          <code className="text-xs bg-muted px-1 rounded">name</code>. The grid columns adapt from 1 → 2 → 3 → 4
-          as participant count grows.
+          You are the last one: unmute, or raise your hand. A row holds two, three or four people as the room fills, and
+          fewer where it is narrow.
         </p>
         <AudioRoomExamples section="basic" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Speaking + muted</h2>
-        <p className="text-sm text-muted-foreground">
-          Set <code className="text-xs bg-muted px-1 rounded">speaking</code> to add an animated glow ring.
-          Set <code className="text-xs bg-muted px-1 rounded">muted</code> to dim the orb and show a mic-off badge.
-        </p>
-        <AudioRoomExamples section="speaking-muted" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">With raised hands</h2>
-        <p className="text-sm text-muted-foreground">
-          Set <code className="text-xs bg-muted px-1 rounded">handRaised</code> to show a hand badge at the top-right
-          of the orb. Variants can be combined (e.g. speaking + raised hand).
-        </p>
-        <AudioRoomExamples section="hand-raised" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">SpeakingOrb standalone</h2>
-        <p className="text-sm text-muted-foreground">
-          Use <code className="text-xs bg-muted px-1 rounded">SpeakingOrb</code> independently when you need
-          a single orb outside a grid — in a sidebar participant list, for example.
-        </p>
-        <SpeakingOrbDemo />
       </section>
 
       <section className="space-y-3">
@@ -142,23 +107,38 @@ export default function AudioRoomPage() {
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
-        <CodeBlock frameworks={{ react: usageCode, astro: '<!-- Astro implementation pending -->' }} />
+        <CodeBlock frameworks={{ react: usageCode, astro: astroUsageCode }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">One person</h2>
+        <p className="text-sm text-muted-foreground">
+          In React, <code className="text-xs bg-muted px-1 rounded-sm">SpeakingOrb</code> is one person alone, for a list or the
+          head of a call. The states can be combined.
+        </p>
+        <AudioRoomExamples section="states" />
+        <CodeBlock code={orbCode} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          Colours, sizes and the ring are custom properties. Each one left out follows the theme, and an orb takes its
+          fill, initials and corners from Avatar;{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">audioRoomTokens</code> lists them all.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <div className="h-px bg-border" />
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">AudioParticipant type</h2>
-        <CodeBlock frameworks={{ react: audioParticipantType }} />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">AudioRoom props</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Props</h2>
+        <h3 className="text-sm font-semibold text-foreground">AudioRoom</h3>
         <PropsTable props={audioRoomProps} />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">SpeakingOrb props</h2>
+        <h3 className="text-sm font-semibold text-foreground">AudioParticipant</h3>
+        <PropsTable props={participantProps} />
+        <h3 className="text-sm font-semibold text-foreground">SpeakingOrb</h3>
         <PropsTable props={speakingOrbProps} />
       </section>
     </div>

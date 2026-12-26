@@ -3,8 +3,14 @@ import { cn } from '@refraction-ui/shared'
 import {
   createFileTree,
   fileTreeVariants,
+  fileTreeListClass,
   fileTreeItemVariants,
   fileTreeGlyphClass,
+  fileTreeChevronVariants,
+  fileTreeChevronSpaceClass,
+  fileTreeLabelClass,
+  fileTreeIndent,
+  fileTreeIconPaths,
   type FileTreeAPI,
   type FileTreeNode,
   type FileTreeState,
@@ -43,15 +49,35 @@ const HANDLED_KEYS = new Set([
   ' ',
 ])
 
+function Icon({ name, className }: { name: keyof typeof fileTreeIconPaths; className: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+    >
+      {fileTreeIconPaths[name].map((d) => (
+        <path key={d} d={d} />
+      ))}
+    </svg>
+  )
+}
+
 interface TreeItemsProps {
   nodes: FileTreeNode[]
   depth: number
   api: FileTreeAPI
   state: FileTreeState
-  firstVisibleId: string | undefined
+  /** The one row Tab stops at. */
+  tabStopId: string | undefined
 }
 
-function TreeItems({ nodes, depth, api, state, firstVisibleId }: TreeItemsProps) {
+function TreeItems({ nodes, depth, api, state, tabStopId }: TreeItemsProps) {
   return (
     <>
       {nodes.map((node) => {
@@ -67,16 +93,14 @@ function TreeItems({ nodes, depth, api, state, firstVisibleId }: TreeItemsProps)
           isSelected,
           isFocused: state.focusedId === node.id,
         }
-        const tabbable =
-          state.focusedId === node.id || (state.focusedId === null && node.id === firstVisibleId)
 
         return (
           <li key={node.id} role="none" className="list-none">
             <div
               {...api.getItemAria(item)}
-              tabIndex={tabbable ? 0 : -1}
+              tabIndex={node.id === tabStopId ? 0 : -1}
               data-disabled={node.disabled ? 'true' : undefined}
-              style={{ paddingLeft: `${(depth - 1) * 12}px` }}
+              style={{ paddingInlineStart: fileTreeIndent(depth) }}
               className={fileTreeItemVariants({ selected: isSelected ? 'true' : 'false' })}
               onClick={() => {
                 api.focus(node.id)
@@ -85,19 +109,25 @@ function TreeItems({ nodes, depth, api, state, firstVisibleId }: TreeItemsProps)
               }}
               onFocus={() => api.focus(node.id)}
             >
-              <span aria-hidden="true" className={fileTreeGlyphClass}>
-                {hasChildren ? (isExpanded ? '▾' : '▸') : '·'}
+              {hasChildren ? (
+                <Icon name="chevron" className={fileTreeChevronVariants({ expanded: isExpanded ? 'true' : 'false' })} />
+              ) : (
+                <span aria-hidden="true" className={fileTreeChevronSpaceClass} />
+              )}
+              <Icon name={node.children ? (isExpanded ? 'folderOpen' : 'folder') : 'file'} className={fileTreeGlyphClass} />
+              <span className={fileTreeLabelClass}>
+                {/* Keeps the dot of `.env` in front in a page that reads right to left. */}
+                <bdi>{node.label}</bdi>
               </span>
-              <span className="truncate">{node.label}</span>
             </div>
             {hasChildren && isExpanded && (
-              <ul role="group" className="m-0 p-0">
+              <ul role="group" className={fileTreeListClass}>
                 <TreeItems
                   nodes={node.children!}
                   depth={depth + 1}
                   api={api}
                   state={state}
-                  firstVisibleId={firstVisibleId}
+                  tabStopId={tabStopId}
                 />
               </ul>
             )}
@@ -165,17 +195,26 @@ export const FileTree = React.forwardRef<HTMLDivElement, FileTreeProps>(
       if (controlledSelectedId !== undefined) api.setSelectedId(controlledSelectedId)
     }, [api, controlledSelectedId])
 
-    const firstVisibleId = api.getVisibleItems()[0]?.node.id
+    const visible = api.getVisibleItems()
+    // The focused row may have gone with a folder that closed over it.
+    const tabStopId = (visible.find((item) => item.isFocused) ?? visible[0])?.node.id
 
     return (
       <div ref={ref} className={cn(fileTreeVariants(), className)} {...props}>
         <ul
           {...api.getTreeAria()}
-          className="m-0 p-0"
+          className={fileTreeListClass}
           onKeyDown={(event) => {
-            if (!HANDLED_KEYS.has(event.key)) return
+            if (!HANDLED_KEYS.has(event.key) || event.metaKey || event.ctrlKey || event.altKey) return
             event.preventDefault()
+            const before = api.getState().focusedId
             api.handleKey(event.key)
+            const { focusedId } = api.getState()
+            if (focusedId === before) return
+            // A key that moves the focus opens and closes nothing, so the rows
+            // on the page are still in the core's order.
+            const index = api.getVisibleItems().findIndex((item) => item.node.id === focusedId)
+            event.currentTarget.querySelectorAll<HTMLElement>('[role="treeitem"]')[index]?.focus()
           }}
         >
           <TreeItems
@@ -183,7 +222,7 @@ export const FileTree = React.forwardRef<HTMLDivElement, FileTreeProps>(
             depth={1}
             api={api}
             state={state}
-            firstVisibleId={firstVisibleId}
+            tabStopId={tabStopId}
           />
         </ul>
       </div>

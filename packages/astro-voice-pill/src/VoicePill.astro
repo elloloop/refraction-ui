@@ -50,45 +50,14 @@ const api = createVoicePill({
   position,
 })
 
-const mergedStyle = mergeStyles(style, api.style)
-
 const pulseStyle = {
-  animationDuration: 'var(--rfr-voice-pill-pulse-duration)',
-  transform: 'scale(var(--rfr-voice-pill-ring-scale))',
+  animationDuration: 'var(--rfr-voice-pill-pulse-duration,1800ms)',
+  transform: 'scale(var(--rfr-voice-pill-ring-scale,1))',
 }
 
 const delayedPulseStyle = {
   ...pulseStyle,
-  animationDelay: 'var(--rfr-voice-pill-pulse-delay)',
-}
-
-function mergeStyles(
-  base: unknown,
-  extra: Record<string, string | number | undefined>,
-): string {
-  const baseStyle = styleToString(base)
-  const extraStyle = Object.entries(extra)
-    .filter(([, value]) => value !== undefined)
-    .map(([key, value]) => `${toKebabCase(key)}:${value}`)
-    .join(';')
-
-  return [baseStyle, extraStyle].filter(Boolean).join(';')
-}
-
-function styleToString(styleValue: unknown): string {
-  if (typeof styleValue === 'string') return styleValue
-  if (!styleValue || typeof styleValue !== 'object') return ''
-
-  return Object.entries(styleValue as Record<string, string | number | undefined>)
-    .filter(([, value]) => value !== undefined)
-    .map(([key, value]) => `${toKebabCase(key)}:${value}`)
-    .join(';')
-}
-
-function toKebabCase(value: string): string {
-  return value.startsWith('--')
-    ? value
-    : value.replace(/[A-Z]/g, (match) => `-${match.toLowerCase()}`)
+  animationDelay: 'var(--rfr-voice-pill-pulse-delay,-900ms)',
 }
 ---
 
@@ -99,10 +68,8 @@ function toKebabCase(value: string): string {
     voicePillSpeakerStyles,
     className,
   )}
-  style={mergedStyle}
-  {...api.ariaProps}
-  {...api.dataAttributes}
-  {...props}
+  style={typeof style === 'string' ? [api.style, style] : { ...api.style, ...style }}
+  {...{ ...api.ariaProps, ...api.dataAttributes, ...props }}
 >
   <span class={voicePillAvatarWrapStyles} aria-hidden="true">
     {api.visualIntensity > 0 && <span class={voicePillPulseRingStyles} style={pulseStyle}></span>}

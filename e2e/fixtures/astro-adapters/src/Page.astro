@@ -1,0 +1,24 @@
+---
+import { ClientRouter } from 'astro:transitions'
+import './page.css'
+
+const { title } = Astro.props
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>{title}</title>
+    <script is:inline>
+      // `?dark` shows the page dark, also after a transition took its place.
+      const paint = () => document.documentElement.classList.toggle('dark', new URLSearchParams(location.search).has('dark'))
+      paint()
+      document.addEventListener('astro:after-swap', paint)
+    </script>
+    <ClientRouter />
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>

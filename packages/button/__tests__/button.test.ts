@@ -22,8 +22,14 @@ describe('createButton', () => {
   it('sets aria-disabled and data-loading when loading', () => {
     const api = createButton({ loading: true })
     expect(api.ariaProps['aria-disabled']).toBe(true)
+    expect(api.ariaProps['aria-busy']).toBe(true)
     expect(api.dataAttributes['data-loading']).toBe('')
     expect(api.isInteractive).toBe(false)
+  })
+
+  it('looks the same while it loads as while it is disabled', () => {
+    const faded = 'opacity-[var(--rfr-button-disabled-opacity,var(--disabled-opacity,0.5))]'
+    expect(buttonVariants().split(' ')).toEqual(expect.arrayContaining([`disabled:${faded}`, `data-[loading]:${faded}`]))
   })
 
   it('prevents keyboard interaction when disabled', () => {
@@ -51,20 +57,26 @@ describe('getButtonType', () => {
 describe('buttonVariants', () => {
   it('returns default variant classes', () => {
     const classes = buttonVariants()
-    expect(classes).toContain('bg-primary')
-    expect(classes).toContain('h-9')
+    expect(classes).toContain('bg-[var(--rfr-button-bg,hsl(var(--primary)))]')
+    expect(classes).toContain('[:where(&)]:h-[var(--rfr-button-height,var(--input-height,2.5rem))]')
   })
 
   it('returns destructive variant', () => {
     const classes = buttonVariants({ variant: 'destructive' })
-    expect(classes).toContain('bg-destructive')
+    expect(classes).toContain('bg-[var(--rfr-button-destructive-bg,hsl(var(--destructive)))]')
   })
 
   it('returns size classes', () => {
-    expect(buttonVariants({ size: 'sm' })).toContain('h-8')
-    expect(buttonVariants({ size: 'lg' })).toContain('h-10')
-    expect(buttonVariants({ size: 'xs' })).toContain('h-7')
-    expect(buttonVariants({ size: 'icon' })).toContain('w-9')
+    expect(buttonVariants({ size: 'sm' })).toContain('[:where(&)]:h-[var(--rfr-button-height-sm,max(1.5rem,calc(var(--input-height,2.5rem)-0.5rem)))]')
+    expect(buttonVariants({ size: 'lg' })).toContain('[:where(&)]:h-[var(--rfr-button-height-lg,calc(var(--input-height,2.5rem)+0.25rem))]')
+    expect(buttonVariants({ size: 'xs' })).toContain('[:where(&)]:h-[var(--rfr-button-height-xs,max(1.5rem,calc(var(--input-height,2.5rem)-0.75rem)))]')
+    expect(buttonVariants({ size: 'icon' })).toContain('[:where(&)]:w-[var(--rfr-button-height,var(--input-height,2.5rem))]')
+  })
+
+  it('shows only the spinner while an icon button loads', () => {
+    const hidden = '[&[data-loading]_svg~*]:hidden'
+    for (const size of ['icon', 'icon-sm', 'icon-xs'] as const) expect(buttonVariants({ size })).toContain(hidden)
+    for (const size of ['xs', 'sm', 'default', 'lg'] as const) expect(buttonVariants({ size })).not.toContain(hidden)
   })
 
   it('appends custom className', () => {
@@ -135,32 +147,32 @@ describe('createButton - variant/size class coverage', () => {
 describe('createButton - compound variant + size combinations', () => {
   it('destructive + lg combines both variant and size classes', () => {
     const classes = buttonVariants({ variant: 'destructive', size: 'lg' })
-    expect(classes).toContain('bg-destructive')
-    expect(classes).toContain('h-10')
+    expect(classes).toContain('bg-[var(--rfr-button-destructive-bg,hsl(var(--destructive)))]')
+    expect(classes).toContain('[:where(&)]:h-[var(--rfr-button-height-lg,calc(var(--input-height,2.5rem)+0.25rem))]')
   })
 
   it('outline + sm combines both variant and size classes', () => {
     const classes = buttonVariants({ variant: 'outline', size: 'sm' })
     expect(classes).toContain('border')
-    expect(classes).toContain('h-8')
+    expect(classes).toContain('[:where(&)]:h-[var(--rfr-button-height-sm,max(1.5rem,calc(var(--input-height,2.5rem)-0.5rem)))]')
   })
 
   it('ghost + xs combines both variant and size classes', () => {
     const classes = buttonVariants({ variant: 'ghost', size: 'xs' })
-    expect(classes).toContain('hover:bg-accent')
-    expect(classes).toContain('h-7')
+    expect(classes).toContain('hover:bg-[var(--rfr-button-ghost-bg-hover,hsl(var(--accent)))]')
+    expect(classes).toContain('[:where(&)]:h-[var(--rfr-button-height-xs,max(1.5rem,calc(var(--input-height,2.5rem)-0.75rem)))]')
   })
 
   it('link + icon combines both variant and size classes', () => {
     const classes = buttonVariants({ variant: 'link', size: 'icon' })
     expect(classes).toContain('underline-offset-4')
-    expect(classes).toContain('w-9')
+    expect(classes).toContain('[:where(&)]:w-[var(--rfr-button-height,var(--input-height,2.5rem))]')
   })
 
   it('secondary + default combines both variant and size classes', () => {
     const classes = buttonVariants({ variant: 'secondary', size: 'default' })
-    expect(classes).toContain('bg-secondary')
-    expect(classes).toContain('h-9')
+    expect(classes).toContain('bg-[var(--rfr-button-secondary-bg,hsl(var(--secondary)))]')
+    expect(classes).toContain('[:where(&)]:h-[var(--rfr-button-height,var(--input-height,2.5rem))]')
   })
 })
 
@@ -270,12 +282,14 @@ describe('buttonVariants sizes own their text size and radius', () => {
   it('sm/xs are not overridden by a base text-sm', () => {
     for (const size of ['xs', 'sm', 'icon-sm', 'icon-xs'] as const) {
       const cls = tokens(buttonVariants({ size }))
-      expect(cls).toContain('text-xs')
+      expect(cls.filter((c) => c.includes('text-[length:'))).toEqual([
+        `[:where(&)]:text-[length:var(--rfr-button-font-size-${size.replace('icon-', '')},var(--font-size-xs,0.75rem))]`,
+      ])
       expect(cls).not.toContain('text-sm')
     }
   })
   it('default keeps text-sm and has icon sizes', () => {
-    expect(tokens(buttonVariants())).toContain('text-sm')
-    expect(tokens(buttonVariants({ size: 'icon-xs' }))).toContain('w-7')
+    expect(tokens(buttonVariants())).toContain('[:where(&)]:text-[length:var(--rfr-button-font-size,var(--font-size-sm,0.875rem))]')
+    expect(tokens(buttonVariants({ size: 'icon-xs' }))).toContain('[:where(&)]:w-[var(--rfr-button-height-xs,max(1.5rem,calc(var(--input-height,2.5rem)-0.75rem)))]')
   })
 })

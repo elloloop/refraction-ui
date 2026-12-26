@@ -10,5 +10,7 @@ export {
   type DeviceDimensions,
   type DeviceType,
   type DeviceOrientation,
+  deviceFrameTokens,
   deviceFrameVariants,
+  deviceFrameNotchVariants,
 } from '@refraction-ui/device-frame'

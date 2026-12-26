@@ -1,8 +1,15 @@
 import type { NextConfig } from 'next'
+import { PHASE_DEVELOPMENT_SERVER } from 'next/constants'
+import { watchPreviewMap, writePreviewMap } from './scripts/preview-map.mjs'
+import { withWorkspaceSources } from './scripts/workspace-sources.mjs'
+
+const basePath = process.env.GITHUB_PAGES ? '/refraction-ui' : ''
 
 const nextConfig: NextConfig = {
   output: process.env.GITHUB_PAGES ? 'export' : undefined,
-  basePath: process.env.GITHUB_PAGES ? '/refraction-ui' : '',
+  basePath,
+  // Next puts the path before its own links and pictures, not before one given to a component.
+  env: { NEXT_PUBLIC_BASE_PATH: basePath },
   trailingSlash: true,
   images: { unoptimized: true },
   eslint: { ignoreDuringBuilds: true },
@@ -11,6 +18,7 @@ const nextConfig: NextConfig = {
     '@refraction-ui/react',
     '@refraction-ui/react-app-shell',
     '@refraction-ui/app-shell',
+    '@refraction-ui/rich-editor',
     '@refraction-ui/react-theme',
     '@refraction-ui/react-avatar',
     '@refraction-ui/react-button',
@@ -106,4 +114,9 @@ const nextConfig: NextConfig = {
   ],
 }
 
-export default nextConfig
+export default function config(phase: string): NextConfig {
+  writePreviewMap()
+  if (phase === PHASE_DEVELOPMENT_SERVER) watchPreviewMap()
+  // Reads the packages as they are written, so that none has to be built first.
+  return process.env.REFRACTION_SOURCES ? withWorkspaceSources(nextConfig) : nextConfig
+}

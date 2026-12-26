@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
 
 final _still = MemoryImage(
@@ -349,7 +350,7 @@ void main() {
     await press(LogicalKeyboardKey.end);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
     expect(await choose(), '99');
-    final panel = tester.getRect(find.byType(ListView));
+    final panel = tester.getRect(find.byType(CustomScrollView));
     expect(panel.contains(tester.getCenter(gif('gif 99'))), isTrue);
 
     // Tab goes on to the button under the GIFs, and an arrow comes back.
@@ -364,5 +365,132 @@ void main() {
     await press(LogicalKeyboardKey.home);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
     expect(await choose(), '0');
+  });
+
+  for (final direction in TextDirection.values) {
+    testWidgets('each column is a stack without holes, ${direction.name}', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        picker(
+          direction: direction,
+          results: [
+            for (final (i, height) in [50.0, 100.0, 200.0, 100.0].indexed)
+              RefractionGifItem(
+                id: '$i',
+                preview: _still,
+                width: 100,
+                height: height,
+                alt: 'gif $i',
+              ),
+          ],
+        ),
+      );
+      final places = [
+        for (var i = 0; i < 4; i++) tester.getRect(gif('gif $i')),
+      ];
+      expect(places[1].height, closeTo(places[1].width, 0.01));
+      expect(places[2].height, closeTo(places[2].width * 2, 0.01));
+      // The fourth stands under the first, not under the highest of its row.
+      expect(places[3].left, places[0].left);
+      expect(places[3].top - places[0].bottom, closeTo(4, 0.01));
+      expect(places[0].left < places[1].left, direction == TextDirection.ltr);
+    });
+  }
+
+  expectReadableInEveryTheme('a GIF picker in each state', () {
+    Widget state(
+      RefractionGifStatus status, {
+      List<RefractionGifItem> results = const [],
+    }) => RefractionGifPicker(
+      size: RefractionGifPickerSize.sm,
+      status: status,
+      results: results,
+      onSelected: (_) {},
+      onRetry: () {},
+      onLoadMore: () {},
+      hasMore: status == RefractionGifStatus.ready,
+      attribution: const Text('Powered by GIFs'),
+    );
+    final some = [
+      for (final gif in _gifs(4))
+        RefractionGifItem(
+          id: gif.id,
+          preview: _still,
+          width: 200,
+          height: 100,
+          badge: 'In review',
+        ),
+    ];
+    return Wrap(
+      spacing: 16,
+      runSpacing: 16,
+      children: [
+        state(RefractionGifStatus.ready),
+        state(RefractionGifStatus.ready, results: some),
+        state(RefractionGifStatus.error),
+        state(RefractionGifStatus.error, results: some),
+        state(RefractionGifStatus.loading),
+      ],
+    );
+  }, size: const Size(1040, 900));
+
+  testWidgets('its style beats the theme style, which beats the tokens', (
+    tester,
+  ) async {
+    const own = Color(0xFF112233);
+    const themeColor = Color(0xFF445566);
+    Future<(Color?, int, Color?)> drawn(
+      List<RefractionComponentStyle<dynamic>> styles, [
+      RefractionGifPickerStyle? style,
+    ]) async {
+      await tester.pumpWidget(
+        themed(
+          theme: RefractionThemeData.light().copyWith(componentStyles: styles),
+          RefractionGifPicker(
+            key: UniqueKey(),
+            results: _gifs(2),
+            onSelected: (_) {},
+            style: style,
+          ),
+        ),
+      );
+      final surface = tester.widget<Container>(
+        find
+            .descendant(
+              of: find.byType(RefractionGifPicker),
+              matching: find.byType(Container),
+            )
+            .first,
+      );
+      return (
+        (surface.decoration! as BoxDecoration).color,
+        (tester.getRect(gif('gif 1')).left - tester.getRect(gif('gif 0')).right)
+            .round(),
+        IconTheme.of(tester.element(find.byIcon(Icons.search))).color,
+      );
+    }
+
+    final colors = RefractionThemeData.light().colors;
+    expect(await drawn([]), (colors.popover, 4, colors.mutedForeground));
+
+    // The styles of menus and fields reach it as well.
+    const styles = <RefractionComponentStyle<dynamic>>[
+      RefractionMenuStyle(background: themeColor),
+      RefractionInputStyle(iconColor: themeColor),
+      RefractionGifPickerStyle(itemGap: 10),
+    ];
+    expect(await drawn(styles), (themeColor, 10, themeColor));
+
+    expect(
+      await drawn(
+        styles,
+        const RefractionGifPickerStyle(
+          menu: RefractionMenuStyle(background: own),
+          search: RefractionInputStyle(iconColor: own),
+        ),
+      ),
+      (own, 10, own),
+    );
   });
 }

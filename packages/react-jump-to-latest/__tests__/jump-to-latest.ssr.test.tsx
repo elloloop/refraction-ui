@@ -87,9 +87,9 @@ describe('JumpToLatest (SSR)', () => {
 
   it('applies the focus ring, 44px target, reduced-motion classes and className', () => {
     const { button } = parse(render({ controller: controller(), className: 'absolute bottom-4' }))
-    expect(button).toContain('focus-visible:ring-2')
-    expect(button).toContain('focus-visible:ring-ring')
-    expect(button).toContain('min-h-11')
+    expect(button).toContain('focus-visible:[outline:2px_solid_var(--rfr-jump-to-latest-ring,var(--rfr-button-ring,hsl(var(--ring))))]')
+    expect(button).toContain('focus-visible:[outline-offset:2px]')
+    expect(button).toContain('min-h-[var(--rfr-jump-to-latest-height,2.75rem)]')
     expect(button).toContain('motion-reduce:transition-none')
     expect(button).toContain('absolute bottom-4')
   })

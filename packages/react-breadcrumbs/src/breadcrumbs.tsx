@@ -2,6 +2,9 @@ import * as React from 'react'
 import {
   createBreadcrumbs,
   breadcrumbsVariants,
+  breadcrumbListStyles,
+  breadcrumbEntryStyles,
+  breadcrumbTextStyles,
   breadcrumbItemVariants,
   breadcrumbSeparatorStyles,
   type BreadcrumbItem,
@@ -44,11 +47,11 @@ export const Breadcrumbs = React.forwardRef<HTMLElement, BreadcrumbsProps>(
 
     return (
       <nav ref={ref} className={classes} {...api.ariaProps} {...props}>
-        <ol className="flex items-center gap-1.5">
+        <ol className={breadcrumbListStyles}>
           {api.items.map((item, index) => {
             const isLast = api.isLast(index)
             return (
-              <li key={index} className="flex items-center gap-1.5">
+              <li key={index} className={breadcrumbEntryStyles}>
                 {index > 0 && (
                   <span className={breadcrumbSeparatorStyles} aria-hidden="true">
                     {api.separator}
@@ -63,9 +66,7 @@ export const Breadcrumbs = React.forwardRef<HTMLElement, BreadcrumbsProps>(
                   </a>
                 ) : (
                   <span
-                    className={breadcrumbItemVariants({
-                      active: isLast ? 'true' : 'false',
-                    })}
+                    className={isLast ? breadcrumbItemVariants({ active: 'true' }) : breadcrumbTextStyles}
                     {...api.itemAriaProps(index)}
                   >
                     {item.label}

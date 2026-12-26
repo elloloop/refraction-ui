@@ -1,6 +1,10 @@
 import 'dart:async';
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+
+import '../theme/refraction_component_style.dart';
+import '../theme/refraction_theme.dart';
 
 /// The mood of the mascot.
 enum MascotMood {
@@ -14,10 +18,108 @@ enum MascotMood {
   think,
 }
 
-/// A highly customizable, headless Mascot widget displaying Tobi the tortoise.
+/// How [RefractionMascot] is painted. What is left out keeps the colors the
+/// character has of its own, which are the same in every theme.
+class RefractionMascotStyle
+    extends RefractionComponentStyle<RefractionMascotStyle> {
+  /// Outlines, mouth and closed eyes.
+  final Color? lineColor;
+
+  /// Width of the outlines, in a drawing 360 wide.
+  final double? lineWidth;
+
+  final Color? shellColor;
+
+  /// The edge around the shell.
+  final Color? shellRimColor;
+
+  final Color? bellyColor;
+
+  /// Head, front legs and tail.
+  final Color? skinColor;
+
+  /// The two legs behind.
+  final Color? backLegColor;
+
+  /// The leaves of the sprout. Defaults to [skinColor].
+  final Color? leafColor;
+
+  /// The stem of the sprout. Defaults to [shellRimColor].
+  final Color? stemColor;
+
+  /// The plates of the shell.
+  final Color? scuteColor;
+
+  /// The plates between them.
+  final Color? scuteAltColor;
+
+  /// The white of the eyes, and the glint in them.
+  final Color? eyeColor;
+
+  /// Defaults to [lineColor].
+  final Color? pupilColor;
+
+  final Color? cheekColor;
+
+  /// The shadow on the ground.
+  final Color? shadowColor;
+
+  /// One bob, up or down.
+  final Duration? bobDuration;
+
+  /// One sway of the sprout, to one side.
+  final Duration? swayDuration;
+
+  const RefractionMascotStyle({
+    this.lineColor,
+    this.lineWidth,
+    this.shellColor,
+    this.shellRimColor,
+    this.bellyColor,
+    this.skinColor,
+    this.backLegColor,
+    this.leafColor,
+    this.stemColor,
+    this.scuteColor,
+    this.scuteAltColor,
+    this.eyeColor,
+    this.pupilColor,
+    this.cheekColor,
+    this.shadowColor,
+    this.bobDuration,
+    this.swayDuration,
+  });
+
+  @override
+  RefractionMascotStyle merge(RefractionMascotStyle? other) {
+    if (other == null) return this;
+    return RefractionMascotStyle(
+      lineColor: lineColor ?? other.lineColor,
+      lineWidth: lineWidth ?? other.lineWidth,
+      shellColor: shellColor ?? other.shellColor,
+      shellRimColor: shellRimColor ?? other.shellRimColor,
+      bellyColor: bellyColor ?? other.bellyColor,
+      skinColor: skinColor ?? other.skinColor,
+      backLegColor: backLegColor ?? other.backLegColor,
+      leafColor: leafColor ?? other.leafColor,
+      stemColor: stemColor ?? other.stemColor,
+      scuteColor: scuteColor ?? other.scuteColor,
+      scuteAltColor: scuteAltColor ?? other.scuteAltColor,
+      eyeColor: eyeColor ?? other.eyeColor,
+      pupilColor: pupilColor ?? other.pupilColor,
+      cheekColor: cheekColor ?? other.cheekColor,
+      shadowColor: shadowColor ?? other.shadowColor,
+      bobDuration: bobDuration ?? other.bobDuration,
+      swayDuration: swayDuration ?? other.swayDuration,
+    );
+  }
+}
+
+/// A small drawn character for empty states, greetings and celebrations.
 ///
 /// Supports three moods ([MascotMood.happy], [MascotMood.wave], and [MascotMood.think])
 /// and toggleable animations (breathing bobbing, blinking timers, sprout swaying).
+/// None of them runs for a person who asked for less motion.
 ///
 /// Example usage:
 /// ```dart
@@ -36,8 +138,8 @@ class RefractionMascot extends StatefulWidget {
   /// preserving its aspect ratio (360x300).
   final double size;
 
-  /// Master switch for all animations (bobbing, swaying, blinking).
-  /// If false, overrides all individual animation settings and disables them.
+  /// Whether it bobs, blinks and sways, where [animateBobbing],
+  /// [animateBlinking] and [animateSprout] do not say otherwise.
   final bool animate;
 
   /// Whether the breathing bobbing animation is enabled.
@@ -52,6 +154,12 @@ class RefractionMascot extends StatefulWidget {
   /// Defaults to null, falling back to [animate].
   final bool? animateSprout;
 
+  /// What a screen reader says. Defaults to the mood, in English.
+  final String? semanticLabel;
+
+  /// Colors and motion of this one mascot.
+  final RefractionMascotStyle? style;
+
   const RefractionMascot({
     super.key,
     this.size = 200.0,
@@ -60,6 +168,8 @@ class RefractionMascot extends StatefulWidget {
     this.animateBobbing,
     this.animateBlinking,
     this.animateSprout,
+    this.semanticLabel,
+    this.style,
   });
 
   @override
@@ -68,97 +178,81 @@ class RefractionMascot extends StatefulWidget {
 
 class _RefractionMascotState extends State<RefractionMascot>
     with TickerProviderStateMixin {
-  late final AnimationController _bobbingController;
-  late final Animation<double> _bobbingAnimation;
+  late final AnimationController _bobbingController = AnimationController(
+    vsync: this,
+  );
+  late final Animation<double> _bobbingAnimation = _bobbingController
+      .drive(CurveTween(curve: Curves.easeInOut))
+      .drive(Tween(begin: 0.0, end: -7.0));
 
-  late final AnimationController _swayController;
-  late final Animation<double> _swayAnimation;
+  late final AnimationController _swayController = AnimationController(
+    vsync: this,
+  );
+  late final Animation<double> _swayAnimation = _swayController
+      .drive(CurveTween(curve: Curves.easeInOut))
+      .drive(Tween(begin: -5.0 * math.pi / 180.0, end: 5.0 * math.pi / 180.0));
 
   Timer? _blinkTimer;
+  Timer? _openTimer;
   bool _isBlinking = false;
+  RefractionMascotStyle _style = const RefractionMascotStyle();
 
-  bool get _shouldBob => widget.animateBobbing ?? widget.animate;
-  bool get _shouldSway => widget.animateSprout ?? widget.animate;
-  bool get _shouldBlink => widget.animateBlinking ?? widget.animate;
+  bool get _still => MediaQuery.disableAnimationsOf(context);
+  bool get _shouldBob => !_still && (widget.animateBobbing ?? widget.animate);
+  bool get _shouldSway => !_still && (widget.animateSprout ?? widget.animate);
+  bool get _shouldBlink =>
+      !_still && (widget.animateBlinking ?? widget.animate);
+
+  /// Starts what should run and is not running, and stops what should not.
+  void _syncAnimations() {
+    _style =
+        RefractionComponentStyle.resolve(context, widget.style) ??
+        const RefractionMascotStyle();
+    _run(
+      _bobbingController,
+      _shouldBob,
+      _style.bobDuration ?? const Duration(milliseconds: 4600),
+    );
+    _run(
+      _swayController,
+      _shouldSway,
+      _style.swayDuration ?? const Duration(milliseconds: 5200),
+    );
+    if (!_shouldBlink) {
+      _blinkTimer?.cancel();
+      _blinkTimer = null;
+      _openTimer?.cancel();
+      _isBlinking = false;
+    } else {
+      _blinkTimer ??= Timer.periodic(const Duration(seconds: 4), (_) {
+        setState(() => _isBlinking = true);
+        _openTimer = Timer(
+          const Duration(milliseconds: 150),
+          () => setState(() => _isBlinking = false),
+        );
+      });
+    }
+  }
+
+  void _run(AnimationController controller, bool on, Duration duration) {
+    if (!on) {
+      controller.stop();
+    } else if (!controller.isAnimating || controller.duration != duration) {
+      controller.duration = duration;
+      controller.repeat(reverse: true);
+    }
+  }
 
   @override
-  void initState() {
-    super.initState();
-
-    _bobbingController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 4600),
-    );
-    _bobbingAnimation = Tween<double>(begin: 0.0, end: -7.0).animate(
-      CurvedAnimation(
-        parent: _bobbingController,
-        curve: Curves.easeInOut,
-      ),
-    );
-
-    _swayController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 5200),
-    );
-    _swayAnimation = Tween<double>(
-      begin: -5.0 * math.pi / 180.0,
-      end: 5.0 * math.pi / 180.0,
-    ).animate(
-      CurvedAnimation(
-        parent: _swayController,
-        curve: Curves.easeInOut,
-      ),
-    );
-
-    _startAnimations();
-  }
-
-  void _startAnimations() {
-    if (_shouldBob) {
-      _bobbingController.repeat(reverse: true);
-    }
-    if (_shouldSway) {
-      _swayController.repeat(reverse: true);
-    }
-    if (_shouldBlink) {
-      _startBlinkingTimer();
-    }
-  }
-
-  void _stopAnimations() {
-    _bobbingController.stop();
-    _swayController.stop();
-    _blinkTimer?.cancel();
-    _isBlinking = false;
-  }
-
-  void _startBlinkingTimer() {
-    _blinkTimer?.cancel();
-    _blinkTimer = Timer.periodic(const Duration(seconds: 4), (timer) {
-      if (!mounted) return;
-      setState(() {
-        _isBlinking = true;
-      });
-      Future.delayed(const Duration(milliseconds: 150), () {
-        if (!mounted) return;
-        setState(() {
-          _isBlinking = false;
-        });
-      });
-    });
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncAnimations();
   }
 
   @override
   void didUpdateWidget(covariant RefractionMascot oldWidget) {
     super.didUpdateWidget(oldWidget);
-
-    if (widget.animate != oldWidget.animate ||
-        widget.animateBobbing != oldWidget.animateBobbing ||
-        widget.animateSprout != oldWidget.animateSprout ||
-        widget.animateBlinking != oldWidget.animateBlinking) {
-      _stopAnimations();
-      _startAnimations();
-    }
+    _syncAnimations();
   }
 
   @override
@@ -166,459 +260,348 @@ class _RefractionMascotState extends State<RefractionMascot>
     _bobbingController.dispose();
     _swayController.dispose();
     _blinkTimer?.cancel();
+    _openTimer?.cancel();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: widget.size,
-      height: widget.size,
-      child: AnimatedBuilder(
-        animation: Listenable.merge([_bobbingAnimation, _swayAnimation]),
-        builder: (context, child) {
-          return CustomPaint(
-            painter: MascotPainter(
-              mood: widget.mood,
-              bobTranslationY: _shouldBob ? _bobbingAnimation.value : 0.0,
-              sproutRotationAngle: _shouldSway ? _swayAnimation.value : 0.0,
-              isBlinking: _isBlinking,
+    final style = _style.merge(
+      RefractionMascotStyle(
+        // Black would not be seen on a dark page.
+        shadowColor: RefractionTheme.of(
+          context,
+        ).data.colors.foreground.withValues(alpha: 0.12),
+      ),
+    );
+    return Semantics(
+      image: true,
+      label:
+          widget.semanticLabel ??
+          switch (widget.mood) {
+            MascotMood.happy => 'Mascot, happy',
+            MascotMood.wave => 'Mascot, waving',
+            MascotMood.think => 'Mascot, thinking',
+          },
+      child: SizedBox.square(
+        dimension: widget.size,
+        // It moves all the time, and what is around it does not.
+        child: RepaintBoundary(
+          child: AnimatedBuilder(
+            animation: Listenable.merge([_bobbingAnimation, _swayAnimation]),
+            builder: (context, child) => CustomPaint(
+              painter: MascotPainter(
+                mood: widget.mood,
+                bobTranslationY: _shouldBob ? _bobbingAnimation.value : 0.0,
+                sproutRotationAngle: _shouldSway ? _swayAnimation.value : 0.0,
+                isBlinking: _isBlinking,
+                style: style,
+              ),
             ),
-          );
-        },
+          ),
+        ),
       ),
     );
   }
 }
 
-/// A CustomPainter that draws Tobi the tortoise using raw SVG paths and shapes.
+/// A CustomPainter that draws the mascot from paths and shapes.
 class MascotPainter extends CustomPainter {
   final MascotMood mood;
   final double bobTranslationY;
   final double sproutRotationAngle;
   final bool isBlinking;
 
+  /// The colors to paint with, over the ones the character has of its own.
+  final RefractionMascotStyle style;
+
   MascotPainter({
     required this.mood,
     required this.bobTranslationY,
     required this.sproutRotationAngle,
     required this.isBlinking,
+    this.style = const RefractionMascotStyle(),
   });
+
+  // The character's own colors.
+  static const _line = Color(0xFF17532B); // token-check: allow its own
+  static const _scuteLine = Color(0xFF1F6E3A); // token-check: allow its own
+  static const _pupil = Color(0xFF113D20); // token-check: allow its own
+  static const _shadow = Color(0x14000000); // token-check: allow its own
+  static const _skin = Color(0xFF69E292); // token-check: allow its own
+  static const _backLeg = Color(0xFF2EA356); // token-check: allow its own
+  static const _shell = Color(0xFF37C769); // token-check: allow its own
+  static const _shellRim = Color(0xFF268948); // token-check: allow its own
+  static const _belly = Color(0xFFBBF3CE); // token-check: allow its own
+  static const _scute = Color(0xFFFFAF3D); // token-check: allow its own
+  static const _scuteAlt = Color(0xFF99ECB4); // token-check: allow its own
+  static const _cheek = Color(0x73FF9557); // token-check: allow its own
+  static const _eye = Colors.white; // token-check: allow its own
+
+  static Path _polygon(List<Offset> points) => Path()..addPolygon(points, true);
+
+  static Rect _oval(double cx, double cy, double rx, double ry) =>
+      Rect.fromCenter(center: Offset(cx, cy), width: rx * 2, height: ry * 2);
 
   @override
   void paint(Canvas canvas, Size size) {
     // Base coordinate space is 360 wide by 300 high
-    final double scaleX = size.width / 360.0;
-    final double scaleY = size.height / 300.0;
-    final double scale = math.min(scaleX, scaleY);
-
-    // Center the mascot inside the viewport
-    final double dx = (size.width - 360.0 * scale) / 2.0;
-    final double dy = (size.height - 300.0 * scale) / 2.0;
+    final double scale = math.min(size.width / 360.0, size.height / 300.0);
 
     canvas.save();
-    canvas.translate(dx, dy);
+    // Center the mascot inside the viewport
+    canvas.translate(
+      (size.width - 360.0 * scale) / 2.0,
+      (size.height - 300.0 * scale) / 2.0,
+    );
     canvas.scale(scale);
 
-    // Paint configurations
-    final linePaint = Paint()
-      ..color = const Color(0xFF17532B)
+    final lineWidth = style.lineWidth ?? 3.5;
+    Paint fill(Color color) => Paint()..color = color;
+    Paint stroke(Color color) => Paint()
+      ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.5
+      ..strokeWidth = lineWidth
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
 
-    final shadowPaint = Paint()
-      ..color = const Color(0x14000000) // 8% opacity
-      ..style = PaintingStyle.fill;
+    final line = stroke(style.lineColor ?? _line);
+    final scuteLine = stroke(style.lineColor ?? _scuteLine);
+    final skin = fill(style.skinColor ?? _skin);
+    final backLeg = fill(style.backLegColor ?? _backLeg);
+    final leaf = fill(style.leafColor ?? style.skinColor ?? _skin);
+    final scute = fill(style.scuteColor ?? _scute);
+    final scuteAlt = fill(style.scuteAltColor ?? _scuteAlt);
+    final eye = fill(style.eyeColor ?? _eye);
+    final pupil = fill(style.pupilColor ?? style.lineColor ?? _pupil);
 
-    final backFeetPaint = Paint()
-      ..color = const Color(0xFF2EA356) // Dark skin
-      ..style = PaintingStyle.fill;
+    void shape(Path path, Paint inside, [Paint? outline]) {
+      canvas.drawPath(path, inside);
+      canvas.drawPath(path, outline ?? line);
+    }
 
-    final skinPaint = Paint()
-      ..color = const Color(0xFF69E292) // Skin & leaf
-      ..style = PaintingStyle.fill;
+    void oval(Rect rect, Paint inside) {
+      canvas.drawOval(rect, inside);
+      canvas.drawOval(rect, line);
+    }
 
-    final shellRimPaint = Paint()
-      ..color = const Color(0xFF268948) // Shell rim & stem
-      ..style = PaintingStyle.fill;
-
-    final shellPaint = Paint()
-      ..color = const Color(0xFF37C769) // Primary shell
-      ..style = PaintingStyle.fill;
-
-    final bellyPaint = Paint()
-      ..color = const Color(0xFFBBF3CE) // Belly
-      ..style = PaintingStyle.fill;
-
-    final scutePaint = Paint()
-      ..color = const Color(0xFFFFAF3D) // Scute
-      ..style = PaintingStyle.fill;
-
-    final scuteStrokePaint = Paint()
-      ..color = const Color(0xFF1F6E3A) // Scute stroke
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.5
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    final scuteAltPaint = Paint()
-      ..color = const Color(0xFF99ECB4) // Scute alt
-      ..style = PaintingStyle.fill;
-
-    final eyePaint = Paint()
-      ..color = Colors.white
-      ..style = PaintingStyle.fill;
-
-    final pupilPaint = Paint()
-      ..color = const Color(0xFF113D20) // Pupil
-      ..style = PaintingStyle.fill;
-
-    final cheekPaint = Paint()
-      ..color = const Color(0x73FF9557) // Cheek (45% opacity)
-      ..style = PaintingStyle.fill;
-
-    // 1. Draw Shadow (ground level, does not bob)
-    // Shadow: cx=166, cy=280, rx=116, ry=16
+    // The shadow stays on the ground; everything else bobs.
     canvas.drawOval(
-      Rect.fromLTWH(166.0 - 116.0, 280.0 - 16.0, 116.0 * 2, 16.0 * 2),
-      shadowPaint,
+      _oval(166, 280, 116, 16),
+      fill(style.shadowColor ?? _shadow),
     );
-
-    // 2. Apply bobbing to all the rest
     canvas.save();
     canvas.translate(0, bobTranslationY);
 
-    // 3. Draw Back Feet
-    // Back feet: cx=96, cy=222, rx=27, ry=32 and cx=214, cy=224, rx=27, ry=32
-    final Rect leftBackFoot = Rect.fromLTWH(96.0 - 27.0, 222.0 - 32.0, 27.0 * 2, 32.0 * 2);
-    canvas.drawOval(leftBackFoot, backFeetPaint);
-    canvas.drawOval(leftBackFoot, linePaint);
-
-    final Rect rightBackFoot = Rect.fromLTWH(214.0 - 27.0, 224.0 - 32.0, 27.0 * 2, 32.0 * 2);
-    canvas.drawOval(rightBackFoot, backFeetPaint);
-    canvas.drawOval(rightBackFoot, linePaint);
-
-    // 4. Draw Tail
-    // Tail: M58 176 C40 178 28 190 26 204 C44 206 60 196 66 182 Z
-    final Path tailPath = Path()
-      ..moveTo(58, 176)
-      ..cubicTo(40, 178, 28, 190, 26, 204)
-      ..cubicTo(44, 206, 60, 196, 66, 182)
-      ..close();
-    canvas.drawPath(tailPath, skinPaint);
-    canvas.drawPath(tailPath, linePaint);
-
-    // 5. Draw Shell Rim
-    // Shell rim: M36 196 C30 86 92 70 162 70 C232 70 294 86 288 196 C288 210 252 220 162 220 C72 220 36 210 36 196 Z
-    final Path shellRimPath = Path()
-      ..moveTo(36, 196)
-      ..cubicTo(30, 86, 92, 70, 162, 70)
-      ..cubicTo(232, 70, 294, 86, 288, 196)
-      ..cubicTo(288, 210, 252, 220, 162, 220)
-      ..cubicTo(72, 220, 36, 210, 36, 196)
-      ..close();
-    canvas.drawPath(shellRimPath, shellRimPaint);
-    canvas.drawPath(shellRimPath, linePaint);
-
-    // 6. Draw Shell
-    // Shell: M44 190 C40 92 96 78 162 78 C228 78 284 92 280 190 C280 200 246 206 162 206 C78 206 44 200 44 190 Z
-    final Path shellPath = Path()
-      ..moveTo(44, 190)
-      ..cubicTo(40, 92, 96, 78, 162, 78)
-      ..cubicTo(228, 78, 284, 92, 280, 190)
-      ..cubicTo(280, 200, 246, 206, 162, 206)
-      ..cubicTo(78, 206, 44, 200, 44, 190)
-      ..close();
-    canvas.drawPath(shellPath, shellPaint);
-    canvas.drawPath(shellPath, linePaint);
-
-    // 7. Draw Belly
-    // Belly: M50 192 C92 206 232 206 274 192 C274 202 240 210 162 210 C84 210 50 202 50 192 Z
-    final Path bellyPath = Path()
-      ..moveTo(50, 192)
-      ..cubicTo(92, 206, 232, 206, 274, 192)
-      ..cubicTo(274, 202, 240, 210, 162, 210)
-      ..cubicTo(84, 210, 50, 202, 50, 192)
-      ..close();
-    canvas.drawPath(bellyPath, bellyPaint);
-    canvas.drawPath(bellyPath, linePaint);
-
-    // 8. Draw Scutes (Polygons)
-    void drawPoly(List<Offset> points, Paint fill, Paint stroke) {
-      if (points.isEmpty) return;
-      final path = Path()..moveTo(points[0].dx, points[0].dy);
-      for (int i = 1; i < points.length; i++) {
-        path.lineTo(points[i].dx, points[i].dy);
-      }
-      path.close();
-      canvas.drawPath(path, fill);
-      canvas.drawPath(path, stroke);
-    }
-
-    // Center-top
-    drawPoly(
-      const [
-        Offset(162, 86),
-        Offset(190, 102),
-        Offset(190, 134),
-        Offset(162, 150),
-        Offset(134, 134),
-        Offset(134, 102),
-      ],
-      scutePaint,
-      scuteStrokePaint,
+    // Back legs and tail
+    oval(_oval(96, 222, 27, 32), backLeg);
+    oval(_oval(214, 224, 27, 32), backLeg);
+    shape(
+      Path()
+        ..moveTo(58, 176)
+        ..cubicTo(40, 178, 28, 190, 26, 204)
+        ..cubicTo(44, 206, 60, 196, 66, 182)
+        ..close(),
+      skin,
     );
 
-    // Center-bottom (alt)
-    drawPoly(
-      const [
-        Offset(162, 150),
-        Offset(186, 162),
-        Offset(186, 184),
-        Offset(162, 196),
-        Offset(138, 184),
-        Offset(138, 162),
-      ],
-      scuteAltPaint,
-      scuteStrokePaint,
-    );
-
-    // Left-middle (alt)
-    drawPoly(
-      const [
-        Offset(104, 108),
-        Offset(126, 120),
-        Offset(126, 148),
-        Offset(104, 160),
-        Offset(82, 148),
-        Offset(82, 120),
-      ],
-      scuteAltPaint,
-      scuteStrokePaint,
-    );
-
-    // Right-middle (alt)
-    drawPoly(
-      const [
-        Offset(220, 108),
-        Offset(242, 120),
-        Offset(242, 148),
-        Offset(220, 160),
-        Offset(198, 148),
-        Offset(198, 120),
-      ],
-      scuteAltPaint,
-      scuteStrokePaint,
-    );
-
-    // Left-bottom
-    drawPoly(
-      const [
-        Offset(108, 162),
-        Offset(126, 172),
-        Offset(126, 190),
-        Offset(108, 200),
-        Offset(90, 190),
-        Offset(90, 172),
-      ],
-      scutePaint,
-      scuteStrokePaint,
-    );
-
-    // Right-bottom
-    drawPoly(
-      const [
-        Offset(216, 162),
-        Offset(234, 172),
-        Offset(234, 190),
-        Offset(216, 200),
-        Offset(198, 190),
-        Offset(198, 172),
-      ],
-      scutePaint,
-      scuteStrokePaint,
-    );
-
-    // 9. Draw Front Feet & Waving Arm
-    // Left front foot: cx=116, cy=232, rx=25, ry=31
-    final Rect leftFrontFoot = Rect.fromLTWH(116.0 - 25.0, 232.0 - 31.0, 25.0 * 2, 31.0 * 2);
-    canvas.drawOval(leftFrontFoot, skinPaint);
-    canvas.drawOval(leftFrontFoot, linePaint);
-    // Left foot lines: M104 250 H128
-    canvas.drawLine(const Offset(104, 250), const Offset(128, 250), linePaint);
-
-    if (mood == MascotMood.wave) {
-      // Waving arm: cx=250, cy=120, rx=15, ry=22
-      final Rect wavingArm = Rect.fromLTWH(250.0 - 15.0, 120.0 - 22.0, 15.0 * 2, 22.0 * 2);
-      canvas.drawOval(wavingArm, skinPaint);
-      canvas.drawOval(wavingArm, linePaint);
-      // Waving arm line: M244 104 q6 -8 12 0 => quadraticBezierTo(250, 96, 256, 104)
-      final Path waveLine = Path()
-        ..moveTo(244, 104)
-        ..quadraticBezierTo(250, 96, 256, 104);
-      canvas.drawPath(waveLine, linePaint);
-    } else {
-      // Right front foot: cx=236, cy=234, rx=25, ry=31
-      final Rect rightFrontFoot = Rect.fromLTWH(236.0 - 25.0, 234.0 - 31.0, 25.0 * 2, 31.0 * 2);
-      canvas.drawOval(rightFrontFoot, skinPaint);
-      canvas.drawOval(rightFrontFoot, linePaint);
-      // Right foot lines: M224 252 H248
-      canvas.drawLine(const Offset(224, 252), const Offset(248, 252), linePaint);
-    }
-
-    // 10. Draw Sprout (Swaying around 158, 64)
+    // Sprout, swaying around its foot, which the shell covers
     canvas.save();
-    canvas.translate(158, 64);
+    canvas.translate(158, 92);
     canvas.rotate(sproutRotationAngle);
-    canvas.translate(-158, -64);
+    canvas.translate(-158, -92);
+    canvas.drawPath(
+      Path()
+        ..moveTo(158, 92)
+        ..cubicTo(158, 70, 158, 58, 158, 44),
+      stroke(style.stemColor ?? style.shellRimColor ?? _shellRim),
+    );
+    shape(
+      Path()
+        ..moveTo(158, 56)
+        ..cubicTo(140, 50, 126, 58, 128, 74)
+        ..cubicTo(146, 76, 158, 70, 158, 56)
+        ..close(),
+      leaf,
+    );
+    shape(
+      Path()
+        ..moveTo(158, 50)
+        ..cubicTo(176, 42, 192, 50, 190, 66)
+        ..cubicTo(172, 70, 158, 64, 158, 50)
+        ..close(),
+      leaf,
+    );
+    canvas.restore();
 
-    // Sprout stem: M158 92 C158 70 158 58 158 44
-    final Path stemPath = Path()
-      ..moveTo(158, 92)
-      ..cubicTo(158, 70, 158, 58, 158, 44);
-    final stemPaint = Paint()
-      ..color = const Color(0xFF268948)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.5
-      ..strokeCap = StrokeCap.round;
-    canvas.drawPath(stemPath, stemPaint);
+    // Edge of the shell, shell, belly
+    shape(
+      Path()
+        ..moveTo(36, 196)
+        ..cubicTo(30, 86, 92, 70, 162, 70)
+        ..cubicTo(232, 70, 294, 86, 288, 196)
+        ..cubicTo(288, 210, 252, 220, 162, 220)
+        ..cubicTo(72, 220, 36, 210, 36, 196)
+        ..close(),
+      fill(style.shellRimColor ?? _shellRim),
+    );
+    shape(
+      Path()
+        ..moveTo(44, 190)
+        ..cubicTo(40, 92, 96, 78, 162, 78)
+        ..cubicTo(228, 78, 284, 92, 280, 190)
+        ..cubicTo(280, 200, 246, 206, 162, 206)
+        ..cubicTo(78, 206, 44, 200, 44, 190)
+        ..close(),
+      fill(style.shellColor ?? _shell),
+    );
+    shape(
+      Path()
+        ..moveTo(50, 192)
+        ..cubicTo(92, 206, 232, 206, 274, 192)
+        ..cubicTo(274, 202, 240, 210, 162, 210)
+        ..cubicTo(84, 210, 50, 202, 50, 192)
+        ..close(),
+      fill(style.bellyColor ?? _belly),
+    );
 
-    // Sprout leaves (left leaf & right leaf)
-    // Left leaf: M158 56 C140 50 126 58 128 74 C146 76 158 70 158 56 Z
-    final Path leftLeaf = Path()
-      ..moveTo(158, 56)
-      ..cubicTo(140, 50, 126, 58, 128, 74)
-      ..cubicTo(146, 76, 158, 70, 158, 56)
-      ..close();
-    canvas.drawPath(leftLeaf, skinPaint);
-    canvas.drawPath(leftLeaf, linePaint);
-
-    // Right leaf: M158 50 C176 42 192 50 190 66 C172 70 158 64 158 50 Z
-    final Path rightLeaf = Path()
-      ..moveTo(158, 50)
-      ..cubicTo(176, 42, 192, 50, 190, 66)
-      ..cubicTo(172, 70, 158, 64, 158, 50)
-      ..close();
-    canvas.drawPath(rightLeaf, skinPaint);
-    canvas.drawPath(rightLeaf, linePaint);
-
-    canvas.restore(); // restore sprout translation/rotation
-
-    // 11. Draw Head
-    // Head base: M262 150 C276 142 296 142 310 150 L312 176 C300 188 274 188 262 178 Z
-    final Path headBase = Path()
-      ..moveTo(262, 150)
-      ..cubicTo(276, 142, 296, 142, 310, 150)
-      ..lineTo(312, 176)
-      ..cubicTo(300, 188, 274, 188, 262, 178)
-      ..close();
-    canvas.drawPath(headBase, skinPaint);
-    canvas.drawPath(headBase, linePaint);
-
-    // Head ellipse: cx=296, cy=156, rx=40, ry=36
-    final Rect head = Rect.fromLTWH(296.0 - 40.0, 156.0 - 36.0, 40.0 * 2, 36.0 * 2);
-    canvas.drawOval(head, skinPaint);
-    canvas.drawOval(head, linePaint);
-
-    // Cheek: cx=280, cy=174, rx=11, ry=8
-    final Rect cheek = Rect.fromLTWH(280.0 - 11.0, 174.0 - 8.0, 11.0 * 2, 8.0 * 2);
-    canvas.drawOval(cheek, cheekPaint);
-
-    // 12. Draw Face
-    if (isBlinking) {
-      // Draw closed blinking eyes
-      // Left eye closed line: M275 150 C280 155 292 155 297 150
-      final Path leftClosed = Path()
-        ..moveTo(275, 150)
-        ..cubicTo(280, 155, 292, 155, 297, 150);
-      canvas.drawPath(leftClosed, linePaint);
-
-      // Right eye closed line: M304 152 C309 157 319 157 324 152
-      final Path rightClosed = Path()
-        ..moveTo(304, 152)
-        ..cubicTo(309, 157, 319, 157, 324, 152);
-      canvas.drawPath(rightClosed, linePaint);
-
-      // Mouth
-      if (mood == MascotMood.think) {
-        // Think face mouth line: M280 174 q10 -5 18 1
-        final Path thinkMouth = Path()
-          ..moveTo(280, 174)
-          ..quadraticBezierTo(290, 169, 298, 175);
-        canvas.drawPath(thinkMouth, linePaint);
-      } else {
-        // Default face mouth line: M286 172 C294 180 306 180 314 171
-        final Path defaultMouth = Path()
-          ..moveTo(286, 172)
-          ..cubicTo(294, 180, 306, 180, 314, 171);
-        canvas.drawPath(defaultMouth, linePaint);
-      }
-    } else {
-      if (mood == MascotMood.think) {
-        // Think face:
-        // Left eye: cx=286, cy=150, rx=11, ry=13
-        final Rect leftEye = Rect.fromLTWH(286.0 - 11.0, 150.0 - 13.0, 11.0 * 2, 13.0 * 2);
-        canvas.drawOval(leftEye, eyePaint);
-        canvas.drawOval(leftEye, linePaint);
-
-        // Right eye: cx=314, cy=152, rx=10, ry=12
-        final Rect rightEye = Rect.fromLTWH(314.0 - 10.0, 152.0 - 12.0, 10.0 * 2, 12.0 * 2);
-        canvas.drawOval(rightEye, eyePaint);
-        canvas.drawOval(rightEye, linePaint);
-
-        // Pupils:
-        // Left pupil: cx=288, cy=146, r=5.5
-        canvas.drawCircle(const Offset(288, 146), 5.5, pupilPaint);
-        // Right pupil: cx=315, cy=148, r=5
-        canvas.drawCircle(const Offset(315, 148), 5.0, pupilPaint);
-
-        // Glints:
-        // Left glint: cx=290, cy=143, r=1.9
-        canvas.drawCircle(const Offset(290, 143), 1.9, eyePaint);
-        // Right glint: cx=317, cy=145, r=1.7
-        canvas.drawCircle(const Offset(317, 145), 1.7, eyePaint);
-
-        // Mouth line: M280 174 q10 -5 18 1 => quadraticBezierTo(290, 169, 298, 175)
-        final Path thinkMouth = Path()
-          ..moveTo(280, 174)
-          ..quadraticBezierTo(290, 169, 298, 175);
-        canvas.drawPath(thinkMouth, linePaint);
-      } else {
-        // Default face (happy, wave):
-        // Left eye: cx=286, cy=150, rx=11, ry=13
-        final Rect leftEye = Rect.fromLTWH(286.0 - 11.0, 150.0 - 13.0, 11.0 * 2, 13.0 * 2);
-        canvas.drawOval(leftEye, eyePaint);
-        canvas.drawOval(leftEye, linePaint);
-
-        // Right eye: cx=314, cy=152, rx=10, ry=12
-        final Rect rightEye = Rect.fromLTWH(314.0 - 10.0, 152.0 - 12.0, 10.0 * 2, 12.0 * 2);
-        canvas.drawOval(rightEye, eyePaint);
-        canvas.drawOval(rightEye, linePaint);
-
-        // Pupils:
-        // Left pupil: cx=289, cy=152, r=5.5
-        canvas.drawCircle(const Offset(289, 152), 5.5, pupilPaint);
-        // Right pupil: cx=316, cy=154, r=5
-        canvas.drawCircle(const Offset(316, 154), 5.0, pupilPaint);
-
-        // Glints:
-        // Left glint: cx=291, cy=149, r=1.9
-        canvas.drawCircle(const Offset(291, 149), 1.9, eyePaint);
-        // Right glint: cx=318, cy=151, r=1.7
-        canvas.drawCircle(const Offset(318, 151), 1.7, eyePaint);
-
-        // Mouth line: M286 172 C294 180 306 180 314 171
-        final Path defaultMouth = Path()
-          ..moveTo(286, 172)
-          ..cubicTo(294, 180, 306, 180, 314, 171);
-        canvas.drawPath(defaultMouth, linePaint);
-      }
+    // Plates: center top and bottom, left and right, the two below
+    for (final (points, paint) in [
+      (
+        const [
+          Offset(162, 86),
+          Offset(190, 102),
+          Offset(190, 134),
+          Offset(162, 150),
+          Offset(134, 134),
+          Offset(134, 102),
+        ],
+        scute,
+      ),
+      (
+        const [
+          Offset(162, 150),
+          Offset(186, 162),
+          Offset(186, 184),
+          Offset(162, 196),
+          Offset(138, 184),
+          Offset(138, 162),
+        ],
+        scuteAlt,
+      ),
+      (
+        const [
+          Offset(104, 108),
+          Offset(126, 120),
+          Offset(126, 148),
+          Offset(104, 160),
+          Offset(82, 148),
+          Offset(82, 120),
+        ],
+        scuteAlt,
+      ),
+      (
+        const [
+          Offset(220, 108),
+          Offset(242, 120),
+          Offset(242, 148),
+          Offset(220, 160),
+          Offset(198, 148),
+          Offset(198, 120),
+        ],
+        scuteAlt,
+      ),
+      (
+        const [
+          Offset(108, 162),
+          Offset(126, 172),
+          Offset(126, 190),
+          Offset(108, 200),
+          Offset(90, 190),
+          Offset(90, 172),
+        ],
+        scute,
+      ),
+      (
+        const [
+          Offset(216, 162),
+          Offset(234, 172),
+          Offset(234, 190),
+          Offset(216, 200),
+          Offset(198, 190),
+          Offset(198, 172),
+        ],
+        scute,
+      ),
+    ]) {
+      shape(_polygon(points), paint, scuteLine);
     }
 
-    canvas.restore(); // restore bobbing translation
-    canvas.restore(); // restore centering scale translation
+    // Front legs, or one leg and the waving arm
+    oval(_oval(116, 232, 25, 31), skin);
+    canvas.drawLine(const Offset(104, 250), const Offset(128, 250), line);
+    if (mood == MascotMood.wave) {
+      oval(_oval(250, 120, 15, 22), skin);
+      canvas.drawPath(
+        Path()
+          ..moveTo(244, 104)
+          ..quadraticBezierTo(250, 96, 256, 104),
+        line,
+      );
+    } else {
+      oval(_oval(236, 234, 25, 31), skin);
+      canvas.drawLine(const Offset(224, 252), const Offset(248, 252), line);
+    }
+
+    // Neck, head and cheek
+    shape(
+      Path()
+        ..moveTo(262, 150)
+        ..cubicTo(276, 142, 296, 142, 310, 150)
+        ..lineTo(312, 176)
+        ..cubicTo(300, 188, 274, 188, 262, 178)
+        ..close(),
+      skin,
+    );
+    oval(_oval(296, 156, 40, 36), skin);
+    canvas.drawOval(_oval(280, 174, 11, 8), fill(style.cheekColor ?? _cheek));
+
+    if (isBlinking) {
+      canvas.drawPath(
+        Path()
+          ..moveTo(275, 150)
+          ..cubicTo(280, 155, 292, 155, 297, 150)
+          ..moveTo(304, 152)
+          ..cubicTo(309, 157, 319, 157, 324, 152),
+        line,
+      );
+    } else {
+      oval(_oval(286, 150, 11, 13), eye);
+      oval(_oval(314, 152, 10, 12), eye);
+      // Thinking, it looks up.
+      final look = mood == MascotMood.think
+          ? const Offset(-1, -6)
+          : Offset.zero;
+      canvas.drawCircle(const Offset(289, 152) + look, 5.5, pupil);
+      canvas.drawCircle(const Offset(316, 154) + look, 5.0, pupil);
+      canvas.drawCircle(const Offset(291, 149) + look, 1.9, eye);
+      canvas.drawCircle(const Offset(318, 151) + look, 1.7, eye);
+    }
+
+    final mouth = Path();
+    if (mood == MascotMood.think) {
+      mouth
+        ..moveTo(280, 174)
+        ..quadraticBezierTo(290, 169, 298, 175);
+    } else {
+      mouth
+        ..moveTo(286, 172)
+        ..cubicTo(294, 180, 306, 180, 314, 171);
+    }
+    canvas.drawPath(mouth, line);
+
+    canvas.restore(); // restore bobbing
+    canvas.restore(); // restore scaling
   }
 
   @override
@@ -626,6 +609,7 @@ class MascotPainter extends CustomPainter {
     return oldDelegate.mood != mood ||
         oldDelegate.bobTranslationY != bobTranslationY ||
         oldDelegate.sproutRotationAngle != sproutRotationAngle ||
-        oldDelegate.isBlinking != isBlinking;
+        oldDelegate.isBlinking != isBlinking ||
+        oldDelegate.style != style;
   }
 }

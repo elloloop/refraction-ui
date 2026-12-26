@@ -104,8 +104,17 @@ describe('FileCard (SSR)', () => {
       expect(out).toContain('data-state="failed"')
       expect(out).toContain('Network lost')
       expect(out).toContain('aria-label="Retry upload"')
-      expect(out).toContain('border-destructive')
+      expect(out).toContain('border-[color:var(--rfr-file-card-border-failed,hsl(var(--destructive-text,var(--destructive))/0.4))]')
       expect(out).not.toContain('role="progressbar"')
+    })
+
+    it('shows all of a long reason', () => {
+      const error = 'The server refused this file because it is larger than your plan allows. Remove it or upgrade.'
+      const line = /<p aria-hidden="true" class="([^"]*)">[\s\S]*?<\/p>/.exec(
+        html(<FileCard name="a.png" status="failed" error={error} />),
+      )
+      expect(line?.[0]).toContain(error)
+      expect(line?.[0]).not.toContain('truncate')
     })
 
     it('announces the failure in the status live region', () => {
@@ -170,7 +179,7 @@ describe('FileCard (SSR)', () => {
 
   it('gives the open control a visible focus ring', () => {
     const out = html(<FileCard name="a" onOpen={() => {}} />)
-    expect(out).toContain('focus-visible:after:ring-2')
-    expect(out).toContain('focus-visible:after:ring-ring')
+    expect(out).toContain('focus-visible:after:[outline:2px_solid_var(--rfr-file-card-ring,hsl(var(--ring)))]')
+    expect(out).toContain('focus-visible:after:[outline-offset:2px]')
   })
 })

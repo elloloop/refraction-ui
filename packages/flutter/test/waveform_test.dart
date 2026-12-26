@@ -171,4 +171,99 @@ void main() {
       expect(find.bySemanticsLabel('Audio waveform'), findsOneWidget);
     });
   });
+
+  group('how a waveform is drawn', () {
+    final painted = find.descendant(
+      of: find.byType(RefractionWaveform),
+      matching: find.byType(CustomPaint),
+    );
+
+    Future<void> draw(
+      WidgetTester tester,
+      RefractionWaveform waveform, [
+      List<RefractionComponentStyle<dynamic>> styles = const [],
+    ]) => tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.light().copyWith(componentStyles: styles),
+          child: Center(child: waveform),
+        ),
+      ),
+    );
+
+    testWidgets('in the primary color, with round bars', (tester) async {
+      await draw(
+        tester,
+        const RefractionWaveform(
+          samples: [1],
+          barCount: 1,
+          width: 10,
+          paused: true,
+        ),
+      );
+      expect(
+        painted,
+        paints..something((method, arguments) {
+          if (method != #drawRRect) return false;
+          final bar = arguments[0] as RRect;
+          return bar.tlRadiusX >= bar.width / 2 &&
+              (arguments[1] as Paint).color.toARGB32() ==
+                  RefractionThemeData.light().colors.primary.toARGB32();
+        }),
+      );
+    });
+
+    testWidgets(
+      'a parameter beats the style, then the theme, then the tokens',
+      (tester) async {
+        const own = Color(0xFF112233);
+        const themed = Color(0xFF445566);
+        const styles = [RefractionWaveformStyle(color: themed, height: 50)];
+        const line = WaveformVariant.line;
+
+        await draw(
+          tester,
+          const RefractionWaveform(variant: line, paused: true),
+          styles,
+        );
+        expect(painted, paints..path(color: themed));
+        expect(tester.getSize(find.byType(RefractionWaveform)).height, 50);
+
+        await draw(
+          tester,
+          const RefractionWaveform(
+            variant: line,
+            paused: true,
+            height: 60,
+            style: RefractionWaveformStyle(color: own, height: 70),
+          ),
+          styles,
+        );
+        expect(painted, paints..path(color: own));
+        expect(tester.getSize(find.byType(RefractionWaveform)).height, 60);
+      },
+    );
+
+    testWidgets('still samples exactly as given, however often it is built', (
+      tester,
+    ) async {
+      RefractionWaveform still(double level) => RefractionWaveform(
+        samples: [level],
+        barCount: 1,
+        width: 10,
+        height: 100,
+        paused: true,
+      );
+      PaintPattern bar(double height) => paints
+        ..something(
+          (method, arguments) =>
+              method == #drawRRect &&
+              ((arguments[0] as RRect).height - height).abs() < 0.01,
+        );
+      await draw(tester, still(1));
+      expect(painted, bar(100));
+      await draw(tester, still(0.5));
+      expect(painted, bar(50));
+    });
+  });
 }

@@ -1,7 +1,5 @@
 import Component from './BadgeDisplay.astro'
 
-// Auto-generated baseline story. Renders the component with empty args;
-// components that require props show a render error (enrich by hand as needed).
 const meta = {
   title: 'Astro/ProgressDisplay',
   component: Component,
@@ -9,4 +7,12 @@ const meta = {
 
 export default meta
 
-export const Default = { args: {} }
+export const Default = {
+  args: {
+    badges: [
+      { name: 'Early Adopter', description: 'Joined in the first month', icon: '🌟', isUnlocked: true },
+      { name: 'Top Contributor', description: 'Ten accepted changes', icon: '🏆', isUnlocked: true },
+      { name: 'Beta Tester', description: 'Tried a feature early', icon: '🧪', isUnlocked: false },
+    ],
+  },
+}

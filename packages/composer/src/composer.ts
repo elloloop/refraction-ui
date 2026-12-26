@@ -677,7 +677,10 @@ export function createComposer(config: ComposerConfig = {}): ComposerAPI {
 
     beginEdit({ value: editValue, tokens: editTokens, messageId }): void {
       if (destroyed || disabled) return
-      preEditSnapshot = { value, tokens: [...tokens], selection, attachments: [...attachments] }
+      // Going from one edit to another keeps the draft from before the first.
+      if (mode !== 'edit') {
+        preEditSnapshot = { value, tokens: [...tokens], selection, attachments: [...attachments] }
+      }
       mode = 'edit'
       editingMessageId = messageId
       value = editValue
@@ -730,7 +733,7 @@ export function createComposer(config: ComposerConfig = {}): ComposerAPI {
 
     pasteText(text): void {
       if (destroyed || disabled || readOnly) return
-      const shadow = clipShadow
+      const shadow = clipShadow // token-check: allow what the clipboard left behind, not a class
       const range = expandRangeOverTokens(tokens, selection)
       const nextText = value.slice(0, range.start) + text + value.slice(range.end)
       const caret = range.start + text.length
@@ -739,7 +742,7 @@ export function createComposer(config: ComposerConfig = {}): ComposerAPI {
       // Restore cut tokens only for an exact, untrimmed same-instance paste;
       // pasted look-alike text is never auto-tokenized (E11).
       if (
-        shadow &&
+        shadow && // token-check: allow the same
         text === shadow.text &&
         value === before.slice(0, range.start) + text + before.slice(range.end)
       ) {

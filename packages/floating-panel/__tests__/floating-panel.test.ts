@@ -18,8 +18,12 @@ import {
   FLOATING_PANEL_CORNERS,
   FLOATING_PANEL_DEFAULT_CORNER,
   FLOATING_PANEL_DEFAULT_MARGIN_PX,
-  floatingPanelVariants,
+  floatingPanelBodyClass,
   floatingPanelHandleVariants,
+  floatingPanelHeaderClass,
+  floatingPanelHeaderContentClass,
+  floatingPanelTokens,
+  floatingPanelVariants,
   type FloatingPanelCorner,
   type FloatingPanelLayout,
 } from '../src/index.js'
@@ -271,7 +275,7 @@ describe('styles', () => {
     expect(floatingPanelVariants({ motion: 'animated' })).toContain('transition-transform')
     expect(floatingPanelVariants({ motion: 'animated' })).toContain('motion-reduce:transition-none')
     expect(floatingPanelVariants({ motion: 'instant' })).toContain('transition-none')
-    expect(floatingPanelVariants({ motion: 'instant' })).not.toContain('duration-200')
+    expect(floatingPanelVariants({ motion: 'instant' })).not.toContain('duration-[')
   })
 
   it('stops text selection while dragging', () => {
@@ -283,8 +287,30 @@ describe('styles', () => {
     const cls = floatingPanelHandleVariants({ dragging: 'false' })
     expect(cls).toContain('size-11')
     expect(cls).toContain('touch-none')
-    expect(cls).toContain('focus-visible:ring-2')
+    expect(cls).toContain('focus-visible:before:[outline:2px_solid_var(--rfr-floating-panel-ring,hsl(var(--ring)))]')
     expect(cls).toContain('cursor-grab')
     expect(floatingPanelHandleVariants({ dragging: 'true' })).toContain('cursor-grabbing')
+  })
+})
+
+describe('tokens', () => {
+  const classes = [
+    floatingPanelVariants(),
+    floatingPanelHeaderClass,
+    floatingPanelHandleVariants(),
+    floatingPanelHeaderContentClass,
+    floatingPanelBodyClass,
+  ].join(' ')
+
+  it.each(Object.entries(floatingPanelTokens.tokens))('%s is read with the fallback it declares', (_key, token) => {
+    expect(token.variable).toMatch(/^--rfr-floating-panel-/)
+    expect(token.description).toBeTruthy()
+    expect(classes).toContain(`var(${token.variable},${token.fallback})`)
+  })
+
+  it('keeps the panel on the screen, unless a class says otherwise', () => {
+    expect(floatingPanelVariants()).toContain('[:where(&)]:max-w-[calc(100%-2rem)]')
+    expect(floatingPanelVariants()).toContain('[:where(&)]:max-h-[calc(100%-2rem)]')
+    expect(floatingPanelBodyClass).toContain('overflow-y-auto')
   })
 })

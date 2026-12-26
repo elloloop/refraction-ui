@@ -1,5 +1,34 @@
 import 'package:flutter/widgets.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+
+/// The look of a [RefractionLiveDot].
+///
+/// What a field leaves out comes from the theme's tokens.
+class RefractionLiveDotStyle
+    extends RefractionComponentStyle<RefractionLiveDotStyle> {
+  /// The dot and its halo.
+  final Color? color;
+
+  /// The dot's width and height.
+  final double? size;
+
+  /// One breath of the halo.
+  final Duration? duration;
+
+  /// Creates a style. Everything is optional.
+  const RefractionLiveDotStyle({this.color, this.size, this.duration});
+
+  @override
+  RefractionLiveDotStyle merge(RefractionLiveDotStyle? other) {
+    if (other == null) return this;
+    return RefractionLiveDotStyle(
+      color: color ?? other.color,
+      size: size ?? other.size,
+      duration: duration ?? other.duration,
+    );
+  }
+}
 
 /// A small dot that breathes while something is live: recording, checking or
 /// on a call, so an active state never looks frozen.
@@ -28,22 +57,27 @@ class RefractionLiveDot extends StatefulWidget {
   /// The dot's colour, from the theme. Defaults to [RefractionColors.success].
   final Color? color;
 
-  /// The dot's width and height. The halo swells beyond it without taking
-  /// space.
-  final double size;
+  /// The dot's width and height, 8 by default. The halo swells beyond it
+  /// without taking space.
+  final double? size;
 
   /// What a screen reader says. Leave it out when the text beside the dot
   /// already says what it means.
   final String? label;
+
+  /// The look of this one dot. What it leaves out comes from the
+  /// [RefractionLiveDotStyle] of the theme, and then from its tokens.
+  final RefractionLiveDotStyle? style;
 
   /// Creates a dot that breathes while [live].
   const RefractionLiveDot({
     super.key,
     this.live = true,
     this.color,
-    this.size = 8,
+    this.size,
     this.label,
-  }) : assert(size > 0, 'size must be more than 0');
+    this.style,
+  }) : assert(size == null || size > 0, 'size must be more than 0');
 
   @override
   State<RefractionLiveDot> createState() => _RefractionLiveDotState();
@@ -56,10 +90,7 @@ class _RefractionLiveDotState extends State<RefractionLiveDot>
   static const double _stillHaloScale = 1.5;
   static const double _stillHaloOpacity = 0.4;
 
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 1),
-  );
+  late final AnimationController _controller = AnimationController(vsync: this);
 
   /// The halo is gone for the last quarter of each breath.
   late final Animation<double> _breath = CurvedAnimation(
@@ -68,6 +99,7 @@ class _RefractionLiveDotState extends State<RefractionLiveDot>
   );
 
   bool _reduceMotion = false;
+  RefractionLiveDotStyle? _style;
 
   @override
   void didChangeDependencies() {
@@ -89,8 +121,12 @@ class _RefractionLiveDotState extends State<RefractionLiveDot>
   }
 
   void _matchMotion() {
+    _style = RefractionComponentStyle.resolve(context, widget.style);
+    final duration = _style?.duration ?? const Duration(seconds: 1);
+    final changed = duration != _controller.duration;
+    _controller.duration = duration;
     final breathes = widget.live && !_reduceMotion;
-    if (breathes && !_controller.isAnimating) {
+    if (breathes && (changed || !_controller.isAnimating)) {
       _controller.repeat();
     } else if (!breathes) {
       _controller.reset();
@@ -99,13 +135,14 @@ class _RefractionLiveDotState extends State<RefractionLiveDot>
 
   @override
   Widget build(BuildContext context) {
-    final color = widget.color ?? context.refractionColors.success;
+    final theme = context.refractionTheme;
+    final color = widget.color ?? _style?.color ?? theme.colors.success;
     final circle = DecoratedBox(
       decoration: BoxDecoration(color: color, shape: BoxShape.circle),
     );
 
     final dot = SizedBox.square(
-      dimension: widget.size,
+      dimension: widget.size ?? _style?.size ?? theme.spacingSm,
       child: Stack(
         clipBehavior: Clip.none,
         fit: StackFit.expand,

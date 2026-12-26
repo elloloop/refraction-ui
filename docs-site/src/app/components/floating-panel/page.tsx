@@ -3,7 +3,7 @@ import { PropsTable } from '@/components/props-table'
 import { CodeBlock } from '@/components/code-block'
 import { InstallCommand } from '@/components/install-command'
 
-const code = 'text-xs bg-muted px-1 rounded'
+const code = 'text-xs bg-muted px-1 rounded-sm'
 
 const cornerType = "'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'"
 
@@ -11,7 +11,7 @@ const floatingPanelProps = [
   {
     name: 'label',
     type: 'string',
-    description: 'Required accessible name of the panel region (e.g. "Call with Ada").',
+    description: 'Required accessible name of the panel region (e.g. "Design review call").',
   },
   {
     name: 'header',
@@ -21,7 +21,8 @@ const floatingPanelProps = [
   {
     name: 'children',
     type: 'React.ReactNode',
-    description: 'The collapsible body. It stays mounted (hidden) while collapsed.',
+    description:
+      'The collapsible body. It stays mounted (hidden) while collapsed, and scrolls when it is taller than the screen.',
   },
   {
     name: 'corner',
@@ -71,7 +72,7 @@ const floatingPanelProps = [
     name: 'handleDescription',
     type: 'string',
     default: "'Use the arrow keys to move the panel to another corner.'",
-    description: 'Screen-reader hint on the drag handle (aria-describedby).',
+    description: 'Screen-reader hint on the drag handle (its `aria-describedby`).',
   },
   {
     name: 'collapseLabel',
@@ -94,26 +95,35 @@ const floatingPanelProps = [
   {
     name: 'className',
     type: 'string',
-    description: 'Additional CSS classes, e.g. a width such as w-72.',
+    description: 'Additional CSS classes, e.g. a width such as `w-72`.',
   },
 ]
 
-const usageCode = `import { FloatingPanel, VideoTile, type FloatingPanelCorner } from '@refraction-ui/react'
+const usageCode = `import { useState } from 'react'
+import { FloatingPanel, VideoTile, type FloatingPanelCorner } from '@refraction-ui/react'
 
 export function CallPreview() {
-  const [corner, setCorner] = React.useState<FloatingPanelCorner>('bottom-right')
+  const [corner, setCorner] = useState<FloatingPanelCorner>('bottom-right')
 
   return (
     <FloatingPanel
-      label="Call with Ada"
-      header="Ada Lovelace · 04:12"
+      label="Design review call"
+      header="Design review · 04:12"
       corner={corner}
       onCornerChange={setCorner}
       className="w-80"
     >
-      <VideoTile name="Ada Lovelace" />
+      <VideoTile name="Maya Goldberg" speaking />
     </FloatingPanel>
   )
+}`
+
+const brandCode = `/* Once for the whole app, or on one panel through its style or class. */
+:root {
+  --rfr-floating-panel-radius: 1rem;
+  --rfr-floating-panel-shadow: none;
+  --rfr-floating-panel-border: hsl(var(--primary));
+  --rfr-floating-panel-header-bg: hsl(var(--muted));
 }`
 
 export default function FloatingPanelPage() {
@@ -121,24 +131,22 @@ export default function FloatingPanelPage() {
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Floating Panel</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          A small, non-modal window that rests in a corner of the viewport — like a mini preview
-          of an ongoing call while the user works elsewhere. Drag it by its handle and it snaps
-          to the nearest corner; it stays inside the viewport when the window resizes.
+          A small window that rests in a corner of the screen, such as a call that goes on while people work elsewhere.
+          Drag it by its handle and it snaps to the nearest corner; it stays on screen when the browser is resized.
         </p>
       </div>
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Basic</h2>
         <p className="text-sm text-muted-foreground">
-          Uncontrolled: it starts in <code className={code}>defaultCorner</code> (bottom right)
-          and keeps track of where the user moves it. The chevron collapses the body to the
-          header bar.
+          It starts in <code className={code}>defaultCorner</code>, the bottom right, and remembers where it is moved
+          to. The chevron folds it down to its header.
         </p>
         <FloatingPanelExamples section="basic" />
       </section>
@@ -146,8 +154,7 @@ export default function FloatingPanelPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Mini call window</h2>
         <p className="text-sm text-muted-foreground">
-          Compose a <code className={code}>VideoTile</code> as the body for a picture-in-picture
-          style call preview.
+          Put a <code className={code}>VideoTile</code> in it to keep a call in sight.
         </p>
         <FloatingPanelExamples section="call" />
       </section>
@@ -157,9 +164,8 @@ export default function FloatingPanelPage() {
         <p className="text-sm text-muted-foreground">
           Pass <code className={code}>corner</code> + <code className={code}>onCornerChange</code>{' '}
           and <code className={code}>collapsed</code> +{' '}
-          <code className={code}>onCollapsedChange</code> to own the state (e.g. to remember the
-          corner between sessions). <code className={code}>margin</code> sets the gap to the
-          edges.
+          <code className={code}>onCollapsedChange</code> to keep the state yourself, for example to open it in the same
+          corner next time. <code className={code}>margin</code> sets the gap to the edges.
         </p>
         <FloatingPanelExamples section="controlled" />
       </section>
@@ -172,6 +178,16 @@ export default function FloatingPanelPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
         <CodeBlock frameworks={{ react: usageCode }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          Fill, line, corners, shadow, header, drag handle and the time it takes to reach its corner are custom
+          properties. Each one left out follows the theme;{' '}
+          <code className={code}>floatingPanelTokens</code> lists them all.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <section className="space-y-4">

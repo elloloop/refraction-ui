@@ -28,7 +28,7 @@ describe('PasswordInput (React)', () => {
     const html = renderToString(
       React.createElement(PasswordInput, { validationState: 'valid' }),
     )
-    expect(html).toContain('border-success')
+    expect(html).toContain('border-[color:var(--rfr-input-border-valid,hsl(var(--success-text,var(--success))))]')
     expect(html).toContain('aria-invalid="false"')
   })
 
@@ -37,7 +37,7 @@ describe('PasswordInput (React)', () => {
       React.createElement(PasswordInput, { validationState: 'invalid' }),
     )
     expect(html).toContain('aria-invalid="true"')
-    expect(html).toContain('border-destructive')
+    expect(html).toContain('border-[color:var(--rfr-input-border-invalid,hsl(var(--destructive-text,var(--destructive))))]')
   })
 
   it('applies a custom className to the input', () => {
@@ -49,7 +49,7 @@ describe('PasswordInput (React)', () => {
 
   it('applies right padding to make room for the toggle', () => {
     const html = renderToString(React.createElement(PasswordInput))
-    expect(html).toContain('pr-10')
+    expect(html).toContain('pr-[calc(var(--rfr-input-padding-x,0.75rem)+1.5rem)]')
   })
 })
 
@@ -62,8 +62,8 @@ describe('PasswordInput (React) - additional SSR coverage', () => {
   it('toggle button carries the positioning classes', () => {
     const html = renderToString(React.createElement(PasswordInput))
     expect(html).toContain('absolute')
-    expect(html).toContain('right-2')
-    expect(html).toContain('top-1/2')
+    expect(html).toContain('right-[calc(var(--rfr-input-padding-x,0.75rem)-0.375rem)]')
+    expect(html).toContain('top-0.5')
   })
 
   it('toggle button is type="button" so it does not submit forms', () => {
@@ -130,6 +130,24 @@ describe('PasswordInput (React) - additional SSR coverage', () => {
 
   it('applies the size prop to the underlying input', () => {
     const html = renderToString(React.createElement(PasswordInput, { size: 'sm' }))
-    expect(html).toContain('h-8')
+    expect(html).toContain('h-[var(--rfr-input-height-sm,calc(var(--input-height,2.5rem)-0.5rem))]')
+  })
+})
+
+describe('PasswordInput (React) - the check beside the eye', () => {
+  const beside = '[&amp;_[data-slot=input-valid-icon]]:right-'
+
+  it('moves the check of a valid input over', () => {
+    const html = renderToString(React.createElement(PasswordInput, { validationState: 'valid' }))
+    expect(html).toContain('data-slot="input-valid-icon"')
+    expect(html).toContain(beside)
+  })
+
+  it('keeps no room for a check that is not there', () => {
+    const html = renderToString(
+      React.createElement(PasswordInput, { validationState: 'valid', 'aria-invalid': true }),
+    )
+    expect(html).not.toContain('data-slot="input-valid-icon"')
+    expect(html).not.toContain(beside)
   })
 })

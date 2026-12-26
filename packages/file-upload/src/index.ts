@@ -1,19 +1,31 @@
 export {
   createFileUpload,
+  formatAccept,
   formatFileSize,
   type FileUploadProps,
   type FileUploadState,
   type FileUploadAPI,
   type FileUploadError,
   type FileEntry,
+  type FileInput,
   type FileStatus,
 } from './file-upload.js'
 
 export {
+  fileUploadTokens,
   fileUploadDropZoneVariants,
+  fileUploadIconStyles,
+  fileUploadTitleStyles,
+  fileUploadHintStyles,
   fileUploadFileListStyles,
   fileUploadFileItemStyles,
+  fileUploadFileIconVariants,
+  fileUploadFileNameStyles,
+  fileUploadFileMetaStyles,
+  fileUploadFileErrorStyles,
+  fileUploadIconPaths,
   fileUploadProgressStyles,
   fileUploadProgressBarStyles,
+  fileUploadRetryButtonStyles,
   fileUploadRemoveButtonStyles,
 } from './file-upload.styles.js'

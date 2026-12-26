@@ -1,13 +1,24 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import '../../refraction_ui.dart';
 
+import '../internal/palette.dart';
+import '../theme/refraction_component_style.dart';
+import 'dropdown_menu.dart';
+
+/// One command of a palette.
 class RefractionCommandItem {
+  /// What it does; also what a search is compared with.
   final String label;
+
+  /// Before the label.
   final Widget icon;
+
+  /// The keys that do the same, as text.
   final String? shortcut;
+
+  /// Called when it is chosen.
   final VoidCallback onSelected;
 
+  /// Creates a command.
   const RefractionCommandItem({
     required this.label,
     required this.icon,
@@ -16,294 +27,196 @@ class RefractionCommandItem {
   });
 }
 
+/// A heading and its commands.
 class RefractionCommandGroup {
+  /// The heading, shown as it is written.
   final String heading;
+
+  /// The commands under it.
   final List<RefractionCommandItem> items;
 
+  /// Creates a group.
   const RefractionCommandGroup({required this.heading, required this.items});
 }
 
-class RefractionCommand extends StatefulWidget {
+/// What the palettes add to the look of a menu: the search field, and for
+/// `RefractionCommandDialog` its size, status, second lines and filter chips.
+///
+/// The surface and the rows are those of every menu, in [RefractionMenuStyle].
+/// What a field leaves out comes from the theme's tokens.
+class RefractionCommandStyle
+    extends RefractionComponentStyle<RefractionCommandStyle> {
+  /// The least height of the search field.
+  final double? fieldHeight;
+
+  /// The text of the search field, on top of that of a row.
+  final TextStyle? fieldTextStyle;
+
+  /// The hint in the search field.
+  final Color? placeholderColor;
+
+  /// The most that the dialog is wide.
+  final double? dialogWidth;
+
+  /// The most that the dialog is high.
+  final double? dialogHeight;
+
+  /// The room above the dialog. Its top stays put while the results change.
+  final double? dialogTop;
+
+  /// "Searching…" in the dialog, on top of the theme's caption text.
+  final TextStyle? statusStyle;
+
+  /// The second line of a result, on top of the theme's caption text. In the
+  /// highlighted row it has the color of the row.
+  final TextStyle? descriptionStyle;
+
+  /// The height of a filter chip.
+  final double? chipHeight;
+
+  /// The room in a chip.
+  final EdgeInsets? chipPadding;
+
+  /// The room between chips.
+  final double? chipGap;
+
+  /// The corners of a chip.
+  final BorderRadius? chipBorderRadius;
+
+  /// The width of a chip's outline.
+  final double? chipBorderWidth;
+
+  /// The text of a chip, on top of the theme's caption text.
+  final TextStyle? chipTextStyle;
+
+  /// A chip.
+  final Color? chipBackground;
+
+  /// Its text.
+  final Color? chipForeground;
+
+  /// Its outline.
+  final Color? chipBorderColor;
+
+  /// A chip under the pointer.
+  final Color? chipHoverBackground;
+
+  /// Its text.
+  final Color? chipHoverForeground;
+
+  /// The chosen chip and its outline.
+  final Color? chipSelectedBackground;
+
+  /// Its text and check mark.
+  final Color? chipSelectedForeground;
+
+  /// The focus ring of a chip.
+  final Color? chipRingColor;
+
+  /// Creates a style. Everything is optional.
+  const RefractionCommandStyle({
+    this.fieldHeight,
+    this.fieldTextStyle,
+    this.placeholderColor,
+    this.dialogWidth,
+    this.dialogHeight,
+    this.dialogTop,
+    this.statusStyle,
+    this.descriptionStyle,
+    this.chipHeight,
+    this.chipPadding,
+    this.chipGap,
+    this.chipBorderRadius,
+    this.chipBorderWidth,
+    this.chipTextStyle,
+    this.chipBackground,
+    this.chipForeground,
+    this.chipBorderColor,
+    this.chipHoverBackground,
+    this.chipHoverForeground,
+    this.chipSelectedBackground,
+    this.chipSelectedForeground,
+    this.chipRingColor,
+  });
+
+  @override
+  RefractionCommandStyle merge(RefractionCommandStyle? other) {
+    if (other == null) return this;
+    return RefractionCommandStyle(
+      fieldHeight: fieldHeight ?? other.fieldHeight,
+      fieldTextStyle:
+          other.fieldTextStyle?.merge(fieldTextStyle) ?? fieldTextStyle,
+      placeholderColor: placeholderColor ?? other.placeholderColor,
+      dialogWidth: dialogWidth ?? other.dialogWidth,
+      dialogHeight: dialogHeight ?? other.dialogHeight,
+      dialogTop: dialogTop ?? other.dialogTop,
+      statusStyle: other.statusStyle?.merge(statusStyle) ?? statusStyle,
+      descriptionStyle:
+          other.descriptionStyle?.merge(descriptionStyle) ?? descriptionStyle,
+      chipHeight: chipHeight ?? other.chipHeight,
+      chipPadding: chipPadding ?? other.chipPadding,
+      chipGap: chipGap ?? other.chipGap,
+      chipBorderRadius: chipBorderRadius ?? other.chipBorderRadius,
+      chipBorderWidth: chipBorderWidth ?? other.chipBorderWidth,
+      chipTextStyle: other.chipTextStyle?.merge(chipTextStyle) ?? chipTextStyle,
+      chipBackground: chipBackground ?? other.chipBackground,
+      chipForeground: chipForeground ?? other.chipForeground,
+      chipBorderColor: chipBorderColor ?? other.chipBorderColor,
+      chipHoverBackground: chipHoverBackground ?? other.chipHoverBackground,
+      chipHoverForeground: chipHoverForeground ?? other.chipHoverForeground,
+      chipSelectedBackground:
+          chipSelectedBackground ?? other.chipSelectedBackground,
+      chipSelectedForeground:
+          chipSelectedForeground ?? other.chipSelectedForeground,
+      chipRingColor: chipRingColor ?? other.chipRingColor,
+    );
+  }
+}
+
+/// A search field over a list of commands, for a place in a page.
+///
+/// Typing narrows the commands to those whose label contains the text. The
+/// arrows move the highlight, from one end to the other as well, and Enter
+/// chooses.
+///
+/// See also:
+///
+///  * `RefractionCommandMenu`, which takes the focus and lies above the page.
+class RefractionCommand extends StatelessWidget {
+  /// The hint in the search field.
   final String placeholder;
+
+  /// The commands.
   final List<RefractionCommandGroup> groups;
+
+  /// The most it is high before its list scrolls.
   final double maxHeight;
 
+  /// The look of the search field, before the theme's own.
+  final RefractionCommandStyle? style;
+
+  /// The look of the surface and the rows, before the theme's own menu style.
+  final RefractionMenuStyle? menuStyle;
+
+  /// Creates a palette.
   const RefractionCommand({
     super.key,
     this.placeholder = 'Type a command or search...',
     required this.groups,
     this.maxHeight = 400.0,
+    this.style,
+    this.menuStyle,
   });
 
   @override
-  State<RefractionCommand> createState() => _RefractionCommandState();
-}
-
-class _RefractionCommandState extends State<RefractionCommand> {
-  final TextEditingController _searchController = TextEditingController();
-  final FocusNode _focusNode = FocusNode();
-  int _selectedIndex = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _searchController.addListener(_onSearchChanged);
-  }
-
-  @override
-  void dispose() {
-    _searchController.removeListener(_onSearchChanged);
-    _searchController.dispose();
-    _focusNode.dispose();
-    super.dispose();
-  }
-
-  void _onSearchChanged() {
-    setState(() {
-      _selectedIndex = 0;
-    });
-  }
-
-  void _handleKeyEvent(KeyEvent event) {
-    if (event is! KeyDownEvent) return;
-
-    final filteredGroups = _getFilteredGroups();
-    int totalItems = filteredGroups.fold(
-      0,
-      (sum, group) => sum + group.items.length,
-    );
-
-    if (totalItems == 0) return;
-
-    if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
-      setState(() {
-        _selectedIndex = (_selectedIndex + 1) % totalItems;
-      });
-    } else if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
-      setState(() {
-        _selectedIndex = (_selectedIndex - 1 + totalItems) % totalItems;
-      });
-    } else if (event.logicalKey == LogicalKeyboardKey.enter) {
-      int currentIndex = 0;
-      for (var group in filteredGroups) {
-        for (var item in group.items) {
-          if (currentIndex == _selectedIndex) {
-            item.onSelected();
-            return;
-          }
-          currentIndex++;
-        }
-      }
-    }
-  }
-
-  List<RefractionCommandGroup> _getFilteredGroups() {
-    final query = _searchController.text.toLowerCase();
-    if (query.isEmpty) return widget.groups;
-
-    return widget.groups
-        .map((group) {
-          final filteredItems = group.items.where((item) {
-            return item.label.toLowerCase().contains(query);
-          }).toList();
-          return RefractionCommandGroup(
-            heading: group.heading,
-            items: filteredItems,
-          );
-        })
-        .where((group) => group.items.isNotEmpty)
-        .toList();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context).data;
-    final filteredGroups = _getFilteredGroups();
-
-    int globalIndex = 0;
-
-    return Container(
-      constraints: BoxConstraints(maxHeight: widget.maxHeight),
-      decoration: BoxDecoration(
-        color: theme.colors.background,
-        borderRadius: BorderRadius.circular(theme.borderRadius),
-        border: Border.all(color: theme.colors.border),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          KeyboardListener(
-            focusNode: _focusNode,
-            onKeyEvent: _handleKeyEvent,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 16.0,
-                vertical: 12.0,
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.search,
-                    color: theme.colors.mutedForeground,
-                    size: 20,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextField(
-                      controller: _searchController,
-                      style: theme.textStyle.copyWith(
-                        color: theme.colors.foreground,
-                        fontSize: 16,
-                      ),
-                      decoration: InputDecoration(
-                        hintText: widget.placeholder,
-                        hintStyle: theme.textStyle.copyWith(
-                          color: theme.colors.mutedForeground,
-                          fontSize: 16,
-                        ),
-                        border: InputBorder.none,
-                        isDense: true,
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          Divider(height: 1, thickness: 1, color: theme.colors.border),
-          Flexible(
-            child: filteredGroups.isEmpty
-                ? Padding(
-                    padding: const EdgeInsets.all(32.0),
-                    child: Text(
-                      "No results found.",
-                      style: theme.textStyle.copyWith(
-                        color: theme.colors.mutedForeground,
-                      ),
-                    ),
-                  )
-                : ListView.builder(
-                    shrinkWrap: true,
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 8.0,
-                      horizontal: 8.0,
-                    ),
-                    itemCount: filteredGroups.length,
-                    itemBuilder: (context, groupIndex) {
-                      final group = filteredGroups[groupIndex];
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8.0,
-                              vertical: 6.0,
-                            ),
-                            child: Text(
-                              group.heading.toUpperCase(),
-                              style: theme.textStyle.copyWith(
-                                color: theme.colors.mutedForeground,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                          ...group.items.map((item) {
-                            final isSelected = globalIndex == _selectedIndex;
-                            final currentIndex = globalIndex;
-                            globalIndex++;
-
-                            return GestureDetector(
-                              onTap: item.onSelected,
-                              behavior: HitTestBehavior.opaque,
-                              child: MouseRegion(
-                                onEnter: (_) {
-                                  setState(() {
-                                    _selectedIndex = currentIndex;
-                                  });
-                                },
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12.0,
-                                    vertical: 10.0,
-                                  ),
-                                  margin: const EdgeInsets.symmetric(
-                                    vertical: 2.0,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: isSelected
-                                        ? theme.colors.accent
-                                        : Colors.transparent,
-                                    borderRadius: BorderRadius.circular(
-                                      theme.borderRadius - 2,
-                                    ),
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      IconTheme(
-                                        data: IconThemeData(
-                                          color: isSelected
-                                              ? theme.colors.accentForeground
-                                              : theme.colors.foreground,
-                                          size: 16,
-                                        ),
-                                        child: item.icon,
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: Text(
-                                          item.label,
-                                          style: theme.textStyle.copyWith(
-                                            color: isSelected
-                                                ? theme.colors.accentForeground
-                                                : theme.colors.foreground,
-                                            fontSize: 14,
-                                          ),
-                                        ),
-                                      ),
-                                      if (item.shortcut != null) ...[
-                                        const SizedBox(width: 12),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 6.0,
-                                            vertical: 2.0,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: isSelected
-                                                ? theme.colors.background
-                                                : theme.colors.muted,
-                                            borderRadius: BorderRadius.circular(
-                                              4.0,
-                                            ),
-                                            border: Border.all(
-                                              color: theme.colors.border,
-                                            ),
-                                          ),
-                                          child: Text(
-                                            item.shortcut!,
-                                            style: theme.textStyle.copyWith(
-                                              color:
-                                                  theme.colors.mutedForeground,
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            );
-                          }),
-                        ],
-                      );
-                    },
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => CommandPalette(
+    groups: groups,
+    placeholder: placeholder,
+    maxHeight: maxHeight,
+    style: style,
+    menuStyle: menuStyle,
+    wraps: true,
+    takesFocus: false,
+    lifted: false,
+  );
 }

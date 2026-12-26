@@ -1,0 +1,13 @@
+---
+import { carouselContentClass, carouselContentInnerClass } from '@refraction-ui/carousel'
+import { cn } from '@refraction-ui/shared'
+
+interface Props extends astroHTML.JSX.HTMLAttributes {}
+
+const { id = '', class: className, ...props } = Astro.props
+// The two attributes in front are read by carousel-parts.ts, in this order.
+---
+
+<div data-rfr-carousel-content={id} data-state="closed" class={cn(carouselContentClass, className)} {...props}>
+  <div class={carouselContentInnerClass}><slot /></div>
+</div>

@@ -21,9 +21,7 @@ const api = createInputGroup({
 
 <div
   class={cn(inputGroupVariants({ orientation }), className)}
-  {...api.ariaProps}
-  {...api.dataAttributes}
-  {...props}
+  {...{ ...api.ariaProps, ...api.dataAttributes, ...props }}
 >
   <slot />
 </div>

@@ -1,14 +1,10 @@
 ---
 /**
- * PieChart — standalone pie/donut chart rendered as SVG arcs.
+ * PieChart — standalone pie chart rendered as SVG arcs.
  */
-import { arcPath } from '@refraction-ui/charts'
-
-const DEFAULT_COLORS = [
-  '#4e79a7', '#f28e2b', '#e15759', '#76b7b2',
-  '#59a14f', '#edc948', '#b07aa1', '#ff9da7',
-  '#9c755f', '#bab0ac',
-]
+import { combineDimensions, formatChartValue, NO_MARGIN } from '@refraction-ui/charts'
+import ChartSvg from './ChartSvg.astro'
+import { drawPart, type ChartPart } from './charts-svg.js'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
   /** Numeric values for each slice */
@@ -17,47 +13,26 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   width?: number
   /** Height of the SVG (default 300) */
   height?: number
-  /** Slice colors */
+  /** Slice colors (default: the theme's chart colors) */
   colors?: string[]
+  /** What each slice stands for. It is said with its value. */
+  labels?: string[]
+  /** What a value says beside its slice and to a screen reader. */
+  formatValue?: (value: number) => string
 }
 
-const {
-  values,
-  width = 300,
-  height = 300,
-  colors = DEFAULT_COLORS,
-  class: className,
-  ...props
-} = Astro.props
+const { values, width = 300, height = 300, colors, labels, formatValue = formatChartValue, ...props } = Astro.props
 
-const cx = width / 2
-const cy = height / 2
-const radius = Math.min(cx, cy) - 10
-
-const total = values.reduce((sum, v) => sum + v, 0)
-
-let currentAngle = -Math.PI / 2
-
-const arcs = values.map((val, i) => {
-  const sliceAngle = (val / total) * Math.PI * 2
-  const startAngle = currentAngle
-  const endAngle = currentAngle + sliceAngle
-  currentAngle = endAngle
-  return { startAngle, endAngle, color: colors[i % colors.length] }
-})
+const part: ChartPart = { kind: 'pie', values, labels, texts: values.map((value) => formatValue(value)), width, height, colors }
 ---
 
-<svg
-  width={width}
-  height={height}
-  class={className}
+<ChartSvg
+  dimensions={combineDimensions({ width, height, margin: NO_MARGIN })}
+  minPlotHeight={0}
   data-rfr-chart-pie
   {...props}
 >
-  {arcs.map((arc) => (
-    <path
-      d={arcPath(cx, cy, radius, arc.startAngle, arc.endAngle)}
-      fill={arc.color}
-    />
-  ))}
-</svg>
+  <g data-rfr-chart-part={JSON.stringify(part)}>
+    <Fragment set:html={drawPart(part).html} />
+  </g>
+</ChartSvg>

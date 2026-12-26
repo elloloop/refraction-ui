@@ -20,7 +20,7 @@ describe('LiveDot (SSR)', () => {
 
   it('draws the halo with the ping animation and a reduced-motion hold', () => {
     const html = render({ live: true })
-    expect(html).toContain('animate-ping')
+    expect(html).toContain('animate-[ping_')
     expect(html).toContain('motion-reduce:animate-none')
   })
 
@@ -28,19 +28,19 @@ describe('LiveDot (SSR)', () => {
     const html = render({ live: false })
     expect(html).toContain('data-live="false"')
     expect(html).not.toContain('data-live-dot-halo')
-    expect(html).not.toContain('animate-ping')
+    expect(html).not.toContain('animate-[ping_')
     expect(count(html, 'data-live-dot-core')).toBe(1)
   })
 
   it('applies the colour token to both the dot and the halo', () => {
     const html = render({ color: 'destructive' })
     expect(html).toContain('data-color="destructive"')
-    expect(count(html, 'bg-destructive')).toBe(2)
+    expect(count(html, 'bg-[var(--rfr-live-dot-destructive-bg,')).toBe(2)
   })
 
   it('maps named sizes to size classes', () => {
-    expect(render({ size: 'lg' })).toContain('size-3')
-    expect(render({ size: 'xs' })).toContain('size-1.5')
+    expect(render({ size: 'lg' })).toContain('size-[var(--rfr-live-dot-size-lg,0.75rem)]')
+    expect(render({ size: 'xs' })).toContain('size-[var(--rfr-live-dot-size-xs,0.375rem)]')
   })
 
   it('applies a rem size inline', () => {

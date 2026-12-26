@@ -1,24 +1,141 @@
 import 'package:flutter/material.dart';
+
+import '../internal/card_surface.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import 'button.dart';
 
 /// Tone that tints the [RefractionEmptyState] icon chip.
 ///
 /// Mirrors the React/Astro `EmptyState` tones. [neutral] uses the theme's
-/// muted palette; the other tones use fixed semantic hues (tinted at low
-/// opacity) so they read on both light and dark surfaces, since the core
-/// token set has no dedicated success/warning roles.
+/// muted palette; the other tones are a tint of the theme's status color, with
+/// the icon in the shade of it that reads on both light and dark surfaces.
 enum RefractionEmptyStateTone {
   /// Muted, palette-derived chip.
   neutral,
 
-  /// Green-tinted chip.
+  /// Chip in the theme's success color.
   success,
 
-  /// Amber-tinted chip.
+  /// Chip in the theme's warning color.
   warning,
 
-  /// Destructive-tinted chip.
+  /// Chip in the theme's destructive color.
   danger,
+}
+
+/// The look of a [RefractionEmptyState], down to the pixel.
+///
+/// What a field leaves out comes from the theme's tokens.
+class RefractionEmptyStateStyle
+    extends RefractionComponentStyle<RefractionEmptyStateStyle> {
+  /// The fill of a bordered one.
+  final Color? background;
+
+  /// The outline of a bordered one.
+  final Color? borderColor;
+
+  /// The width of that outline.
+  final double? borderWidth;
+
+  /// The corners of a bordered one.
+  final BorderRadius? borderRadius;
+
+  /// The shadow of a bordered one. There is none by default.
+  final List<BoxShadow>? shadow;
+
+  /// The room around the content.
+  final EdgeInsetsGeometry? padding;
+
+  /// The fill of the chip around the icon.
+  final Color? iconBackground;
+
+  /// The icon.
+  final Color? iconColor;
+
+  /// The size of the icon.
+  final double? iconSize;
+
+  /// The width and height of the chip around the icon.
+  final double? chipSize;
+
+  /// The corners of the chip. It is a circle by default.
+  final BorderRadius? chipRadius;
+
+  /// The room between the chip and the title.
+  final double? iconGap;
+
+  /// The title.
+  final Color? foreground;
+
+  /// The title, on top of the theme's title text. Its color is [foreground].
+  final TextStyle? titleStyle;
+
+  /// The text under the title.
+  final Color? descriptionColor;
+
+  /// The text under the title, on top of the theme's body text. Its color is
+  /// [descriptionColor].
+  final TextStyle? descriptionStyle;
+
+  /// The room between the title and the text under it.
+  final double? descriptionGap;
+
+  /// The widest a line of that text gets.
+  final double? descriptionWidth;
+
+  /// The room between the text and the actions.
+  final double? actionsGap;
+
+  /// Creates a style. Everything is optional.
+  const RefractionEmptyStateStyle({
+    this.background,
+    this.borderColor,
+    this.borderWidth,
+    this.borderRadius,
+    this.shadow,
+    this.padding,
+    this.iconBackground,
+    this.iconColor,
+    this.iconSize,
+    this.chipSize,
+    this.chipRadius,
+    this.iconGap,
+    this.foreground,
+    this.titleStyle,
+    this.descriptionColor,
+    this.descriptionStyle,
+    this.descriptionGap,
+    this.descriptionWidth,
+    this.actionsGap,
+  });
+
+  @override
+  RefractionEmptyStateStyle merge(RefractionEmptyStateStyle? other) {
+    if (other == null) return this;
+    return RefractionEmptyStateStyle(
+      background: background ?? other.background,
+      borderColor: borderColor ?? other.borderColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      borderRadius: borderRadius ?? other.borderRadius,
+      shadow: shadow ?? other.shadow,
+      padding: padding ?? other.padding,
+      iconBackground: iconBackground ?? other.iconBackground,
+      iconColor: iconColor ?? other.iconColor,
+      iconSize: iconSize ?? other.iconSize,
+      chipSize: chipSize ?? other.chipSize,
+      chipRadius: chipRadius ?? other.chipRadius,
+      iconGap: iconGap ?? other.iconGap,
+      foreground: foreground ?? other.foreground,
+      titleStyle: other.titleStyle?.merge(titleStyle) ?? titleStyle,
+      descriptionColor: descriptionColor ?? other.descriptionColor,
+      descriptionStyle:
+          other.descriptionStyle?.merge(descriptionStyle) ?? descriptionStyle,
+      descriptionGap: descriptionGap ?? other.descriptionGap,
+      descriptionWidth: descriptionWidth ?? other.descriptionWidth,
+      actionsGap: actionsGap ?? other.actionsGap,
+    );
+  }
 }
 
 /// A centered column for empty / zero-result states and inline confirmations.
@@ -55,6 +172,9 @@ class RefractionEmptyState extends StatelessWidget {
   /// When true, wraps the content in a bordered card surface.
   final bool bordered;
 
+  /// The look of this one, before the theme's own empty state style.
+  final RefractionEmptyStateStyle? style;
+
   /// Creates a [RefractionEmptyState].
   const RefractionEmptyState({
     super.key,
@@ -64,102 +184,120 @@ class RefractionEmptyState extends StatelessWidget {
     this.description,
     this.actions,
     this.bordered = false,
+    this.style,
   });
-
-  /// Resolves the (background, foreground) pair for the icon chip.
-  ({Color background, Color foreground}) _chipColors(RefractionTheme theme) {
-    final colors = theme.colors;
-    switch (tone) {
-      case RefractionEmptyStateTone.neutral:
-        return (background: colors.muted, foreground: colors.mutedForeground);
-      case RefractionEmptyStateTone.success:
-        return (
-          background: colors.success.withValues(alpha: 0.1),
-          foreground: colors.success,
-        );
-      case RefractionEmptyStateTone.warning:
-        return (
-          background: colors.warning.withValues(alpha: 0.1),
-          foreground: colors.warning,
-        );
-      case RefractionEmptyStateTone.danger:
-        return (
-          background: colors.destructive.withValues(alpha: 0.1),
-          foreground: colors.destructive,
-        );
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context);
-    final colors = theme.colors;
-    final chip = _chipColors(theme);
+    final data = RefractionTheme.of(context).data;
+    final style = RefractionComponentStyle.resolve(context, this.style);
+    final colors = data.colors;
+    final type = data.resolvedTypography;
+    final (chip, iconColor) = switch (tone) {
+      RefractionEmptyStateTone.neutral => (
+        colors.muted,
+        colors.mutedForeground,
+      ),
+      RefractionEmptyStateTone.success => (
+        colors.success.withValues(alpha: 0.08),
+        colors.successText,
+      ),
+      RefractionEmptyStateTone.warning => (
+        colors.warning.withValues(alpha: 0.08),
+        colors.warningText,
+      ),
+      RefractionEmptyStateTone.danger => (
+        colors.destructiveText.withValues(alpha: 0.08),
+        colors.destructiveText,
+      ),
+    };
+    final chipSize = style?.chipSize ?? 48;
 
     final content = Column(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         if (icon != null) ...[
           Container(
-            width: 48,
-            height: 48,
+            width: chipSize,
+            height: chipSize,
+            alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: chip.background,
-              shape: BoxShape.circle,
+              color: style?.iconBackground ?? chip,
+              borderRadius:
+                  style?.chipRadius ?? BorderRadius.circular(data.radiusPill),
             ),
-            child: Center(
-              child: IconTheme.merge(
-                data: IconThemeData(color: chip.foreground, size: 24),
-                child: icon!,
+            child: IconTheme.merge(
+              data: IconThemeData(
+                color: style?.iconColor ?? iconColor,
+                size: style?.iconSize ?? 24,
               ),
+              child: icon!,
             ),
           ),
-          const SizedBox(height: 12),
+          SizedBox(height: style?.iconGap ?? data.spacingLg),
         ],
-        DefaultTextStyle.merge(
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            color: colors.foreground,
+        Semantics(
+          header: true,
+          child: DefaultTextStyle.merge(
+            textAlign: TextAlign.center,
+            style: type.title
+                .apply(fontSizeFactor: 0.9)
+                .merge(style?.titleStyle)
+                .copyWith(color: style?.foreground ?? colors.foreground),
+            child: title,
           ),
-          child: title,
         ),
         if (description != null) ...[
-          const SizedBox(height: 6),
-          DefaultTextStyle.merge(
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 14, color: colors.mutedForeground),
-            child: description!,
+          SizedBox(height: style?.descriptionGap ?? data.spacingXs),
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: style?.descriptionWidth ?? 416,
+            ),
+            child: DefaultTextStyle.merge(
+              textAlign: TextAlign.center,
+              style: type.body
+                  .merge(style?.descriptionStyle)
+                  .copyWith(
+                    color: style?.descriptionColor ?? colors.mutedForeground,
+                  ),
+              child: description!,
+            ),
           ),
         ],
         if (actions != null && actions!.isNotEmpty) ...[
-          const SizedBox(height: 16),
+          SizedBox(height: style?.actionsGap ?? 20),
           Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            spacing: data.spacingSm,
+            runSpacing: data.spacingSm,
             alignment: WrapAlignment.center,
-            children: actions!,
+            children: [
+              for (final action in actions!)
+                // Ours fills the width it is offered; here it is as wide as
+                // its text.
+                action is RefractionButton
+                    ? IntrinsicWidth(child: action)
+                    : action,
+            ],
           ),
         ],
       ],
     );
 
-    final padded = Padding(
-      padding: const EdgeInsets.all(32),
-      child: content,
-    );
-
-    if (!bordered) return padded;
-
     return Container(
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(theme.borderRadius * 1.5),
-        border: Border.all(color: colors.border),
-      ),
-      child: padded,
+      padding:
+          style?.padding ??
+          EdgeInsets.symmetric(horizontal: data.spacingXl, vertical: 40),
+      decoration: bordered
+          ? cardSurface(
+              data,
+              background: style?.background,
+              borderColor: style?.borderColor,
+              borderWidth: style?.borderWidth,
+              borderRadius: style?.borderRadius,
+              shadow: style?.shadow ?? const [],
+            )
+          : null,
+      child: content,
     );
   }
 }
@@ -187,6 +325,9 @@ class RefractionConfirmationCard extends StatelessWidget {
   /// When true (the default), wraps the content in a bordered card surface.
   final bool bordered;
 
+  /// The look of this one, before the theme's own empty state style.
+  final RefractionEmptyStateStyle? style;
+
   /// Creates a [RefractionConfirmationCard].
   const RefractionConfirmationCard({
     super.key,
@@ -196,6 +337,7 @@ class RefractionConfirmationCard extends StatelessWidget {
     this.description,
     this.actions,
     this.bordered = true,
+    this.style,
   });
 
   @override
@@ -207,6 +349,7 @@ class RefractionConfirmationCard extends StatelessWidget {
       description: description,
       actions: actions,
       bordered: bordered,
+      style: style,
     );
   }
 }

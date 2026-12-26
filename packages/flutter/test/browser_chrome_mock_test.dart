@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'theme_sweep.dart';
+
 void main() {
   Widget buildTestApp(Widget child) {
     return MaterialApp(
@@ -18,7 +20,7 @@ void main() {
     await tester.pumpWidget(
       buildTestApp(
         RefractionBrowserChromeMock(
-          url: 'easyloops.dev/path/to/page',
+          url: 'app.example.com/path/to/page',
           child: const Text('PORTPORT'),
         ),
       ),
@@ -29,13 +31,13 @@ void main() {
     final richTextFinder = find.byWidgetPredicate(
       (widget) =>
           widget is RichText &&
-          widget.text.toPlainText().contains('easyloops.dev'),
+          widget.text.toPlainText().contains('app.example.com'),
     );
     expect(richTextFinder, findsOneWidget);
 
     final RichText richText = tester.widget(richTextFinder);
     final textSpan = richText.text as TextSpan;
-    expect(textSpan.children![0].toPlainText(), 'easyloops.dev');
+    expect(textSpan.children![0].toPlainText(), 'app.example.com');
     expect(textSpan.children![1].toPlainText(), '/path/to/page');
   });
 
@@ -45,7 +47,7 @@ void main() {
     await tester.pumpWidget(
       buildTestApp(
         const RefractionBrowserChromeMock(
-          url: 'easyloops.dev',
+          url: 'app.example.com',
           status: RefractionBrowserChromeStatus.live,
           child: SizedBox(),
         ),
@@ -57,7 +59,7 @@ void main() {
     await tester.pumpWidget(
       buildTestApp(
         const RefractionBrowserChromeMock(
-          url: 'easyloops.dev',
+          url: 'app.example.com',
           status: RefractionBrowserChromeStatus.rec,
           child: SizedBox(),
         ),
@@ -66,4 +68,155 @@ void main() {
 
     expect(find.text('REC'), findsOneWidget);
   });
+
+  RichText address(WidgetTester tester) => tester.widget<RichText>(
+    find.byWidgetPredicate(
+      (w) => w is RichText && w.text.toPlainText().contains('app.example.com'),
+    ),
+  );
+
+  testWidgets('keeps the scheme with the domain', (tester) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        const RefractionBrowserChromeMock(
+          url: 'https://app.example.com/r/7k2f?tab=1',
+          child: SizedBox(),
+        ),
+      ),
+    );
+    final parts = (address(tester).text as TextSpan).children!;
+    expect(parts[0].toPlainText(), 'https://app.example.com');
+    expect(parts[1].toPlainText(), '/r/7k2f?tab=1');
+  });
+
+  testWidgets('keeps the address in the middle of the window', (tester) async {
+    for (final status in [null, ...RefractionBrowserChromeStatus.values]) {
+      await tester.pumpWidget(
+        buildTestApp(
+          Center(
+            child: SizedBox(
+              width: 700,
+              child: RefractionBrowserChromeMock(
+                url: 'app.example.com',
+                status: status,
+                child: const SizedBox(height: 40),
+              ),
+            ),
+          ),
+        ),
+      );
+      final text = find.byWidget(address(tester));
+      expect(
+        tester.getCenter(text).dx,
+        moreOrLessEquals(400, epsilon: 0.5),
+        reason: '$status',
+      );
+    }
+  });
+
+  testWidgets('a long address, a narrow window and large text all fit', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        const MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(2)),
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: 260,
+              child: RefractionBrowserChromeMock(
+                url: 'app.example.com/recordings/a-walk-through-the-dashboard',
+                status: RefractionBrowserChromeStatus.rec,
+                child: SizedBox(height: 40),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(address(tester).maxLines, 1);
+  });
+
+  testWidgets('is named once for a screen reader', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      buildTestApp(
+        const RefractionBrowserChromeMock(
+          url: 'app.example.com',
+          child: Text('The page'),
+        ),
+      ),
+    );
+    expect(find.bySemanticsLabel(RegExp(r'app\.example\.com')), findsOneWidget);
+    expect(find.bySemanticsLabel('The page'), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('its own style wins over the theme, and that over the tokens', (
+    tester,
+  ) async {
+    Widget app({RefractionBrowserChromeMockStyle? own, bool themed = true}) =>
+        MaterialApp(
+          home: RefractionTheme(
+            data: RefractionThemeData.light().copyWith(
+              componentStyles: themed
+                  ? const [
+                      RefractionBrowserChromeMockStyle(
+                        background: Color(0xFF123456),
+                        radius: 30,
+                      ),
+                    ]
+                  : const [],
+            ),
+            child: RefractionBrowserChromeMock(
+              url: 'app.example.com',
+              style: own,
+              child: const SizedBox(),
+            ),
+          ),
+        );
+    BoxDecoration window() =>
+        tester
+                .widget<Container>(
+                  find
+                      .descendant(
+                        of: find.byType(RefractionBrowserChromeMock),
+                        matching: find.byType(Container),
+                      )
+                      .first,
+                )
+                .decoration!
+            as BoxDecoration;
+    final theme = RefractionThemeData.light();
+
+    await tester.pumpWidget(app(themed: false));
+    expect(window().color, theme.colors.card);
+    expect(window().borderRadius, BorderRadius.circular(theme.radiusLg));
+
+    await tester.pumpWidget(app());
+    expect(window().color, const Color(0xFF123456));
+    expect(window().borderRadius, BorderRadius.circular(30));
+
+    await tester.pumpWidget(
+      app(own: const RefractionBrowserChromeMockStyle(radius: 4)),
+    );
+    expect(window().color, const Color(0xFF123456));
+    expect(window().borderRadius, BorderRadius.circular(4));
+  });
+
+  expectReadableInEveryTheme(
+    'a browser window',
+    () => Column(
+      children: [
+        for (final status in [null, ...RefractionBrowserChromeStatus.values])
+          RefractionBrowserChromeMock(
+            url: 'app.example.com/r/7k2f',
+            status: status,
+            child: const SizedBox(height: 60),
+          ),
+      ],
+    ),
+  );
 }

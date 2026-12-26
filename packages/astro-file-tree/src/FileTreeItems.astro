@@ -1,7 +1,13 @@
 ---
 import {
+  fileTreeListClass,
   fileTreeItemVariants,
   fileTreeGlyphClass,
+  fileTreeChevronVariants,
+  fileTreeChevronSpaceClass,
+  fileTreeLabelClass,
+  fileTreeIndent,
+  fileTreeIconPaths,
   type FileTreeAPI,
   type FileTreeNode,
   type VisibleTreeItem,
@@ -11,8 +17,7 @@ import FileTreeItems from './FileTreeItems.astro'
 /**
  * Recursive partial for `<FileTree>` — renders one depth level of the tree
  * (`role="none"` list items wrapping `role="treeitem"` rows) and nests
- * `role="group"` lists for expanded parents, mirroring the React adapter's
- * markup. Not exported from the package entry; use `<FileTree>`.
+ * `role="group"` lists, hidden below a closed folder until the script opens it. Not exported from the package entry; use `<FileTree>`.
  */
 
 interface Props {
@@ -26,6 +31,16 @@ interface Props {
 }
 
 const { nodes, depth, api, expandedIds, selectedId, firstVisibleId } = Astro.props
+
+const stroke = {
+  viewBox: '0 0 24 24',
+  fill: 'none',
+  stroke: 'currentColor',
+  'stroke-width': '1.75',
+  'stroke-linecap': 'round',
+  'stroke-linejoin': 'round',
+  'aria-hidden': 'true',
+} as const
 ---
 
 {nodes.map((node) => {
@@ -51,17 +66,23 @@ const { nodes, depth, api, expandedIds, selectedId, firstVisibleId } = Astro.pro
         data-disabled={node.disabled ? 'true' : undefined}
         data-rfr-file-tree-item
         data-rfr-node-id={node.id}
-        data-rfr-has-children={hasChildren ? 'true' : undefined}
-        style={`padding-left: ${(depth - 1) * 12}px`}
+        style={`padding-inline-start: ${fileTreeIndent(depth)}`}
         class={fileTreeItemVariants({ selected: isSelected ? 'true' : 'false' })}
       >
-        <span aria-hidden="true" class={fileTreeGlyphClass}>
-          {hasChildren ? (isExpanded ? '▾' : '▸') : '·'}
-        </span>
-        <span class="truncate">{node.label}</span>
+        {hasChildren ? (
+          <svg {...stroke} class={fileTreeChevronVariants({ expanded: isExpanded ? 'true' : 'false' })}>
+            {fileTreeIconPaths.chevron.map((d) => <path d={d} />)}
+          </svg>
+        ) : (
+          <span aria-hidden="true" class={fileTreeChevronSpaceClass} />
+        )}
+        <svg {...stroke} class={fileTreeGlyphClass}>
+          {fileTreeIconPaths[node.children ? (isExpanded ? 'folderOpen' : 'folder') : 'file'].map((d) => <path d={d} />)}
+        </svg>
+        <span class={fileTreeLabelClass}><bdi>{node.label}</bdi></span>
       </div>
-      {hasChildren && isExpanded && (
-        <ul role="group" class="m-0 p-0">
+      {hasChildren && (
+        <ul role="group" hidden={!isExpanded} class={fileTreeListClass}>
           <FileTreeItems
             nodes={node.children!}
             depth={depth + 1}

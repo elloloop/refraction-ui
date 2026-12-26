@@ -2,10 +2,13 @@ import * as React from 'react'
 import {
   contentBounds,
   miniScale,
-  worldToMini,
+  miniOffset,
+  itemRectInMini,
   viewportRectInMini,
+  clipToMini,
   createMiniMap,
   miniMapVariants,
+  miniMapContentClass,
   miniMapDotClass,
   miniMapViewportClass,
   type MiniMapItem,
@@ -28,20 +31,28 @@ export interface MiniMapProps
   width?: number
   /** Height of the minimap box in px. */
   height?: number
-  /** Padding inset in px (applied to all sides). */
+  /** The least room in px between the content and each side. */
   padding?: number
   /**
-   * Called when the user clicks or drags in the minimap, with the new
-   * world-space viewport center `{ x, y }`.
+   * Called when the user clicks or drags in the minimap, or presses an arrow
+   * key on it, with the new world-space viewport center `{ x, y }`.
    */
   onViewportChange?: (center: { x: number; y: number }) => void
+}
+
+const ARROWS: Record<string, [number, number]> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
 }
 
 /**
  * MiniMap — a canvas/editor overview map.
  *
  * Renders each `MiniMapItem` as a positioned dot and an optional `viewport`
- * as a draggable indicator rectangle. All scale math lives in the headless
+ * as an indicator rectangle, which a click, a drag and the arrow keys move when
+ * `onViewportChange` is given. All scale math lives in the headless
  * `@refraction-ui/mini-map` core; the React layer only handles event binding
  * and rendering. SSR-safe (no `Math.random` or `Date.now`).
  */
@@ -55,128 +66,110 @@ export const MiniMap = React.forwardRef<HTMLDivElement, MiniMapProps>(
       padding = 8,
       onViewportChange,
       className,
+      style,
+      onPointerDown,
+      onPointerMove,
+      onPointerUp,
+      onPointerCancel,
+      onKeyDown,
       ...props
     },
     ref,
   ) {
-    const containerRef = React.useRef<HTMLDivElement | null>(null)
     const isDragging = React.useRef(false)
+    const interactive = onViewportChange !== undefined
 
     const bounds = React.useMemo(() => contentBounds(items), [items])
-    const scale = React.useMemo(
-      () => miniScale(bounds, width, height, padding),
-      [bounds, width, height, padding],
-    )
-
-    const viewportRect = React.useMemo(
-      () =>
-        viewport != null
-          ? viewportRectInMini(viewport, bounds, scale, padding)
-          : null,
-      [viewport, bounds, scale, padding],
-    )
+    const scale = miniScale(bounds, width, height, padding)
+    const start = miniOffset(bounds, scale, width, height)
+    const viewportRect =
+      viewport && clipToMini(viewportRectInMini(viewport, bounds, scale, start), width, height)
 
     const { ariaProps, dataAttributes } = createMiniMap()
 
-    const miniToWorld = React.useCallback(
-      (miniX: number, miniY: number): { x: number; y: number } => {
-        return {
-          x: (miniX - padding) / scale + bounds.x,
-          y: (miniY - padding) / scale + bounds.y,
-        }
-      },
-      [scale, bounds, padding],
-    )
+    const moveTo = (e: React.PointerEvent<HTMLDivElement>) => {
+      const box = e.currentTarget.getBoundingClientRect()
+      onViewportChange?.({
+        x: (e.clientX - box.left - start.x) / scale + bounds.x,
+        y: (e.clientY - box.top - start.y) / scale + bounds.y,
+      })
+    }
 
-    const handlePointerEvent = React.useCallback(
-      (e: React.PointerEvent<HTMLDivElement>) => {
-        if (!onViewportChange) return
-        const el = containerRef.current
-        if (!el) return
-        const rect = el.getBoundingClientRect()
-        const miniX = e.clientX - rect.left
-        const miniY = e.clientY - rect.top
-        onViewportChange(miniToWorld(miniX, miniY))
-      },
-      [onViewportChange, miniToWorld],
-    )
-
-    const handlePointerDown = React.useCallback(
-      (e: React.PointerEvent<HTMLDivElement>) => {
-        if (!onViewportChange) return
-        isDragging.current = true
-        ;(e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId)
-        handlePointerEvent(e)
-      },
-      [onViewportChange, handlePointerEvent],
-    )
-
-    const handlePointerMove = React.useCallback(
-      (e: React.PointerEvent<HTMLDivElement>) => {
-        if (!isDragging.current) return
-        handlePointerEvent(e)
-      },
-      [handlePointerEvent],
-    )
-
-    const handlePointerUp = React.useCallback(() => {
-      isDragging.current = false
-    }, [])
+    const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+      onKeyDown?.(e)
+      const arrow = ARROWS[e.key]
+      if (!onViewportChange || !viewport || !arrow) return
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return
+      e.preventDefault()
+      // A tenth of what is in view.
+      onViewportChange({
+        x: viewport.x + viewport.width * (0.5 + arrow[0] * 0.1),
+        y: viewport.y + viewport.height * (0.5 + arrow[1] * 0.1),
+      })
+    }
 
     return (
       <div
-        ref={(node) => {
-          containerRef.current = node
-          if (typeof ref === 'function') {
-            ref(node)
-          } else if (ref) {
-            ref.current = node
-          }
-        }}
-        className={cn(
-          miniMapVariants({ interactive: onViewportChange ? 'true' : 'false' }),
-          className,
-        )}
-        style={{ width, height, position: 'relative' }}
+        ref={ref}
+        className={cn(miniMapVariants({ interactive: interactive ? 'true' : 'false' }), className)}
         {...ariaProps}
+        // A picture cannot be operated; a group can.
+        role={interactive ? 'group' : ariaProps.role}
+        tabIndex={interactive ? 0 : undefined}
         {...dataAttributes}
-        onPointerDown={onViewportChange ? handlePointerDown : undefined}
-        onPointerMove={onViewportChange ? handlePointerMove : undefined}
-        onPointerUp={onViewportChange ? handlePointerUp : undefined}
         {...props}
+        style={{ width, height, ...style }}
+        onPointerDown={(e) => {
+          onPointerDown?.(e)
+          if (!interactive || e.defaultPrevented || e.button > 0) return
+          isDragging.current = true
+          e.currentTarget.setPointerCapture(e.pointerId)
+          moveTo(e)
+        }}
+        onPointerMove={(e) => {
+          onPointerMove?.(e)
+          if (isDragging.current) moveTo(e)
+        }}
+        onPointerUp={(e) => {
+          onPointerUp?.(e)
+          isDragging.current = false
+        }}
+        onPointerCancel={(e) => {
+          onPointerCancel?.(e)
+          isDragging.current = false
+        }}
+        onKeyDown={handleKeyDown}
       >
-        {items.map((item) => {
-          const pos = worldToMini(item, bounds, scale, padding)
-          const w = (item.width ?? 8) * scale
-          const h = (item.height ?? 8) * scale
-          return (
+        <div className={miniMapContentClass}>
+          {items.map((item) => {
+            const dot = itemRectInMini(item, bounds, scale, start)
+            return (
+              <span
+                key={item.id}
+                className={miniMapDotClass}
+                style={{
+                  left: `${dot.x}px`,
+                  top: `${dot.y}px`,
+                  width: `${dot.width}px`,
+                  height: `${dot.height}px`,
+                }}
+                aria-hidden="true"
+              />
+            )
+          })}
+          {viewportRect && (
             <span
-              key={item.id}
-              className={miniMapDotClass}
+              className={miniMapViewportClass}
               style={{
-                position: 'absolute',
-                left: `${pos.x}px`,
-                top: `${pos.y}px`,
-                width: `${Math.max(4, w)}px`,
-                height: `${Math.max(4, h)}px`,
+                left: `${viewportRect.x}px`,
+                top: `${viewportRect.y}px`,
+                width: `${viewportRect.width}px`,
+                height: `${viewportRect.height}px`,
               }}
               aria-hidden="true"
             />
-          )
-        })}
-        {viewportRect != null && (
-          <span
-            className={miniMapViewportClass}
-            style={{
-              position: 'absolute',
-              left: `${viewportRect.x}px`,
-              top: `${viewportRect.y}px`,
-              width: `${viewportRect.width}px`,
-              height: `${viewportRect.height}px`,
-            }}
-            aria-hidden="true"
-          />
-        )}
+          )}
+        </div>
       </div>
     )
   },

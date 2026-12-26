@@ -2,9 +2,11 @@
 
 import * as React from 'react'
 import { MultiCombobox, type MultiComboboxOption } from '@refraction-ui/react-multi-combobox'
-import { Avatar, AvatarFallback, getInitials } from '@refraction-ui/react-avatar'
+import { Button } from '@refraction-ui/react-button'
+import { Face, type CastMember } from '../cast'
 
 interface Person extends MultiComboboxOption {
+  value: CastMember
   email: string
 }
 
@@ -14,27 +16,19 @@ const PEOPLE: Person[] = [
   { value: 'grace', label: 'Grace Hopper', email: 'grace@example.com' },
   { value: 'katherine', label: 'Katherine Johnson', email: 'katherine@example.com' },
   { value: 'margaret', label: 'Margaret Hamilton', email: 'margaret@example.com' },
-  { value: 'linus', label: 'Linus Torvalds', email: 'linus@example.com', disabled: true },
+  { value: 'edsger', label: 'Edsger Dijkstra', email: 'edsger@example.com', disabled: true },
   { value: 'barbara', label: 'Barbara Liskov', email: 'barbara@example.com' },
 ]
 
 /** Simulated network latency for the async example. */
 const SEARCH_DELAY_MS = 400
-const MAX_INVITEES = 3
+const MAX_REVIEWERS = 3
 
 const TAGS: MultiComboboxOption[] = [
   { value: 'design', label: 'design' },
   { value: 'frontend', label: 'frontend' },
   { value: 'urgent', label: 'urgent' },
 ]
-
-function PersonAvatar({ person }: { person: Person }) {
-  return (
-    <Avatar size="xs">
-      <AvatarFallback>{getInitials(person.label)}</AvatarFallback>
-    </Avatar>
-  )
-}
 
 /** Stand-in for a server search; the component never fetches by itself. */
 function searchPeople(query: string): Promise<Person[]> {
@@ -63,22 +57,28 @@ export function MultiComboboxExamples({ section }: MultiComboboxExamplesProps) {
   return null
 }
 
-function Frame({ children }: { children: React.ReactNode }) {
-  return <div className="rounded-xl border border-border bg-card p-8 pb-80">{children}</div>
+function Frame({ label, id, children }: { label: string; id: string; children: React.ReactNode }) {
+  return (
+    <div className="rounded-xl border border-border bg-card p-8">
+      <div className="mx-auto max-w-md">
+        <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-foreground">
+          {label}
+        </label>
+        {children}
+      </div>
+    </div>
+  )
 }
 
 function BasicExample() {
   return (
-    <Frame>
-      <label htmlFor="mc-basic" className="mb-2 block text-sm font-medium text-foreground">
-        Invite people
-      </label>
+    <Frame label="Invite people" id="mc-basic">
       <MultiCombobox
         inputId="mc-basic"
         options={PEOPLE}
-        defaultValue={[PEOPLE[0]]}
+        defaultValue={[PEOPLE[0], PEOPLE[3]]}
         placeholder="Add people…"
-        renderOptionLeading={(person) => <PersonAvatar person={person} />}
+        renderOptionLeading={(person) => <Face who={person.value} />}
       />
     </Frame>
   )
@@ -103,16 +103,16 @@ function AsyncExample() {
   }, [query])
 
   return (
-    <Frame>
+    <Frame label="Send a copy to" id="mc-async">
       <MultiCombobox
-        aria-label="Search people by name or email"
+        inputId="mc-async"
         options={results}
         filter={false}
         loading={loading}
         query={query}
         onQueryChange={setQuery}
         placeholder="Search by name or email…"
-        renderOptionLeading={(person) => <PersonAvatar person={person} />}
+        renderOptionLeading={(person) => <Face who={person.value} />}
       />
     </Frame>
   )
@@ -121,10 +121,11 @@ function AsyncExample() {
 function CreatableExample() {
   const [tags, setTags] = React.useState<MultiComboboxOption[]>(TAGS)
   return (
-    <Frame>
+    <Frame label="Labels" id="mc-create">
       <MultiCombobox
-        aria-label="Labels"
+        inputId="mc-create"
         options={tags}
+        defaultValue={TAGS.slice(0, 2)}
         placeholder="Add a label…"
         onCreate={(query) => {
           const created = { value: query.toLowerCase(), label: query }
@@ -138,41 +139,37 @@ function CreatableExample() {
 
 function MaxExample() {
   return (
-    <Frame>
+    <Frame label={`Reviewers, up to ${MAX_REVIEWERS}`} id="mc-max">
       <MultiCombobox
-        aria-label={`Reviewers (up to ${MAX_INVITEES})`}
+        inputId="mc-max"
         options={PEOPLE}
-        max={MAX_INVITEES}
-        placeholder={`Pick up to ${MAX_INVITEES} reviewers…`}
-        renderOptionLeading={(person) => <PersonAvatar person={person} />}
+        defaultValue={PEOPLE.slice(0, MAX_REVIEWERS)}
+        max={MAX_REVIEWERS}
+        renderOptionLeading={(person) => <Face who={person.value} />}
       />
     </Frame>
   )
 }
 
 function ControlledExample() {
-  const [value, setValue] = React.useState<Person[]>([PEOPLE[1], PEOPLE[2]])
+  const [value, setValue] = React.useState<Person[]>([PEOPLE[1], PEOPLE[4]])
   return (
-    <Frame>
+    <Frame label="Group members" id="mc-controlled">
       <div className="space-y-4">
         <MultiCombobox
-          aria-label="Group members"
+          inputId="mc-controlled"
           options={PEOPLE}
           value={value}
           onValueChange={setValue}
           name="members"
-          renderOptionLeading={(person) => <PersonAvatar person={person} />}
+          renderOptionLeading={(person) => <Face who={person.value} />}
         />
         <p className="text-sm text-muted-foreground">
           {`Selected: ${value.map((p) => p.email).join(', ') || 'nobody'}`}
         </p>
-        <button
-          type="button"
-          className="rounded-md border border-border px-3 py-1.5 text-sm text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-          onClick={() => setValue([])}
-        >
+        <Button variant="outline" size="sm" onClick={() => setValue([])}>
           Clear all
-        </button>
+        </Button>
       </div>
     </Frame>
   )

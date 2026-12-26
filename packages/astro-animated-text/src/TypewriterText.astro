@@ -1,5 +1,5 @@
 ---
-import { typewriterVariants } from '@refraction-ui/animated-text'
+import { typewriterRestClass, typewriterStyles, typewriterVariants } from '@refraction-ui/animated-text'
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
@@ -18,70 +18,54 @@ const {
   class: className,
   ...props
 } = Astro.props
-
-const classes = cn(typewriterVariants({ cursor: 'blinking' }), className)
 ---
 
 <span
   data-rfr-typewriter
-  data-rfr-typewriter-text={text}
   data-rfr-typewriter-speed={speed}
   data-rfr-typewriter-start-delay={startDelay}
-  class={classes}
-  aria-label={text}
-  {...props}
-></span>
+  class={cn(className)}
+  {...{ role: 'img', 'aria-label': text, ...props }}
+><style is:inline set:html={typewriterStyles} /><span data-rfr-typewriter-typed class={typewriterVariants({ cursor: 'blinking' })}></span><span data-rfr-typewriter-rest class={typewriterRestClass}>{text}</span></span>
 
 <script>
+  import { typewriterVariants } from '@refraction-ui/animated-text'
+
   function initTypewriters() {
     document.querySelectorAll<HTMLElement>('[data-rfr-typewriter]').forEach((el) => {
       if (el.hasAttribute('data-rfr-typewriter-init')) return
       el.setAttribute('data-rfr-typewriter-init', '')
 
-      const text = el.getAttribute('data-rfr-typewriter-text') || ''
+      const typed = el.querySelector<HTMLElement>('[data-rfr-typewriter-typed]')
+      const rest = el.querySelector<HTMLElement>('[data-rfr-typewriter-rest]')
+      if (!typed || !rest) return
+
+      const text = rest.textContent ?? ''
       const speed = Number(el.getAttribute('data-rfr-typewriter-speed') || 50)
       const startDelay = Number(el.getAttribute('data-rfr-typewriter-start-delay') || 0)
 
-      const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      function show(count: number) {
+        typed!.textContent = text.slice(0, count)
+        rest!.textContent = text.slice(count)
+        if (count >= text.length) typed!.className = typewriterVariants({ cursor: 'hidden' })
+      }
 
-      if (prefersReducedMotion) {
-        el.textContent = text
-        // Remove cursor classes when complete
-        el.className = el.className
-          .replace(/after:inline-block/g, '')
-          .replace(/after:w-\[2px\]/g, '')
-          .replace(/after:h-\[1em\]/g, '')
-          .replace(/after:bg-current/g, '')
-          .replace(/after:ml-\[1px\]/g, '')
-          .replace(/after:animate-blink/g, '')
-          .replace(/after:align-text-bottom/g, '')
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        show(text.length)
         return
       }
 
-      let currentIndex = 0
-
-      const startTimeout = setTimeout(() => {
-        function tick() {
-          if (currentIndex < text.length) {
-            currentIndex += 1
-            el.textContent = text.slice(0, currentIndex)
-            setTimeout(tick, speed)
-          } else {
-            // Typing complete — remove cursor
-            el.className = el.className
-              .replace(/after:inline-block/g, '')
-              .replace(/after:w-\[2px\]/g, '')
-              .replace(/after:h-\[1em\]/g, '')
-              .replace(/after:bg-current/g, '')
-              .replace(/after:ml-\[1px\]/g, '')
-              .replace(/after:animate-blink/g, '')
-              .replace(/after:align-text-bottom/g, '')
-          }
-        }
-        tick()
+      let count = 0
+      let timer = setTimeout(function type() {
+        if (count >= text.length) return
+        // A whole character: an emoji is two or more units long.
+        count += String.fromCodePoint(text.codePointAt(count)!).length
+        show(count)
+        timer = setTimeout(type, speed)
       }, startDelay)
 
-      el.addEventListener('astro:before-swap', () => clearTimeout(startTimeout), { once: true })
+      // The page is about to be swapped for another one.
+      document.addEventListener('astro:before-swap', () => clearTimeout(timer), { once: true })
     })
   }
 

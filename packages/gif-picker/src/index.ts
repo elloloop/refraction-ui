@@ -17,6 +17,8 @@ export {
   resolveGifItems,
   getGifImageSources,
   getGifAspectRatio,
+  getGifCellStyle,
+  getGifGridStyle,
   getGifItemLabel,
   resolveGifPickerView,
   getGifEmptyMessage,
@@ -39,15 +41,19 @@ export {
 } from './gif-picker.js'
 
 export {
+  gifPickerTokens,
   gifPickerVariants,
+  gifPickerSearchRowClass,
   gifPickerSearchClass,
   gifPickerTabListClass,
   gifPickerTabClass,
   gifPickerPanelClass,
   gifPickerGridClass,
+  gifPickerCellClass,
   gifPickerItemClass,
   gifPickerImageClass,
   gifPickerBadgeClass,
+  gifPickerSkeletonGridClass,
   gifPickerSkeletonClass,
   gifPickerMessageVariants,
   gifPickerInlineStatusClass,

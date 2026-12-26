@@ -120,7 +120,7 @@ describe('NavItem (interaction, jsdom)', () => {
       // Vertically centred on the item, the default gap to its right.
       expect(tip?.style.top).toBe(`${100 + 44 / 2}px`)
       expect(tip?.style.left).toBe(`${44 + NAV_ITEM_TOOLTIP_GAP_PX}px`)
-      expect(tip?.className).toContain('fixed')
+      expect(tip?.style.position).toBe('fixed')
       expect(tip?.className).toContain('motion-reduce:animate-none')
       expect(container.contains(tip)).toBe(false)
     })

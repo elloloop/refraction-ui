@@ -4,27 +4,62 @@ import { CodeBlock } from '@/components/code-block'
 import { InstallCommand } from '@/components/install-command'
 
 const versionProps = [
-  { name: 'value', type: 'string', description: 'Selected version value.' },
-  { name: 'onValueChange', type: '(value: string) => void', description: 'Callback when version changes.' },
-  { name: 'versions', type: 'VersionOption[]', description: 'Array of { value, label, isLatest? }.' },
-  { name: 'placeholder', type: 'string', default: "'Select version...'", description: 'Placeholder text.' },
-  { name: 'className', type: 'string', description: 'Additional CSS classes.' },
+  { name: 'versions', type: 'VersionOption[]', description: 'The versions, newest first: `{ value, label, isLatest? }`. The one with `isLatest` gets the badge.' },
+  { name: 'value', type: 'string', description: 'The chosen version.' },
+  { name: 'onValueChange', type: '(value: string) => void', description: 'React only. Called with the version picked. In Astro the element sends a `change` event with `detail.value`.' },
+  { name: 'placeholder', type: 'string', default: "'Select version...'", description: 'Shown while none is chosen.' },
+  { name: 'aria-label', type: 'string', default: "'Version'", description: 'Names the field and its list for assistive technology.' },
+  { name: 'aria-labelledby', type: 'string', description: 'The id of a visible label that names them instead.' },
+  { name: 'className', type: 'string', description: 'Classes of the element around it. Give it a width here. In Astro it is `class`.' },
 ]
 
-const usageCode = `import { VersionSelector } from '@refraction-ui/react'
+const usageCode = `import { useState } from 'react'
+import { VersionSelector } from '@refraction-ui/react'
 
-export function MyComponent() {
-  const [version, setVersion] = useState('3.0.0')
-  return (
-    <VersionSelector
-      value={version}
-      onValueChange={setVersion}
-      versions={[
-        { value: '3.0.0', label: 'v3.0.0', isLatest: true },
-        { value: '2.0.0', label: 'v2.0.0' },
-      ]}
-    />
-  )
+const versions = [
+  { value: '4.2', label: 'v4.2', isLatest: true },
+  { value: '4.1', label: 'v4.1' },
+  { value: '4.0', label: 'v4.0' },
+]
+
+export function ManualVersion() {
+  const [version, setVersion] = useState('4.2')
+  return <VersionSelector value={version} onValueChange={setVersion} versions={versions} />
+}`
+
+const astroCode = `---
+import { VersionSelector } from '@refraction-ui/astro'
+
+const versions = [
+  { value: '4.2', label: 'v4.2', isLatest: true },
+  { value: '4.1', label: 'v4.1' },
+  { value: '4.0', label: 'v4.0' },
+]
+---
+
+<VersionSelector id="manual-version" value="4.2" versions={versions} />
+
+<script>
+  document.getElementById('manual-version')?.addEventListener('change', (event) => {
+    location.href = \`/manual/\${(event as CustomEvent).detail.value}/\`
+  })
+</script>`
+
+const brandCode = `/* Once for the whole app, or on any element around it. */
+:root {
+  --rfr-version-selector-radius: 0px;
+  --rfr-version-selector-height: 3rem;
+  --rfr-version-selector-padding-x: 1rem;
+  --rfr-version-selector-border: hsl(var(--foreground));
+  --rfr-version-selector-shadow: none;
+  --rfr-version-selector-badge-bg: hsl(var(--foreground));
+  --rfr-version-selector-badge-fg: hsl(var(--background));
+  --rfr-version-selector-badge-radius: 0px;
+
+  /* The list looks like every other menu. */
+  --rfr-menu-radius: 0px;
+  --rfr-menu-border: hsl(var(--foreground));
+  --rfr-menu-shadow: none;
 }`
 
 export default function VersionSelectorPage() {
@@ -32,17 +67,18 @@ export default function VersionSelectorPage() {
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">Component</span>
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">Component</span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Version Selector</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          A dropdown for selecting software versions with a "Latest" badge indicator.
-          Uses the headless <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">@refraction-ui/version-selector</code> core.
+          A list to pick the version of something from, with a badge on the newest.
         </p>
       </div>
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Examples</h2>
-        <p className="text-sm text-muted-foreground">Version dropdown with latest badge.</p>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Example</h2>
+        <p className="text-sm text-muted-foreground">
+          Pick an older version. The arrow keys, Home and End move through the list, Enter picks and Escape closes it.
+        </p>
         <VersionSelectorExamples section="basic" />
       </section>
       {/* Install */}
@@ -53,7 +89,26 @@ export default function VersionSelectorPage() {
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
-        <CodeBlock frameworks={{ react: usageCode, astro: '<!-- Astro implementation pending -->' }} />
+        <CodeBlock frameworks={{ react: usageCode, astro: astroCode }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Nothing chosen</h2>
+        <p className="text-sm text-muted-foreground">
+          Without a value it shows the placeholder, for a choice people may leave open.
+        </p>
+        <VersionSelectorExamples section="placeholder" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          Fill, outline, corners and height of the field, its badge and its list are custom properties. Each one left out follows the theme;{' '}
+          <code className="text-xs bg-muted px-1 rounded">versionSelectorTokens</code> lists those of the field, and{' '}
+          <code className="text-xs bg-muted px-1 rounded">menuTokens</code> those of every list.
+        </p>
+        <VersionSelectorExamples section="branded" />
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <div className="h-px bg-border" />

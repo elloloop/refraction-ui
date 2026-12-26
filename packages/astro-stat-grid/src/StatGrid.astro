@@ -33,9 +33,7 @@ const { ariaProps, dataAttributes } = createStatGrid()
   class={cn(statGridVariants({ columns: cols, variant }), className)}
   data-variant={variant}
   data-layout={layout}
-  {...ariaProps}
-  {...dataAttributes}
-  {...rest}
+  {...{ ...ariaProps, ...dataAttributes, ...rest }}
 >
   {
     items.map((item) => (
@@ -43,7 +41,7 @@ const { ariaProps, dataAttributes } = createStatGrid()
         {layout === 'label-first' && <span class={statLabelVariants({ layout })}>{item.label}</span>}
         <span class={statValueVariants({ variant, tone: item.tone ?? 'default' })}>{item.value}</span>
         {layout === 'value-first' && <span class={statLabelVariants({ layout })}>{item.label}</span>}
-        {item.description && <span class={statDescriptionClass}>{item.description}</span>}
+        {item.description != null && <span class={statDescriptionClass}>{item.description}</span>}
       </div>
     ))
   }

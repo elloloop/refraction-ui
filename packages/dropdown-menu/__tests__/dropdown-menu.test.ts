@@ -1,7 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { resetIdCounter } from '@refraction-ui/shared'
 import { createDropdownMenu } from '../src/dropdown-menu.js'
-import { menuContentVariants, menuItemVariants } from '../src/dropdown-menu.styles.js'
+import {
+  menuContentVariants,
+  menuItemVariants,
+  menuLabelClass,
+  menuSeparatorClass,
+  menuShortcutClass,
+  menuTokens,
+  dropdownMenuItemVariants,
+  dropdownMenuTokens,
+} from '../src/dropdown-menu.styles.js'
 
 beforeEach(() => {
   resetIdCounter()
@@ -278,10 +287,10 @@ describe('dropdown menu styles', () => {
   it('exports menu content variant styles', () => {
     const classes = menuContentVariants()
     expect(classes).toContain('z-50')
-    expect(classes).toContain('rounded-md')
-    expect(classes).toContain('border')
-    expect(classes).toContain('bg-popover')
-    expect(classes).toContain('shadow-md')
+    expect(classes).toContain('rounded-[var(--rfr-menu-radius,var(--card-radius,var(--radius)))]')
+    expect(classes).toContain('border-[color:var(--rfr-menu-border,hsl(var(--border)))]')
+    expect(classes).toContain('bg-[var(--rfr-menu-bg,hsl(var(--popover)))]')
+    expect(classes).toContain('[box-shadow:var(--rfr-menu-shadow,')
   })
 
   it('exports menu item variant styles', () => {
@@ -289,7 +298,45 @@ describe('dropdown menu styles', () => {
     expect(classes).toContain('relative')
     expect(classes).toContain('flex')
     expect(classes).toContain('cursor-default')
-    expect(classes).toContain('text-sm')
+    expect(classes).toContain('text-[length:var(--rfr-menu-item-font-size,var(--font-size-sm,0.875rem))]')
     expect(classes).toContain('outline-none')
+  })
+})
+
+describe('a destructive item', () => {
+  const classes = dropdownMenuItemVariants({ variant: 'destructive' })
+
+  it('reads what every menu reads, and two properties of its own with the fallbacks it declares', () => {
+    expect(dropdownMenuTokens.tokens).toMatchObject(menuTokens.tokens)
+    const own = Object.entries(dropdownMenuTokens.tokens).filter(([name]) => !(name in menuTokens.tokens))
+    expect(own.map(([name]) => name)).toEqual(['destructive-fg', 'destructive-bg-active'])
+    for (const [, token] of own) expect(classes).toContain(`var(${token.variable},${token.fallback})`)
+  })
+
+  it('keeps its tone while it is active, and leaves the other items as they were', () => {
+    expect(classes).toContain('data-[variant=destructive]:focus:bg-[var(--rfr-dropdown-menu-destructive-bg-active,')
+    expect(classes).toContain('data-[variant=destructive]:data-[highlighted]:text-[color:var(--rfr-dropdown-menu-destructive-fg,')
+    expect(dropdownMenuItemVariants()).toBe(menuItemVariants())
+  })
+})
+
+describe('menuTokens', () => {
+  const classes = [menuContentVariants(), menuItemVariants(), menuLabelClass, menuSeparatorClass, menuShortcutClass].join(' ')
+
+  it.each(Object.entries(menuTokens.tokens))('%s is read with the fallback it declares', (_, token) => {
+    expect(token.description).toBeTruthy()
+    // A class name has no spaces: Tailwind writes them as underscores.
+    expect(classes).toContain(`var(${token.variable},${token.fallback.replaceAll(' ', '_')})`)
+  })
+
+  it('fills one row, the one with the focus or marked as highlighted, and not a second one on hover', () => {
+    expect(menuItemVariants()).toContain('focus:bg-[var(--rfr-menu-item-bg-active,')
+    expect(menuItemVariants()).toContain('data-[highlighted]:bg-[var(--rfr-menu-item-bg-active,')
+    expect(menuItemVariants()).not.toContain('hover:')
+  })
+  it('gives the letters a search found a weight and no fill, whatever a mark in running text has', () => {
+    expect(menuItemVariants()).toContain('[--rfr-highlight-text-bg:var(--rfr-menu-match-bg,transparent)]')
+    expect(menuItemVariants()).toContain('[--rfr-highlight-text-fg:var(--rfr-menu-match-fg,currentColor)]')
+    expect(menuItemVariants()).toContain('[--rfr-highlight-text-font-weight:var(--rfr-menu-match-font-weight,600)]')
   })
 })

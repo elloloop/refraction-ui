@@ -18,7 +18,7 @@ import {
   listItemTitleVariants,
   listItemMetaVariants,
   listItemSubtitleVariants,
-  listItemTrailingClass,
+  listItemTrailingVariants,
   listItemActionSlotClass,
   listItemActionButtonClass,
   type ListItemContext,
@@ -183,10 +183,12 @@ interface ListItemContentProps {
   leading?: React.ReactNode
   trailing?: React.ReactNode
   emphasized: boolean
+  selected: boolean
 }
 
-function ListItemContent({ title, subtitle, meta, leading, trailing, emphasized }: ListItemContentProps) {
+function ListItemContent({ title, subtitle, meta, leading, trailing, emphasized, selected }: ListItemContentProps) {
   const emphasis = emphasized ? 'true' : 'false'
+  const quiet = { emphasized: emphasis, selected: selected ? 'true' : 'false' } as const
   return (
     <>
       {leading != null && <span className={listItemLeadingClass}>{leading}</span>}
@@ -196,19 +198,19 @@ function ListItemContent({ title, subtitle, meta, leading, trailing, emphasized 
             {title}
           </span>
           {meta != null && (
-            <span className={listItemMetaVariants({ emphasized: emphasis })} data-slot="list-item-meta">
+            <span className={listItemMetaVariants(quiet)} data-slot="list-item-meta">
               {meta}
             </span>
           )}
         </span>
         {subtitle != null && (
-          <span className={listItemSubtitleVariants({ emphasized: emphasis })} data-slot="list-item-subtitle">
+          <span className={listItemSubtitleVariants(quiet)} data-slot="list-item-subtitle">
             {subtitle}
           </span>
         )}
       </span>
       {trailing != null && (
-        <span className={listItemTrailingClass} data-slot="list-item-trailing">
+        <span className={listItemTrailingVariants({ selected: quiet.selected })} data-slot="list-item-trailing">
           {trailing}
         </span>
       )}
@@ -254,7 +256,13 @@ export const ListItem = React.forwardRef<HTMLLIElement, ListItemProps>(function 
   const generatedId = React.useId()
   const id = idProp ?? generatedId
   const api = createListItem({ context, selected, emphasized, density, interactive: onTap != null })
-  const rowClassName = cn(listItemVariants({ selected: selected ? 'true' : 'false' }), className)
+  const rowClassName = cn(
+    listItemVariants({
+      selected: selected ? 'true' : 'false',
+      interactive: api.rowIsControl || api.rendersControl ? 'true' : 'false',
+    }),
+    className,
+  )
   const hasDroppedAction = action != null && !api.allowsAction
 
   React.useEffect(() => {
@@ -269,6 +277,7 @@ export const ListItem = React.forwardRef<HTMLLIElement, ListItemProps>(function 
       leading={leading}
       trailing={trailing}
       emphasized={emphasized}
+      selected={selected}
     />
   )
 

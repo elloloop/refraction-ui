@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'choice_helper.dart';
+import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
 
 void main() {
@@ -245,5 +247,148 @@ void main() {
       themed(const RefractionInstructionList(title: 'Title', steps: [' '])),
     );
     expect(find.text('Title'), findsNothing);
+  });
+
+  expectReadableInEveryTheme(
+    'a step card',
+    () => Column(
+      spacing: 12,
+      children: [
+        for (final status in RefractionStepStatus.values)
+          RefractionStepCard(
+            icon: const Icon(Icons.mic_none),
+            title: 'Microphone',
+            reason: 'So that others can hear you.',
+            status: status,
+            liveHint: 'Waiting for the change.',
+            expanded: status == RefractionStepStatus.needed,
+            instructionsTitle: 'On your computer',
+            instructions: const ['Open **Settings**.', 'Turn the app on.'],
+            troubleshooting: const ['Restart the app.'],
+            actionLabel: 'Open settings',
+            onAction: () {},
+          ),
+      ],
+    ),
+    size: const Size(600, 1100),
+  );
+
+  testWidgets('the status goes below a title that needs the room', (
+    tester,
+  ) async {
+    Future<(Rect, Rect)> show(String title) async {
+      await tester.pumpWidget(
+        themed(
+          RefractionStepCard(title: title, status: RefractionStepStatus.failed),
+          width: 340,
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      return (
+        tester.getRect(find.text(title)),
+        tester.getRect(find.text('Failed')),
+      );
+    }
+
+    final (short, beside) = await show('Camera');
+    expect(beside.center.dy, moreOrLessEquals(short.center.dy, epsilon: 1));
+    final (long, below) = await show('Access for the whole computer');
+    expect(below.top, greaterThan(long.bottom));
+  });
+
+  testWidgets('the line that opens the tips shows the focus', (tester) async {
+    await tester.pumpWidget(
+      themed(
+        const RefractionStepCard(
+          title: 'Camera',
+          troubleshooting: ['Restart.'],
+        ),
+        width: 400,
+      ),
+    );
+    Iterable<BoxDecoration> rings() => tester
+        .widgetList<DecoratedBox>(find.byType(DecoratedBox))
+        .where((box) => box.position == DecorationPosition.foreground)
+        .map((box) => box.decoration as BoxDecoration)
+        .where((decoration) => decoration.border != null);
+    expect(rings(), isEmpty);
+    await press(tester, LogicalKeyboardKey.tab);
+    expect(rings(), hasLength(1));
+    await press(tester, LogicalKeyboardKey.enter);
+    expect(find.text('Restart.'), findsOneWidget);
+  });
+
+  testWidgets('a style beats the theme style, which beats the tokens', (
+    tester,
+  ) async {
+    const own = Color(0xFF112233);
+    const brand = Color(0xFF445566);
+    final data = RefractionThemeData.light().copyWith(
+      componentStyles: const [
+        RefractionInstructionListStyle(background: brand),
+        RefractionBadgeStyle(padding: EdgeInsets.all(9)),
+        RefractionStepCardStyle(
+          background: brand,
+          padding: EdgeInsets.all(30),
+          statuses: {
+            RefractionStepStatus.granted: RefractionBadgeStyle(
+              background: brand,
+            ),
+          },
+        ),
+      ],
+    );
+    Future<void> show(
+      RefractionThemeData theme, [
+      RefractionStepCardStyle? style,
+    ]) async {
+      await tester.pumpWidget(
+        themed(
+          RefractionStepCard(
+            title: 'Camera',
+            status: RefractionStepStatus.granted,
+            instructions: const ['Look.'],
+            style: style,
+          ),
+          theme: theme,
+          width: 400,
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Container outer(Type of) => tester.widget(
+      find
+          .descendant(of: find.byType(of), matching: find.byType(Container))
+          .first,
+    );
+    Color? fill(Type of) => (outer(of).decoration! as BoxDecoration).color;
+    RefractionBadgeStyle badge() =>
+        tester.widget<RefractionBadge>(find.byType(RefractionBadge)).style!;
+
+    await show(data);
+    expect(fill(RefractionStepCard), brand);
+    expect(outer(RefractionStepCard).padding, const EdgeInsets.all(30));
+    // The list and the status follow the theme's lists and badges.
+    expect(fill(RefractionInstructionList), brand);
+    expect(badge().background, brand);
+    expect(badge().padding, isNull);
+
+    await show(
+      data,
+      const RefractionStepCardStyle(
+        background: own,
+        instructions: RefractionInstructionListStyle(background: own),
+      ),
+    );
+    expect(fill(RefractionStepCard), own);
+    expect(outer(RefractionStepCard).padding, const EdgeInsets.all(30));
+    expect(fill(RefractionInstructionList), own);
+
+    final plain = RefractionThemeData.light();
+    await show(plain);
+    expect(fill(RefractionStepCard), plain.colors.card);
+    expect(fill(RefractionInstructionList), plain.colors.muted);
+    expect(badge().background, plain.colors.success);
   });
 }

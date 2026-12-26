@@ -3,7 +3,7 @@ import { PropsTable } from '@/components/props-table'
 import { CodeBlock } from '@/components/code-block'
 import { InstallCommand } from '@/components/install-command'
 
-const code = 'text-xs bg-muted px-1 rounded'
+const code = 'text-xs bg-muted px-1 rounded-sm'
 
 const messageRowProps = [
   { name: 'authorName', type: 'string', description: "Required. Sender's name. Visible on a lead row; screen-reader only on a continuation row." },
@@ -24,7 +24,7 @@ const messageRowProps = [
   { name: 'moreActionsLabel', type: 'string', default: "'More actions'", description: 'Label (name and tooltip) of the overflow menu button.' },
   { name: 'moreActionsIcon', type: 'React.ReactNode', description: 'Icon for the overflow menu button. Defaults to a horizontal ellipsis.' },
   { name: 'onTap', type: '() => void', description: 'Plain click on the row — not on a control inside it, not after selecting text, not after a long-press. Also Enter while the row has focus (the row becomes focusable).' },
-  { name: 'onLongPress', type: '() => void', description: 'Press and hold without moving. A drag past 10 px (a text selection) or a scroll cancels it. Not fired on tombstones.' },
+  { name: 'onLongPress', type: '() => void', description: 'Press and hold with a finger or a pen, without moving. A drag past 10 px (a text selection) or a scroll cancels it. A held mouse button never fires it: a mouse has the toolbar and the context menu. Not fired on tombstones.' },
   { name: 'longPressDelay', type: 'number', default: '500', description: 'Hold time in ms before `onLongPress` fires.' },
   { name: 'onContextMenu', type: 'React.MouseEventHandler<HTMLDivElement>', description: 'The native `contextmenu` event (right-click, the Menu key, Shift+F10), for a context menu. Skipped right after a touch long-press so two menus never open.' },
   { name: 'highlighted', type: 'boolean', default: 'false', description: 'Jump target: an outlined highlight that fades out after a second. Static under reduced motion.' },
@@ -41,9 +41,20 @@ const actionFields = [
   { name: 'destructive', type: 'boolean', default: 'false', description: 'Styles the action as destructive. Say it in the label too ("Delete message").' },
 ]
 
-const usageCode = `import { MessageRow, Avatar, AvatarFallback } from '@refraction-ui/react'
+const brandCode = `/* Once for the whole app, or on any element around some rows. */
+:root {
+  --rfr-message-row-font-size: 1rem;
+  --rfr-message-row-line-height: 1.5rem;
+  --rfr-message-row-bg-active: hsl(var(--accent));
+  --rfr-message-row-avatar-radius: 0.5rem;
+  --rfr-message-row-quote-border: hsl(var(--primary));
+  --rfr-message-row-toolbar-radius: 999px;
+}`
 
-export function Messages() {
+const usageCode = `import { MessageRow, Avatar, AvatarFallback } from '@refraction-ui/react'
+import { Pencil, Reply, Trash2 } from 'lucide-react'
+
+export function Messages({ reply, edit, remove, openActionSheet }) {
   return (
     <div>
       <MessageRow
@@ -53,9 +64,9 @@ export function Messages() {
         timestamp="10:41"
         body="The release branch is cut."
         actions={[
-          { icon: <ReplyIcon />, label: 'Reply', onSelected: reply },
-          { icon: <EditIcon />, label: 'Edit message', onSelected: edit },
-          { icon: <TrashIcon />, label: 'Delete message', onSelected: remove, destructive: true },
+          { icon: <Reply />, label: 'Reply', onSelected: reply },
+          { icon: <Pencil />, label: 'Edit message', onSelected: edit },
+          { icon: <Trash2 />, label: 'Delete message', onSelected: remove, destructive: true },
         ]}
         onLongPress={openActionSheet}
       />
@@ -76,15 +87,14 @@ export default function MessageRowPage() {
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Message Row</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          One chat message, grouped by sender: avatar and name on the first row of a run, a
-          hover-and-focus toolbar with quick reactions and overflowing actions, reply quotes,
-          labels, tombstones and jump highlights — while the text stays selectable.
+          One message in a chat. Messages from the same sender read as one group, and a toolbar
+          with reactions and actions appears on hover or focus. The text can always be selected.
         </p>
       </div>
 
@@ -96,6 +106,16 @@ export default function MessageRowPage() {
           time shows in the gutter on hover or focus.
         </p>
         <MessageRowExamples section="basic" />
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
+        <InstallCommand frameworkPackages={{ react: '@refraction-ui/react' }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
+        <CodeBlock frameworks={{ react: usageCode }} />
       </section>
 
       <section className="space-y-4">
@@ -119,9 +139,10 @@ export default function MessageRowPage() {
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Tombstone</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Deleted messages</h2>
         <p className="text-sm text-muted-foreground">
-          A deleted message keeps its place in the run but has no toolbar or actions, even if{' '}
+          Set <code className={code}>tombstone</code> on a message that was deleted. It keeps its
+          place in the conversation but has no toolbar, even if{' '}
           <code className={code}>actions</code> are passed.
         </p>
         <MessageRowExamples section="tombstone" />
@@ -130,8 +151,8 @@ export default function MessageRowPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Jump highlight</h2>
         <p className="text-sm text-muted-foreground">
-          <code className={code}>highlighted</code> outlines the target and fades it out; with
-          reduced motion it stays, without animating, until you turn it off.
+          When a link leads to a message, <code className={code}>highlighted</code> outlines it for
+          a moment. With reduced motion the outline stays, without animating, until you turn it off.
         </p>
         <MessageRowExamples section="highlighted" />
       </section>
@@ -140,19 +161,10 @@ export default function MessageRowPage() {
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Tap, long-press and context menu</h2>
         <p className="text-sm text-muted-foreground">
           Row-level gestures. Controls inside the row keep their own clicks, and a drag that
-          selects text is never a tap or a long-press.
+          selects text is never a tap or a long-press. Only a finger or a pen long-presses, so a
+          sheet of actions opened from it never appears under a mouse.
         </p>
         <MessageRowExamples section="gestures" />
-      </section>
-
-      <section className="space-y-3">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
-        <InstallCommand frameworkPackages={{ react: '@refraction-ui/react' }} />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
-        <CodeBlock frameworks={{ react: usageCode }} />
       </section>
 
       <section className="space-y-4">
@@ -197,6 +209,18 @@ export default function MessageRowPage() {
             the toolbar and time appear without a fade.
           </li>
         </ul>
+      </section>
+
+      <div className="h-px bg-border" />
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          Every colour, corner, line, shadow, size and room is a custom property. What you do not set
+          follows the theme. The buttons in the toolbar follow <code className={code}>Button</code>,
+          the menu under More actions follows every other menu.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <div className="h-px bg-border" />

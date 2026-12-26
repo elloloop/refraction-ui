@@ -48,7 +48,7 @@ describe('Waveform (React)', () => {
   it('applies the default accent color variable', () => {
     const html = renderToString(React.createElement(Waveform))
 
-    expect(html).toContain('--waveform-color:var(--accent-2)')
+    expect(html).toContain('--waveform-color:var(--rfr-waveform-fg,var(--accent-2,hsl(var(--primary))))')
   })
 
   it('applies custom color and className', () => {

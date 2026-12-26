@@ -1,12 +1,13 @@
 import * as React from 'react'
 import {
   createMobileNav,
+  getNextMenuItemIndex,
   mobileNavVariants,
   mobileNavContentVariants,
   mobileNavTriggerVariants,
   mobileNavLinkVariants,
 } from '@refraction-ui/mobile-nav'
-import { cn, createKeyboardHandler, devWarn } from '@refraction-ui/shared'
+import { cn, createKeyboardHandler, devWarn, getFocusableElements } from '@refraction-ui/shared'
 
 /* ------------------------------------------------------------------ */
 /*  Context                                                            */
@@ -62,12 +63,34 @@ export const MobileNav = React.forwardRef<HTMLElement, MobileNavProps>(
       [isControlled, onOpenChange],
     )
 
-    const api = createMobileNav({ open, onOpenChange: setOpen, id: props.id })
+    const ownId = `rfr-mobile-nav-${React.useId()}`
+    const api = createMobileNav({ open, onOpenChange: setOpen, id: props.id ?? ownId })
 
-    const handleKeyDown = React.useMemo(
-      () => createKeyboardHandler(api.keyboardHandlers),
-      [open],
-    )
+    const handleKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+      const nav = event.currentTarget
+      const trigger = Array.from(nav.querySelectorAll<HTMLElement>('[aria-controls]')).find(
+        (element) => element.getAttribute('aria-controls') === api.contentProps.id,
+      )
+      createKeyboardHandler(api.keyboardHandlers)(event.nativeEvent)
+      if (!open) return
+
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        trigger?.focus()
+        return
+      }
+
+      const items = (getFocusableElements(nav) as HTMLElement[]).filter(
+        (element) => element.getAttribute('role') === 'menuitem',
+      )
+      const current = items.indexOf(event.target as HTMLElement)
+      // A field in the menu keeps its own arrow keys.
+      if (current < 0 && event.target !== trigger) return
+      const next = getNextMenuItemIndex(current, event.key, items.length)
+      if (next === null) return
+      event.preventDefault()
+      items[next].focus()
+    }
 
     const contextValue = React.useMemo<MobileNavContextValue>(
       () => ({ open, setOpen, contentId: api.contentProps.id as string }),
@@ -79,7 +102,7 @@ export const MobileNav = React.forwardRef<HTMLElement, MobileNavProps>(
         <nav
           ref={ref}
           className={cn(mobileNavVariants(), className)}
-          onKeyDown={handleKeyDown as unknown as React.KeyboardEventHandler}
+          onKeyDown={handleKeyDown}
           {...props}
         >
           {children}
@@ -180,15 +203,20 @@ export const MobileNavContent = React.forwardRef<HTMLDivElement, MobileNavConten
 export interface MobileNavLinkProps extends React.AnchorHTMLAttributes<HTMLAnchorElement> {}
 
 /**
- * MobileNavLink — a styled link inside the mobile nav dropdown.
+ * MobileNavLink — a styled link inside the mobile nav dropdown. The one with
+ * `aria-current` is drawn as the page the person is on.
  */
 export const MobileNavLink = React.forwardRef<HTMLAnchorElement, MobileNavLinkProps>(
   function MobileNavLink({ className, children, ...props }, ref) {
+    const current = props['aria-current']
     return (
       <a
         ref={ref}
         role="menuitem"
-        className={cn(mobileNavLinkVariants(), className)}
+        className={cn(
+          mobileNavLinkVariants({ current: current && current !== 'false' ? 'true' : 'false' }),
+          className,
+        )}
         {...props}
       >
         {children}

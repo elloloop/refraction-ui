@@ -8,4 +8,10 @@ export {
   type InputAPI,
 } from './input.js'
 
-export { inputVariants } from './input.styles.js'
+export {
+  inputVariants,
+  inputIconVariants,
+  inputLeadingIconPadding,
+  inputTrailingIconPadding,
+  inputTokens,
+} from './input.styles.js'

@@ -13,3 +13,5 @@ export {
   type TableDensity,
   type TableHeadTone,
 } from './table.js'
+
+export { tableTokens, tableCellVariants, tableHeadVariants, tableRootVariants } from '@refraction-ui/table'

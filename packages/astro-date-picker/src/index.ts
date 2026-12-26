@@ -11,4 +11,6 @@ export {
   type DatePresetLabels,
   type DefaultDatePresetOptions,
   type DatePickerWeekday,
+  datePickerDayVariants,
+  datePickerTokens,
 } from '@refraction-ui/date-picker'

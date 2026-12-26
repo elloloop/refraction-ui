@@ -1,19 +1,33 @@
 import * as React from 'react'
 import {
   createFooter,
+  footerBottomVariants,
+  footerColumnListClass,
+  footerColumnTitleClass,
+  footerColumnsClass,
+  footerInnerClass,
+  footerLinkClass,
+  footerSocialClass,
   footerVariants,
   type FooterColumn,
   type SocialLink,
 } from '@refraction-ui/footer'
 import { cn } from '@refraction-ui/shared'
 
+/** A social link whose icon may be drawn: text or an element. */
+export interface FooterSocialLink extends Omit<SocialLink, 'icon'> {
+  icon?: React.ReactNode
+}
+
 export interface FooterProps extends React.HTMLAttributes<HTMLElement> {
   /** Custom copyright text */
   copyright?: string
   /** Social media links */
-  socialLinks?: SocialLink[]
+  socialLinks?: FooterSocialLink[]
   /** Footer link columns */
   columns?: FooterColumn[]
+  /** Year in the default copyright text. Default: the current one; pass it so that server and client agree around New Year. */
+  year?: number
 }
 
 /**
@@ -27,29 +41,26 @@ export const Footer = React.forwardRef<HTMLElement, FooterProps>(
       copyright,
       socialLinks = [],
       columns = [],
+      year,
       className,
       ...props
     },
     ref,
   ) {
-    const api = createFooter({ copyright, socialLinks, columns })
-    const classes = cn(footerVariants(), className)
+    const api = createFooter({ copyright, columns, year })
 
     return (
-      <footer ref={ref} className={classes} {...api.ariaProps} {...props}>
-        <div className="mx-auto max-w-7xl px-4">
+      <footer ref={ref} className={cn(footerVariants(), className)} {...api.ariaProps} {...props}>
+        <div className={footerInnerClass}>
           {columns.length > 0 && (
-            <div className="grid grid-cols-2 gap-8 md:grid-cols-4">
+            <div className={footerColumnsClass}>
               {columns.map((column) => (
                 <div key={column.title}>
-                  <h3 className="mb-3 text-sm font-semibold">{column.title}</h3>
-                  <ul className="space-y-2">
+                  <h3 className={footerColumnTitleClass}>{column.title}</h3>
+                  <ul className={footerColumnListClass}>
                     {column.links.map((link) => (
-                      <li key={link.href}>
-                        <a
-                          href={link.href}
-                          className="text-sm text-muted-foreground transition-colors hover:text-foreground"
-                        >
+                      <li key={`${link.label} ${link.href}`}>
+                        <a href={link.href} className={footerLinkClass}>
                           {link.label}
                         </a>
                       </li>
@@ -59,15 +70,15 @@ export const Footer = React.forwardRef<HTMLElement, FooterProps>(
               ))}
             </div>
           )}
-          <div className="flex items-center justify-between pt-8">
-            <p className="text-sm text-muted-foreground">{api.copyrightText}</p>
+          <div className={footerBottomVariants({ divided: columns.length > 0 ? 'true' : 'false' })}>
+            <p>{api.copyrightText}</p>
             {socialLinks.length > 0 && (
-              <div className="flex items-center gap-4">
+              <div className={footerSocialClass}>
                 {socialLinks.map((link) => (
                   <a
-                    key={link.href}
+                    key={`${link.label} ${link.href}`}
                     href={link.href}
-                    className="text-muted-foreground transition-colors hover:text-foreground"
+                    className={footerLinkClass}
                     aria-label={link.label}
                   >
                     {link.icon ?? link.label}

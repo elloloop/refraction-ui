@@ -67,12 +67,33 @@ export function MyComponent() {
   )
 }`
 
+const astroCode = `---
+import { SegmentedControl, SegmentedControlItem } from '@refraction-ui/astro'
+---
+
+<SegmentedControl aria-label="View range" value="week" name="view">
+  <SegmentedControlItem value="day">Day</SegmentedControlItem>
+  <SegmentedControlItem value="week">Week</SegmentedControlItem>
+  <SegmentedControlItem value="month">Month</SegmentedControlItem>
+</SegmentedControl>`
+
+const brandCode = `/* Once for the whole app, or on any element around some of them. */
+:root {
+  --rfr-segmented-control-radius: var(--radius-pill);
+  --rfr-segmented-control-bg: hsl(var(--primary) / 0.2);
+  --rfr-segmented-control-item-height: 2.25rem;
+  --rfr-segmented-control-item-bg-checked: hsl(var(--primary));
+  --rfr-segmented-control-item-fg-checked: hsl(var(--primary-foreground));
+  --rfr-segmented-control-item-border-checked: transparent;
+  --rfr-segmented-control-item-shadow-checked: none;
+}`
+
 export default function SegmentedControlPage() {
   return (
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
@@ -116,7 +137,7 @@ export default function SegmentedControlPage() {
         <CodeBlock
           frameworks={{
             react: usageCode,
-            astro: '<!-- Astro implementation pending -->',
+            astro: astroCode,
           }}
         />
       </section>
@@ -147,6 +168,17 @@ export default function SegmentedControlPage() {
       </section>
 
       <div className="h-px bg-border" />
+
+      {/* Branding */}
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          Track, segments, corners, height and type are custom properties. Each one left out follows the theme;{' '}
+          <code className="text-xs bg-muted px-1 rounded">segmentedControlTokens</code> lists them all. The chosen segment is
+          lighter than its track in light and in dark mode, until you give it a colour.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
+      </section>
 
       {/* Props */}
       <section className="space-y-4">

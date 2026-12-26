@@ -2,24 +2,30 @@
 import {
   createPricingCard,
   pricingCardVariants,
+  pricingCardHeadClass,
   pricingCardBadgeClass,
   pricingCardNameClass,
+  pricingCardPriceRowClass,
   pricingCardPriceClass,
   pricingCardPeriodClass,
   pricingCardDescriptionClass,
   pricingCardFeatureListClass,
   pricingCardFeatureRowClass,
   pricingCardFeatureTickClass,
+  pricingCardCtaRowClass,
   pricingCtaVariants,
   type PricingCtaVariant,
+  type PricingCardNameLevel,
 } from '@refraction-ui/pricing-card'
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
-  /** Optional badge label shown above the plan name (e.g. "Most popular"). */
+  /** Optional badge label shown beside the plan name (e.g. "Most popular"). */
   badge?: string
   /** Plan name (e.g. "Pro", "Starter"). */
   name: string
+  /** Heading element of the name, the level that fits the page outline. Left out, it is a paragraph. */
+  as?: PricingCardNameLevel
   /** Price string (e.g. "$29", "Free"). */
   price: string
   /** Billing period or qualifier (e.g. "/ month"). */
@@ -28,19 +34,20 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   description?: string
   /** List of included features to render as a checklist. */
   features: string[]
-  /** CTA button/link label. */
-  cta: string
+  /** CTA button/link label. Leave it out for a plan with nothing to press, such as the current one. */
+  cta?: string
   /** Visual variant for the CTA. */
   ctaVariant?: PricingCtaVariant
   /** When provided, the CTA renders as an `<a>` tag. */
   ctaHref?: string
-  /** Highlights the card with a primary ring. */
+  /** Highlights the card with an outline in the primary colour. */
   featured?: boolean
 }
 
 const {
   badge,
   name,
+  as: Name = 'p',
   price,
   period,
   description,
@@ -59,22 +66,21 @@ const ctaClass = pricingCtaVariants({ variant: ctaVariant })
 
 <div
   class={cn(pricingCardVariants({ featured: featured ? 'true' : 'false' }), className)}
-  {...ariaProps}
-  {...dataAttributes}
-  {...rest}
+  {...{ 'aria-label': name, ...ariaProps, ...dataAttributes, ...rest }}
 >
-  {badge && <span class={pricingCardBadgeClass}>{badge}</span>}
+  <div class={pricingCardHeadClass}>
+    {badge && <span class={pricingCardBadgeClass}>{badge}</span>}
+    <Name class={pricingCardNameClass}>{name}</Name>
+  </div>
 
-  <p class={pricingCardNameClass}>{name}</p>
-
-  <div class="mt-4 flex items-baseline gap-1">
+  <div class={pricingCardPriceRowClass}>
     <span class={pricingCardPriceClass}>{price}</span>
     {period && <span class={pricingCardPeriodClass}>{period}</span>}
   </div>
 
   {description && <p class={`mt-2 ${pricingCardDescriptionClass}`}>{description}</p>}
 
-  <ul class={`mt-6 ${pricingCardFeatureListClass}`}>
+  <ul class={pricingCardFeatureListClass}>
     {
       features.map((feature) => (
         <li class={pricingCardFeatureRowClass}>
@@ -92,23 +98,25 @@ const ctaClass = pricingCtaVariants({ variant: ctaVariant })
               stroke-linejoin="round"
             />
           </svg>
-          {feature}
+          <span class="min-w-0">{feature}</span>
         </li>
       ))
     }
   </ul>
 
-  <div class="mt-6">
-    {
-      ctaHref ? (
-        <a href={ctaHref} class={ctaClass}>
-          {cta}
-        </a>
-      ) : (
-        <button type="button" class={ctaClass}>
-          {cta}
-        </button>
-      )
-    }
-  </div>
+  {
+    cta && (
+      <div class={pricingCardCtaRowClass}>
+        {ctaHref ? (
+          <a href={ctaHref} class={ctaClass}>
+            {cta}
+          </a>
+        ) : (
+          <button type="button" class={ctaClass}>
+            {cta}
+          </button>
+        )}
+      </div>
+    )
+  }
 </div>

@@ -9,6 +9,7 @@ import {
   wizardRailVariants,
   wizardStepItemVariants,
   wizardStepIndicatorVariants,
+  wizardStepTextVariants,
   wizardStepLabelVariants,
   wizardStepOptionalClass,
   wizardConnectorVariants,
@@ -169,33 +170,32 @@ export const Wizard = React.forwardRef<HTMLDivElement, WizardProps>(
             {stepStates.map((state, i) => {
               const isLast = i === stepStates.length - 1
               return (
-                <React.Fragment key={state.step.id}>
-                  <div
-                    className={wizardStepItemVariants({
-                      orientation,
-                      status: state.status,
-                    })}
+                <div
+                  key={state.step.id}
+                  className={wizardStepItemVariants({
+                    orientation,
+                    status: state.status,
+                  })}
+                >
+                  <span
+                    aria-current={state.status === 'current' ? 'step' : undefined}
+                    className={wizardStepIndicatorVariants({ status: state.status })}
                   >
+                    {state.status === 'complete' ? (
+                      <CheckIcon />
+                    ) : (
+                      <span>{state.index + 1}</span>
+                    )}
+                  </span>
+                  <div className={wizardStepTextVariants({ orientation })}>
                     <span
-                      aria-current={state.status === 'current' ? 'step' : undefined}
-                      className={wizardStepIndicatorVariants({ status: state.status })}
+                      className={wizardStepLabelVariants({ status: state.status })}
                     >
-                      {state.status === 'complete' ? (
-                        <CheckIcon />
-                      ) : (
-                        <span>{state.index + 1}</span>
-                      )}
+                      {state.step.label}
                     </span>
-                    <div className="flex flex-col">
-                      <span
-                        className={wizardStepLabelVariants({ status: state.status })}
-                      >
-                        {state.step.label}
-                      </span>
-                      {state.step.optional && (
-                        <span className={wizardStepOptionalClass}>(Optional)</span>
-                      )}
-                    </div>
+                    {state.step.optional && (
+                      <span className={wizardStepOptionalClass}>(Optional)</span>
+                    )}
                   </div>
                   {!isLast && (
                     <div
@@ -206,7 +206,7 @@ export const Wizard = React.forwardRef<HTMLDivElement, WizardProps>(
                       })}
                     />
                   )}
-                </React.Fragment>
+                </div>
               )
             })}
           </nav>

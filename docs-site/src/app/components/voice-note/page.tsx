@@ -3,180 +3,242 @@ import { PropsTable } from '@/components/props-table'
 import { CodeBlock } from '@/components/code-block'
 import { InstallCommand } from '@/components/install-command'
 
-const code = 'text-xs bg-muted px-1 rounded'
-
 const voiceNoteProps = [
   {
     name: 'src',
     type: 'string',
-    description: 'Audio URL. Only metadata is fetched (`preload="metadata"`) until the user presses play.',
+    description: 'Where the audio is. Until someone presses play, the browser loads only its length.',
   },
   {
     name: 'peaks',
     type: 'number[] | Float32Array',
     description:
-      'Pre-computed waveform peaks, any length (resampled to the bar count). Drawn by the existing Waveform, which acts as the scrubber.',
+      'How loud the note is over time, from 0 to 1, for the waveform. Any number of them; about 60 look best. Work them out once, when the note is recorded.',
   },
   {
     name: 'duration',
     type: 'number',
     description:
-      'Known length in seconds. Shown before metadata loads, and used whenever the browser reports no finite duration (common for recorder-produced WebM).',
+      'The length in seconds. It shows before the audio has loaded, and where the browser cannot tell, as with most recordings in WebM.',
   },
   {
     name: 'playbackRate',
     type: 'number',
-    description: 'Controlled playback speed.',
+    description: 'The speed, when your app holds it.',
   },
   {
     name: 'defaultPlaybackRate',
     type: 'number',
     default: '1',
-    description: 'Initial playback speed when uncontrolled.',
+    description: 'The speed to start with, when the note holds it itself.',
   },
   {
     name: 'onPlaybackRateChange',
     type: '(rate: number) => void',
-    description: 'Called with the next speed (1 → 1.5 → 2 → 1) when the speed control is pressed.',
-  },
-  {
-    name: 'getAriaValueText',
-    type: '(currentTime: number, duration: number) => string',
-    description: 'Replaces the scrubber’s default `aria-valuetext` ("0:12 of 0:45").',
+    description: 'Called with the next speed when the speed button is pressed: `1`, `1.5`, `2`, then `1` again.',
   },
   {
     name: 'labels',
     type: 'Partial<VoiceNoteLabels>',
     description:
-      'Overrides for `group`, `play`, `pause`, `seek`, `playbackRate`, `loading` and `error` strings.',
+      'Your own words for `group`, `play`, `pause`, `seek`, `playbackRate`, `loading` and `error`.',
+  },
+  {
+    name: 'getAriaValueText',
+    type: '(currentTime: number, duration: number) => string',
+    description: 'What screen readers say for the position. Without it, "0:12 of 0:45".',
   },
   {
     name: 'onStateChange',
     type: "(state: 'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'error') => void",
-    description: 'Called whenever the playback state changes (not on mount).',
+    description: 'Called when the note starts, stops, ends or fails.',
+  },
+  {
+    name: 'aria-label',
+    type: 'string',
+    default: "'Voice note'",
+    description: 'The name of the player. Say whose note it is.',
   },
   {
     name: 'className',
     type: 'string',
-    description: 'Additional CSS classes for the player row.',
+    description: 'Classes of the player.',
   },
 ]
 
 const usageCode = `import { VoiceNote } from '@refraction-ui/react'
 
-export function Message({ note }) {
-  // peaks and duration are computed once, when the note is uploaded.
+type Note = { url: string; peaks: number[]; seconds: number; author: string }
+
+export function VoiceMessage({ note }: { note: Note }) {
   return (
     <VoiceNote
       src={note.url}
       peaks={note.peaks}
-      duration={note.durationSeconds}
+      duration={note.seconds}
       aria-label={\`Voice note from \${note.author}\`}
     />
   )
 }`
 
+const speedCode = `import { useState } from 'react'
+import { VoiceNote } from '@refraction-ui/react'
+
+type Note = { id: string; url: string; peaks: number[]; seconds: number; author: string }
+
+export function VoiceMessages({ notes }: { notes: Note[] }) {
+  const [rate, setRate] = useState(1)
+
+  return notes.map((note) => (
+    <VoiceNote
+      key={note.id}
+      src={note.url}
+      peaks={note.peaks}
+      duration={note.seconds}
+      playbackRate={rate}
+      onPlaybackRateChange={setRate}
+      aria-label={\`Voice note from \${note.author}\`}
+    />
+  ))
+}`
+
+const labelsCode = `<VoiceNote
+  src={note.url}
+  peaks={note.peaks}
+  duration={note.seconds}
+  aria-label={\`Sprachnachricht von \${note.author}\`}
+  labels={{
+    play: 'Abspielen',
+    pause: 'Pause',
+    seek: 'Position',
+    playbackRate: 'Wiedergabegeschwindigkeit',
+    loading: 'Wird geladen…',
+    error: 'Diese Sprachnachricht kann nicht abgespielt werden',
+  }}
+  getAriaValueText={(now, total) =>
+    \`\${Math.floor(now)} von \${Math.floor(total)} Sekunden\`
+  }
+/>`
+
+const brandCode = `/* Once for the whole app, or on any element around some voice notes. */
+:root {
+  --rfr-voice-note-bg: hsl(var(--foreground));
+  --rfr-voice-note-fg: hsl(var(--background));
+  --rfr-voice-note-meta-fg: hsl(var(--background));
+  --rfr-voice-note-played-fg: hsl(var(--background));
+  --rfr-voice-note-unplayed-fg: hsl(var(--background) / 0.4);
+  --rfr-voice-note-playhead-bg: transparent;
+  --rfr-voice-note-border-width: 0px;
+  --rfr-voice-note-radius: 9999px;
+  --rfr-voice-note-padding-x: 1rem;
+  --rfr-button-radius: 9999px;
+}`
+
+const code = 'rounded-sm bg-muted px-1 py-0.5 text-xs text-foreground'
+
 export default function VoiceNotePage() {
   return (
     <div className="space-y-12">
       <div>
-        <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+        <div className="mb-2 flex items-center gap-3">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Voice Note</h1>
-        <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          A compact player for audio messages: play and pause, a waveform that doubles as a
-          keyboard-operable seek slider, elapsed and total time, a 1× / 1.5× / 2× speed control,
-          and loading and error states. You supply the source and pre-computed peaks.
+        <p className="mt-3 text-lg leading-relaxed text-muted-foreground">
+          A small player for a recorded message: play and pause, a waveform to move along, the time
+          and the speed.
         </p>
       </div>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Basic</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Example</h2>
         <p className="text-sm text-muted-foreground">
-          Press play, then click or drag on the waveform to seek. With the scrubber focused,
-          the arrow keys seek by 5 seconds and Home / End jump to the ends. The speed button
-          cycles 1×, 1.5× and 2×.
+          Press play, or press and drag on the waveform to go to another place. The button at the end
+          changes the speed.
         </p>
         <VoiceNoteExamples section="basic" />
       </section>
 
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Controlled speed</h2>
-        <p className="text-sm text-muted-foreground">
-          Pass <code className={code}>playbackRate</code> and{' '}
-          <code className={code}>onPlaybackRateChange</code> to keep one speed across every note
-          in a conversation.
-        </p>
-        <VoiceNoteExamples section="speed" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Localised labels</h2>
-        <p className="text-sm text-muted-foreground">
-          Every string is replaceable through <code className={code}>labels</code>, and{' '}
-          <code className={code}>getAriaValueText</code> rewrites what screen readers hear for
-          the position.
-        </p>
-        <VoiceNoteExamples section="labels" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Error</h2>
-        <p className="text-sm text-muted-foreground">
-          When the audio cannot be loaded or decoded, the player says so in text with an icon,
-          announces it, and disables its controls.
-        </p>
-        <VoiceNoteExamples section="error" />
-      </section>
-
       <section className="space-y-3">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
+        <p className="text-sm text-muted-foreground">
+          For React only: the player keeps the time and the speed as it plays.
+        </p>
         <InstallCommand frameworkPackages={{ react: '@refraction-ui/react' }} />
       </section>
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
+        <p className="text-sm text-muted-foreground">
+          Work out <code className={code}>peaks</code> and <code className={code}>duration</code> once,
+          when the note is recorded or uploaded, and keep them with it.
+        </p>
         <CodeBlock frameworks={{ react: usageCode }} />
       </section>
 
       <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">One speed for every note</h2>
+        <p className="text-sm text-muted-foreground">
+          Hold the speed in your app to have all the notes of a conversation share it. Change it on
+          one of these and the other follows.
+        </p>
+        <VoiceNoteExamples section="speed" />
+        <CodeBlock frameworks={{ react: speedCode }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">In another language</h2>
+        <p className="text-sm text-muted-foreground">
+          Every word comes from <code className={code}>labels</code>, and{' '}
+          <code className={code}>getAriaValueText</code> says the position to screen readers.
+        </p>
+        <VoiceNoteExamples section="labels" />
+        <CodeBlock frameworks={{ react: labelsCode }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">When it cannot be played</h2>
+        <p className="text-sm text-muted-foreground">
+          If the audio does not load, or the browser does not know its format, the note says so and its
+          buttons are disabled.
+        </p>
+        <VoiceNoteExamples section="error" />
+      </section>
+
+      <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Accessibility</h2>
-        <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
+        <ul className="list-disc space-y-2 ps-5 text-sm text-muted-foreground">
           <li>
-            The player is a <code className={code}>role=&quot;group&quot;</code> named
-            &quot;Voice note&quot; (override with <code className={code}>aria-label</code>).
+            On the waveform, the arrow keys move by 5 seconds, and Home and End go to the start and the
+            end. Screen readers say the position as &quot;0:12 of 0:45&quot;.
           </li>
           <li>
-            The play button names the action it performs next — &quot;Play&quot; or
-            &quot;Pause&quot; — and swaps its icon to match. It is deliberately not an{' '}
-            <code className={code}>aria-pressed</code> toggle, whose label must stay fixed.
+            The first button is named for what it does next, &quot;Play&quot; or &quot;Pause&quot;, and
+            the last one for the speed, &quot;Playback speed 1.5×&quot;.
+          </li>
+          <li>Loading and errors are read out, and shown in words, not only in color.</li>
+          <li>
+            Both buttons and the waveform can be pressed on at least 44 by 44 pixels, and the loading
+            sign stands still for people who asked for less motion.
           </li>
           <li>
-            The waveform is a <code className={code}>role=&quot;slider&quot;</code> with{' '}
-            <code className={code}>aria-valuemin</code>, <code className={code}>aria-valuemax</code>{' '}
-            and <code className={code}>aria-valuenow</code> in whole seconds, and{' '}
-            <code className={code}>aria-valuetext</code> such as &quot;0:12 of 0:45&quot;. Arrow
-            keys seek 5 s; Home and End jump to the start and end.
-          </li>
-          <li>
-            The speed button’s name is &quot;Playback speed 1.5×&quot;, so it contains its visible
-            text. Loading and error messages are announced through a polite{' '}
-            <code className={code}>role=&quot;status&quot;</code> region.
-          </li>
-          <li>
-            Play and speed controls have a 44 × 44 px target, and the scrubber is 44 px tall.
-            Progress is shown by a playhead and the clock, not only by bar colour; errors use
-            text and an icon.
-          </li>
-          <li>
-            Every control has a visible <code className={code}>focus-visible</code> ring. The
-            waveform is drawn once rather than animated, and the loading spinner stops under{' '}
-            <code className={code}>prefers-reduced-motion</code>.
+            Give each note an <code className={code}>aria-label</code> that says whose it is, so that
+            several on a page can be told apart.
           </li>
         </ul>
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          The colors, the outline, the corners, the spacing and the text size are custom properties. The
+          ones you leave out follow your theme; <code className={code}>voiceNoteTokens</code> lists them
+          all. The buttons follow those of Button.
+        </p>
+        <VoiceNoteExamples section="branded" />
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <div className="h-px bg-border" />

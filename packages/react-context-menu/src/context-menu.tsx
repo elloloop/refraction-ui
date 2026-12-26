@@ -37,7 +37,7 @@ import {
   type ContextMenuSize,
   type ContextMenuTypeaheadState,
 } from '@refraction-ui/context-menu'
-import { FOCUSABLE_SELECTOR, cn, devWarn } from '@refraction-ui/shared'
+import { FOCUSABLE_SELECTOR, cn, devWarn, returnMenuFocus } from '@refraction-ui/shared'
 
 // ---------------------------------------------------------------------------
 // Shared internals
@@ -124,7 +124,7 @@ function ChevronRightIcon() {
 
 function CheckIcon() {
   return (
-    <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M20 6 9 17l-5-5" />
     </svg>
   )
@@ -216,7 +216,7 @@ export function ContextMenu({ open: controlledOpen, defaultOpen = false, onOpenC
 
   const close = React.useCallback(() => {
     setOpen(false)
-    returnFocusRef.current?.focus(NO_SCROLL)
+    returnMenuFocus(returnFocusRef.current, NO_SCROLL)
   }, [setOpen])
 
   const ctx = React.useMemo<ContextMenuContextValue>(

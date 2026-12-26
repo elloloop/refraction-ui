@@ -1,5 +1,5 @@
 ---
-import { progressBarVariants } from '@refraction-ui/progress-display'
+import { createProgressBar, progressBarFillClass, progressBarVariants } from '@refraction-ui/progress-display'
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
@@ -8,20 +8,10 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   size?: 'sm' | 'md' | 'lg'
 }
 
-const { value, max = 100, size, class: className, ...props } = Astro.props
-const percent = Math.min(100, Math.max(0, (value / max) * 100))
+const { value, max, size, class: className, ...props } = Astro.props
+const { percent, ariaProps } = createProgressBar({ value, max })
 ---
 
-<div
-  class={cn(progressBarVariants({ size }), className)}
-  role="progressbar"
-  aria-valuenow={value}
-  aria-valuemin={0}
-  aria-valuemax={max}
-  {...props}
->
-  <div
-    class="h-full rounded-full bg-primary transition-all"
-    style={`width: ${percent}%`}
-  />
+<div class={cn(progressBarVariants({ size }), className)} {...{ ...ariaProps, ...props }}>
+  <div class={progressBarFillClass} style={`width: ${percent}%`}></div>
 </div>

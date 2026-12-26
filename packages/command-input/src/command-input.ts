@@ -56,6 +56,11 @@ export class CommandInput {
     this.options = { ...options };
   }
 
+  /** Changes triggers or callbacks without losing what is being typed. */
+  public setOptions(options: Partial<CommandInputOptions>): void {
+    this.options = { ...this.options, ...options };
+  }
+
   public handleInput(text: string, cursorPosition: number): void {
     this.state.rawText = text;
     this.state.cursorPosition = cursorPosition;

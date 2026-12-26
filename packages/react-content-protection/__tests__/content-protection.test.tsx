@@ -63,4 +63,27 @@ describe('ContentProtection (React)', () => {
     )
     expect(html).toContain('my-protection')
   })
+
+  it('leaves the text selectable where it may be copied', () => {
+    const html = renderToString(
+      React.createElement(ContentProtection, { disableCopy: false }, 'Content'),
+    )
+    expect(html).not.toContain('select-none')
+  })
+
+  it('gives each watermark a pattern of its own, turned once', () => {
+    const html = renderToString(
+      React.createElement(
+        'div',
+        null,
+        React.createElement(ContentProtection, { watermarkText: 'One' }),
+        React.createElement(ContentProtection, { watermarkText: 'Two' }),
+      ),
+    )
+    const ids = [...html.matchAll(/<pattern id="([\w-]+)"/g)].map((match) => match[1])
+    expect(new Set(ids).size).toBe(2)
+    for (const id of ids) expect(html).toContain(`fill="url(#${id})"`)
+    expect(html.match(/rotate\(-45\)/g)).toHaveLength(2)
+    expect(html).not.toContain('rotate(-45deg)')
+  })
 })

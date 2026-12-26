@@ -7,13 +7,12 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
 }
 
 const { orientation, class: className, ...props } = Astro.props
-const api = createSteps()
+const api = createSteps(orientation)
 ---
 
 <div
   class={cn(stepsVariants({ orientation }), className)}
-  {...api.dataAttributes}
-  {...props}
+  {...{ ...api.dataAttributes, ...props }}
 >
   <slot />
 </div>

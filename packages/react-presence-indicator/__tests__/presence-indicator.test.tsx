@@ -19,14 +19,14 @@ describe('PresenceIndicator (React)', () => {
     )
     expect(html).toContain('inline-flex')
     expect(html).toContain('items-center')
-    expect(html).toContain('gap-1.5')
+    expect(html).toContain('gap-[var(--rfr-presence-indicator-gap,0.375rem)]')
   })
 
-  it('dot is a rounded-full span', () => {
+  it('dot is a round span', () => {
     const html = renderToString(
       React.createElement(PresenceIndicator, { status: 'online' }),
     )
-    expect(html).toContain('rounded-full')
+    expect(html).toContain('rounded-[var(--rfr-presence-indicator-radius,9999px)]')
   })
 
   it('aria-label reflects the status label', () => {
@@ -49,8 +49,8 @@ describe('PresenceIndicator (React)', () => {
       React.createElement(PresenceIndicator, { status: 'away', showLabel: true }),
     )
     expect(html).toMatch(/>Away</)
-    expect(html).toContain('text-sm')
-    expect(html).toContain('text-muted-foreground')
+    expect(html).toContain('text-[length:var(--rfr-presence-indicator-font-size,var(--font-size-sm,0.875rem))]')
+    expect(html).toContain('text-[color:var(--rfr-presence-indicator-fg,hsl(var(--muted-foreground)))]')
   })
 
   it('custom label overrides the default in aria-label and visible label', () => {
@@ -91,11 +91,11 @@ describe('PresenceIndicator (React)', () => {
 
 describe('PresenceIndicator (React) – status variants', () => {
   it.each([
-    ['online', 'Online', 'bg-success'],
-    ['offline', 'Offline', 'bg-neutral'],
-    ['away', 'Away', 'bg-warning'],
-    ['busy', 'Busy', 'bg-destructive'],
-    ['dnd', 'Do Not Disturb', 'bg-destructive'],
+    ['online', 'Online', 'bg-[var(--rfr-presence-indicator-online-bg,hsl(var(--success)))]'],
+    ['offline', 'Offline', 'bg-[var(--rfr-presence-indicator-offline-bg,hsl(var(--neutral)))]'],
+    ['away', 'Away', 'bg-[var(--rfr-presence-indicator-away-bg,hsl(var(--warning)))]'],
+    ['busy', 'Busy', 'bg-[var(--rfr-presence-indicator-busy-bg,hsl(var(--destructive-text,var(--destructive))))]'],
+    ['dnd', 'Do Not Disturb', 'bg-[var(--rfr-presence-indicator-dnd-bg,hsl(var(--destructive-text,var(--destructive))))]'],
   ] as const)('status "%s" has label "%s" and dot class "%s"', (status, label, dotClass) => {
     const html = renderToString(
       React.createElement(PresenceIndicator, { status }),
@@ -111,8 +111,8 @@ describe('PresenceIndicator (React) – status variants', () => {
     const dnd = renderToString(
       React.createElement(PresenceIndicator, { status: 'dnd' }),
     )
-    expect(busy).toContain('bg-destructive')
-    expect(dnd).toContain('bg-destructive')
+    expect(busy).toContain('bg-[var(--rfr-presence-indicator-busy-bg,hsl(var(--destructive-text,var(--destructive))))]')
+    expect(dnd).toContain('bg-[var(--rfr-presence-indicator-dnd-bg,hsl(var(--destructive-text,var(--destructive))))]')
   })
 })
 
@@ -121,26 +121,23 @@ describe('PresenceIndicator (React) – sizes', () => {
     const html = renderToString(
       React.createElement(PresenceIndicator, { status: 'online' }),
     )
-    expect(html).toContain('h-2.5')
-    expect(html).toContain('w-2.5')
+    expect(html).toContain('size-[var(--rfr-presence-indicator-size,0.625rem)]')
   })
 
   it('applies sm size classes', () => {
     const html = renderToString(
       React.createElement(PresenceIndicator, { status: 'online', size: 'sm' }),
     )
-    expect(html).toContain('h-2 ')
-    expect(html).toContain('w-2')
-    expect(html).not.toContain('h-2.5')
+    expect(html).toContain('size-[var(--rfr-presence-indicator-size-sm,0.5rem)]')
+    expect(html).not.toContain('--rfr-presence-indicator-size,')
   })
 
   it('applies lg size classes', () => {
     const html = renderToString(
       React.createElement(PresenceIndicator, { status: 'online', size: 'lg' }),
     )
-    expect(html).toContain('h-3')
-    expect(html).toContain('w-3')
-    expect(html).not.toContain('h-2.5')
+    expect(html).toContain('size-[var(--rfr-presence-indicator-size-lg,0.75rem)]')
+    expect(html).not.toContain('--rfr-presence-indicator-size,')
   })
 })
 

@@ -387,6 +387,71 @@ describe('VideoStage scroll control', () => {
   })
 })
 
+describe('VideoStage grid that takes another shape', () => {
+  const TILE = 100
+  const tiles = Array.from({ length: 9 }, (_, i) => ({ id: `p${i}`, name: `Person ${i}` }))
+  const grid = () => regionOf('grid')!
+  const first = () => {
+    const at = [...grid().children].map((tile) => tile.getBoundingClientRect().left)
+    return grid().children[at.indexOf(0)]?.getAttribute('data-participant-id')
+  }
+  let height = 500
+  let measure = () => {}
+
+  beforeEach(() => {
+    height = 500
+    // Two rows of tiles on a tall stage, one row on a low one.
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.dataset.mode) return new DOMRect(0, 0, 700, height)
+      const parent = this.parentElement
+      if (parent?.dataset.videoStageRegion !== 'grid') return new DOMRect(0, 0, 200, height)
+      const rows = parent.dataset.shape === 'paged-strip' ? 1 : 2
+      const column = Math.floor([...parent.children].indexOf(this) / rows)
+      return new DOMRect(column * TILE - parent.scrollLeft, 0, TILE, TILE)
+    })
+    vi.stubGlobal('DOMRect', globalThis.DOMRect ?? window.DOMRect)
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(update: () => void) {
+          const before = measure
+          measure = () => (before(), update())
+        }
+        observe() {}
+        disconnect() {}
+      },
+    )
+  })
+
+  /** Another height, where the browser puts the scroll position somewhere of its own. */
+  function resize(to: number, scrolledTo: number) {
+    height = to
+    act(() => {
+      grid().scrollLeft = scrolledTo
+      measure()
+    })
+  }
+
+  it('starts at the first participant, wherever the browser put it', () => {
+    render(<VideoStage participants={tiles} />)
+    const shape = grid().dataset.shape
+    resize(200, TILE)
+    expect(grid().dataset.shape).not.toBe(shape)
+    expect(first()).toBe('p0')
+  })
+
+  it('keeps the participant that was scrolled to', () => {
+    render(<VideoStage participants={tiles} />)
+    act(() => {
+      grid().scrollLeft = 2 * TILE
+      grid().dispatchEvent(new Event('scroll'))
+    })
+    expect(first()).toBe('p4')
+    resize(200, 0)
+    expect(first()).toBe('p4')
+  })
+})
+
 describe('VideoStage ref and media', () => {
   it('forwards its ref to the root', () => {
     const ref = React.createRef<HTMLDivElement>()

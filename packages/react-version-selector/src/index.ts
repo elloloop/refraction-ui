@@ -8,5 +8,8 @@ export {
   versionSelectorVariants,
   optionVariants,
   latestBadgeVariants,
+  versionSelectorListClass,
+  versionSelectorCheckClass,
+  versionSelectorTokens,
   type VersionOption,
 } from '@refraction-ui/version-selector'

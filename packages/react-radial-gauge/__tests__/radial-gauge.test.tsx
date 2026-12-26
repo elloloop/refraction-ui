@@ -13,6 +13,12 @@ describe('RadialGauge (SSR)', () => {
     expect(html).toContain('role="meter"')
   })
 
+  it('tells a screen reader what its labels say', () => {
+    expect(render({ value: 75 })).not.toContain('aria-valuetext')
+    expect(render({ value: 75, label: 'Good', sublabel: 'of 100' })).toContain('aria-valuetext="75, Good, of 100"')
+    expect(render({ value: 75, label: 'Good', 'aria-valuetext': 'Fine' })).toContain('aria-valuetext="Fine"')
+  })
+
   it('sets aria-valuenow to the clamped value', () => {
     const html = render({ value: 75 })
     expect(html).toContain('aria-valuenow="75"')
@@ -58,5 +64,32 @@ describe('RadialGauge (SSR)', () => {
   it('emits data-size attribute', () => {
     const html = render({ value: 50, size: 'lg' })
     expect(html).toContain('data-size="lg"')
+  })
+
+  it('draws no dot at the minimum', () => {
+    expect(render({ value: 0 })).toContain('stroke-linecap="butt"')
+    expect(render({ value: 1 })).toContain('stroke-linecap="round"')
+  })
+
+  it('does not look full before it is', () => {
+    const offset = (html: string) => Number(/stroke-dashoffset="([\d.]+)"/.exec(html)?.[1])
+    expect(offset(render({ value: 99.5 }))).toBeGreaterThan(8)
+    expect(offset(render({ value: 100 }))).toBe(0)
+  })
+
+  it('shrinks a text that would run into the ring', () => {
+    expect(render({ value: 60, label: 'Hire' })).not.toMatch(/<text[^>]*transform/)
+    expect(render({ value: 60, label: 'Strongly recommended' })).toMatch(/<text[^>]*transform="translate\([^"]*\) scale\(0\.\d+\)"/)
+  })
+
+  it('rounds a long value to one decimal, and keeps it whole for a screen reader', () => {
+    const html = render({ value: 100 / 3 })
+    expect(html).toContain('>33.3<')
+    expect(html).toContain('aria-valuenow="33.33')
+  })
+
+  it('leaves the size to width and height where they are given', () => {
+    expect(render({ value: 50 })).not.toMatch(/<svg[^>]* width=/)
+    expect(render({ value: 50, width: 48, height: 48 })).toMatch(/<svg[^>]* width="48" height="48"/)
   })
 })

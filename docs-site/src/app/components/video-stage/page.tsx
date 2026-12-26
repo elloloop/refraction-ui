@@ -8,86 +8,116 @@ const videoStageProps = [
     name: 'participants',
     type: 'T[] (T extends VideoStageParticipant)',
     description:
-      'One entry per tile: `{ id, name, micState?, speaking?, handRaised?, screenShare?, avatarUrl?, local? }` plus any fields of your own (a media track, say), which reach the render callbacks typed. A shared screen is its own entry with `screenShare: true`. Mark the viewer’s own camera `local`: it never becomes the active speaker.',
+      'One entry per tile: `{ id, name, micState?, speaking?, handRaised?, screenShare?, avatarUrl?, local? }` plus any fields of your own, such as a stream, which come back typed in the render functions. A shared screen is an entry of its own with `screenShare: true`. Mark the viewer’s own camera `local`: it never becomes the active speaker.',
+  },
+  {
+    name: 'renderMedia',
+    type: '(participant: T, context: { region }) => ReactNode',
+    description:
+      "The picture of a tile, usually a `<video>` whose ref attaches the stream. Return `null` to show the avatar. `region` is `'grid'`, `'stage'`, `'rail'` or `'zoom'`; a maximized participant is drawn a second time in `'zoom'`.",
   },
   {
     name: 'layout',
     type: "'auto' | 'grid' | 'spotlight'",
     default: "'auto'",
     description:
-      "'auto' shows the grid until someone is pinned or shares a screen (or speaks, with autoSpotlightSpeaker). 'grid' always shows the grid and offers no pinning. 'spotlight' always puts one participant on the stage.",
+      "`'auto'` shows the grid until someone is pinned or shares a screen, or speaks when `autoSpotlightSpeaker` is set. `'grid'` always shows the grid and has no pinning. `'spotlight'` always shows one participant large.",
   },
   {
-    name: 'pinnedId / defaultPinnedId / onPinnedIdChange',
+    name: 'pinnedId',
     type: 'string | null',
-    description:
-      'The participant pinned to the stage, controlled or uncontrolled. The stage reports null when a pinned participant leaves.',
+    description: 'The pinned participant, when you keep that state yourself. `null` pins nobody.',
   },
   {
-    name: 'zoomedId / defaultZoomedId / onZoomedIdChange',
+    name: 'defaultPinnedId',
+    type: 'string | null',
+    default: 'null',
+    description: 'The participant pinned at first, when the stage keeps the state.',
+  },
+  {
+    name: 'onPinnedIdChange',
+    type: '(id: string | null) => void',
+    description:
+      'Called when the viewer pins or unpins someone, and with `null` when the pinned participant leaves.',
+  },
+  {
+    name: 'zoomedId',
     type: 'string | null',
     description:
-      'The participant maximized over the whole stage, controlled or uncontrolled. The stage reports null when they leave.',
+      'The maximized participant, who fills the whole stage, when you keep that state yourself. `null` for nobody.',
+  },
+  {
+    name: 'defaultZoomedId',
+    type: 'string | null',
+    default: 'null',
+    description: 'The participant maximized at first, when the stage keeps the state.',
+  },
+  {
+    name: 'onZoomedIdChange',
+    type: '(id: string | null) => void',
+    description:
+      'Called when the viewer maximizes or minimizes someone, and with `null` when that participant leaves.',
   },
   {
     name: 'autoSpotlightSpeaker',
     type: 'boolean',
     default: 'false',
     description:
-      'Put the active speaker on the stage when nobody is pinned or presenting. The speaker stays until someone else speaks.',
+      'Show whoever speaks large when nobody is pinned or presenting. They stay there until someone else speaks.',
   },
   {
     name: 'autoPinScreenShare',
     type: 'boolean',
     default: 'true',
     description:
-      'Pin a screen share when it starts, over an existing pin. Shares already live when the stage mounts take the stage without being pinned.',
-  },
-  {
-    name: 'renderMedia',
-    type: "(participant: T, context: { region }) => ReactNode",
-    description:
-      "Live media for a tile — usually a <video> whose ref attaches the stream. Return null for the avatar fallback. region is 'grid', 'stage', 'rail' or 'zoom'; a maximized participant is rendered a second time in 'zoom'.",
+      'Pin a shared screen when it starts, even over an existing pin. A screen that was already shared when the stage appears is shown large without being pinned.',
   },
   {
     name: 'renderTileActions',
     type: '(participant: T, context: { region, pinned, zoomed, closeOptions }) => ReactNode',
     description:
-      'More buttons in a tile’s options, after pin and maximize — "mute for me", say. Give each an accessible name; call closeOptions when it is done.',
+      'More buttons in a tile’s options, after pin and maximize. Give each one a name for screen readers, and call `closeOptions` when it is done.',
   },
   {
     name: 'renderTile',
     type: '(participant: T, context: { region, tileProps }) => ReactNode',
     description:
-      'Replace a whole tile. tileProps carry the cues, media, options menu and fill; spread them onto a VideoTile to keep all of that.',
+      'Replace a whole tile. `tileProps` holds everything the stage gives its own tiles: the states, the picture and the options. Spread it onto a `VideoTile` to keep them.',
   },
   {
     name: 'labels',
     type: 'Partial<VideoStageLabels>',
     description:
-      'Visible and announced text: stage, tileOptions(name), spotlight(name), unpin(name), maximize(name), minimize, previous, next, scroller.',
+      'Your own words for `stage`, `tileOptions(name)`, `spotlight(name)`, `unpin(name)`, `maximize(name)`, `minimize`, `previous`, `next` and `scroller`.',
   },
   {
     name: 'tileLabels',
     type: 'Partial<VideoTileLabels>',
-    description: 'Indicator text for every tile (muted, speaking, hand raised, pinned, presenting).',
+    description:
+      'Your own words on every tile: `muted`, `speaking`, `handRaised`, `pinned` and `screenShare`.',
   },
   {
-    name: 'ref / className / HTML attributes',
-    type: 'HTMLDivElement / string',
-    description:
-      'Target the stage root, which fills its parent: give the parent a height. An aria-label replaces the default "Call stage".',
+    name: 'aria-label',
+    type: 'string',
+    default: "'Call stage'",
+    description: 'The name screen readers give the stage.',
+  },
+  {
+    name: 'className',
+    type: 'string',
+    description: 'More classes for the stage. It fills its parent, so give the parent a height.',
   },
 ]
 
-const usageCode = `import { VideoStage, type VideoStageParticipant } from '@refraction-ui/react'
+const usageCode = `import { useEffect, useRef } from 'react'
+import { VideoStage, type VideoStageParticipant } from '@refraction-ui/react'
 
 // Your participant type: the stage's fields plus whatever your call SDK hands you.
 type CallParticipant = VideoStageParticipant & { stream?: MediaStream }
 
 function StreamVideo({ stream }: { stream: MediaStream }) {
-  const ref = React.useRef<HTMLVideoElement>(null)
-  React.useEffect(() => {
+  const ref = useRef<HTMLVideoElement>(null)
+  useEffect(() => {
     if (ref.current) ref.current.srcObject = stream
   }, [stream])
   return <video ref={ref} autoPlay muted playsInline />
@@ -104,73 +134,107 @@ export function Call({ participants }: { participants: CallParticipant[] }) {
   )
 }`
 
-const controlledCode = `const [pinnedId, setPinnedId] = React.useState<string | null>(null)
+const actionsCode = `import { useState } from 'react'
+import { Button, VideoStage, type VideoStageProps } from '@refraction-ui/react'
 
-<VideoStage
-  participants={participants}
-  pinnedId={pinnedId}
-  onPinnedIdChange={setPinnedId}
-  autoSpotlightSpeaker
-  renderMedia={renderMedia}
-  renderTileActions={(p, { closeOptions }) =>
-    p.local ? null : (
-      <button
-        type="button"
-        aria-label={\`Mute \${p.name} for me\`}
-        onClick={() => {
-          muteForMe(p.id)
-          closeOptions()
-        }}
-      >
-        <VolumeOffIcon />
-      </button>
-    )
-  }
-/>`
+type CallProps = Pick<VideoStageProps, 'participants' | 'renderMedia'> & {
+  onMuteForMe: (id: string) => void
+}
 
-const code = (text: string) => <code className="text-xs bg-muted px-1 rounded">{text}</code>
+export function Call({ participants, renderMedia, onMuteForMe }: CallProps) {
+  const [pinnedId, setPinnedId] = useState<string | null>(null)
+
+  return (
+    <VideoStage
+      participants={participants}
+      renderMedia={renderMedia}
+      pinnedId={pinnedId}
+      onPinnedIdChange={setPinnedId}
+      renderTileActions={(person, { closeOptions }) =>
+        person.local ? null : (
+          <Button
+            size="xs"
+            variant="outline"
+            aria-label={\`Mute \${person.name} for me\`}
+            onClick={() => {
+              onMuteForMe(person.id)
+              closeOptions()
+            }}
+          >
+            Mute
+          </Button>
+        )
+      }
+    />
+  )
+}`
+
+const brandCode = `/* Once for the whole app, or on any element around a stage. */
+:root {
+  --rfr-video-stage-gap: 0.875rem;
+  --rfr-video-stage-control-bg: hsl(var(--primary));
+  --rfr-video-stage-control-fg: hsl(var(--primary-foreground));
+  --rfr-video-stage-control-radius: 0.5rem;
+  --rfr-video-stage-scroll-thumb-bg: hsl(var(--primary));
+  --rfr-video-tile-radius: 1.25rem;
+}`
+
+const code = (text: string) => <code className="rounded-sm bg-muted px-1 py-0.5 text-xs text-foreground">{text}</code>
 
 export default function VideoStagePage() {
   return (
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Video Stage</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          The stage of a video call. A grid that pages past four tiles, and a presentation
-          layout — one participant on the stage, everyone else in a rail — that takes over when
-          someone is pinned or shares a screen. Each tile can be pinned or maximized. The layout
-          follows the stage&apos;s own size, so the same component works in a full window, a
-          side panel and a phone.
+          The whole picture area of a video call. Everyone is in a grid until someone shares a
+          screen or is pinned; then that one is large and the others wait beside it.
         </p>
         <p className="mt-3 text-sm text-muted-foreground">
-          Use {code('VideoGrid')} for a stateless gallery whose layout you control. Use{' '}
-          {code('VideoStage')} when the call should manage pinning, presenters, the active
-          speaker and paging itself. Both render the same {code('VideoTile')}.
+          The stage looks after pinning, shared screens, the active speaker and long calls by
+          itself. To decide the layout yourself, use {code('VideoGrid')}. Both are made of{' '}
+          {code('VideoTile')}s.
         </p>
       </div>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Grid</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Example</h2>
         <p className="text-sm text-muted-foreground">
-          Up to four participants fill the stage: one alone, two side by side (stacked on a
-          portrait stage), four in a 2 × 2 grid. Every tile has its options behind the chevron at
-          its top-right corner.
+          Up to four people fill the stage: one alone, two side by side, four in two rows of two.
+          The three dots in the corner of a tile open its options.
         </p>
         <VideoStageExamples section="grid" />
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
+        <InstallCommand frameworkPackages={{ react: '@refraction-ui/react' }} />
+        <p className="text-sm text-muted-foreground">
+          For React only: the stage measures itself and remembers who is pinned, which needs code
+          in the browser.
+        </p>
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
+        <p className="text-sm text-muted-foreground">
+          Pass the people in the call and a function that draws the picture of each. The stage
+          fills its parent, so the parent needs a height.
+        </p>
+        <CodeBlock frameworks={{ react: usageCode }} />
       </section>
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Paging</h2>
         <p className="text-sm text-muted-foreground">
-          From five participants the grid pages: two rows that scroll sideways on a landscape
-          stage (one row when the stage is too short for two), two columns that scroll down on a
-          portrait one. Pages snap into place. The previous and next buttons and the thumb below
-          show how far there is to go, and reach the next page without a wheel or swipe.
+          From five people on, the grid has pages. A wide stage turns them sideways and a tall
+          one downwards. Swipe or scroll, or use the two buttons below the grid; the line between
+          them shows how far there is to go.
         </p>
         <VideoStageExamples section="paging" />
       </section>
@@ -178,10 +242,9 @@ export default function VideoStagePage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Presentation</h2>
         <p className="text-sm text-muted-foreground">
-          A shared screen takes the stage, with the participants in a rail beside it. The rail
-          moves below the stage on a portrait stage or one narrower than 600 px. A pinned
-          participant beats a shared screen, and a screen share that starts during the call is
-          pinned so the newest presenter is always shown.
+          A shared screen is shown large, with the people beside it, or below it on a tall or
+          narrow stage. A screen shared during the call is pinned, so the newest presenter is
+          always the one in view, and the viewer can still pin somebody else.
         </p>
         <VideoStageExamples section="presentation" />
       </section>
@@ -189,21 +252,21 @@ export default function VideoStagePage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Pin and maximize</h2>
         <p className="text-sm text-muted-foreground">
-          Open a tile&apos;s options to {code('Spotlight')} it (pin it to the stage) or{' '}
-          {code('Maximize')} it over the whole stage. Your own actions join them through{' '}
-          {code('renderTileActions')} — here, mute for me. This example controls the pin, so it
-          can say who is pinned.
+          The options of a tile pin it, so it stays large, or maximize it over the whole stage.
+          Add your own buttons to them with {code('renderTileActions')}; here one mutes a person
+          for you alone. To know who is pinned, keep {code('pinnedId')} yourself, as the line
+          below the call does.
         </p>
         <VideoStageExamples section="pin-and-zoom" />
+        <CodeBlock frameworks={{ react: actionsCode }} />
       </section>
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Active speaker</h2>
         <p className="text-sm text-muted-foreground">
-          With {code('autoSpotlightSpeaker')}, whoever speaks takes the stage, and stays there
-          through a pause until someone else speaks. The viewer&apos;s own tile and shared screens
-          never do. The speaking tile has a success-toned edge and a sound-wave icon beside the
-          name, so the cue does not rely on colour.
+          With {code('autoSpotlightSpeaker')}, whoever speaks is shown large and stays there
+          through a pause, until someone else speaks. The viewer&apos;s own tile never is. Choose
+          who speaks to try it.
         </p>
         <VideoStageExamples section="active-speaker" />
       </section>
@@ -211,8 +274,9 @@ export default function VideoStagePage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Narrow and portrait stages</h2>
         <p className="text-sm text-muted-foreground">
-          The stage measures itself, not the window. In a phone-sized frame the rail sits below
-          the presentation and is shorter, and a large grid pages downward in two columns.
+          The stage goes by its own size, not the window&apos;s, so it also fits a side panel or
+          a phone. Here the people sit below the shared screen, and the long call turns its pages
+          downwards in two columns.
         </p>
         <VideoStageExamples section="compact" />
       </section>
@@ -231,41 +295,31 @@ export default function VideoStagePage() {
             &ldquo;More participants&rdquo;. All are in the tab order and show a focus ring.
           </li>
           <li>
-            The options trigger reports {code('aria-expanded')}; Tab moves from it into the
-            actions. Escape closes them and returns focus to the trigger. After pinning or
-            unpinning, focus follows the participant to where their tile moved.
+            The three dots tell screen readers whether the options are open, and Tab moves from
+            them into the options. Escape closes the options and goes back to the three dots.
+            After pinning or unpinning, focus follows the person to where their tile moved.
           </li>
           <li>
-            Maximizing moves focus to Minimize and makes the layout underneath inert. Escape or
-            Minimize returns to the layout, with focus on that participant&apos;s options.
+            Maximizing moves focus to Minimize, and nothing underneath can be reached. Escape or
+            Minimize goes back, with focus on that person&apos;s options.
           </li>
           <li>
-            Pinned and speaking are never colour alone: a labelled pin badge and a sound-wave
+            Pinned and speaking are never shown by colour alone: a pin badge and a sound-wave
             icon go with the coloured edge.
           </li>
-          <li>
-            Under reduced motion, paging jumps instead of gliding and transitions are off.
-          </li>
+          <li>For people who asked their system for less motion, pages jump instead of gliding.</li>
         </ul>
       </section>
 
-      <section className="space-y-3">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation (React)</h2>
-        <InstallCommand packageName="@refraction-ui/react" />
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
         <p className="text-sm text-muted-foreground">
-          React only: the stage measures itself and keeps pin, zoom and speaker state, which need
-          a client.
+          Every part follows the theme until you set its custom property, on the stage or on
+          anything around it; {code('videoStageTokens')} lists them all. The tiles are{' '}
+          {code('VideoTile')}s, so their properties work here too.
         </p>
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
-        <CodeBlock frameworks={{ react: usageCode }} />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Controlled pin and your own actions</h2>
-        <CodeBlock frameworks={{ react: controlledCode }} />
+        <VideoStageExamples section="branded" />
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <div className="h-px bg-border" />

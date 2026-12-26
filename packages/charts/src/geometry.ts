@@ -34,21 +34,31 @@ export function arcPath(
   radius: number,
   startAngle: number,
   endAngle: number,
+  /** Room to the next slice, in px, taken half from each side. */
+  gap = 0,
 ): string {
-  const x1 = cx + radius * Math.cos(startAngle)
-  const y1 = cy + radius * Math.sin(startAngle)
-  const x2 = cx + radius * Math.cos(endAngle)
-  const y2 = cy + radius * Math.sin(endAngle)
-
-  const largeArcFlag = endAngle - startAngle > Math.PI ? 1 : 0
-
   // Round to avoid floating point noise in path string
   const r = (n: number) => Math.round(n * 1e6) / 1e6
+  const at = (angle: number, distance = radius) =>
+    `${r(cx + distance * Math.cos(angle))},${r(cy + distance * Math.sin(angle))}`
 
-  let d = `M${r(x1)},${r(y1)}`
-  d += `A${radius},${radius} 0 ${largeArcFlag} 1 ${r(x2)},${r(y2)}`
-  d += `L${cx},${cy}`
-  d += 'Z'
+  const angle = endAngle - startAngle
+  // An arc that ends where it starts draws nothing, so a whole circle is two.
+  if (angle > Math.PI * 2 - 1e-9) {
+    const across = startAngle + Math.PI
+    return `M${at(startAngle)}A${radius},${radius} 0 1 1 ${at(across)}A${radius},${radius} 0 1 1 ${at(startAngle)}Z`
+  }
 
-  return d
+  // A slice too thin to give some away keeps its size.
+  const half = angle * radius > gap * 2 ? gap / 2 : 0
+  const inset = half ? Math.asin(half / radius) : 0
+  const start = startAngle + inset
+  const end = endAngle - inset
+  // Both sides move in by the same distance, so they meet away from the centre.
+  const tip = half ? Math.min(half / Math.sin(angle / 2), angle > Math.PI ? gap : radius) : 0
+  const largeArcFlag = end - start > Math.PI ? 1 : 0
+
+  return `M${at(start)}A${radius},${radius} 0 ${largeArcFlag} 1 ${at(end)}L${
+    tip ? at((startAngle + endAngle) / 2, tip) : `${cx},${cy}`
+  }Z`
 }

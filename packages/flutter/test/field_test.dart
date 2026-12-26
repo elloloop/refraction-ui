@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
 
 void main() {
@@ -160,21 +162,19 @@ void main() {
       });
 
       testWidgets('a $name shows the focus of the keyboard', (tester) async {
-        BoxDecoration decoration() =>
-            tester
-                    .widget<AnimatedContainer>(
-                      find.descendant(
-                        of: find.byType(RefractionField),
-                        matching: find.byType(AnimatedContainer),
-                      ),
-                    )
-                    .decoration!
-                as BoxDecoration;
+        Decoration? ring() => tester
+            .widget<AnimatedContainer>(
+              find.descendant(
+                of: find.byType(RefractionField),
+                matching: find.byType(AnimatedContainer),
+              ),
+            )
+            .foregroundDecoration;
         await tester.pumpWidget(field(control(false, null, false)));
-        expect(decoration().boxShadow, isNull);
+        expect(ring(), isNull);
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.pump();
-        expect(decoration().boxShadow, isNotNull);
+        expect(ring(), isNotNull);
       });
 
       testWidgets('a $name answers the pointer', (tester) async {
@@ -239,5 +239,318 @@ void main() {
       );
       expect(tester.getSemantics(node).label, label);
     }
+  });
+
+  const words = 'A label or a hint that goes on for longer than one line is';
+
+  expectReadableInEveryTheme(
+    'fields in every layout',
+    () => SizedBox(
+      width: 300,
+      child: Column(
+        spacing: 16,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final tone in RefractionFieldLabelTone.values) ...[
+            RefractionField(
+              label: words,
+              hint: words,
+              labelTone: tone,
+              child: const RefractionInput(placeholder: 'Name'),
+            ),
+            RefractionField(
+              label: words,
+              hint: words,
+              labelTone: tone,
+              layout: RefractionFieldLayout.inline,
+              child: const RefractionCheckbox(value: true),
+            ),
+          ],
+        ],
+      ),
+    ),
+  );
+
+  testWidgets('a control is in the middle of the first line beside it', (
+    tester,
+  ) async {
+    for (final control in const [
+      RefractionCheckbox(value: true),
+      RefractionSwitch(value: true),
+    ]) {
+      await tester.pumpWidget(
+        themed(
+          RefractionField(
+            label: words,
+            layout: RefractionFieldLayout.inline,
+            child: control,
+          ),
+          width: 300,
+        ),
+      );
+      final text = tester.getRect(find.text(words));
+      final line = tester.widget<Text>(find.text(words)).style!;
+      final height = line.fontSize! * line.height!;
+      expect(text.height, greaterThan(height * 1.5), reason: 'takes two lines');
+      expect(
+        tester.getCenter(find.byWidget(control)).dy,
+        moreOrLessEquals(text.top + height / 2, epsilon: 0.5),
+      );
+    }
+  });
+
+  testWidgets('its own style wins over the theme\'s, and that over tokens', (
+    tester,
+  ) async {
+    final light = RefractionThemeData.minimalLight();
+    Future<TextStyle> labelIn(
+      RefractionThemeData data, [
+      RefractionFieldStyle? style,
+    ]) async {
+      await tester.pumpWidget(
+        themed(
+          RefractionField(
+            label: 'Name',
+            style: style,
+            child: const RefractionInput(),
+          ),
+          theme: data,
+          width: 300,
+        ),
+      );
+      return tester.widget<Text>(find.text('Name')).style!;
+    }
+
+    final plain = await labelIn(light);
+    expect(plain.fontSize, light.resolvedTypography.label.fontSize);
+    expect(plain.color, light.colors.foreground);
+
+    final branded = light.copyWith(
+      componentStyles: const [
+        RefractionFieldStyle(
+          labelStyle: TextStyle(fontSize: 20, color: Colors.teal),
+        ),
+      ],
+    );
+    final own = await labelIn(
+      branded,
+      const RefractionFieldStyle(labelStyle: TextStyle(color: Colors.pink)),
+    );
+    expect(own.color, Colors.pink);
+    expect(own.fontSize, 20);
+    expect((await labelIn(branded)).color, Colors.teal);
+  });
+
+  /// A field in an app whose platform says announcements, or does not.
+  Widget named({
+    String? error,
+    bool required = false,
+    bool optional = false,
+    bool announces = true,
+    RefractionFieldStyle? style,
+    RefractionThemeData? theme,
+  }) => themed(
+    Builder(
+      builder: (context) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(supportsAnnounce: announces),
+        child: RefractionField(
+          label: 'Name',
+          hint: 'As others see it.',
+          error: error,
+          required: required,
+          optional: optional,
+          style: style,
+          child: const RefractionInput(),
+        ),
+      ),
+    ),
+    theme: theme,
+    width: 300,
+  );
+
+  testWidgets('an error takes the place of the hint and marks the control', (
+    tester,
+  ) async {
+    await tester.pumpWidget(named());
+    final before = tester.getRect(find.byType(RefractionField));
+
+    await tester.pumpWidget(named(error: 'Enter a name.'));
+    await tester.pumpAndSettle();
+    expect(find.text('As others see it.'), findsNothing);
+    expect(find.text('Enter a name.'), findsOneWidget);
+    expect(tester.getRect(find.byType(RefractionField)), before);
+    expect(
+      tester.getSemantics(node),
+      isSemantics(
+        label: 'Name',
+        hint: 'Enter a name.',
+        isTextField: true,
+        validationResult: SemanticsValidationResult.invalid,
+      ),
+    );
+    final box =
+        tester
+                .widget<AnimatedContainer>(find.byType(AnimatedContainer))
+                .decoration!
+            as BoxDecoration;
+    expect(
+      box.border!.top.color,
+      RefractionThemeData.minimalLight().colors.destructiveText,
+    );
+
+    // One without words is none.
+    await tester.pumpWidget(named(error: ' '));
+    expect(find.text('As others see it.'), findsOneWidget);
+    expect(
+      tester.getSemantics(node),
+      isSemantics(validationResult: SemanticsValidationResult.none),
+    );
+  });
+
+  testWidgets('a screen reader hears an error as it comes', (tester) async {
+    await tester.pumpWidget(named());
+    await tester.pumpWidget(named(error: 'Enter a name.'));
+    await tester.pumpWidget(named(error: 'Enter a name.'));
+    expect(
+      [for (final said in tester.takeAnnouncements()) said.message],
+      ['Enter a name.'],
+    );
+
+    await tester.pumpWidget(named(error: 'Enter a name.', announces: false));
+    expect(tester.takeAnnouncements(), isEmpty);
+    expect(
+      tester.getSemantics(find.text('Enter a name.')),
+      isSemantics(label: 'Enter a name.', isLiveRegion: true),
+    );
+  });
+
+  testWidgets('says whether a value is needed', (tester) async {
+    await tester.pumpWidget(named(required: true));
+    expect(find.text('Name *'), findsOneWidget);
+    expect(
+      tester.getSemantics(node),
+      isSemantics(label: 'Name', hasRequiredState: true, isRequired: true),
+    );
+
+    await tester.pumpWidget(named(optional: true));
+    expect(find.text('Name (optional)'), findsOneWidget);
+    expect(
+      tester.getSemantics(node),
+      isSemantics(label: 'Name (optional)', isRequired: false),
+    );
+  });
+
+  group('with its control at the end of the row', () {
+    Widget row(
+      VoidCallback press, {
+      double width = 500,
+      TextDirection direction = TextDirection.ltr,
+    }) => themed(
+      RefractionField(
+        label: 'Weekly summary',
+        hint: 'Every Monday morning.',
+        layout: RefractionFieldLayout.horizontal,
+        child: RefractionSwitch(value: false, onChanged: (_) => press()),
+      ),
+      width: width,
+      direction: direction,
+    );
+    final control = find.byType(RefractionSwitch);
+    final label = find.text('Weekly summary');
+
+    testWidgets('it is in the middle of the words, on either side', (
+      tester,
+    ) async {
+      var presses = 0;
+      await tester.pumpWidget(row(() => presses++));
+      var all = tester.getRect(find.byType(RefractionField));
+      expect(tester.getRect(label).left, all.left);
+      expect(tester.getRect(control).right, all.right);
+      expect(tester.getCenter(control).dy, moreOrLessEquals(all.center.dy));
+      expect(
+        tester.getSemantics(node),
+        isSemantics(
+          label: 'Weekly summary',
+          hint: 'Every Monday morning.',
+          hasToggledState: true,
+        ),
+      );
+      await tester.tap(label);
+      expect(presses, 1);
+
+      await tester.pumpWidget(row(() {}, direction: TextDirection.rtl));
+      all = tester.getRect(find.byType(RefractionField));
+      expect(tester.getRect(label).right, all.right);
+      expect(tester.getRect(control).left, all.left);
+    });
+
+    testWidgets('it goes below the words where these find no room', (
+      tester,
+    ) async {
+      await tester.pumpWidget(row(() {}, width: 200));
+      expect(
+        tester.getRect(control).top,
+        greaterThan(tester.getRect(find.text('Every Monday morning.')).bottom),
+      );
+      expect(tester.getRect(control).left, tester.getRect(label).left);
+    });
+  });
+
+  expectReadableInEveryTheme(
+    'fields with an error, a mark and a control at the end',
+    () => SizedBox(
+      width: 600,
+      child: Column(
+        spacing: 16,
+        children: [
+          const RefractionField(
+            label: 'Name',
+            error: 'Enter a name.',
+            required: true,
+            child: RefractionInput(placeholder: 'Ada'),
+          ),
+          for (final width in [200.0, 600.0])
+            SizedBox(
+              width: width,
+              child: const RefractionField(
+                label: 'Weekly summary',
+                error: 'Could not be saved.',
+                optional: true,
+                layout: RefractionFieldLayout.horizontal,
+                child: RefractionSwitch(value: true),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+
+  testWidgets('its own style of an error wins over the theme\'s, and that over '
+      'tokens', (tester) async {
+    final light = RefractionThemeData.minimalLight();
+    Future<Color?> errorIn(
+      RefractionThemeData data, [
+      RefractionFieldStyle? style,
+    ]) async {
+      await tester.pumpWidget(
+        named(error: 'Enter a name.', theme: data, style: style),
+      );
+      return tester.widget<Text>(find.text('Enter a name.')).style!.color;
+    }
+
+    expect(await errorIn(light), light.colors.destructiveText);
+    final branded = light.copyWith(
+      componentStyles: const [
+        RefractionFieldStyle(errorStyle: TextStyle(color: Colors.teal)),
+      ],
+    );
+    expect(await errorIn(branded), Colors.teal);
+    expect(
+      await errorIn(
+        branded,
+        const RefractionFieldStyle(errorStyle: TextStyle(color: Colors.pink)),
+      ),
+      Colors.pink,
+    );
   });
 }

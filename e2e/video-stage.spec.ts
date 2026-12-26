@@ -11,7 +11,7 @@ test('tile options pin, maximize and return focus by keyboard', async ({ page },
   await trigger.focus()
   await page.keyboard.press('Enter')
   await expect(trigger).toHaveAttribute('aria-expanded', 'true')
-  await expect(trigger).toHaveCSS('box-shadow', /rgb/)
+  await expect(trigger).toHaveCSS('outline-style', 'solid')
 
   const spotlight = stage.getByRole('button', { name: 'Spotlight Pia Berg' })
   if (testInfo.project.name === 'chromium') {

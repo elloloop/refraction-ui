@@ -1,5 +1,6 @@
 'use client'
 
+import { Card, CardDescription, CardHeader, CardTitle } from '@refraction-ui/react-card'
 import { CardGrid } from '@refraction-ui/react-card-grid'
 
 interface CardGridExamplesProps {
@@ -7,43 +8,26 @@ interface CardGridExamplesProps {
 }
 
 const cards = [
-  { title: 'Analytics', body: 'Track engagement across every surface in real time.' },
+  { title: 'Analytics', body: 'See what people use, and what they skip.' },
   { title: 'Automation', body: 'Wire up workflows without writing glue code.' },
   { title: 'Integrations', body: 'Connect the tools your team already uses.' },
-  { title: 'Security', body: 'SSO, audit logs, and fine-grained permissions.' },
-  { title: 'Billing', body: 'Usage-based pricing with transparent invoices.' },
+  { title: 'Security', body: 'Single sign-on, audit logs and permissions.' },
+  { title: 'Billing', body: 'Pay for what you use, on one clear invoice.' },
   { title: 'Support', body: 'Talk to a human whenever you get stuck.' },
 ]
 
-function Cards() {
-  return (
-    <>
-      {cards.map((c) => (
-        <div key={c.title} className="rounded-lg border border-border bg-background p-5">
-          <h3 className="text-sm font-semibold text-foreground">{c.title}</h3>
-          <p className="mt-1.5 text-sm text-muted-foreground leading-relaxed">{c.body}</p>
-        </div>
-      ))}
-    </>
-  )
-}
-
 export function CardGridExamples({ section }: CardGridExamplesProps) {
-  if (section === 'columns-two') {
-    return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <CardGrid columns={2} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Cards />
-        </CardGrid>
-      </div>
-    )
-  }
-
-  // columns-three (default)
   return (
-    <div className="rounded-xl border border-border bg-card p-8">
-      <CardGrid columns={3} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <Cards />
+    <div className="rounded-xl border border-border bg-background p-8">
+      <CardGrid columns={section === 'columns-two' ? 2 : 3}>
+        {cards.map((c) => (
+          <Card key={c.title}>
+            <CardHeader>
+              <CardTitle>{c.title}</CardTitle>
+              <CardDescription>{c.body}</CardDescription>
+            </CardHeader>
+          </Card>
+        ))}
       </CardGrid>
     </div>
   )

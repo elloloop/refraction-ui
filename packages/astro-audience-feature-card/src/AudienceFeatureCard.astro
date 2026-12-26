@@ -35,9 +35,7 @@ const { ariaProps, dataAttributes } = createAudienceFeatureCard()
 
 <div
   class={cn(audienceFeatureCardVariants(), className)}
-  {...ariaProps}
-  {...dataAttributes}
-  {...rest}
+  {...{ ...ariaProps, ...dataAttributes, ...rest }}
 >
   {kicker && <p class={audienceFeatureCardKickerClass}>{kicker}</p>}
   {title

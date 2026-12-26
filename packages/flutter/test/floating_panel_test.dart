@@ -4,9 +4,97 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'theme_sweep.dart';
+
 typedef _Corner = RefractionFloatingPanelCorner;
 
 void main() {
+  expectReadableInEveryTheme(
+    'an open and a collapsed panel',
+    () => SizedBox(
+      width: 800,
+      height: 400,
+      child: Stack(
+        children: [
+          for (final (corner, collapsed) in [
+            (_Corner.topLeft, false),
+            (_Corner.bottomRight, true),
+          ])
+            Positioned.fill(
+              child: RefractionFloatingPanel(
+                label: 'Call',
+                header: const Text('Ada Lovelace'),
+                corner: corner,
+                collapsed: collapsed,
+                child: const Text('Sharing the screen'),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+
+  testWidgets('a style beats the theme style, which beats the tokens', (
+    tester,
+  ) async {
+    const own = Color(0xFF112233);
+    const themed = Color(0xFF445566);
+    Future<Material> drawn(
+      List<RefractionComponentStyle<dynamic>> styles, [
+      RefractionFloatingPanelStyle? style,
+    ]) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RefractionTheme(
+            data: RefractionThemeData.light().copyWith(componentStyles: styles),
+            child: Scaffold(
+              body: RefractionFloatingPanel(
+                label: 'Call',
+                style: style,
+                child: const Text('body'),
+              ),
+            ),
+          ),
+        ),
+      );
+      return tester
+          .widgetList<Material>(
+            find.descendant(
+              of: find.byType(RefractionFloatingPanel),
+              matching: find.byType(Material),
+            ),
+          )
+          .first;
+    }
+
+    final light = RefractionThemeData.light();
+    final plain = await drawn(const []);
+    expect(plain.color, light.colors.card);
+    expect(
+      plain.shape,
+      RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(light.radiusMd),
+        side: BorderSide(color: light.colors.border),
+      ),
+    );
+    const brand = [
+      RefractionFloatingPanelStyle(
+        background: themed,
+        borderRadius: BorderRadius.zero,
+        borderWidth: 0,
+      ),
+    ];
+    final branded = await drawn(brand);
+    expect(branded.color, themed);
+    expect(branded.shape, const RoundedRectangleBorder());
+    final corrected = await drawn(
+      brand,
+      const RefractionFloatingPanelStyle(background: own),
+    );
+    expect(corrected.color, own);
+    expect(corrected.shape, const RoundedRectangleBorder());
+  });
+
   final moves = <_Corner>[];
   final folds = <bool>[];
   setUp(() {
@@ -64,9 +152,12 @@ void main() {
     child: child,
   );
 
-  final window = find.byWidgetPredicate(
-    (widget) => widget is Material && widget.elevation == 8,
-  );
+  final window = find
+      .descendant(
+        of: find.byType(RefractionFloatingPanel),
+        matching: find.byType(Material),
+      )
+      .first;
   final handle = find.byIcon(Icons.drag_indicator);
 
   Rect rect(WidgetTester tester) => tester.getRect(window);

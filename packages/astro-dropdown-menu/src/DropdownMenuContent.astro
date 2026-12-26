@@ -1,20 +1,21 @@
 ---
 import { menuContentVariants } from '@refraction-ui/dropdown-menu'
-import { cn } from '@refraction-ui/shared'
+import { cn, type Align } from '@refraction-ui/shared'
 
-interface Props extends astroHTML.JSX.HTMLAttributes {}
+interface Props extends astroHTML.JSX.HTMLAttributes {
+  /** Which edge of the trigger it lines up with (default: start) */
+  align?: Align
+}
 
-const { class: className, ...props } = Astro.props
+const { align = 'start', id, class: className, ...props } = Astro.props
+// The first attribute is read by dropdown-menu-parts.ts.
 ---
 
 <div
-  data-rfr-dropdown-content
-  data-state="closed"
-  role="menu"
-  tabindex="-1"
-  hidden
-  class={cn(menuContentVariants(), className)}
-  {...props}
+  data-rfr-dropdown-content={id ?? ''}
+  data-align={align}
+  class={cn('absolute left-0 top-full mt-1 w-max', menuContentVariants(), className)}
+  {...{ role: 'menu', tabindex: '-1', hidden: true, ...props }}
 >
   <slot />
 </div>

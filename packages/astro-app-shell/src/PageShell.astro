@@ -6,6 +6,8 @@ import { createPageShell, type PageShellConfig } from '@refraction-ui/app-shell'
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
+  /** All of the settings below in one object, as in React. One given by itself wins. */
+  config?: PageShellConfig
   /** Max width for contained sections (default '80rem') */
   maxWidth?: string
   /** Navigation bar height (default '4rem') */
@@ -18,17 +20,25 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   footerColumns?: number
 }
 
-const { maxWidth, navHeight, navTransparent, navSticky, footerColumns, class: className, ...props } = Astro.props
+const {
+  config,
+  maxWidth = config?.maxWidth,
+  navHeight = config?.navHeight,
+  navTransparent = config?.navTransparent,
+  navSticky = config?.navSticky,
+  footerColumns = config?.footerColumns,
+  class: className,
+  style,
+  ...props
+} = Astro.props
 
-const config: PageShellConfig = { maxWidth, navHeight, navTransparent, navSticky, footerColumns }
-const api = createPageShell(config)
+const api = createPageShell({ maxWidth, navHeight, navTransparent, navSticky, footerColumns })
 const cssVars = api.getCSSVariables()
-const styleStr = Object.entries(cssVars).map(([k, v]) => `${k}:${v}`).join(';')
 ---
 
 <div
   class={cn('flex min-h-screen flex-col', className)}
-  style={styleStr}
+  style={typeof style === 'string' ? [cssVars, style] : { ...cssVars, ...style }}
   data-rfr-page-shell
   {...props}
 >

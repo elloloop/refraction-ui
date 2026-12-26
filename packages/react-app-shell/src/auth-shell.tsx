@@ -32,13 +32,21 @@ function useAuthShell(): AuthShellContextValue {
 // AuthShell (root)
 // ---------------------------------------------------------------------------
 
-export interface AuthShellProps {
+/** A screen reader calls it "Authentication" unless one of the two names it. */
+export interface AuthShellProps
+  extends Pick<React.AriaAttributes, 'aria-label' | 'aria-labelledby'> {
   config?: AuthShellConfig
   children?: React.ReactNode
   className?: string
 }
 
-const AuthShellRoot = function AuthShell({ config, children, className }: AuthShellProps) {
+const AuthShellRoot = function AuthShell({
+  config,
+  children,
+  className,
+  'aria-label': ariaLabel,
+  'aria-labelledby': ariaLabelledBy,
+}: AuthShellProps) {
   const apiRef = React.useRef<AuthShellAPI | null>(null)
   if (apiRef.current === null) {
     apiRef.current = createAuthShell(config)
@@ -57,6 +65,8 @@ const AuthShellRoot = function AuthShell({ config, children, className }: AuthSh
       'div',
       {
         ...api.ariaProps,
+        ...(ariaLabel && { 'aria-label': ariaLabel }),
+        'aria-labelledby': ariaLabelledBy,
         className: cn(api.containerClasses, className),
         'data-auth-shell': '',
       },

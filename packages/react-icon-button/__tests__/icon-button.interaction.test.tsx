@@ -317,3 +317,30 @@ describe('IconButton — disabled', () => {
     expect(button()).toBe(before)
   })
 })
+
+describe('IconButton — shortcutHint', () => {
+  it('shows its keys after the label, and tells a screen reader', () => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('Linux x86_64')
+    render(<IconButton icon={<Glyph />} label="Search" shortcutHint="Ctrl+K" />)
+    expect(button().getAttribute('aria-label')).toBe('Search')
+    expect(button().getAttribute('aria-keyshortcuts')).toBe('Control+K')
+    mouseEnter(button())
+    waitForTooltipDelay()
+    expect(tooltip()!.querySelector('kbd')!.textContent).toBe('Ctrl+K')
+    expect(tooltip()!.textContent).toBe('SearchCtrl+K')
+  })
+
+  it('does not press the button itself', () => {
+    const onClick = vi.fn()
+    render(<IconButton icon={<Glyph />} label="Search" shortcutHint="K" onClick={onClick} />)
+    act(() => void document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', bubbles: true })))
+    expect(onClick).not.toHaveBeenCalled()
+  })
+
+  it('shows the label alone without one', () => {
+    render(<IconButton icon={<Glyph />} label="Search" />)
+    mouseEnter(button())
+    waitForTooltipDelay()
+    expect(tooltip()!.innerHTML).toBe('Search')
+  })
+})

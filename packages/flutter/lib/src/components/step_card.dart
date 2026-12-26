@@ -1,8 +1,15 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import '../internal/announce.dart';
+import '../internal/card_surface.dart';
+import '../internal/first_line.dart';
+import '../internal/focus_ring.dart';
 import '../internal/pressable.dart';
 import '../theme/refraction_colors.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import 'badge.dart';
 import 'button.dart';
 import 'instruction_list.dart';
 import 'markup_text.dart';
@@ -41,13 +48,140 @@ enum RefractionStepStatus {
 
   Color _foreground(RefractionColors colors) => switch (this) {
     notDetermined => colors.mutedForeground,
+    needed => colors.warningForeground,
+    checking => colors.infoForeground,
+    granted => colors.successForeground,
     failed => colors.destructiveForeground,
-    _ =>
-      ThemeData.estimateBrightnessForColor(_background(colors)) ==
-              Brightness.dark
-          ? Colors.white
-          : Colors.black,
   };
+}
+
+/// The look of a [RefractionStepCard], down to the pixel. What a field leaves
+/// out comes from the theme's tokens. The button has the look of every
+/// [RefractionButton].
+class RefractionStepCardStyle
+    extends RefractionComponentStyle<RefractionStepCardStyle> {
+  /// The fill.
+  final Color? background;
+
+  /// The title, the icon and the line that opens the tips.
+  final Color? foreground;
+
+  /// The outline.
+  final Color? borderColor;
+
+  /// The outline's width. `0` draws none.
+  final double? borderWidth;
+
+  /// The corners.
+  final BorderRadius? borderRadius;
+
+  /// The shadows under the fill.
+  final List<BoxShadow>? shadow;
+
+  /// The room inside.
+  final EdgeInsetsGeometry? padding;
+
+  /// The room between the heading, the instructions and the button.
+  final double? gap;
+
+  /// The width and height of the square behind the icon. The icon is half of
+  /// it.
+  final double? iconSize;
+
+  /// The square behind the icon.
+  final Color? iconBackground;
+
+  /// The icon.
+  final Color? iconColor;
+
+  /// The corners of the square behind the icon.
+  final BorderRadius? iconRadius;
+
+  /// The title, on top of the theme's body text, a step larger. Its color is
+  /// [foreground].
+  final TextStyle? titleStyle;
+
+  /// The reason and the tips.
+  final Color? reasonColor;
+
+  /// The reason and the tips, on top of the theme's body text. Their color is
+  /// [reasonColor].
+  final TextStyle? reasonStyle;
+
+  /// The fill of the hint shown while the app checks.
+  final Color? hintBackground;
+
+  /// The text of that hint.
+  final Color? hintForeground;
+
+  /// The corners of that hint.
+  final BorderRadius? hintRadius;
+
+  /// The ring around the line that opens the tips, while it has the keyboard's
+  /// focus.
+  final Color? focusRingColor;
+
+  /// The instructions, on top of the theme's own
+  /// [RefractionInstructionListStyle].
+  final RefractionInstructionListStyle? instructions;
+
+  /// The status, on top of the theme's own [RefractionBadgeStyle]. A status
+  /// left out has the colors of its meaning.
+  final Map<RefractionStepStatus, RefractionBadgeStyle> statuses;
+
+  /// Creates a style. Everything is optional.
+  const RefractionStepCardStyle({
+    this.background,
+    this.foreground,
+    this.borderColor,
+    this.borderWidth,
+    this.borderRadius,
+    this.shadow,
+    this.padding,
+    this.gap,
+    this.iconSize,
+    this.iconBackground,
+    this.iconColor,
+    this.iconRadius,
+    this.titleStyle,
+    this.reasonColor,
+    this.reasonStyle,
+    this.hintBackground,
+    this.hintForeground,
+    this.hintRadius,
+    this.focusRingColor,
+    this.instructions,
+    this.statuses = const {},
+  });
+
+  @override
+  RefractionStepCardStyle merge(RefractionStepCardStyle? other) {
+    if (other == null) return this;
+    return RefractionStepCardStyle(
+      background: background ?? other.background,
+      foreground: foreground ?? other.foreground,
+      borderColor: borderColor ?? other.borderColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      borderRadius: borderRadius ?? other.borderRadius,
+      shadow: shadow ?? other.shadow,
+      padding: padding ?? other.padding,
+      gap: gap ?? other.gap,
+      iconSize: iconSize ?? other.iconSize,
+      iconBackground: iconBackground ?? other.iconBackground,
+      iconColor: iconColor ?? other.iconColor,
+      iconRadius: iconRadius ?? other.iconRadius,
+      titleStyle: other.titleStyle?.merge(titleStyle) ?? titleStyle,
+      reasonColor: reasonColor ?? other.reasonColor,
+      reasonStyle: other.reasonStyle?.merge(reasonStyle) ?? reasonStyle,
+      hintBackground: hintBackground ?? other.hintBackground,
+      hintForeground: hintForeground ?? other.hintForeground,
+      hintRadius: hintRadius ?? other.hintRadius,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+      instructions:
+          instructions?.merge(other.instructions) ?? other.instructions,
+      statuses: statuses.isEmpty ? other.statuses : statuses,
+    );
+  }
 }
 
 /// One step of a guided setup, such as a permission to grant or a device to
@@ -115,6 +249,9 @@ class RefractionStepCard extends StatefulWidget {
   /// The widget for each `{token}` in the instructions and the tips.
   final Map<String, Widget> inline;
 
+  /// The look of this one card, before the theme's own step card style.
+  final RefractionStepCardStyle? style;
+
   /// Creates a step of a setup.
   const RefractionStepCard({
     super.key,
@@ -132,6 +269,7 @@ class RefractionStepCard extends StatefulWidget {
     this.liveHint,
     this.expanded = true,
     this.inline = const {},
+    this.style,
   });
 
   @override
@@ -165,9 +303,26 @@ class _RefractionStepCardState extends State<RefractionStepCard> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = context.refractionTheme;
-    final colors = theme.colors;
-    final text = theme.textStyle.copyWith(fontSize: 14, height: 1.6);
+    final data = RefractionTheme.of(context).data;
+    final colors = data.colors;
+    final type = data.resolvedTypography;
+    // The words stand beside an icon and in a box, in the middle of both.
+    final body = type.body.copyWith(
+      leadingDistribution: TextLeadingDistribution.even,
+    );
+    final style = RefractionComponentStyle.resolve(context, widget.style);
+    final foreground = style?.foreground ?? colors.cardForeground;
+    final gap = style?.gap ?? data.spacingLg;
+    final side = data.spacingLg * 1.25;
+    final padding =
+        style?.padding ??
+        EdgeInsets.symmetric(
+          horizontal: side,
+          vertical: widget.expanded ? side : data.spacingLg,
+        );
+    final reasonStyle = body
+        .merge(style?.reasonStyle)
+        .copyWith(color: style?.reasonColor ?? colors.mutedForeground);
     final hint = _liveHint;
     final reason = _words(widget.reason);
     final action = _words(widget.actionLabel);
@@ -176,92 +331,135 @@ class _RefractionStepCardState extends State<RefractionStepCard> {
       for (final tip in widget.troubleshooting)
         if (_words(tip) != null) tip,
     ];
+    final hasTips = widget.expanded && tips.isNotEmpty;
+    final triggerStyle = reasonStyle.copyWith(
+      color: foreground,
+      fontWeight: type.label.fontWeight,
+    );
+    // The line that opens the tips is easy to hit: the area around it takes
+    // its room from the gap above and the padding below.
+    final slack = hasTips
+        ? math.max(
+            0.0,
+            (_Tips.minHeight - lineHeightOf(context, triggerStyle)) / 2,
+          )
+        : 0.0;
+    final resolved = padding.resolve(Directionality.of(context));
+    final below = math.min(slack, resolved.bottom);
 
     return Semantics(
       container: true,
       explicitChildNodes: true,
       label: widget.title,
       child: Container(
-        padding: widget.expanded
-            ? const EdgeInsets.all(20)
-            : const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        decoration: BoxDecoration(
-          color: colors.card,
-          borderRadius: BorderRadius.circular(theme.radiusLg),
-          border: Border.all(color: colors.border),
-          boxShadow: theme.elevationSm,
+        padding: resolved.copyWith(bottom: resolved.bottom - below),
+        decoration: cardSurface(
+          data,
+          background: style?.background,
+          borderColor: style?.borderColor,
+          borderWidth: style?.borderWidth,
+          borderRadius: style?.borderRadius,
+          shadow: style?.shadow,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: widget.expanded ? 16 : 8,
           children: [
             Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 12,
+              // A title alone stands in the middle of its icon.
+              crossAxisAlignment: reason == null
+                  ? CrossAxisAlignment.center
+                  : CrossAxisAlignment.start,
+              spacing: data.spacingMd,
               children: [
-                if (widget.icon != null) _icon(widget.icon!),
+                if (widget.icon case final icon?)
+                  _icon(icon, style, foreground),
                 Expanded(
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 4,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Semantics(
-                        header: true,
-                        child: Text(
-                          widget.title,
-                          style: text.copyWith(
-                            color: colors.foreground,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            height: 1.375,
+                      // The status goes below the title where both do not fit.
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: data.spacingMd,
+                        runSpacing: data.spacingXs,
+                        children: [
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              widget.title,
+                              style: body
+                                  .apply(fontSizeFactor: 8 / 7)
+                                  .copyWith(fontWeight: FontWeight.w600)
+                                  .merge(style?.titleStyle)
+                                  .copyWith(color: foreground),
+                            ),
                           ),
-                        ),
+                          _pill(style),
+                        ],
                       ),
                       if (reason != null)
-                        Text(
-                          reason,
-                          style: text.copyWith(color: colors.mutedForeground),
+                        Padding(
+                          padding: EdgeInsets.only(top: data.spacingXs),
+                          child: Text(reason, style: reasonStyle),
                         ),
                     ],
                   ),
                 ),
-                Flexible(flex: 0, child: _pill()),
               ],
             ),
             if (hint != null)
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
+                margin: EdgeInsets.only(
+                  top: widget.expanded ? gap : data.spacingMd,
+                ),
+                padding: EdgeInsets.symmetric(
+                  horizontal: data.spacingMd,
+                  vertical: data.spacingSm,
                 ),
                 decoration: BoxDecoration(
-                  color: colors.muted,
-                  borderRadius: BorderRadius.circular(theme.radiusMd),
+                  color: style?.hintBackground ?? colors.muted,
+                  borderRadius:
+                      style?.hintRadius ?? BorderRadius.circular(data.radiusMd),
                 ),
                 child: Text(
                   hint,
-                  style: text.copyWith(color: colors.mutedForeground),
+                  style: reasonStyle.copyWith(
+                    color: style?.hintForeground ?? colors.mutedForeground,
+                  ),
                 ),
               ),
             if (widget.expanded) ...[
               if (instructions.isNotEmpty)
-                RefractionInstructionList(
-                  title: widget.instructionsTitle,
-                  steps: instructions.toList(),
-                  inline: widget.inline,
+                Padding(
+                  padding: EdgeInsets.only(top: gap),
+                  child: RefractionInstructionList(
+                    title: widget.instructionsTitle,
+                    steps: instructions.toList(),
+                    inline: widget.inline,
+                    style: style?.instructions,
+                  ),
                 ),
               if (action != null)
-                IntrinsicWidth(
+                Padding(
+                  padding: EdgeInsets.only(top: gap),
                   child: RefractionButton(
                     onPressed: widget.onAction,
                     child: Text(action),
                   ),
                 ),
-              if (tips.isNotEmpty)
-                _Tips(
-                  title: widget.troubleshootingTitle,
-                  tips: tips,
-                  inline: widget.inline,
+              if (hasTips)
+                Padding(
+                  padding: EdgeInsets.only(top: math.max(0, gap - slack)),
+                  child: _Tips(
+                    title: widget.troubleshootingTitle,
+                    tips: tips,
+                    inline: widget.inline,
+                    style: reasonStyle,
+                    triggerStyle: triggerStyle,
+                    ring: style?.focusRingColor ?? colors.ring,
+                    roomBelow: below,
+                  ),
                 ),
             ],
           ],
@@ -270,64 +468,60 @@ class _RefractionStepCardState extends State<RefractionStepCard> {
     );
   }
 
-  Widget _icon(Widget icon) {
-    final theme = context.refractionTheme;
+  Widget _icon(Widget icon, RefractionStepCardStyle? style, Color foreground) {
+    final data = RefractionTheme.of(context).data;
+    final size = style?.iconSize ?? 40;
     return ExcludeSemantics(
       child: Container(
-        width: 40,
-        height: 40,
+        width: size,
+        height: size,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: theme.colors.muted,
-          borderRadius: BorderRadius.circular(theme.radiusLg),
+          color: style?.iconBackground ?? data.colors.muted,
+          borderRadius:
+              style?.iconRadius ?? BorderRadius.circular(data.radiusLg),
         ),
         child: IconTheme.merge(
-          data: IconThemeData(size: 20, color: theme.colors.foreground),
+          data: IconThemeData(
+            size: size / 2,
+            color: style?.iconColor ?? foreground,
+          ),
           child: icon,
         ),
       ),
     );
   }
 
-  Widget _pill() {
-    final theme = context.refractionTheme;
+  Widget _pill(RefractionStepCardStyle? style) {
+    final data = RefractionTheme.of(context).data;
+    final colors = data.colors;
     final status = widget.status;
-    final foreground = status._foreground(theme.colors);
-    final icon = Icon(status._icon, size: 14, color: foreground);
+    final icon = Icon(status._icon, size: 14);
+    final meaning = RefractionBadgeStyle(
+      background: status._background(colors),
+      foreground: status._foreground(colors),
+      borderColor: status == RefractionStepStatus.notDetermined
+          ? colors.border
+          : null,
+    );
     return Semantics(
       container: true,
       liveRegion: needsLiveRegion(context),
-      child: Container(
+      child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-        decoration: BoxDecoration(
-          color: status._background(theme.colors),
-          borderRadius: BorderRadius.circular(theme.radiusPill),
-          border: Border.all(
-            color: status == RefractionStepStatus.notDetermined
-                ? theme.colors.border
-                : Colors.transparent,
+        child: RefractionBadge(
+          style: style?.statuses[status]?.merge(meaning) ?? meaning,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: data.spacingXs,
+            children: [
+              if (status == RefractionStepStatus.checking)
+                _Spinning(child: icon)
+              else
+                icon,
+              Flexible(child: Text(_status)),
+            ],
           ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 6,
-          children: [
-            if (status == RefractionStepStatus.checking)
-              _Spinning(child: icon)
-            else
-              icon,
-            Flexible(
-              child: Text(
-                _status,
-                style: theme.textStyle.copyWith(
-                  color: foreground,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-          ],
         ),
       ),
     );
@@ -377,8 +571,25 @@ class _Tips extends StatefulWidget {
   final String title;
   final List<String> tips;
   final Map<String, Widget> inline;
+  final TextStyle style;
+  final TextStyle triggerStyle;
+  final Color ring;
 
-  const _Tips({required this.title, required this.tips, required this.inline});
+  /// What the padding below lacks once the tips are open.
+  final double roomBelow;
+
+  const _Tips({
+    required this.title,
+    required this.tips,
+    required this.inline,
+    required this.style,
+    required this.triggerStyle,
+    required this.ring,
+    required this.roomBelow,
+  });
+
+  /// The least height that is easy to hit with a finger.
+  static const double minHeight = 44;
 
   @override
   State<_Tips> createState() => _TipsState();
@@ -389,14 +600,8 @@ class _TipsState extends State<_Tips> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = context.refractionTheme;
-    final colors = theme.colors;
-    final style = theme.textStyle.copyWith(
-      color: colors.mutedForeground,
-      fontSize: 14,
-      height: 1.6,
-    );
-    final reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final data = RefractionTheme.of(context).data;
+    final style = widget.style;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -405,60 +610,66 @@ class _TipsState extends State<_Tips> {
           onPressed: () => setState(() => _open = !_open),
           builder: (context, hovered, focused) => Semantics(
             expanded: _open,
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 44),
-              foregroundDecoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(theme.radiusMd),
-                border: focused
-                    ? Border.all(color: colors.ring, width: 2)
-                    : null,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 6,
-                children: [
-                  Flexible(
-                    child: Text(
-                      widget.title,
-                      style: style.copyWith(
-                        color: colors.foreground,
-                        fontWeight: FontWeight.w500,
-                        decoration: hovered ? TextDecoration.underline : null,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: _Tips.minHeight),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                widthFactor: 1,
+                heightFactor: 1,
+                child: DecoratedBox(
+                  position: DecorationPosition.foreground,
+                  decoration:
+                      focusRing(
+                        shown: focused,
+                        color: widget.ring,
+                        width: data.focusRingWidth,
+                        borderRadius: BorderRadius.circular(data.radiusSm),
+                      ) ??
+                      const BoxDecoration(),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: data.spacingXs,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          widget.title,
+                          style: widget.triggerStyle.copyWith(
+                            decoration: hovered
+                                ? TextDecoration.underline
+                                : null,
+                            decorationColor: widget.triggerStyle.color,
+                          ),
+                        ),
                       ),
-                    ),
+                      AnimatedRotation(
+                        turns: _open ? 0.5 : 0,
+                        duration: motionOf(context),
+                        curve: data.motionCurve,
+                        child: Icon(
+                          Icons.expand_more,
+                          size: 16,
+                          color: style.color,
+                        ),
+                      ),
+                    ],
                   ),
-                  AnimatedRotation(
-                    turns: _open ? 0.5 : 0,
-                    duration: reduced
-                        ? Duration.zero
-                        : const Duration(milliseconds: 200),
-                    child: Icon(
-                      Icons.expand_more,
-                      size: 16,
-                      color: colors.foreground,
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
         ),
-        if (_open)
-          for (final tip in widget.tips)
+        if (_open) ...[
+          for (final (index, tip) in widget.tips.indexed)
             Padding(
-              padding: const EdgeInsets.only(bottom: 6),
+              padding: EdgeInsets.only(top: index == 0 ? 0 : data.spacingXs),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (widget.tips.length > 1)
                     ExcludeSemantics(
                       child: SizedBox(
-                        width: 20,
-                        child: Text(
-                          '•',
-                          textAlign: TextAlign.center,
-                          style: style,
-                        ),
+                        width: data.spacingLg,
+                        child: Text('•', style: style),
                       ),
                     ),
                   Expanded(
@@ -471,6 +682,8 @@ class _TipsState extends State<_Tips> {
                 ],
               ),
             ),
+          SizedBox(height: widget.roomBelow),
+        ],
       ],
     );
   }

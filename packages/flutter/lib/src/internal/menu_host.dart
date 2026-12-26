@@ -3,12 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../components/dropdown_menu.dart';
-import '../theme/refraction_theme.dart';
 import 'typeahead.dart';
 
 /// What the package's menus share around a [MenuAnchor] filled with
-/// [RefractionDropdownEntry]s: the surface, the first row's focus, typing to
-/// find a row, Home, End and Tab, and giving the focus back.
+/// [RefractionDropdownEntry]s: the first row's focus, typing to find a row,
+/// Home, End and Tab, and giving the focus back. `MenuLook` draws the surface.
 ///
 /// For the package's own widgets. The owner holds one for as long as it lives
 /// and disposes it.
@@ -191,37 +190,6 @@ class MenuHost {
       addEntry(entry, '$path$i');
     }
     return out;
-  }
-
-  /// The menu's colours and edge, for the menu and its submenus.
-  Widget themed(
-    BuildContext context, {
-    required double width,
-    required Widget child,
-  }) {
-    final theme = context.refractionTheme;
-    return Theme(
-      data: Theme.of(context).copyWith(
-        menuTheme: MenuThemeData(
-          style: MenuStyle(
-            backgroundColor: WidgetStatePropertyAll(theme.colors.popover),
-            surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-            elevation: const WidgetStatePropertyAll(4),
-            shape: WidgetStatePropertyAll(
-              RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(theme.radiusMd),
-                side: BorderSide(color: theme.colors.border),
-              ),
-            ),
-            padding: const WidgetStatePropertyAll(
-              EdgeInsets.symmetric(vertical: 4),
-            ),
-            minimumSize: WidgetStatePropertyAll(Size(width, 0)),
-          ),
-        ),
-      ),
-      child: child,
-    );
   }
 }
 

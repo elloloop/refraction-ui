@@ -42,7 +42,7 @@ void main() {
     ]) {
       for (final (file, scenarios, size) in [
         ('data_use_cases', views, const Size(480, 2500)),
-        ('event_calendar_use_cases', calendars, const Size(680, 1150)),
+        ('event_calendar_use_cases', calendars, const Size(680, 1170)),
       ]) {
         testGoldens('${file}_$name', tags: ['golden'], (tester) async {
           await loadAppFonts();

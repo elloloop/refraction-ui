@@ -4,4 +4,6 @@ export { Input, type InputProps } from './input.js'
 export {
   type InputType,
   inputVariants,
+  inputIconVariants,
+  inputTokens,
 } from '@refraction-ui/input'

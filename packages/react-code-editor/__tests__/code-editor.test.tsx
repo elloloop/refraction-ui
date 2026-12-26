@@ -33,7 +33,7 @@ describe('CodeEditor (React)', () => {
     const html = renderToString(
       React.createElement(CodeEditor, { theme: 'dark' }),
     )
-    expect(html).toContain('bg-gray-900')
+    expect(html).toMatch(/class="[^"]* dark [^"]*"/)
     expect(html).toContain('data-theme="dark"')
   })
 
@@ -75,5 +75,18 @@ describe('CodeEditor (React)', () => {
   it('sets spellcheck to false', () => {
     const html = renderToString(React.createElement(CodeEditor))
     expect(html).toContain('spellCheck="false"')
+  })
+
+  it('gives every action a hover fill and a focus ring', () => {
+    const html = renderToString(
+      React.createElement(CodeEditor, { actions: [{ label: 'Run', onClick: () => {} }] }),
+    )
+    const button = html.match(/<button[^>]*>/)![0]
+    expect(button).toContain('hover:bg-')
+    expect(button).toContain('focus-visible:')
+  })
+
+  it('shows no actions when there are none', () => {
+    expect(renderToString(React.createElement(CodeEditor, { actions: [] }))).not.toContain('<button')
   })
 })

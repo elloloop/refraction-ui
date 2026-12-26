@@ -8,6 +8,7 @@ export {
 export {
   inputGroupVariants,
   inputGroupAddonVariants,
+  inputGroupTextVariants,
   inputGroupButtonVariants,
   inputGroupTokens,
 } from './input-group.styles.js'

@@ -4,16 +4,16 @@ import { CodeBlock } from '@/components/code-block'
 import { InstallCommand } from '@/components/install-command'
 
 const swatchPickerProps = [
-  { name: 'label', type: 'string', description: 'The accessible name of the group, such as "Colour".' },
+  { name: 'label', type: 'string', description: 'Name of the group, read out by a screen reader. Required.' },
   {
     name: 'options',
     type: 'SwatchOption[]',
-    description: 'The colours on offer. Each has a `value`, a `label` that is read out, and a `swatchClassName` token class that paints it.',
+    description: 'The colours on offer. Each has a `value`, a `label` that is read out and shown as a tooltip, and a `swatchClassName`, the background class that paints it.',
   },
   { name: 'value', type: 'string', description: 'The chosen colour. When no option has it, the first is shown as chosen.' },
-  { name: 'onChange', type: '(value) => void', description: 'Called with the colour a person chose.' },
-  { name: 'name', type: 'string', description: 'The name the radios share. One is made when left out.' },
-  { name: 'disabled', type: 'boolean', default: 'false', description: 'Offers nothing to choose.' },
+  { name: 'onChange', type: '(value: string) => void', description: 'Called with the value of the colour a person chose.' },
+  { name: 'name', type: 'string', description: 'Name the radios share, under which a form sends the choice. One is made when left out.' },
+  { name: 'disabled', type: 'boolean', default: 'false', description: 'Takes no choice and looks faded. The chosen colour still shows.' },
   { name: 'className', type: 'string', description: 'Additional CSS classes for the row of swatches.' },
 ]
 
@@ -21,14 +21,22 @@ const usageCode = `import { useState } from 'react'
 import { SwatchPicker } from '@refraction-ui/react'
 
 const colours = [
-  { value: 'neutral', label: 'Neutral', swatchClassName: 'bg-muted-foreground' },
-  { value: 'primary', label: 'Primary', swatchClassName: 'bg-primary' },
-  { value: 'destructive', label: 'Destructive', swatchClassName: 'bg-destructive' },
+  { value: 'grey', label: 'Grey', swatchClassName: 'bg-muted-foreground' },
+  { value: 'blue', label: 'Blue', swatchClassName: 'bg-category-5' },
+  { value: 'green', label: 'Green', swatchClassName: 'bg-category-6' },
 ]
 
 export function LabelColour() {
-  const [colour, setColour] = useState('primary')
+  const [colour, setColour] = useState('blue')
   return <SwatchPicker label="Label colour" options={colours} value={colour} onChange={setColour} />
+}`
+
+const brandCode = `/* Once for the whole app, or on any element around some of them. */
+:root {
+  --rfr-swatch-picker-size: 2.5rem;
+  --rfr-swatch-picker-radius: 0.5rem;
+  --rfr-swatch-picker-gap: 1rem;
+  --rfr-swatch-picker-border-checked: hsl(var(--primary));
 }`
 
 export default function SwatchPickerPage() {
@@ -36,7 +44,7 @@ export default function SwatchPickerPage() {
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
@@ -50,10 +58,23 @@ export default function SwatchPickerPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Choosing a colour</h2>
         <p className="text-sm text-muted-foreground">
-          The chosen swatch is ringed and ticked. Paint each swatch with a token class, so that it follows the theme.
+          The chosen swatch is ringed and ticked. Paint each one with a colour of the theme, such as{' '}
+          <code className="text-xs bg-muted px-1 rounded">bg-category-5</code>, and it is right in light and dark.
         </p>
         <SwatchPickerExamples section="basic" />
       </section>
+
+      <section className="space-y-3">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
+        <InstallCommand frameworkPackages={{ react: '@refraction-ui/react' }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
+        <CodeBlock frameworks={{ react: usageCode }} />
+      </section>
+
+      <div className="h-px bg-border" />
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Disabled</h2>
@@ -62,14 +83,15 @@ export default function SwatchPickerPage() {
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
-        <InstallCommand frameworkPackages={{ react: '@refraction-ui/react' }} />
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          Size, corners, gap, rings and tick are custom properties. Each one left out follows the theme;{' '}
+          <code className="text-xs bg-muted px-1 rounded">swatchPickerTokens</code> lists them all.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
-        <CodeBlock frameworks={{ react: usageCode, astro: '<!-- Astro implementation pending -->' }} />
-      </section>
+      <div className="h-px bg-border" />
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Props</h2>

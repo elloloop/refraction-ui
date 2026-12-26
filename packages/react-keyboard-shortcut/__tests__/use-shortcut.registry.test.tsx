@@ -70,6 +70,16 @@ describe('useShortcut registry listing', () => {
     expect(onTrigger).toHaveBeenCalledTimes(1)
   })
 
+  it('calls the newest callback without listing the shortcut again', async () => {
+    const old = vi.fn()
+    const latest = vi.fn()
+    await render(<Registered shortcut="Ctrl+B" description="Bold" onTrigger={old} />)
+    await render(<Registered shortcut="Ctrl+B" description="Bold" onTrigger={latest} />)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', ctrlKey: true }))
+    expect(old).not.toHaveBeenCalled()
+    expect(latest).toHaveBeenCalledTimes(1)
+  })
+
   it('does not list a disabled shortcut', async () => {
     await render(<Registered shortcut="Ctrl+B" description="Bold" enabled={false} onTrigger={() => {}} />)
     expect(globalShortcutRegistry.getSnapshot()).toEqual([])

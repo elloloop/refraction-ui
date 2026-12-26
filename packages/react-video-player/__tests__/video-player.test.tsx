@@ -55,8 +55,8 @@ describe('VideoPlayer (React)', () => {
     const html = renderToString(
       React.createElement(VideoPlayer, { src: 'video.mp4' }),
     )
-    expect(html).toContain('rounded-lg')
-    expect(html).toContain('bg-black')
+    expect(html).toContain('rounded-[var(--rfr-video-player-radius,var(--card-radius,var(--radius)))]')
+    expect(html).toContain('bg-[var(--rfr-video-player-bg,hsl(var(--neutral-foreground,var(--foreground))))]')
   })
 
   it('hides controls when controls=false', () => {
@@ -133,7 +133,7 @@ describe('VideoPlayer – controls (React)', () => {
       React.createElement(VideoPlayer, { src: 'video.mp4' }),
     )
     expect(html).toContain('opacity-100')
-    expect(html).toContain('bg-black/40')
+    expect(html).toContain('bg-[var(--rfr-video-player-shade-bg,hsl(var(--neutral-foreground,var(--foreground))/0.25))]')
   })
 
   it('renders the bottom controls bar with a gradient', () => {
@@ -197,6 +197,6 @@ describe('VideoPlayer – placeholder (React)', () => {
     const html = renderToString(React.createElement(VideoPlayer))
     expect(html).toContain('items-center')
     expect(html).toContain('justify-center')
-    expect(html).toContain('text-muted-foreground')
+    expect(html).toContain('text-[color:var(--rfr-video-player-empty-fg,hsl(var(--muted-foreground)))]')
   })
 })

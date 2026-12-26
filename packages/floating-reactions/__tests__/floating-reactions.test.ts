@@ -7,6 +7,7 @@ import {
   FLOATING_REACTION_KEYFRAMES,
   floatingReactionItemClass,
   floatingReactionsStyles,
+  floatingReactionsTokens,
 } from '../src/index.js'
 
 /** The body of one `@keyframes` rule in the shipped sheet. */
@@ -85,6 +86,11 @@ describe('createFloatingReactions', () => {
     expect(ariaProps['aria-label']).toBe('Reactions')
   })
 
+  it('reads only what arrives, not every reaction still there', () => {
+    const { ariaProps } = createFloatingReactions()
+    expect(ariaProps['aria-atomic']).toBe('false')
+  })
+
   it('returns a dataAttributes object', () => {
     const { dataAttributes } = createFloatingReactions()
     expect(typeof dataAttributes).toBe('object')
@@ -133,5 +139,25 @@ describe('floatingReactionsStyles', () => {
 
   it('leaves the motion out of the item class, so an unmarked item holds still', () => {
     expect(floatingReactionItemClass).not.toMatch(/\banimate-/)
+  })
+})
+
+describe('floatingReactionItemClass', () => {
+  it('is as high as the overlay, so the rise is a share of that height', () => {
+    expect(floatingReactionItemClass).toContain('inset-y-0')
+    expect(floatingReactionItemClass).toContain('items-end')
+  })
+
+  it('is centred on its lane without the transform that the motion uses', () => {
+    // Tailwind writes this one as the `translate` property.
+    expect(floatingReactionItemClass).toContain('-translate-x-1/2')
+    expect(floatingReactionItemClass).not.toContain('[transform')
+  })
+})
+
+describe('floatingReactionsTokens', () => {
+  it.each(Object.entries(floatingReactionsTokens.tokens))('%s is read with the fallback it declares', (_, token) => {
+    expect(token.description).toBeTruthy()
+    expect(floatingReactionItemClass).toContain(`var(${token.variable},${token.fallback})`)
   })
 })

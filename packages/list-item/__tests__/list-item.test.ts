@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import * as exported from '../src/index.js'
 import {
   createListItem,
   createListItemGroup,
@@ -8,11 +9,13 @@ import {
   isListItemActivationKey,
   LIST_ITEM_DEFAULT_CONTEXT,
   LIST_ITEM_CURRENT_TOKEN,
+  listItemTokens,
   listItemVariants,
   listItemContentVariants,
   listItemTitleVariants,
   listItemMetaVariants,
   listItemSubtitleVariants,
+  listItemTrailingVariants,
   listItemTrailingClass,
   listItemActionButtonClass,
 } from '../src/index.js'
@@ -194,8 +197,8 @@ describe('key predicates', () => {
 describe('styles', () => {
   it('shows selection with a shape (leading bar), not colour alone', () => {
     const selected = listItemVariants({ selected: 'true' })
-    expect(selected).toContain('before:bg-primary')
-    expect(selected).toContain('before:w-1')
+    expect(selected).toContain('before:bg-[var(--rfr-list-item-bar-bg,hsl(var(--primary)))]')
+    expect(selected).toContain('before:w-[var(--rfr-list-item-bar-width,0.25rem)]')
     expect(listItemVariants()).toContain('before:bg-transparent')
   })
 
@@ -213,22 +216,54 @@ describe('styles', () => {
   })
 
   it('emphasis bolds the title and puts subtitle and meta in full colour', () => {
-    expect(listItemTitleVariants({ emphasized: 'true' })).toContain('font-bold')
-    expect(listItemSubtitleVariants({ emphasized: 'true' })).toContain('text-foreground')
-    expect(listItemMetaVariants({ emphasized: 'true' })).toContain('text-foreground')
-    expect(listItemSubtitleVariants()).toContain('text-muted-foreground')
-    expect(listItemMetaVariants()).toContain('text-muted-foreground')
+    expect(listItemTitleVariants({ emphasized: 'true' })).toContain('[font-weight:var(--rfr-list-item-font-weight-emphasized,700)]')
+    expect(listItemSubtitleVariants({ emphasized: 'true' })).toContain('text-inherit')
+    expect(listItemMetaVariants({ emphasized: 'true' })).toContain('text-inherit')
+    expect(listItemSubtitleVariants()).toContain('hsl(var(--muted-foreground))')
+    expect(listItemMetaVariants()).toContain('hsl(var(--muted-foreground))')
   })
 
   it('keeps compact rows and the action at a 44px target', () => {
-    expect(listItemContentVariants({ density: 'compact' })).toContain('min-h-11')
-    expect(listItemContentVariants({ density: 'comfortable' })).toContain('min-h-14')
-    expect(listItemActionButtonClass).toContain('size-11')
+    expect(listItemContentVariants({ density: 'compact' })).toContain('min-h-[var(--rfr-list-item-height-compact,2.75rem)]')
+    expect(listItemContentVariants({ density: 'comfortable' })).toContain('min-h-[var(--rfr-list-item-height,3.5rem)]')
+    expect(listItemActionButtonClass).toContain('size-[var(--rfr-list-item-action-size,2.75rem)]')
   })
 
   it('adds the focus-visible ring only to interactive content', () => {
-    expect(listItemContentVariants({ interactive: 'true' })).toContain('focus-visible:ring-2')
-    expect(listItemContentVariants()).not.toContain('focus-visible:ring-2')
-    expect(listItemActionButtonClass).toContain('focus-visible:ring-ring')
+    expect(listItemContentVariants({ interactive: 'true' })).toContain('focus-visible:[outline:2px_solid')
+    expect(listItemContentVariants()).not.toContain('focus-visible:[outline:2px_solid')
+    expect(listItemActionButtonClass).toContain('var(--rfr-list-item-ring,hsl(var(--ring)))')
+  })
+
+  it('keeps the quiet lines readable on the selected fill', () => {
+    const selected = { selected: 'true' } as const
+    expect(listItemSubtitleVariants(selected)).toContain('--rfr-list-item-subtitle-fg-selected')
+    expect(listItemMetaVariants(selected)).toContain('--rfr-list-item-meta-fg-selected')
+    expect(listItemTrailingVariants(selected)).toContain('--rfr-list-item-meta-fg-selected')
+  })
+
+  it('lights up only a row that does something', () => {
+    expect(listItemVariants()).toContain('hover:bg-')
+    expect(listItemVariants({ interactive: 'false' })).not.toContain('hover:bg-')
+  })
+
+  it('reads every custom property it declares, with the fallback it declares', () => {
+    const flags = ['true', 'false'] as const
+    const classes = [
+      ...Object.values(exported).filter((value) => typeof value === 'string'),
+      ...flags.flatMap((selected) => [
+        listItemVariants({ selected }),
+        listItemTrailingVariants({ selected }),
+        listItemMetaVariants({ selected }),
+        listItemSubtitleVariants({ selected }),
+      ]),
+      ...flags.map((emphasized) => listItemTitleVariants({ emphasized })),
+      listItemMetaVariants({ emphasized: 'true' }),
+      listItemContentVariants({ density: 'compact' }),
+      listItemContentVariants(),
+    ].join(' ')
+    for (const { variable, fallback } of Object.values(listItemTokens.tokens)) {
+      expect(classes).toContain(`var(${variable},${fallback})`)
+    }
   })
 })

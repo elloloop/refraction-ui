@@ -44,7 +44,7 @@ void main() {
       await screenMatchesGolden(
         tester,
         'textarea_use_cases_light',
-        customPump: (tester) => tester.pump(),
+        customPump: (tester) => tester.pump(const Duration(seconds: 1)),
       );
 
       await tester.pumpWidgetBuilder(
@@ -60,7 +60,7 @@ void main() {
       await screenMatchesGolden(
         tester,
         'textarea_use_cases_dark',
-        customPump: (tester) => tester.pump(),
+        customPump: (tester) => tester.pump(const Duration(seconds: 1)),
       );
     });
   });

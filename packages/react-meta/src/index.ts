@@ -34,7 +34,7 @@
 // Import via: `import { Form, useForm } from '@refraction-ui/react/form'`
 
 // Class-name helpers, so consumers compose variants the same way components do.
-export { cn, cva } from '@refraction-ui/shared'
+export { cn, cva, isWithinPath } from '@refraction-ui/shared'
 
 // Components (alphabetical)
 export * from '@refraction-ui/react-accordion'
@@ -58,6 +58,7 @@ export * from '@refraction-ui/react-command'
 export {
   CommandInput as StandaloneCommandInput,
   type CommandInputProps as StandaloneCommandInputProps,
+  commandInputTokens,
 } from '@refraction-ui/react-command-input'
 export * from '@refraction-ui/react-composer'
 export * from '@refraction-ui/react-conversation'
@@ -83,6 +84,7 @@ export * from '@refraction-ui/react-search-bar'
 export * from '@refraction-ui/react-sidebar'
 export * from '@refraction-ui/react-sheet'
 export * from '@refraction-ui/react-skeleton'
+export * from '@refraction-ui/react-spinner'
 export * from '@refraction-ui/react-slot'
 export * from '@refraction-ui/react-tabs'
 export * from '@refraction-ui/react-textarea'
@@ -112,6 +114,8 @@ export {
   slideViewerVariants,
   progressBarVariants as slideViewerProgressBarVariants,
   slideTypeBadgeVariants,
+  slideViewerBookmarkVariants,
+  slideViewerNavButtonVariants,
   slideViewerTokens,
 } from '@refraction-ui/react-slide-viewer'
 
@@ -125,6 +129,7 @@ export {
   versionSelectorVariants,
   optionVariants as versionSelectorOptionVariants,
   latestBadgeVariants,
+  versionSelectorTokens,
   type VersionOption,
 } from '@refraction-ui/react-version-selector'
 
@@ -136,8 +141,24 @@ export * from '@refraction-ui/react-resizable-layout'
 // react-app-shell: conflicts with react-sidebar on sidebarVariants, sidebarItemVariants
 export {
   AppShell,
+  useAppShell,
   type AppShellProps,
-      } from '@refraction-ui/react-app-shell'
+  type AppShellConfig,
+  type AppShellState,
+  type AppShellAPI,
+  PageShell,
+  type PageShellProps,
+  type PageShellConfig,
+  AuthShell,
+  type AuthShellProps,
+  type AuthShellConfig,
+  appShellSidebarVariants,
+  appShellTokens,
+  authShellCardVariants,
+  authShellVariants,
+  pageShellFooterGridVariants,
+  pageShellNavVariants,
+} from '@refraction-ui/react-app-shell'
 
 // react-diff-viewer: re-exports sidebarVariants/sidebarItemVariants from its
 // headless core, which clash with react-sidebar's (exported above). Keep the
@@ -160,6 +181,12 @@ export {
   type DiffViewMode,
   type DiffViewerAPI,
   type DiffViewerState,
+  fileStatusVariants,
+  addedCountStyles,
+  deletedCountStyles,
+  diffLineVariants,
+  diffGutterVariants,
+  type DiffLineType,
 } from '@refraction-ui/react-diff-viewer'
 
 // react-avatar: keep as-is (primary source of avatarVariants, AvatarSize)
@@ -171,6 +198,11 @@ export {
   AvatarGroup,
   type AvatarGroupProps,
   type AvatarUser,
+  avatarGroupTokens,
+  avatarGroupVariants,
+  avatarOverflowBadgeVariants,
+  avatarPresenceDotVariants,
+  avatarVariants as avatarGroupAvatarVariants,
 } from '@refraction-ui/react-avatar-group'
 
 export * from '@refraction-ui/react-card'
@@ -188,7 +220,13 @@ export {
   type DatePresetLabels,
   type DatePickerWeekday,
   type DefaultDatePresetOptions,
-    } from '@refraction-ui/react-date-picker'
+  DEFAULT_DATE_PICKER_LABELS,
+  type DatePickerLabels,
+  type DatePickerInvalidReason,
+  datePickerDayVariants,
+  datePickerValueStyles,
+  datePickerTokens,
+} from '@refraction-ui/react-date-picker'
 
 
 export * from '@refraction-ui/react-emoji-picker'
@@ -200,7 +238,9 @@ export * from '@refraction-ui/react-otp-input'
 export {
   PresenceIndicator,
   type PresenceIndicatorProps,
-      STATUS_COLORS as PRESENCE_STATUS_COLORS,
+  presenceDotVariants,
+  presenceIndicatorTokens,
+  STATUS_COLORS as PRESENCE_STATUS_COLORS,
   STATUS_LABELS as PRESENCE_STATUS_LABELS,
 } from '@refraction-ui/react-presence-indicator'
 
@@ -239,7 +279,7 @@ export * from '@refraction-ui/react-social-auth-button'
 export * from '@refraction-ui/react-separator'
 export * from '@refraction-ui/react-empty-state'
 
-// easyloops design-parity wave 1 (Cluster C + D)
+// Design parity, wave 1
 export * from '@refraction-ui/react-wizard'
 export * from '@refraction-ui/react-radial-gauge'
 export * from '@refraction-ui/react-timeline'
@@ -249,7 +289,7 @@ export * from '@refraction-ui/react-terminal'
 export * from '@refraction-ui/react-test-results'
 export * from '@refraction-ui/react-editor-status-bar'
 
-// easyloops design-parity wave 2 (Cluster A — video)
+// Design parity, wave 2 — video
 export * from '@refraction-ui/react-video-tile'
 export * from '@refraction-ui/react-video-grid'
 export * from '@refraction-ui/react-video-stage'
@@ -260,7 +300,7 @@ export * from '@refraction-ui/react-audio-room'
 export * from '@refraction-ui/react-floating-reactions'
 export * from '@refraction-ui/react-pre-call-lobby'
 
-// easyloops design-parity wave 3 (Cluster B — canvas)
+// Design parity, wave 3 — canvas
 export * from '@refraction-ui/react-infinite-canvas'
 export * from '@refraction-ui/react-sticky-note'
 export * from '@refraction-ui/react-flow-editor'
@@ -268,7 +308,7 @@ export * from '@refraction-ui/react-graph-view'
 export * from '@refraction-ui/react-live-cursors'
 export * from '@refraction-ui/react-mini-map'
 
-// easyloops marketing components wave
+// Marketing components
 export * from '@refraction-ui/react-section-head'
 export * from '@refraction-ui/react-stat-grid'
 export * from '@refraction-ui/react-numbered-steps'
@@ -279,7 +319,7 @@ export * from '@refraction-ui/react-browser-chrome-mock'
 export * from '@refraction-ui/react-mastery-bar'
 export * from '@refraction-ui/react-audience-feature-card'
 
-// loopwyse pipeline components
+// Pipeline components
 export * from '@refraction-ui/react-sortable-list'
 export * from '@refraction-ui/react-kanban-board'
 export * from '@refraction-ui/react-slot-picker'

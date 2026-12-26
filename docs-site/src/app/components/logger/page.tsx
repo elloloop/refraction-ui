@@ -12,7 +12,7 @@ const configProps = [
   { name: 'sendSpans', type: 'boolean', default: 'false', description: 'Whether the collector sends finished spans, as span.<name> events.' },
   { name: 'spans', type: '{ serviceName: string }', description: 'Turns on reportCall, measure and the traces of work: calls and work go as OTLP spans of serviceName (release as service.version, environment as deployment.environment), measurements beside the reports. Absent: nothing of them is sent or kept, and work only runs.' },
   { name: 'collector', type: '{ scope?, deliver?, setTimer? }', description: 'The collector\'s seams: the page it listens on, its delivery and its timer. For tests, or an app with its own transport.' },
-  { name: 'enabled', type: 'boolean', default: 'true', description: 'Master kill switch. When false a tree-shakeable noop logger is returned — zero records, no engine import, zero runtime cost.' },
+  { name: 'enabled', type: 'boolean', default: 'true', description: 'Whether telemetry runs at all. When false, every method of the logger does nothing and nothing is sent.' },
   { name: 'minLevel', type: 'LogLevel', default: 'preset', description: 'Records below this level are dropped. Defaults to debug in development, warn in production.' },
   { name: 'sampleRate', type: 'number', default: '1', description: 'Fraction of debug, info and warn records kept, 0..1. error, fatal, exceptions and events are never sampled.' },
   { name: 'sample', type: "Partial<Record<'debug' | 'info' | 'warn', number>>", default: '{}', description: 'Per-level fraction kept; overrides sampleRate for the levels it names.' },
@@ -65,14 +65,17 @@ const providerProps = [
   { name: 'children', type: 'React.ReactNode', description: 'Subtree that gains access to the logger via useLogger / useSpan.' },
 ]
 
-const presetRows = [
-  { name: 'min level', type: 'debug', default: 'warn', description: 'development emits everything; production drops below warn.' },
-  { name: 'sample rate', type: '1', default: '1', description: 'Both keep every record by default; error, fatal, exceptions and events are never sampled.' },
-  { name: 'console output', type: 'pretty', default: 'off', description: 'development prints human-readable lines; production prints nothing unless console: true (then structured JSON).' },
+const errorBoundaryProps = [
+  { name: 'fallback', type: 'React.ReactNode | ((error: Error, reset: () => void) => React.ReactNode)', description: 'What is shown in place of the children after an error. A function also gets `reset`, which shows the children again.' },
+  { name: 'context', type: 'LogContext', description: 'Added to the reported exception, after `source`.' },
+  { name: 'onError', type: '(error: Error, info: React.ErrorInfo) => void', description: 'Called once the error has been reported.' },
 ]
 
-const installCode = `# everything ships in the React meta (headless core included)
-pnpm add @refraction-ui/react`
+const presetRows = [
+  { name: 'Lowest level kept', development: 'debug', production: 'warn' },
+  { name: 'Share of records kept', development: 'All', production: 'All' },
+  { name: 'Console', development: 'Lines to read', production: 'Off; JSON with console: true' },
+]
 
 const quickStartCode = `import { createTelemetry } from '@refraction-ui/react'
 
@@ -80,10 +83,11 @@ const quickStartCode = `import { createTelemetry } from '@refraction-ui/react'
 export const telemetry = createTelemetry({
   app: 'interview-service',
   env: process.env.NODE_ENV === 'production' ? 'production' : 'development',
-  endpoint: process.env.NEXT_PUBLIC_TELEMETRY_ENDPOINT, // optional
-  sample: { debug: 0 },                                  // optional
-  redactKeys: ['password', 'token', 'authorization'],    // optional
-  enabled: true,                                         // optional (default true)
+  // Set all three to send records to a receiver.
+  endpoint: process.env.NEXT_PUBLIC_TELEMETRY_ENDPOINT,
+  release: process.env.NEXT_PUBLIC_RELEASE,
+  environment: 'prod',
+  redactKeys: ['password', 'token', 'authorization'],
 })
 
 telemetry.warn('rate limited', { route: '/v1/answer' })
@@ -102,19 +106,19 @@ try {
 
 await telemetry.flush()`
 
-const devProdCode = `// Zero-config dev: no endpoint -> console-only, pretty, level=debug, sync.
+const devProdCode = `// In development every record is printed as a line to read.
 const dev = createTelemetry({ app: 'studio', env: 'development' })
-dev.debug('cache miss', { key: 'user:42' }) // printed immediately, pretty
+dev.debug('cache miss', { key: 'user:42' }) // printed
 
-// Production: level>=warn, no console output. Same call sites,
-// different runtime behavior — no code changes needed. Batching and
-// delivery on page exit belong to the network sink, not the logger.
+// In production, warn and above are sent and nothing is printed.
 const prod = createTelemetry({
   app: 'studio',
   env: 'production',
-  endpoint: 'https://collector.example/ingest',
+  endpoint: 'https://telemetry.example.com/collect',
+  release: '1.4.2',
+  environment: 'prod',
 })
-prod.debug('cache miss')             // dropped (below warn)
+prod.debug('cache miss') // dropped: below warn
 prod.error('checkout failed', { orderId: 'o-9' }) // never sampled`
 
 const collectorCode = `const telemetry = createTelemetry({
@@ -131,7 +135,7 @@ telemetry.exception(error, { source: 'render' }) // batched, sent within 5 secon
 const callSpansCode = `const telemetry = createTelemetry({
   app: 'notes',
   env: 'production',
-  endpoint: 'https://collector.example/collect',
+  endpoint: 'https://telemetry.example.com/collect',
   release: '1.4.2+abcdef1',
   environment: 'prod',
   spans: { serviceName: 'notes-web' },
@@ -192,16 +196,13 @@ telemetry.exception(new TypeError('cannot read items'), { source: 'render' })
 
 telemetry.event('rpc_failed', { service: 'notes', code: 'unavailable' })`
 
-const killSwitchCode = `// enabled: false returns a tree-shakeable noop logger. Every method is a
-// no-op, no engine is ever imported, and bundlers can drop the call sites.
-// Zero runtime cost — the ideal "logging off in this build" switch.
-const telemetry = createTelemetry({
+const killSwitchCode = `const telemetry = createTelemetry({
   app: 'interview-service',
   env: 'production',
-  enabled: process.env.NEXT_PUBLIC_TELEMETRY !== 'off', // flip per build/env
+  enabled: process.env.NEXT_PUBLIC_TELEMETRY !== 'off', 
 })
 
-// When disabled these compile and run, but emit nothing and cost nothing:
+// When it is off, these run and do nothing:
 telemetry.info('app booted')
 telemetry.child({ sessionId: 's-1' }).warn('slow turn')
 telemetry.startSpan('noop-span').end()
@@ -210,14 +211,15 @@ await telemetry.flush() // resolves immediately`
 const providerCode = `// app/providers.tsx
 'use client'
 
-import { TelemetryProvider } from '@refraction-ui/react'
-import { createTelemetry } from '@refraction-ui/react'
+import { createTelemetry, TelemetryProvider } from '@refraction-ui/react'
 
-// Created once at module scope — never re-created on render.
+// Made once, outside the component.
 const telemetry = createTelemetry({
   app: 'interview-app',
   env: process.env.NODE_ENV === 'production' ? 'production' : 'development',
   endpoint: process.env.NEXT_PUBLIC_TELEMETRY_ENDPOINT,
+  release: process.env.NEXT_PUBLIC_RELEASE,
+  environment: 'prod',
 })
 
 export function Providers({ children }: { children: React.ReactNode }) {
@@ -268,10 +270,10 @@ const errorBoundaryCode = `// app/providers.tsx
 'use client'
 
 import {
-  TelemetryProvider,
+  createTelemetry,
   TelemetryErrorBoundary,
+  TelemetryProvider,
 } from '@refraction-ui/react'
-import { createTelemetry } from '@refraction-ui/react'
 
 const telemetry = createTelemetry({ app: 'interview-app', env: 'production' })
 
@@ -289,15 +291,28 @@ export function Providers({ children }: { children: React.ReactNode }) {
   )
 }`
 
+const astroCode = `// src/middleware.ts
+import { defineMiddleware } from 'astro:middleware'
+import { createTelemetryMiddleware } from '@refraction-ui/astro'
+
+export const onRequest = defineMiddleware(
+  createTelemetryMiddleware({
+    app: 'web',
+    env: 'production',
+    endpoint: 'https://telemetry.example.com/collect',
+    release: import.meta.env.PUBLIC_RELEASE,
+    environment: 'prod',
+  }),
+)`
+
 const aiInterviewCode = `'use client'
 
 import { useEffect } from 'react'
 import { useLogger } from '@refraction-ui/react'
 
 /**
- * AI interview / live meeting: a long-lived session with many nested,
- * overlapping async spans. Child loggers thread sessionId / interviewId /
- * turnId onto every record and span so a whole interview is one query.
+ * One interview: many steps inside each other. Child loggers put interviewId
+ * and turnId on every record and span, so one query finds all of it.
  */
 export function useInterviewTelemetry(interviewId: string) {
   const log = useLogger('ai-interview')
@@ -365,16 +380,16 @@ export default function LoggerPage() {
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">Library</span>
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">Library</span>
           <span className="inline-flex items-center rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">Headless</span>
           <span className="inline-flex items-center rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">React</span>
+          <span className="inline-flex items-center rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">Astro</span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Logger / Telemetry</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          A headless, vendor-neutral telemetry core that makes logging trivial for complex async
-          flows — AI interviews, live meetings, streaming pipelines. No third-party SDK: every record
-          passes through your policy before any sink sees it. Mirrors the
-          {' '}<code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">@refraction-ui/ai</code> provider pattern.
+          Logs, timings and errors from your app, with the context of the flow they belong to. Records go to
+          a receiver that speaks Grafana Faro, or anywhere through a sink of your own, and none leaves before your
+          policy has seen it. No third-party SDK is needed.
         </p>
       </div>
 
@@ -382,11 +397,6 @@ export default function LoggerPage() {
       <section className="space-y-3">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
         <InstallCommand frameworkPackages={{ react: '@refraction-ui/react', astro: '@refraction-ui/astro' }} />
-        <p className="text-sm text-muted-foreground">
-          The headless logger core is re-exported from <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">@refraction-ui/react</code> — no separate install needed,
-          and no third-party package is involved.
-        </p>
-        <CodeBlock code={installCode} language="bash" />
       </section>
 
       <div className="h-px bg-border" />
@@ -395,8 +405,8 @@ export default function LoggerPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">createTelemetry</h2>
         <p className="text-sm text-muted-foreground">
-          The entire core public surface is a single factory. It returns a <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">Telemetry</code> —
-          which <em>is</em> a logger bound to an empty root context, plus sink management.
+          One function makes everything. What it returns is a logger that can also add and remove the places
+          records go to.
         </p>
         <CodeBlock code={quickStartCode} />
         <h3 className="text-base font-semibold tracking-tight text-foreground pt-2">Config</h3>
@@ -407,12 +417,37 @@ export default function LoggerPage() {
 
       {/* Dev vs prod */}
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Development vs Production</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Development and production</h2>
         <p className="text-sm text-muted-foreground">
-          The <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">env</code> field selects a
-          behavior preset. Call sites never change — only the runtime behavior does.
+          The <code className="text-xs bg-muted px-1 rounded-sm">env</code> setting picks
+          the defaults. The calls in your code stay the same.
         </p>
-        <PropsTable props={presetRows.map((r) => ({ name: r.name, type: `dev: ${r.type}`, default: `prod: ${r.default}`, description: r.description }))} />
+        <div className="overflow-x-auto rounded-[var(--card-radius,var(--radius))] border border-border bg-card">
+          <table className="w-full text-sm">
+            <caption className="sr-only">Defaults in development and in production</caption>
+            <thead className="border-b border-border">
+              <tr>
+                {['Default', 'Development', 'Production'].map((title) => (
+                  <th key={title} scope="col" className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">
+                    {title}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {presetRows.map((row) => (
+                <tr key={row.name} className="align-top">
+                  <th scope="row" className="px-4 py-3 text-left font-medium text-foreground">{row.name}</th>
+                  <td className="px-4 py-3 text-muted-foreground">{row.development}</td>
+                  <td className="px-4 py-3 text-muted-foreground">{row.production}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          If you lower the share kept, errors, fatal records, exceptions and events are still all kept.
+        </p>
         <CodeBlock code={devProdCode} />
       </section>
 
@@ -422,22 +457,33 @@ export default function LoggerPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Sending to a receiver</h2>
         <p className="text-sm text-muted-foreground">
-          With <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">endpoint</code>,{' '}
-          <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">release</code> and{' '}
-          <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">environment</code>, the
-          collector sink sends records to a browser receiver in Faro&apos;s payload shape, with no third-party
-          code. Reports wait up to 5 seconds and go 20 to a request. The same report, for a log line the same
-          level, name and details, goes once a minute: its copies are counted, and when the minute ends the
-          last one goes, with <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">repeated</code>{' '}
-          saying how many more there were. One log name sends at most 10 different lines a minute at each
-          level; those past it are counted together in the same way. A receiver that cannot be reached is paused (30 seconds, doubling to 5 minutes)
-          and what it missed is counted in a <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">diagnostics_dropped</code> event.
-          A failed request is retried once while the page is open. When the page is hidden or closed,
-          what is waiting or counted goes at once, kept alive and within the browser&apos;s keepalive budget: stacks are
-          cut, then reports are dropped and counted in the same request, rather than sent as requests the
-          browser would cancel.
+          With <code className="text-xs bg-muted px-1 rounded-sm">endpoint</code>,{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">release</code> and{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">environment</code>, the
+          logger sends records to a browser receiver, in the payload shape of Grafana Faro.
         </p>
         <CodeBlock code={collectorCode} />
+        <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
+          <li>Reports wait up to 5 seconds and go 20 to a request.</li>
+          <li>
+            The same report goes once a minute. Its copies are counted, and when the minute ends the last one goes,
+            with <code className="text-xs bg-muted px-1 rounded-sm">repeated</code> saying how many more there were. For a log line,
+            the same means the same level, name and details.
+          </li>
+          <li>
+            One log name sends at most 10 different lines a minute at each level. Those past it are counted together
+            in the same way.
+          </li>
+          <li>
+            A failed request is retried once while the page is open. A receiver that cannot be reached is paused, for
+            30 seconds at first and up to 5 minutes, and what it missed is counted in a{' '}
+            <code className="text-xs bg-muted px-1 rounded-sm">diagnostics_dropped</code> event.
+          </li>
+          <li>
+            When the page is hidden or closed, what is waiting or counted goes at once, within what the browser lets a
+            closing page send: stacks are cut first, then reports are dropped and counted in the same request.
+          </li>
+        </ul>
       </section>
 
       <div className="h-px bg-border" />
@@ -446,19 +492,28 @@ export default function LoggerPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Call spans and timings</h2>
         <p className="text-sm text-muted-foreground">
-          With <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">spans</code>, the
-          collector also sends the calls an app reports as OTLP client spans, in OTLP&apos;s JSON encoding under
-          the body&apos;s <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">traces</code> key,
-          and its timings under <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">measurements</code>,
-          written by hand with no tracing library. A span&apos;s attributes pass the policy, then the base
-          context&apos;s screen is added. Spans wait in a queue of their own, 100 long, so they never take a
-          report&apos;s place; past it the oldest is dropped and counted. A request carries up to 20 reports,
-          50 spans and 20 measurements. It goes on the 5 second timer, or as soon as 50 spans wait, so a
-          screen that makes many calls at once does not overrun the queue: at most 4 such early requests are
-          in flight, and none is made while a failed request waits for its retry or sending is paused. A
-          closing page sends reports first, then the spans that still fit.
+          With <code className="text-xs bg-muted px-1 rounded-sm">spans</code>, the
+          logger also sends the calls your app reports, as OTLP client spans, and its timings. No tracing library
+          is needed.
         </p>
         <CodeBlock code={callSpansCode} />
+        <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
+          <li>
+            Spans go as OTLP JSON under the body&apos;s <code className="text-xs bg-muted px-1 rounded-sm">traces</code> key, and
+            timings under <code className="text-xs bg-muted px-1 rounded-sm">measurements</code>.
+          </li>
+          <li>A span&apos;s attributes pass the policy, then the base context&apos;s screen is added.</li>
+          <li>
+            Spans wait in a queue of their own, 100 long, so they never take a report&apos;s place. Past that the
+            oldest is dropped and counted.
+          </li>
+          <li>
+            A request carries up to 20 reports, 50 spans and 20 measurements. It goes every 5 seconds, or as soon as
+            50 spans wait. At most 4 such early requests are under way at once, and none is made while a failed
+            request waits for its retry or sending is paused.
+          </li>
+          <li>A closing page sends reports first, then the spans that still fit.</li>
+        </ul>
       </section>
 
       <div className="h-px bg-border" />
@@ -467,17 +522,17 @@ export default function LoggerPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Work</h2>
         <p className="text-sm text-muted-foreground">
-          <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">work</code> wraps a piece of the app&apos;s work once
+          <code className="text-xs bg-muted px-1 rounded-sm">work</code> wraps a piece of the app&apos;s work once
           and sends one trace of it, an OTLP internal span beside the call spans: how long it took, whether it
-          failed (it threw, or called <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">fail()</code>),
+          failed (it threw, or called <code className="text-xs bg-muted px-1 rounded-sm">fail()</code>),
           the screen, and the worst it logged. A cancellation the policy ignores sends nothing. Lines written
-          with <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">work.log</code> also carry the
-          trace&apos;s id in <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">work_trace_id</code>.
+          with <code className="text-xs bg-muted px-1 rounded-sm">work.log</code> also carry the
+          trace&apos;s id in <code className="text-xs bg-muted px-1 rounded-sm">work_trace_id</code>.
         </p>
         <p className="text-sm text-muted-foreground">
           The result or error always comes back unchanged, and no failure inside telemetry reaches the app.
-          Without <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">spans</code>, or under a
-          name the policy refuses, the work runs, its log still logs, and <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">work.traceId</code>{' '}
+          Without <code className="text-xs bg-muted px-1 rounded-sm">spans</code>, or under a
+          name the policy refuses, the work runs, its log still logs, and <code className="text-xs bg-muted px-1 rounded-sm">work.traceId</code>{' '}
           is undefined. On the no-op logger, which the hooks give outside a provider, the work runs and its log
           logs nothing.
         </p>
@@ -490,11 +545,11 @@ export default function LoggerPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">What may leave the app</h2>
         <p className="text-sm text-muted-foreground">
-          The <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">policy</code> decides
+          The <code className="text-xs bg-muted px-1 rounded-sm">policy</code> decides
           what a record may carry. It runs inside the telemetry instance, before any sink, so every way a
           record is made obeys it. Every value and message is scrubbed of URL secrets, credentials, JWTs,
           email addresses and phone numbers, and cut short; a refused key is left out and listed in{' '}
-          <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">refused_keys</code>.
+          <code className="text-xs bg-muted px-1 rounded-sm">refused_keys</code>.
         </p>
         <PropsTable props={policyProps} />
         <CodeBlock code={policyCode} />
@@ -504,11 +559,11 @@ export default function LoggerPage() {
 
       {/* Kill switch */}
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Kill Switch</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Turning it off</h2>
         <p className="text-sm text-muted-foreground">
-          <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">enabled: false</code> returns a
-          tree-shakeable noop logger: zero emissions, no engine import, zero runtime cost. Wire it to a
-          build-time flag or environment variable to turn telemetry fully off without touching call sites.
+          <code className="text-xs bg-muted px-1 rounded-sm">enabled: false</code> gives a
+          logger whose methods do nothing. Set it from an environment variable to turn telemetry off for a build,
+          without touching the calls in your code.
         </p>
         <CodeBlock code={killSwitchCode} />
       </section>
@@ -520,8 +575,8 @@ export default function LoggerPage() {
         <h2 className="text-xl font-semibold tracking-tight text-foreground">React: TelemetryProvider</h2>
         <p className="text-sm text-muted-foreground">
           Create the telemetry instance once at module scope and pass it to{' '}
-          <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">TelemetryProvider</code>.
-          Everything below gets the logger through hooks — no prop drilling.
+          <code className="text-xs bg-muted px-1 rounded-sm">TelemetryProvider</code>.
+          Everything inside it gets the logger from hooks.
         </p>
         <CodeBlock code={providerCode} />
         <h3 className="text-base font-semibold tracking-tight text-foreground pt-2">TelemetryProvider Props</h3>
@@ -531,8 +586,8 @@ export default function LoggerPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">React: useLogger(scope)</h2>
         <p className="text-sm text-muted-foreground">
-          <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">useLogger(scope)</code> returns a
-          child logger bound to <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">{'{ scope }'}</code>,
+          <code className="text-xs bg-muted px-1 rounded-sm">useLogger(scope)</code> returns a
+          child logger bound to <code className="text-xs bg-muted px-1 rounded-sm">{'{ scope }'}</code>,
           stable across renders. Use one scope per component or feature.
         </p>
         <CodeBlock code={useLoggerCode} />
@@ -541,9 +596,9 @@ export default function LoggerPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">React: useSpan()</h2>
         <p className="text-sm text-muted-foreground">
-          <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">useSpan()</code> returns a stable
-          <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">startSpan</code> bound to the
-          provider&apos;s logger — ideal for timing one-off async actions inside event handlers.
+          <code className="text-xs bg-muted px-1 rounded-sm">useSpan()</code> returns a stable{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">startSpan</code> bound to the
+          provider&apos;s logger, for timing something an event handler starts.
         </p>
         <CodeBlock code={useSpanCode} />
       </section>
@@ -552,25 +607,40 @@ export default function LoggerPage() {
         <h2 className="text-xl font-semibold tracking-tight text-foreground">React: TelemetryErrorBoundary</h2>
         <p className="text-sm text-muted-foreground">
           A React error boundary that reports any thrown render error as an exception
-          (<code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">source: &apos;render&apos;</code> plus its
-          {' '}<code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">context</code> prop, through the policy)
+          (<code className="text-xs bg-muted px-1 rounded-sm">source: &apos;render&apos;</code> plus its
+          {' '}<code className="text-xs bg-muted px-1 rounded-sm">context</code> prop, through the policy)
           via the nearest provider, then renders a fallback.
         </p>
         <CodeBlock code={errorBoundaryCode} />
+        <h3 className="text-base font-semibold tracking-tight text-foreground pt-2">TelemetryErrorBoundary Props</h3>
+        <PropsTable props={errorBoundaryProps} />
+      </section>
+
+      <div className="h-px bg-border" />
+
+      {/* Astro */}
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Astro: createTelemetryMiddleware</h2>
+        <p className="text-sm text-muted-foreground">
+          Times every request on the server and records its status and any error. Pages and endpoints find a logger for
+          the request in <code className="text-xs bg-muted px-1 rounded-sm">Astro.locals.telemetry</code>.
+        </p>
+        <CodeBlock code={astroCode} />
       </section>
 
       <div className="h-px bg-border" />
 
       {/* AI interview / live meeting async spans */}
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">AI Interview / Live Meeting (async spans)</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Long sessions with many steps</h2>
         <p className="text-sm text-muted-foreground">
-          The reason this library exists: long-lived sessions with many nested, overlapping async
-          spans. Child loggers thread <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">sessionId</code> /{' '}
-          <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">interviewId</code> /{' '}
-          <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">turnId</code> onto every record
-          and span, so an entire interview — speech-to-text, the LLM answer, text-to-speech — is one
-          query in your collector. Unmount mid-turn closes the session span and flushes.
+          An interview or a live meeting runs for a long time, with many steps inside each other. Child
+          loggers put <code className="text-xs bg-muted px-1 rounded-sm">sessionId</code> /{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">interviewId</code> /{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">turnId</code> on every record
+          and span, so one query in your receiver finds a whole interview: the speech that was recognised, the
+          model&apos;s answer and the voice that read it. Leaving in the middle of a turn ends the session&apos;s span
+          and sends what is waiting.
         </p>
         <CodeBlock code={aiInterviewCode} />
       </section>

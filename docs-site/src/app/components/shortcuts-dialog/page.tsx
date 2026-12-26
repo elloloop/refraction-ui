@@ -4,18 +4,19 @@ import { CodeBlock } from '@/components/code-block'
 import { InstallCommand } from '@/components/install-command'
 
 const code = 'text-xs bg-muted px-1 rounded'
+const leadCode = 'text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md'
 
 const shortcutsDialogProps = [
   {
     name: 'open',
     type: 'boolean',
-    description: 'Controlled open state.',
+    description: 'Whether it is open, when your page keeps that. Goes with `onOpenChange`.',
   },
   {
     name: 'defaultOpen',
     type: 'boolean',
     default: 'false',
-    description: 'Initial open state when uncontrolled.',
+    description: 'Whether it is open at first, when the dialog keeps that itself.',
   },
   {
     name: 'onOpenChange',
@@ -36,10 +37,10 @@ const shortcutsDialogProps = [
   },
   {
     name: 'registry',
-    type: 'ShortcutsDialogRegistrySource',
+    type: '{ subscribe, getSnapshot, getServerSnapshot? }',
     default: 'globalShortcutRegistry',
     description:
-      'Where registered shortcuts come from: `{ subscribe, getSnapshot, getServerSnapshot? }`. The default is the registry `useShortcut` fills.',
+      'Where registered shortcuts come from. The default is the registry `useShortcut` fills. The exported type is `ShortcutsDialogRegistrySource`.',
   },
   {
     name: 'openShortcut',
@@ -95,17 +96,23 @@ const useShortcutOptions = [
 
 const usageCode = `import { ShortcutsDialog, useShortcut, Button } from '@refraction-ui/react'
 
-function Inbox() {
+export function Inbox({ archive, openSearch }: { archive: () => void; openSearch: () => void }) {
   // Registered shortcuts with a description are listed automatically.
   useShortcut({ shortcut: 'Alt+E', description: 'Archive', group: 'Messages', onTrigger: archive })
   useShortcut({ action: 'search', onTrigger: openSearch }) // listed as "Search"
 
   return (
-    <>
-      {/* Opens on ⌘/ or Ctrl+/ and ?, or from the trigger. */}
-      <ShortcutsDialog trigger={<Button variant="outline">Keyboard shortcuts</Button>} />
-    </>
+    // Opens on ⌘/ or Ctrl+/ and ?, or from the trigger.
+    <ShortcutsDialog trigger={<Button variant="outline">Keyboard shortcuts</Button>} />
   )
+}`
+
+const brandCode = `/* Once for the whole app, or on one dialog through its style or class. */
+:root {
+  --rfr-shortcuts-dialog-width: 36rem;
+  --rfr-shortcuts-dialog-row-padding-y: 0.625rem;
+  --rfr-shortcuts-dialog-heading-fg: hsl(var(--foreground));
+  --rfr-dialog-radius: 1.25rem;
 }`
 
 export default function ShortcutsDialogPage() {
@@ -113,28 +120,38 @@ export default function ShortcutsDialogPage() {
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
-        <h1 className="text-3xl font-bold tracking-tight text-foreground">ShortcutsDialog</h1>
+        <h1 className="text-3xl font-bold tracking-tight text-foreground">Shortcuts Dialog</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          One place that lists every keyboard shortcut, generated from the shortcuts actually
-          registered with <code className={code}>useShortcut</code>. Rows are grouped, searchable by
-          action or key, and printed with platform-aware <code className={code}>Keycap</code>s. It
-          opens on ⌘/ (Ctrl+/) and <code className={code}>?</code>.
+          One place that lists every keyboard shortcut of your app, made from the ones{' '}
+          <code className={leadCode}>useShortcut</code> has registered. They come in groups, can be searched by action or
+          key, and show the keys of the reader’s own keyboard.
         </p>
       </div>
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Registered shortcuts</h2>
         <p className="text-sm text-muted-foreground">
-          This demo registers four shortcuts with <code className={code}>useShortcut</code>. Each is
-          listed live under its <code className={code}>group</code>, and dropped when its component
-          unmounts. Try them, then press <code className={code}>?</code>.
+          This inbox registers four shortcuts with <code className={code}>useShortcut</code>. Each one is listed under its{' '}
+          <code className={code}>group</code> for as long as its component is on the page.
         </p>
         <ShortcutsDialogExamples section="basic" />
       </section>
+
+      <section className="space-y-3">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
+        <InstallCommand frameworkPackages={{ react: '@refraction-ui/react' }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
+        <CodeBlock frameworks={{ react: usageCode }} />
+      </section>
+
+      <div className="h-px bg-border" />
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Sane defaults</h2>
@@ -194,14 +211,16 @@ export default function ShortcutsDialogPage() {
         </ul>
       </section>
 
-      <section className="space-y-3">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
-        <InstallCommand frameworkPackages={{ react: '@refraction-ui/react' }} />
-      </section>
+      <div className="h-px bg-border" />
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
-        <CodeBlock frameworks={{ react: usageCode }} />
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          Width, room, headings, rows, lines and the close button are custom properties. Each one left out follows the
+          theme; <code className={code}>shortcutsDialogTokens</code> lists them all. The panel reads those of Dialog and
+          the search field those of Input.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <div className="h-px bg-border" />

@@ -39,7 +39,7 @@ const sandboxFrameProps = [
     name: 'themeTokens',
     type: 'Record<string, string>',
     description:
-      'Theme tokens (name without `--` → value) passed into the frame as CSS custom properties. When omitted, the host’s resolved tokens are read and re-read when the theme changes.',
+      'Theme tokens (name without `--` → value) passed into the frame as CSS custom properties. When omitted, the host’s resolved tokens are read, with the custom properties of the frame itself, and re-read when the theme changes.',
   },
   {
     name: 'maxHeight',
@@ -72,74 +72,74 @@ const sandboxFrameProps = [
 
 const blockedRows: { what: string; how: string; why: string }[] = [
   {
-    what: 'Scripts in the HTML (inline, external, event handlers, javascript: URLs)',
-    how: 'sandbox without allow-scripts; with allowScripts, CSP script-src accepts only the injected reporter’s nonce plus any explicit https hosts or hashes you list in csp.scriptSrc — wildcards, schemes and keywords are refused',
+    what: 'Scripts in the HTML: inline, external, event handlers and `javascript:` addresses',
+    how: 'The sandbox has no `allow-scripts`. With `allowScripts`, the `script-src` of the CSP takes only the nonce of the injected reporter, and the `https` hosts and hashes you list in `csp.scriptSrc`.',
     why: 'Untrusted script could read the page, phish inside the frame or abuse your users’ sessions.',
   },
   {
-    what: 'Access to your origin (cookies, storage, the parent DOM)',
-    how: 'No allow-same-origin: the frame has an opaque origin',
-    why: 'Same-origin content could read your cookies, localStorage and DOM. Scripts plus same-origin is refused outright — that combination lets the frame remove its own sandbox.',
+    what: 'Access to your origin: cookies, storage, the DOM around the frame',
+    how: 'There is no `allow-same-origin`: the frame has an opaque origin.',
+    why: 'Scripts together with the same origin are refused outright. The frame could then remove its own sandbox.',
   },
   {
-    what: 'Network requests: fetch, XHR, WebSocket, EventSource, beacons',
-    how: "CSP default-src 'none' (connect-src falls back to it)",
-    why: 'Stops data exfiltration and tracking.',
+    what: 'Network requests: `fetch`, XHR, WebSocket, EventSource, beacons',
+    how: "`default-src 'none'`, which `connect-src` falls back to",
+    why: 'Nothing leaves the message, and nothing tracks its reader.',
   },
   {
     what: 'Remote images, media and fonts',
-    how: 'CSP img-src data: only; media-src and font-src none (configurable via csp)',
-    why: 'A remote image is a tracking pixel: it tells the sender who opened the message, when, and from which IP.',
+    how: '`img-src data:` only, and no `media-src` or `font-src`. `csp` changes them.',
+    why: 'A remote image is a tracking pixel: it tells the sender who opened the message, when, and from which address.',
   },
   {
-    what: 'Remote stylesheets and @import',
-    how: "CSP style-src 'unsafe-inline' only",
-    why: 'Inline styles keep email-like HTML looking right; remote CSS could fetch tracking URLs.',
+    what: 'Remote stylesheets and `@import`',
+    how: "`style-src 'unsafe-inline'` only",
+    why: 'Inline styles keep an email looking right. Remote CSS could load tracking addresses.',
   },
   {
-    what: 'Nested frames, <object>, <embed>, workers',
-    how: "CSP default-src 'none' (frame-src, object-src, worker-src fall back to it)",
+    what: 'Nested frames, `<object>`, `<embed>` and workers',
+    how: "`default-src 'none'`, which `frame-src`, `object-src` and `worker-src` fall back to",
     why: 'Each would load and run content outside these rules.',
   },
   {
-    what: 'Form submission',
-    how: "sandbox without allow-forms, and CSP form-action 'none'",
+    what: 'Sending a form',
+    how: "The sandbox has no `allow-forms`, and the CSP says `form-action 'none'`.",
     why: 'A fake login form could post credentials anywhere.',
   },
   {
-    what: '<base href> hijacking',
-    how: "CSP base-uri 'none'",
-    why: 'Would silently retarget every relative URL.',
+    what: 'Changing where links start with `<base href>`',
+    how: "`base-uri 'none'`",
+    why: 'It would silently redirect every relative address.',
   },
   {
     what: 'Popups and new tabs',
-    how: 'sandbox without allow-popups; links default to target="_blank", so they are inert',
-    why: 'Prevents pop-up spam and phishing windows. Opt in with permissions.',
+    how: 'The sandbox has no `allow-popups`. Links default to `target="_blank"`, so they do nothing.',
+    why: 'It prevents popup spam and phishing windows. Opt in with `permissions`.',
   },
   {
-    what: 'Navigating your page (top navigation)',
-    how: 'sandbox without allow-top-navigation (not grantable)',
-    why: 'Would let the message redirect your whole app to a phishing page.',
+    what: 'Taking your page somewhere else',
+    how: 'The sandbox has no `allow-top-navigation`, and it cannot be granted.',
+    why: 'The message could send your whole app to a phishing page.',
   },
   {
-    what: 'Navigating the frame itself (self-targeted links, meta refresh)',
-    how: 'A second load event from the same iframe removes it and shows an error with “Reload preview”',
+    what: 'Taking the frame itself somewhere else: links to itself, `<meta>` refresh',
+    how: 'A second `load` event from the same iframe removes it, and an error with “Reload preview” takes its place.',
     why: 'The new page would not carry this CSP. The sandbox still applies to it until it is removed.',
   },
   {
-    what: 'Downloads, modals, pointer lock, presentation',
-    how: 'sandbox defaults (not grantable)',
-    why: 'Drive-by downloads and alert() loops are abuse vectors.',
+    what: 'Downloads, modals, pointer lock and presentation',
+    how: 'The sandbox leaves them out, and they cannot be granted.',
+    why: 'Downloads nobody asked for and endless `alert()` boxes are ways to abuse a reader.',
   },
   {
-    what: 'Camera, microphone, geolocation and other powerful features',
-    how: 'Permissions Policy denies them to cross-origin (opaque-origin) frames by default',
-    why: 'Untrusted content must never prompt for device access.',
+    what: 'Camera, microphone, location and other powerful features',
+    how: 'The browser denies them to frames from another origin.',
+    why: 'Untrusted content must never ask for a device.',
   },
   {
-    what: 'Referrer leakage',
-    how: 'referrerpolicy="no-referrer" plus a no-referrer meta in the document',
-    why: 'Any allowed request would otherwise reveal your page URL.',
+    what: 'The address of your page',
+    how: '`referrerpolicy="no-referrer"` on the iframe, and the same in a `<meta>` of the document',
+    why: 'Any request you allow would otherwise carry it.',
   },
 ]
 
@@ -159,23 +159,37 @@ export function MessageBody({ message }: { message: { subject: string; html: str
   )
 }`
 
+const brandCode = `/* Once for the whole app, or on any element around some frames. */
+:root {
+  --rfr-sandbox-frame-bg: hsl(var(--card));
+  --rfr-sandbox-frame-fg: hsl(var(--card-foreground));
+  --rfr-sandbox-frame-radius: 0;
+  --rfr-sandbox-frame-border-width: 2px;
+  --rfr-sandbox-frame-padding: 1.5rem;
+  --rfr-sandbox-frame-font-size: 0.875rem;
+}`
+
 function Code({ children }: { children: React.ReactNode }) {
   return <code className="text-xs bg-muted px-1 rounded">{children}</code>
 }
+
+/** Text with its `code` in the look of code. */
+const withCode = (text: string) =>
+  text.split('`').map((part, i) => (i % 2 ? <Code key={i}>{part}</Code> : part))
 
 export default function SandboxFramePage() {
   return (
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Sandbox Frame</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
           Shows untrusted HTML — emails, rich message bodies, generated previews — in a locked-down{' '}
-          <Code>srcdoc</Code> iframe: an opaque-origin sandbox, a strict Content-Security-Policy, your theme
+          <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">srcdoc</code> iframe: an opaque-origin sandbox, a strict Content-Security-Policy, your theme
           tokens, and a height cap with an expand control.
         </p>
       </div>
@@ -189,6 +203,18 @@ export default function SandboxFramePage() {
         </p>
         <SandboxFrameExamples section="basic" />
       </section>
+
+      <section className="space-y-3">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
+        <InstallCommand frameworkPackages={{ react: '@refraction-ui/react' }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
+        <CodeBlock frameworks={{ react: usageCode }} />
+      </section>
+
+      <div className="h-px bg-border" />
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Auto-height (scripts opt-in)</h2>
@@ -204,6 +230,26 @@ export default function SandboxFramePage() {
           height. Scripts on gives exact heights while keeping the frame cross-origin; it is refused together with{' '}
           <Code>allow-same-origin</Code>, because a same-origin script can remove its own sandbox.
         </p>
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Hostile HTML</h2>
+        <p className="text-sm text-muted-foreground">
+          The message below contains an inline script, a tracking pixel, a form, an <Code>onerror</Code> handler and
+          a nested frame. Scripts are allowed here (for auto-height) and still none of them work.
+        </p>
+        <SandboxFrameExamples section="hostile" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Loading and error states</h2>
+        <p className="text-sm text-muted-foreground">
+          While the document loads the frame shows a “Loading preview…” status and <Code>aria-busy</Code>. If the
+          content navigates the frame away from its own document (a self-targeted link, or here a{' '}
+          <Code>&lt;meta http-equiv=&quot;refresh&quot;&gt;</Code>), the frame is removed and replaced by an alert with
+          “Reload preview”.
+        </p>
+        <SandboxFrameExamples section="states" />
       </section>
 
       <section className="space-y-4">
@@ -230,43 +276,23 @@ export default function SandboxFramePage() {
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Hostile HTML</h2>
-        <p className="text-sm text-muted-foreground">
-          The message below contains an inline script, a tracking pixel, a form, an <Code>onerror</Code> handler and
-          a nested frame. Scripts are allowed here (for auto-height) and still none of them work.
-        </p>
-        <SandboxFrameExamples section="hostile" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Loading and error states</h2>
-        <p className="text-sm text-muted-foreground">
-          While the document loads the frame shows a “Loading preview…” status and <Code>aria-busy</Code>. If the
-          content navigates the frame away from its own document (a self-targeted link, or here a{' '}
-          <Code>&lt;meta http-equiv=&quot;refresh&quot;&gt;</Code>), the frame is removed and replaced by an alert with
-          “Reload preview”.
-        </p>
-        <SandboxFrameExamples section="states" />
-      </section>
-
-      <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">What is blocked and why</h2>
         <div className="overflow-x-auto rounded-xl border border-border bg-card">
           <table className="w-full text-sm">
             <caption className="sr-only">What SandboxFrame blocks, how, and why</caption>
             <thead>
-              <tr className="border-b border-border bg-muted/30">
-                <th scope="col" className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Blocked</th>
-                <th scope="col" className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">By</th>
-                <th scope="col" className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Why</th>
+              <tr className="border-b border-border">
+                <th scope="col" className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Blocked</th>
+                <th scope="col" className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">By</th>
+                <th scope="col" className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Why</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               {blockedRows.map((row) => (
                 <tr key={row.what}>
-                  <th scope="row" className="px-4 py-3 text-left align-top font-medium text-foreground">{row.what}</th>
-                  <td className="px-4 py-3 align-top text-muted-foreground">{row.how}</td>
-                  <td className="px-4 py-3 align-top text-muted-foreground">{row.why}</td>
+                  <th scope="row" className="px-4 py-3 text-left align-top font-medium text-foreground">{withCode(row.what)}</th>
+                  <td className="px-4 py-3 align-top text-muted-foreground">{withCode(row.how)}</td>
+                  <td className="px-4 py-3 align-top text-muted-foreground">{withCode(row.why)}</td>
                 </tr>
               ))}
             </tbody>
@@ -288,16 +314,6 @@ export default function SandboxFramePage() {
             so server-rendered HTML contains the loading shell and never the untrusted markup.
           </li>
         </ul>
-      </section>
-
-      <section className="space-y-3">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
-        <InstallCommand frameworkPackages={{ react: '@refraction-ui/react' }} />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
-        <CodeBlock frameworks={{ react: usageCode }} />
       </section>
 
       <section className="space-y-4">
@@ -322,6 +338,18 @@ export default function SandboxFramePage() {
             authors can still choose low-contrast colours in their own inline styles.
           </li>
         </ul>
+      </section>
+
+      <div className="h-px bg-border" />
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          Fill, text, links, room, outline, corners and the loading and error messages are custom properties. The ones
+          that shape the document are passed into the frame with the theme. Each one left out follows the theme;{' '}
+          <Code>sandboxFrameTokens</Code> lists them all.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <div className="h-px bg-border" />

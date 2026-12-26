@@ -28,23 +28,19 @@ const {
   x,
   y,
   class: className,
+  style,
   ...rest
 } = Astro.props
 
 const { ariaProps, dataAttributes } = createStickyNote({ color })
 
-const positionStyle =
-  x !== undefined && y !== undefined
-    ? `position:absolute;left:${x}px;top:${y}px;`
-    : ''
+const position = x !== undefined && y !== undefined ? { position: 'absolute', left: `${x}px`, top: `${y}px` } : {}
 ---
 
 <div
   class={cn(stickyNoteVariants({ color }), className)}
-  style={positionStyle || undefined}
-  {...ariaProps}
-  {...dataAttributes}
-  {...rest}
+  style={typeof style === 'string' ? [position, style] : { ...position, ...style }}
+  {...{ ...ariaProps, ...dataAttributes, ...rest }}
 >
   {text ? (
     <p class={`${stickyNoteTextClass} whitespace-pre-wrap`}>{text}</p>

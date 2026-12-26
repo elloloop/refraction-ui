@@ -218,6 +218,17 @@ describe('createSlideViewer', () => {
   })
 })
 
+describe('an empty deck', () => {
+  it('has made no progress, has no slide to name and is never complete', () => {
+    const onComplete = vi.fn()
+    const api = createSlideViewer({ slides: [], onComplete })
+    api.next()
+    expect(onComplete).not.toHaveBeenCalled()
+    expect(api.progress).toBe(0)
+    expect(api.getSlideAriaProps()['aria-label']).toBe('No slides')
+  })
+})
+
 describe('slideViewerVariants', () => {
   it('returns default classes', () => {
     const classes = slideViewerVariants()
@@ -237,23 +248,23 @@ describe('slideViewerVariants', () => {
 describe('progressBarVariants', () => {
   it('returns default classes', () => {
     const classes = progressBarVariants()
-    expect(classes).toContain('h-1')
+    expect(classes).toContain('h-[var(--rfr-slide-viewer-progress-height,0.25rem)]')
   })
 })
 
 describe('slideTypeBadgeVariants', () => {
   it('returns lesson badge classes', () => {
     const classes = slideTypeBadgeVariants({ type: 'lesson' })
-    expect(classes).toContain('bg-blue-100')
+    expect(classes).toContain('[--rfr-badge-secondary-bg:var(--rfr-slide-viewer-badge-lesson-bg,')
   })
 
   it('returns quiz badge classes', () => {
     const classes = slideTypeBadgeVariants({ type: 'quiz' })
-    expect(classes).toContain('bg-purple-100')
+    expect(classes).toContain('[--rfr-badge-secondary-bg:var(--rfr-slide-viewer-badge-quiz-bg,')
   })
 
   it('returns exercise badge classes', () => {
     const classes = slideTypeBadgeVariants({ type: 'exercise' })
-    expect(classes).toContain('bg-green-100')
+    expect(classes).toContain('[--rfr-badge-secondary-bg:var(--rfr-slide-viewer-badge-exercise-bg,')
   })
 })

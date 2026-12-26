@@ -4,16 +4,25 @@ import {
   threadContainerStyles,
   threadMessageStyles,
   threadAvatarStyles,
+  threadAvatarImageStyles,
+  threadAvatarInitialStyles,
   threadContentStyles,
+  threadHeaderStyles,
   threadAuthorStyles,
   threadTimestampStyles,
   threadBodyStyles,
   threadReactionsStyles,
   threadReactionVariants,
   threadReplyIndicatorStyles,
+  threadIconStyles,
+  threadIconPaths,
   threadActionsStyles,
   threadReplyButtonStyles,
   threadAttachmentStyles,
+  threadAttachmentLinkStyles,
+  threadAttachmentLinkProps,
+  threadAttachmentNewTabLabel,
+  getAttachmentHref,
   threadEditedStyles,
   type MessageData,
 } from '@refraction-ui/thread-view'
@@ -35,13 +44,15 @@ const api = createThreadView({ messages, currentUserId })
 ---
 
 <div
-  role={api.ariaProps.role}
-  aria-label={api.ariaProps['aria-label'] as string}
-  aria-live={api.ariaProps['aria-live'] as any}
-  id={api.ids.thread}
   class={cn(threadContainerStyles, className)}
   data-rfr-thread-view
-  {...props}
+  {...{
+    role: api.ariaProps.role,
+    'aria-label': api.ariaProps['aria-label'] as string,
+    'aria-live': api.ariaProps['aria-live'] as any,
+    id: api.ids.thread,
+    ...props,
+  }}
 >
   {(messages || []).map((message) => {
     const msgAriaProps = api.getMessageAriaProps(message)
@@ -60,16 +71,16 @@ const api = createThreadView({ messages, currentUserId })
             <img
               src={message.author.avatarUrl}
               alt={message.author.name}
-              class="h-full w-full object-cover"
+              class={threadAvatarImageStyles}
             />
           ) : (
-            message.author.name.charAt(0).toUpperCase()
+            <span class={threadAvatarInitialStyles}>{message.author.name.charAt(0).toUpperCase()}</span>
           )}
         </div>
 
         {/* Content */}
         <div class={threadContentStyles}>
-          <div class="flex items-baseline">
+          <div class={threadHeaderStyles}>
             <span class={threadAuthorStyles}>{message.author.name}</span>
             <span class={threadTimestampStyles}>
               {api.formatTimestamp(message.timestamp)}
@@ -81,6 +92,25 @@ const api = createThreadView({ messages, currentUserId })
 
           <div class={threadBodyStyles}>{message.content}</div>
 
+          {/* Attachments */}
+          {message.attachments && message.attachments.map((attachment) => {
+            const href = getAttachmentHref(attachment.url)
+            const Tag = href ? 'a' : 'div'
+            const link = href && {
+              ...threadAttachmentLinkProps,
+              href,
+              'data-rfr-thread-attachment': attachment.id,
+              'data-message-id': message.id,
+            }
+            return (
+              <Tag class={cn(threadAttachmentStyles, href && threadAttachmentLinkStyles)} {...link}>
+                <svg viewBox="0 0 24 24" class={threadIconStyles} fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={threadIconPaths.attachment} /></svg>
+                <span class="truncate">{attachment.name}</span>
+                {href && <span class="sr-only">{threadAttachmentNewTabLabel}</span>}
+              </Tag>
+            )
+          })}
+
           {/* Reactions */}
           {message.reactions && message.reactions.length > 0 && (
             <div class={threadReactionsStyles}>
@@ -90,6 +120,7 @@ const api = createThreadView({ messages, currentUserId })
                   class={threadReactionVariants({
                     reacted: reaction.userReacted ? 'true' : 'false',
                   })}
+                  aria-pressed={reaction.userReacted ? 'true' : 'false'}
                   data-rfr-thread-reaction
                   data-message-id={message.id}
                   data-emoji={reaction.emoji}
@@ -103,17 +134,10 @@ const api = createThreadView({ messages, currentUserId })
           {/* Reply indicator */}
           {message.replies && message.replies.length > 0 && (
             <div class={threadReplyIndicatorStyles}>
+              <svg viewBox="0 0 24 24" class={threadIconStyles} fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={threadIconPaths.reply} /></svg>
               {message.replies.length} {message.replies.length === 1 ? 'reply' : 'replies'}
             </div>
           )}
-
-          {/* Attachments */}
-          {message.attachments && message.attachments.map((attachment) => (
-            <div class={threadAttachmentStyles}>
-              <span>&#x1F4CE;</span>
-              <span class="truncate">{attachment.name}</span>
-            </div>
-          ))}
 
           {/* Actions (reply button) */}
           <div class={threadActionsStyles}>
@@ -135,26 +159,8 @@ const api = createThreadView({ messages, currentUserId })
 </div>
 
 <script>
-  document.querySelectorAll<HTMLElement>('[data-rfr-thread-view]').forEach((root) => {
-    // Handle reaction clicks
-    root.addEventListener('click', (e) => {
-      const reactionBtn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-rfr-thread-reaction]')
-      if (reactionBtn) {
-        const messageId = reactionBtn.getAttribute('data-message-id') || ''
-        const emoji = reactionBtn.getAttribute('data-emoji') || ''
-        root.dispatchEvent(
-          new CustomEvent('react', { detail: { messageId, emoji }, bubbles: true }),
-        )
-        return
-      }
+  import { initThreadViews } from './thread-view-client.js'
 
-      const replyBtn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-rfr-thread-reply]')
-      if (replyBtn) {
-        const messageId = replyBtn.getAttribute('data-message-id') || ''
-        root.dispatchEvent(
-          new CustomEvent('reply', { detail: { messageId }, bubbles: true }),
-        )
-      }
-    })
-  })
+  initThreadViews()
+  document.addEventListener('astro:after-swap', () => initThreadViews())
 </script>

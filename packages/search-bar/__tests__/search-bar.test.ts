@@ -1,6 +1,14 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createSearchBar } from '../src/search-bar.js'
-import { searchBarVariants, searchResultVariants } from '../src/search-bar.styles.js'
+import {
+  searchBarClearVariants,
+  searchBarIconVariants,
+  searchBarInputVariants,
+  searchBarTokens,
+  searchBarVariants,
+  searchResultItemVariants,
+  searchResultVariants,
+} from '../src/search-bar.styles.js'
 import { resetIdCounter } from '@refraction-ui/shared'
 
 beforeEach(() => {
@@ -60,6 +68,12 @@ describe('createSearchBar', () => {
     vi.advanceTimersByTime(300)
     expect(onSearch).toHaveBeenCalledWith('test')
     expect(api.state.isSearching).toBe(false)
+  })
+
+  it('waits for nothing without onSearch', () => {
+    const api = createSearchBar({ onValueChange: vi.fn() })
+    api.setValue('test')
+    expect(api.state).toEqual({ value: 'test', isSearching: false })
   })
 
   it('debounce resets on rapid setValue calls', () => {
@@ -271,5 +285,29 @@ describe('createSearchBar - aria-expanded', () => {
   it('aria-expanded is true when initial value is provided', () => {
     const api = createSearchBar({ value: 'test' })
     expect(api.inputProps['aria-expanded']).toBe(true)
+  })
+})
+
+describe('searchResultItemVariants', () => {
+  it('gives the letters a search found a weight and no fill', () => {
+    const classes = searchResultItemVariants()
+    expect(classes).toContain('[--rfr-highlight-text-bg:var(--rfr-menu-match-bg,transparent)]')
+    expect(classes).toContain('[--rfr-highlight-text-fg:var(--rfr-menu-match-fg,currentColor)]')
+    expect(classes).toContain('[--rfr-highlight-text-font-weight:var(--rfr-menu-match-font-weight,600)]')
+  })
+})
+
+describe('searchBarTokens', () => {
+  const read = [
+    ...(['sm', 'md', 'lg'] as const).flatMap((size) => [searchBarVariants({ size }), searchResultVariants({ size })]),
+    searchBarIconVariants(),
+    searchBarInputVariants(),
+    searchBarClearVariants(),
+    searchResultItemVariants(),
+  ].join(' ')
+
+  it.each(Object.entries(searchBarTokens.tokens))('%s is read with the fallback it declares', (_, token) => {
+    // A class name has no spaces: Tailwind reads `_` as one.
+    expect(read).toContain(`var(${token.variable},${token.fallback.replaceAll(' ', '_')})`)
   })
 })

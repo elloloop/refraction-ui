@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'theme_sweep.dart';
+
 void main() {
   final colors = RefractionThemeData.minimalLight().colors;
 
@@ -32,6 +34,18 @@ void main() {
                   .decoration!
               as BoxDecoration)
           .color;
+
+  test('the font of a theme never stands in for its font for code', () {
+    const type = RefractionTypography();
+    expect(type.resolveFontFamily('Inter').fontBody, 'Inter');
+    expect(type.resolveFontFamily('Inter').fontMono, isNull);
+    expect(
+      const RefractionTypography(
+        fontMono: 'JetBrains Mono',
+      ).resolveFontFamily('Inter').fontMono,
+      'JetBrains Mono',
+    );
+  });
 
   testWidgets('keeps its shape without any media', (tester) async {
     await tester.pumpWidget(app(const RefractionMediaFrame()));
@@ -96,4 +110,97 @@ void main() {
     expect(tester.getCenter(find.text('PNG')).dx, greaterThan(160));
     expect(tester.getCenter(find.text('PNG')).dy, greaterThan(160));
   });
+
+  testWidgets('keeps a long caption on one line, inside the frame', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(
+        const SizedBox(
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: 100,
+              child: RefractionMediaFrame(
+                label: Text('A caption that is wider than its frame'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final caption = tester.getRect(
+      find.text('A caption that is wider than its frame'),
+    );
+    expect(caption.right, lessThan(100));
+    expect(caption.height, lessThan(24));
+  });
+
+  testWidgets('its own style wins over the theme, and that over the tokens', (
+    tester,
+  ) async {
+    Widget themed({RefractionMediaFrameStyle? own, bool withStyle = true}) =>
+        MaterialApp(
+          home: RefractionTheme(
+            data: RefractionThemeData.minimalLight().copyWith(
+              componentStyles: withStyle
+                  ? const [
+                      RefractionMediaFrameStyle(
+                        background: Color(0xFF123456),
+                        radius: 30,
+                      ),
+                    ]
+                  : const [],
+            ),
+            child: Center(
+              child: SizedBox(
+                width: 320,
+                child: RefractionMediaFrame(
+                  label: const Text('PNG'),
+                  style: own,
+                ),
+              ),
+            ),
+          ),
+        );
+    BorderRadiusGeometry corners() =>
+        tester.widget<ClipRRect>(find.byType(ClipRRect)).borderRadius;
+    final radius = RefractionThemeData.minimalLight().radiusMd;
+
+    await tester.pumpWidget(themed(withStyle: false));
+    expect(surface(tester), colors.muted);
+    expect(corners(), BorderRadius.circular(radius - 1));
+
+    await tester.pumpWidget(themed());
+    expect(surface(tester), const Color(0xFF123456));
+    expect(corners(), BorderRadius.circular(29));
+
+    await tester.pumpWidget(
+      themed(own: const RefractionMediaFrameStyle(radius: 0)),
+    );
+    expect(surface(tester), const Color(0xFF123456));
+    expect(corners(), BorderRadius.zero);
+  });
+
+  expectReadableInEveryTheme(
+    'a media frame',
+    () => Wrap(
+      children: [
+        for (final tone in RefractionMediaFrameTone.values)
+          for (final corner in const [
+            AlignmentDirectional.topStart,
+            AlignmentDirectional.bottomEnd,
+          ])
+            SizedBox(
+              width: 200,
+              child: RefractionMediaFrame(
+                aspectRatio: 16 / 9,
+                tone: tone,
+                labelAlignment: corner,
+                label: const Text('1920×1080'),
+              ),
+            ),
+      ],
+    ),
+  );
 }

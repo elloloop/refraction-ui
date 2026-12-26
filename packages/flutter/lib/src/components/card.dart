@@ -1,5 +1,99 @@
 import 'package:flutter/material.dart';
+import '../internal/at_most_wide.dart';
+import '../internal/card_surface.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+
+/// The look of a [RefractionCard] and the parts inside it, down to the pixel.
+///
+/// What a field leaves out comes from the theme's tokens.
+///
+/// ```dart
+/// RefractionCard(
+///   style: const RefractionCardStyle(
+///     borderRadius: BorderRadius.zero,
+///     padding: 16,
+///   ),
+///   child: ...,
+/// )
+/// ```
+class RefractionCardStyle
+    extends RefractionComponentStyle<RefractionCardStyle> {
+  /// The fill.
+  final Color? background;
+
+  /// The text, and the title unless [titleStyle] has a color.
+  final Color? foreground;
+
+  /// The outline.
+  final Color? borderColor;
+
+  /// The outline's width. `0` draws none.
+  final double? borderWidth;
+
+  /// The corners.
+  final BorderRadius? borderRadius;
+
+  /// The shadows under the fill.
+  final List<BoxShadow>? shadow;
+
+  /// The room inside the header, the content and the footer.
+  final double? padding;
+
+  /// The title, on top of the theme's title.
+  final TextStyle? titleStyle;
+
+  /// The description, on top of the theme's body text.
+  final TextStyle? descriptionStyle;
+
+  /// Creates a style. Everything is optional.
+  const RefractionCardStyle({
+    this.background,
+    this.foreground,
+    this.borderColor,
+    this.borderWidth,
+    this.borderRadius,
+    this.shadow,
+    this.padding,
+    this.titleStyle,
+    this.descriptionStyle,
+  });
+
+  @override
+  RefractionCardStyle merge(RefractionCardStyle? other) {
+    if (other == null) return this;
+    return RefractionCardStyle(
+      background: background ?? other.background,
+      foreground: foreground ?? other.foreground,
+      borderColor: borderColor ?? other.borderColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      borderRadius: borderRadius ?? other.borderRadius,
+      shadow: shadow ?? other.shadow,
+      padding: padding ?? other.padding,
+      titleStyle: other.titleStyle?.merge(titleStyle) ?? titleStyle,
+      descriptionStyle:
+          other.descriptionStyle?.merge(descriptionStyle) ?? descriptionStyle,
+    );
+  }
+
+  /// The style for a part of a card: the one of the card around it, before
+  /// the theme's.
+  static RefractionCardStyle? _of(BuildContext context) =>
+      RefractionComponentStyle.resolve<RefractionCardStyle>(
+        context,
+        context.dependOnInheritedWidgetOfExactType<_CardScope>()?.style,
+      );
+}
+
+/// Hands a card's own style to the parts inside it.
+class _CardScope extends InheritedWidget {
+  final RefractionCardStyle? style;
+
+  const _CardScope({required this.style, required super.child});
+
+  @override
+  bool updateShouldNotify(_CardScope old) => style != old.style;
+}
 
 /// A bordered surface that groups related content.
 ///
@@ -48,6 +142,9 @@ class RefractionCard extends StatelessWidget {
   /// Optional explicit height. Null means hug content.
   final double? height;
 
+  /// The look of this card and its parts, before the theme's own card style.
+  final RefractionCardStyle? style;
+
   /// Creates a [RefractionCard] containing [child].
   const RefractionCard({
     super.key,
@@ -55,27 +152,35 @@ class RefractionCard extends StatelessWidget {
     this.padding,
     this.width,
     this.height,
+    this.style,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = RefractionTheme.of(context).data;
-    final colors = theme.colors;
+    final look = RefractionComponentStyle.resolve<RefractionCardStyle>(
+      context,
+      style,
+    );
 
     return Container(
       width: width,
       height: height,
       padding: padding,
-      decoration: BoxDecoration(
-        color: colors.card,
-        // radiusLg/elevationSm default to the base borderRadius and the soft
-        // shadow stack respectively, so cards are unchanged; a consumer can
-        // now round or elevate cards independently of controls.
-        borderRadius: BorderRadius.circular(theme.radiusLg),
-        border: Border.all(color: colors.border),
-        boxShadow: theme.elevationSm,
+      decoration: cardSurface(
+        theme,
+        background: look?.background,
+        borderColor: look?.borderColor,
+        borderWidth: look?.borderWidth,
+        borderRadius: look?.borderRadius,
+        shadow: look?.shadow,
       ),
-      child: DefaultTextStyle(style: theme.textStyle, child: child),
+      child: DefaultTextStyle(
+        style: theme.textStyle.copyWith(
+          color: look?.foreground ?? theme.colors.cardForeground,
+        ),
+        child: _CardScope(style: style, child: child),
+      ),
     );
   }
 }
@@ -89,8 +194,9 @@ class RefractionCardHeader extends StatelessWidget {
   /// [RefractionCardDescription].
   final Widget child;
 
-  /// Padding around the header. When null, defaults to the theme's
-  /// [RefractionThemeData.spacingXl] (24 logical pixels) on every side.
+  /// Padding around the header. When null, it is the card style's `padding`,
+  /// or the theme's [RefractionThemeData.spacingXl] (24 logical pixels), on
+  /// every side.
   final EdgeInsetsGeometry? padding;
 
   /// Creates a [RefractionCardHeader].
@@ -98,7 +204,9 @@ class RefractionCardHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final spacing = context.refractionTheme.spacingXl;
+    final spacing =
+        RefractionCardStyle._of(context)?.padding ??
+        context.refractionTheme.spacingXl;
     return Padding(padding: padding ?? EdgeInsets.all(spacing), child: child);
   }
 }
@@ -117,16 +225,16 @@ class RefractionCardTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = RefractionTheme.of(context).data;
-    return Text(
-      text,
-      style: theme.textStyle
-          .copyWith(
-            fontSize: 20,
-            fontWeight: FontWeight.w600,
-            letterSpacing: -0.5,
-            color: theme.colors.foreground,
-          )
-          .merge(style),
+    final look = RefractionCardStyle._of(context);
+    return Semantics(
+      header: true,
+      child: Text(
+        text,
+        style: theme.resolvedTypography.title
+            .copyWith(color: look?.foreground ?? theme.colors.cardForeground)
+            .merge(look?.titleStyle)
+            .merge(style),
+      ),
     );
   }
 }
@@ -148,12 +256,9 @@ class RefractionCardDescription extends StatelessWidget {
     final theme = RefractionTheme.of(context).data;
     return Text(
       text,
-      style: theme.textStyle
-          .copyWith(
-            fontSize: 14,
-            color: theme.colors.mutedForeground,
-            height: 1.5,
-          )
+      style: theme.resolvedTypography.body
+          .copyWith(color: theme.colors.mutedForeground)
+          .merge(RefractionCardStyle._of(context)?.descriptionStyle)
           .merge(style),
     );
   }
@@ -164,9 +269,9 @@ class RefractionCardContent extends StatelessWidget {
   /// The body content of the card.
   final Widget child;
 
-  /// Padding around the body. When null, defaults to the theme's
-  /// [RefractionThemeData.spacingXl] (24 pixels) on the left, right, and
-  /// bottom — leaving the top tight against [RefractionCardHeader].
+  /// Padding around the body. When null, it is the card style's `padding`, or
+  /// the theme's [RefractionThemeData.spacingXl] (24 pixels), on the left,
+  /// right, and bottom — leaving the top tight against [RefractionCardHeader].
   final EdgeInsetsGeometry? padding;
 
   /// Creates a [RefractionCardContent].
@@ -174,7 +279,9 @@ class RefractionCardContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final spacing = context.refractionTheme.spacingXl;
+    final spacing =
+        RefractionCardStyle._of(context)?.padding ??
+        context.refractionTheme.spacingXl;
     return Padding(
       padding:
           padding ??
@@ -186,15 +293,16 @@ class RefractionCardContent extends StatelessWidget {
 
 /// Bottom region of a [RefractionCard], typically holding action buttons.
 ///
-/// Wraps [child] in a [Row] so action buttons lay out horizontally; use
-/// [mainAxisAlignment] to align them.
+/// Use [mainAxisAlignment] to say where [child] is. One that does not fit in a
+/// line gets the width of the card, so the buttons of a [Wrap] go on to the
+/// next line.
 class RefractionCardFooter extends StatelessWidget {
   /// Footer content, typically a [RefractionButton] or a small group of them.
   final Widget child;
 
-  /// Padding around the footer. When null, defaults to the theme's
-  /// [RefractionThemeData.spacingXl] (24 pixels) on the left, right, and
-  /// bottom.
+  /// Padding around the footer. When null, it is the card style's `padding`,
+  /// or the theme's [RefractionThemeData.spacingXl] (24 pixels), on the left,
+  /// right, and bottom.
   final EdgeInsetsGeometry? padding;
 
   /// Horizontal alignment of the footer row. Defaults to
@@ -211,13 +319,25 @@ class RefractionCardFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final spacing = context.refractionTheme.spacingXl;
+    final spacing =
+        RefractionCardStyle._of(context)?.padding ??
+        context.refractionTheme.spacingXl;
     return Padding(
       padding:
           padding ??
           EdgeInsets.only(left: spacing, right: spacing, bottom: spacing),
-      // Wrap footer content in a Row as it's typically action buttons laid out horizontally
-      child: Row(mainAxisAlignment: mainAxisAlignment, children: [child]),
+      child: Align(
+        alignment: switch (mainAxisAlignment) {
+          MainAxisAlignment.start ||
+          MainAxisAlignment.spaceBetween => AlignmentDirectional.centerStart,
+          MainAxisAlignment.end => AlignmentDirectional.centerEnd,
+          MainAxisAlignment.center ||
+          MainAxisAlignment.spaceAround ||
+          MainAxisAlignment.spaceEvenly => AlignmentDirectional.center,
+        },
+        heightFactor: 1,
+        child: AtMostWide(child: child),
+      ),
     );
   }
 }

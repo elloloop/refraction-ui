@@ -413,7 +413,7 @@ export default function ConfigEditorPage() {
             value={cssText}
             onChange={(e) => handleTextChange(e.target.value)}
             placeholder={placeholderCSS}
-            className="w-full h-[700px] rounded-lg border border-border bg-background px-4 py-3 font-mono text-sm text-foreground placeholder:text-muted-foreground/40 focus:outline-none focus:ring-2 focus:ring-ring resize-y"
+            className="w-full h-[700px] rounded-lg border border-border bg-background px-4 py-3 font-mono text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring resize-y"
             spellCheck={false}
           />
 

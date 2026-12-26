@@ -10,7 +10,7 @@ import {
   TableCell,
   TableCaption,
 } from '@refraction-ui/react-table'
-import { Badge } from '@refraction-ui/react-badge'
+import { StatusBadge } from '@refraction-ui/react-status-badge'
 import { Button } from '@refraction-ui/react-button'
 
 interface TableExamplesProps {
@@ -26,9 +26,9 @@ const orders = [
 export function TableExamples({ section }: TableExamplesProps) {
   const compact = section === 'compact'
   return (
-    <div className="rounded-xl border border-border bg-card p-4">
+    <div className="overflow-hidden rounded-[var(--card-radius,var(--radius))] border border-border bg-card">
       <Table density={compact ? 'compact' : 'default'} headTone={compact ? 'eyebrow' : 'default'}>
-        <TableCaption>Recent orders</TableCaption>
+        <TableCaption className="border-t border-border-subtle pb-3">Orders placed this week</TableCaption>
         <TableHeader>
           <TableRow>
             <TableHead>Order</TableHead>
@@ -41,15 +41,17 @@ export function TableExamples({ section }: TableExamplesProps) {
         <TableBody>
           {orders.map((o) => (
             <TableRow key={o.id}>
-              <TableCell numeric>#{o.id}</TableCell>
-              <TableCell>{o.customer}</TableCell>
+              <TableCell numeric className="text-muted-foreground">#{o.id}</TableCell>
+              <TableCell className="font-medium">{o.customer}</TableCell>
               <TableCell>
-                <Badge variant={o.status === 'Shipped' ? 'default' : 'secondary'}>{o.status}</Badge>
+                <StatusBadge label={o.status} dotColor={o.status === 'Shipped' ? 'success' : 'pending'} />
               </TableCell>
               <TableCell align="end" numeric>{o.total}</TableCell>
               {!compact && (
                 <TableCell align="end">
-                  <Button size="sm" variant="ghost">View</Button>
+                  <Button size="sm" variant="ghost" aria-label={`View order ${o.id}`}>
+                    View
+                  </Button>
                 </TableCell>
               )}
             </TableRow>

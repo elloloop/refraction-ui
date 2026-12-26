@@ -35,6 +35,22 @@ export interface GraphBounds {
   height: number
 }
 
+/** The words a graph says itself: one for each state, and the name of the legend. */
+export type GraphViewLabels = Record<GraphNodeState | 'legend', string>
+
+export const GRAPH_VIEW_DEFAULT_LABELS: Readonly<GraphViewLabels> = Object.freeze({
+  mastered: 'Mastered',
+  'in-progress': 'In Progress',
+  'not-started': 'Not Started',
+  highlight: 'Highlight',
+  legend: 'Graph legend',
+})
+
+/** Merge partial label overrides over the defaults. */
+export function resolveGraphViewLabels(labels?: Partial<GraphViewLabels>): GraphViewLabels {
+  return { ...GRAPH_VIEW_DEFAULT_LABELS, ...labels }
+}
+
 /** Per-state counts returned by {@link summarizeStates}. */
 export type GraphStateSummary = Record<GraphNodeState, number>
 
@@ -86,6 +102,23 @@ export function graphEdgePath(source: GraphNode, target: GraphNode): string {
   const offset = Math.max(dy * 0.5, 40)
 
   return `M ${sx} ${sy} C ${sx} ${sy + offset}, ${tx} ${ty - offset}, ${tx} ${ty}`
+}
+
+/**
+ * How far above the middle of a node an arrow ends: half the height of its
+ * chip, and the glow around the one to look at.
+ */
+const ARROW_CLEARANCE = 17
+
+/**
+ * The line of `graphEdgePath` with an arrowhead, which ends above the target
+ * and not behind it. Both are one path, so the head always has the colour and
+ * the width of its line.
+ */
+export function graphArrowPath(source: GraphNode, target: GraphNode): string {
+  const x = target.x
+  const y = target.y - ARROW_CLEARANCE
+  return `${graphEdgePath(source, { ...target, y })} M ${x - 5} ${y - 7} L ${x} ${y} L ${x + 5} ${y - 7}`
 }
 
 /**

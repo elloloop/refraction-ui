@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
 /// The visual primitive a [RefractionSkeleton] should mimic.
@@ -17,13 +18,60 @@ enum SkeletonShape {
   rectangular,
 }
 
+/// The look of a [RefractionSkeleton] and a [RefractionSkeletonText].
+///
+/// What a field leaves out comes from the theme's tokens.
+class RefractionSkeletonStyle
+    extends RefractionComponentStyle<RefractionSkeletonStyle> {
+  /// The fill.
+  final Color? color;
+
+  /// The corners of a [SkeletonShape.rectangular] block.
+  final BorderRadius? borderRadius;
+
+  /// The corners of a line of text.
+  final BorderRadius? textBorderRadius;
+
+  /// The height of a line of text.
+  final double? textHeight;
+
+  /// The room between lines of text.
+  final double? lineGap;
+
+  /// One breath of the pulse.
+  final Duration? pulseDuration;
+
+  /// Creates a style. Everything is optional.
+  const RefractionSkeletonStyle({
+    this.color,
+    this.borderRadius,
+    this.textBorderRadius,
+    this.textHeight,
+    this.lineGap,
+    this.pulseDuration,
+  });
+
+  @override
+  RefractionSkeletonStyle merge(RefractionSkeletonStyle? other) {
+    if (other == null) return this;
+    return RefractionSkeletonStyle(
+      color: color ?? other.color,
+      borderRadius: borderRadius ?? other.borderRadius,
+      textBorderRadius: textBorderRadius ?? other.textBorderRadius,
+      textHeight: textHeight ?? other.textHeight,
+      lineGap: lineGap ?? other.lineGap,
+      pulseDuration: pulseDuration ?? other.pulseDuration,
+    );
+  }
+}
+
 /// A pulsing placeholder block used while real content is loading.
 ///
 /// `RefractionSkeleton` is the Flutter version of the `RefractionSkeleton`
 /// component shipped with the React and Astro Refraction UI
-/// packages (a shadcn-equivalent pattern). Its color is sourced from
-/// [RefractionColors.muted] and its opacity oscillates while [animate] is
-/// `true`.
+/// packages (a shadcn-equivalent pattern). Its opacity oscillates while
+/// [animate] is `true`, and holds still where the platform asks for reduced
+/// motion.
 ///
 /// Pick a [shape] to match the content being replaced and supply [width]
 /// and/or [height] explicitly:
@@ -66,9 +114,13 @@ class RefractionSkeleton extends StatefulWidget {
   /// for static placeholders (for example, in golden tests).
   final bool animate;
 
-  /// The colour of the block. Defaults to [RefractionColors.muted], which some
-  /// dark themes also give to a card: choose another for a skeleton on one.
+  /// The colour of the block. Defaults to a faint, see-through
+  /// [RefractionColors.mutedForeground], which shows on every surface.
   final Color? color;
+
+  /// The look of this one skeleton. What it leaves out comes from the
+  /// [RefractionSkeletonStyle] of the theme, and then from its tokens.
+  final RefractionSkeletonStyle? style;
 
   /// Creates a skeleton placeholder.
   const RefractionSkeleton({
@@ -78,6 +130,7 @@ class RefractionSkeleton extends StatefulWidget {
     this.height,
     this.animate = true,
     this.color,
+    this.style,
   });
 
   @override
@@ -86,39 +139,40 @@ class RefractionSkeleton extends StatefulWidget {
 
 class _RefractionSkeletonState extends State<RefractionSkeleton>
     with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-  late Animation<double> _opacity;
+  late final _controller = AnimationController(vsync: this);
+  late final _opacity = Tween<double>(
+    begin: 0.4,
+    end: 1.0,
+  ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
+
+  RefractionSkeletonStyle? _style;
 
   @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 1),
-    );
-    _opacity = Tween<double>(
-      begin: 0.4,
-      end: 1.0,
-    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
-
-    if (widget.animate) {
-      _controller.repeat(reverse: true);
-    } else {
-      _controller.value = 1.0;
-    }
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _matchMotion();
   }
 
   @override
   void didUpdateWidget(RefractionSkeleton oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.animate != oldWidget.animate) {
-      if (widget.animate) {
-        _controller.repeat(reverse: true);
-      } else {
-        _controller.stop();
-        _controller.value = 1.0;
-      }
+    _matchMotion();
+  }
+
+  void _matchMotion() {
+    _style = RefractionComponentStyle.resolve(context, widget.style);
+    final pulses =
+        widget.animate &&
+        !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
+    if (!pulses) {
+      _controller.value = 1.0;
+      return;
     }
+    // A breath is there and back.
+    final half = (_style?.pulseDuration ?? const Duration(seconds: 2)) ~/ 2;
+    if (_controller.isAnimating && _controller.duration == half) return;
+    _controller.duration = half;
+    _controller.repeat(reverse: true);
   }
 
   @override
@@ -129,31 +183,41 @@ class _RefractionSkeletonState extends State<RefractionSkeleton>
 
   @override
   Widget build(BuildContext context) {
-    final colors = RefractionTheme.of(context).colors;
-
-    double? finalWidth = widget.width;
-    double? finalHeight = widget.height;
-    BorderRadius borderRadius = BorderRadius.circular(12);
-
-    if (widget.shape == SkeletonShape.circular) {
-      borderRadius = BorderRadius.circular(9999);
-      if (finalWidth != null && finalHeight == null) finalHeight = finalWidth;
-      if (finalHeight != null && finalWidth == null) finalWidth = finalHeight;
-    } else if (widget.shape == SkeletonShape.text) {
-      finalHeight ??= 16.0;
-      borderRadius = BorderRadius.circular(6);
+    final theme = RefractionTheme.of(context).data;
+    final color =
+        widget.color ??
+        _style?.color ??
+        theme.colors.mutedForeground.withValues(alpha: 0.14);
+    var width = widget.width;
+    var height = widget.height;
+    final Decoration decoration;
+    switch (widget.shape) {
+      case SkeletonShape.circular:
+        width ??= height;
+        height ??= width;
+        decoration = ShapeDecoration(
+          color: color,
+          shape: const StadiumBorder(),
+        );
+      case SkeletonShape.text:
+        height ??= _style?.textHeight ?? theme.spacingLg;
+        decoration = BoxDecoration(
+          color: color,
+          borderRadius:
+              _style?.textBorderRadius ??
+              BorderRadius.circular(theme.radiusSm / 2),
+        );
+      case SkeletonShape.rectangular:
+        decoration = BoxDecoration(
+          color: color,
+          borderRadius:
+              _style?.borderRadius ?? BorderRadius.circular(theme.radiusMd),
+        );
     }
 
     return FadeTransition(
       opacity: _opacity,
-      child: Container(
-        width: finalWidth,
-        height: finalHeight,
-        decoration: BoxDecoration(
-          color: widget.color ?? colors.muted,
-          borderRadius: borderRadius,
-        ),
-      ),
+      child: Container(width: width, height: height, decoration: decoration),
     );
   }
 }
@@ -173,51 +237,43 @@ class RefractionSkeletonText extends StatelessWidget {
   /// When `true`, each line pulses; see [RefractionSkeleton.animate].
   final bool animate;
 
+  /// The look of these lines. What it leaves out comes from the
+  /// [RefractionSkeletonStyle] of the theme, and then from its tokens.
+  final RefractionSkeletonStyle? style;
+
   /// Creates a paragraph of text-shaped skeletons.
   const RefractionSkeletonText({
     super.key,
     this.lines = 3,
     this.animate = true,
+    this.style,
   });
+
+  /// The parts of the full width, so that the lines look like written text.
+  static const _widths = [1.0, 0.92, 0.85, 0.96, 0.78, 0.88, 0.94, 0.82];
 
   @override
   Widget build(BuildContext context) {
-    // Array of width fractions to make text wrap look organic
-    final List<double> widthPercentages = [
-      1.0,
-      0.92,
-      0.85,
-      0.96,
-      0.78,
-      0.88,
-      0.94,
-      0.82,
-    ];
-
+    final theme = RefractionTheme.of(context).data;
+    final gap = RefractionComponentStyle.resolve(context, style)?.lineGap;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final availableWidth = constraints.maxWidth;
-
+        final width = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : 200.0;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
-          children: List.generate(lines, (index) {
-            final double fraction =
-                widthPercentages[index % widthPercentages.length];
-            final double w = availableWidth.isFinite
-                ? availableWidth * fraction
-                : 200 * fraction;
-
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 8.0),
-              child: RefractionSkeleton(
+          spacing: gap ?? theme.spacingSm,
+          children: [
+            for (var i = 0; i < lines; i++)
+              RefractionSkeleton(
                 shape: SkeletonShape.text,
-                width: w,
-                height: 16,
+                width: width * _widths[i % _widths.length],
                 animate: animate,
+                style: style,
               ),
-            );
-          }),
+          ],
         );
       },
     );

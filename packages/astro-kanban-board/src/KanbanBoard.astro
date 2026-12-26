@@ -1,22 +1,30 @@
 ---
 import {
+  DEFAULT_KANBAN_LABELS,
+  KANBAN_MOVE_ICON,
+  KANBAN_MOVE_KEYS,
   createKanbanBoard,
   cardsByColumn,
+  fillKanbanLabel,
+  isKanbanCardMovable,
+  isKanbanColumnOver,
   visibleAndOverflow,
   kanbanBoardVariants,
-  kanbanColumnVariants,
-  kanbanColumnHeaderClass,
-  kanbanColumnTitleClass,
-  kanbanColumnCountClass,
-  kanbanAccentBarClass,
-  kanbanNoteBarClass,
-  kanbanColumnBodyClass,
-  kanbanCardVariants,
+  kanbanButtonIconClass,
+  kanbanItemVariants,
+  kanbanMoveButtonClass,
+  kanbanOpenButtonClass,
+  kanbanOverflowButtonClass,
   type KanbanColumnDef,
+  type KanbanLabels,
 } from '@refraction-ui/kanban-board'
 import { cn } from '@refraction-ui/shared'
+import Card from './KanbanCard.astro'
+import Column from './KanbanColumn.astro'
 
 interface KanbanCard {
+  /** What events call the card. Defaults to its number in the list. */
+  id?: string
   /** Must match one of the column ids. */
   columnId: string
   /** Primary label rendered in the card header. */
@@ -30,63 +38,233 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   columns: KanbanColumnDef[]
   /** All cards to distribute across columns. */
   cards: KanbanCard[]
-  /** Max visible cards per column before overflow is hidden. Defaults to 5. */
+  /** Max visible cards per column, the rest behind a "+N more" button. Defaults to 5. */
   cardCap?: number
+  /**
+   * Lets people move the cards: by dragging, with the button on each card, and
+   * with Shift and the arrow keys. Each move dispatches `rfr-kanban-move` with
+   * `{ cardId, from, to, index }`; `preventDefault()` keeps the card where it is.
+   */
+  movable?: boolean
+  /** Makes each card a button that dispatches `rfr-kanban-card-click` with `{ cardId, columnId }`. */
+  clickable?: boolean
+  /** Shows a button below the cards of each column that dispatches `rfr-kanban-add` with `{ columnId }`. */
+  addCard?: boolean
+  /** Lets the cards of a column scroll under its title, once the board has a height. */
+  scrollCards?: boolean
+  /** Heading level of a column title, 1–6. Defaults to 3. */
+  headingLevel?: number
+  /** Your own words, for a language other than English. */
+  labels?: Partial<KanbanLabels>
 }
 
-const { columns, cards, cardCap = 5, class: className, ...rest } = Astro.props
+const {
+  columns,
+  cards,
+  cardCap = 5,
+  movable = false,
+  clickable = false,
+  addCard = false,
+  scrollCards = false,
+  headingLevel,
+  labels,
+  class: className,
+  ...rest
+} = Astro.props
 
 const { ariaProps, dataAttributes } = createKanbanBoard()
-const buckets = cardsByColumn(cards, (c) => c.columnId, columns)
+const words = { ...DEFAULT_KANBAN_LABELS, ...labels }
+const buckets = cardsByColumn(
+  cards.map((card, i) => ({ ...card, id: card.id ?? String(i) })),
+  (card) => card.columnId,
+  columns,
+)
+const rules = { columns: columns.map(({ id }) => ({ id, cardIds: (buckets.get(id) ?? []).map((card) => card.id) })) }
 ---
 
-<div class={cn(kanbanBoardVariants(), className)} {...ariaProps} {...dataAttributes} {...rest}>
+<div
+  data-rfr-kanban-board
+  data-rfr-kanban-moves={movable ? '' : undefined}
+  data-rfr-kanban-labels={labels && JSON.stringify(labels)}
+  class={cn(kanbanBoardVariants({ movable: movable ? 'true' : 'false' }), className)}
+  {...{ ...ariaProps, ...dataAttributes, ...rest }}
+>
   {
     columns.map((def) => {
-      const colCards = buckets.get(def.id) ?? []
-      const { visible, overflow } = visibleAndOverflow(colCards, cardCap)
-      const count = colCards.length
+      const all = buckets.get(def.id) ?? []
+      const { overflow } = visibleAndOverflow(all, cardCap)
 
       return (
-        <div
-          class={kanbanColumnVariants()}
-          style={def.accent ? `--kanban-accent: ${def.accent}` : undefined}
+        <Column
+          def={def}
+          count={all.length}
+          headingLevel={headingLevel}
+          scrollCards={scrollCards}
+          addCard={addCard}
+          labels={labels}
+          movable={movable}
+          hasButtons={movable || clickable}
+          data-rfr-kanban-column={def.id}
+          data-rfr-kanban-name={def.title}
+          data-rfr-kanban-count={all.length}
+          data-rfr-kanban-limit={def.limit}
+          data-rfr-kanban-full={isKanbanColumnOver(all.length, def.limit) ? '' : undefined}
         >
-          {/* Column header */}
-          <div class={kanbanColumnHeaderClass}>
-            <span class={kanbanColumnTitleClass}>{def.title}</span>
-            <span class={kanbanColumnCountClass}>{count}</span>
-          </div>
-
-          {/* Accent bar */}
-          <div
-            class={kanbanAccentBarClass}
-            style={def.accent ? 'background-color: var(--kanban-accent)' : 'background-color: transparent'}
-            aria-hidden="true"
-          />
-
-          {/* Note bar */}
-          {def.note && <p class={kanbanNoteBarClass}>{def.note}</p>}
-
-          {/* Cards */}
-          <div class={kanbanColumnBodyClass}>
-            {visible.map((card) => (
-              <div class={kanbanCardVariants({ clickable: 'false' })}>
-                <p class="font-medium text-foreground leading-snug">{card.title}</p>
-                {card.subtitle && (
-                  <p class="mt-0.5 text-xs text-muted-foreground">{card.subtitle}</p>
+          {all.map((card, i) => {
+            const hidden = i >= all.length - overflow
+            const canMove = movable && isKanbanCardMovable(rules, card.id)
+            const lines = (
+              <Fragment>
+                <p class="font-medium">{card.title}</p>
+                {card.subtitle && <p class="mt-0.5 text-xs text-muted-foreground">{card.subtitle}</p>}
+              </Fragment>
+            )
+            if (!movable && !clickable) return <Card hidden={hidden}>{lines}</Card>
+            return (
+              <div
+                class={kanbanItemVariants({ movable: canMove ? 'true' : 'false' })}
+                data-rfr-kanban-item={card.id}
+                data-rfr-kanban-name={card.title}
+                data-rfr-kanban-movable={canMove ? '' : undefined}
+                hidden={hidden}
+              >
+                <div><Card clickable={clickable}>{lines}</Card></div>
+                {clickable && (
+                  <button
+                    type="button"
+                    data-rfr-kanban-open
+                    class={kanbanOpenButtonClass}
+                    aria-label={card.title}
+                    aria-keyshortcuts={canMove ? KANBAN_MOVE_KEYS : undefined}
+                  />
+                )}
+                {canMove && (
+                  <button
+                    type="button"
+                    data-rfr-kanban-move
+                    class={kanbanMoveButtonClass}
+                    aria-label={fillKanbanLabel(words.move, { card: card.title })}
+                    aria-haspopup="menu"
+                    aria-expanded="false"
+                    aria-keyshortcuts={KANBAN_MOVE_KEYS}
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="3"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                      class={kanbanButtonIconClass}
+                    >
+                      <path d={KANBAN_MOVE_ICON} />
+                    </svg>
+                  </button>
                 )}
               </div>
-            ))}
-
-            {overflow > 0 && (
-              <p class="mt-1 text-center text-xs text-muted-foreground">
-                {`+${overflow} more`}
-              </p>
-            )}
-          </div>
-        </div>
+            )
+          })}
+          {overflow > 0 && (
+            <button type="button" data-rfr-kanban-more={def.id} class={kanbanOverflowButtonClass}>
+              {`+${overflow} more`}
+            </button>
+          )}
+        </Column>
       )
     })
   }
 </div>
+
+<script>
+  import {
+    DEFAULT_KANBAN_LABELS,
+    isKanbanCardPress,
+    isKanbanColumnOver,
+    kanbanColumnCountClass,
+    kanbanColumnCountOverClass,
+    kanbanCountLabel,
+    mountKanbanMover,
+    type KanbanLabels,
+    type KanbanMove,
+    type KanbanMover,
+  } from '@refraction-ui/kanban-board'
+
+  const COLUMN = '[data-rfr-kanban-column]'
+  const ITEM = '[data-rfr-kanban-item]'
+
+  /** Brings the number in a column's header up to date. */
+  function countCards(column: HTMLElement, labels: KanbanLabels) {
+    const count = column.querySelectorAll(ITEM).length
+    column.dataset.rfrKanbanCount = String(count)
+    const badge = column.querySelector<HTMLElement>('[data-rfr-kanban-badge]')!
+    if (column.dataset.rfrKanbanLimit === undefined) {
+      badge.textContent = String(count)
+      return
+    }
+    const limit = Number(column.dataset.rfrKanbanLimit)
+    const isOver = isKanbanColumnOver(count, limit)
+    const [icon, number, inWords] = badge.children
+    column.toggleAttribute('data-rfr-kanban-full', isOver)
+    badge.className = isOver ? kanbanColumnCountOverClass : kanbanColumnCountClass
+    icon.toggleAttribute('hidden', !isOver)
+    number.textContent = `${count}/${limit}`
+    inWords.textContent = kanbanCountLabel(count, limit, labels)
+  }
+
+  /** Puts a card in its new place, among the cards that are shown. */
+  function carryOut(root: HTMLElement, { cardId, from, to, index }: KanbanMove, labels: KanbanLabels) {
+    const columns = Array.from(root.querySelectorAll<HTMLElement>(COLUMN))
+    const item = Array.from(root.querySelectorAll<HTMLElement>(ITEM)).find(({ dataset }) => dataset.rfrKanbanItem === cardId)
+    const body = columns.find(({ dataset }) => dataset.rfrKanbanColumn === to)?.querySelector('[data-rfr-kanban-body]')
+    if (!item || !body) return
+    const shown = Array.from(body.querySelectorAll(`${ITEM}:not([hidden])`)).filter((card) => card !== item)
+    const next = shown.length === 0 ? body.firstElementChild : (shown[index] ?? shown[shown.length - 1].nextElementSibling)
+    body.insertBefore(item, next)
+    for (const column of columns) if ([from, to].includes(column.dataset.rfrKanbanColumn!)) countCards(column, labels)
+  }
+
+  function initKanbanBoards() {
+    document.querySelectorAll<HTMLElement>('[data-rfr-kanban-board]').forEach((root) => {
+      if (root.hasAttribute('data-rfr-kanban-board-init')) return
+      root.setAttribute('data-rfr-kanban-board-init', '')
+
+      if (root.dataset.rfrKanbanMoves !== undefined) {
+        const labels = { ...DEFAULT_KANBAN_LABELS, ...JSON.parse(root.dataset.rfrKanbanLabels ?? '{}') }
+        const mover: KanbanMover = mountKanbanMover(root, () => ({
+          labels,
+          onMove(move) {
+            const event = new CustomEvent('rfr-kanban-move', { detail: move, bubbles: true, cancelable: true })
+            if (!root.dispatchEvent(event)) return false
+            carryOut(root, move, labels)
+            mover.settle()
+          },
+        }))
+      }
+
+      root.addEventListener('click', (event) => {
+        const target = event.target as HTMLElement
+        const item = target.closest<HTMLElement>(ITEM)
+        if (item?.querySelector('[data-rfr-kanban-open]') && isKanbanCardPress(target, item)) {
+          const columnId = item.closest<HTMLElement>(COLUMN)?.dataset.rfrKanbanColumn
+          const detail = { cardId: item.dataset.rfrKanbanItem, columnId }
+          root.dispatchEvent(new CustomEvent('rfr-kanban-card-click', { detail, bubbles: true }))
+        }
+
+        const more = target.closest<HTMLElement>('[data-rfr-kanban-more]')
+        if (!more) return
+        const [first, ...others] = Array.from(more.parentElement!.querySelectorAll<HTMLElement>(':scope > [hidden]'))
+        for (const card of [first, ...others]) card.hidden = false
+        // The pressed button goes, so the focus moves on to the first card it brought.
+        const button = first.querySelector<HTMLElement>('[data-rfr-kanban-open], [data-rfr-kanban-move]')
+        if (!button) first.tabIndex = -1
+        ;(button ?? first).focus()
+        more.remove()
+        root.dispatchEvent(new CustomEvent('rfr-kanban-more', { detail: { columnId: more.dataset.rfrKanbanMore }, bubbles: true }))
+      })
+    })
+  }
+
+  initKanbanBoards()
+  document.addEventListener('astro:after-swap', initKanbanBoards)
+</script>

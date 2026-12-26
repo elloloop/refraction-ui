@@ -12,6 +12,6 @@ describe('Table text size', () => {
   })
 
   it('keeps the eyebrow header at 0.6875rem', () => {
-    expect(tableHeadVariants({ tone: 'eyebrow' })).toContain('text-[0.6875rem]')
+    expect(tableHeadVariants({ tone: 'eyebrow' })).toContain('text-[length:var(--rfr-table-head-eyebrow-font-size,0.6875rem)]')
   })
 })

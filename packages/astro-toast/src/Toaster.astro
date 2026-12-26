@@ -27,11 +27,10 @@ const {
 
 <div
   data-rfr-toaster
-  role="region"
   aria-label={label}
   data-rfr-toast-dismiss-label={dismissLabel}
   class={cn(toasterClass, className)}
-  {...props}
+  {...{ role: 'region', ...props }}
 >
   <div
     class={toastAnnouncerClass}

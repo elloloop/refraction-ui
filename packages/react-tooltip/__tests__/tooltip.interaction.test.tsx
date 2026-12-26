@@ -10,9 +10,8 @@ import { Tooltip, TooltipTrigger, TooltipContent } from '../src/tooltip.js'
 // document.body, so queries span the whole document — complementing the SSR
 // suite in tooltip.test.tsx, which covers structure/ARIA only.
 //
-// Known scope limits (no false coverage): the adapter opens on hover/focus
-// (after delayDuration) and closes on mouseleave/blur. It does NOT implement
-// Escape-to-dismiss — that is asserted as-is below.
+// The adapter opens on hover/focus (after delayDuration) and closes on
+// mouseleave, blur and Escape (WCAG 1.4.13).
 
 // React 19 expects this flag when running outside a browser bundler.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -267,16 +266,65 @@ describe('Tooltip interaction — controlled vs uncontrolled', () => {
   })
 })
 
-describe('Tooltip interaction — keyboard (as implemented)', () => {
-  it('Escape does NOT dismiss the tooltip (no Escape handling in adapter)', () => {
+describe('Tooltip interaction — keyboard', () => {
+  it('Escape dismisses the tooltip, wherever the focus is, until the next hover', () => {
     render(React.createElement(BasicTooltip, { delayDuration: 0 }))
     mouseEnter(trigger())
     expect(tooltip()).toBeTruthy()
+    keyDown(document.body, 'Enter')
+    expect(tooltip()).toBeTruthy()
+    keyDown(document.body, 'Escape')
+    expect(tooltip()).toBeNull()
+    mouseLeave(trigger())
+    mouseEnter(trigger())
+    expect(tooltip()).toBeTruthy()
+  })
+
+  it('Escape also stops one that is about to open again', () => {
+    vi.useFakeTimers()
+    render(React.createElement(BasicTooltip, { defaultOpen: true, delayDuration: 300 }))
+    mouseEnter(trigger())
+    keyDown(trigger(), 'Escape')
+    act(() => {
+      vi.advanceTimersByTime(300)
+    })
+    expect(tooltip()).toBeNull()
+  })
+
+  it('Escape stops one that is about to open, and keeps it closed until the focus has left', () => {
+    vi.useFakeTimers()
+    render(React.createElement(BasicTooltip, { delayDuration: 300 }))
+    const wait = () => act(() => {
+      vi.advanceTimersByTime(300)
+    })
+    focus(trigger())
+    keyDown(trigger(), 'Escape')
+    wait()
+    expect(tooltip()).toBeNull()
+    mouseEnter(trigger())
+    wait()
+    expect(tooltip()).toBeNull()
+    blur(trigger())
+    focus(trigger())
+    wait()
+    expect(tooltip()).toBeTruthy()
+  })
+
+  it('closeOnEscape={false} leaves it to the pointer and the focus', () => {
+    render(React.createElement(BasicTooltip, { delayDuration: 0, closeOnEscape: false }))
+    mouseEnter(trigger())
     keyDown(trigger(), 'Escape')
     expect(tooltip()).toBeTruthy()
-    // Clean up via the supported close path.
     mouseLeave(trigger())
     expect(tooltip()).toBeNull()
+  })
+
+  it('passes the key on, so the dialog it stands in closes at the same press', () => {
+    const onKeyDown = vi.fn()
+    render(<div onKeyDown={(e) => onKeyDown(e.key, e.defaultPrevented)}><BasicTooltip defaultOpen /></div>)
+    keyDown(trigger(), 'Escape')
+    expect(tooltip()).toBeNull()
+    expect(onKeyDown.mock.calls).toEqual([['Escape', false]])
   })
 })
 

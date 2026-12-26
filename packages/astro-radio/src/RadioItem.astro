@@ -1,5 +1,5 @@
 ---
-import { radioItemVariants, radioCircleVariants } from '@refraction-ui/radio'
+import { radioItemVariants, radioCircleVariants, radioDotClass } from '@refraction-ui/radio'
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
@@ -8,13 +8,15 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   checked?: boolean
 }
 
+// radio-parts.ts reads the label from its first attribute on.
 const { value, disabled = false, checked = false, class: className, ...props } = Astro.props
 ---
 
 <label
-  class={cn(radioItemVariants({ disabled: disabled ? 'true' : 'false' }), className)}
+  data-rfr-radio-item-label={value}
   data-state={checked ? 'checked' : 'unchecked'}
-  data-rfr-radio-item-label
+  data-disabled={disabled ? 'true' : undefined}
+  class={cn(radioItemVariants({ disabled: disabled ? 'true' : 'false' }), className)}
   {...props}
 >
   <button
@@ -28,9 +30,7 @@ const { value, disabled = false, checked = false, class: className, ...props } =
     data-rfr-radio-item
     data-rfr-radio-item-value={value}
   >
-    {checked && (
-      <span class="block h-2 w-2 rounded-full bg-primary-foreground mx-auto" data-rfr-radio-dot />
-    )}
+    {checked && <span class={radioDotClass} data-rfr-radio-dot />}
   </button>
-  <span class="text-sm"><slot /></span>
+  <span class="min-w-0"><slot /></span>
 </label>

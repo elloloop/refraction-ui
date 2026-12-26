@@ -43,7 +43,15 @@ describe('MarkdownRenderer (React)', () => {
     const html = renderToString(
       React.createElement(MarkdownRenderer, { content: 'Hello', size: 'sm' }),
     )
-    expect(html).toContain('text-sm')
+    expect(html).toContain('prose-sm text-[length:var(--rfr-markdown-renderer-font-size-sm,')
+  })
+
+  it('lets the keyboard reach a block of code, which scrolls', () => {
+    const html = renderToString(
+      React.createElement(MarkdownRenderer, { content: '```js\nconst x = 1\n```\n\nText `<pre>`' }),
+    )
+    expect(html).toContain('<pre tabindex="0"><code class="language-js">')
+    expect(html.match(/tabindex/g)).toHaveLength(1)
   })
 
   describe('XSS sanitization', () => {
@@ -64,6 +72,11 @@ describe('MarkdownRenderer (React)', () => {
         }),
       )
       expect(html).not.toContain('onerror')
+    })
+
+    it('keeps the ids of headings', () => {
+      const html = renderToString(React.createElement(MarkdownRenderer, { content: '## What to pack', headingIds: true }))
+      expect(html).toContain('<h2 id="what-to-pack">What to pack</h2>')
     })
 
     it('strips javascript: URLs from markdown links', () => {

@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'theme_sweep.dart';
+
 void main() {
   const columns = [
     RefractionTableColumn(label: 'Name'),
@@ -237,6 +239,67 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('fills a row that is selected, and says so', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final colors = RefractionThemeData.minimalLight().colors;
+    Future<List<BoxDecoration?>> show(
+      Set<String> chosen, {
+      RefractionTableStyle? style,
+    }) async {
+      await tester.pumpWidget(
+        app(
+          RefractionTable(
+            columns: columns,
+            rows: [
+              for (final (name, score) in [('Ada', '98'), ('Alan', '87')])
+                RefractionTableRow(
+                  key: ValueKey(name),
+                  selected: chosen.contains(name),
+                  cells: [
+                    Checkbox(value: chosen.contains(name), onChanged: (_) {}),
+                    Text(score),
+                  ],
+                ),
+            ],
+            style: style,
+          ),
+        ),
+      );
+      final [_, ada, alan] = tester.widget<Table>(find.byType(Table)).children;
+      return [
+        ada.decoration as BoxDecoration?,
+        alan.decoration as BoxDecoration?,
+      ];
+    }
+
+    var [ada, alan] = await show({});
+    expect(ada!.color, isNull);
+    expect(alan, isNull);
+    expect(tester.getSemantics(find.text('87')), isSemantics(label: '87'));
+    final box = tester.state(find.byType(Checkbox).last);
+
+    [ada, alan] = await show({'Alan'});
+    expect(ada!.color, isNull);
+    expect(alan!.color, colors.muted);
+    // The last row has no line below it, selected or not.
+    expect(alan.border, isNull);
+    expect(
+      tester.getSemantics(find.text('87')),
+      isSemantics(label: '87', isSelected: true),
+    );
+    // The box that selects it is still the same one, so it keeps its focus.
+    expect(tester.state(find.byType(Checkbox).last), same(box));
+
+    const own = Color(0xFF112233);
+    [ada, alan] = await show({
+      'Ada',
+    }, style: const RefractionTableStyle(selectedBackground: own));
+    expect(ada!.color, own);
+    expect(ada.border, isNotNull);
+    expect(alan, isNull);
+    semantics.dispose();
+  });
+
   testWidgets('takes new widths and rows', (tester) async {
     await tester.pumpWidget(
       app(const RefractionTable(columns: columns, rows: rows)),
@@ -247,4 +310,136 @@ void main() {
     expect(tester.getSize(find.byType(Table)).width, 300);
     expect(find.text('Ada Lovelace'), findsNothing);
   });
+
+  testWidgets('its own style wins over the theme style, which wins over the '
+      'tokens', (tester) async {
+    const own = Color(0xFF112233);
+    const themed = Color(0xFF445566);
+    final light = RefractionThemeData.minimalLight();
+    Future<BoxDecoration> head(
+      RefractionThemeData data, {
+      RefractionTableStyle? style,
+      RefractionTableDensity density = RefractionTableDensity.standard,
+    }) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RefractionTheme(
+            data: data,
+            child: Scaffold(
+              body: RefractionTable(
+                columns: columns,
+                rows: rows,
+                density: density,
+                style: style,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return tester.widget<Table>(find.byType(Table)).children.first.decoration!
+          as BoxDecoration;
+    }
+
+    expect((await head(light)).color, light.colors.surfaceSubtle);
+    expect(
+      tester.widget<Table>(find.byType(Table)).children.last.decoration,
+      isNull,
+    );
+
+    final data = light.copyWith(
+      componentStyles: const [
+        RefractionTableStyle(
+          headBackground: themed,
+          borderWidth: 3,
+          cellPadding: EdgeInsets.all(20),
+          densities: {
+            RefractionTableDensity.compact: RefractionTableStyle(
+              cellPadding: EdgeInsets.all(2),
+            ),
+          },
+        ),
+      ],
+    );
+    expect((await head(data)).color, themed);
+    expect(tester.getTopLeft(find.text('Ada Lovelace')).dx, 20);
+    await head(data, density: RefractionTableDensity.compact);
+    expect(tester.getTopLeft(find.text('Ada Lovelace')).dx, 2);
+
+    final box = await head(
+      data,
+      style: const RefractionTableStyle(headBackground: own),
+    );
+    expect(box.color, own);
+    expect(box.border!.bottom.width, 3);
+  });
+
+  testWidgets('the caption is in the middle, or where a style puts it', (
+    tester,
+  ) async {
+    Future<TextAlign?> align(
+      RefractionThemeData data, [
+      RefractionTableStyle? style,
+    ]) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RefractionTheme(
+            data: data,
+            child: Scaffold(
+              body: RefractionTable(
+                columns: columns,
+                rows: rows,
+                caption: 'Scores',
+                style: style,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return tester.widget<Text>(find.text('Scores')).textAlign;
+    }
+
+    final data = RefractionThemeData.light();
+    expect(await align(data), TextAlign.center);
+    final branded = data.copyWith(
+      componentStyles: const [
+        RefractionTableStyle(captionAlign: RefractionTableAlign.start),
+      ],
+    );
+    expect(await align(branded), TextAlign.start);
+    expect(
+      await align(
+        branded,
+        const RefractionTableStyle(captionAlign: RefractionTableAlign.end),
+      ),
+      TextAlign.end,
+    );
+  });
+
+  expectReadableInEveryTheme(
+    'a table',
+    () => const Column(
+      children: [
+        RefractionTable(columns: columns, rows: rows, caption: 'Scores'),
+        SizedBox(height: 24),
+        RefractionTable(
+          columns: columns,
+          rows: rows,
+          density: RefractionTableDensity.compact,
+          headTone: RefractionTableHeadTone.eyebrow,
+        ),
+        SizedBox(height: 24),
+        RefractionTable(
+          columns: columns,
+          rows: [
+            RefractionTableRow(
+              selected: true,
+              cells: [Text('Grace Hopper'), Text('91')],
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
 }

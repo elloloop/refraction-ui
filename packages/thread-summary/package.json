@@ -25,6 +25,7 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
+    "@refraction-ui/avatar-group": "workspace:*",
     "@refraction-ui/shared": "workspace:*"
   },
   "devDependencies": {},

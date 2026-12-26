@@ -90,35 +90,49 @@ describe('switchVariants', () => {
   it('returns base classes', () => {
     const classes = switchVariants()
     expect(classes).toContain('inline-flex')
-    expect(classes).toContain('rounded-full')
+    expect(classes).toContain('rounded-[var(--rfr-switch-radius,var(--radius-pill,9999px))]')
   })
 
   it('checked true returns bg-primary', () => {
     const classes = switchVariants({ checked: 'true' })
-    expect(classes).toContain('bg-primary')
+    expect(classes).toContain('bg-[var(--rfr-switch-bg-checked,hsl(var(--primary)))]')
   })
 
   it('checked false returns bg-input', () => {
     const classes = switchVariants({ checked: 'false' })
-    expect(classes).toContain('bg-input')
+    expect(classes).toContain('bg-[var(--rfr-switch-bg,hsl(var(--muted-foreground)/0.8))]')
   })
 
   it('default size returns h-5 w-9', () => {
     const classes = switchVariants({ size: 'default' })
-    expect(classes).toContain('h-5')
-    expect(classes).toContain('w-9')
+    expect(classes).toContain('h-[var(--rfr-switch-height,1.25rem)]')
+    expect(classes).toContain('w-[var(--rfr-switch-width,2.25rem)]')
   })
 
   it('sm size returns h-4 w-7', () => {
     const classes = switchVariants({ size: 'sm' })
-    expect(classes).toContain('h-4')
-    expect(classes).toContain('w-7')
+    expect(classes).toContain('h-[var(--rfr-switch-height-sm,1rem)]')
+    expect(classes).toContain('w-[var(--rfr-switch-width-sm,1.75rem)]')
   })
 
   it('lg size returns h-6 w-11', () => {
     const classes = switchVariants({ size: 'lg' })
-    expect(classes).toContain('h-6')
-    expect(classes).toContain('w-11')
+    expect(classes).toContain('h-[var(--rfr-switch-height-lg,1.5rem)]')
+    expect(classes).toContain('w-[var(--rfr-switch-width-lg,2.75rem)]')
+  })
+
+  it.each(['sm', 'default', 'lg'] as const)('is at least 44px each way to a finger, size %s', (size) => {
+    const classes = switchVariants({ size }).split(' ')
+    const touch = classes.filter((name) => name.startsWith('[@media(pointer:coarse)]:after:'))
+    expect(touch).toEqual(
+      expect.arrayContaining([
+        '[@media(pointer:coarse)]:after:absolute',
+        '[@media(pointer:coarse)]:after:min-h-[max(44px,2.75rem)]',
+        '[@media(pointer:coarse)]:after:min-w-[max(44px,2.75rem)]',
+      ]),
+    )
+    // Around the switch, whatever place a caller gives it.
+    expect(classes).toContain('[:where(&)]:relative')
   })
 
   it('appends custom className', () => {
@@ -130,8 +144,15 @@ describe('switchVariants', () => {
 describe('switchThumbVariants', () => {
   it('returns base classes', () => {
     const classes = switchThumbVariants()
-    expect(classes).toContain('rounded-full')
-    expect(classes).toContain('bg-background')
+    expect(classes).toContain('rounded-[var(--rfr-switch-radius,var(--radius-pill,9999px))]')
+    expect(classes).toContain('bg-[var(--rfr-switch-thumb-bg,hsl(var(--background)))]')
+  })
+
+  it('is a colour that is seen on the track while on', () => {
+    const classes = switchThumbVariants({ checked: 'true' })
+    expect(classes).toContain(
+      'bg-[var(--rfr-switch-thumb-bg-checked,var(--rfr-switch-thumb-bg,hsl(var(--primary-foreground))))]',
+    )
   })
 
   it('unchecked default has translate-x-0', () => {
@@ -139,36 +160,33 @@ describe('switchThumbVariants', () => {
     expect(classes).toContain('translate-x-0')
   })
 
-  it('checked default has translate-x-4', () => {
+  it('checked default moves the thumb to the other end', () => {
     const classes = switchThumbVariants({ checked: 'true', size: 'default' })
-    expect(classes).toContain('translate-x-4')
+    expect(classes).toContain('translate-x-[calc((var(--rfr-switch-width,2.25rem)_-_var(--rfr-switch-height,1.25rem))_*_var(--switch-way))]')
   })
 
-  it('checked sm has translate-x-3', () => {
+  it('checked sm moves the thumb to the other end', () => {
     const classes = switchThumbVariants({ checked: 'true', size: 'sm' })
-    expect(classes).toContain('translate-x-3')
+    expect(classes).toContain('translate-x-[calc((var(--rfr-switch-width-sm,1.75rem)_-_var(--rfr-switch-height-sm,1rem))_*_var(--switch-way))]')
   })
 
-  it('checked lg has translate-x-5', () => {
+  it('checked lg moves the thumb to the other end', () => {
     const classes = switchThumbVariants({ checked: 'true', size: 'lg' })
-    expect(classes).toContain('translate-x-5')
+    expect(classes).toContain('translate-x-[calc((var(--rfr-switch-width-lg,2.75rem)_-_var(--rfr-switch-height-lg,1.5rem))_*_var(--switch-way))]')
   })
 
   it('default size has h-4 w-4', () => {
     const classes = switchThumbVariants({ size: 'default' })
-    expect(classes).toContain('h-4')
-    expect(classes).toContain('w-4')
+    expect(classes).toContain('size-[calc(var(--rfr-switch-height,1.25rem)_-_2_*_var(--rfr-switch-gap,2px))]')
   })
 
   it('sm size has h-3 w-3', () => {
     const classes = switchThumbVariants({ size: 'sm' })
-    expect(classes).toContain('h-3')
-    expect(classes).toContain('w-3')
+    expect(classes).toContain('size-[calc(var(--rfr-switch-height-sm,1rem)_-_2_*_var(--rfr-switch-gap,2px))]')
   })
 
   it('lg size has h-5 w-5', () => {
     const classes = switchThumbVariants({ size: 'lg' })
-    expect(classes).toContain('h-5')
-    expect(classes).toContain('w-5')
+    expect(classes).toContain('size-[calc(var(--rfr-switch-height-lg,1.5rem)_-_2_*_var(--rfr-switch-gap,2px))]')
   })
 })

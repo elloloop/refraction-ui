@@ -5,6 +5,7 @@ const meta = {
   component: Component,
   argTypes: {
     stripeKey: { control: 'text' },
+    disabled: { control: 'boolean' },
   },
 }
 
@@ -13,5 +14,6 @@ export default meta
 export const Default = {
   args: {
     stripeKey: '',
+    disabled: false,
   },
 }

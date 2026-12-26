@@ -49,6 +49,18 @@ describe('EmojiPicker structure (SSR)', () => {
     expect(html).toContain('role="tablist"')
   })
 
+  it('has the name its dialog role points at', () => {
+    const html = render(<EmojiPicker />)
+    const id = /aria-labelledby="([^"]+)"/.exec(html)?.[1]
+    expect(html).toContain(`id="${id}" class="sr-only">Emoji picker<`)
+  })
+
+  it('draws the tabs through the same render seam as the emoji below them', () => {
+    const html = render(<EmojiPicker emojiRenderer={(entry) => `<${entry.shortcode}>`} />)
+    expect(html).toMatch(/role="tab"[^>]*aria-label="Flags"[^>]*><span>&lt;[^&]*flag/)
+    expect(html).toMatch(/role="tab"[^>]*aria-label="Stickers"[^>]*><span>&lt;star&gt;/)
+  })
+
   it('renders a sticker tab by default (starter pack)', () => {
     const html = render(<EmojiPicker />)
     expect(html).toContain('aria-label="Stickers"')

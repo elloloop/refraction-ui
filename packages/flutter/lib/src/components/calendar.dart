@@ -1,8 +1,154 @@
 import 'package:flutter/material.dart';
+import '../internal/calendar_month.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
+/// How many days a [RefractionCalendar] lets a person choose.
 enum RefractionCalendarSelectionMode { none, single, multiple, range }
 
+/// The look of a [RefractionCalendar], down to the pixel, and of the calendar
+/// in a [RefractionDatePicker]. What a field leaves out comes from the theme's
+/// tokens.
+class RefractionCalendarStyle
+    extends RefractionComponentStyle<RefractionCalendarStyle> {
+  /// The surface behind the calendar. It has none of its own.
+  final Color? background;
+
+  /// The outline of the surface. It has none of its own.
+  final Color? borderColor;
+
+  /// The width of the outline, where there is a [borderColor].
+  final double? borderWidth;
+
+  /// The corners of the surface.
+  final BorderRadius? borderRadius;
+
+  /// The shadows under the surface.
+  final List<BoxShadow>? shadow;
+
+  /// The room around month and days.
+  final EdgeInsetsGeometry? padding;
+
+  /// The month, the arrows and the days.
+  final Color? foreground;
+
+  /// The month, over the theme's body text.
+  final TextStyle? titleStyle;
+
+  /// The names of the weekdays, over the theme's caption.
+  final TextStyle? weekdayStyle;
+
+  /// The number of a day, over the theme's body text. Its color comes from the
+  /// state of the day.
+  final TextStyle? dayStyle;
+
+  /// The width and height of a day and of an arrow.
+  final double? daySize;
+
+  /// The room between two weeks.
+  final double? dayGap;
+
+  /// The corners of a day and of an arrow.
+  final BorderRadius? dayBorderRadius;
+
+  /// The fill of a day or an arrow under the pointer.
+  final Color? hoverBackground;
+
+  /// The text of a day or an arrow under the pointer.
+  final Color? hoverForeground;
+
+  /// The fill of a selected day, and of both ends of a range.
+  final Color? selectedBackground;
+
+  /// The fill of a selected day under the pointer. Defaults to
+  /// [selectedBackground].
+  final Color? hoverSelectedBackground;
+
+  /// The text of a selected day.
+  final Color? selectedForeground;
+
+  /// The band behind the days of a range.
+  final Color? rangeBackground;
+
+  /// The text of the days between both ends of a range.
+  final Color? rangeForeground;
+
+  /// The fill of today.
+  final Color? todayBackground;
+
+  /// The text of today.
+  final Color? todayForeground;
+
+  /// The text of the days of the months before and after.
+  final Color? outsideForeground;
+
+  /// The ring around a day or an arrow that has the keyboard's focus.
+  final Color? focusRingColor;
+
+  /// Creates a style. Everything is optional.
+  const RefractionCalendarStyle({
+    this.background,
+    this.borderColor,
+    this.borderWidth,
+    this.borderRadius,
+    this.shadow,
+    this.padding,
+    this.foreground,
+    this.titleStyle,
+    this.weekdayStyle,
+    this.dayStyle,
+    this.daySize,
+    this.dayGap,
+    this.dayBorderRadius,
+    this.hoverBackground,
+    this.hoverForeground,
+    this.selectedBackground,
+    this.hoverSelectedBackground,
+    this.selectedForeground,
+    this.rangeBackground,
+    this.rangeForeground,
+    this.todayBackground,
+    this.todayForeground,
+    this.outsideForeground,
+    this.focusRingColor,
+  });
+
+  @override
+  RefractionCalendarStyle merge(RefractionCalendarStyle? other) {
+    if (other == null) return this;
+    return RefractionCalendarStyle(
+      background: background ?? other.background,
+      borderColor: borderColor ?? other.borderColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      borderRadius: borderRadius ?? other.borderRadius,
+      shadow: shadow ?? other.shadow,
+      padding: padding ?? other.padding,
+      foreground: foreground ?? other.foreground,
+      titleStyle: other.titleStyle?.merge(titleStyle) ?? titleStyle,
+      weekdayStyle: other.weekdayStyle?.merge(weekdayStyle) ?? weekdayStyle,
+      dayStyle: other.dayStyle?.merge(dayStyle) ?? dayStyle,
+      daySize: daySize ?? other.daySize,
+      dayGap: dayGap ?? other.dayGap,
+      dayBorderRadius: dayBorderRadius ?? other.dayBorderRadius,
+      hoverBackground: hoverBackground ?? other.hoverBackground,
+      hoverForeground: hoverForeground ?? other.hoverForeground,
+      selectedBackground: selectedBackground ?? other.selectedBackground,
+      hoverSelectedBackground:
+          hoverSelectedBackground ??
+          selectedBackground ??
+          other.hoverSelectedBackground,
+      selectedForeground: selectedForeground ?? other.selectedForeground,
+      rangeBackground: rangeBackground ?? other.rangeBackground,
+      rangeForeground: rangeForeground ?? other.rangeForeground,
+      todayBackground: todayBackground ?? other.todayBackground,
+      todayForeground: todayForeground ?? other.todayForeground,
+      outsideForeground: outsideForeground ?? other.outsideForeground,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+    );
+  }
+}
+
+/// What a day in a [RefractionCalendar] is.
 class RefractionCalendarDayState {
   final bool isSelected;
   final bool isToday;
@@ -23,8 +169,24 @@ class RefractionCalendarDayState {
   });
 }
 
+/// A month of days to look at or to choose from, themed with [RefractionTheme].
+///
+/// It is as wide as the space it gets; the days stay the same size in the
+/// middle of their columns.
+///
+/// The days are one stop for the Tab key. The arrow keys go to the next day or
+/// week, Home and End to the ends of the week, Page Up and Page Down to another
+/// month, with Shift to another year. The month follows, and days that cannot
+/// be chosen are not reached.
 class RefractionCalendar extends StatefulWidget {
   final DateTime? initialMonth;
+
+  /// The day marked as today, and in the month shown first when neither
+  /// [initialMonth] nor [selectedDate] says which. By default the clock's.
+  final DateTime? today;
+
+  /// The first day of a week, [DateTime.monday] to [DateTime.sunday].
+  final int weekStartsOn;
   final DateTime? minDate;
   final DateTime? maxDate;
   final RefractionCalendarSelectionMode selectionMode;
@@ -50,12 +212,19 @@ class RefractionCalendar extends StatefulWidget {
   final List<Widget> Function(BuildContext context, DateTime date)?
   eventMarkersBuilder;
 
+  /// The names over the columns, from Sunday to Saturday whichever day a week
+  /// starts on.
   final List<String> weekdayLabels;
   final List<String> monthLabels;
+
+  /// The look of this one calendar, before the theme's own calendar style.
+  final RefractionCalendarStyle? style;
 
   const RefractionCalendar({
     super.key,
     this.initialMonth,
+    this.today,
+    this.weekStartsOn = DateTime.sunday,
     this.minDate,
     this.maxDate,
     this.selectionMode = RefractionCalendarSelectionMode.single,
@@ -69,22 +238,10 @@ class RefractionCalendar extends StatefulWidget {
     this.showOutsideDays = true,
     this.dayBuilder,
     this.eventMarkersBuilder,
-    this.weekdayLabels = const ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'],
-    this.monthLabels = const [
-      'January',
-      'February',
-      'March',
-      'April',
-      'May',
-      'June',
-      'July',
-      'August',
-      'September',
-      'October',
-      'November',
-      'December',
-    ],
-  });
+    this.weekdayLabels = CalendarMonth.defaultWeekdayLabels,
+    this.monthLabels = CalendarMonth.defaultMonthLabels,
+    this.style,
+  }) : assert(weekStartsOn >= 1 && weekStartsOn <= 7, 'weekStartsOn is 1 to 7');
 
   @override
   State<RefractionCalendar> createState() => _RefractionCalendarState();
@@ -92,7 +249,9 @@ class RefractionCalendar extends StatefulWidget {
 
 class _RefractionCalendarState extends State<RefractionCalendar> {
   late DateTime _currentMonth;
-  late DateTime _now;
+
+  /// The clock's day when the calendar was first shown.
+  final _now = DateTime.now();
 
   DateTime? _rangeStart;
   DateTime? _rangeEnd;
@@ -100,14 +259,7 @@ class _RefractionCalendarState extends State<RefractionCalendar> {
   @override
   void initState() {
     super.initState();
-    _now = DateTime.now();
-    _now = DateTime(_now.year, _now.month, _now.day);
-
-    final initial =
-        widget.initialMonth ??
-        (widget.selectedDate != null
-            ? DateTime(widget.selectedDate!.year, widget.selectedDate!.month, 1)
-            : DateTime(_now.year, _now.month, 1));
+    final initial = widget.initialMonth ?? widget.selectedDate ?? _today;
     _currentMonth = DateTime(initial.year, initial.month, 1);
   }
 
@@ -129,29 +281,14 @@ class _RefractionCalendarState extends State<RefractionCalendar> {
     }
   }
 
+  DateTime get _today => widget.today ?? _now;
+
   bool _isSameDay(DateTime a, DateTime b) {
     return a.year == b.year && a.month == b.month && a.day == b.day;
   }
 
-  bool _isDisabled(DateTime date) {
-    if (widget.minDate != null) {
-      final min = DateTime(
-        widget.minDate!.year,
-        widget.minDate!.month,
-        widget.minDate!.day,
-      );
-      if (date.isBefore(min)) return true;
-    }
-    if (widget.maxDate != null) {
-      final max = DateTime(
-        widget.maxDate!.year,
-        widget.maxDate!.month,
-        widget.maxDate!.day,
-      );
-      if (date.isAfter(max)) return true;
-    }
-    return false;
-  }
+  bool _isDisabled(DateTime date) =>
+      isOutOfRange(date, widget.minDate, widget.maxDate);
 
   void _handleDayTap(DateTime date) {
     if (_isDisabled(date)) return;
@@ -198,54 +335,9 @@ class _RefractionCalendarState extends State<RefractionCalendar> {
     }
   }
 
-  void _nextMonth() {
-    setState(() {
-      _currentMonth = DateTime(_currentMonth.year, _currentMonth.month + 1, 1);
-      widget.onMonthChanged?.call(_currentMonth);
-    });
-  }
-
-  void _prevMonth() {
-    setState(() {
-      _currentMonth = DateTime(_currentMonth.year, _currentMonth.month - 1, 1);
-      widget.onMonthChanged?.call(_currentMonth);
-    });
-  }
-
-  List<DateTime> _buildDays() {
-    final days = <DateTime>[];
-    final firstDayOfMonth = DateTime(
-      _currentMonth.year,
-      _currentMonth.month,
-      1,
-    );
-    final lastDayOfMonth = DateTime(
-      _currentMonth.year,
-      _currentMonth.month + 1,
-      0,
-    );
-
-    final firstWeekday = firstDayOfMonth.weekday; // 1 = Mon, 7 = Sun
-    // Adjust to 0 = Sun, 6 = Sat
-    final leadingDays = firstWeekday == 7 ? 0 : firstWeekday;
-
-    // Previous month days
-    for (int i = leadingDays - 1; i >= 0; i--) {
-      days.add(firstDayOfMonth.subtract(Duration(days: i + 1)));
-    }
-
-    // Current month days
-    for (int i = 1; i <= lastDayOfMonth.day; i++) {
-      days.add(DateTime(_currentMonth.year, _currentMonth.month, i));
-    }
-
-    // Next month days
-    final remainingDays = 42 - days.length; // 6 rows of 7 days
-    for (int i = 1; i <= remainingDays; i++) {
-      days.add(lastDayOfMonth.add(Duration(days: i)));
-    }
-
-    return days;
+  void _showMonth(DateTime month) {
+    setState(() => _currentMonth = month);
+    widget.onMonthChanged?.call(month);
   }
 
   RefractionCalendarDayState _getDayState(DateTime date) {
@@ -283,7 +375,10 @@ class _RefractionCalendarState extends State<RefractionCalendar> {
       }
 
       if (start != null && end != null) {
-        if (date.isAfter(start) && date.isBefore(end)) {
+        if (!isRangeStart &&
+            !isRangeEnd &&
+            date.isAfter(start) &&
+            date.isBefore(end)) {
           isRangeMiddle = true;
           isSelected = true;
         }
@@ -297,7 +392,7 @@ class _RefractionCalendarState extends State<RefractionCalendar> {
 
     return RefractionCalendarDayState(
       isSelected: isSelected,
-      isToday: _isSameDay(_now, date),
+      isToday: _isSameDay(_today, date),
       isOutsideMonth: date.month != _currentMonth.month,
       isDisabled: _isDisabled(date),
       isRangeStart: isRangeStart,
@@ -306,186 +401,41 @@ class _RefractionCalendarState extends State<RefractionCalendar> {
     );
   }
 
-  Widget _buildDay(BuildContext context, DateTime date, RefractionTheme theme) {
-    final state = _getDayState(date);
-
-    if (state.isOutsideMonth && !widget.showOutsideDays) {
-      return const SizedBox(width: 36, height: 36);
-    }
-
-    if (widget.dayBuilder != null) {
-      return widget.dayBuilder!(context, date, state);
-    }
-
-    Color bgColor = Colors.transparent;
-    Color textColor = theme.colors.foreground;
-    BoxBorder? border;
-
-    if (state.isDisabled) {
-      textColor = theme.colors.mutedForeground;
-    } else if (state.isRangeMiddle) {
-      bgColor = theme.colors.accent;
-      textColor = theme.colors.accentForeground;
-      border = Border.all(color: Colors.transparent);
-    } else if (state.isRangeStart || state.isRangeEnd) {
-      bgColor = theme.colors.primary;
-      textColor = theme.colors.primaryForeground;
-    } else if (state.isSelected) {
-      bgColor = theme.colors.primary;
-      textColor = theme.colors.primaryForeground;
-    } else if (state.isToday) {
-      bgColor = theme.colors.accent;
-      textColor = theme.colors.accentForeground;
-    }
-
-    if (state.isOutsideMonth) {
-      textColor = theme.colors.mutedForeground.withValues(alpha: 0.5);
-    }
-
-    BorderRadiusGeometry radius = BorderRadius.circular(theme.borderRadius);
-    if (state.isRangeStart && state.isRangeEnd) {
-      // both, standard radius
-    } else if (state.isRangeStart) {
-      radius = BorderRadius.only(
-        topLeft: Radius.circular(theme.borderRadius),
-        bottomLeft: Radius.circular(theme.borderRadius),
-      );
-    } else if (state.isRangeEnd) {
-      radius = BorderRadius.only(
-        topRight: Radius.circular(theme.borderRadius),
-        bottomRight: Radius.circular(theme.borderRadius),
-      );
-    } else if (state.isRangeMiddle) {
-      radius = BorderRadius.zero;
-    }
-
-    final markers = widget.eventMarkersBuilder?.call(context, date) ?? [];
-
-    return GestureDetector(
-      onTap: state.isDisabled ? null : () => _handleDayTap(date),
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        height: 36,
-        decoration: BoxDecoration(
-          color: bgColor,
-          borderRadius: radius,
-          border: border,
-        ),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Text(
-              date.day.toString(),
-              style: theme.data.textStyle.copyWith(
-                color: textColor,
-                fontSize: 14,
-                fontWeight: state.isSelected || state.isToday
-                    ? FontWeight.w600
-                    : FontWeight.w400,
-              ),
-            ),
-            if (markers.isNotEmpty)
-              Positioned(
-                bottom: 2,
-                child: Row(mainAxisSize: MainAxisSize.min, children: markers),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context);
-    final days = _buildDays();
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        // Header
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            GestureDetector(
-              onTap: _prevMonth,
-              child: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  border: Border.all(color: theme.colors.border),
-                  borderRadius: BorderRadius.circular(theme.borderRadius),
-                ),
-                child: Icon(
-                  Icons.chevron_left,
-                  size: 16,
-                  color: theme.colors.foreground,
-                ),
+    final data = RefractionTheme.of(context).data;
+    final look = RefractionComponentStyle.resolve(context, widget.style);
+    final month = CalendarMonth(
+      month: _currentMonth,
+      onMonthChanged: _showMonth,
+      stateOf: _getDayState,
+      onDayPressed: widget.selectionMode == RefractionCalendarSelectionMode.none
+          ? null
+          : _handleDayTap,
+      showOutsideDays: widget.showOutsideDays,
+      dayBuilder: widget.dayBuilder,
+      markersBuilder: widget.eventMarkersBuilder,
+      weekStartsOn: widget.weekStartsOn,
+      weekdayLabels: widget.weekdayLabels,
+      monthLabels: widget.monthLabels,
+      style: look,
+    );
+    final line = look?.borderColor;
+    return Container(
+      padding: look?.padding,
+      decoration: BoxDecoration(
+        color: look?.background,
+        borderRadius:
+            look?.borderRadius ?? BorderRadius.circular(data.radiusLg),
+        border: line == null
+            ? null
+            : Border.all(
+                color: line,
+                width: look?.borderWidth ?? data.borderWidth,
               ),
-            ),
-            Text(
-              '${widget.monthLabels[_currentMonth.month - 1]} ${_currentMonth.year}',
-              style: theme.data.textStyle.copyWith(
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            GestureDetector(
-              onTap: _nextMonth,
-              child: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  border: Border.all(color: theme.colors.border),
-                  borderRadius: BorderRadius.circular(theme.borderRadius),
-                ),
-                child: Icon(
-                  Icons.chevron_right,
-                  size: 16,
-                  color: theme.colors.foreground,
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        // Weekdays Header
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: widget.weekdayLabels
-              .map(
-                (w) => Expanded(
-                  child: Text(
-                    w,
-                    textAlign: TextAlign.center,
-                    style: theme.data.textStyle.copyWith(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: theme.colors.mutedForeground,
-                    ),
-                  ),
-                ),
-              )
-              .toList(),
-        ),
-        const SizedBox(height: 8),
-        // Days Grid
-        LayoutBuilder(
-          builder: (context, constraints) {
-            return GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: days.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 7,
-                mainAxisSpacing: 4,
-                crossAxisSpacing: 0,
-              ),
-              itemBuilder: (context, index) {
-                return _buildDay(context, days[index], theme);
-              },
-            );
-          },
-        ),
-      ],
+        boxShadow: look?.shadow,
+      ),
+      child: month,
     );
   }
 }

@@ -10,10 +10,12 @@ import {
 } from '../src/reaction-bar.js'
 import {
   reactionBarStyles,
+  reactionBarTokens,
   reactionPillVariants,
   reactionAddButtonStyles,
   reactionOverflowButtonStyles,
   reactionTooltipStyles,
+  reactionTooltipContentStyles,
   reactionEmojiStyles,
   reactionCountStyles,
 } from '../src/reaction-bar.styles.js'
@@ -154,33 +156,33 @@ describe('styles', () => {
 
   it('exports active pill variant', () => {
     const classes = reactionPillVariants({ state: 'active' })
-    expect(classes).toContain('border-primary')
+    expect(classes).toContain('border-[color:var(--rfr-reaction-bar-border-active,hsl(var(--primary)))]')
   })
 
   it('exports inactive pill variant', () => {
     const classes = reactionPillVariants({ state: 'inactive' })
-    expect(classes).toContain('border-border')
+    expect(classes).toContain('border-[color:var(--rfr-reaction-bar-border,hsl(var(--border)))]')
   })
 
   it('exports add button styles', () => {
-    expect(reactionAddButtonStyles).toContain('rounded-full')
+    expect(reactionAddButtonStyles).toContain('rounded-[var(--rfr-reaction-bar-radius,var(--radius-pill,9999px))]')
   })
 
   it('exports emoji styles', () => {
-    expect(reactionEmojiStyles).toContain('text-sm')
+    expect(reactionEmojiStyles).toContain('text-[length:var(--rfr-reaction-bar-emoji-size,0.9375rem)]')
   })
 
   it('exports count styles', () => {
-    expect(reactionCountStyles).toContain('text-xs')
+    expect(reactionCountStyles).toContain('tabular-nums')
+    // The count takes its size from the button around it.
+    expect(reactionPillVariants()).toContain('text-[length:var(--rfr-reaction-bar-font-size,var(--font-size-xs,0.75rem))]')
   })
 })
 
 describe('styles - keyboard and motion', () => {
   const focusRing = [
-    'focus-visible:outline-none',
-    'focus-visible:ring-2',
-    'focus-visible:ring-ring',
-    'focus-visible:ring-offset-2',
+    'focus-visible:[outline:2px_solid_var(--rfr-reaction-bar-ring,hsl(var(--ring)))]',
+    'focus-visible:[outline-offset:2px]',
   ]
 
   it('every button in the bar shows a focus-visible ring', () => {
@@ -214,6 +216,31 @@ describe('styles - keyboard and motion', () => {
     expect(reactionTooltipStyles).toContain('start-0')
     expect(reactionTooltipStyles).toContain('data-[align=end]:start-auto')
     expect(reactionTooltipStyles).toContain('data-[align=end]:end-0')
+  })
+})
+
+describe('reactionBarTokens', () => {
+  const classes = [
+    reactionBarStyles,
+    reactionPillVariants({ state: 'active' }),
+    reactionPillVariants({ state: 'inactive' }),
+    reactionAddButtonStyles,
+    reactionOverflowButtonStyles,
+    reactionTooltipStyles,
+    reactionTooltipContentStyles,
+    reactionEmojiStyles,
+  ].join(' ')
+
+  it.each(Object.entries(reactionBarTokens.tokens))('%s is read with the fallback it declares', (_, token) => {
+    expect(token.description).toBeTruthy()
+    // A class name has no spaces: Tailwind writes them as underscores.
+    expect(classes).toContain(`var(${token.variable},${token.fallback.replaceAll(' ', '_')})`)
+  })
+
+  it('gives every button of the bar the same height', () => {
+    for (const button of [reactionPillVariants(), reactionAddButtonStyles, reactionOverflowButtonStyles]) {
+      expect(button).toMatch(/(^| )h-\[var\(--rfr-reaction-bar-height,1\.75rem\)\]/)
+    }
   })
 })
 

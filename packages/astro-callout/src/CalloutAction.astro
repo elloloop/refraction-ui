@@ -1,0 +1,16 @@
+---
+import { createCalloutAction, calloutActionVariants } from '@refraction-ui/callout'
+import { cn } from '@refraction-ui/shared'
+
+interface Props extends astroHTML.JSX.HTMLAttributes {}
+
+const { class: className, ...props } = Astro.props
+const api = createCalloutAction()
+---
+
+<div
+  class={cn(calloutActionVariants(), className)}
+  {...{ ...api.dataAttributes, ...props }}
+>
+  <slot />
+</div>

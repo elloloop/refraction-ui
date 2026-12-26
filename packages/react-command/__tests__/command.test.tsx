@@ -28,7 +28,7 @@ describe('Command (React SSR)', () => {
     const html = renderToString(
       React.createElement(Command, null),
     )
-    expect(html).toContain('rounded-md')
+    expect(html).toContain('rounded-[var(--rfr-menu-radius,var(--card-radius,var(--radius)))]')
   })
 
   it('applies custom className', () => {
@@ -62,6 +62,14 @@ describe('CommandInput (React SSR)', () => {
     expect(html).toContain('<input')
     expect(html).toContain('role="searchbox"')
     expect(html).toContain('placeholder="Search..."')
+  })
+
+  it('puts a class on the input itself, beside a decorative icon', () => {
+    const html = renderToString(
+      React.createElement(Command, null, React.createElement(CommandInput, { className: 'my-field' })),
+    )
+    expect(html).toMatch(/<input[^>]*class="[^"]*my-field/)
+    expect(html).toContain('<svg aria-hidden="true"')
   })
 
   it('renders with aria-autocomplete', () => {
@@ -245,7 +253,7 @@ describe('CommandSeparator (React SSR)', () => {
         React.createElement(CommandSeparator, null),
       ),
     )
-    expect(html).toContain('bg-border')
+    expect(html).toContain('bg-[var(--rfr-menu-separator-bg,hsl(var(--border)))]')
   })
 })
 

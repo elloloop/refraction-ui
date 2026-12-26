@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect, beforeEach } from 'vitest'
 import * as React from 'react'
 import { renderToString } from 'react-dom/server'
@@ -83,8 +84,8 @@ describe('Tooltip (React)', () => {
       ),
     )
     expect(html).toContain('z-50')
-    expect(html).toContain('bg-primary')
-    expect(html).toContain('text-xs')
+    expect(html).toContain('bg-[var(--rfr-tooltip-bg,hsl(var(--primary)))]')
+    expect(html).toContain('text-[length:var(--rfr-tooltip-font-size,var(--font-size-xs,0.75rem))]')
   })
 
   it('content applies custom className', () => {

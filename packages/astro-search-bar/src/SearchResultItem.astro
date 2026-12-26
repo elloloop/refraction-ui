@@ -1,4 +1,5 @@
 ---
+import { searchResultItemVariants } from '@refraction-ui/search-bar'
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {}
@@ -7,10 +8,9 @@ const { class: className, ...props } = Astro.props
 ---
 
 <li
-  role="option"
   data-rfr-search-result-item
-  class={cn('px-3 py-2 cursor-pointer hover:bg-accent', className)}
-  {...props}
+  class={cn(searchResultItemVariants(), className)}
+  {...{ role: 'option', ...props }}
 >
   <slot />
 </li>

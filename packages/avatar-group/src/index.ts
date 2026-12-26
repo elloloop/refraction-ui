@@ -13,6 +13,8 @@ export {
 
 export {
   avatarGroupStyles,
+  avatarGroupVariants,
+  avatarGroupTokens,
   avatarVariants,
   avatarOverflowBadgeVariants,
   avatarImageStyles,

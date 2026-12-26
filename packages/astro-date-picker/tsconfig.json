@@ -4,7 +4,7 @@
     // Astro compiles the component; tsc checks the client script and its
     // unit and browser tests.
     "noEmit": true,
-    "rootDir": "."
+    "rootDir": ".."
   },
   "include": ["src/**/*.ts", "__tests__", "browser_test", "astro-env.d.ts"],
   "exclude": ["src/**/*.stories.ts"]

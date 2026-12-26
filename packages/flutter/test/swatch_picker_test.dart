@@ -3,6 +3,10 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+import 'package:refraction_ui/src/theme/hsl_color.dart';
+
+import 'theme_sweep.dart';
+import 'widget_test_helper.dart';
 
 void main() {
   const colours = ['neutral', 'primary', 'destructive'];
@@ -235,6 +239,127 @@ void main() {
 
     await tester.pumpWidget(picker(count: 3));
     expect(find.byType(Tooltip), findsNWidgets(3));
+  });
+
+  /// The ring and the fill of the swatch with [label].
+  List<BoxDecoration> drawn(WidgetTester tester, String label) => [
+    for (final box in tester.widgetList<Container>(
+      find.descendant(
+        of: find.byTooltip(label),
+        matching: find.byType(Container),
+      ),
+    ))
+      box.decoration! as BoxDecoration,
+  ];
+
+  expectReadableInEveryTheme(
+    'a swatch picker under its label',
+    () => Column(
+      children: [
+        const Text('Label colour'),
+        RefractionSwatchPicker<int>(
+          label: 'Label colour',
+          value: 1,
+          onChanged: (_) {},
+          options: const [
+            RefractionSwatchOption(
+              value: 1,
+              label: 'Teal',
+              color: Color(0xFF0D9488),
+            ),
+            RefractionSwatchOption(
+              value: 2,
+              label: 'Amber',
+              color: Color(0xFFF59E0B),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+
+  testWidgets('the tick is seen on every colour, in every theme', (
+    tester,
+  ) async {
+    for (final MapEntry(key: name, value: data) in themeSweep.entries) {
+      for (final fill in [
+        Colors.white,
+        Colors.black,
+        Colors.yellow,
+        Colors.grey,
+        data.colors.background,
+        data.colors.primary,
+      ]) {
+        await tester.pumpWidget(
+          themed(
+            RefractionSwatchPicker<int>(
+              label: 'Colour',
+              value: 1,
+              onChanged: (_) {},
+              options: [
+                RefractionSwatchOption(value: 1, label: 'It', color: fill),
+              ],
+            ),
+            theme: data,
+          ),
+        );
+        final tick = tester.widget<Icon>(find.byIcon(Icons.check)).color!;
+        expect(
+          ColorMath.contrast(tick, fill),
+          greaterThanOrEqualTo(3),
+          reason: '$name, $fill',
+        );
+      }
+    }
+  });
+
+  testWidgets('answers the pointer with a ring', (tester) async {
+    await tester.pumpWidget(picker());
+    Color line() =>
+        (drawn(tester, 'Neutral').first.border! as Border).top.color;
+    expect(line(), Colors.transparent);
+    await hover(tester, find.byTooltip('Neutral'));
+    expect(line(), isNot(Colors.transparent));
+  });
+
+  testWidgets('a style beats the theme style, which beats the tokens', (
+    tester,
+  ) async {
+    const own = Color(0xFF112233);
+    const brand = Color(0xFF445566);
+    final data = RefractionThemeData.light().copyWith(
+      componentStyles: const [
+        RefractionSwatchPickerStyle(ringColor: brand, size: 40),
+      ],
+    );
+    Widget one(RefractionSwatchPickerStyle? style) =>
+        RefractionSwatchPicker<int>(
+          label: 'Colour',
+          value: 1,
+          onChanged: (_) {},
+          style: style,
+          options: const [
+            RefractionSwatchOption(value: 1, label: 'Teal', color: Colors.teal),
+          ],
+        );
+    Color ringColor() =>
+        (drawn(tester, 'Teal').first.border! as Border).top.color;
+
+    await tester.pumpWidget(themed(one(null), theme: data));
+    expect(ringColor(), brand);
+    expect(tester.getSize(find.byTooltip('Teal')), const Size(48, 48));
+
+    await tester.pumpWidget(
+      themed(
+        one(const RefractionSwatchPickerStyle(ringColor: own)),
+        theme: data,
+      ),
+    );
+    expect(ringColor(), own);
+    expect(tester.getSize(find.byTooltip('Teal')), const Size(48, 48));
+
+    await tester.pumpWidget(themed(one(null)));
+    expect(ringColor(), RefractionThemeData.minimalLight().colors.foreground);
   });
 }
 

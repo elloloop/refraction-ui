@@ -9,23 +9,27 @@ import {
 } from '@refraction-ui/status-indicator'
 import { cn } from '@refraction-ui/shared'
 
-interface Props {
+interface Props extends astroHTML.JSX.HTMLAttributes {
   type: StatusType
+  /** The status in words. Without it, what is in the slot is the label. */
   label?: string
   pulse?: boolean
   showLabel?: boolean
-  class?: string
 }
 
-const { type, label, pulse, showLabel = true, class: className } = Astro.props
-const api = createStatusIndicator({ type, label, pulse })
+const { type, label, pulse = type === 'pending', showLabel = true, class: className, ...rest } = Astro.props
+const words = label === undefined && Astro.slots.has('default') ? (await Astro.slots.render('default')).trim() : ''
+// Plain words name the status too. Astro has escaped them, and an attribute is escaped again.
+const characters: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#34': '"', '#39': "'" }
+const name = words.includes('<') ? undefined : words.replace(/&(amp|lt|gt|quot|#34|#39);/g, (_, code) => characters[code])
+const api = createStatusIndicator({ type, label: label ?? (name || undefined), pulse })
 
 const dotClassName = api.pulse
   ? statusPulseVariants({ type })
   : statusDotVariants({ type })
 ---
 
-<span {...api.ariaProps} class={cn(statusContainerStyles, className)}>
+<span class={cn(statusContainerStyles, className)} {...{ ...api.ariaProps, ...rest }}>
   <span class={dotClassName} />
-  {showLabel && <span class={statusLabelStyles}>{api.label}</span>}
+  {showLabel && <span class={statusLabelStyles}>{words ? <Fragment set:html={words} /> : api.label}</span>}
 </span>

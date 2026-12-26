@@ -1,12 +1,22 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
 import '../internal/command_sections.dart';
+import '../internal/focus_ring.dart';
+import '../internal/menu_look.dart';
+import '../internal/overlay_surface.dart';
+import '../internal/palette.dart';
 import '../internal/pressable.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import '../theme/refraction_theme_data.dart';
+import 'command.dart';
+import 'dialog.dart';
+import 'dropdown_menu.dart';
 import 'highlight_text.dart';
 import 'keycap.dart';
 
@@ -169,6 +179,13 @@ class RefractionCommandDialog extends StatefulWidget {
   /// The words that it shows.
   final RefractionCommandDialogMessages messages;
 
+  /// The look of the search field, the chips and the size, before the theme's
+  /// own. The panel is that of every dialog, in [RefractionDialogStyle].
+  final RefractionCommandStyle? style;
+
+  /// The look of the rows, before the theme's own menu style.
+  final RefractionMenuStyle? menuStyle;
+
   /// Creates the palette around [child].
   const RefractionCommandDialog({
     super.key,
@@ -183,6 +200,8 @@ class RefractionCommandDialog extends StatefulWidget {
     this.shortcut,
     this.platform,
     this.messages = const RefractionCommandDialogMessages(),
+    this.style,
+    this.menuStyle,
   }) : assert(maxRecentItems >= 0, 'maxRecentItems must not be < 0');
 
   /// Opens the palette. [closeShortcut] closes it again from inside.
@@ -197,30 +216,61 @@ class RefractionCommandDialog extends StatefulWidget {
     ShortcutActivator? closeShortcut,
     RefractionCommandDialogMessages messages =
         const RefractionCommandDialogMessages(),
+    RefractionCommandStyle? style,
+    RefractionMenuStyle? menuStyle,
   }) async {
     final theme = RefractionTheme.of(context).data;
-    final chosen = await showDialog<RefractionCommandDialogItem>(
+    final look = RefractionComponentStyle.resolve(context, style);
+    final panel = RefractionComponentStyle.resolve<RefractionDialogStyle>(
+      context,
+      null,
+    );
+    final corners =
+        panel?.borderRadius ?? BorderRadius.circular(theme.radiusLg);
+    final edge = panel?.borderWidth ?? theme.borderWidth;
+    final chosen = await showOverlaySurface<RefractionCommandDialogItem>(
       context: context,
-      builder: (context) => RefractionTheme(
-        data: theme,
-        child: Dialog(
-          backgroundColor: theme.colors.popover,
-          surfaceTintColor: Colors.transparent,
-          clipBehavior: Clip.antiAlias,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(theme.borderRadius * 1.5),
-            side: BorderSide(color: theme.colors.border),
-          ),
-          child: SizedBox(
-            width: 560,
-            height: 420,
-            child: _Palette(
-              onSearch: onSearch,
-              filters: filters,
-              recentItems: recentItems,
-              maxRecentItems: maxRecentItems,
-              closeShortcut: closeShortcut,
-              messages: messages,
+      scrimColor: panel?.scrimColor,
+      barrierDismissible: true,
+      transition: (animation, child) =>
+          dialogTransition(theme, animation, child),
+      builder: (context) => SafeArea(
+        // Its top stays put; from the middle the field would move with every
+        // result that comes or goes.
+        child: DialogTheme(
+          data: DialogTheme.of(
+            context,
+          ).copyWith(alignment: Alignment.topCenter),
+          child: DialogPanel(
+            style: RefractionDialogStyle(
+              padding: EdgeInsets.zero,
+              maxWidth: look?.dialogWidth ?? 576,
+              margin: EdgeInsets.fromLTRB(
+                theme.spacingLg,
+                look?.dialogTop ?? _top(context, theme.spacingLg),
+                theme.spacingLg,
+                theme.spacingLg,
+              ),
+            ).merge(panel),
+            child: ClipRRect(
+              borderRadius: corners - BorderRadius.circular(edge),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: look?.dialogHeight ?? 420,
+                ),
+                child: MenuStyleScope(
+                  style: menuStyle,
+                  child: _Palette(
+                    onSearch: onSearch,
+                    filters: filters,
+                    recentItems: recentItems,
+                    maxRecentItems: maxRecentItems,
+                    closeShortcut: closeShortcut,
+                    messages: messages,
+                    style: look,
+                  ),
+                ),
+              ),
             ),
           ),
         ),
@@ -231,6 +281,14 @@ class RefractionCommandDialog extends StatefulWidget {
       mergeRecent(recentItems, chosen, maxRecentItems),
     );
     onSelected(chosen);
+  }
+
+  /// A seventh of what the on-screen keyboard leaves of the window.
+  static double _top(BuildContext context, double least) {
+    final height =
+        MediaQuery.sizeOf(context).height -
+        MediaQuery.viewInsetsOf(context).bottom;
+    return math.max(least, height * 0.14);
   }
 
   @override
@@ -276,6 +334,8 @@ class _RefractionCommandDialogState extends State<RefractionCommandDialog> {
       maxRecentItems: widget.maxRecentItems,
       closeShortcut: activator,
       messages: widget.messages,
+      style: widget.style,
+      menuStyle: widget.menuStyle,
     );
     return true;
   }
@@ -293,6 +353,7 @@ class _Palette extends StatefulWidget {
     required this.maxRecentItems,
     required this.closeShortcut,
     required this.messages,
+    required this.style,
   });
 
   final RefractionCommandSearch onSearch;
@@ -302,12 +363,16 @@ class _Palette extends StatefulWidget {
   final ShortcutActivator? closeShortcut;
   final RefractionCommandDialogMessages messages;
 
+  /// A resolved one.
+  final RefractionCommandStyle? style;
+
   @override
   State<_Palette> createState() => _PaletteState();
 }
 
 class _PaletteState extends State<_Palette> {
   final _text = TextEditingController();
+  final _field = FocusNode();
   final _scroll = ScrollController();
   String _query = '';
   String? _filter;
@@ -330,6 +395,7 @@ class _PaletteState extends State<_Palette> {
   @override
   void dispose() {
     _text.dispose();
+    _field.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -405,24 +471,52 @@ class _PaletteState extends State<_Palette> {
     recentHeading: widget.messages.recentHeading,
   );
 
-  /// The headings, as strings, and the items under them.
+  /// The headings, as strings, and the items under them. While the next ones
+  /// load, the last ones stay where they are.
   List<Object> _rows() => [
+    for (final section in _sections()) ...[section.heading, ...section.items],
+  ];
+
+  /// What the keys can go to: nothing while the results are those of an older
+  /// search, as Enter would choose what nobody asked for.
+  List<RefractionCommandDialogItem> _choosable(List<Object> rows) => [
     if (!_loading)
-      for (final section in _sections()) ...[section.heading, ...section.items],
+      for (final row in rows.whereType<RefractionCommandDialogItem>())
+        if (!row.disabled) row,
   ];
 
-  static List<RefractionCommandDialogItem> _choosable(List<Object> rows) => [
-    for (final row in rows.whereType<RefractionCommandDialogItem>())
-      if (!row.disabled) row,
-  ];
+  TextStyle _caption(MenuLook look) => look.theme.resolvedTypography.caption
+      .copyWith(color: look.theme.colors.mutedForeground);
 
-  double _extent(BuildContext context, Object row) {
+  TextStyle _descriptionStyle(MenuLook look) =>
+      _caption(look).merge(widget.style?.descriptionStyle);
+
+  /// The room above every heading but the first, whose list has it.
+  static double _gap(MenuLook look, int index) =>
+      index == 0 ? 0 : look.padding.vertical;
+
+  /// The height of the row at [index], for a list that knows where each one is
+  /// without building them all.
+  double _extent(BuildContext context, List<Object> rows, int index) {
+    final look = MenuLook.of(context);
     final scaler = MediaQuery.textScalerOf(context);
-    final small = scaler.scale(12) * 1.5;
-    if (row is! RefractionCommandDialogItem) return small + 16;
+    double line(TextStyle style) =>
+        (scaler.scale(style.fontSize ?? 14) * (style.height ?? 1.2))
+            .ceilToDouble();
+    final row = rows[index];
+    if (row is! RefractionCommandDialogItem) {
+      return _gap(look, index) +
+          line(look.labelStyle) +
+          MenuHeading.room(look).vertical;
+    }
     final words =
-        scaler.scale(14) * 1.5 + (row.description == null ? 0 : small);
-    return words + 16 < 44 ? 44 : words + 16;
+        line(look.itemTextStyle) +
+        (row.description == null ? 0 : line(_descriptionStyle(look)));
+    return math.max(
+      // Room for a picture as well.
+      row.leading == null ? look.itemHeight : math.max(look.itemHeight, 40),
+      words + look.itemPadding.vertical,
+    );
   }
 
   void _move(int by) {
@@ -434,9 +528,13 @@ class _PaletteState extends State<_Palette> {
     var top = 0.0;
     var index = 0;
     while (rows[index] != items[_active]) {
-      top += _extent(context, rows[index++]);
+      top += _extent(context, rows, index++);
     }
-    final bottom = top + _extent(context, rows[index]);
+    // With the room above and below the list, so none stands at its edge.
+    final bottom =
+        top +
+        _extent(context, rows, index) +
+        MenuLook.of(context).padding.vertical;
     final position = _scroll.position;
     // The first item brings its heading back with it.
     if (_active == 0) {
@@ -490,21 +588,12 @@ class _PaletteState extends State<_Palette> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = context.refractionTheme;
-    final colors = theme.colors;
+    final look = MenuLook.of(context);
     final messages = widget.messages;
-    final muted = theme.textStyle.copyWith(color: colors.mutedForeground);
     final rows = _rows();
     final items = _choosable(rows);
     final active = items.isEmpty ? null : items[_active];
     final close = widget.closeShortcut;
-    final status = _loading
-        ? messages.loading
-        : _failed
-        ? messages.error
-        : rows.isEmpty
-        ? messages.empty
-        : null;
 
     return Semantics(
       scopesRoute: true,
@@ -514,175 +603,60 @@ class _PaletteState extends State<_Palette> {
       child: CallbackShortcuts(
         bindings: {?close: () => Navigator.of(context).pop()},
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Focus(
               canRequestFocus: false,
               skipTraversal: true,
               onKeyEvent: _onKey,
-              child: Semantics(
+              child: PaletteField(
+                controller: _text,
+                focusNode: _field,
                 label: messages.title,
-                child: TextField(
-                  controller: _text,
-                  autofocus: true,
-                  autocorrect: false,
-                  textInputAction: TextInputAction.search,
-                  onChanged: _search,
-                  // The keyboard's own action key on a phone.
-                  onEditingComplete: _chooseActive,
-                  style: theme.textStyle.copyWith(color: colors.foreground),
-                  decoration: InputDecoration(
-                    hintText: messages.placeholder,
-                    hintStyle: muted,
-                    prefixIcon: ExcludeSemantics(
-                      child: Icon(
-                        Icons.search,
-                        size: 20,
-                        color: colors.mutedForeground,
-                      ),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(vertical: 16),
-                    border: InputBorder.none,
-                  ),
-                ),
+                placeholder: messages.placeholder,
+                style: widget.style,
+                autofocus: true,
+                onChanged: _search,
+                // The keyboard's own action key on a phone.
+                onEditingComplete: _chooseActive,
+                trailing: _loading ? _status(look) : null,
               ),
             ),
-            Divider(height: 1, color: colors.border),
-            if (widget.filters.isNotEmpty) _chips(context),
-            if (status != null)
+            if (widget.filters.isNotEmpty) _chips(look),
+            if (rows.isNotEmpty)
               Flexible(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    spacing: 12,
-                    children: [
-                      if (_loading &&
-                          !(MediaQuery.maybeDisableAnimationsOf(context) ??
-                              false))
-                        const ExcludeSemantics(
-                          child: SizedBox.square(
-                            dimension: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                        ),
-                      Semantics(
-                        liveRegion: true,
-                        child: Text(
-                          status,
-                          style: muted,
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              )
-            else
-              Expanded(
                 child: ListView.builder(
                   controller: _scroll,
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  shrinkWrap: true,
+                  padding: look.padding,
                   itemCount: rows.length,
                   itemExtentBuilder: (index, _) => index < rows.length
-                      ? _extent(context, rows[index])
+                      ? _extent(context, rows, index)
                       : null,
                   itemBuilder: (context, index) => switch (rows[index]) {
                     final RefractionCommandDialogItem item => _result(
-                      context,
+                      look,
                       item,
                       item == active,
                     ),
-                    final heading => Semantics(
-                      header: true,
-                      child: Padding(
-                        padding: const EdgeInsets.all(8),
-                        child: Text(
-                          '$heading',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: muted.copyWith(
-                            fontSize: 12,
-                            height: 1.5,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
+                    final heading => Padding(
+                      padding: EdgeInsets.only(top: _gap(look, index)),
+                      child: DefaultTextStyle.merge(
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        child: MenuHeading('$heading'),
                       ),
                     ),
                   },
                 ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _chips(BuildContext context) {
-    final theme = context.refractionTheme;
-    final colors = theme.colors;
-    return Semantics(
-      container: true,
-      explicitChildNodes: true,
-      label: widget.messages.filtersLabel,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: Row(
-          spacing: 8,
-          children: [
-            for (final (id, label) in [
-              (null, widget.messages.allFilter),
-              for (final filter in widget.filters) (filter.id, filter.label),
-            ])
-              MergeSemantics(
-                child: Semantics(
-                  inMutuallyExclusiveGroup: true,
-                  checked: id == _filter,
-                  child: Pressable(
-                    onPressed: () => _pickFilter(id),
-                    builder: (context, hovered, focused) {
-                      final chosen = id == _filter;
-                      final color = chosen
-                          ? colors.primaryForeground
-                          : colors.foreground;
-                      return Container(
-                        constraints: const BoxConstraints(minHeight: 36),
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        decoration: BoxDecoration(
-                          color: chosen
-                              ? colors.primary
-                              : hovered
-                              ? colors.accent
-                              : colors.background,
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(
-                            color: focused ? colors.ring : colors.border,
-                            width: focused ? 2 : 1,
-                          ),
-                        ),
-                        // A tick as well as the fill, so colour is not alone.
-                        child: Row(
-                          spacing: 4,
-                          children: [
-                            if (chosen)
-                              ExcludeSemantics(
-                                child: Icon(
-                                  Icons.check,
-                                  size: 14,
-                                  color: color,
-                                ),
-                              ),
-                            Text(
-                              label,
-                              style: theme.textStyle.copyWith(
-                                color: color,
-                                fontWeight: chosen ? FontWeight.w600 : null,
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
+              )
+            else if (!_loading)
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Semantics(
+                    liveRegion: true,
+                    child: MenuEmpty(_failed ? messages.error : messages.empty),
                   ),
                 ),
               ),
@@ -692,27 +666,161 @@ class _PaletteState extends State<_Palette> {
     );
   }
 
-  Widget _result(
-    BuildContext context,
-    RefractionCommandDialogItem item,
-    bool active,
-  ) {
-    final theme = context.refractionTheme;
+  /// That results are on their way, at the end of the search field, so that
+  /// nothing below it moves.
+  Widget _status(MenuLook look) {
+    final style = _caption(look).merge(widget.style?.statusStyle);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: look.itemGap,
+      children: [
+        if (!MediaQuery.disableAnimationsOf(context))
+          ExcludeSemantics(
+            child: SizedBox.square(
+              dimension: 14,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: style.color,
+              ),
+            ),
+          ),
+        Semantics(
+          liveRegion: true,
+          child: Text(widget.messages.loading, style: style),
+        ),
+      ],
+    );
+  }
+
+  Widget _chips(MenuLook look) {
+    final theme = look.theme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: look.separatorColor)),
+      ),
+      child: Semantics(
+        container: true,
+        explicitChildNodes: true,
+        label: widget.messages.filtersLabel,
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: EdgeInsets.symmetric(
+            horizontal: look.padding.left + look.itemPadding.left,
+          ),
+          child: Row(
+            spacing: widget.style?.chipGap ?? theme.spacingXs * 1.5,
+            children: [
+              for (final (id, label) in [
+                (null, widget.messages.allFilter),
+                for (final filter in widget.filters) (filter.id, filter.label),
+              ])
+                MergeSemantics(
+                  child: Semantics(
+                    inMutuallyExclusiveGroup: true,
+                    checked: id == _filter,
+                    child: Pressable(
+                      onPressed: () => _pickFilter(id),
+                      builder: (context, hovered, focused) => Padding(
+                        // The chip is small, the place to touch it is not.
+                        padding: EdgeInsets.symmetric(
+                          vertical: theme.spacingSm,
+                        ),
+                        child: _chip(
+                          theme,
+                          label,
+                          chosen: id == _filter,
+                          hovered: hovered,
+                          focused: focused,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _chip(
+    RefractionThemeData theme,
+    String label, {
+    required bool chosen,
+    required bool hovered,
+    required bool focused,
+  }) {
     final colors = theme.colors;
+    final style = widget.style;
+    final corners =
+        style?.chipBorderRadius ?? BorderRadius.circular(theme.radiusPill);
+    final fill = chosen
+        ? style?.chipSelectedBackground ?? colors.primary
+        : hovered
+        ? style?.chipHoverBackground ?? colors.accent
+        : style?.chipBackground;
+    final ink = chosen
+        ? style?.chipSelectedForeground ?? colors.primaryForeground
+        : hovered
+        ? style?.chipHoverForeground ?? colors.accentForeground
+        : style?.chipForeground ?? colors.popoverForeground;
+    final edge = style?.chipBorderWidth ?? math.max(1.0, theme.borderWidth);
+    return AnimatedContainer(
+      duration: motionOf(context),
+      curve: theme.motionCurve,
+      constraints: BoxConstraints(minHeight: style?.chipHeight ?? 28),
+      padding:
+          style?.chipPadding ??
+          EdgeInsets.symmetric(horizontal: theme.spacingSm * 1.25),
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: corners,
+        border: edge == 0
+            ? null
+            : Border.all(
+                color: chosen ? fill! : style?.chipBorderColor ?? colors.border,
+                width: edge,
+              ),
+      ),
+      foregroundDecoration: focusRing(
+        shown: focused,
+        color: style?.chipRingColor ?? colors.ring,
+        width: theme.focusRingWidth,
+        borderRadius: corners,
+      ),
+      // A tick and a heavier text as well as the fill, so colour is not alone.
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: theme.spacingXs,
+        children: [
+          if (chosen)
+            ExcludeSemantics(child: Icon(Icons.check, size: 14, color: ink)),
+          Text(
+            label,
+            style: theme.resolvedTypography.caption
+                .copyWith(
+                  fontWeight: chosen ? FontWeight.w600 : FontWeight.w500,
+                )
+                .merge(style?.chipTextStyle)
+                .copyWith(color: ink),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _result(MenuLook look, RefractionCommandDialogItem item, bool active) {
     final terms = RefractionHighlightText.splitQuery(_query);
     final description = item.description;
-    Widget line(String text, TextStyle style) => RefractionHighlightText(
+    Widget line(String text, [TextStyle? style]) => RefractionHighlightText(
       text,
       terms: terms,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: style,
+      markStyle: look.matchStyle(active: active),
     );
-    final main = theme.textStyle.copyWith(
-      color: active ? colors.accentForeground : colors.foreground,
-      fontSize: 14,
-      height: 1.5,
-    );
+    final second = _descriptionStyle(look);
 
     return MergeSemantics(
       child: Semantics(
@@ -721,46 +829,37 @@ class _PaletteState extends State<_Palette> {
         enabled: !item.disabled,
         child: MouseRegion(
           onHover: (_) {
-            if (item.disabled || active) return;
+            if (item.disabled || active || _loading) return;
             setState(() => _active = _choosable(_rows()).indexOf(item));
           },
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: item.disabled ? null : () => Navigator.of(context).pop(item),
-            child: Opacity(
-              opacity: item.disabled ? 0.5 : 1,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                decoration: BoxDecoration(
-                  color: active ? colors.accent : null,
-                  borderRadius: BorderRadius.circular(theme.radiusSm),
-                ),
-                child: Row(
-                  spacing: 12,
-                  children: [
-                    if (item.leading case final leading?)
-                      ExcludeSemantics(child: leading),
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          line(item.label, main),
-                          if (description != null)
-                            line(
-                              description,
-                              main.copyWith(
-                                fontSize: 12,
-                                color: active
-                                    ? colors.accentForeground
-                                    : colors.mutedForeground,
-                              ),
-                            ),
-                        ],
-                      ),
+            child: MenuRow(
+              active: active,
+              disabled: item.disabled,
+              child: Row(
+                spacing: look.itemGap,
+                children: [
+                  if (item.leading case final leading?)
+                    ExcludeSemantics(child: leading),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        line(item.label),
+                        if (description != null)
+                          line(
+                            description,
+                            active
+                                ? second.copyWith(color: look.activeForeground)
+                                : second,
+                          ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),

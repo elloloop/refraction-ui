@@ -8,6 +8,8 @@ import {
 } from '../src/avatar-group.js'
 import {
   avatarGroupStyles,
+  avatarGroupVariants,
+  avatarGroupTokens,
   avatarVariants,
   avatarOverflowBadgeVariants,
   avatarOverflowButtonStyles,
@@ -191,17 +193,17 @@ describe('styles', () => {
 
   it('exports avatar variants', () => {
     const md = avatarVariants({ size: 'md' })
-    expect(md).toContain('rounded-full')
+    expect(md).toContain('rounded-[var(--rfr-avatar-radius,var(--avatar-radius,9999px))]')
   })
 
   it('exports overflow badge variants', () => {
     const sm = avatarOverflowBadgeVariants({ size: 'sm' })
-    expect(sm).toContain('rounded-full')
+    expect(sm).toContain('rounded-[var(--rfr-avatar-radius,var(--avatar-radius,9999px))]')
   })
 
   it('exports presence dot variants', () => {
     const online = avatarPresenceDotVariants({ status: 'online' })
-    expect(online).toContain('bg-success')
+    expect(online).toContain('bg-[var(--rfr-presence-indicator-online-bg,hsl(var(--success)))]')
   })
 
   it('an avatar does not clip, so its dot can sit over the edge', () => {
@@ -231,20 +233,47 @@ describe('styles', () => {
         expect(variants({ size })).not.toMatch(/text-\[\d+px\]/)
       }
     }
-    expect(avatarVariants({ size: 'xs' })).toContain('text-[0.625rem]')
+    expect(avatarVariants({ size: 'xs' })).toContain('text-[length:var(--rfr-avatar-font-size-xs,0.625rem)]')
   })
 
   it('an overflow button shows a keyboard focus ring and drops its transition under reduced motion', () => {
     const classes = avatarOverflowButtonStyles.split(' ')
     expect(classes).toEqual(
       expect.arrayContaining([
-        'focus-visible:outline-none',
-        'focus-visible:ring-ring',
-        'focus-visible:ring-offset-2',
+        'focus-visible:[outline:2px_solid_var(--rfr-avatar-group-ring,hsl(var(--ring)))]',
+        'focus-visible:[outline-offset:2px]',
         'motion-reduce:transition-none',
       ]),
     )
-    // The badge's own ring is what turns the ring colour on focus.
-    expect(avatarOverflowBadgeVariants({ size: 'md' })).toContain('ring-2')
+    // The gap to its neighbour is a shadow, so the ring does not replace it.
+    expect(avatarOverflowBadgeVariants({ size: 'md' })).toContain(
+      '[box-shadow:0_0_0_var(--rfr-avatar-group-border-width,2px)_var(--rfr-avatar-group-border,hsl(var(--background))),',
+    )
+  })
+
+  it('overlaps more as the avatars grow', () => {
+    const sizes = ['xs', 'sm', 'md', 'lg', 'xl'] as const
+    const overlaps = sizes.map((size) => Number(/margin-inline-start:calc\(var\([\w-]+,([\d.]+)rem\)\*-1\)/.exec(avatarGroupVariants({ size }))?.[1]))
+    expect(overlaps).toEqual([...overlaps].sort((a, b) => a - b))
+    expect(new Set(overlaps).size).toBe(5)
+    expect(avatarGroupStyles).toBe(avatarGroupVariants({ size: 'md' }))
+  })
+
+  it('reads every custom property it declares, with the declared fallback', () => {
+    const sizes = ['xs', 'sm', 'md', 'lg', 'xl'] as const
+    const all = [
+      avatarOverflowButtonStyles,
+      ...sizes.flatMap((size) => [avatarGroupVariants({ size }), avatarVariants({ size }), avatarOverflowBadgeVariants({ size })]),
+    ].join(' ')
+    for (const { variable, fallback } of Object.values(avatarGroupTokens.tokens)) {
+      expect(all).toContain(`var(${variable},${fallback})`)
+    }
+  })
+})
+
+describe('names', () => {
+  it('counts one person as one', () => {
+    expect(createAvatarGroup({ users: users.slice(0, 1) }).ariaProps['aria-label']).toBe('1 user')
+    expect(createAvatarGroup({ users, max: 4 }).overflowBadgeProps['aria-label']).toBe('1 more user')
   })
 })

@@ -8,19 +8,37 @@ export type CursorData = {
 }
 
 /**
- * A fixed palette of 8 hex colors for distinguishing collaborator cursors.
- * Each color is vivid enough to be visible against both light and dark surfaces.
+ * A fixed palette of 8 hex colors for distinguishing collaborator cursors: red,
+ * orange, yellow, green, cyan, indigo, purple and pink. Each is vivid enough to
+ * be visible against both light and dark surfaces.
  */
-export const CURSOR_COLORS: string[] = [
-  '#E94560', // red
-  '#F57C00', // orange
-  '#F9C840', // yellow
-  '#4CAF50', // green
-  '#00ACC1', // cyan
-  '#5C6BC0', // indigo
-  '#AB47BC', // purple
-  '#EC407A', // pink
-]
+// token-check: allow a person keeps one color in every theme and on every screen
+export const CURSOR_COLORS: string[] = ['#E94560', '#F57C00', '#F9C840', '#4CAF50', '#00ACC1', '#5C6BC0', '#AB47BC', '#EC407A']
+
+/** Above this luminance black text has the higher contrast, below it white. */
+const INK_LUMINANCE = 0.179
+
+/**
+ * The text color that reads best on a cursor's hex color. Any other notation
+ * gets white, as only the browser knows its value.
+ */
+export function getCursorInk(color: string): 'black' | 'white' {
+  const short = /^#([0-9a-f])([0-9a-f])([0-9a-f])[0-9a-f]?$/i.exec(color)
+  const long = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})(?:[0-9a-f]{2})?$/i.exec(color)
+  const channels = short ? short.slice(1).map((digit) => digit + digit) : long?.slice(1)
+  if (!channels) return 'white'
+
+  const [red, green, blue] = channels.map((hex) => {
+    const value = Number.parseInt(hex, 16) / 255
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue > INK_LUMINANCE ? 'black' : 'white'
+}
+
+/** Inline style of a name label: the person's color, and text that reads on it unless a brand set its own. */
+export function getCursorLabelStyle(color: string): { backgroundColor: string; color: string } {
+  return { backgroundColor: color, color: `var(--rfr-live-cursors-fg,${getCursorInk(color)})` }
+}
 
 /**
  * Assign a stable color to a cursor.

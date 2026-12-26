@@ -1,6 +1,7 @@
 ---
-import { mobileNavVariants } from '@refraction-ui/mobile-nav'
+import { createMobileNav, mobileNavVariants } from '@refraction-ui/mobile-nav'
 import { cn } from '@refraction-ui/shared'
+import { connectParts } from './mobile-nav-parts.js'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
   /** Whether the nav starts open */
@@ -8,74 +9,62 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
 }
 
 const { defaultOpen = false, class: className, ...props } = Astro.props
+const { contentProps } = createMobileNav({ id: props.id ?? undefined })
+const parts = connectParts((await Astro.slots.render('default')) ?? '', defaultOpen, contentProps.id as string)
 ---
 
-<nav
-  data-rfr-mobile-nav
-  data-rfr-mobile-nav-default-open={defaultOpen}
-  data-state={defaultOpen ? 'open' : 'closed'}
-  class={cn(mobileNavVariants(), className)}
-  {...props}
->
-  <slot />
+<nav data-rfr-mobile-nav class={cn(mobileNavVariants(), className)} {...props}>
+  <Fragment set:html={parts} />
 </nav>
 
 <script>
+  import { getNextMenuItemIndex, mobileNavContentVariants } from '@refraction-ui/mobile-nav'
+  import { getFocusableElements } from '@refraction-ui/shared'
+
+  const classesOf = (state: 'open' | 'closed') => mobileNavContentVariants({ state }).split(' ')
+
   function initMobileNavs() {
     document.querySelectorAll<HTMLElement>('[data-rfr-mobile-nav]').forEach((root) => {
       if (root.hasAttribute('data-rfr-mobile-nav-init')) return
       root.setAttribute('data-rfr-mobile-nav-init', '')
 
-      const defaultOpen = root.getAttribute('data-rfr-mobile-nav-default-open') === 'true'
-      let isOpen = defaultOpen
-
       const trigger = root.querySelector<HTMLElement>('[data-rfr-mobile-nav-trigger]')
       const content = root.querySelector<HTMLElement>('[data-rfr-mobile-nav-content]')
+      const isOpen = () => content?.dataset.state === 'open'
 
-      function setState(open: boolean) {
-        isOpen = open
-        const state = open ? 'open' : 'closed'
-        root.setAttribute('data-state', state)
+      function setOpen(open: boolean) {
         trigger?.setAttribute('aria-expanded', String(open))
-        content?.setAttribute('data-state', state)
-
-        // Update trigger icon
-        const openIcon = trigger?.querySelector('[data-rfr-mobile-nav-icon-open]')
-        const closedIcon = trigger?.querySelector('[data-rfr-mobile-nav-icon-closed]')
-        if (openIcon && closedIcon) {
-          if (open) {
-            openIcon.removeAttribute('hidden')
-            closedIcon.setAttribute('hidden', '')
-          } else {
-            openIcon.setAttribute('hidden', '')
-            closedIcon.removeAttribute('hidden')
-          }
+        trigger?.querySelectorAll('[data-rfr-mobile-nav-icon]').forEach((icon) =>
+          icon.toggleAttribute('hidden', (icon.getAttribute('data-rfr-mobile-nav-icon') === 'open') !== open),
+        )
+        if (content) {
+          content.classList.remove(...classesOf(open ? 'closed' : 'open'))
+          content.classList.add(...classesOf(open ? 'open' : 'closed'))
+          content.dataset.state = open ? 'open' : 'closed'
         }
-
         root.dispatchEvent(new CustomEvent('rfr-mobile-nav-change', { detail: { open }, bubbles: true }))
       }
 
-      // Trigger click
-      trigger?.addEventListener('click', () => setState(!isOpen))
+      trigger?.addEventListener('click', () => setOpen(!isOpen()))
 
-      // Escape key
-      root.addEventListener('keydown', (e) => {
-        if (!isOpen) return
-        if (e.key === 'Escape') {
-          e.preventDefault()
-          setState(false)
+      root.addEventListener('keydown', (event) => {
+        if (!isOpen()) return
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          setOpen(false)
           trigger?.focus()
+          return
         }
-      })
 
-      // Set initial state for icon visibility
-      if (!defaultOpen) {
-        const openIcon = trigger?.querySelector('[data-rfr-mobile-nav-icon-open]')
-        openIcon?.setAttribute('hidden', '')
-      } else {
-        const closedIcon = trigger?.querySelector('[data-rfr-mobile-nav-icon-closed]')
-        closedIcon?.setAttribute('hidden', '')
-      }
+        const items = (getFocusableElements(root) as HTMLElement[]).filter((element) => element.getAttribute('role') === 'menuitem')
+        const current = items.indexOf(event.target as HTMLElement)
+        // A field in the menu keeps its own arrow keys.
+        if (current < 0 && event.target !== trigger) return
+        const next = getNextMenuItemIndex(current, event.key, items.length)
+        if (next === null) return
+        event.preventDefault()
+        items[next].focus()
+      })
     })
   }
 

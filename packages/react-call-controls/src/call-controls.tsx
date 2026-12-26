@@ -20,9 +20,9 @@ export type { CallControlTone, CallControlItem }
 
 export interface CallControlButtonProps
   extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'color' | 'content'> {
-  /** Accessible label (used as aria-label and visible to screen readers). */
+  /** Name of the button. Assistive technology reads it; without an icon the button shows it. */
   label: string
-  /** Optional icon node rendered inside the button. */
+  /** Icon of the button, which is round then. */
   icon?: React.ReactNode
   /** Visual/semantic tone of the button. */
   tone?: CallControlTone
@@ -36,8 +36,8 @@ export interface CallControlButtonProps
 }
 
 /**
- * A single round meeting-control button with icon, accessible label,
- * tone variants (default / active / destructive), and optional aria-pressed
+ * A single meeting-control button: round with an icon, or a pill that shows
+ * its label when it has none. Accessible label, tone variants (default / active / destructive), and optional aria-pressed
  * for toggleable controls (mic, camera, screen-share).
  */
 export const CallControlButton = React.forwardRef<
@@ -58,6 +58,7 @@ export const CallControlButton = React.forwardRef<
   ) {
     const ariaPressedProps =
       pressed !== undefined ? { 'aria-pressed': pressed } : {}
+    const hasIcon = icon !== undefined && icon !== null && icon !== false
 
     return (
       <button
@@ -65,11 +66,11 @@ export const CallControlButton = React.forwardRef<
         type="button"
         aria-label={label}
         {...ariaPressedProps}
-        className={cn(callControlButtonVariants({ tone, size }), className)}
+        className={cn(callControlButtonVariants({ tone, size, content: hasIcon ? 'icon' : 'text' }), className)}
         {...props}
       >
         {icon}
-        <span className={callControlLabelClass}>{label}</span>
+        <span className={hasIcon ? callControlLabelClass : undefined}>{label}</span>
       </button>
     )
   },

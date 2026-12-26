@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'theme_sweep.dart';
+
 void main() {
   Widget buildTestWidget(Widget child) {
     return MaterialApp(
@@ -411,5 +413,139 @@ void main() {
       expect(find.text('4'), findsOneWidget);
       expect(find.text('5'), findsOneWidget);
     });
+  });
+
+  /// [child] in a theme that has [themed] as its own style.
+  Widget styled(Widget child, [RefractionComponentStyle<dynamic>? themed]) =>
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.minimalLight().copyWith(
+            componentStyles: [?themed],
+          ),
+          child: Scaffold(
+            body: Align(alignment: Alignment.topLeft, child: child),
+          ),
+        ),
+      );
+
+  BoxDecoration box(WidgetTester tester, String page) =>
+      tester
+              .widget<Container>(
+                find
+                    .ancestor(
+                      of: find.text(page),
+                      matching: find.byType(Container),
+                    )
+                    .first,
+              )
+              .decoration!
+          as BoxDecoration;
+
+  expectReadableInEveryTheme(
+    'a pagination',
+    () => Column(
+      spacing: 16,
+      children: [
+        RefractionPagination(
+          currentPage: 10,
+          totalPages: 1024,
+          onPageChanged: (_) {},
+        ),
+        RefractionPagination(
+          currentPage: 2,
+          totalPages: 3,
+          previousLabel: null,
+          nextLabel: null,
+          onPageChanged: (_) {},
+        ),
+      ],
+    ),
+  );
+
+  testWidgets('its style goes before the theme, and the theme before tokens', (
+    tester,
+  ) async {
+    const red = Color(0xFFB00020);
+    const blue = Color(0xFF0040C0);
+    final colors = RefractionColors.minimalLight;
+    Widget pages([RefractionPaginationStyle? style]) =>
+        RefractionPagination(currentPage: 2, totalPages: 3, style: style);
+
+    await tester.pumpWidget(styled(pages()));
+    expect(box(tester, '2').color, colors.primary);
+    expect(box(tester, '1').border!.top.color, colors.input);
+
+    const themed = RefractionPaginationStyle(
+      buttonStyle: RefractionButtonStyle(borderColor: red, height: 48),
+      currentButtonStyle: RefractionButtonStyle(background: red),
+    );
+    await tester.pumpWidget(styled(pages(), themed));
+    await tester.pumpAndSettle();
+    expect(box(tester, '2').color, red);
+    expect(box(tester, '1').border!.top.color, red);
+
+    await tester.pumpWidget(
+      styled(
+        pages(
+          const RefractionPaginationStyle(
+            buttonStyle: RefractionButtonStyle(borderColor: blue),
+          ),
+        ),
+        themed,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(box(tester, '1').border!.top.color, blue);
+    expect(box(tester, '2').color, red);
+    expect(
+      tester.getSize(find.widgetWithText(RefractionButton, '1')),
+      const Size(48, 48),
+    );
+  });
+
+  testWidgets("it follows the theme's outline button", (tester) async {
+    await tester.pumpWidget(
+      styled(
+        const RefractionPagination(currentPage: 2, totalPages: 3),
+        const RefractionButtonStyle(borderRadius: BorderRadius.zero),
+      ),
+    );
+    expect(box(tester, '1').borderRadius, BorderRadius.zero);
+    expect(box(tester, '2').borderRadius, BorderRadius.zero);
+  });
+
+  testWidgets('a page is square, and wide enough for its number', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      styled(const RefractionPagination(currentPage: 1, totalPages: 123456)),
+    );
+    Size size(String page) =>
+        tester.getSize(find.widgetWithText(RefractionButton, page));
+    expect(size('1'), const Size(36, 36));
+    expect(size('2'), const Size(36, 36));
+    expect(size('123456').width, greaterThan(36));
+    expect(size('123456').height, 36);
+  });
+
+  testWidgets('a screen reader hears each page once', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      styled(
+        RefractionPagination(
+          currentPage: 2,
+          totalPages: 3,
+          previousLabel: null,
+          onPageChanged: (_) {},
+        ),
+      ),
+    );
+    expect(find.bySemanticsLabel('Page 2'), findsOneWidget);
+    expect(
+      tester.getSemantics(find.widgetWithText(RefractionButton, '2')),
+      isSemantics(label: 'Page 2', isButton: true, isSelected: true),
+    );
+    expect(find.bySemanticsLabel('Previous page'), findsOneWidget);
+    semantics.dispose();
   });
 }

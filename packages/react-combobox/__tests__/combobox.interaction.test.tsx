@@ -334,7 +334,11 @@ describe('ComboboxField', () => {
 
   it('has the sizes of the trigger, and takes a class, an id and a ref', () => {
     const ref = React.createRef<HTMLInputElement>()
-    const heights = { sm: 'h-8', default: 'h-9', lg: 'h-10' } as const
+    const heights = {
+      sm: 'h-[var(--rfr-combobox-height-sm,calc(var(--input-height,2.5rem)-0.5rem))]',
+      default: 'h-[var(--rfr-combobox-height,var(--input-height,2.5rem))]',
+      lg: 'h-[var(--rfr-combobox-height-lg,calc(var(--input-height,2.5rem)+0.25rem))]',
+    } as const
     for (const size of ['sm', 'default', 'lg'] as const) {
       draw(
         <Combobox options={topics}>
@@ -392,6 +396,16 @@ describe('ComboboxMatch and useComboboxQuery', () => {
     type('BIO')
     expect([...document.querySelectorAll('mark')].map((mark) => mark.textContent)).toEqual(['bio'])
     expect(optionNamed('Marine biology').textContent).toBe('Marine biology38')
+  })
+
+  it('makes them heavier and no more, as the fill belongs to the highlighted row', () => {
+    draw(<TopicField />)
+    click(field())
+    type('bio')
+    const row = optionNamed('Marine biology').className
+    expect(row).toContain('[--rfr-highlight-text-bg:var(--rfr-menu-match-bg,transparent)]')
+    expect(row).toContain('[--rfr-highlight-text-fg:var(--rfr-menu-match-fg,currentColor)]')
+    expect(row).toContain('[--rfr-highlight-text-font-weight:var(--rfr-menu-match-font-weight,600)]')
   })
 
   it('gives what is typed to any part of the combobox', () => {
@@ -725,5 +739,22 @@ describe('scrolling the highlighted option into view', () => {
     const { top, bottom } = optionNamed('Topic 19').getBoundingClientRect()
     expect(top).toBeGreaterThanOrEqual(0)
     expect(bottom).toBeLessThanOrEqual(LIST)
+  })
+})
+
+describe('the chosen option', () => {
+  const checks = () => options().filter((option) => option.querySelector('svg[aria-hidden="true"]'))
+
+  it('is the only one with a check, and has no fill of its own', () => {
+    draw(<TopicField value="cooking" defaultOpen />)
+    expect(checks().map((option) => option.getAttribute('data-value'))).toEqual(['cooking'])
+    const other = optionNamed('Marine biology').className.split(' ')
+    const added = optionNamed('Cooking').className.split(' ').filter((name) => !other.includes(name))
+    expect(added).toEqual(['font-medium'])
+  })
+
+  it('keeps its accessible name: the check says nothing', () => {
+    draw(<TopicField value="cooking" defaultOpen />)
+    expect(optionNamed('Cooking').textContent).toBe('Cooking318')
   })
 })

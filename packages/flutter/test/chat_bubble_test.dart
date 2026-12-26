@@ -1,8 +1,12 @@
 // Widget tests for RefractionChatBubble / RefractionChatAttachmentView.
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lottie/lottie.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+
+import 'theme_sweep.dart';
+import 'widget_test_helper.dart';
 
 Widget buildApp(Widget child) {
   return MaterialApp(
@@ -73,8 +77,7 @@ void main() {
       buildApp(
         RefractionChatBubble(
           attachments: [
-            for (var i = 0; i < 5; i++)
-              attachment('image/png', id: 'img$i'),
+            for (var i = 0; i < 5; i++) attachment('image/png', id: 'img$i'),
           ],
           imageBuilder: placeholderTile,
         ),
@@ -187,15 +190,19 @@ void main() {
     expect(find.byType(Lottie), findsOneWidget);
     expect(find.text('🎉'), findsNothing);
 
-    await tester.pumpWidget(buildApp(const RefractionChatBubble(text: '🎉🎉🎉')));
+    await tester.pumpWidget(
+      buildApp(const RefractionChatBubble(text: '🎉🎉🎉')),
+    );
     expect(find.byType(Lottie), findsNWidgets(3));
 
     // The ZWJ family emoji has no animated asset → static jumbo glyph.
-    await tester.pumpWidget(buildApp(const RefractionChatBubble(text: '👨‍👩‍👧')));
+    await tester.pumpWidget(
+      buildApp(const RefractionChatBubble(text: '👨‍👩‍👧')),
+    );
     expect(find.byType(Lottie), findsNothing);
     expect(tester.widget<Text>(find.text('👨‍👩‍👧')).style?.fontSize, 56);
 
-    // Four emoji is regular text again (WhatsApp's rule): no explicit size.
+    // Four emoji is regular text again (three is the most): no explicit size.
     await tester.pumpWidget(
       buildApp(const RefractionChatBubble(text: '🎉🎉🎉🎉')),
     );
@@ -203,7 +210,9 @@ void main() {
     expect(tester.widget<Text>(find.text('🎉🎉🎉🎉')).style?.fontSize, isNull);
 
     // Emoji plus words is regular text.
-    await tester.pumpWidget(buildApp(const RefractionChatBubble(text: 'nice 🎉')));
+    await tester.pumpWidget(
+      buildApp(const RefractionChatBubble(text: 'nice 🎉')),
+    );
     expect(find.byType(Lottie), findsNothing);
     expect(tester.widget<Text>(find.text('nice 🎉')).style?.fontSize, isNull);
   });
@@ -233,5 +242,182 @@ void main() {
       ),
     );
     expect(find.byKey(const ValueKey('sticker-s1')), findsOneWidget);
+  });
+
+  const pdf = 'application/pdf';
+  expectReadableInEveryTheme(
+    'a chat bubble, of both sides, with every kind of attachment',
+    () => Column(
+      children: [
+        for (final outgoing in [false, true]) ...[
+          for (final status in RefractionChatMessageStatus.values)
+            RefractionChatBubble(
+              text: 'Words of a message',
+              authorName: outgoing ? null : 'Ada',
+              outgoing: outgoing,
+              createdAt: DateTime(2025, 1, 1, 9, 5),
+              status: status,
+            ),
+          RefractionChatBubble(
+            text: 'Files',
+            outgoing: outgoing,
+            attachments: [
+              attachment(pdf, name: 'plans.pdf', size: 2048),
+              attachment('audio/mpeg', name: 'song.mp3', size: 4096),
+            ],
+            onAttachmentTap: (_) {},
+          ),
+        ],
+        RefractionChatBubble(text: '🙂', createdAt: DateTime(2025, 1, 1, 9)),
+      ],
+    ),
+    size: const Size(900, 1400),
+  );
+
+  testWidgets('its own style wins over the one of the theme, field by field', (
+    tester,
+  ) async {
+    const brand = Color(0xFF112233);
+    const own = Color(0xFF445566);
+    Future<void> show([RefractionChatBubbleStyle? style]) => tester.pumpWidget(
+      themed(
+        RefractionChatBubble(
+          text: 'hello',
+          authorName: 'Ada',
+          style: style,
+          createdAt: DateTime(2025, 1, 1, 9, 5),
+        ),
+        theme: RefractionThemeData.light().copyWith(
+          componentStyles: const [
+            RefractionChatBubbleStyle(
+              authorStyle: TextStyle(color: brand),
+              timeStyle: TextStyle(color: brand, fontSize: 17),
+              outgoing: RefractionChatBubbleStyle(
+                timeStyle: TextStyle(color: own),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    TextStyle style(String text) => tester.widget<Text>(find.text(text)).style!;
+
+    await show();
+    expect(style('Ada').color, brand);
+    expect(style('09:05').color, brand);
+    expect(style('09:05').fontSize, 17);
+
+    await show(
+      const RefractionChatBubbleStyle(timeStyle: TextStyle(color: own)),
+    );
+    expect(style('Ada').color, brand);
+    expect(style('09:05').color, own);
+    expect(style('09:05').fontSize, 17);
+  });
+
+  testWidgets('a bubble is as wide as its words, on the side of its writer', (
+    tester,
+  ) async {
+    for (final direction in TextDirection.values) {
+      for (final outgoing in [false, true]) {
+        await tester.pumpWidget(
+          themed(
+            RefractionChatBubble(
+              text: 'ok',
+              outgoing: outgoing,
+              createdAt: DateTime(2025, 1, 1, 9, 5),
+            ),
+            direction: direction,
+            width: 400,
+          ),
+        );
+        final line = tester.getRect(find.byType(RefractionChatBubble));
+        final box = tester.getRect(
+          find.descendant(
+            of: find.byType(RefractionChatBubble),
+            matching: find.byType(DecoratedBox),
+          ),
+        );
+        expect(box.width, lessThan(150));
+        final right = outgoing == (direction == TextDirection.ltr);
+        expect(right ? box.right : box.left, right ? line.right : line.left);
+      }
+    }
+  });
+
+  testWidgets('the play button stands out from the bubble, in every theme', (
+    tester,
+  ) async {
+    for (final MapEntry(key: name, value: data) in themeSweep.entries) {
+      await tester.pumpWidget(
+        MaterialApp(
+          key: ValueKey(name),
+          home: RefractionTheme(
+            data: data,
+            child: Scaffold(
+              body: RefractionChatBubble(
+                text: 'Listen',
+                outgoing: false,
+                createdAt: DateTime(2025, 1, 1, 9, 5),
+                attachments: [attachment('audio/mpeg', name: 'song.mp3')],
+              ),
+            ),
+          ),
+        ),
+      );
+      final button = tester.widget<AnimatedContainer>(
+        find.ancestor(
+          of: find.byIcon(Icons.play_arrow_rounded),
+          matching: find.byType(AnimatedContainer),
+        ),
+      );
+      final fill = (button.decoration! as BoxDecoration).color!;
+      final [a, b] = [
+        fill,
+        data.colors.muted,
+      ].map((color) => color.computeLuminance() + 0.05).toList();
+      expect(a > b ? a / b : b / a, greaterThan(1.5), reason: name);
+    }
+  });
+
+  testWidgets('an attachment that opens is a button, by keyboard too', (
+    tester,
+  ) async {
+    final opened = <String>[];
+    Widget view({required bool opens}) => themed(
+      Column(
+        children: [
+          for (final (type, name) in [
+            ('image/png', 'boat.png'),
+            ('audio/mpeg', 'song.mp3'),
+            (pdf, 'plans.pdf'),
+          ])
+            RefractionChatAttachmentView(
+              attachment: attachment(type, name: name),
+              imageBuilder: placeholderTile,
+              maxWidth: 200,
+              onTap: opens ? (file) => opened.add(file.name) : null,
+            ),
+        ],
+      ),
+    );
+    await tester.pumpWidget(view(opens: true));
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('boat.png')),
+      isSemantics(isButton: true),
+    );
+    for (var i = 0; i < 3; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+    }
+    expect(opened, ['boat.png', 'song.mp3', 'plans.pdf']);
+
+    await tester.pumpWidget(view(opens: false));
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('boat.png')),
+      isSemantics(isButton: false),
+    );
   });
 }

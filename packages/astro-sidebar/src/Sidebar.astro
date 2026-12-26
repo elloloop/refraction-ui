@@ -2,10 +2,18 @@
 import {
   createSidebar,
   sidebarVariants,
-  sidebarItemVariants,
+  sidebarBodyClass,
+  sidebarHeadingClass,
+  sidebarListClass,
+  sidebarItemRowClass,
+  sidebarParentItemClass,
+  sidebarSublistClass,
+  sidebarToggleIconClass,
+  sidebarToggleVariants,
   type SidebarSection,
 } from '@refraction-ui/sidebar'
-import { cn } from '@refraction-ui/shared'
+import { cn, generateId } from '@refraction-ui/shared'
+import SidebarLink from './SidebarLink.astro'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
   sections?: SidebarSection[]
@@ -30,30 +38,51 @@ const classes = cn(
 )
 ---
 
-<aside class={classes} {...api.ariaProps} {...props}>
-  <div class="flex flex-col gap-4 p-4">
-    {(api.visibleSections || []).map((section, sIdx) => (
+<aside data-rfr-sidebar class={classes} {...{ ...api.ariaProps, ...props }}>
+  <div class={sidebarBodyClass}>
+    {(api.visibleSections || []).map((section) => (
       <div>
-        {section.title && !collapsed && (
-          <h3 class="mb-2 px-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            {section.title}
-          </h3>
-        )}
-        <ul class="space-y-1">
+        {section.title && !collapsed && <h3 class={sidebarHeadingClass}>{section.title}</h3>}
+        <ul class={sidebarListClass}>
           {section.items.map((item) => {
-            const active = api.isActive(item.href)
+            const currentChild = api.currentChild(item)
+            const within = api.isActive(item.href) || currentChild !== undefined
+            // Icons only: the entry stands for its children too.
+            if (collapsed || !item.children?.length)
+              return <li><SidebarLink item={item} active={within ? 'true' : 'false'} collapsed={collapsed} /></li>
+            const active = currentChild ? 'within' : within ? 'true' : 'false'
+            const sublistId = generateId('rfr-sidebar-list')
             return (
               <li>
-                <a
-                  href={item.href}
-                  class={sidebarItemVariants({
-                    active: active ? 'true' : 'false',
-                  })}
-                  {...api.itemAriaProps(item.href)}
-                >
-                  {item.icon && <span aria-hidden="true">{item.icon}</span>}
-                  {!collapsed && <span>{item.label}</span>}
-                </a>
+                <div class={sidebarItemRowClass}>
+                  <SidebarLink item={item} active={active} collapsed={collapsed} class={sidebarParentItemClass} />
+                  <button
+                    data-rfr-sidebar-toggle
+                    type="button"
+                    class={sidebarToggleVariants({ active: active === 'true' ? 'true' : 'false' })}
+                    aria-label={item.label}
+                    aria-expanded={String(within)}
+                    aria-controls={sublistId}
+                  >
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      class={sidebarToggleIconClass}
+                    >
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </button>
+                </div>
+                <ul id={sublistId} hidden={!within} class={sidebarSublistClass}>
+                  {item.children.map((child) => (
+                    <li><SidebarLink item={child} active={child === currentChild ? 'true' : 'false'} collapsed={collapsed} /></li>
+                  ))}
+                </ul>
               </li>
             )
           })}
@@ -62,3 +91,23 @@ const classes = cn(
     ))}
   </div>
 </aside>
+
+<script>
+  function initSidebars() {
+    document.querySelectorAll<HTMLElement>('[data-rfr-sidebar]').forEach((root) => {
+      if (root.hasAttribute('data-rfr-sidebar-init')) return
+      root.setAttribute('data-rfr-sidebar-init', '')
+
+      root.querySelectorAll<HTMLElement>('[data-rfr-sidebar-toggle]').forEach((toggle) =>
+        toggle.addEventListener('click', () => {
+          const open = toggle.getAttribute('aria-expanded') !== 'true'
+          toggle.setAttribute('aria-expanded', String(open))
+          document.getElementById(toggle.getAttribute('aria-controls')!)?.toggleAttribute('hidden', !open)
+        }),
+      )
+    })
+  }
+
+  initSidebars()
+  document.addEventListener('astro:after-swap', initSidebars)
+</script>

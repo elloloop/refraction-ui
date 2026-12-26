@@ -37,12 +37,17 @@ export const CodeBlockHeader = React.forwardRef<HTMLDivElement, React.HTMLAttrib
   },
 )
 
+/**
+ * The code. It is a tab stop, so that the arrow keys can scroll long lines;
+ * `tabIndex={undefined}` takes that away.
+ */
 export const CodeBlockContent = React.forwardRef<HTMLPreElement, React.HTMLAttributes<HTMLPreElement>>(
   function CodeBlockContent({ className, ...props }, ref) {
     const api = createCodeBlockContent()
     return (
       <pre
         ref={ref}
+        tabIndex={0}
         className={cn(codeBlockContentVariants(), className)}
         {...api.dataAttributes}
         {...props}

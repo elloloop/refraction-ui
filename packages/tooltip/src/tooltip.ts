@@ -7,6 +7,8 @@ export interface TooltipProps {
   onOpenChange?: (open: boolean) => void
   placement?: Side
   delayDuration?: number
+  /** Prefix for generated ids; an adapter passes a stable one for hydration. */
+  idPrefix?: string
 }
 
 export interface TooltipAPI {
@@ -44,7 +46,7 @@ export function createTooltip(props: TooltipProps = {}): TooltipAPI {
     delayDuration = 300,
   } = props
 
-  const contentId = generateId('rfr-tooltip')
+  const contentId = props.idPrefix ? `${props.idPrefix}-content` : generateId('rfr-tooltip')
 
   let isOpen = controlledOpen ?? defaultOpen
   let delayTimer: ReturnType<typeof setTimeout> | null = null

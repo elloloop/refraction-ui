@@ -13,6 +13,7 @@ export {
 } from './collapsible-rail.js'
 
 export {
+  collapsibleRailTokens,
   collapsibleRailVariants,
   railEdgeToggleVariants,
   railEdgeToggleIconVariants,

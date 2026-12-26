@@ -1,19 +1,55 @@
 import * as React from 'react'
 import {
+  AUDIO_ROOM_ICONS,
   createAudioRoom,
+  describeOrb,
   getInitials,
   orbColumns,
   audioRoomVariants,
   audioRoomOrbCellVariants,
   speakingOrbVariants,
+  speakingOrbImageClass,
+  speakingOrbInitialsClass,
   audioRoomNameLabelClass,
   audioRoomMutedBadgeClass,
   audioRoomHandBadgeClass,
+  audioRoomBadgeIconClass,
   type AudioParticipant,
 } from '@refraction-ui/audio-room'
 import { cn } from '@refraction-ui/shared'
 
 export type { AudioParticipant }
+
+function BadgeIcon({ name }: { name: keyof typeof AUDIO_ROOM_ICONS }) {
+  return (
+    <svg
+      className={audioRoomBadgeIconClass}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.25}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {AUDIO_ROOM_ICONS[name].map((path) => (
+        <path key={path} d={path} />
+      ))}
+    </svg>
+  )
+}
+
+/** Whether to show the picture at `src`, and what its `<img>` needs to tell that it failed. */
+function usePicture(src: string | undefined) {
+  const [failed, setFailed] = React.useState<string>()
+  const ref = React.useRef<HTMLImageElement>(null)
+  React.useEffect(() => {
+    // A picture in a page from the server may have failed before anything listened.
+    const image = ref.current
+    if (image?.complete && image.naturalWidth === 0) setFailed(src)
+  }, [src])
+  return { isShown: Boolean(src) && failed !== src, props: { ref, onError: () => setFailed(src) } }
+}
 
 // ── SpeakingOrb ──────────────────────────────────────────────────────────────
 
@@ -21,7 +57,7 @@ export interface SpeakingOrbProps
   extends Omit<React.HTMLAttributes<HTMLDivElement>, 'color' | 'content'> {
   /** Participant display name; used for initials and aria-label. */
   name: string
-  /** Optional avatar image URL. Falls back to initials when absent. */
+  /** Optional avatar image URL. Falls back to initials when absent or when it fails to load. */
   avatarUrl?: string
   /** Whether this participant is actively speaking. */
   speaking?: boolean
@@ -36,8 +72,8 @@ export interface SpeakingOrbProps
  *
  * Renders an avatar image (or initials fallback), an animated speaking ring
  * when `speaking` is true, a mic-muted badge when `muted` is true, and an
- * optional raised-hand badge. Fully accessible with `role="img"` and an
- * `aria-label` set to the participant's name.
+ * optional raised-hand badge. It is one image (`role="img"`) whose label is
+ * the participant's name followed by those states.
  */
 export const SpeakingOrb = React.forwardRef<HTMLDivElement, SpeakingOrbProps>(
   function SpeakingOrb(
@@ -53,12 +89,13 @@ export const SpeakingOrb = React.forwardRef<HTMLDivElement, SpeakingOrbProps>(
     ref,
   ) {
     const initials = getInitials(name)
+    const picture = usePicture(avatarUrl)
 
     return (
       <div
         ref={ref}
         role="img"
-        aria-label={name}
+        aria-label={describeOrb({ name, speaking, muted, handRaised })}
         data-speaking={speaking ? 'true' : 'false'}
         data-muted={muted ? 'true' : 'false'}
         data-hand-raised={handRaised ? 'true' : 'false'}
@@ -71,25 +108,20 @@ export const SpeakingOrb = React.forwardRef<HTMLDivElement, SpeakingOrbProps>(
         )}
         {...props}
       >
-        {avatarUrl ? (
-          <img
-            src={avatarUrl}
-            alt={name}
-            className="absolute inset-0 size-full object-cover"
-          />
-        ) : (
-          <span aria-hidden="true">{initials}</span>
-        )}
+        <span aria-hidden="true" className={speakingOrbInitialsClass}>
+          {initials}
+        </span>
+        {picture.isShown && <img src={avatarUrl} alt="" className={speakingOrbImageClass} {...picture.props} />}
 
         {muted && (
-          <span className={audioRoomMutedBadgeClass} aria-label="Muted">
-            🔇
+          <span className={audioRoomMutedBadgeClass} data-slot="muted-badge">
+            <BadgeIcon name="muted" />
           </span>
         )}
 
         {handRaised && (
-          <span className={audioRoomHandBadgeClass} aria-label="Hand raised">
-            ✋
+          <span className={audioRoomHandBadgeClass} data-slot="hand-badge">
+            <BadgeIcon name="hand" />
           </span>
         )}
       </div>
@@ -106,14 +138,13 @@ export interface AudioRoomProps
 }
 
 /**
- * AudioRoom — a responsive grid of SpeakingOrbs for an audio-only meeting.
+ * AudioRoom — rows of SpeakingOrbs for an audio-only meeting.
  *
- * Column count is derived from `orbColumns(n)` so the layout adapts
- * automatically as participants join or leave. The grid uses inline
- * `gridTemplateColumns` because the column count is dynamic.
+ * `orbColumns(n)` says how many stand in a row at most, so the layout adapts
+ * as participants join or leave; where the room is narrow, fewer do.
  */
 export const AudioRoom = React.forwardRef<HTMLDivElement, AudioRoomProps>(
-  function AudioRoom({ participants, className, ...props }, ref) {
+  function AudioRoom({ participants, className, style, ...props }, ref) {
     const cols = orbColumns(participants.length)
     const { ariaProps, dataAttributes } = createAudioRoom()
 
@@ -121,7 +152,7 @@ export const AudioRoom = React.forwardRef<HTMLDivElement, AudioRoomProps>(
       <div
         ref={ref}
         className={cn(audioRoomVariants(), className)}
-        style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
+        style={{ '--audio-room-columns': cols, ...style } as React.CSSProperties}
         {...ariaProps}
         {...dataAttributes}
         {...props}
@@ -135,7 +166,10 @@ export const AudioRoom = React.forwardRef<HTMLDivElement, AudioRoomProps>(
               muted={participant.muted}
               handRaised={participant.handRaised}
             />
-            <span className={audioRoomNameLabelClass}>{participant.name}</span>
+            {/* The orb's label already says the name. */}
+            <span aria-hidden="true" className={audioRoomNameLabelClass}>
+              {participant.name}
+            </span>
           </div>
         ))}
       </div>

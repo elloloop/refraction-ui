@@ -64,15 +64,16 @@ describe('AppShell.Sidebar (React SSR)', () => {
     expect(html).toContain('nav')
   })
 
-  it('has sidebar ID for aria-controls linking', () => {
-    const html = renderToString(
-      React.createElement(
-        AppShell,
-        null,
-        React.createElement(AppShell.Sidebar, null, 'side'),
-      ),
-    )
-    expect(html).toContain('rfr-shell-sidebar')
+  it('gives the sidebar the same id on every render, and two shells two ids', () => {
+    const shell = (key: string) =>
+      React.createElement(AppShell, { key }, React.createElement(AppShell.Sidebar, null, 'side'))
+    const ids = () =>
+      [...renderToString(React.createElement(React.Fragment, null, shell('a'), shell('b'))).matchAll(/ id="([^"]+)"/g)].map(
+        ([, id]) => id,
+      )
+    const first = ids()
+    expect(new Set(first).size).toBe(2)
+    expect(ids()).toEqual(first)
   })
 
   it('uses CSS variable for width', () => {
@@ -97,7 +98,7 @@ describe('AppShell.Sidebar (React SSR)', () => {
     expect(html).toContain('my-sidebar')
   })
 
-  it('renders border-r for left sidebar', () => {
+  it('renders border-e for left sidebar', () => {
     const html = renderToString(
       React.createElement(
         AppShell,
@@ -105,7 +106,7 @@ describe('AppShell.Sidebar (React SSR)', () => {
         React.createElement(AppShell.Sidebar, null, 'side'),
       ),
     )
-    expect(html).toContain('border-r')
+    expect(html).toContain('border-e')
   })
 
   it('renders with transition classes', () => {
@@ -281,7 +282,7 @@ describe('AppShell.Content (React SSR)', () => {
         ),
       ),
     )
-    expect(html).toContain('px-4')
+    expect(html).toContain('px-[var(--rfr-app-shell-gutter,1rem)]')
   })
 
   it('applies custom className', () => {

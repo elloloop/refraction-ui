@@ -12,6 +12,7 @@ export {
 // Headless helpers and types, re-exported so consumers of the meta can group,
 // count and describe tasks without a second import.
 export {
+  taskListTokens,
   TASK_DUE_BUCKETS,
   TASK_DUE_BUCKET_LABELS,
   TASK_COMPLETION_SETTLE_MS,
@@ -37,4 +38,8 @@ export {
   type TaskSelectionAction,
   type TaskRowLabels,
   type BulkActionBarLabels,
+  taskGroupTitleVariants,
+  taskRowDueChipVariants,
+  taskRowTitleVariants,
+  taskRowVariants,
 } from '@refraction-ui/task-list'

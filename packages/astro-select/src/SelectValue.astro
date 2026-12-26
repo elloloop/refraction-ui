@@ -1,0 +1,24 @@
+---
+import { selectValueClass } from '@refraction-ui/select'
+import { cn } from '@refraction-ui/shared'
+
+/**
+ * Goes inside `SelectTrigger` and shows the label of the chosen item, or the
+ * placeholder while none is chosen. With a slot it shows that at first instead.
+ */
+interface Props extends astroHTML.JSX.HTMLAttributes {
+  /** Default: the placeholder of the `Select`. */
+  placeholder?: string
+}
+
+// select-parts.ts reads the text from its first attributes on.
+const { placeholder, class: className, ...props } = Astro.props
+const filled = Astro.slots.has('default')
+---
+
+<span
+  data-rfr-select-value-text
+  data-placeholder={filled ? undefined : placeholder === undefined ? 'auto' : 'own'}
+  class={cn(selectValueClass, className)}
+  {...props}
+><slot>{placeholder}</slot></span>

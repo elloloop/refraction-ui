@@ -13,4 +13,5 @@ export {
   ratingScaleTrackClass,
   ratingScaleItemVariants,
   ratingScaleLabelClass,
+  ratingScaleTokens,
 } from './rating-scale.styles.js'

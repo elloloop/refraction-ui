@@ -7,6 +7,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 import 'package:refraction_ui/src/internal/punycode.dart';
 
+import 'theme_sweep.dart';
+import 'widget_test_helper.dart';
+
 /// A single clear pixel.
 final _pixel = MemoryImage(
   base64Decode(
@@ -235,5 +238,76 @@ void main() {
       tester.getCenter(find.byType(AspectRatio)).dx,
       greaterThan(tester.getCenter(find.byTooltip('Remove preview')).dx),
     );
+  });
+
+  expectReadableInEveryTheme(
+    'a link preview, large and small, with and without a picture',
+    () => Padding(
+      padding: const EdgeInsets.all(16),
+      child: Wrap(
+        spacing: 16,
+        runSpacing: 16,
+        children: [
+          for (final variant in RefractionLinkPreviewVariant.values)
+            for (final image in [null, _broken])
+              SizedBox(
+                width: 400,
+                child: RefractionLinkPreview(
+                  variant: variant,
+                  metadata: RefractionLinkMetadata(
+                    url: _page.url,
+                    siteName: _page.siteName,
+                    title: _page.title,
+                    description: _page.description,
+                    image: image,
+                    imageWidth: 400,
+                    imageHeight: 100,
+                  ),
+                  onOpen: (_) {},
+                  onDismiss: () {},
+                ),
+              ),
+        ],
+      ),
+    ),
+  );
+
+  testWidgets('its own style wins over the one of the theme, field by field', (
+    tester,
+  ) async {
+    const brand = Color(0xFF112233);
+    const own = Color(0xFF445566);
+    Future<void> show([RefractionLinkPreviewStyle? style]) => tester.pumpWidget(
+      themed(
+        RefractionLinkPreview(metadata: _page, style: style),
+        theme: RefractionThemeData.light().copyWith(
+          componentStyles: const [
+            RefractionLinkPreviewStyle(
+              background: brand,
+              titleStyle: TextStyle(color: brand, fontSize: 21),
+            ),
+          ],
+        ),
+      ),
+    );
+    TextStyle title() => tester.widget<Text>(find.text('Notes')).style!;
+    Color? fill() =>
+        (tester
+                    .widget<AnimatedContainer>(find.byType(AnimatedContainer))
+                    .decoration!
+                as BoxDecoration)
+            .color;
+
+    await show();
+    expect(fill(), brand);
+    expect(title().color, brand);
+    expect(title().fontSize, 21);
+
+    await show(
+      const RefractionLinkPreviewStyle(titleStyle: TextStyle(color: own)),
+    );
+    expect(fill(), brand);
+    expect(title().color, own);
+    expect(title().fontSize, 21);
   });
 }

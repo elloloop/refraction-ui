@@ -28,6 +28,7 @@
   },
   "dependencies": {
     "@refraction-ui/date-picker": "workspace:*",
+    "@refraction-ui/react-calendar": "workspace:*",
     "@refraction-ui/shared": "workspace:*"
   },
   "peerDependencies": {

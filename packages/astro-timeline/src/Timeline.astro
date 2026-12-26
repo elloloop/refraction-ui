@@ -1,6 +1,7 @@
 ---
 import {
   createTimeline,
+  getTimelineItemAria,
   resolveTimelineItems,
   timelineVariants,
   timelineItemVariants,
@@ -34,16 +35,16 @@ const resolved = resolveTimelineItems(items)
 const { ariaProps, dataAttributes } = createTimeline({ orientation })
 ---
 
-<ul class={cn(timelineVariants({ orientation }), className)} {...ariaProps} {...dataAttributes} {...rest}>
+<ul class={cn(timelineVariants({ orientation }), className)} {...{ ...ariaProps, ...dataAttributes, ...rest }}>
   {
     resolved.map((item, index) => {
       const isLast = index === resolved.length - 1
       return (
-        <li role="listitem" class={timelineItemVariants({ orientation })} data-status={item.status}>
+        <li {...getTimelineItemAria(item.status)} class={timelineItemVariants({ orientation })} data-status={item.status}>
           {/* Gutter: marker + connector */}
           <div class={timelineGutterClass}>
             <div class={timelineMarkerVariants({ status: item.status })} />
-            {!isLast && <div class={timelineConnectorVariants({ orientation })} />}
+            {!isLast && <div class={timelineConnectorVariants({ orientation, status: item.status })} />}
           </div>
 
           {/* Content */}

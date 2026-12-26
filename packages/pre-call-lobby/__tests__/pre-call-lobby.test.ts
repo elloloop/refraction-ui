@@ -1,5 +1,14 @@
 import { describe, it, expect } from 'vitest'
-import { createPreCallLobby, micLevelToBars } from '../src/index.js'
+import {
+  createPreCallLobby,
+  micLevelToBars,
+  preCallDeviceSelectClass,
+  preCallJoinButtonClass,
+  preCallLobbyTokens,
+  preCallLobbyVariants,
+  preCallMicBarHeights,
+  preCallToggleVariants,
+} from '../src/index.js'
 
 describe('micLevelToBars', () => {
   it('returns 0 for level 0', () => {
@@ -52,5 +61,36 @@ describe('createPreCallLobby', () => {
   it('sets data-mic="off" when mic is off', () => {
     const { dataAttributes } = createPreCallLobby({ cameraOn: true, micOn: false })
     expect(dataAttributes['data-mic']).toBe('off')
+  })
+})
+
+describe('look', () => {
+  it('declares the custom properties it reads, with the same fallback', () => {
+    expect(preCallLobbyTokens.tokens.width).toMatchObject({
+      variable: '--rfr-pre-call-lobby-width',
+      fallback: '32rem',
+    })
+    expect(preCallLobbyVariants()).toContain('max-w-[var(--rfr-pre-call-lobby-width,32rem)]')
+  })
+
+  it('draws its controls as the call bar, Select and Button draw theirs', () => {
+    expect(preCallToggleVariants({ active: 'true' })).toContain(
+      'bg-[var(--rfr-call-controls-button-bg,hsl(var(--muted)))]',
+    )
+    expect(preCallToggleVariants({ active: 'false' })).toContain(
+      'bg-[var(--rfr-call-controls-button-destructive-bg,hsl(var(--destructive)))]',
+    )
+    expect(preCallDeviceSelectClass).toContain('h-[var(--rfr-select-height,var(--input-height,2.5rem))]')
+    expect(preCallJoinButtonClass).toContain('bg-[var(--rfr-button-bg,hsl(var(--primary)))]')
+  })
+
+  it('shows a focus ring on every control', () => {
+    for (const cls of [preCallToggleVariants(), preCallDeviceSelectClass, preCallJoinButtonClass]) {
+      expect(cls).toContain('focus-visible:[outline:2px_solid_')
+    }
+  })
+
+  it('has a height for each of the eight bars', () => {
+    expect(new Set(preCallMicBarHeights).size).toBe(8)
   })
 })

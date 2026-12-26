@@ -6,70 +6,97 @@ import { InstallCommand } from '@/components/install-command'
 const buttonProps = [
   {
     name: 'variant',
-    type: "'default' | 'primary' | 'destructive' | 'outline' | 'secondary' | 'soft' | 'tertiary' | 'ghost' | 'link'",
+    type: "'default' | 'primary' | 'secondary' | 'outline' | 'ghost' | 'soft' | 'tertiary' | 'destructive' | 'link'",
     default: "'default'",
-    description:
-      "Visual style. `primary` is a typed alias of `default` so muscle-memory from MUI/Chakra/Mantine works (issue #201). `soft` (tinted brand fill) and `tertiary` (second brand accent) were added in issue #485.",
+    description: 'How much the button stands out, and what for. `primary` is another name for `default`.',
   },
   {
     name: 'size',
     type: "'xs' | 'sm' | 'default' | 'lg' | 'icon' | 'icon-sm' | 'icon-xs'",
     default: "'default'",
-    description: 'Size of the button.',
+    description: 'Height, room and text size. The three icon sizes are square, for a button that holds only an icon.',
   },
   {
     name: 'loading',
     type: 'boolean',
     default: 'false',
-    description: 'Shows a spinner and disables interaction.',
+    description: 'Shows a spinner until the work is done. The button keeps the focus and is announced as busy; a press does nothing and sends no form.',
   },
   {
     name: 'disabled',
     type: 'boolean',
     default: 'false',
-    description: 'Disables the button.',
-  },
-  {
-    name: 'asChild',
-    type: 'boolean',
-    default: 'false',
-    description: 'Render as child element (e.g. wrap an <a> tag).',
+    description: 'Dims the button and blocks it.',
   },
   {
     name: 'touchTarget',
     type: 'boolean',
     default: 'false',
-    description:
-      'Extends the clickable area to at least 44×44 CSS px (WCAG 2.5.5) with an invisible pseudo-element, without changing the visual size or layout. Use it on small icon buttons; keep neighbouring targets 44px apart.',
+    description: 'Lets a tap land within at least 44×44 CSS px, without a change to how the button looks or the room it takes.',
+  },
+  {
+    name: 'asChild',
+    type: 'boolean',
+    default: 'false',
+    description: 'React only. Gives the look of a button to its child, such as an `<a>` or the link of a router.',
   },
   {
     name: 'shortcut',
     type: 'string',
-    description: 'Keyboard shortcut (e.g. "mod+k") that triggers a click; renders a shortcut hint on the button.',
+    description:
+      'React only. Keys that click the button, such as `Ctrl+K`. Inside a `ShortcutProvider` they are shown on the button while Alt is held.',
   },
   {
     name: 'action',
     type: 'string',
-    description: 'Named action bound to a registered shortcut; also renders a shortcut hint on the button.',
+    description: 'React only. The same by name: `save`, `search`, `submit` and others stand for the keys people expect.',
   },
   {
     name: 'className',
     type: 'string',
-    description: 'Additional CSS classes to apply.',
+    description: 'Added to the classes of the button.',
   },
 ]
 
 const usageCode = `import { Button } from '@refraction-ui/react'
 
-export function MyComponent() {
+export function Actions({ saving, onSave, onExport }) {
   return (
     <div className="flex gap-2">
-      <Button variant="default">Primary</Button>
-      <Button variant="outline">Outline</Button>
-      <Button variant="destructive">Delete</Button>
-      <Button loading>Saving...</Button>
+      <Button loading={saving} onClick={onSave}>
+        Save changes
+      </Button>
+      <Button variant="outline" onClick={onExport}>
+        Export
+      </Button>
+      <Button variant="link" asChild>
+        <a href="/plans">See all plans</a>
+      </Button>
     </div>
   )
+}`
+
+const astroUsageCode = `---
+import { Button, buttonVariants } from '@refraction-ui/astro'
+---
+
+<div class="flex gap-2">
+  <Button type="submit">Save changes</Button>
+  <Button variant="outline">Export</Button>
+  <a href="/plans" class={buttonVariants({ variant: 'link' })}>
+    See all plans
+  </a>
+</div>`
+
+const brandCode = `/* Once for the whole app, or on any element around some buttons. */
+:root {
+  --rfr-button-radius: 9999px;
+  --rfr-button-height: 2.75rem;
+  --rfr-button-padding-x: 1.5rem;
+  --rfr-button-font-weight: 600;
+  --rfr-button-bg: hsl(var(--foreground));
+  --rfr-button-bg-hover: hsl(var(--foreground) / 0.85);
+  --rfr-button-fg: hsl(var(--background));
 }`
 
 export default function ButtonPage() {
@@ -77,107 +104,82 @@ export default function ButtonPage() {
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Button</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          A clickable button with variant, size, loading, and disabled support.
-          Uses the headless <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">@refraction-ui/button</code> core.
+          Does something when it is pressed. One component covers every weight and size, with an icon, a spinner while
+          it works, and room for a finger.
         </p>
       </div>
-
-      {/* Live Example — first thing you see */}
-      <p className="text-sm text-muted-foreground">
-        Give icon-only buttons an aria-label and hide decorative SVGs from accessibility.
-        The Astro meta exports Button and buttonVariants, so another native control can
-        reuse button styling while retaining its own semantics and behavior.
-      </p>
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Variants</h2>
         <p className="text-sm text-muted-foreground">
-          Six built-in visual variants for different contexts.{' '}
-          <code className="text-xs bg-muted px-1 rounded">primary</code> is a typed alias of{' '}
-          <code className="text-xs bg-muted px-1 rounded">default</code> — see below.
+          Use <code className="text-xs bg-muted px-1 rounded-sm">default</code> for the one thing most people came to do, and
+          quieter ones for the rest. <code className="text-xs bg-muted px-1 rounded-sm">primary</code> is another name for{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">default</code>.
         </p>
         <ButtonExamples section="variants" />
       </section>
 
-      {/* Issue #201 — primary alias */}
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">
-          <code className="text-base">primary</code> aliases <code className="text-base">default</code>
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          <code className="text-xs bg-muted px-1 rounded">variant=&quot;primary&quot;</code> renders
-          identically to <code className="text-xs bg-muted px-1 rounded">variant=&quot;default&quot;</code>{' '}
-          so muscle-memory from MUI, Chakra, and shadcn doesn&apos;t fall through to an unstyled
-          base. Use whichever name reads better in your codebase.
-        </p>
-        <ButtonExamples section="primary-alias" />
-      </section>
-
-      {/* Issue #485 — brand depth variants */}
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Brand variants</h2>
-        <p className="text-sm text-muted-foreground">
-          <code className="text-xs bg-muted px-1 rounded">soft</code> is a low-emphasis tinted brand
-          fill; <code className="text-xs bg-muted px-1 rounded">tertiary</code> is a real second brand
-          accent. Both read from the semantic tokens added in issue #485.
-        </p>
-        <ButtonExamples section="brand" />
-      </section>
-
-      {/* Install */}
       <section className="space-y-3">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
         <InstallCommand frameworkPackages={{ react: '@refraction-ui/react', astro: '@refraction-ui/astro' }} />
       </section>
 
-      {/* Code */}
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
-        <CodeBlock frameworks={{ react: usageCode, astro: '<!-- Astro implementation pending -->' }} />
+        <p className="text-sm text-muted-foreground">
+          A link stays a link and only looks like a button: with{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">asChild</code> in React, with the classes from{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">buttonVariants</code> in Astro.
+        </p>
+        <CodeBlock frameworks={{ react: usageCode, astro: astroUsageCode }} />
       </section>
 
-      <div className="h-px bg-border" />
-
-      {/* Sizes */}
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Sizes</h2>
         <p className="text-sm text-muted-foreground">
-          Five sizes from extra-small to large, plus an icon-only size.
+          Four sizes for text and three for a single icon. A button that holds only an icon needs an{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">aria-label</code>.
         </p>
         <ButtonExamples section="sizes" />
       </section>
 
-      {/* States */}
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">States</h2>
         <p className="text-sm text-muted-foreground">
-          Loading shows a spinner and disables interaction. Disabled greys out the button.
+          While it is loading, the button shows a spinner and cannot be pressed again, and the keyboard focus stays on it. A button with only an icon shows
+          the spinner in its place.
         </p>
         <ButtonExamples section="states" />
       </section>
 
-      {/* Touch targets */}
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Touch targets</h2>
         <p className="text-sm text-muted-foreground">
-          The icon sizes are 28–36px. Add{' '}
-          <code className="text-xs bg-muted px-1 rounded">touchTarget</code> to grow the clickable
-          area to 44×44 CSS px, the WCAG 2.5.5 target size, without changing how the button looks
-          or the space it takes. It is opt-in so existing layouts never shift. Neighbouring targets
-          closer than 44px overlap, so keep their centres at least 44px apart.
+          The icon sizes are 28 to 40px, and a finger needs 44. Add{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">touchTarget</code> and a tap lands anywhere within 44×44 CSS
+          px, the target size of WCAG 2.5.5, while the button looks the same and takes the same room. Keep the centres of
+          neighbouring buttons at least 44px apart, or their areas overlap.
         </p>
         <ButtonExamples section="touch-target" />
       </section>
 
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          Corners, height, room, type and the colours of every variant are custom properties. Each one left out follows
+          the theme; <code className="text-xs bg-muted px-1 rounded-sm">buttonTokens</code> lists them all.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
+      </section>
+
       <div className="h-px bg-border" />
 
-      {/* Props */}
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Props</h2>
         <PropsTable props={buttonProps} />

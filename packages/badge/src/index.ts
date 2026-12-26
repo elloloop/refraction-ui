@@ -7,4 +7,4 @@ export {
   type BadgeAPI,
 } from './badge.js'
 
-export { badgeVariants } from './badge.styles.js'
+export { badgeVariants, badgeTokens } from './badge.styles.js'

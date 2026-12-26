@@ -2,10 +2,17 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { resetIdCounter } from '@refraction-ui/shared'
 import { createCommand, type CommandItemData } from '../src/command.js'
 import {
-  commandVariants,
+  commandEmptyClass,
+  commandGroupVariants,
+  commandHeadingClass,
+  commandInputIconClass,
+  commandInputRowClass,
   commandInputVariants,
   commandItemVariants,
-  commandGroupVariants,
+  commandListClass,
+  commandSeparatorClass,
+  commandTokens,
+  commandVariants,
 } from '../src/command.styles.js'
 
 beforeEach(() => {
@@ -229,7 +236,13 @@ describe('command styles', () => {
   it('exports commandVariants', () => {
     const classes = commandVariants()
     expect(classes).toContain('flex')
-    expect(classes).toContain('rounded-md')
+    expect(classes).toContain('rounded-[var(--rfr-menu-radius,var(--card-radius,var(--radius)))]')
+  })
+
+  it('has no edge or shadow of its own unless a brand gives it one', () => {
+    const classes = commandVariants()
+    expect(classes).toContain('border-[length:var(--rfr-command-border-width,0px)]')
+    expect(classes).toContain('[box-shadow:var(--rfr-command-shadow,none)]')
   })
 
   it('exports commandInputVariants', () => {
@@ -239,13 +252,42 @@ describe('command styles', () => {
   })
 
   it('exports commandItemVariants with states', () => {
-    expect(commandItemVariants({ state: 'selected' })).toContain('bg-accent')
-    expect(commandItemVariants({ state: 'disabled' })).toContain('opacity-50')
+    expect(commandItemVariants({ state: 'selected' })).toContain('bg-[var(--rfr-menu-item-bg-active,hsl(var(--accent)))]')
+    expect(commandItemVariants({ state: 'disabled' })).toContain('opacity-[var(--rfr-menu-item-opacity-disabled,var(--disabled-opacity,0.5))]')
+  })
+
+  it('gives the letters a search found a weight and no fill', () => {
+    const classes = commandItemVariants()
+    expect(classes).toContain('[--rfr-highlight-text-bg:var(--rfr-menu-match-bg,transparent)]')
+    expect(classes).toContain('[--rfr-highlight-text-fg:var(--rfr-menu-match-fg,currentColor)]')
+    expect(classes).toContain('[--rfr-highlight-text-font-weight:var(--rfr-menu-match-font-weight,600)]')
   })
 
   it('exports commandGroupVariants', () => {
     const classes = commandGroupVariants()
     expect(classes).toContain('overflow-hidden')
-    expect(classes).toContain('p-1')
+    expect(classes).toContain('px-[var(--rfr-menu-padding-x,0.25rem)]')
+    expect(classes).toContain('py-[var(--rfr-menu-padding-y,0.25rem)]')
+  })
+
+  it('reads every token it declares, with the declared fallback', () => {
+    const classes = [
+      commandVariants(),
+      commandInputRowClass,
+      commandInputIconClass,
+      commandInputVariants(),
+      commandListClass,
+      commandEmptyClass,
+      commandItemVariants({ state: 'selected' }),
+      commandItemVariants({ state: 'disabled' }),
+      commandGroupVariants(),
+      commandHeadingClass,
+      commandSeparatorClass,
+    ]
+      .join(' ')
+      .replaceAll('_-_', ' - ')
+    for (const { variable, fallback } of Object.values(commandTokens.tokens)) {
+      expect(classes).toContain(`var(${variable},${fallback})`)
+    }
   })
 })

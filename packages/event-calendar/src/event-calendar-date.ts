@@ -252,7 +252,8 @@ export function formatEventCalendarDateRange(
   locale: string,
   options: Intl.DateTimeFormatOptions,
 ): string {
-  return normalizeSpaces(getFormatter(locale, options).formatRange(dateToUtc(from), dateToUtc(to)))
+  // Node and a browser do not agree on whether there is room around the dash.
+  return normalizeSpaces(getFormatter(locale, options).formatRange(dateToUtc(from), dateToUtc(to))).replace(/ *– */g, ' – ')
 }
 
 const TIME_FORMAT: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit' }

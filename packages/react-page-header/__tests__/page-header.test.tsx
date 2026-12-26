@@ -34,6 +34,13 @@ describe('PageHeader (SSR)', () => {
     expect(html).toContain('New project')
   })
 
+  it('gives the actions a line of their own on a phone when asked to', () => {
+    const actions = React.createElement('button', { type: 'button' }, 'New project')
+    expect(render({ title: 'T', actions })).not.toContain('max-sm:w-full')
+    const html = render({ title: 'T', actions, fullWidthActions: true })
+    expect(html).toMatch(/<div class="[^"]*max-sm:w-full max-sm:\[&amp;&gt;\*\]:grow"><button/)
+  })
+
   it('merges className and passes through attributes', () => {
     const html = render({ title: 'T', className: 'extra', id: 'top' })
     expect(html).toContain('extra')

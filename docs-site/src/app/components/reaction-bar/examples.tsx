@@ -1,7 +1,8 @@
 'use client'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ReactionBar, type Reaction } from '@refraction-ui/react-reaction-bar'
 import { EmojiPicker } from '@refraction-ui/react-emoji-picker'
+import { Face, cast, type CastMember } from '../cast'
 
 interface ReactionBarExamplesProps { section: 'basic' | 'work-chat' }
 
@@ -26,6 +27,23 @@ function toggle(reactions: Reaction[], emoji: string): Reaction[] {
     .filter((r) => r.count > 0)
 }
 
+/** The message that people react to, with their reactions below it. */
+function Message({ who, at, text, children }: { who: CastMember; at: string; text: string; children: ReactNode }) {
+  return (
+    <div className="mx-auto flex max-w-md items-start gap-3">
+      <Face who={who} size="sm" />
+      <div className="min-w-0 flex-1 space-y-2">
+        <p className="text-sm">
+          <span className="font-medium text-foreground">{cast[who]}</span>{' '}
+          <span className="text-xs text-muted-foreground">{at}</span>
+          <span className="mt-0.5 block text-foreground">{text}</span>
+        </p>
+        {children}
+      </div>
+    </div>
+  )
+}
+
 function BasicExample() {
   const [reactions, setReactions] = useState<Reaction[]>([
     { emoji: '👍', count: 5, userReacted: false },
@@ -34,10 +52,12 @@ function BasicExample() {
   ])
   return (
     <div className="rounded-xl border border-border bg-card p-8">
-      <ReactionBar
-        reactions={reactions}
-        onToggle={(emoji) => setReactions((prev) => toggle(prev, emoji))}
-      />
+      <Message who="grace" at="10:42" text="The new release is out. Thank you all, it was a long week.">
+        <ReactionBar
+          reactions={reactions}
+          onToggle={(emoji) => setReactions((prev) => toggle(prev, emoji))}
+        />
+      </Message>
     </div>
   )
 }
@@ -77,22 +97,26 @@ function WorkChatExample() {
   return (
     <div
       data-testid="reaction-bar-work-chat-example"
-      className="rounded-xl border border-border bg-card p-8 space-y-3"
+      className="rounded-xl border border-border bg-card p-8"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && pickerOpen) closePicker()
       }}
     >
-      <ReactionBar
-        reactions={reactions}
-        maxVisible={3}
-        onToggle={(emoji) => setReactions((prev) => toggle(prev, emoji))}
-        onAddReaction={(button) => {
-          trigger.current = button
-          setPickerOpen((open) => !open)
-        }}
-      />
+      <Message who="alan" at="14:05" text="Can we move the review to Thursday? The numbers need one more day.">
+        <ReactionBar
+          reactions={reactions}
+          maxVisible={3}
+          onToggle={(emoji) => setReactions((prev) => toggle(prev, emoji))}
+          onAddReaction={(button) => {
+            trigger.current = button
+            setPickerOpen((open) => !open)
+          }}
+        />
+      </Message>
       {pickerOpen && (
-        <EmojiPicker ref={picker} stickerSets={[]} onSelect={(entry) => add(entry.emoji)} />
+        <div className="mx-auto mt-4 max-w-md">
+          <EmojiPicker ref={picker} stickerSets={[]} onSelect={(entry) => add(entry.emoji)} />
+        </div>
       )}
     </div>
   )

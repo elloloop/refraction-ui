@@ -31,6 +31,7 @@ export {
 } from './floating-panel.js'
 
 export {
+  floatingPanelTokens,
   floatingPanelVariants,
   floatingPanelHeaderClass,
   floatingPanelHandleVariants,

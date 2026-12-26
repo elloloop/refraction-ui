@@ -41,12 +41,9 @@ const hasTrailing = trailing != null || Astro.slots.has('trailing')
 
 <li>
   <button
-    type="button"
     disabled={disabled}
     class={cn(actionListItemVariants({ density }), className)}
-    {...api.ariaProps}
-    {...api.dataAttributes}
-    {...rest}
+    {...{ type: 'button', ...api.ariaProps, ...api.dataAttributes, ...rest }}
   >
     <span class={actionListItemBodyClass}>
       <span class={actionListItemTitleClass}>{title}</span>

@@ -932,6 +932,11 @@ final directories = <_widgetbook.WidgetbookNode>[
             builder: _example_use_cases_kanban_board_use_cases
                 .defaultKanbanBoardUseCase,
           ),
+          _widgetbook.WidgetbookUseCase(
+            name: 'Moving and adding',
+            builder: _example_use_cases_kanban_board_use_cases
+                .movingKanbanBoardUseCase,
+          ),
         ],
       ),
       _widgetbook.WidgetbookComponent(

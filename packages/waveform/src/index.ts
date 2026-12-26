@@ -28,12 +28,16 @@ export {
 
 export {
   drawWaveform,
+  onWaveformPaintChange,
   prepareWaveformCanvas,
+  readWaveformPaint,
   type WaveformCanvasSize,
+  type WaveformPaint,
   type WaveformRenderOptions,
 } from './waveform-renderer.js'
 
 export {
   waveformCanvasVariants,
+  waveformTokens,
   waveformVariants,
 } from './waveform.styles.js'

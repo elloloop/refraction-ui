@@ -7,4 +7,10 @@ export {
   type DeviceFrameAPI,
 } from './device-frame.js'
 
-export { deviceFrameVariants } from './device-frame.styles.js'
+export {
+  deviceFrameTokens,
+  deviceFrameVariants,
+  deviceFrameScreenClass,
+  deviceFrameNotchVariants,
+  deviceFrameIndicatorClass,
+} from './device-frame.styles.js'

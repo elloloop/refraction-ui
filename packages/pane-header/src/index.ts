@@ -16,6 +16,7 @@ export {
 } from './pane-header.js'
 
 export {
+  paneHeaderTokens,
   paneHeaderClass,
   paneHeaderLeadingClass,
   paneHeaderTitleBlockVariants,

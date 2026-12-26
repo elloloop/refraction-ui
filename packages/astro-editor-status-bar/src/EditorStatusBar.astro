@@ -5,6 +5,7 @@ import {
   partitionSegments,
   editorStatusBarVariants,
   statusBarGroupClass,
+  statusBarGroupEndClass,
   statusBarSegmentVariants,
   type StatusSegment,
   type StatusSegmentTone,
@@ -74,7 +75,7 @@ const { left, right } = partitionSegments(segments)
 const { ariaProps, dataAttributes } = createEditorStatusBar()
 ---
 
-<div class={cn(editorStatusBarVariants(), className)} {...ariaProps} {...dataAttributes} {...rest}>
+<div class={cn(editorStatusBarVariants(), className)} {...{ ...ariaProps, ...dataAttributes, ...rest }}>
   <div class={statusBarGroupClass}>
     {left.map((seg) => (
       <span class={statusBarSegmentVariants({ tone: (seg.tone ?? 'default') as StatusSegmentTone })}>
@@ -82,7 +83,7 @@ const { ariaProps, dataAttributes } = createEditorStatusBar()
       </span>
     ))}
   </div>
-  <div class={statusBarGroupClass}>
+  <div class={cn(statusBarGroupClass, statusBarGroupEndClass)}>
     {right.map((seg) => (
       <span class={statusBarSegmentVariants({ tone: (seg.tone ?? 'default') as StatusSegmentTone })}>
         {seg.label}

@@ -14,13 +14,11 @@ import {
   type ColorChipCategory,
 } from '@refraction-ui/color-chip'
 import {
-  computeIconButtonTooltipPosition,
   iconButtonHitAreaClass,
   iconButtonTooltipClass,
   iconButtonTooltipTriggerClass,
   ICON_BUTTON_DEFAULT_MIN_TAP_TARGET_PX,
   ICON_BUTTON_TOOLTIP_DELAY_MS,
-  type IconButtonTooltipPosition,
 } from '@refraction-ui/icon-button'
 import { Tooltip, TooltipTrigger, TooltipContent } from '@refraction-ui/react-tooltip'
 import { cn, devWarn } from '@refraction-ui/shared'
@@ -47,86 +45,10 @@ export interface ColorChipProps
   editTooltip?: string
 }
 
-const ESCAPE_KEY = 'Escape'
-
 /** Hit area for the edit button, shared with IconButton (WCAG 2.5.5). */
 const HIT_AREA_STYLE: React.CSSProperties = {
   minWidth: ICON_BUTTON_DEFAULT_MIN_TAP_TARGET_PX,
   minHeight: ICON_BUTTON_DEFAULT_MIN_TAP_TARGET_PX,
-}
-
-// useLayoutEffect warns during SSR on React 18; the measurement only matters
-// in the browser.
-const useIsomorphicLayoutEffect =
-  typeof window !== 'undefined' ? React.useLayoutEffect : React.useEffect
-
-function viewportSize() {
-  const root = document.documentElement
-  return {
-    width: root.clientWidth || window.innerWidth,
-    height: root.clientHeight || window.innerHeight,
-  }
-}
-
-/**
- * Open state + placement for the edit tooltip. Tooltip's content is portaled
- * without positioning, so — like IconButton — measure the chip and place the
- * tooltip with `position: fixed` via the shared pure
- * `computeIconButtonTooltipPosition`. Escape dismisses it (WCAG 1.4.13).
- */
-function useColorChipTooltip(enabled: boolean, triggerRef: React.RefObject<HTMLElement | null>) {
-  const [open, setOpen] = React.useState(false)
-  const [position, setPosition] = React.useState<IconButtonTooltipPosition | null>(null)
-  const contentRef = React.useRef<HTMLDivElement>(null)
-  // After Escape, stay closed until the pointer/focus leaves; otherwise a
-  // pending hover/focus delay would reopen it straight away.
-  const dismissedRef = React.useRef(false)
-  const isOpen = enabled && open
-
-  const onOpenChange = React.useCallback(
-    (next: boolean) => {
-      if (!next) {
-        dismissedRef.current = false
-        setOpen(false)
-        setPosition(null)
-        return
-      }
-      if (!enabled || dismissedRef.current) return
-      setOpen(true)
-    },
-    [enabled],
-  )
-
-  const dismiss = React.useCallback(() => {
-    dismissedRef.current = true
-    setOpen(false)
-    setPosition(null)
-  }, [])
-
-  React.useEffect(() => {
-    if (!enabled) setOpen(false)
-  }, [enabled])
-
-  useIsomorphicLayoutEffect(() => {
-    if (!isOpen) return
-    const trigger = triggerRef.current
-    const content = contentRef.current
-    if (!trigger || !content) return
-    setPosition(
-      computeIconButtonTooltipPosition({
-        trigger: trigger.getBoundingClientRect(),
-        tooltip: { width: content.offsetWidth, height: content.offsetHeight },
-        viewport: viewportSize(),
-      }),
-    )
-  }, [isOpen, triggerRef])
-
-  // Rendered hidden at the origin for the first (measuring) pass.
-  const contentStyle: React.CSSProperties = position
-    ? { top: position.top, left: position.left }
-    : { top: 0, left: 0, visibility: 'hidden' }
-
-  return { isOpen, onOpenChange, dismiss, contentRef, contentStyle, side: position?.side ?? 'top' }
 }
 
 /** Pencil glyph marking the chip as editable (a non-colour cue). */
@@ -209,18 +131,6 @@ export const ColorChip = React.forwardRef<HTMLElement, ColorChipProps>(function 
     )
   }
 
-  const triggerRef = React.useRef<HTMLElement | null>(null)
-  const setRefs = React.useCallback(
-    (node: HTMLElement | null) => {
-      triggerRef.current = node
-      if (typeof ref === 'function') ref(node)
-      else if (ref) ref.current = node
-    },
-    [ref],
-  )
-
-  const tooltip = useColorChipTooltip(api.tooltip !== undefined, triggerRef)
-
   const rootClassName = cn(
     colorChipVariants({ editable: editable ? 'true' : 'false' }),
     colorChipWashClasses[api.wash],
@@ -230,24 +140,26 @@ export const ColorChip = React.forwardRef<HTMLElement, ColorChipProps>(function 
   const content = (
     <>
       <span aria-hidden="true" className={cn(colorChipDotClass, colorChipDotClasses[api.dot])} />
-      <span className={colorChipLabelClass}>{label}</span>
-      {api.hint !== undefined && (
-        <>
-          <span aria-hidden="true" className={colorChipSeparatorClass}>
-            ·
-          </span>
-          <span id={hintId} className={colorChipHintClass}>
-            {api.hint}
-          </span>
-        </>
-      )}
+      <span className={colorChipLabelClass}>
+        <span>{label}</span>
+        {api.hint !== undefined && (
+          <>
+            <span aria-hidden="true" className={colorChipSeparatorClass}>
+              ·
+            </span>
+            <span id={hintId} className={colorChipHintClass}>
+              {api.hint}
+            </span>
+          </>
+        )}
+      </span>
     </>
   )
 
   if (!editable) {
     return (
       <span
-        ref={setRefs}
+        ref={ref as React.Ref<HTMLSpanElement>}
         className={rootClassName}
         aria-describedby={describedByProp}
         {...api.dataAttributes}
@@ -265,22 +177,11 @@ export const ColorChip = React.forwardRef<HTMLElement, ColorChipProps>(function 
     onEdit()
   }
 
-  const handleKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
-    // Dismiss even while the show-delay is pending. Don't stop propagation:
-    // Escape should still reach an enclosing dialog.
-    if (event.key === ESCAPE_KEY) tooltip.dismiss()
-    onKeyDown?.(event)
-  }
-
   return (
-    <Tooltip
-      open={tooltip.isOpen}
-      onOpenChange={tooltip.onOpenChange}
-      delayDuration={ICON_BUTTON_TOOLTIP_DELAY_MS}
-    >
+    <Tooltip delayDuration={ICON_BUTTON_TOOLTIP_DELAY_MS}>
       <TooltipTrigger aria-describedby={undefined} className={iconButtonTooltipTriggerClass}>
         <button
-          ref={setRefs}
+          ref={ref as React.Ref<HTMLButtonElement>}
           type="button"
           className={rootClassName}
           {...api.dataAttributes}
@@ -288,7 +189,7 @@ export const ColorChip = React.forwardRef<HTMLElement, ColorChipProps>(function 
           {...api.ariaProps}
           aria-describedby={joinIds(describedByProp, api.ariaProps['aria-describedby'])}
           onClick={handleClick}
-          onKeyDown={handleKeyDown}
+          onKeyDown={onKeyDown}
         >
           <span
             aria-hidden="true"
@@ -307,13 +208,10 @@ export const ColorChip = React.forwardRef<HTMLElement, ColorChipProps>(function 
       </TooltipTrigger>
       {api.tooltip !== undefined && (
         <TooltipContent
-          ref={tooltip.contentRef}
           // Screen readers get the name from aria-label and any extra tooltip
           // text from the sr-only description, so the floating copy is hidden.
           aria-hidden="true"
-          side={tooltip.side}
           className={iconButtonTooltipClass}
-          style={tooltip.contentStyle}
         >
           {api.tooltip}
         </TooltipContent>

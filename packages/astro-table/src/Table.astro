@@ -1,9 +1,10 @@
 ---
 import { createTable, tableContainerClass, tableRootVariants, type TableDensity, type TableHeadTone } from '@refraction-ui/table'
 import { cn } from '@refraction-ui/shared'
+import { dressCells } from './table-parts.js'
 
 interface Props extends astroHTML.JSX.TableHTMLAttributes {
-  /** Recorded as data-density; pass the same density to TableHead/TableCell. */
+  /** Room in every cell that names no density of its own. */
   density?: TableDensity
   headTone?: TableHeadTone
   fixed?: boolean
@@ -12,10 +13,11 @@ interface Props extends astroHTML.JSX.TableHTMLAttributes {
 
 const { density = 'default', headTone = 'default', fixed = false, containerClass, class: className, ...rest } = Astro.props
 const { dataAttributes } = createTable({ density, headTone })
+const cells = dressCells((await Astro.slots.render('default')) ?? '', density, headTone)
 ---
 
 <div class={cn(tableContainerClass, containerClass)} data-slot="table-container">
-  <table class={cn(tableRootVariants({ fixed: fixed ? 'true' : 'false' }), className)} {...dataAttributes} {...rest}>
-    <slot />
+  <table class={cn(tableRootVariants({ fixed: fixed ? 'true' : 'false' }), className)} {...{ ...dataAttributes, ...rest }}>
+    <Fragment set:html={cells} />
   </table>
 </div>

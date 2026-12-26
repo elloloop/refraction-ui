@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
+import '../internal/card_surface.dart';
+import '../internal/focus_ring.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
+import 'button.dart';
+import 'call_controls.dart';
+import 'select.dart';
 
 /// Media device option model.
 class RefractionMediaDeviceOption {
@@ -11,10 +17,7 @@ class RefractionMediaDeviceOption {
   final String label;
 
   /// Creates a [RefractionMediaDeviceOption].
-  const RefractionMediaDeviceOption({
-    required this.id,
-    required this.label,
-  });
+  const RefractionMediaDeviceOption({required this.id, required this.label});
 }
 
 /// The kind of media device being configured.
@@ -27,6 +30,114 @@ enum RefractionDeviceKind {
 
   /// Audio output / speaker device.
   speaker,
+}
+
+/// The look of a [RefractionPreCallLobby]. What a field leaves out comes from
+/// the theme's tokens.
+///
+/// The toggles, the device lists and the join button are the library's own, so
+/// the theme's [RefractionCallControlButtonStyle], [RefractionSelectStyle] and
+/// [RefractionButtonStyle] change them too; [toggle], [select] and
+/// [joinButton] change them here alone.
+class RefractionPreCallLobbyStyle
+    extends RefractionComponentStyle<RefractionPreCallLobbyStyle> {
+  /// The panel. Defaults to [RefractionColors.card].
+  final Color? background;
+
+  /// Its outline. Defaults to [RefractionColors.border].
+  final Color? borderColor;
+
+  /// The width of the outline.
+  final double? borderWidth;
+
+  /// The corners of the panel.
+  final BorderRadius? borderRadius;
+
+  /// The shadow. An empty list leaves the panel flat.
+  final List<BoxShadow>? shadow;
+
+  /// How wide the panel grows.
+  final double? width;
+
+  /// The room inside the edge.
+  final EdgeInsetsGeometry? padding;
+
+  /// The room between the parts of the panel.
+  final double? gap;
+
+  /// The fill where the camera's picture goes. Defaults to
+  /// [RefractionColors.muted].
+  final Color? previewColor;
+
+  /// The words and the icon there without a picture.
+  final Color? previewForeground;
+
+  /// The corners of the picture.
+  final BorderRadius? previewRadius;
+
+  /// The names of the device lists and of the microphone level.
+  final TextStyle? labelStyle;
+
+  /// The part of the microphone level that is reached. Defaults to
+  /// [RefractionColors.primary].
+  final Color? levelColor;
+
+  /// The rest of the microphone level.
+  final Color? levelTrackColor;
+
+  /// The camera and microphone toggles.
+  final RefractionCallControlButtonStyle? toggle;
+
+  /// The device lists.
+  final RefractionSelectStyle? select;
+
+  /// The join button.
+  final RefractionButtonStyle? joinButton;
+
+  /// Creates a style. Everything is optional.
+  const RefractionPreCallLobbyStyle({
+    this.background,
+    this.borderColor,
+    this.borderWidth,
+    this.borderRadius,
+    this.shadow,
+    this.width,
+    this.padding,
+    this.gap,
+    this.previewColor,
+    this.previewForeground,
+    this.previewRadius,
+    this.labelStyle,
+    this.levelColor,
+    this.levelTrackColor,
+    this.toggle,
+    this.select,
+    this.joinButton,
+  });
+
+  @override
+  RefractionPreCallLobbyStyle merge(RefractionPreCallLobbyStyle? other) {
+    if (other == null) return this;
+    return RefractionPreCallLobbyStyle(
+      background: background ?? other.background,
+      borderColor: borderColor ?? other.borderColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      borderRadius: borderRadius ?? other.borderRadius,
+      shadow: shadow ?? other.shadow,
+      width: width ?? other.width,
+      padding: padding ?? other.padding,
+      gap: gap ?? other.gap,
+      previewColor: previewColor ?? other.previewColor,
+      previewForeground: previewForeground ?? other.previewForeground,
+      previewRadius: previewRadius ?? other.previewRadius,
+      labelStyle: other.labelStyle?.merge(labelStyle) ?? labelStyle,
+      levelColor: levelColor ?? other.levelColor,
+      levelTrackColor: levelTrackColor ?? other.levelTrackColor,
+      toggle: toggle?.merge(other.toggle) ?? other.toggle,
+      select: select?.merge(other.select) ?? other.select,
+      joinButton: joinButton?.merge(other.joinButton) ?? other.joinButton,
+    );
+  }
 }
 
 /// A device check and setup panel shown before joining a video meeting.
@@ -72,7 +183,8 @@ class RefractionPreCallLobby extends StatelessWidget {
   final String? selectedSpeaker;
 
   /// Called when the user changes a device selection.
-  final void Function(RefractionDeviceKind kind, String deviceId)? onDeviceChange;
+  final void Function(RefractionDeviceKind kind, String deviceId)?
+  onDeviceChange;
 
   /// Renders inside the camera preview area when camera is on.
   final Widget? previewSlot;
@@ -82,6 +194,10 @@ class RefractionPreCallLobby extends StatelessWidget {
 
   /// Called when the user clicks the join button.
   final VoidCallback? onJoin;
+
+  /// The look of this one panel. What it leaves out comes from the
+  /// [RefractionPreCallLobbyStyle] of the theme, and then from its tokens.
+  final RefractionPreCallLobbyStyle? style;
 
   /// Creates a [RefractionPreCallLobby] panel.
   const RefractionPreCallLobby({
@@ -101,293 +217,260 @@ class RefractionPreCallLobby extends StatelessWidget {
     this.previewSlot,
     this.joinLabel = 'Join',
     this.onJoin,
+    this.style,
   });
 
-  Widget _buildCameraPreview(BuildContext context, RefractionThemeData theme) {
-    final colors = theme.colors;
-
+  Widget _buildCameraPreview(
+    RefractionThemeData theme,
+    RefractionPreCallLobbyStyle? look,
+  ) {
+    final color = look?.previewForeground ?? theme.colors.mutedForeground;
     return AspectRatio(
       aspectRatio: 16 / 9,
       child: Container(
+        clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: colors.muted,
-          borderRadius: BorderRadius.circular(theme.borderRadius),
+          color: look?.previewColor ?? theme.colors.muted,
+          borderRadius:
+              look?.previewRadius ?? BorderRadius.circular(theme.radiusMd),
         ),
         child: cameraOn && previewSlot != null
             ? previewSlot!
-            : Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.videocam_off,
-                    size: 40.0,
-                    color: colors.mutedForeground,
+            : Center(
+                // Large text shrinks to fit the picture's place.
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: theme.spacingSm,
+                    children: [
+                      Icon(
+                        cameraOn
+                            ? Icons.videocam_outlined
+                            : Icons.videocam_off_outlined,
+                        size: 32,
+                        color: color,
+                      ),
+                      Text(
+                        cameraOn ? 'No preview' : 'Camera is off',
+                        style: theme.resolvedTypography.body.copyWith(
+                          color: color,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 8.0),
-                  Text(
-                    'Camera is off',
-                    style: TextStyle(
-                      fontSize: 12.0,
-                      color: colors.mutedForeground,
-                    ),
-                  ),
-                ],
+                ),
               ),
       ),
     );
   }
 
-  Widget _buildMicMeter(BuildContext context, RefractionThemeData theme) {
-    final colors = theme.colors;
-    // Map mic level (0..1) to 0..8 bars
-    final litBars = (micLevel * 8).round().clamp(0, 8);
+  Widget _buildMicMeter(
+    BuildContext context,
+    RefractionThemeData theme,
+    RefractionPreCallLobbyStyle? look,
+    TextStyle labelStyle,
+  ) {
+    const bars = 8;
+    final litBars = micLevel.isNaN
+        ? 0
+        : (micLevel * bars).round().clamp(0, bars);
+    final lit = look?.levelColor ?? theme.colors.primary;
+    final rest =
+        look?.levelTrackColor ??
+        theme.colors.mutedForeground.withValues(alpha: 0.3);
 
-    return Row(
-      children: [
-        Text(
-          'Mic',
-          style: TextStyle(
-            fontSize: 12.0,
-            color: colors.mutedForeground,
-          ),
+    return Semantics(
+      container: true,
+      label: 'Mic level: $litBars of $bars',
+      child: ExcludeSemantics(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: theme.spacingSm,
+          children: [
+            Text('Mic', style: labelStyle),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              spacing: 2,
+              children: [
+                for (var i = 0; i < bars; i++)
+                  AnimatedContainer(
+                    duration: motionOf(context),
+                    width: 4,
+                    height: 8 + i * 12 / (bars - 1),
+                    decoration: BoxDecoration(
+                      color: i < litBars ? lit : rest,
+                      borderRadius: BorderRadius.circular(theme.radiusPill),
+                    ),
+                  ),
+              ],
+            ),
+          ],
         ),
-        const SizedBox(width: 8.0),
-        SizedBox(
-          height: 20.0,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: List.generate(8, (i) {
-              final isLit = i < litBars;
-              final color = isLit ? colors.primary : colors.mutedForeground.withValues(alpha: 0.3);
-              final double height = i < 2 ? 8.0 : i < 4 ? 12.0 : i < 6 ? 16.0 : 20.0;
-
-              return Container(
-                margin: const EdgeInsets.symmetric(horizontal: 1.0),
-                width: 6.0,
-                height: height,
-                decoration: BoxDecoration(
-                  color: color,
-                  borderRadius: BorderRadius.circular(2.0),
-                ),
-              );
-            }),
-          ),
-        ),
-      ],
+      ),
     );
   }
 
   Widget _buildDeviceSelect({
+    required RefractionThemeData theme,
+    required RefractionPreCallLobbyStyle? look,
+    required TextStyle labelStyle,
+    required RefractionDeviceKind kind,
     required String label,
     required List<RefractionMediaDeviceOption> options,
     required String? value,
-    required ValueChanged<String?>? onChanged,
-    required RefractionThemeData theme,
   }) {
-    final colors = theme.colors;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 12.0,
-            fontWeight: FontWeight.w500,
-            color: colors.mutedForeground,
-          ),
-        ),
-        const SizedBox(height: 4.0),
-        Container(
-          height: 36.0,
-          decoration: BoxDecoration(
-            color: colors.background,
-            borderRadius: BorderRadius.circular(6.0),
-            border: Border.all(color: colors.input),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 12.0),
-          alignment: Alignment.centerLeft,
-          child: DropdownButtonHideUnderline(
-            child: DropdownButton<String>(
-              isExpanded: true,
-              value: value,
-              dropdownColor: colors.popover,
-              icon: Icon(Icons.arrow_drop_down, color: colors.foreground),
-              style: theme.textStyle.copyWith(fontSize: 14.0),
-              onChanged: onChanged,
-              items: options.map((opt) {
-                return DropdownMenuItem<String>(
-                  value: opt.id,
-                  child: Text(opt.label),
-                );
-              }).toList(),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildToggleButton({
-    required bool active,
-    required IconData activeIcon,
-    required IconData inactiveIcon,
-    required VoidCallback? onTap,
-    required String label,
-    required RefractionThemeData theme,
-  }) {
-    final colors = theme.colors;
-    final Color bg = active ? colors.primary : colors.destructive.withValues(alpha: 0.1);
-    final Color fg = active ? colors.primaryForeground : colors.destructive;
-
-    return Semantics(
-      button: true,
-      label: label,
-      selected: active,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: GestureDetector(
-          onTap: onTap,
-          child: Container(
-            width: 40.0,
-            height: 40.0,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: bg,
-            ),
-            alignment: Alignment.center,
-            child: Icon(
-              active ? activeIcon : inactiveIcon,
-              color: fg,
-              size: 18.0,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildJoinButton(BuildContext context, RefractionThemeData theme) {
-    final colors = theme.colors;
-
-    return MouseRegion(
-      cursor: onJoin != null ? SystemMouseCursors.click : SystemMouseCursors.forbidden,
-      child: GestureDetector(
-        onTap: onJoin,
-        child: Container(
-          width: double.infinity,
-          alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(vertical: 12.0),
-          decoration: BoxDecoration(
-            color: onJoin != null ? colors.primary : colors.primary.withValues(alpha: 0.5),
-            borderRadius: BorderRadius.circular(theme.borderRadius),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.05),
-                blurRadius: 2.0,
-                offset: const Offset(0, 1.0),
-              ),
+    final onChange = onDeviceChange;
+    // One node, so that a screen reader says which list it is on.
+    return MergeSemantics(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: theme.spacingXs,
+        children: [
+          Text(label, style: labelStyle),
+          RefractionSelect<String>(
+            value: value,
+            placeholder: 'Choose a ${label.toLowerCase()}',
+            style: look?.select,
+            onChanged: onChange == null ? null : (id) => onChange(kind, id!),
+            items: [
+              for (final option in options)
+                DropdownMenuItem(
+                  value: option.id,
+                  child: Text(
+                    option.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
             ],
           ),
-          child: Text(
-            joinLabel,
-            style: TextStyle(
-              color: onJoin != null ? colors.primaryForeground : colors.primaryForeground.withValues(alpha: 0.5),
-              fontSize: 14.0,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
+        ],
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context);
+    final theme = RefractionTheme.of(context).data;
     final colors = theme.colors;
+    final type = theme.resolvedTypography;
+    final look = RefractionComponentStyle.resolve(context, style);
+    final gap = look?.gap ?? 20;
+    final labelStyle = type.caption
+        .copyWith(
+          fontWeight: type.label.fontWeight,
+          color: colors.mutedForeground,
+        )
+        .merge(look?.labelStyle);
+
+    Widget toggle(
+      String label,
+      bool on,
+      IconData icon,
+      IconData iconOff,
+      VoidCallback? onPressed,
+    ) => RefractionCallControlButton(
+      label: label,
+      pressed: on,
+      // As in the bar of the call: off is what wants the eye.
+      tone: on
+          ? RefractionCallControlTone.defaultTone
+          : RefractionCallControlTone.destructive,
+      icon: Icon(on ? icon : iconOff),
+      onPressed: onPressed,
+      style: look?.toggle,
+    );
 
     return Semantics(
       container: true,
+      explicitChildNodes: true,
       label: 'Pre-call lobby',
       child: Container(
-        constraints: const BoxConstraints(maxWidth: 512.0), // max-w-lg
-        decoration: BoxDecoration(
-          color: colors.card,
-          borderRadius: BorderRadius.circular(16.0), // rounded-2xl
-          border: Border.all(color: colors.border),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 4.0,
-              offset: const Offset(0, 2.0),
-            ),
-          ],
+        constraints: BoxConstraints(maxWidth: look?.width ?? 512),
+        clipBehavior: Clip.antiAlias,
+        decoration: cardSurface(
+          theme,
+          background: look?.background,
+          borderColor: look?.borderColor,
+          borderWidth: look?.borderWidth,
+          borderRadius: look?.borderRadius,
+          shadow: look?.shadow,
         ),
-        padding: const EdgeInsets.all(24.0),
         child: SingleChildScrollView(
+          padding: look?.padding ?? EdgeInsets.all(theme.spacingXl),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: gap,
             children: [
-              _buildCameraPreview(context, theme.data),
-              const SizedBox(height: 24.0),
-              _buildMicMeter(context, theme.data),
-              const SizedBox(height: 24.0),
-              if (cameras.isNotEmpty) ...[
-                _buildDeviceSelect(
-                  label: 'Camera',
-                  options: cameras,
-                  value: selectedCamera,
-                  onChanged: (id) => onDeviceChange?.call(RefractionDeviceKind.camera, id ?? ''),
-                  theme: theme.data,
-                ),
-                const SizedBox(height: 16.0),
-              ],
-              if (microphones.isNotEmpty) ...[
-                _buildDeviceSelect(
-                  label: 'Microphone',
-                  options: microphones,
-                  value: selectedMicrophone,
-                  onChanged: (id) => onDeviceChange?.call(RefractionDeviceKind.microphone, id ?? ''),
-                  theme: theme.data,
-                ),
-                const SizedBox(height: 16.0),
-              ],
-              if (speakers.isNotEmpty) ...[
-                _buildDeviceSelect(
-                  label: 'Speaker',
-                  options: speakers,
-                  value: selectedSpeaker,
-                  onChanged: (id) => onDeviceChange?.call(RefractionDeviceKind.speaker, id ?? ''),
-                  theme: theme.data,
-                ),
-                const SizedBox(height: 16.0),
-              ],
-              const SizedBox(height: 8.0),
-              Row(
+              _buildCameraPreview(theme, look),
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: theme.spacingLg,
+                runSpacing: theme.spacingMd,
                 children: [
-                  _buildToggleButton(
-                    active: cameraOn,
-                    activeIcon: Icons.videocam,
-                    inactiveIcon: Icons.videocam_off,
-                    onTap: onToggleCamera,
-                    label: 'Camera Toggle',
-                    theme: theme.data,
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: theme.spacingSm,
+                    children: [
+                      toggle(
+                        'Camera Toggle',
+                        cameraOn,
+                        Icons.videocam,
+                        Icons.videocam_off,
+                        onToggleCamera,
+                      ),
+                      toggle(
+                        'Mic Toggle',
+                        micOn,
+                        Icons.mic,
+                        Icons.mic_off,
+                        onToggleMic,
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 12.0),
-                  _buildToggleButton(
-                    active: micOn,
-                    activeIcon: Icons.mic,
-                    inactiveIcon: Icons.mic_off,
-                    onTap: onToggleMic,
-                    label: 'Mic Toggle',
-                    theme: theme.data,
-                  ),
+                  _buildMicMeter(context, theme, look, labelStyle),
                 ],
               ),
-              const SizedBox(height: 24.0),
-              _buildJoinButton(context, theme.data),
+              for (final (kind, label, options, value) in [
+                (
+                  RefractionDeviceKind.camera,
+                  'Camera',
+                  cameras,
+                  selectedCamera,
+                ),
+                (
+                  RefractionDeviceKind.microphone,
+                  'Microphone',
+                  microphones,
+                  selectedMicrophone,
+                ),
+                (
+                  RefractionDeviceKind.speaker,
+                  'Speaker',
+                  speakers,
+                  selectedSpeaker,
+                ),
+              ])
+                if (options.isNotEmpty)
+                  _buildDeviceSelect(
+                    theme: theme,
+                    look: look,
+                    labelStyle: labelStyle,
+                    kind: kind,
+                    label: label,
+                    options: options,
+                    value: value,
+                  ),
+              RefractionButton(
+                size: RefractionButtonSize.lg,
+                onPressed: onJoin,
+                style: look?.joinButton,
+                child: Text(joinLabel, textAlign: TextAlign.center),
+              ),
             ],
           ),
         ),

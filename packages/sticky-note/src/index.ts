@@ -11,4 +11,5 @@ export {
   stickyNoteVariants,
   stickyNoteTextClass,
   stickyNoteAuthorClass,
+  stickyNoteTokens,
 } from './sticky-note.styles.js'

@@ -50,17 +50,23 @@ describe('createSegmentedControl', () => {
 describe('segmented-control variants', () => {
   it('container produces the pill styling', () => {
     const cls = segmentedControlVariants({ size: 'md' })
-    expect(cls).toContain('rounded-lg')
-    expect(cls).toContain('bg-muted')
+    expect(cls).toContain('rounded-[var(--rfr-segmented-control-radius,var(--radius))]')
+    expect(cls).toContain('bg-[var(--rfr-segmented-control-bg,hsl(var(--muted)))]')
   })
 
   it('item reflects checked vs unchecked and size', () => {
     expect(segmentedControlItemVariants({ state: 'checked', size: 'md' })).toContain(
-      'bg-background',
+      'bg-[var(--rfr-segmented-control-item-bg-checked,var(--segmented-control-raised,hsl(var(--background))))]',
     )
     expect(
       segmentedControlItemVariants({ state: 'unchecked', size: 'sm' }),
-    ).toContain('text-muted-foreground')
-    expect(segmentedControlItemVariants({ size: 'sm' })).toContain('px-2.5')
+    ).toContain('text-[color:var(--rfr-segmented-control-item-fg,hsl(var(--muted-foreground)))]')
+    expect(segmentedControlItemVariants({ size: 'sm' })).toContain('px-[var(--rfr-segmented-control-item-padding-x-sm,0.625rem)]')
+  })
+
+  it('lifts the chosen item off the track in dark mode, where the page is darker than the track', () => {
+    expect(segmentedControlItemVariants({ state: 'checked' })).toContain(
+      '[:is(.dark,[data-theme=dark])_&]:[--segmented-control-raised:color-mix(in_srgb,var(--rfr-segmented-control-bg,hsl(var(--muted))),white_14%)]',
+    )
   })
 })

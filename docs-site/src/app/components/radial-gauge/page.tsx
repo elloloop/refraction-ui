@@ -7,155 +7,140 @@ const radialGaugeProps = [
   {
     name: 'value',
     type: 'number',
-    description: 'Current gauge value (required).',
+    description: 'The value to show.',
   },
   {
     name: 'min',
     type: 'number',
     default: '0',
-    description: 'Minimum possible value.',
+    description: 'The lowest value, where the ring is empty.',
   },
   {
     name: 'max',
     type: 'number',
     default: '100',
-    description: 'Maximum possible value.',
+    description: 'The highest value, where the ring is full.',
   },
   {
     name: 'size',
     type: "'sm' | 'md' | 'lg'",
     default: "'md'",
-    description: 'Visual size of the gauge (80 / 120 / 160 px diameter).',
+    description: 'Diameter: 80, 120 or 160 pixels.',
   },
   {
     name: 'thickness',
     type: 'number',
     default: '8',
-    description: 'Stroke thickness of the track and arc in pixels.',
+    description: 'How thick the ring is, in pixels.',
   },
   {
     name: 'label',
     type: 'React.ReactNode',
     description:
-      'Primary center label. Overrides the default numeric value display.',
+      'What stands in the middle, in place of the value. A text too long for the ring shrinks to fit.',
   },
   {
     name: 'sublabel',
     type: 'React.ReactNode',
-    description: 'Secondary label rendered below the primary label.',
+    description: 'A smaller line below it.',
   },
   {
     name: 'zones',
     type: 'GaugeZone[]',
     description:
-      'Threshold zones that colour the arc: `{ upTo: number; tone: "default"|"success"|"warning"|"danger" }[]`. Sorted internally; first zone whose `upTo >= value` wins.',
+      'Colours by value, each `{ upTo, tone }`. The first zone the value does not go past gives the tone: `default`, `success`, `warning` or `danger`.',
   },
   {
     name: 'showValue',
     type: 'boolean',
     default: 'true',
     description:
-      'Show the numeric value in the center when no explicit label is provided.',
+      'Shows the value in the middle when there is no `label`.',
   },
   {
     name: 'aria-label',
     type: 'string',
-    description: 'Accessible name for the gauge (`role="meter"`).',
+    description: 'What the gauge measures, for a screen reader. It reads the value and the labels itself.',
   },
   {
     name: 'className',
     type: 'string',
-    description: 'Additional CSS classes applied to the SVG element.',
+    description: 'Additional CSS classes.',
   },
 ]
 
 const usageCode = `import { RadialGauge } from '@refraction-ui/react'
 
-export function ScoreCard() {
+export function Storage({ used }) {
   return (
     <RadialGauge
-      value={78}
-      sublabel="Score"
-      zones={[
-        { upTo: 33, tone: 'danger' },
-        { upTo: 66, tone: 'warning' },
-        { upTo: 100, tone: 'success' },
-      ]}
-      aria-label="78 out of 100"
+      value={used}
+      label={\`\${used}%\`}
+      sublabel="Storage"
+      aria-label="Storage used"
     />
   )
 }`
 
 const astroCode = `---
 import { RadialGauge } from '@refraction-ui/astro'
+
+const { used } = Astro.props
 ---
 
 <RadialGauge
-  value={78}
-  sublabel="Score"
+  value={used}
+  label={\`\${used}%\`}
+  sublabel="Storage"
+  aria-label="Storage used"
+/>`
+
+const zonesCode = `<RadialGauge
+  value={92}
+  sublabel="Quality"
   zones={[
     { upTo: 33, tone: 'danger' },
     { upTo: 66, tone: 'warning' },
     { upTo: 100, tone: 'success' },
   ]}
-  aria-label="78 out of 100"
+  aria-label="Quality"
 />`
+
+const brandCode = `/* On the gauge or on anything around it. */
+.score {
+  --rfr-radial-gauge-size: 6rem;
+  --rfr-radial-gauge-bg: hsl(262 60% 55%);
+  --rfr-radial-gauge-track-bg: hsl(262 60% 55% / 0.15);
+  --rfr-radial-gauge-label-font-weight: 400;
+  --rfr-radial-gauge-label-font-size: 28px;
+}`
 
 export default function RadialGaugePage() {
   return (
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Radial Gauge</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          A circular progress / gauge component that maps a numeric value to a
-          proportional arc. Supports semantic zone colouring (success / warning /
-          danger), configurable center labels, and three sizes — ideal for score
-          cards, interview report rings, and dashboard KPIs.
+          A ring that fills as far as a value has come, with the figure in the middle. For a score, a share or anything
+          that has a lowest and a highest value.
         </p>
       </div>
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Basic</h2>
         <p className="text-sm text-muted-foreground">
-          Pass a <code className="text-xs bg-muted px-1 rounded">value</code> between{' '}
-          <code className="text-xs bg-muted px-1 rounded">min</code> (0) and{' '}
-          <code className="text-xs bg-muted px-1 rounded">max</code> (100). The arc
-          length and center number update automatically. Add a{' '}
-          <code className="text-xs bg-muted px-1 rounded">sublabel</code> to annotate
-          the unit.
+          The ring runs from <code className="text-xs bg-muted px-1 rounded">min</code> to{' '}
+          <code className="text-xs bg-muted px-1 rounded">max</code>, 0 to 100 unless you say otherwise. The middle
+          shows the value, or your own{' '}
+          <code className="text-xs bg-muted px-1 rounded">label</code>, with a{' '}
+          <code className="text-xs bg-muted px-1 rounded">sublabel</code> below it.
         </p>
         <RadialGaugeExamples section="basic" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">
-          With zones / thresholds
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          Pass a <code className="text-xs bg-muted px-1 rounded">zones</code> array to
-          colour the arc based on where the value falls. Zones are sorted internally;
-          the first zone whose{' '}
-          <code className="text-xs bg-muted px-1 rounded">upTo &ge; value</code> wins.
-          Use the slider to see the colour change live.
-        </p>
-        <RadialGaugeExamples section="zones" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Sizes</h2>
-        <p className="text-sm text-muted-foreground">
-          Three sizes are available:{' '}
-          <code className="text-xs bg-muted px-1 rounded">sm</code> (80 px),{' '}
-          <code className="text-xs bg-muted px-1 rounded">md</code> (120 px, default),
-          and <code className="text-xs bg-muted px-1 rounded">lg</code> (160 px). Font
-          sizes for labels scale with the ring.
-        </p>
-        <RadialGaugeExamples section="sizes" />
       </section>
 
       <section className="space-y-3">
@@ -166,6 +151,38 @@ export default function RadialGaugePage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
         <CodeBlock frameworks={{ react: usageCode, astro: astroCode }} />
+      </section>
+
+      <div className="h-px bg-border" />
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Zones</h2>
+        <p className="text-sm text-muted-foreground">
+          Pass <code className="text-xs bg-muted px-1 rounded">zones</code> to colour the ring by its value. Move the
+          slider to see it change.
+        </p>
+        <RadialGaugeExamples section="zones" />
+        <CodeBlock code={zonesCode} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Sizes</h2>
+        <p className="text-sm text-muted-foreground">
+          <code className="text-xs bg-muted px-1 rounded">sm</code> is 80 pixels wide,{' '}
+          <code className="text-xs bg-muted px-1 rounded">md</code> 120 and{' '}
+          <code className="text-xs bg-muted px-1 rounded">lg</code> 160. The text grows with the ring.
+        </p>
+        <RadialGaugeExamples section="sizes" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          Set custom properties on the gauge or on anything around it. What you leave out follows the theme. Text sizes
+          are in units of the drawing, which scales as a whole;{' '}
+          <code className="text-xs bg-muted px-1 rounded">radialGaugeTokens</code> lists them all.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <div className="h-px bg-border" />

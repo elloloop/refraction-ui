@@ -1,10 +1,12 @@
 ---
 import {
   createMarqueeStrip,
+  marqueeStripStyles,
   marqueeStripVariants,
   marqueeStripInnerClass,
   marqueeStripScrollOuterClass,
   marqueeStripScrollTrackClass,
+  marqueeStripScrollGroupVariants,
   marqueeStripLabelClass,
   marqueeStripItemClass,
 } from '@refraction-ui/marquee-strip'
@@ -16,15 +18,9 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   /** List of text items to display. */
   items: string[]
   /**
-   * When `true` the items scroll continuously using a CSS `marquee` keyframe.
-   * Define the keyframe in your global CSS:
-   *
-   * ```css
-   * @keyframes marquee {
-   *   from { transform: translateX(0); }
-   *   to   { transform: translateX(-50%); }
-   * }
-   * ```
+   * When `true` the items move from one end to the other, over and over. They
+   * stop under the pointer, and stand still for someone who asked for less
+   * motion.
    *
    * @default false
    */
@@ -43,13 +39,17 @@ const { ariaProps, dataAttributes } = createMarqueeStrip({ scroll })
 const scrollVariant = scroll ? 'true' : 'false'
 ---
 
-<div class={cn(marqueeStripVariants({ scroll: scrollVariant }), className)} {...ariaProps} {...dataAttributes} {...rest}>
+<div class={cn(marqueeStripVariants({ scroll: scrollVariant }), className)} {...{ ...ariaProps, ...dataAttributes, ...rest }}>
   {scroll ? (
     <div class={marqueeStripScrollOuterClass}>
+      <style is:inline set:html={marqueeStripStyles} />
       <div class={marqueeStripScrollTrackClass}>
-        {[...items, ...items].map((item) => (
-          <span class={marqueeStripItemClass}>{item}</span>
-        ))}
+        <div class={marqueeStripScrollGroupVariants()}>
+          {items.map((item) => <span class={marqueeStripItemClass}>{item}</span>)}
+        </div>
+        <div aria-hidden="true" class={marqueeStripScrollGroupVariants({ copy: 'true' })}>
+          {items.map((item) => <span class={marqueeStripItemClass}>{item}</span>)}
+        </div>
       </div>
     </div>
   ) : (

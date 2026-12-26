@@ -1,15 +1,18 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+
+import '../internal/canvas_layer.dart';
+import '../internal/card_surface.dart';
+import '../internal/focus_ring.dart';
+import '../internal/press_look.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import '../theme/refraction_theme_data.dart';
 import 'infinite_canvas.dart';
 
 /// Visual mastery state of a node in the knowledge graph.
-enum GraphNodeState {
-  mastered,
-  inProgress,
-  notStarted,
-  highlight,
-}
+enum GraphNodeState { mastered, inProgress, notStarted, highlight }
 
 /// A concept node in the knowledge / dependency graph.
 class GraphNode {
@@ -41,6 +44,159 @@ class GraphEdge {
   });
 }
 
+/// The colours of a node in one state. What is left out comes from the theme.
+class GraphNodeColors {
+  /// The fill.
+  final Color? background;
+
+  /// The text.
+  final Color? foreground;
+
+  /// The line around it.
+  final Color? border;
+
+  const GraphNodeColors({this.background, this.foreground, this.border});
+}
+
+/// The look of a [RefractionGraphView].
+///
+/// What a field leaves out comes from the theme's tokens.
+class RefractionGraphViewStyle
+    extends RefractionComponentStyle<RefractionGraphViewStyle> {
+  /// The canvas.
+  final Color? background;
+
+  /// The line around the graph.
+  final Color? borderColor;
+
+  /// The width of the lines around the graph and its nodes.
+  final double? borderWidth;
+
+  /// The corners of the graph.
+  final BorderRadius? borderRadius;
+
+  /// The grid and the zoom buttons.
+  final RefractionInfiniteCanvasStyle? canvas;
+
+  /// The lines between nodes, with their arrowheads.
+  final Color? edgeColor;
+
+  /// The width of those lines.
+  final double? edgeWidth;
+
+  /// The room around the text of a node.
+  final EdgeInsetsGeometry? nodePadding;
+
+  /// The corners of a node.
+  final BorderRadius? nodeBorderRadius;
+
+  /// The text of a node; its colour is that of the state.
+  final TextStyle? nodeTextStyle;
+
+  /// The shadow of a node.
+  final List<BoxShadow>? nodeShadow;
+
+  /// A node that is mastered.
+  final GraphNodeColors? mastered;
+
+  /// A node that is in progress.
+  final GraphNodeColors? inProgress;
+
+  /// A node that is not started.
+  final GraphNodeColors? notStarted;
+
+  /// A node to look at.
+  final GraphNodeColors? highlight;
+
+  /// The glow around a node to look at.
+  final List<BoxShadow>? highlightShadow;
+
+  /// The panel of the legend.
+  final Color? legendBackground;
+
+  /// The line around the legend.
+  final Color? legendBorderColor;
+
+  /// The corners of the legend.
+  final BorderRadius? legendBorderRadius;
+
+  /// The shadow of the legend.
+  final List<BoxShadow>? legendShadow;
+
+  /// The names of the states.
+  final TextStyle? legendTextStyle;
+
+  /// How many nodes are in a state.
+  final TextStyle? legendCountStyle;
+
+  /// The focus ring of a node.
+  final Color? focusRingColor;
+
+  /// The width of that ring.
+  final double? focusRingWidth;
+
+  /// Creates a style. Everything is optional.
+  const RefractionGraphViewStyle({
+    this.background,
+    this.borderColor,
+    this.borderWidth,
+    this.borderRadius,
+    this.canvas,
+    this.edgeColor,
+    this.edgeWidth,
+    this.nodePadding,
+    this.nodeBorderRadius,
+    this.nodeTextStyle,
+    this.nodeShadow,
+    this.mastered,
+    this.inProgress,
+    this.notStarted,
+    this.highlight,
+    this.highlightShadow,
+    this.legendBackground,
+    this.legendBorderColor,
+    this.legendBorderRadius,
+    this.legendShadow,
+    this.legendTextStyle,
+    this.legendCountStyle,
+    this.focusRingColor,
+    this.focusRingWidth,
+  });
+
+  @override
+  RefractionGraphViewStyle merge(RefractionGraphViewStyle? other) {
+    if (other == null) return this;
+    return RefractionGraphViewStyle(
+      background: background ?? other.background,
+      borderColor: borderColor ?? other.borderColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      borderRadius: borderRadius ?? other.borderRadius,
+      canvas: canvas?.merge(other.canvas) ?? other.canvas,
+      edgeColor: edgeColor ?? other.edgeColor,
+      edgeWidth: edgeWidth ?? other.edgeWidth,
+      nodePadding: nodePadding ?? other.nodePadding,
+      nodeBorderRadius: nodeBorderRadius ?? other.nodeBorderRadius,
+      nodeTextStyle: other.nodeTextStyle?.merge(nodeTextStyle) ?? nodeTextStyle,
+      nodeShadow: nodeShadow ?? other.nodeShadow,
+      mastered: mastered ?? other.mastered,
+      inProgress: inProgress ?? other.inProgress,
+      notStarted: notStarted ?? other.notStarted,
+      highlight: highlight ?? other.highlight,
+      highlightShadow: highlightShadow ?? other.highlightShadow,
+      legendBackground: legendBackground ?? other.legendBackground,
+      legendBorderColor: legendBorderColor ?? other.legendBorderColor,
+      legendBorderRadius: legendBorderRadius ?? other.legendBorderRadius,
+      legendShadow: legendShadow ?? other.legendShadow,
+      legendTextStyle:
+          other.legendTextStyle?.merge(legendTextStyle) ?? legendTextStyle,
+      legendCountStyle:
+          other.legendCountStyle?.merge(legendCountStyle) ?? legendCountStyle,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+      focusRingWidth: focusRingWidth ?? other.focusRingWidth,
+    );
+  }
+}
+
 /// GraphView — a read-only knowledge / dependency graph.
 class RefractionGraphView extends StatelessWidget {
   /// Nodes to render.
@@ -49,11 +205,15 @@ class RefractionGraphView extends StatelessWidget {
   /// Directed edges connecting nodes.
   final List<GraphEdge> edges;
 
-  /// Called when a node chip is clicked.
+  /// Called when a node is clicked. With it the nodes are buttons.
   final ValueChanged<GraphNode>? onNodeClick;
 
   /// Show a legend summarising mastery-state counts.
   final bool showLegend;
+
+  /// The look of this one graph. What it leaves out comes from the
+  /// [RefractionGraphViewStyle] of the theme, and then from its tokens.
+  final RefractionGraphViewStyle? style;
 
   const RefractionGraphView({
     super.key,
@@ -61,66 +221,70 @@ class RefractionGraphView extends StatelessWidget {
     required this.edges,
     this.onNodeClick,
     this.showLegend = false,
+    this.style,
   });
 
-  Map<GraphNodeState, int> _summarizeStates() {
-    final counts = <GraphNodeState, int>{
-      GraphNodeState.mastered: 0,
-      GraphNodeState.inProgress: 0,
-      GraphNodeState.notStarted: 0,
-      GraphNodeState.highlight: 0,
-    };
-    for (final node in nodes) {
-      counts[node.state] = (counts[node.state] ?? 0) + 1;
-    }
-    return counts;
-  }
+  /// About half of a node, which lies around its place, and some air.
+  static const double _margin = 80;
 
-  CanvasBounds _computeBounds() {
+  CanvasBounds _bounds() {
     if (nodes.isEmpty) {
       return const CanvasBounds(minX: 0, minY: 0, maxX: 0, maxY: 0);
     }
-    double minX = double.infinity;
-    double minY = double.infinity;
-    double maxX = -double.infinity;
-    double maxY = -double.infinity;
-    for (final n in nodes) {
-      if (n.x < minX) minX = n.x;
-      if (n.y < minY) minY = n.y;
-      if (n.x > maxX) maxX = n.x;
-      if (n.y > maxY) maxY = n.y;
-    }
-    // Give some padding
+    final xs = nodes.map((node) => node.x);
+    final ys = nodes.map((node) => node.y);
     return CanvasBounds(
-      minX: minX - 80,
-      minY: minY - 80,
-      maxX: maxX + 80,
-      maxY: maxY + 80,
+      minX: xs.reduce(math.min) - _margin,
+      minY: ys.reduce(math.min) - _margin,
+      maxX: xs.reduce(math.max) + _margin,
+      maxY: ys.reduce(math.max) + _margin,
     );
+  }
+
+  /// How far above the middle of a node an arrow to it ends, or it would be
+  /// hidden behind that node: half its height, and the glow of a highlight.
+  static double _nodeReach(
+    BuildContext context,
+    RefractionGraphViewStyle? style,
+  ) {
+    final theme = context.refractionTheme;
+    final direction = Directionality.of(context);
+    final text = TextPainter(
+      text: TextSpan(
+        text: ' ',
+        style: DefaultTextStyle.of(
+          context,
+        ).style.merge(_nodeTextStyle(theme, style)),
+      ),
+      textDirection: direction,
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final height =
+        text.height +
+        _nodePadding(style).resolve(direction).vertical +
+        (style?.borderWidth ?? theme.borderWidth) * 2;
+    text.dispose();
+    return height / 2 + _glow;
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context).data;
+    final theme = context.refractionTheme;
     final colors = theme.colors;
-    final bounds = _computeBounds();
-
-    final double stackWidth = bounds.maxX > 0 ? bounds.maxX : 1.0;
-    final double stackHeight = bounds.maxY > 0 ? bounds.maxY : 1.0;
-
-    final summary = _summarizeStates();
-    final legendOrder = [
-      GraphNodeState.mastered,
-      GraphNodeState.inProgress,
-      GraphNodeState.notStarted,
-      GraphNodeState.highlight,
-    ];
+    final style = RefractionComponentStyle.resolve(context, this.style);
+    final radius = style?.borderRadius ?? BorderRadius.circular(theme.radiusLg);
+    final background = style?.background ?? colors.background;
+    final bounds = _bounds();
 
     return Container(
-      decoration: BoxDecoration(
-        color: colors.background,
-        borderRadius: BorderRadius.circular(theme.borderRadius),
-        border: Border.all(color: colors.border),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(color: background, borderRadius: radius),
+      foregroundDecoration: BoxDecoration(
+        borderRadius: radius,
+        border: Border.all(
+          color: style?.borderColor ?? colors.border,
+          width: style?.borderWidth ?? theme.borderWidth,
+        ),
       ),
       child: Stack(
         children: [
@@ -129,50 +293,52 @@ class RefractionGraphView extends StatelessWidget {
               showGrid: true,
               showControls: true,
               contentBounds: bounds,
-              child: SizedBox(
-                width: stackWidth,
-                height: stackHeight,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    // Edges layer
-                    Positioned.fill(
-                      child: CustomPaint(
-                        painter: _GraphEdgePainter(
-                          nodes: nodes,
-                          edges: edges,
-                          color: colors.border,
+              style:
+                  style?.canvas?.merge(
+                    RefractionInfiniteCanvasStyle(background: background),
+                  ) ??
+                  RefractionInfiniteCanvasStyle(background: background),
+              child: CanvasLayer(
+                bounds: bounds,
+                lines: _GraphEdgePainter(
+                  nodes: nodes,
+                  edges: edges,
+                  color:
+                      style?.edgeColor ??
+                      colors.mutedForeground.withValues(alpha: 0.5),
+                  width: style?.edgeWidth ?? 1.5,
+                  nodeReach: _nodeReach(context, style),
+                ),
+                nodes: [
+                  for (final node in nodes)
+                    (
+                      at: Offset(node.x, node.y),
+                      key: ValueKey(node.id),
+                      child: FractionalTranslation(
+                        translation: const Offset(-0.5, -0.5),
+                        child: _GraphNodeChip(
+                          node: node,
+                          style: style,
+                          onPressed: onNodeClick == null
+                              ? null
+                              : () => onNodeClick!(node),
                         ),
                       ),
                     ),
-                    // Nodes layer
-                    for (final node in nodes)
-                      Positioned(
-                        left: node.x,
-                        top: node.y,
-                        child: FractionalTranslation(
-                          translation: const Offset(-0.5, -0.5),
-                          child: _buildNodeChip(context, node, colors, theme),
-                        ),
-                      ),
-                  ],
-                ),
+                ],
               ),
             ),
           ),
-          if (showLegend)
-            Positioned(
-              bottom: 12,
-              left: 12,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final state in legendOrder)
-                    if ((summary[state] ?? 0) > 0) ...[
-                      _buildLegendChip(context, state, summary[state]!, colors, theme),
-                      const SizedBox(width: 6),
-                    ],
-                ],
+          if (showLegend && nodes.isNotEmpty)
+            PositionedDirectional(
+              bottom: theme.spacingMd,
+              start: theme.spacingMd,
+              // Clear of the zoom buttons in the other corner.
+              end: theme.spacingMd * 2 + 144,
+              child: Align(
+                alignment: AlignmentDirectional.bottomStart,
+                heightFactor: 1,
+                child: _legend(context, style),
               ),
             ),
         ],
@@ -180,132 +346,215 @@ class RefractionGraphView extends StatelessWidget {
     );
   }
 
-  Widget _buildNodeChip(
-    BuildContext context,
-    GraphNode node,
-    dynamic colors,
-    dynamic theme,
-  ) {
-    final bool interactive = onNodeClick != null;
+  Widget _legend(BuildContext context, RefractionGraphViewStyle? style) {
+    final theme = context.refractionTheme;
+    final typography = theme.resolvedTypography;
+    final text = typography.caption
+        .copyWith(color: theme.colors.cardForeground)
+        .merge(style?.legendTextStyle);
+    final countText = typography.caption
+        .copyWith(
+          color: theme.colors.mutedForeground,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        )
+        .merge(style?.legendCountStyle);
 
-    Color bgColor;
-    Color textColor;
-    BorderSide border = BorderSide.none;
-    List<BoxShadow>? shadows;
-
-    switch (node.state) {
-      case GraphNodeState.mastered:
-        bgColor = colors.primary;
-        textColor = colors.primaryForeground;
-        break;
-      case GraphNodeState.inProgress:
-        bgColor = colors.accent;
-        textColor = colors.accentForeground;
-        border = BorderSide(color: colors.ring, width: 2.0);
-        break;
-      case GraphNodeState.notStarted:
-        bgColor = colors.muted;
-        textColor = colors.mutedForeground;
-        break;
-      case GraphNodeState.highlight:
-        bgColor = colors.background;
-        textColor = colors.foreground;
-        border = BorderSide(color: colors.primary, width: 1.5);
-        shadows = theme.softShadow;
-        break;
+    Widget entry(GraphNodeState state, int count) {
+      final look = _GraphNodeLook.of(context, state, style);
+      return MergeSemantics(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: look.background,
+                border: Border.all(
+                  color: look.border,
+                  width: style?.borderWidth ?? theme.borderWidth,
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Flexible(child: Text(_stateLabel(state), style: text)),
+            const SizedBox(width: 6),
+            Text('$count', style: countText),
+          ],
+        ),
+      );
     }
 
-    return Material(
-      color: bgColor,
-      type: MaterialType.canvas,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(theme.borderRadius),
-        side: border,
+    return DecoratedBox(
+      decoration: cardSurface(
+        theme,
+        background: style?.legendBackground,
+        borderColor: style?.legendBorderColor,
+        borderRadius:
+            style?.legendBorderRadius ??
+            BorderRadius.circular(theme.radiusMd + 2),
+        shadow: style?.legendShadow,
       ),
-      elevation: shadows != null ? 1.0 : 0.0,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(theme.borderRadius),
-        onTap: interactive ? () => onNodeClick?.call(node) : null,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          child: Text(
-            node.label,
-            style: TextStyle(
-              color: textColor,
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: theme.spacingMd,
+          vertical: theme.spacingSm,
+        ),
+        child: Wrap(
+          spacing: theme.spacingLg,
+          runSpacing: 6,
+          children: [
+            for (final state in GraphNodeState.values)
+              if (nodes.where((node) => node.state == state).length
+                  case final count when count > 0)
+                entry(state, count),
+          ],
         ),
       ),
     );
   }
+}
 
-  Widget _buildLegendChip(
+/// How far the glow around a node to look at reaches.
+const double _glow = 3;
+
+/// The text of a node, without the colour of its state.
+TextStyle _nodeTextStyle(
+  RefractionThemeData theme,
+  RefractionGraphViewStyle? style,
+) => theme.resolvedTypography.caption
+    .copyWith(fontWeight: FontWeight.w500)
+    .merge(style?.nodeTextStyle);
+
+EdgeInsetsGeometry _nodePadding(RefractionGraphViewStyle? style) =>
+    style?.nodePadding ??
+    const EdgeInsets.symmetric(horizontal: 10, vertical: 5);
+
+String _stateLabel(GraphNodeState state) => switch (state) {
+  GraphNodeState.mastered => 'Mastered',
+  GraphNodeState.inProgress => 'In Progress',
+  GraphNodeState.notStarted => 'Not Started',
+  GraphNodeState.highlight => 'Highlight',
+};
+
+/// The colours of a state, from the style or else the theme.
+class _GraphNodeLook {
+  final Color background;
+  final Color foreground;
+  final Color border;
+
+  const _GraphNodeLook(this.background, this.foreground, this.border);
+
+  factory _GraphNodeLook.of(
     BuildContext context,
     GraphNodeState state,
-    int count,
-    dynamic colors,
-    dynamic theme,
+    RefractionGraphViewStyle? style,
   ) {
-    Color bgColor;
-    Color textColor;
-    BorderSide border = BorderSide.none;
-
-    String labelText = '';
-    switch (state) {
-      case GraphNodeState.mastered:
-        labelText = 'Mastered';
-        bgColor = colors.primary;
-        textColor = colors.primaryForeground;
-        break;
-      case GraphNodeState.inProgress:
-        labelText = 'In Progress';
-        bgColor = colors.accent;
-        textColor = colors.accentForeground;
-        border = BorderSide(color: colors.ring, width: 1.0);
-        break;
-      case GraphNodeState.notStarted:
-        labelText = 'Not Started';
-        bgColor = colors.muted;
-        textColor = colors.mutedForeground;
-        break;
-      case GraphNodeState.highlight:
-        labelText = 'Highlight';
-        bgColor = colors.background;
-        textColor = colors.foreground;
-        border = BorderSide(color: colors.primary, width: 1.0);
-        break;
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(theme.borderRadius),
-        border: border != BorderSide.none ? Border.fromBorderSide(border) : null,
+    final colors = context.refractionTheme.colors;
+    final (own, base) = switch (state) {
+      GraphNodeState.mastered => (
+        style?.mastered,
+        _GraphNodeLook(
+          colors.primary,
+          colors.primaryForeground,
+          colors.primary,
+        ),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            labelText,
-            style: TextStyle(
-              color: textColor,
-              fontSize: 10,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          const SizedBox(width: 4),
-          Text(
-            '$count',
-            style: TextStyle(
-              color: textColor.withValues(alpha: 0.7),
-              fontSize: 10,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
+      GraphNodeState.inProgress => (
+        style?.inProgress,
+        _GraphNodeLook(
+          colors.primarySoft,
+          colors.primarySoftForeground,
+          colors.primary.withValues(alpha: 0.4),
+        ),
+      ),
+      GraphNodeState.notStarted => (
+        style?.notStarted,
+        _GraphNodeLook(
+          colors.muted,
+          colors.mutedForeground,
+          colors.mutedForeground.withValues(alpha: 0.4),
+        ),
+      ),
+      GraphNodeState.highlight => (
+        style?.highlight,
+        _GraphNodeLook(colors.card, colors.cardForeground, colors.primary),
+      ),
+    };
+    return _GraphNodeLook(
+      own?.background ?? base.background,
+      own?.foreground ?? base.foreground,
+      own?.border ?? base.border,
+    );
+  }
+}
+
+class _GraphNodeChip extends StatelessWidget {
+  final GraphNode node;
+  final RefractionGraphViewStyle? style;
+  final VoidCallback? onPressed;
+
+  const _GraphNodeChip({
+    required this.node,
+    required this.style,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final chip = onPressed == null
+        ? MergeSemantics(child: _chip(context, false, false, false))
+        : PressLook(onPressed: onPressed, builder: _chip);
+    return chip;
+  }
+
+  Widget _chip(BuildContext context, bool hovered, bool focused, bool pressed) {
+    final theme = context.refractionTheme;
+    final look = _GraphNodeLook.of(context, node.state, style);
+    final radius =
+        style?.nodeBorderRadius ?? BorderRadius.circular(theme.radiusSm);
+    return AnimatedContainer(
+      duration: motionOf(context),
+      curve: theme.motionCurve,
+      padding: _nodePadding(style),
+      decoration: BoxDecoration(
+        // A veil in the colour of the text shows on every state.
+        color: hovered || pressed
+            ? Color.alphaBlend(
+                look.foreground.withValues(alpha: pressed ? 0.16 : 0.08),
+                look.background,
+              )
+            : look.background,
+        borderRadius: radius,
+        border: Border.all(
+          color: look.border,
+          width: style?.borderWidth ?? theme.borderWidth,
+        ),
+        boxShadow: node.state == GraphNodeState.highlight
+            ? style?.highlightShadow ??
+                  [
+                    BoxShadow(
+                      color: theme.colors.primary.withValues(alpha: 0.2),
+                      spreadRadius: _glow,
+                    ),
+                  ]
+            : style?.nodeShadow ?? theme.elevationSm,
+      ),
+      foregroundDecoration: focusRing(
+        shown: focused,
+        color: style?.focusRingColor ?? theme.colors.ring,
+        width: style?.focusRingWidth ?? theme.focusRingWidth,
+        borderRadius: radius,
+      ),
+      child: Semantics(
+        value: _stateLabel(node.state),
+        child: Text(
+          node.label,
+          maxLines: 1,
+          softWrap: false,
+          style: _nodeTextStyle(theme, style).copyWith(color: look.foreground),
+        ),
       ),
     );
   }
@@ -315,51 +564,62 @@ class _GraphEdgePainter extends CustomPainter {
   final List<GraphNode> nodes;
   final List<GraphEdge> edges;
   final Color color;
+  final double width;
+
+  /// How far above the middle of a node an arrow to it ends.
+  final double nodeReach;
 
   _GraphEdgePainter({
     required this.nodes,
     required this.edges,
     required this.color,
+    required this.width,
+    required this.nodeReach,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = color.withValues(alpha: 0.6)
+      ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
+      ..strokeJoin = StrokeJoin.round
+      ..strokeWidth = width;
+    final byId = {for (final node in nodes) node.id: node};
 
     for (final edge in edges) {
-      final source = _findNode(edge.source);
-      final target = _findNode(edge.target);
+      final source = byId[edge.source];
+      final target = byId[edge.target];
       if (source == null || target == null) continue;
 
-      final sx = source.x;
-      final sy = source.y;
-      final tx = target.x;
-      final ty = target.y;
-
-      final dy = (ty - sy).abs();
-      final offset = math.max(dy * 0.5, 40.0);
-
-      final path = Path();
-      path.moveTo(sx, sy);
-      path.cubicTo(sx, sy + offset, tx, ty - offset, tx, ty);
-      canvas.drawPath(path, paint);
+      final end = Offset(target.x, target.y - nodeReach);
+      final bend = math.max((end.dy - source.y).abs() * 0.5, 40.0);
+      canvas.drawPath(
+        Path()
+          ..moveTo(source.x, source.y)
+          ..cubicTo(
+            source.x,
+            source.y + bend,
+            end.dx,
+            end.dy - bend,
+            end.dx,
+            end.dy,
+          )
+          // The arrowhead is of the same path: painted on its own, it would be
+          // darker where it lies over a line that is see-through.
+          ..moveTo(end.dx - 5, end.dy - 7)
+          ..lineTo(end.dx, end.dy)
+          ..lineTo(end.dx + 5, end.dy - 7),
+        paint,
+      );
     }
-  }
-
-  GraphNode? _findNode(String id) {
-    for (final node in nodes) {
-      if (node.id == id) return node;
-    }
-    return null;
   }
 
   @override
   bool shouldRepaint(covariant _GraphEdgePainter oldDelegate) {
     return oldDelegate.nodes != nodes ||
         oldDelegate.edges != edges ||
-        oldDelegate.color != color;
+        oldDelegate.color != color ||
+        oldDelegate.width != width ||
+        oldDelegate.nodeReach != nodeReach;
   }
 }

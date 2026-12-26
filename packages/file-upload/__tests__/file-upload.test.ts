@@ -1,13 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { resetIdCounter } from '@refraction-ui/shared'
-import { createFileUpload, formatFileSize } from '../src/file-upload.js'
+import { createFileUpload, formatAccept, formatFileSize, type FileEntry } from '../src/file-upload.js'
 import {
   fileUploadDropZoneVariants,
   fileUploadFileListStyles,
   fileUploadFileItemStyles,
+  fileUploadFileIconVariants,
   fileUploadProgressStyles,
   fileUploadProgressBarStyles,
   fileUploadRemoveButtonStyles,
+  fileUploadRetryButtonStyles,
 } from '../src/file-upload.styles.js'
 
 beforeEach(() => {
@@ -277,6 +279,26 @@ describe('formatFileSize', () => {
   })
 })
 
+describe('formatAccept', () => {
+  it('names a wildcard, an extension and a type', () => {
+    expect(formatAccept('image/*,.pdf')).toBe('Images, PDF')
+    expect(formatAccept(' image/png , VIDEO/* ,.zip')).toBe('PNG, Videos, ZIP')
+  })
+
+  it('names a long type by its extension, and says each name once', () => {
+    expect(formatAccept('.odt,application/vnd.oasis.opendocument.text')).toBe('ODT')
+    expect(formatAccept('application/pdf,.pdf')).toBe('PDF')
+  })
+
+  it('leaves a type it does not know as it is', () => {
+    expect(formatAccept('application/x-custom,.tar.gz')).toBe('application/x-custom, .tar.gz')
+  })
+
+  it('has nothing to say about nothing', () => {
+    expect(formatAccept(' , ')).toBe('')
+  })
+})
+
 describe('drag handlers', () => {
   it('onDragEnter sets isDragging', () => {
     const api = createFileUpload()
@@ -302,6 +324,97 @@ describe('drag handlers', () => {
     const api = createFileUpload()
     api.dragHandlers.onDragOver()
     expect(api.state.isDragging).toBe(true)
+  })
+})
+
+describe('a list the app keeps, and its changes', () => {
+  const entry = (id: string, more: Partial<FileEntry> = {}): FileEntry => ({
+    id,
+    name: `${id}.txt`,
+    size: 1,
+    type: 'text/plain',
+    progress: 0,
+    status: 'pending',
+    ...more,
+  })
+  const idsOf = (files: FileEntry[]) => files.map((file) => file.id)
+
+  it('reports every change of its own list', () => {
+    const lists: FileEntry[][] = []
+    const api = createFileUpload({ multiple: true, onFilesChange: (files) => lists.push(files) })
+    api.addFiles([{ name: 'a.txt', size: 1, type: 'text/plain' }])
+    const { id } = api.state.files[0]
+    api.updateProgress(id, 40)
+    api.setStatus(id, 'complete')
+    api.removeFile(id)
+    expect(lists.map((files) => files.map((file) => [file.status, file.progress]))).toEqual([
+      [['pending', 0]],
+      [['pending', 40]],
+      [['complete', 100]],
+      [],
+    ])
+    expect(api.state.files).toEqual([])
+  })
+
+  it('reports nothing when nothing changed', () => {
+    const onFilesChange = vi.fn()
+    const api = createFileUpload({ onFilesChange })
+    api.removeFile('none')
+    api.updateProgress('none', 10)
+    api.setStatus('none', 'complete')
+    api.retryFile('none')
+    expect(onFilesChange).not.toHaveBeenCalled()
+  })
+
+  it('leaves a list that is given to the app, until it is handed a new one', () => {
+    const onFilesChange = vi.fn()
+    const given = [entry('a'), entry('b')]
+    const api = createFileUpload({ files: given, multiple: true, onFilesChange })
+    api.removeFile('a')
+    expect(idsOf(onFilesChange.mock.calls[0][0])).toEqual(['b'])
+    expect(api.state.files).toBe(given)
+
+    api.setFiles(onFilesChange.mock.calls[0][0])
+    expect(idsOf(api.state.files)).toEqual(['b'])
+    expect(onFilesChange).toHaveBeenCalledTimes(1)
+  })
+
+  it('counts and adds to the files that are given', () => {
+    const onFilesChange = vi.fn()
+    const onFilesSelected = vi.fn()
+    const onError = vi.fn()
+    const api = createFileUpload({ files: [entry('a')], maxFiles: 2, multiple: true, onFilesChange, onFilesSelected, onError })
+    api.addFiles([
+      { name: 'b.txt', size: 1, type: 'text/plain' },
+      { name: 'c.txt', size: 1, type: 'text/plain' },
+    ])
+    const names = onFilesChange.mock.calls[0][0].map((file: FileEntry) => file.name)
+    expect(names).toEqual(['a.txt', 'b.txt'])
+    expect(onFilesSelected).toHaveBeenCalledWith(onFilesChange.mock.calls[0][0])
+    expect(onError.mock.calls[0][0][0]).toMatchObject({ file: 'c.txt', code: 'count' })
+  })
+
+  it('tries a failed file again, from the start and without its error', () => {
+    const calls: string[] = []
+    const failed = entry('a', { status: 'error', error: 'The connection was lost', progress: 70 })
+    const api = createFileUpload({
+      files: [failed, entry('b', { status: 'complete' })],
+      onFilesChange: ([a, b]) => calls.push(`list ${a.status} ${a.progress} ${a.error}, ${b.status}`),
+      onRetry: (file) => calls.push(`retry ${file.id} ${file.status}`),
+    })
+    api.retryFile('b')
+    expect(calls).toEqual([])
+    api.retryFile('a')
+    expect(calls).toEqual(['list pending 0 undefined, complete', 'retry a pending'])
+  })
+
+  it('keeps the chosen file, to upload it', () => {
+    const file = new File(['hello'], 'a.txt', { type: 'text/plain' })
+    const api = createFileUpload()
+    api.addFiles([{ name: file.name, size: file.size, type: file.type, file }])
+    expect(api.state.files[0].file).toBe(file)
+    api.addFiles([{ name: 'b.txt', size: 1, type: 'text/plain' }])
+    expect(api.state.files[0]).not.toHaveProperty('file')
   })
 })
 
@@ -356,7 +469,8 @@ describe('styles', () => {
 
   it('exports dragging state', () => {
     const dragging = fileUploadDropZoneVariants({ state: 'dragging' })
-    expect(dragging).toContain('border-primary')
+    expect(dragging).toContain('border-[color:var(--rfr-file-upload-border-dragging,hsl(var(--primary)))]')
+    expect(fileUploadDropZoneVariants({ state: 'idle' })).not.toContain('border-dragging')
   })
 
   it('exports file list styles', () => {
@@ -369,5 +483,21 @@ describe('styles', () => {
 
   it('exports progress styles', () => {
     expect(fileUploadProgressStyles).toContain('rounded')
+  })
+
+  it('colours the icon of a file by its status', () => {
+    expect(fileUploadFileIconVariants({ status: 'complete' })).toContain('--rfr-file-upload-success-fg')
+    expect(fileUploadFileIconVariants({ status: 'error' })).toContain('--rfr-file-upload-error-fg')
+    expect(fileUploadFileIconVariants()).toBe(fileUploadFileIconVariants({ status: 'pending' }))
+  })
+
+  it('shows focus on the drop zone, a file and its buttons', () => {
+    for (const classes of [fileUploadDropZoneVariants(), fileUploadFileItemStyles]) {
+      expect(classes).toContain('focus-visible:[outline:2px_solid_var(--rfr-file-upload-ring,hsl(var(--ring)))]')
+    }
+    for (const classes of [fileUploadRemoveButtonStyles, fileUploadRetryButtonStyles]) {
+      expect(classes).toContain('focus-visible:[outline:2px_solid_var(--rfr-button-ring,')
+      expect(classes).toContain('[--rfr-button-ring:var(--rfr-file-upload-ring,hsl(var(--ring)))]')
+    }
   })
 })

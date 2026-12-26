@@ -33,7 +33,7 @@ const multiComboboxProps = [
   {
     name: 'onQueryChange',
     type: '(query: string) => void',
-    description: 'Called on every query change — load async options from here.',
+    description: 'Called on every query change. Load async options from here.',
   },
   {
     name: 'filter',
@@ -102,6 +102,11 @@ const multiComboboxProps = [
     description: 'Id(s) of the element(s) describing the input.',
   },
   {
+    name: 'aria-invalid',
+    type: 'boolean',
+    description: 'Draws the outline and the focus ring in the error colour. Say what is wrong in the text `aria-describedby` points to.',
+  },
+  {
     name: 'messages',
     type: 'Partial<MultiComboboxMessages>',
     description:
@@ -114,47 +119,78 @@ const multiComboboxProps = [
   },
 ]
 
-const usageCode = `import { MultiCombobox } from '@refraction-ui/react'
+const usageCode = `import { useState } from 'react'
+import { MultiCombobox } from '@refraction-ui/react'
+
+const people = [
+  { value: 'ada', label: 'Ada Lovelace' },
+  { value: 'alan', label: 'Alan Turing' },
+  { value: 'grace', label: 'Grace Hopper' },
+]
 
 export function InvitePeople() {
-  const [query, setQuery] = React.useState('')
-  const [invitees, setInvitees] = React.useState([])
-  // Your own data hook — the component never fetches.
-  const { results, isLoading } = usePeopleSearch(query)
+  const [invited, setInvited] = useState([people[0]])
 
   return (
-    <MultiCombobox
-      aria-label="Invite people"
-      options={results}
-      filter={false}
-      loading={isLoading}
-      query={query}
-      onQueryChange={setQuery}
-      value={invitees}
-      onValueChange={setInvitees}
-      max={10}
-      renderOptionLeading={(person) => <Avatar size="xs">…</Avatar>}
-    />
+    <>
+      <label htmlFor="invite">Invite people</label>
+      <MultiCombobox
+        inputId="invite"
+        options={people}
+        value={invited}
+        onValueChange={setInvited}
+        placeholder="Add people…"
+      />
+    </>
   )
 }`
 
-const code = (text: string) => <code className="text-xs bg-muted px-1 rounded">{text}</code>
+const asyncCode = `const [query, setQuery] = useState('')
+// Your own search: it returns options and says whether it is still loading.
+const { results, isLoading } = usePeopleSearch(query)
+
+<MultiCombobox
+  aria-label="Search people by name or email"
+  options={results}
+  filter={false}
+  loading={isLoading}
+  query={query}
+  onQueryChange={setQuery}
+/>`
+
+const code = (text: string) => <code className="text-xs bg-muted px-1 rounded-sm">{text}</code>
+
+const brandCode = `/* Once for the whole app, or on any element around it. */
+:root {
+  --rfr-multi-combobox-radius: 0;
+  --rfr-multi-combobox-height: 3rem;
+  --rfr-multi-combobox-padding-x: 1rem;
+  --rfr-multi-combobox-chip-radius: 9999px;
+  --rfr-multi-combobox-chip-bg: hsl(var(--primary));
+  --rfr-multi-combobox-chip-fg: hsl(var(--primary-foreground));
+  --rfr-multi-combobox-icon-fg: hsl(var(--primary-foreground));
+
+  /* The list looks like every other menu. */
+  --rfr-menu-radius: 0;
+  --rfr-menu-item-height: 2.5rem;
+  --rfr-menu-item-bg-active: hsl(var(--primary));
+  --rfr-menu-item-fg-active: hsl(var(--primary-foreground));
+}`
 
 export default function MultiComboboxPage() {
   return (
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Multi Combobox</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          Pick several options from a searchable list — selected values become
-          removable chips inside the field. Built for inviting people or starting
-          a group conversation, with async results, an optional create item and
-          an optional maximum.
+          Pick several options from a list you can search. Each one becomes a chip in
+          the field, with a button to remove it. Use it to invite people, choose
+          reviewers or add labels.
         </p>
       </div>
 
@@ -168,6 +204,16 @@ export default function MultiComboboxPage() {
         <MultiComboboxExamples section="basic" />
       </section>
 
+      <section className="space-y-3">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
+        <InstallCommand frameworkPackages={{ react: '@refraction-ui/react' }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
+        <CodeBlock frameworks={{ react: usageCode }} />
+      </section>
+
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Async search</h2>
         <p className="text-sm text-muted-foreground">
@@ -176,6 +222,7 @@ export default function MultiComboboxPage() {
           {code('loading')} and {code('filter={false}')} so they are shown as given.
         </p>
         <MultiComboboxExamples section="async" />
+        <CodeBlock code={asyncCode} language="tsx" />
       </section>
 
       <section className="space-y-4">
@@ -203,16 +250,6 @@ export default function MultiComboboxPage() {
           With {code('name')} the selection is submitted with a form.
         </p>
         <MultiComboboxExamples section="controlled" />
-      </section>
-
-      <section className="space-y-3">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
-        <InstallCommand packageName="@refraction-ui/react" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
-        <CodeBlock code={usageCode} />
       </section>
 
       <section className="space-y-4">
@@ -246,6 +283,15 @@ export default function MultiComboboxPage() {
             {code('prefers-reduced-motion')}.
           </li>
         </ul>
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          Fill, outline, corners, height and type of the field, its chips and its list are custom properties. Each one left out follows the theme;{' '}
+          {code('multiComboboxTokens')} lists those of the field, and {code('menuTokens')} those of every list.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <div className="h-px bg-border" />

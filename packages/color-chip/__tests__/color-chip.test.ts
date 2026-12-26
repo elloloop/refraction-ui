@@ -3,8 +3,12 @@ import { CATEGORY_COUNT } from '@refraction-ui/tailwind-config'
 import {
   COLOR_CHIP_CATEGORIES,
   COLOR_CHIP_CATEGORY_COUNT,
+  colorChipDotClass,
   colorChipDotClasses,
+  colorChipEditIconClass,
   colorChipEditLabelIncludesLabel,
+  colorChipHintClass,
+  colorChipTokens,
   colorChipVariants,
   colorChipWashClasses,
   colorFor,
@@ -22,8 +26,10 @@ describe('palette size', () => {
 
   it('has a literal wash and dot class for every category', () => {
     for (const c of COLOR_CHIP_CATEGORIES) {
-      expect(colorChipWashClasses[c]).toBe(`bg-category-${c}-wash text-category-${c}-foreground`)
-      expect(colorChipDotClasses[c]).toBe(`bg-category-${c}`)
+      expect(colorChipWashClasses[c]).toBe(
+        `bg-[var(--rfr-color-chip-${c}-bg,hsl(var(--category-${c}-wash,var(--muted))))] text-[color:var(--rfr-color-chip-${c}-fg,hsl(var(--category-${c}-foreground,var(--foreground))))]`,
+      )
+      expect(colorChipDotClasses[c]).toBe(`bg-[var(--rfr-color-chip-dot-${c}-bg,hsl(var(--category-${c},var(--muted-foreground))))]`)
     }
   })
 })
@@ -224,13 +230,32 @@ describe('createColorChip — editable', () => {
 describe('colorChipVariants', () => {
   it('adds the button affordances and focus ring only when editable', () => {
     const editable = colorChipVariants({ editable: 'true' })
-    expect(editable).toContain('focus-visible:ring-2')
-    expect(editable).toContain('focus-visible:ring-ring')
+    expect(editable).toContain('focus-visible:[outline:2px_solid_var(--rfr-color-chip-ring,hsl(var(--ring)))]')
+    expect(editable).toContain('focus-visible:[outline-offset:2px]')
     expect(editable).toContain('motion-reduce:transition-none')
     expect(editable).toContain('relative')
     const readOnly = colorChipVariants()
     expect(readOnly).not.toContain('focus-visible')
     expect(readOnly).not.toContain('cursor-pointer')
-    expect(readOnly).toContain('text-xs')
+    expect(readOnly).toContain('text-[length:var(--rfr-color-chip-font-size,var(--font-size-xs,0.75rem))]')
+  })
+})
+
+describe('colorChipTokens', () => {
+  it('every custom property is read, with the declared fallback', () => {
+    const all = [
+      colorChipVariants({ editable: 'true' }),
+      colorChipDotClass,
+      colorChipHintClass,
+      colorChipEditIconClass,
+      ...Object.values(colorChipWashClasses),
+      ...Object.values(colorChipDotClasses),
+    ]
+      .join(' ')
+      // A class writes its spaces as underscores.
+      .replaceAll('_', ' ')
+    for (const { variable, fallback } of Object.values(colorChipTokens.tokens)) {
+      expect(all).toContain(`var(${variable},${fallback})`)
+    }
   })
 })

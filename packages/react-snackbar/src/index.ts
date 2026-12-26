@@ -6,6 +6,7 @@ export {
   snackbarActionVariants,
   snackbarDismissVariants,
   snackbarMessageVariants,
+  snackbarTokens,
   snackbarVariants,
   type SnackbarClock,
   type SnackbarCloseReason,

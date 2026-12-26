@@ -1,8 +1,12 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 
+import '../internal/overlay_surface.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import '../theme/refraction_theme_data.dart';
 import 'button.dart';
+import 'dialog.dart';
 import 'input.dart';
 
 /// The type of feedback being collected.
@@ -39,6 +43,60 @@ class RefractionFeedbackData {
     this.selectedText,
   });
 }
+
+/// The look of a [RefractionFeedbackDialog], down to the pixel.
+///
+/// What [dialog] leaves out comes from the theme's own [RefractionDialogStyle],
+/// then from its tokens. The fields and buttons have the look of every
+/// [RefractionInput] and [RefractionButton].
+class RefractionFeedbackDialogStyle
+    extends RefractionComponentStyle<RefractionFeedbackDialogStyle> {
+  /// The dialog itself: its fill, corners, title and so on.
+  final RefractionDialogStyle? dialog;
+
+  /// The most it is wide when it asks about a video.
+  final double? videoMaxWidth;
+
+  /// The room between the fields.
+  final double? fieldGap;
+
+  /// The mark over the words of thanks.
+  final Color? successColor;
+
+  /// The words of thanks, on top of the theme's body text.
+  final TextStyle? successStyle;
+
+  /// Creates a style. Everything is optional.
+  const RefractionFeedbackDialogStyle({
+    this.dialog,
+    this.videoMaxWidth,
+    this.fieldGap,
+    this.successColor,
+    this.successStyle,
+  });
+
+  @override
+  RefractionFeedbackDialogStyle merge(RefractionFeedbackDialogStyle? other) {
+    if (other == null) return this;
+    return RefractionFeedbackDialogStyle(
+      dialog: dialog?.merge(other.dialog) ?? other.dialog,
+      videoMaxWidth: videoMaxWidth ?? other.videoMaxWidth,
+      fieldGap: fieldGap ?? other.fieldGap,
+      successColor: successColor ?? other.successColor,
+      successStyle: other.successStyle?.merge(successStyle) ?? successStyle,
+    );
+  }
+}
+
+/// The frame of the dialog in [context]: [own], then the feedback dialogs of
+/// the theme, then its dialogs.
+RefractionDialogStyle? _dialogStyle(
+  BuildContext context,
+  RefractionFeedbackDialogStyle? own,
+) => RefractionComponentStyle.resolve(
+  context,
+  RefractionComponentStyle.resolve(context, own)?.dialog,
+);
 
 /// A modal dialog designed to collect user feedback.
 ///
@@ -84,6 +142,9 @@ class RefractionFeedbackDialog extends StatefulWidget {
   /// The placeholder for the email input.
   final String emailPlaceholder;
 
+  /// The look of this one dialog, before the theme's own.
+  final RefractionFeedbackDialogStyle? style;
+
   /// Creates a [RefractionFeedbackDialog].
   const RefractionFeedbackDialog({
     super.key,
@@ -99,6 +160,7 @@ class RefractionFeedbackDialog extends StatefulWidget {
     this.closeText = 'Close',
     this.commentPlaceholder = 'Your feedback...',
     this.emailPlaceholder = 'Email (optional)',
+    this.style,
   });
 
   /// Displays the feedback dialog modally.
@@ -115,50 +177,30 @@ class RefractionFeedbackDialog extends StatefulWidget {
     String closeText = 'Close',
     String commentPlaceholder = 'Your feedback...',
     String emailPlaceholder = 'Email (optional)',
+    RefractionFeedbackDialogStyle? style,
   }) {
-    return showGeneralDialog<void>(
+    final data = RefractionTheme.of(context).data;
+    return showOverlaySurface<void>(
       context: context,
-      barrierColor: Colors.black54,
+      scrimColor: _dialogStyle(context, style)?.scrimColor,
       barrierDismissible: true,
-      barrierLabel: 'Dismiss',
-      transitionDuration: const Duration(milliseconds: 200),
-      pageBuilder: (context, animation, secondaryAnimation) =>
-          const SizedBox.shrink(),
-      transitionBuilder: (context, animation, secondaryAnimation, child) {
-        final curve = CurvedAnimation(
-          parent: animation,
-          curve: Curves.easeOutCubic,
-        );
-        final themeProvider = RefractionTheme.of(context);
-        final theme = themeProvider.data;
-
-        return ScaleTransition(
-          scale: Tween<double>(begin: 0.95, end: 1.0).animate(curve),
-          child: RefractionTheme(
-            data: theme,
-            child: FadeTransition(
-              opacity: curve,
-              child: Material(
-                type: MaterialType.transparency,
-                child: RefractionFeedbackDialog(
-                  title: title,
-                  description: description,
-                  type: type,
-                  onSubmit: onSubmit,
-                  onCancel: () => Navigator.of(context).pop(),
-                  submitText: submitText,
-                  submittingText: submittingText,
-                  cancelText: cancelText,
-                  successMessage: successMessage,
-                  closeText: closeText,
-                  commentPlaceholder: commentPlaceholder,
-                  emailPlaceholder: emailPlaceholder,
-                ),
-              ),
-            ),
-          ),
-        );
-      },
+      transition: (animation, child) =>
+          dialogTransition(data, animation, child),
+      builder: (context) => RefractionFeedbackDialog(
+        title: title,
+        description: description,
+        type: type,
+        onSubmit: onSubmit,
+        onCancel: () => Navigator.of(context).pop(),
+        submitText: submitText,
+        submittingText: submittingText,
+        cancelText: cancelText,
+        successMessage: successMessage,
+        closeText: closeText,
+        commentPlaceholder: commentPlaceholder,
+        emailPlaceholder: emailPlaceholder,
+        style: style,
+      ),
     );
   }
 
@@ -221,185 +263,168 @@ class _RefractionFeedbackDialogState extends State<RefractionFeedbackDialog> {
     }
   }
 
+  void _close() {
+    if (widget.onCancel case final onCancel?) {
+      onCancel();
+    } else {
+      Navigator.of(context).pop();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context).data;
+    final theme = context.refractionTheme;
+    final style = RefractionComponentStyle.resolve(context, widget.style);
+    final dialog = _dialogStyle(context, widget.style);
+
+    return DialogPanel(
+      style: dialog,
+      maxWidth: widget.type == RefractionFeedbackType.video
+          ? style?.videoMaxWidth ?? 512
+          : 448,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: _isSubmitted
+            ? _thanks(theme, style, dialog)
+            : _form(theme, style, dialog),
+      ),
+    );
+  }
+
+  List<Widget> _thanks(
+    RefractionThemeData theme,
+    RefractionFeedbackDialogStyle? style,
+    RefractionDialogStyle? dialog,
+  ) {
     final colors = theme.colors;
+    return [
+      ExcludeSemantics(
+        child: Icon(
+          Icons.check_circle_outline,
+          size: 32,
+          color: style?.successColor ?? colors.successText,
+        ),
+      ),
+      SizedBox(height: theme.spacingMd),
+      Semantics(
+        liveRegion: true,
+        child: Text(
+          widget.successMessage,
+          key: const Key('feedback-success-message'),
+          style: theme.resolvedTypography.body
+              .copyWith(
+                color: colors.popoverForeground,
+                fontWeight: FontWeight.w500,
+              )
+              .merge(style?.successStyle),
+          textAlign: TextAlign.center,
+        ),
+      ),
+      SizedBox(height: dialog?.actionsGap ?? theme.spacingXl),
+      Center(
+        child: RefractionButton(
+          key: const Key('feedback-close-button'),
+          variant: RefractionButtonVariant.outline,
+          onPressed: _close,
+          child: Text(widget.closeText),
+        ),
+      ),
+    ];
+  }
 
-    // Determine max width based on feedback type to mirror the web cva variants
-    double maxWidth = 448; // max-w-md
-    if (widget.type == RefractionFeedbackType.video) {
-      maxWidth = 512; // max-w-lg
-    }
-
-    if (_isSubmitted) {
-      return Center(
-        child: Container(
-          width: maxWidth,
-          margin: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: colors.popover,
-            borderRadius: BorderRadius.circular(theme.borderRadius * 1.5),
-            border: Border.all(color: colors.border),
-            boxShadow: theme.heavyShadow != null
-                ? theme.heavyShadow!
-                : const [
-                    BoxShadow(
-                      color: Colors.black12,
-                      blurRadius: 24,
-                      offset: Offset(0, 8),
-                    ),
-                  ],
-          ),
-          padding: const EdgeInsets.all(24),
+  List<Widget> _form(
+    RefractionThemeData theme,
+    RefractionFeedbackDialogStyle? style,
+    RefractionDialogStyle? dialog,
+  ) {
+    final colors = theme.colors;
+    final type = theme.resolvedTypography;
+    return [
+      Semantics(
+        header: true,
+        child: Text(
+          widget.title,
+          style: type.title
+              .copyWith(color: colors.popoverForeground)
+              .merge(dialog?.titleStyle),
+        ),
+      ),
+      if (widget.description case final description?) ...[
+        SizedBox(height: dialog?.titleGap ?? theme.spacingSm),
+        Text(
+          description,
+          style: type.body
+              .copyWith(color: colors.mutedForeground)
+              .merge(dialog?.contentStyle),
+        ),
+      ],
+      SizedBox(height: theme.spacingLg),
+      // The fields scroll when a keyboard leaves little room for them.
+      Flexible(
+        child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                widget.successMessage,
-                key: const Key('feedback-success-message'),
-                style: theme.textStyle.copyWith(
-                  color: colors.foreground,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w500,
-                ),
-                textAlign: TextAlign.center,
+              RefractionInput(
+                maxLines: 4,
+                key: const Key('feedback-comment-input'),
+                controller: _commentController,
+                placeholder: widget.commentPlaceholder,
+                disabled: _isSubmitting,
+                onChanged: (v) => setState(() {}),
               ),
-              const SizedBox(height: 24),
-              RefractionButton(
-                key: const Key('feedback-close-button'),
-                variant: RefractionButtonVariant.outline,
-                onPressed: () {
-                  if (widget.onCancel != null) {
-                    widget.onCancel!();
-                  } else {
-                    Navigator.of(context).pop();
-                  }
-                },
-                child: Text(widget.closeText),
+              SizedBox(height: style?.fieldGap ?? theme.spacingMd),
+              RefractionInput(
+                key: const Key('feedback-email-input'),
+                controller: _emailController,
+                placeholder: widget.emailPlaceholder,
+                disabled: _isSubmitting,
+              ),
+              // A field that only a bot fills in: not seen, not read out, and
+              // not reached with Tab.
+              ExcludeSemantics(
+                child: ExcludeFocusTraversal(
+                  child: Opacity(
+                    opacity: 0,
+                    child: SizedBox(
+                      height: 0,
+                      width: 0,
+                      child: TextField(
+                        controller: _honeypotController,
+                        key: const Key('feedback-honeypot-input'),
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ],
           ),
         ),
-      );
-    }
-
-    return Center(
-      child: Container(
-        width: maxWidth,
-        margin: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          color: colors.popover,
-          borderRadius: BorderRadius.circular(theme.borderRadius * 1.5),
-          border: Border.all(color: colors.border),
-          boxShadow: theme.heavyShadow != null
-              ? theme.heavyShadow!
-              : const [
-                  BoxShadow(
-                    color: Colors.black12,
-                    blurRadius: 24,
-                    offset: Offset(0, 8),
-                  ),
-                ],
-        ),
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              widget.title,
-              style: theme.textStyle.copyWith(
-                color: colors.foreground,
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                letterSpacing: -0.5,
-              ),
-            ),
-            if (widget.description != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                widget.description!,
-                style: theme.textStyle.copyWith(
-                  color: colors.mutedForeground,
-                  fontSize: 14,
-                ),
-              ),
-            ],
-            const SizedBox(height: 20),
-
-            // Comment
-            RefractionInput(
-              maxLines: 4,
-              key: const Key('feedback-comment-input'),
-              controller: _commentController,
-              placeholder: widget.commentPlaceholder,
-              disabled: _isSubmitting,
-              onChanged: (v) => setState(() {}),
-            ),
-
-            const SizedBox(height: 16),
-
-            // Email
-            RefractionInput(
-              key: const Key('feedback-email-input'),
-              controller: _emailController,
-              placeholder: widget.emailPlaceholder,
-              disabled: _isSubmitting,
-            ),
-
-            // Honeypot field - visually hidden, removed from semantics
-            ExcludeSemantics(
-              child: Opacity(
-                opacity: 0,
-                child: SizedBox(
-                  height: 0,
-                  width: 0,
-                  child: TextField(
-                    controller: _honeypotController,
-                    key: const Key('feedback-honeypot-input'),
-                  ),
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 24),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                RefractionButton(
-                  key: const Key('feedback-cancel-button'),
-                  variant: RefractionButtonVariant.ghost,
-                  onPressed: _isSubmitting
-                      ? null
-                      : () {
-                          if (widget.onCancel != null) {
-                            widget.onCancel!();
-                          } else {
-                            Navigator.of(context).pop();
-                          }
-                        },
-                  child: Text(widget.cancelText),
-                ),
-                const SizedBox(width: 8),
-                RefractionButton(
-                  key: const Key('feedback-submit-button'),
-                  variant: RefractionButtonVariant.primary,
-                  isLoading: _isSubmitting,
-                  onPressed:
-                      _isSubmitting || _commentController.text.trim().isEmpty
-                      ? null
-                      : _handleSubmit,
-                  child: Text(
-                    _isSubmitting ? widget.submittingText : widget.submitText,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
       ),
-    );
+      SizedBox(height: dialog?.actionsGap ?? theme.spacingXl),
+      SurfaceActions(
+        children: [
+          RefractionButton(
+            key: const Key('feedback-cancel-button'),
+            variant: RefractionButtonVariant.ghost,
+            onPressed: _isSubmitting ? null : _close,
+            child: Text(widget.cancelText),
+          ),
+          RefractionButton(
+            key: const Key('feedback-submit-button'),
+            variant: RefractionButtonVariant.primary,
+            isLoading: _isSubmitting,
+            onPressed: _isSubmitting || _commentController.text.trim().isEmpty
+                ? null
+                : _handleSubmit,
+            child: Text(
+              _isSubmitting ? widget.submittingText : widget.submitText,
+            ),
+          ),
+        ],
+      ),
+    ];
   }
 }

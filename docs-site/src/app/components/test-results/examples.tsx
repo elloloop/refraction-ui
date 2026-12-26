@@ -22,7 +22,7 @@ const withFailuresResults: TestResultData[] = [
     status: 'fail',
     expected: '0',
     actual: 'Infinity',
-    message: 'Expected 0 but received Infinity',
+    message: 'sum.test.ts, line 14',
     durationMs: 2,
   },
   { id: '3', name: 'handles negative numbers', status: 'pass', durationMs: 4 },
@@ -35,7 +35,7 @@ const withSkippedResults: TestResultData[] = [
     id: '3',
     name: 'handles floating point precision',
     status: 'skip',
-    message: 'Skipped: pending spec clarification',
+    message: 'Until it is decided how to round',
   },
 ]
 

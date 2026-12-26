@@ -2,6 +2,7 @@ import * as React from 'react'
 import {
   createMascot,
   startMascotBlinkInterval,
+  mascotStylesheet,
   mascotVariants,
   type MascotMood,
   type MascotAnimation,
@@ -29,7 +30,7 @@ export interface MascotProps extends Omit<React.SVGProps<SVGSVGElement>, 'size'>
 }
 
 /**
- * Mascot component displaying Tobi the tortoise.
+ * A small drawn character for empty states, greetings and celebrations.
  *
  * Supports three moods ('happy', 'think', and 'wave') and toggleable animations
  * (breathing bobbing, blinking timers, sprout swaying).
@@ -58,12 +59,12 @@ export const Mascot = React.forwardRef<SVGSVGElement, MascotProps>(
     const shouldBlink = animateBlinking ?? animate
 
     React.useEffect(() => {
-      if (!shouldBlink) {
+      if (!shouldBlink) return
+      const stop = startMascotBlinkInterval(setIsBlinking)
+      return () => {
+        stop()
         setIsBlinking(false)
-        return
       }
-      const cleanup = startMascotBlinkInterval(setIsBlinking)
-      return cleanup
     }, [shouldBlink])
 
     const api = createMascot({ mood, animation, size, animate })
@@ -87,169 +88,14 @@ export const Mascot = React.forwardRef<SVGSVGElement, MascotProps>(
         data-bobbing={shouldBob ? 'true' : 'false'}
         data-sprout={shouldSway ? 'true' : 'false'}
         data-waving={animate ? 'true' : 'false'}
+        // Its colours are its character, not the theme's.
+        data-brand-colour=""
         {...props}
       >
-        <defs>
-          <style>
-            {`
-              /* Base styles and fallback HSL values */
-              svg.mascot {
-                --primary: 138 60% 51%;
-                --primary-200: 138 60% 83%;
-                --primary-300: 138 59% 74%;
-                --primary-400: 138 59% 63%;
-                --primary-600: 138 58% 43%;
-                --primary-700: 138 58% 36%;
-                --primary-800: 138 58% 29%;
-                --primary-900: 138 58% 22%;
-                --primary-950: 139 59% 16%;
-                --sunshine: 42 100% 62%;
-                --accent-solid: 26 100% 67%;
-
-                fill: none;
-                stroke-linecap: round;
-                stroke-linejoin: round;
-              }
-
-              /* Mapping elements to tokens */
-              svg.mascot .shadow {
-                fill: hsl(var(--primary-900) / 0.15);
-              }
-              svg.mascot .stem {
-                stroke: hsl(var(--rfr-mascot-stroke, var(--primary-950)));
-                stroke-width: 3px;
-                fill: none;
-              }
-              svg.mascot .leaf {
-                fill: hsl(var(--rfr-mascot-leaf, var(--primary-400)));
-                stroke: hsl(var(--rfr-mascot-stroke, var(--primary-950)));
-                stroke-width: 3px;
-              }
-              svg.mascot .skin-d {
-                fill: hsl(var(--rfr-mascot-skin-d, var(--primary-400)));
-                stroke: hsl(var(--rfr-mascot-stroke, var(--primary-950)));
-                stroke-width: 3px;
-              }
-              svg.mascot .skin {
-                fill: hsl(var(--rfr-mascot-skin, var(--primary-300)));
-                stroke: hsl(var(--rfr-mascot-stroke, var(--primary-950)));
-                stroke-width: 3px;
-              }
-              svg.mascot .shell-rim {
-                fill: hsl(var(--rfr-mascot-shell-rim, var(--primary-800)));
-                stroke: hsl(var(--rfr-mascot-stroke, var(--primary-950)));
-                stroke-width: 3px;
-              }
-              svg.mascot .shell {
-                fill: hsl(var(--rfr-mascot-shell, var(--primary-600)));
-                stroke: hsl(var(--rfr-mascot-stroke, var(--primary-950)));
-                stroke-width: 3px;
-              }
-              svg.mascot .belly {
-                fill: hsl(var(--rfr-mascot-belly, var(--primary-200)));
-                stroke: hsl(var(--rfr-mascot-stroke, var(--primary-950)));
-                stroke-width: 3px;
-              }
-              svg.mascot .scute {
-                fill: hsl(var(--rfr-mascot-scute, var(--primary-700)));
-                stroke: hsl(var(--rfr-mascot-stroke, var(--primary-950)));
-                stroke-width: 2.5px;
-              }
-              svg.mascot .scute.alt {
-                fill: hsl(var(--rfr-mascot-scute-alt, var(--primary-800)));
-              }
-              svg.mascot .ln {
-                stroke: hsl(var(--rfr-mascot-stroke, var(--primary-950)));
-                stroke-width: 3px;
-                fill: none;
-              }
-              svg.mascot .eye-w {
-                fill: #ffffff;
-                stroke: hsl(var(--rfr-mascot-stroke, var(--primary-950)));
-                stroke-width: 3px;
-              }
-              svg.mascot .pupil {
-                fill: hsl(var(--rfr-mascot-stroke, var(--primary-950)));
-              }
-              svg.mascot .glint {
-                fill: #ffffff;
-              }
-              svg.mascot .cheek {
-                fill: hsl(var(--rfr-mascot-cheek, var(--accent-solid)));
-              }
-
-              /* Float Animation keyframes */
-              @keyframes rfrMascotFloat {
-                0%, 100% {
-                  transform: translateY(0);
-                }
-                50% {
-                  transform: translateY(-8px);
-                }
-              }
-
-              /* Sway/antenna animation keyframes */
-              @keyframes rfrMascotSway {
-                0%, 100% {
-                  transform: rotate(0deg);
-                }
-                50% {
-                  transform: rotate(4deg);
-                }
-              }
-
-              /* Waving animation keyframes */
-              @keyframes rfrMascotWave {
-                0%, 100% {
-                  transform: rotate(0deg);
-                }
-                50% {
-                  transform: rotate(-18deg);
-                }
-              }
-
-              /* Bounce animation keyframes */
-              @keyframes rfrMascotBounce {
-                0%, 100% {
-                  transform: translateY(0) scaleY(1);
-                }
-                50% {
-                  transform: translateY(-16px) scaleY(0.96);
-                }
-              }
-
-              /* Animation hook connections */
-              .rfr-mascot-float[data-bobbing="true"] .m-bob {
-                animation: rfrMascotFloat 3s ease-in-out infinite;
-              }
-              .rfr-mascot-float[data-sprout="true"] .m-sprout {
-                animation: rfrMascotSway 3s ease-in-out infinite;
-                transform-origin: 158px 92px;
-              }
-              .rfr-mascot-float[data-waving="true"] .m-wave {
-                animation: rfrMascotWave 1.2s ease-in-out infinite;
-                transform-origin: 250px 120px;
-              }
-
-              .motion-safe\\:animate-bounce[data-bobbing="true"] .m-bob {
-                animation: rfrMascotBounce 1.2s ease-in-out infinite;
-              }
-              .motion-safe\\:animate-bounce[data-sprout="true"] .m-sprout {
-                animation: rfrMascotSway 1.2s ease-in-out infinite;
-                transform-origin: 158px 92px;
-              }
-
-              /* Stationary wave arm if not floating */
-              .mascot:not(.rfr-mascot-float)[data-waving="true"] .m-wave {
-                animation: rfrMascotWave 1.2s ease-in-out infinite;
-                transform-origin: 250px 120px;
-              }
-            `}
-          </style>
-        </defs>
+        <style>{mascotStylesheet}</style>
 
         {/* Flat Shadow at the base */}
-        <ellipse className="shadow" cx="166" cy="280" rx="116" ry="16" />
+        <ellipse className="ground" cx="166" cy="280" rx="116" ry="16" />
 
         {/* Main Bobbing Group */}
         <g className="m-bob">

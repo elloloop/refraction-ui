@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
 /// A single transcript entry from a speaker.
@@ -42,6 +43,64 @@ class _TranscriptBlock {
   });
 }
 
+/// The look of a [RefractionLiveTranscript]. What a field leaves out comes from the theme's
+/// tokens.
+class RefractionLiveTranscriptStyle
+    extends RefractionComponentStyle<RefractionLiveTranscriptStyle> {
+  /// The room around the transcript, compact or not.
+  final EdgeInsetsGeometry? padding;
+
+  /// The room between two speakers, compact or not.
+  final double? gap;
+
+  /// What was said.
+  final Color? foreground;
+
+  /// The name of a speaker whose entry brings no color.
+  final Color? speakerColor;
+
+  /// The time beside the name.
+  final Color? timestampColor;
+
+  /// What was said, on top of the theme's body text. Its color is [foreground].
+  final TextStyle? textStyle;
+
+  /// The name, on top of the theme's body text. Its color is [speakerColor] or
+  /// that of the entry.
+  final TextStyle? speakerStyle;
+
+  /// The time, on top of the theme's caption. Its color is [timestampColor].
+  final TextStyle? timestampStyle;
+
+  /// Creates a style. Everything is optional.
+  const RefractionLiveTranscriptStyle({
+    this.padding,
+    this.gap,
+    this.foreground,
+    this.speakerColor,
+    this.timestampColor,
+    this.textStyle,
+    this.speakerStyle,
+    this.timestampStyle,
+  });
+
+  @override
+  RefractionLiveTranscriptStyle merge(RefractionLiveTranscriptStyle? other) {
+    if (other == null) return this;
+    return RefractionLiveTranscriptStyle(
+      padding: padding ?? other.padding,
+      gap: gap ?? other.gap,
+      foreground: foreground ?? other.foreground,
+      speakerColor: speakerColor ?? other.speakerColor,
+      timestampColor: timestampColor ?? other.timestampColor,
+      textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
+      speakerStyle: other.speakerStyle?.merge(speakerStyle) ?? speakerStyle,
+      timestampStyle:
+          other.timestampStyle?.merge(timestampStyle) ?? timestampStyle,
+    );
+  }
+}
+
 /// A speaker-attributed transcript panel for audio rooms and meetings.
 ///
 /// Consecutive entries from the same speaker are merged into a single block
@@ -54,25 +113,34 @@ class RefractionLiveTranscript extends StatelessWidget {
   /// Tightens spacing between speaker blocks and text lines. Defaults to false.
   final bool compact;
 
+  /// The look of this one transcript. What it leaves out comes from the
+  /// [RefractionLiveTranscriptStyle] of the theme, and then from its tokens.
+  final RefractionLiveTranscriptStyle? style;
+
   /// Creates a [RefractionLiveTranscript] view.
   const RefractionLiveTranscript({
     super.key,
     required this.entries,
     this.compact = false,
+    this.style,
   });
 
-  List<_TranscriptBlock> _groupConsecutiveBySpeaker(List<RefractionTranscriptEntry> entries) {
+  List<_TranscriptBlock> _groupConsecutiveBySpeaker(
+    List<RefractionTranscriptEntry> entries,
+  ) {
     final blocks = <_TranscriptBlock>[];
     for (final entry in entries) {
       if (blocks.isNotEmpty && blocks.last.speaker == entry.speaker) {
         blocks.last.texts.add(entry.text);
       } else {
-        blocks.add(_TranscriptBlock(
-          speaker: entry.speaker,
-          timestamp: entry.timestamp,
-          speakerColor: entry.speakerColor,
-          texts: [entry.text],
-        ));
+        blocks.add(
+          _TranscriptBlock(
+            speaker: entry.speaker,
+            timestamp: entry.timestamp,
+            speakerColor: entry.speakerColor,
+            texts: [entry.text],
+          ),
+        );
       }
     }
     return blocks;
@@ -80,71 +148,68 @@ class RefractionLiveTranscript extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context);
+    final theme = context.refractionTheme;
     final colors = theme.colors;
+    final style = RefractionComponentStyle.resolve(context, this.style);
+    final typography = theme.resolvedTypography;
+
+    final speakerStyle = typography.body
+        .copyWith(fontWeight: FontWeight.w600, height: 1.375)
+        .merge(style?.speakerStyle);
+    final timestampStyle = typography.caption
+        .copyWith(fontFeatures: const [FontFeature.tabularFigures()])
+        .merge(style?.timestampStyle)
+        .copyWith(color: style?.timestampColor ?? colors.mutedForeground);
+    final textStyle = typography.body
+        .copyWith(height: 1.625)
+        .merge(style?.textStyle)
+        .copyWith(
+          color: style?.foreground ?? colors.foreground.withValues(alpha: 0.85),
+        );
 
     final blocks = _groupConsecutiveBySpeaker(entries);
-    final padding = compact
-        ? const EdgeInsets.all(12.0)
-        : const EdgeInsets.all(16.0);
-    final blockGap = compact ? 8.0 : 16.0;
+    final lineGap = compact ? theme.spacingXs / 2 : theme.spacingXs;
 
     return Semantics(
       container: true,
       liveRegion: true,
       label: 'Live transcript',
       child: ListView.separated(
-        padding: padding,
+        padding:
+            style?.padding ??
+            EdgeInsets.all(compact ? theme.spacingMd : theme.spacingLg),
         itemCount: blocks.length,
-        separatorBuilder: (context, index) => SizedBox(height: blockGap),
+        separatorBuilder: (context, index) => SizedBox(
+          height: style?.gap ?? (compact ? theme.spacingSm : theme.spacingLg),
+        ),
         itemBuilder: (context, index) {
           final block = blocks[index];
-          final textGap = compact ? 2.0 : 4.0;
           return Column(
             key: ValueKey('${block.speaker}_$index'),
             crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: lineGap,
             children: [
-              // Speaker row
               Row(
                 crossAxisAlignment: CrossAxisAlignment.baseline,
                 textBaseline: TextBaseline.alphabetic,
+                spacing: theme.spacingSm,
                 children: [
-                  Text(
-                    block.speaker,
-                    style: TextStyle(
-                      fontSize: 14.0,
-                      fontWeight: FontWeight.w600,
-                      color: block.speakerColor ?? colors.foreground,
-                      height: 1.25, // leading-snug
-                    ),
-                  ),
-                  if (block.timestamp != null) ...[
-                    const SizedBox(width: 8),
-                    Text(
-                      block.timestamp!,
-                      style: TextStyle(
-                        fontSize: 12.0,
-                        color: colors.mutedForeground,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+                  Flexible(
+                    child: Text(
+                      block.speaker,
+                      style: speakerStyle.copyWith(
+                        color:
+                            block.speakerColor ??
+                            style?.speakerColor ??
+                            colors.foreground,
                       ),
                     ),
-                  ],
+                  ),
+                  if (block.timestamp != null)
+                    Text(block.timestamp!, style: timestampStyle),
                 ],
               ),
-              SizedBox(height: textGap),
-              // Text lines
-              for (final text in block.texts)
-                Padding(
-                  padding: const EdgeInsets.only(top: 2.0),
-                  child: Text(
-                    text,
-                    style: TextStyle(
-                      fontSize: 14.0,
-                      color: colors.foreground.withValues(alpha: 0.8),
-                      height: 1.625, // leading-relaxed
-                    ),
-                  ),
-                ),
+              for (final text in block.texts) Text(text, style: textStyle),
             ],
           );
         },

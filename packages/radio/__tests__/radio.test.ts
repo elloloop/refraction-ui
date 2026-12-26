@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { createRadioGroup } from '../src/radio.js'
-import { radioGroupVariants, radioCircleVariants } from '../src/radio.styles.js'
+import { radioGroupVariants, radioCircleVariants, radioItemVariants } from '../src/radio.styles.js'
 
 describe('createRadioGroup', () => {
   it('starts with no selection by default', () => {
@@ -83,9 +83,25 @@ describe('radioGroupVariants', () => {
 
 describe('radioCircleVariants', () => {
   it('checked has bg-primary', () => {
-    expect(radioCircleVariants({ checked: 'true' })).toContain('bg-primary')
+    expect(radioCircleVariants({ checked: 'true' })).toContain('bg-[var(--rfr-radio-bg-checked,hsl(var(--primary)))]')
   })
   it('unchecked has border-input', () => {
-    expect(radioCircleVariants({ checked: 'false' })).toContain('border-input')
+    expect(radioCircleVariants({ checked: 'false' })).toContain('border-[color:var(--rfr-radio-border,hsl(var(--muted-foreground)/0.8))]')
+  })
+})
+
+describe('an invalid group', () => {
+  it.each(['true', 'false'] as const)('outlines a circle with checked %s', (checked) => {
+    expect(radioCircleVariants({ checked })).toContain(
+      '[[role=radiogroup][aria-invalid=true]_&]:border-[color:var(--rfr-radio-border-invalid,hsl(var(--destructive-text,var(--destructive))))]',
+    )
+  })
+})
+
+describe('radioItemVariants', () => {
+  it('gives a disabled option the one cursor that says so', () => {
+    const classes = radioItemVariants({ disabled: 'true' }).split(' ')
+    expect(classes).toContain('cursor-not-allowed')
+    expect(classes).not.toContain('cursor-pointer')
   })
 })

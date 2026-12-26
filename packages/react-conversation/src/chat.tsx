@@ -1,13 +1,67 @@
 import * as React from 'react'
 import { cn } from '@refraction-ui/shared'
 import { MarkdownRenderer } from '@refraction-ui/react-markdown-renderer'
-import { formatTimestamp, formatRelativeTime } from '@refraction-ui/thread-view'
+import {
+  formatTimestamp,
+  formatRelativeTime,
+  threadAttachmentStyles,
+  threadAuthorStyles,
+  threadAvatarImageStyles,
+  threadAvatarInitialStyles,
+  threadAvatarStyles,
+  threadContentStyles,
+  threadEditedStyles,
+  threadIconPaths,
+  threadIconStyles,
+  threadReactionVariants,
+  threadReactionsStyles,
+  threadTimestampStyles,
+} from '@refraction-ui/thread-view'
 import {
   selectMainTimeline,
   selectThreadMessages,
   getReplyCount,
+  getQuoteSnippet,
   findMessage,
   rootIdOf,
+  conversationActionVariants,
+  conversationActionsVariants,
+  conversationAttachmentLinkStyles,
+  conversationAttachmentsStyles,
+  conversationBubbleStyles,
+  conversationButtonVariants,
+  conversationEditFieldStyles,
+  conversationEmojiButtonStyles,
+  conversationEmojiMenuStyles,
+  conversationEmptyStyles,
+  conversationEntryButtonVariants,
+  conversationEntryDateStyles,
+  conversationEntryDeleteStyles,
+  conversationEntryStyles,
+  conversationErrorStyles,
+  conversationHeaderStyles,
+  conversationIconButtonVariants,
+  conversationIconPaths,
+  conversationImageStyles,
+  conversationListStyles,
+  conversationMainStyles,
+  conversationMarkdownStyles,
+  conversationMessageHeaderVariants,
+  conversationMessageVariants,
+  conversationMessagesStyles,
+  conversationMessageListStyles,
+  conversationModeOptionVariants,
+  conversationModeStyles,
+  conversationOwnColumnVariants,
+  conversationQuoteStyles,
+  conversationRepliesStyles,
+  conversationStyles,
+  conversationTargetStyles,
+  conversationTextButtonStyles,
+  conversationThreadStyles,
+  conversationTitleStyles,
+  conversationTypingDotStyles,
+  conversationTypingStyles,
   type ChatMessage,
   type MessageAttachment,
   type ThreadingMode,
@@ -19,19 +73,23 @@ const h = React.createElement
 
 const QUICK_EMOJIS = ['👍', '❤️', '😂', '🎉', '👀', '🙏']
 
-/** Chat-tuned markdown: kills article-sized prose margins/headings inside messages. */
-const chatMd = cn(
-  'max-w-none text-sm',
-  '[&_p]:my-1 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0',
-  '[&_pre]:my-2 [&_pre]:rounded-md [&_pre]:text-xs [&_pre]:leading-relaxed',
-  '[&_ul]:my-1 [&_ol]:my-1 [&_li]:my-0.5',
-  '[&_h1]:text-base [&_h1]:font-semibold [&_h1]:mt-2 [&_h1]:mb-1',
-  '[&_h2]:text-sm [&_h2]:font-semibold [&_h2]:mt-2 [&_h2]:mb-1',
-  '[&_h3]:text-sm [&_h3]:font-semibold',
-  '[&_blockquote]:my-1 [&_blockquote]:border-l-2 [&_blockquote]:pl-2 [&_blockquote]:not-italic [&_blockquote]:text-muted-foreground',
-  '[&_img]:my-1 [&_img]:max-h-60 [&_img]:rounded-md',
-  '[&_code]:text-[0.85em]',
-)
+/** One of the drawn icons, in the colour of the text beside it. */
+function Icon({ path, className }: { path: string; className?: string }) {
+  return h(
+    'svg',
+    {
+      viewBox: '0 0 24 24',
+      fill: 'none',
+      stroke: 'currentColor',
+      strokeWidth: 2,
+      strokeLinecap: 'round',
+      strokeLinejoin: 'round',
+      className,
+      'aria-hidden': true,
+    },
+    h('path', { d: path }),
+  )
+}
 
 export interface ChatProps {
   conversation: UseConversationResult
@@ -50,29 +108,24 @@ export interface ChatProps {
   composerToolbar?: boolean
 }
 
-function Avatar({ name, avatarUrl, size = 8 }: { name: string; avatarUrl?: string; size?: number }) {
+function Avatar({ name, avatarUrl }: { name: string; avatarUrl?: string }) {
   return h(
     'div',
-    {
-      className: cn(
-        'flex-shrink-0 overflow-hidden rounded-full bg-muted flex items-center justify-center text-xs font-medium',
-        size === 8 ? 'h-8 w-8' : 'h-7 w-7',
-      ),
-    },
+    { className: threadAvatarStyles },
     avatarUrl
-      ? h('img', { src: avatarUrl, alt: name, className: 'h-full w-full object-cover' })
-      : (name.charAt(0) || '?').toUpperCase(),
+      ? h('img', { src: avatarUrl, alt: name, className: threadAvatarImageStyles })
+      : h('span', { className: threadAvatarInitialStyles }, (name.charAt(0) || '?').toUpperCase()),
   )
 }
 
 function TypingDots() {
   return h(
     'div',
-    { className: 'flex items-center gap-1 py-1.5', 'aria-label': 'Assistant is typing' },
+    { className: conversationTypingStyles, role: 'status', 'aria-label': 'Assistant is typing' },
     ...[0, 150, 300].map((delay) =>
       h('span', {
         key: delay,
-        className: 'h-1.5 w-1.5 rounded-full bg-muted-foreground/60 animate-bounce',
+        className: conversationTypingDotStyles,
         style: { animationDelay: `${delay}ms` },
       }),
     ),
@@ -82,10 +135,10 @@ function TypingDots() {
 function Attachments({ attachments }: { attachments: MessageAttachment[] }) {
   return h(
     'div',
-    { className: 'mt-2 flex flex-wrap gap-2' },
+    { className: conversationAttachmentsStyles },
     ...attachments.map((a) =>
       a.type.startsWith('image/')
-        ? h('img', { key: a.id, src: a.url, alt: a.name, className: 'max-h-60 rounded-md border border-border object-contain' })
+        ? h('img', { key: a.id, src: a.url, alt: a.name, className: conversationImageStyles })
         : h(
             'a',
             {
@@ -93,10 +146,10 @@ function Attachments({ attachments }: { attachments: MessageAttachment[] }) {
               href: a.url,
               target: '_blank',
               rel: 'noreferrer',
-              className: 'inline-flex items-center gap-2 rounded-md border border-border bg-background/60 px-2 py-1 text-xs',
+              className: cn(threadAttachmentStyles, conversationAttachmentLinkStyles),
             },
-            '📎 ',
-            a.name,
+            h(Icon, { path: threadIconPaths.attachment, className: threadIconStyles }),
+            h('span', { className: 'min-w-0 truncate' }, a.name),
           ),
     ),
   )
@@ -107,11 +160,10 @@ function MessageBody({ message, emojiArtwork, twemojiBaseUrl }: { message: ChatM
   return h(
     React.Fragment,
     null,
-    message.content ? h(MarkdownRenderer, { content: message.content, size: 'sm', className: chatMd, emojiArtwork, twemojiBaseUrl }) : null,
-    message.attachments && message.attachments.length > 0 ? h(Attachments, { attachments: message.attachments }) : null,
-    message.status === 'error'
-      ? h('div', { className: 'mt-1 text-xs text-destructive', role: 'alert' }, message.error ?? 'Failed to send.')
+    message.content
+      ? h(MarkdownRenderer, { content: message.content, size: 'sm', className: conversationMarkdownStyles, emojiArtwork, twemojiBaseUrl })
       : null,
+    message.attachments && message.attachments.length > 0 ? h(Attachments, { attachments: message.attachments }) : null,
   )
 }
 
@@ -119,18 +171,16 @@ function Reactions({ message, onReact, align }: { message: ChatMessage; onReact:
   if (!message.reactions || message.reactions.length === 0) return null
   return h(
     'div',
-    { className: cn('mt-1 flex flex-wrap gap-1', align === 'end' && 'justify-end') },
+    { className: cn(threadReactionsStyles, align === 'end' && 'justify-end') },
     ...message.reactions.map((r) =>
       h(
         'button',
         {
           key: r.emoji,
           type: 'button',
+          'aria-pressed': r.userReacted,
           onClick: () => onReact(r.emoji),
-          className: cn(
-            'inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-xs',
-            r.userReacted ? 'border-primary bg-primary/10' : 'border-border bg-background',
-          ),
+          className: threadReactionVariants({ reacted: r.userReacted ? 'true' : 'false' }),
         },
         `${r.emoji} ${r.count}`,
       ),
@@ -139,59 +189,93 @@ function Reactions({ message, onReact, align }: { message: ChatMessage; onReact:
 }
 
 function QuotedParent({ parent, onClick }: { parent: ChatMessage; onClick: () => void }) {
-  const snippet = parent.content.length > 80 ? `${parent.content.slice(0, 80)}…` : parent.content
   return h(
     'button',
-    {
-      type: 'button',
-      onClick,
-      className:
-        'mb-1 flex max-w-full items-start gap-2 rounded-md border-l-2 border-primary/50 bg-muted/50 px-2 py-1 text-left text-xs text-muted-foreground hover:bg-muted',
-    },
-    h('span', { className: 'font-medium' }, parent.author.name),
-    h('span', { className: 'truncate' }, snippet),
+    { type: 'button', onClick, className: conversationQuoteStyles },
+    h('span', { className: 'shrink-0 font-medium' }, parent.author.name),
+    h('span', { className: 'min-w-0 truncate' }, getQuoteSnippet(parent.content)),
   )
 }
 
-function HoverActions({
+function MessageActions({
   message,
   conversation,
   isOwn,
   onEdit,
-  onToggleEmojis,
-  align,
 }: {
   message: ChatMessage
   conversation: UseConversationResult
   isOwn: boolean
   onEdit: () => void
-  onToggleEmojis: () => void
-  align: 'start' | 'end'
 }) {
-  const { replyTo, deleteMessage } = conversation
+  const { replyTo, deleteMessage, react } = conversation
+  const [picking, setPicking] = React.useState(false)
+  const rootRef = React.useRef<HTMLDivElement>(null)
+  const reactRef = React.useRef<HTMLButtonElement>(null)
+
+  // A press anywhere else closes the emoji.
+  React.useEffect(() => {
+    if (!picking) return
+    const onPointerDown = (e: PointerEvent) => {
+      if (!rootRef.current?.contains(e.target as Node)) setPicking(false)
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => document.removeEventListener('pointerdown', onPointerDown)
+  }, [picking])
+
+  // The button that had the focus is gone, so the focus goes back to React.
+  function close() {
+    setPicking(false)
+    reactRef.current?.focus()
+  }
+
   return h(
     'div',
     {
-      className: cn(
-        'mt-1 flex items-center gap-3 text-xs text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100',
-        align === 'end' && 'justify-end',
-      ),
+      ref: rootRef,
+      className: conversationActionsVariants({ own: isOwn ? 'true' : 'false', open: picking ? 'true' : 'false' }),
+      onKeyDown: (e: React.KeyboardEvent) => {
+        if (picking && e.key === 'Escape') {
+          e.stopPropagation()
+          close()
+        }
+      },
+      onBlur: (e: React.FocusEvent) => {
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) setPicking(false)
+      },
     },
     // Reply targets this specific message but groups under the originating root.
-    h('button', { type: 'button', className: 'hover:text-foreground', onClick: () => replyTo(message.id) }, 'Reply'),
-    h('button', { type: 'button', className: 'hover:text-foreground', onClick: onToggleEmojis }, 'React'),
-    isOwn ? h('button', { type: 'button', className: 'hover:text-foreground', onClick: onEdit }, 'Edit') : null,
-    isOwn ? h('button', { type: 'button', className: 'hover:text-destructive', onClick: () => deleteMessage(message.id) }, 'Delete') : null,
-  )
-}
-
-function EmojiRow({ onPick, align }: { onPick: (e: string) => void; align: 'start' | 'end' }) {
-  return h(
-    'div',
-    { className: cn('mt-1 flex gap-1', align === 'end' && 'justify-end') },
-    ...QUICK_EMOJIS.map((emoji) =>
-      h('button', { key: emoji, type: 'button', className: 'rounded px-1 text-base hover:bg-accent', onClick: () => onPick(emoji) }, emoji),
+    h('button', { type: 'button', className: conversationActionVariants(), onClick: () => replyTo(message.id) }, 'Reply'),
+    h(
+      'button',
+      { ref: reactRef, type: 'button', className: conversationActionVariants(), 'aria-expanded': picking, onClick: () => setPicking((v) => !v) },
+      'React',
     ),
+    picking
+      ? h(
+          'div',
+          { className: conversationEmojiMenuStyles, role: 'group', 'aria-label': 'Add a reaction' },
+          ...QUICK_EMOJIS.map((emoji) =>
+            h(
+              'button',
+              {
+                key: emoji,
+                type: 'button',
+                className: conversationEmojiButtonStyles,
+                onClick: () => {
+                  react(message.id, emoji)
+                  close()
+                },
+              },
+              emoji,
+            ),
+          ),
+        )
+      : null,
+    isOwn ? h('button', { type: 'button', className: conversationActionVariants(), onClick: onEdit }, 'Edit') : null,
+    isOwn
+      ? h('button', { type: 'button', className: conversationActionVariants({ tone: 'destructive' }), onClick: () => deleteMessage(message.id) }, 'Delete')
+      : null,
   )
 }
 
@@ -204,11 +288,12 @@ function EditField({ message, conversation, onDone }: { message: ChatMessage; co
   }
   return h(
     'div',
-    { className: 'mt-1' },
+    { className: 'w-full' },
     h('textarea', {
-      className: 'w-full resize-none rounded-md border border-border bg-background px-2 py-1 text-sm',
+      className: conversationEditFieldStyles,
       value: draft,
       autoFocus: true,
+      'aria-label': 'Edit message',
       onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setDraft(e.target.value),
       onKeyDown: (e: React.KeyboardEvent) => {
         if (e.key === 'Enter' && !e.shiftKey) {
@@ -220,9 +305,9 @@ function EditField({ message, conversation, onDone }: { message: ChatMessage; co
     }),
     h(
       'div',
-      { className: 'mt-1 flex gap-2 text-xs' },
-      h('button', { type: 'button', className: 'text-primary', onClick: save }, 'Save'),
-      h('button', { type: 'button', className: 'text-muted-foreground', onClick: onDone }, 'Cancel'),
+      { className: 'mt-2 flex justify-end gap-2' },
+      h('button', { type: 'button', className: conversationButtonVariants({ variant: 'ghost', size: 'xs' }), onClick: onDone }, 'Cancel'),
+      h('button', { type: 'button', className: conversationButtonVariants({ size: 'xs' }), onClick: save }, 'Save'),
     ),
   )
 }
@@ -245,12 +330,21 @@ function MessageRow({
   twemojiBaseUrl?: string
 }) {
   const { state, react, openThread } = conversation
-  const [showEmojis, setShowEmojis] = React.useState(false)
   const [editing, setEditing] = React.useState(false)
 
   const isUser = currentUserId ? message.author.id === currentUserId : message.role === 'user'
+  const own = isUser ? 'true' : 'false'
   const replyCount = getReplyCount(state.messages, message.id)
-  const align = isUser ? 'end' : 'start'
+  const body = h(MessageBody, { message, emojiArtwork, twemojiBaseUrl })
+
+  const header = h(
+    'div',
+    { className: conversationMessageHeaderVariants({ own }) },
+    h('span', { className: threadAuthorStyles }, message.author.name),
+    h('span', { className: threadTimestampStyles, title: message.timestamp.toISOString() }, formatTimestamp(message.timestamp)),
+    message.edited ? h('span', { className: threadEditedStyles }, '(edited)') : null,
+    h(MessageActions, { message, conversation, isOwn: isUser, onEdit: () => setEditing(true) }),
+  )
 
   const inner = h(
     React.Fragment,
@@ -259,61 +353,37 @@ function MessageRow({
     editing
       ? h(EditField, { message, conversation, onDone: () => setEditing(false) })
       : isUser
-        ? h('div', { className: 'inline-block rounded-2xl rounded-br-sm bg-primary/10 px-3 py-2 text-left' }, h(MessageBody, { message, emojiArtwork, twemojiBaseUrl }))
-        : h(MessageBody, { message, emojiArtwork, twemojiBaseUrl }),
-    h(Reactions, { message, onReact: (e: string) => react(message.id, e), align }),
+        ? h('div', { className: conversationBubbleStyles }, body)
+        : body,
+    message.status === 'error' ? h('div', { className: conversationErrorStyles, role: 'alert' }, message.error ?? 'Failed to send.') : null,
+    h(Reactions, { message, onReact: (e: string) => react(message.id, e), align: isUser ? 'end' : 'start' }),
     showThreadAffordance && replyCount > 0
       ? h(
           'button',
-          { type: 'button', className: cn('mt-1 text-xs font-medium text-primary hover:underline', align === 'end' && 'self-end'), onClick: () => openThread(message.id) },
-          `💬 ${replyCount} ${replyCount === 1 ? 'reply' : 'replies'}`,
+          { type: 'button', className: conversationRepliesStyles, onClick: () => openThread(message.id) },
+          h(Icon, { path: threadIconPaths.reply, className: threadIconStyles }),
+          `${replyCount} ${replyCount === 1 ? 'reply' : 'replies'}`,
         )
-      : null,
-    h(HoverActions, { message, conversation, isOwn: isUser, onEdit: () => setEditing(true), onToggleEmojis: () => setShowEmojis((v) => !v), align }),
-    showEmojis
-      ? h(EmojiRow, {
-          onPick: (e: string) => {
-            react(message.id, e)
-            setShowEmojis(false)
-          },
-          align,
-        })
       : null,
   )
 
-  // Assistant / system: full-width flat row with avatar + name.
-  if (!isUser) {
-    return h(
-      'div',
-      { className: 'group flex gap-3 rounded-md px-3 py-2 hover:bg-accent/30', role: 'article', 'aria-label': `Message from ${message.author.name}`, 'data-message-id': message.id },
-      h(Avatar, { name: message.author.name, avatarUrl: message.author.avatarUrl }),
-      h(
-        'div',
-        { className: 'min-w-0 flex-1' },
-        h(
-          'div',
-          { className: 'flex items-baseline gap-2' },
-          h('span', { className: 'text-sm font-semibold' }, message.author.name),
-          h('span', { className: 'text-xs text-muted-foreground', title: message.timestamp.toISOString() }, formatTimestamp(message.timestamp)),
-          message.edited ? h('span', { className: 'text-xs text-muted-foreground' }, '(edited)') : null,
-        ),
-        inner,
-      ),
-    )
-  }
-
-  // User: right-aligned bubble column.
   return h(
     'div',
-    { className: 'group flex flex-col items-end px-3 py-1.5', role: 'article', 'aria-label': `Message from ${message.author.name}`, 'data-message-id': message.id },
-    h(
-      'div',
-      { className: 'flex items-baseline gap-2' },
-      message.edited ? h('span', { className: 'text-xs text-muted-foreground' }, '(edited)') : null,
-      h('span', { className: 'text-xs text-muted-foreground', title: message.timestamp.toISOString() }, formatTimestamp(message.timestamp)),
-      h('span', { className: 'text-sm font-semibold' }, message.author.name),
-    ),
-    h('div', { className: 'mt-0.5 flex max-w-[80%] flex-col items-end' }, inner),
+    {
+      className: conversationMessageVariants({ own }),
+      role: 'article',
+      'aria-label': `Message from ${message.author.name}`,
+      'data-message-id': message.id,
+    },
+    // Assistant / system: full-width flat row with avatar + name. User: right-aligned bubble column.
+    isUser
+      ? h(React.Fragment, null, header, h('div', { className: conversationOwnColumnVariants({ editing: editing ? 'true' : 'false' }) }, inner))
+      : h(
+          React.Fragment,
+          null,
+          h(Avatar, { name: message.author.name, avatarUrl: message.author.avatarUrl }),
+          h('div', { className: threadContentStyles }, header, inner),
+        ),
   )
 }
 
@@ -321,46 +391,40 @@ function ConversationSidebar({ conversation }: { conversation: UseConversationRe
   const { state, newConversation, selectConversation, deleteConversation } = conversation
   return h(
     'aside',
-    { className: 'flex w-56 flex-col gap-1 overflow-y-auto border-r border-border bg-muted/20 p-2', 'aria-label': 'Conversations' },
+    { className: conversationListStyles, 'aria-label': 'Conversations' },
     h(
       'button',
-      { type: 'button', className: 'mb-1 w-full rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:opacity-90', onClick: () => newConversation() },
+      { type: 'button', className: cn('mb-1.5 w-full', conversationButtonVariants()), onClick: () => newConversation() },
       '+ New chat',
     ),
-    ...state.conversations.map((conv) =>
-      h(
+    ...state.conversations.map((conv) => {
+      const current = conv.id === state.activeConversationId
+      return h(
         'div',
-        {
-          key: conv.id,
-          role: 'button',
-          'aria-current': conv.id === state.activeConversationId,
-          onClick: () => selectConversation(conv.id),
-          className: cn(
-            'group flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent/60',
-            conv.id === state.activeConversationId && 'bg-accent font-medium',
-          ),
-        },
+        { key: conv.id, className: conversationEntryStyles },
         h(
-          'div',
-          { className: 'min-w-0' },
-          h('div', { className: 'truncate' }, conv.title),
-          h('div', { className: 'truncate text-xs text-muted-foreground' }, formatRelativeTime(conv.updatedAt)),
+          'button',
+          {
+            type: 'button',
+            'aria-current': current ? 'true' : undefined,
+            onClick: () => selectConversation(conv.id),
+            className: conversationEntryButtonVariants({ current: current ? 'true' : 'false' }),
+          },
+          h('span', { className: 'w-full truncate' }, conv.title),
+          h('span', { className: conversationEntryDateStyles }, formatRelativeTime(conv.updatedAt)),
         ),
         h(
           'button',
           {
             type: 'button',
-            className: 'text-xs text-muted-foreground opacity-0 hover:text-destructive group-hover:opacity-100',
+            className: cn(conversationIconButtonVariants({ size: 'xs' }), conversationEntryDeleteStyles),
             'aria-label': `Delete ${conv.title}`,
-            onClick: (e: React.MouseEvent) => {
-              e.stopPropagation()
-              deleteConversation(conv.id)
-            },
+            onClick: () => deleteConversation(conv.id),
           },
-          '✕',
+          h(Icon, { path: conversationIconPaths.close }),
         ),
-      ),
-    ),
+      )
+    }),
   )
 }
 
@@ -373,24 +437,33 @@ function ThreadPanel({ conversation, currentUserId, composer, emojiArtwork, twem
   const target = state.replyTarget && state.replyTarget !== rootId ? findMessage(state.messages, state.replyTarget) : undefined
   return h(
     'aside',
-    { className: 'flex w-80 flex-col border-l border-border', 'aria-label': 'Thread' },
+    { className: conversationThreadStyles, 'aria-label': 'Thread' },
     h(
       'div',
-      { className: 'flex items-center justify-between border-b border-border px-3 py-2' },
-      h('span', { className: 'text-sm font-semibold' }, `Thread · ${messages.length - 1} ${messages.length - 1 === 1 ? 'reply' : 'replies'}`),
-      h('button', { type: 'button', className: 'text-muted-foreground hover:text-foreground', 'aria-label': 'Close thread', onClick: () => conversation.closeThread() }, '✕'),
+      { className: conversationHeaderStyles },
+      h('span', { className: conversationTitleStyles }, `Thread · ${messages.length - 1} ${messages.length - 1 === 1 ? 'reply' : 'replies'}`),
+      h(
+        'button',
+        { type: 'button', className: conversationIconButtonVariants(), 'aria-label': 'Close thread', onClick: () => conversation.closeThread() },
+        h(Icon, { path: conversationIconPaths.close }),
+      ),
     ),
     h(
       'div',
-      { className: 'flex-1 overflow-y-auto p-1' },
-      ...messages.map((m) => h(MessageRow, { key: m.id, message: m, conversation, currentUserId, emojiArtwork, twemojiBaseUrl, showThreadAffordance: false })),
+      { className: conversationMessagesStyles },
+      h(
+        'div',
+        { className: conversationMessageListStyles },
+        ...messages.map((m) => h(MessageRow, { key: m.id, message: m, conversation, currentUserId, emojiArtwork, twemojiBaseUrl, showThreadAffordance: false })),
+      ),
     ),
     target
       ? h(
           'div',
-          { className: 'flex items-center justify-between gap-2 border-t border-border bg-muted/40 px-3 py-1 text-xs text-muted-foreground' },
-          h('span', { className: 'truncate' }, `↳ Replying to ${target.author.name}`),
-          h('button', { type: 'button', className: 'hover:text-foreground', onClick: () => conversation.openThread(rootId) }, 'Reply to thread instead'),
+          { className: conversationTargetStyles },
+          h(Icon, { path: conversationIconPaths.answer, className: threadIconStyles }),
+          h('span', { className: 'min-w-0 flex-1 truncate' }, `Replying to ${target.author.name}`),
+          h('button', { type: 'button', className: conversationTextButtonStyles, onClick: () => conversation.openThread(rootId) }, 'Reply to thread instead'),
         )
       : null,
     composer,
@@ -404,14 +477,15 @@ function ModeToggle({ conversation }: { conversation: UseConversationResult }) {
       'button',
       {
         type: 'button',
+        'aria-pressed': state.threadingMode === mode,
         onClick: () => setThreadingMode(mode),
-        className: cn('rounded px-2 py-0.5 text-xs', state.threadingMode === mode ? 'bg-background shadow-sm' : 'text-muted-foreground'),
+        className: conversationModeOptionVariants({ chosen: state.threadingMode === mode ? 'true' : 'false' }),
       },
       label,
     )
   return h(
     'div',
-    { className: 'inline-flex rounded-md bg-muted p-0.5', role: 'group', 'aria-label': 'Threading mode' },
+    { className: conversationModeStyles, role: 'group', 'aria-label': 'Threading mode' },
     opt('inline', 'Inline'),
     opt('panel', 'Threads'),
   )
@@ -464,37 +538,41 @@ export const Chat = React.forwardRef<HTMLDivElement, ChatProps>(
 
   const body =
     timeline.length === 0
-      ? h('div', { className: 'flex flex-1 items-center justify-center p-6 text-sm text-muted-foreground' }, emptyState ?? 'No messages yet. Say hello 👋')
+      ? h('div', { className: conversationEmptyStyles }, emptyState ?? 'No messages yet. Say hello 👋')
       : h(
           'div',
-          { className: 'flex-1 space-y-0.5 overflow-y-auto p-2' },
-          ...timeline.map((m) =>
-            h(MessageRow, {
-              key: m.id,
-              message: m,
-              conversation,
-              currentUserId,
-              emojiArtwork,
-              twemojiBaseUrl,
-              // Show the "N replies" count on originating messages in BOTH modes.
-              showThreadAffordance: true,
-              // Inline: quote the specific message replied to (falls back to the root).
-              quotedParent: state.threadingMode === 'inline' && m.parentId ? findMessage(state.messages, m.replyToId ?? m.parentId) : undefined,
-            }),
+          { className: conversationMessagesStyles },
+          h(
+            'div',
+            { className: conversationMessageListStyles },
+            ...timeline.map((m) =>
+              h(MessageRow, {
+                key: m.id,
+                message: m,
+                conversation,
+                currentUserId,
+                emojiArtwork,
+                twemojiBaseUrl,
+                // Show the "N replies" count on originating messages in BOTH modes.
+                showThreadAffordance: true,
+                // Inline: quote the specific message replied to (falls back to the root).
+                quotedParent: state.threadingMode === 'inline' && m.parentId ? findMessage(state.messages, m.replyToId ?? m.parentId) : undefined,
+              }),
+            ),
           ),
         )
 
   return h(
     'div',
-    { ref, className: cn('flex h-full min-h-0 overflow-hidden rounded-xl border border-border bg-background', className) },
+    { ref, className: cn(conversationStyles, className) },
     showConversationList ? h(ConversationSidebar, { conversation }) : null,
     h(
       'div',
-      { className: 'flex min-w-0 flex-1 flex-col' },
+      { className: conversationMainStyles },
       h(
         'div',
-        { className: 'flex items-center justify-between border-b border-border px-3 py-2' },
-        h('span', { className: 'truncate text-sm font-semibold' }, activeConv?.title ?? 'Chat'),
+        { className: conversationHeaderStyles },
+        h('span', { className: conversationTitleStyles }, activeConv?.title ?? 'Chat'),
         showModeToggle ? h(ModeToggle, { conversation }) : null,
       ),
       body,

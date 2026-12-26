@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'theme_sweep.dart';
+
 void main() {
   /// What a screen reader gets for the whole control.
   final button = find.descendant(
@@ -244,6 +246,23 @@ void main() {
     expect(focusedRow(tester), 'a');
   });
 
+  testWidgets('the stop follows a focus that did not come by Tab', (
+    tester,
+  ) async {
+    await tester.pumpWidget(rows(RefractionListKind.choice));
+    await tester.pump();
+    FocusNode node(String name) => Focus.of(tester.element(find.text(name)));
+    node('c').requestFocus();
+    await tester.pump();
+    expect(focusedRow(tester), 'c');
+    expect(
+      [
+        for (final name in ['a', 'b', 'c']) node(name).skipTraversal,
+      ],
+      [true, true, false],
+    );
+  });
+
   testWidgets('an arrow with Control is left to the application', (
     tester,
   ) async {
@@ -318,4 +337,126 @@ void main() {
     );
     expect(tester.takeException(), isAssertionError);
   });
+
+  testWidgets('darkens while it is pressed', (tester) async {
+    await tester.pumpWidget(
+      app(RefractionListItem(title: const Text('Ada'), onTap: () {})),
+    );
+    Color? fill() =>
+        (tester
+                    .widget<DecoratedBox>(
+                      find
+                          .descendant(
+                            of: find.byType(RefractionListItem),
+                            matching: find.byType(DecoratedBox),
+                          )
+                          .first,
+                    )
+                    .decoration
+                as BoxDecoration)
+            .color;
+    final finger = await tester.startGesture(
+      tester.getCenter(find.text('Ada')),
+    );
+    await tester.pump();
+    expect(fill(), Color.lerp(colors.muted, colors.foreground, 0.06));
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(fill(), isNull);
+  });
+
+  testWidgets('a row takes its own style, then the group\'s, then the '
+      'theme\'s, then the tokens', (tester) async {
+    const own = Color(0xFF112233);
+    const grouped = Color(0xFF335577);
+    const themed = Color(0xFF445566);
+    final theme = RefractionThemeData.minimalLight();
+    Color? title(String text) =>
+        DefaultTextStyle.of(tester.element(find.text(text))).style.color;
+    Future<void> pump(
+      RefractionThemeData data, [
+      RefractionListItemStyle? group,
+      RefractionListItemStyle? row,
+    ]) => tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: data,
+          child: Scaffold(
+            body: RefractionListItemGroup(
+              kind: RefractionListKind.navigation,
+              style: group,
+              children: [
+                RefractionListItem(
+                  title: const Text('One'),
+                  style: row,
+                  onTap: () {},
+                ),
+                RefractionListItem(
+                  title: const Text('Two'),
+                  density: RefractionListItemDensity.compact,
+                  onTap: () {},
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await pump(theme);
+    expect(title('One'), theme.colors.foreground);
+    expect(tester.getSize(find.byType(RefractionListItem).first).height, 56);
+    expect(tester.getSize(find.byType(RefractionListItem).last).height, 44);
+
+    final data = theme.copyWith(
+      componentStyles: const [
+        RefractionListItemStyle(
+          titleTextStyle: TextStyle(color: themed),
+          minHeight: 80,
+          densities: {
+            RefractionListItemDensity.compact: RefractionListItemStyle(
+              minHeight: 50,
+            ),
+          },
+        ),
+      ],
+    );
+    await pump(data);
+    expect(title('One'), themed);
+    expect(tester.getSize(find.byType(RefractionListItem).first).height, 80);
+    expect(tester.getSize(find.byType(RefractionListItem).last).height, 50);
+
+    await pump(
+      data,
+      const RefractionListItemStyle(titleTextStyle: TextStyle(color: grouped)),
+      const RefractionListItemStyle(titleTextStyle: TextStyle(color: own)),
+    );
+    expect(title('One'), own);
+    expect(title('Two'), grouped);
+  });
+
+  expectReadableInEveryTheme(
+    'list rows',
+    () => RefractionListItemGroup(
+      kind: RefractionListKind.navigation,
+      style: const RefractionListItemStyle(spacing: 24),
+      children: [
+        for (final (selected, emphasized) in [
+          (false, false),
+          (false, true),
+          (true, false),
+          (true, true),
+        ])
+          RefractionListItem(
+            title: const Text('General'),
+            subtitle: const Text('The notes are ready'),
+            meta: const Text('09:41'),
+            trailing: const Text('3'),
+            selected: selected,
+            emphasized: emphasized,
+            onTap: () {},
+          ),
+      ],
+    ),
+  );
 }

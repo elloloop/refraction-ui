@@ -1,9 +1,75 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
-import 'package:flutter/services.dart';
 
-import '../theme/refraction_colors.dart';
+import '../internal/choice_area.dart';
+import '../internal/choice_keys.dart';
+import '../theme/hsl_color.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import '../theme/refraction_theme_data.dart';
+
+/// The look of a [RefractionSwatchPicker], down to the pixel. What a field
+/// leaves out comes from the theme's tokens.
+class RefractionSwatchPickerStyle
+    extends RefractionComponentStyle<RefractionSwatchPickerStyle> {
+  /// The ring around the chosen swatch.
+  final Color? ringColor;
+
+  /// The ring around the swatch under the pointer.
+  final Color? hoverRingColor;
+
+  /// The ring around the swatch that has the keyboard's focus.
+  final Color? focusRingColor;
+
+  /// The line around a swatch, which keeps a colour like that of the page
+  /// from being lost in it.
+  final Color? edgeColor;
+
+  /// The tick. Without it the tick has whichever of the theme's background and
+  /// foreground is seen on the colour.
+  final Color? checkColor;
+
+  /// The width of the rings.
+  final double? ringWidth;
+
+  /// The room between a swatch and its ring.
+  final double? ringGap;
+
+  /// The width and height of a swatch. The tick grows with it.
+  final double? size;
+
+  /// The room between the rings of two swatches.
+  final double? gap;
+
+  /// Creates a style. Everything is optional.
+  const RefractionSwatchPickerStyle({
+    this.ringColor,
+    this.hoverRingColor,
+    this.focusRingColor,
+    this.edgeColor,
+    this.checkColor,
+    this.ringWidth,
+    this.ringGap,
+    this.size,
+    this.gap,
+  });
+
+  @override
+  RefractionSwatchPickerStyle merge(RefractionSwatchPickerStyle? other) {
+    if (other == null) return this;
+    return RefractionSwatchPickerStyle(
+      ringColor: ringColor ?? other.ringColor,
+      hoverRingColor: hoverRingColor ?? other.hoverRingColor,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+      edgeColor: edgeColor ?? other.edgeColor,
+      checkColor: checkColor ?? other.checkColor,
+      ringWidth: ringWidth ?? other.ringWidth,
+      ringGap: ringGap ?? other.ringGap,
+      size: size ?? other.size,
+      gap: gap ?? other.gap,
+    );
+  }
+}
 
 /// One colour offered by a [RefractionSwatchPicker].
 ///
@@ -82,6 +148,9 @@ class RefractionSwatchPicker<T> extends StatefulWidget {
   /// Offers nothing to choose: the swatches are faded and take no input.
   final bool disabled;
 
+  /// The look of this one picker, before the theme's own swatch picker style.
+  final RefractionSwatchPickerStyle? style;
+
   /// Creates a picker of one colour among [options].
   const RefractionSwatchPicker({
     super.key,
@@ -90,6 +159,7 @@ class RefractionSwatchPicker<T> extends StatefulWidget {
     required this.value,
     required this.onChanged,
     this.disabled = false,
+    this.style,
   });
 
   @override
@@ -97,50 +167,13 @@ class RefractionSwatchPicker<T> extends StatefulWidget {
       _RefractionSwatchPickerState<T>();
 }
 
-/// Moves the choice to the next colour, or back to the one before.
-class _MoveIntent extends Intent {
-  final int by;
-  const _MoveIntent(this.by);
-}
-
 class _RefractionSwatchPickerState<T> extends State<RefractionSwatchPicker<T>> {
-  static const double _size = 28;
-  static const double _ringWidth = 2;
-  static const double _ringGap = 2;
-
-  final List<FocusNode> _nodes = [];
-
-  /// The swatch that shows the keyboard's focus ring, if one does.
-  int? _highlighted;
-
-  @override
-  void initState() {
-    super.initState();
-    _matchNodes();
-  }
-
-  @override
-  void didUpdateWidget(RefractionSwatchPicker<T> oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    _matchNodes();
-  }
+  final _keys = ChoiceKeys();
 
   @override
   void dispose() {
-    for (final node in _nodes) {
-      node.dispose();
-    }
+    _keys.dispose();
     super.dispose();
-  }
-
-  /// One focus node for each colour.
-  void _matchNodes() {
-    while (_nodes.length > widget.options.length) {
-      _nodes.removeLast().dispose();
-    }
-    while (_nodes.length < widget.options.length) {
-      _nodes.add(FocusNode(debugLabel: 'swatch ${_nodes.length}'));
-    }
   }
 
   int get _chosen {
@@ -151,139 +184,147 @@ class _RefractionSwatchPickerState<T> extends State<RefractionSwatchPicker<T>> {
   }
 
   void _choose(int index) {
-    if (index != _chosen || widget.options[index].value != widget.value) {
-      widget.onChanged(widget.options[index].value);
-    }
-  }
-
-  void _move(int from, int by) {
-    final count = widget.options.length;
-    final to = (from + by + count) % count;
-    _nodes[to].requestFocus();
-    _choose(to);
+    final value = widget.options[index].value;
+    if (value != widget.value) widget.onChanged(value);
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = RefractionTheme.of(context).data.colors;
+    final data = RefractionTheme.of(context).data;
+    final style = RefractionComponentStyle.resolve(context, widget.style);
+    final gap = style?.gap ?? data.spacingXs;
     final chosen = _chosen;
-    // An arrow moves the way it points, also where the row runs right to left.
-    final forward = Directionality.of(context) == TextDirection.ltr ? 1 : -1;
+    _keys.update(count: widget.options.length, chosen: chosen);
 
     return Semantics(
       container: true,
       explicitChildNodes: true,
       role: SemanticsRole.radioGroup,
       label: widget.label,
-      child: Opacity(
-        opacity: widget.disabled ? 0.5 : 1,
-        child: Wrap(
-          children: [
-            for (var index = 0; index < widget.options.length; index++)
-              _buildSwatch(index, index == chosen, forward, colors),
-          ],
+      child: ChoiceKeyListener(
+        onKeyEvent: (_, event) => _keys.onKey(
+          event,
+          direction: Directionality.of(context),
+          onMove: _choose,
+        ),
+        child: Opacity(
+          opacity: widget.disabled ? data.disabledOpacity : 1,
+          child: Wrap(
+            spacing: gap,
+            runSpacing: gap,
+            children: [
+              for (final (index, option) in widget.options.indexed)
+                MergeSemantics(
+                  child: Semantics(
+                    inMutuallyExclusiveGroup: true,
+                    checked: index == chosen,
+                    enabled: !widget.disabled,
+                    label: option.label,
+                    child: Tooltip(
+                      message: option.label,
+                      excludeFromSemantics: true,
+                      child: ChoiceArea(
+                        disabled: widget.disabled,
+                        focusNode: _keys[index],
+                        onPressed: () => _choose(index),
+                        builder: (context, hovered, focused) => _Swatch(
+                          color: option.color,
+                          chosen: index == chosen,
+                          hovered: hovered,
+                          focused: focused,
+                          data: data,
+                          style: style,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
   }
+}
 
-  Widget _buildSwatch(
-    int index,
-    bool isChosen,
-    int forward,
-    RefractionColors colors,
-  ) {
-    final option = widget.options[index];
-    // Only the chosen swatch is a Tab stop, as with a group of radios.
-    _nodes[index].skipTraversal = !isChosen;
-    final ring = _highlighted == index
-        ? colors.ring
-        : isChosen
-        ? colors.foreground
-        : null;
+/// How one colour looks.
+class _Swatch extends StatelessWidget {
+  final Color color;
+  final bool chosen;
+  final bool hovered;
+  final bool focused;
+  final RefractionThemeData data;
+  final RefractionSwatchPickerStyle? style;
 
-    return Semantics(
-      container: true,
-      excludeSemantics: true,
-      inMutuallyExclusiveGroup: true,
-      checked: isChosen,
-      enabled: !widget.disabled,
-      focusable: !widget.disabled,
-      focused: _nodes[index].hasFocus,
-      label: option.label,
-      onTap: widget.disabled ? null : () => _choose(index),
-      child: Tooltip(
-        message: option.label,
-        excludeFromSemantics: true,
-        child: FocusableActionDetector(
-          focusNode: _nodes[index],
-          enabled: !widget.disabled,
-          mouseCursor: widget.disabled
-              ? SystemMouseCursors.forbidden
-              : SystemMouseCursors.click,
-          // What a screen reader is told follows the focus.
-          onFocusChange: (_) => setState(() {}),
-          onShowFocusHighlight: (shown) => setState(() {
-            if (shown) {
-              _highlighted = index;
-            } else if (_highlighted == index) {
-              _highlighted = null;
-            }
-          }),
-          shortcuts: {
-            const SingleActivator(LogicalKeyboardKey.arrowRight): _MoveIntent(
-              forward,
-            ),
-            const SingleActivator(LogicalKeyboardKey.arrowLeft): _MoveIntent(
-              -forward,
-            ),
-            const SingleActivator(LogicalKeyboardKey.arrowDown):
-                const _MoveIntent(1),
-            const SingleActivator(LogicalKeyboardKey.arrowUp):
-                const _MoveIntent(-1),
-            const SingleActivator(LogicalKeyboardKey.space):
-                const ActivateIntent(),
-          },
-          actions: {
-            _MoveIntent: CallbackAction<_MoveIntent>(
-              onInvoke: (intent) => _move(index, intent.by),
-            ),
-            ActivateIntent: CallbackAction<ActivateIntent>(
-              onInvoke: (_) => _choose(index),
-            ),
-          },
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: widget.disabled
-                ? null
-                : () {
-                    _nodes[index].requestFocus();
-                    _choose(index);
-                  },
-            child: Container(
-              // The ring stands off the swatch, so the gap shows what is behind.
-              padding: const EdgeInsets.all(_ringGap),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: ring ?? Colors.transparent,
-                  width: _ringWidth,
-                ),
+  const _Swatch({
+    required this.color,
+    required this.chosen,
+    required this.hovered,
+    required this.focused,
+    required this.data,
+    required this.style,
+  });
+
+  /// A tick that is seen on [color], which may be any color at all.
+  Color get _checkColor {
+    final colors = data.colors;
+    final fill = Color.alphaBlend(color, colors.background);
+    final light = ColorMath.contrast(colors.background, fill);
+    return light >= 3 || light >= ColorMath.contrast(colors.foreground, fill)
+        ? colors.background
+        : colors.foreground;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = data.colors;
+    final size = style?.size ?? 28;
+    final ringWidth = style?.ringWidth ?? 2;
+    final focusRing = style?.focusRingColor ?? colors.ring;
+    final ring = focused
+        ? focusRing
+        : chosen
+        ? style?.ringColor ?? colors.foreground
+        : hovered
+        ? style?.hoverRingColor ?? colors.mutedForeground.withValues(alpha: 0.6)
+        : Colors.transparent;
+
+    return Container(
+      // The ring stands off the swatch, so the gap shows what is behind.
+      padding: EdgeInsets.all(style?.ringGap ?? 2),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: ring, width: ringWidth),
+      ),
+      // The chosen swatch has a ring already, so the focus also widens it.
+      foregroundDecoration: focused
+          ? BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: focusRing.withValues(alpha: 0.35),
+                width: data.focusRingWidth,
+                strokeAlign: BorderSide.strokeAlignOutside,
               ),
-              child: Container(
-                width: _size,
-                height: _size,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: option.color,
-                ),
-                child: isChosen
-                    ? Icon(Icons.check, size: 16, color: colors.background)
-                    : null,
-              ),
-            ),
+            )
+          : null,
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+        foregroundDecoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(
+            color:
+                style?.edgeColor ?? colors.foreground.withValues(alpha: 0.15),
           ),
         ),
+        child: chosen
+            ? Icon(
+                Icons.check,
+                size: size * 4 / 7,
+                color: style?.checkColor ?? _checkColor,
+              )
+            : null,
       ),
     );
   }

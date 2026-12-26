@@ -18,6 +18,7 @@ export {
   levelBarsVariants,
   levelBarsBarVariants,
   levelBarsColorClasses,
+  levelBarsTokens,
   type LevelBarsColor,
   type LevelBarsInput,
   type LevelBarRect,

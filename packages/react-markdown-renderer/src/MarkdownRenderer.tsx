@@ -2,6 +2,7 @@ import * as React from 'react'
 import { enhanceUnicodeEmojiDisplay } from '@refraction-ui/emoji-picker'
 import {
   createMarkdownRenderer,
+  sanitizeMarkdownHtml,
   proseVariants,
   type MarkdownRendererProps as CoreProps,
   type ComponentDef,
@@ -14,32 +15,12 @@ export interface MarkdownRendererProps {
   content: string
   components?: Record<string, ComponentDef>
   linkResolver?: (url: string) => string
+  /** Gives each heading an id made of its text, so that links and a `TableOfContents` can lead to it. */
+  headingIds?: boolean
   className?: string
   size?: 'sm' | 'default' | 'lg'
   emojiArtwork?: boolean
   twemojiBaseUrl?: string
-}
-
-/**
- * Sanitize HTML to prevent XSS attacks.
- * Strips script tags, on* event attributes, and javascript: URLs.
- */
-function sanitizeHtml(html: string): string {
-  let sanitized = html
-
-  // Remove <script> tags and their contents
-  sanitized = sanitized.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-
-  // Remove standalone <script> opening/closing tags
-  sanitized = sanitized.replace(/<\/?script[^>]*>/gi, '')
-
-  // Remove on* event handler attributes
-  sanitized = sanitized.replace(/\s+on\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-
-  // Remove javascript: URLs from href and src attributes
-  sanitized = sanitized.replace(/(href|src)\s*=\s*["']?\s*javascript\s*:[^"'>]*/gi, '$1=""')
-
-  return sanitized
 }
 
 /**
@@ -49,11 +30,15 @@ function sanitizeHtml(html: string): string {
  * XSS sanitization is applied before rendering via dangerouslySetInnerHTML.
  */
 export const MarkdownRenderer = React.forwardRef<HTMLDivElement, MarkdownRendererProps>(
-  function MarkdownRenderer({ content, components, linkResolver, className, size, emojiArtwork = false, twemojiBaseUrl }, ref) {
-    const coreProps: CoreProps = { content, components, linkResolver }
+  function MarkdownRenderer({ content, components, linkResolver, headingIds, className, size, emojiArtwork = false, twemojiBaseUrl }, ref) {
+    const coreProps: CoreProps = { content, components, linkResolver, headingIds }
     const api = createMarkdownRenderer(coreProps)
     const classes = cn(proseVariants({ size }), className)
-    const sanitizedHtml = sanitizeHtml(api.html)
+    // A block of code scrolls sideways, so the keyboard has to reach it.
+    const sanitizedHtml = sanitizeMarkdownHtml(api.html).replaceAll('<pre>', '<pre tabindex="0">')
+    // React writes the content again for a new object, even with the same text:
+    // that would take away the artwork and what the reader has selected.
+    const html = React.useMemo(() => ({ __html: sanitizedHtml }), [sanitizedHtml])
 
     const ownRef = React.useRef<HTMLDivElement>(null)
     const setRef = React.useCallback((node: HTMLDivElement | null) => {
@@ -74,7 +59,7 @@ export const MarkdownRenderer = React.forwardRef<HTMLDivElement, MarkdownRendere
         ref={setRef}
         className={classes}
         {...api.ariaProps}
-        dangerouslySetInnerHTML={{ __html: sanitizedHtml }}
+        dangerouslySetInnerHTML={html}
       />
     )
   },

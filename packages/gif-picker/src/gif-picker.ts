@@ -334,6 +334,36 @@ export function getGifAspectRatio(item: Pick<GifPickerItem, 'width' | 'height'>)
   return `${width} / ${height}`
 }
 
+/** How many rows of the grid are as high as a column is wide: what a GIF's height is rounded to. */
+const ROWS_PER_COLUMN_WIDTH = 40
+
+/**
+ * Inline styles of the results grid: `columns` of equal width, and rows so fine
+ * that a GIF takes as many as it is high. The container is the scrolling panel.
+ */
+export function getGifGridStyle(columns: number): Record<'gridTemplateColumns' | 'gridAutoRows', string> {
+  return {
+    gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+    gridAutoRows: `minmax(calc(100cqw / ${columns * ROWS_PER_COLUMN_WIDTH}), auto)`,
+  }
+}
+
+/**
+ * Inline styles of the cell at `index`: each column is a stack of its own, so
+ * that GIFs of different shapes leave no holes. The order stays row by row, and
+ * the GIF above or below is the one an arrow key goes to.
+ */
+export function getGifCellStyle(
+  item: Pick<GifPickerItem, 'width' | 'height'>,
+  index: number,
+  columns: number,
+): Record<'gridColumn' | 'gridRow', string> {
+  const ratio = getGifAspectRatio(item) === FALLBACK_ASPECT_RATIO ? 1 : item.width / item.height
+  // One more for the room below it.
+  const rows = Math.ceil(ROWS_PER_COLUMN_WIDTH / ratio) + 1
+  return { gridColumn: String((index % columns) + 1), gridRow: `span ${rows}` }
+}
+
 /**
  * Accessible name of an item's button: the alt text (else the title, else a
  * generic fallback) plus the badge, so status is never conveyed visually only.

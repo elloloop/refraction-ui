@@ -2,7 +2,14 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import * as React from 'react'
 import { renderToString } from 'react-dom/server'
 import { resetIdCounter } from '@refraction-ui/shared'
-import { toastContentClass, toasterClass } from '@refraction-ui/toast'
+import {
+  toastContentClass,
+  toastDescriptionClass,
+  toastIconClass,
+  toastIconPaths,
+  toastTitleClass,
+  toasterClass,
+} from '@refraction-ui/toast'
 import {
   ToastProvider,
   Toaster,
@@ -106,8 +113,8 @@ describe('Toast (React SSR)', () => {
         React.createElement(Toast, { entry }),
       ),
     )
-    expect(html).toContain('border-success/50')
-    expect(html).toContain('from-success/10')
+    expect(html).toContain('border-[color:var(--rfr-toast-success-border,')
+    expect(html).toContain('bg-[image:linear-gradient(var(--rfr-toast-success-bg,')
   })
 
   it('renders error variant classes', () => {
@@ -126,8 +133,8 @@ describe('Toast (React SSR)', () => {
         React.createElement(Toast, { entry }),
       ),
     )
-    expect(html).toContain('border-destructive/50')
-    expect(html).toContain('from-destructive/10')
+    expect(html).toContain('border-[color:var(--rfr-toast-error-border,')
+    expect(html).toContain('bg-[image:linear-gradient(var(--rfr-toast-error-bg,')
   })
 
   it('renders warning variant classes', () => {
@@ -146,8 +153,8 @@ describe('Toast (React SSR)', () => {
         React.createElement(Toast, { entry }),
       ),
     )
-    expect(html).toContain('border-warning/50')
-    expect(html).toContain('from-warning/10')
+    expect(html).toContain('border-[color:var(--rfr-toast-warning-border,')
+    expect(html).toContain('bg-[image:linear-gradient(var(--rfr-toast-warning-bg,')
   })
 
   it('renders dismiss button when onDismiss provided', () => {
@@ -449,9 +456,10 @@ describe('Toast – structure (SSR)', () => {
         React.createElement(Toast, { entry: makeEntry() }),
       ),
     )
-    expect(html).toContain('rounded-lg')
-    expect(html).toContain('p-4')
-    expect(html).toContain('shadow-lg')
+    expect(html).toContain('rounded-[var(--rfr-toast-radius,')
+    expect(html).toContain('px-[var(--rfr-toast-padding-x,')
+    expect(html).toContain('py-[var(--rfr-toast-padding-y,')
+    expect(html).toContain('[box-shadow:var(--rfr-toast-shadow,')
     // Toasts re-enable pointer events inside the pointer-events-none container
     expect(html).toContain('pointer-events-auto')
   })
@@ -464,8 +472,8 @@ describe('Toast – structure (SSR)', () => {
         React.createElement(Toast, { entry: makeEntry() }),
       ),
     )
-    expect(html).toContain('bg-background')
-    expect(html).toContain('text-foreground')
+    expect(html).toContain('bg-[color:var(--rfr-toast-bg,')
+    expect(html).toContain('text-[color:var(--rfr-toast-fg,')
   })
 
   it('renders token classes for the success variant', () => {
@@ -476,8 +484,8 @@ describe('Toast – structure (SSR)', () => {
         React.createElement(Toast, { entry: makeEntry({ variant: 'success' }) }),
       ),
     )
-    expect(html).toContain('from-success/10')
-    expect(html).toContain('text-success')
+    expect(html).toContain('bg-[image:linear-gradient(var(--rfr-toast-success-bg,')
+    expect(html).toContain('text-[color:var(--rfr-toast-success-fg,')
   })
 
   it('renders token classes for the error variant', () => {
@@ -488,8 +496,8 @@ describe('Toast – structure (SSR)', () => {
         React.createElement(Toast, { entry: makeEntry({ variant: 'error' }) }),
       ),
     )
-    expect(html).toContain('from-destructive/10')
-    expect(html).toContain('text-destructive')
+    expect(html).toContain('bg-[image:linear-gradient(var(--rfr-toast-error-bg,')
+    expect(html).toContain('text-[color:var(--rfr-toast-error-fg,')
   })
 
   it('renders token classes for the warning variant', () => {
@@ -500,8 +508,8 @@ describe('Toast – structure (SSR)', () => {
         React.createElement(Toast, { entry: makeEntry({ variant: 'warning' }) }),
       ),
     )
-    expect(html).toContain('from-warning/10')
-    expect(html).toContain('text-warning')
+    expect(html).toContain('bg-[image:linear-gradient(var(--rfr-toast-warning-bg,')
+    expect(html).toContain('text-[color:var(--rfr-toast-warning-fg,')
   })
 
   it('dismiss button is type="button" and shows the × glyph', () => {
@@ -543,6 +551,43 @@ describe('Toast – structure (SSR)', () => {
       ),
     )
     expect(html).toContain('id="my-toast"')
+  })
+})
+
+describe('Toast – icon (SSR)', () => {
+  const toastHtml = (part: Partial<ToastEntry>) =>
+    renderToString(
+      React.createElement(Toast, {
+        entry: { id: 'icon', message: 'Saved', variant: 'default', duration: 0, createdAt: 0, ...part },
+      }),
+    )
+
+  it('draws the shape of each status in front of the text, hidden from assistive technology', () => {
+    for (const variant of ['success', 'error', 'warning'] as const) {
+      const html = toastHtml({ variant })
+      expect(html).toContain(`<path d="${toastIconPaths[variant]}"`)
+      expect(html).toMatch(/<span class="[^"]*" aria-hidden="true" data-rfr-toast-icon="">/)
+      expect(html.indexOf('<svg')).toBeLessThan(html.indexOf('Saved'))
+    }
+  })
+
+  it('draws none for a toast without a status', () => {
+    expect(toastHtml({ variant: 'default' })).not.toContain('data-rfr-toast-icon')
+  })
+
+  it('draws the icon it is given in place of the one of the variant', () => {
+    for (const variant of ['success', 'default'] as const) {
+      const html = toastHtml({ variant, icon: React.createElement('b', null, '★') })
+      expect(html).toContain('<b>★</b></span>')
+      expect(html).not.toContain('<svg')
+      expect(html).toContain(toastIconClass.split(' ')[0])
+    }
+  })
+
+  it('draws none when the caller drops it', () => {
+    for (const icon of [false, null]) {
+      expect(toastHtml({ variant: 'error', icon })).not.toContain('data-rfr-toast-icon')
+    }
   })
 })
 
@@ -597,7 +642,7 @@ describe('Toast – title, action and controls (SSR)', () => {
   it('renders the title and the message under it', () => {
     const html = renderToastHtml({ ...base, title: 'Archived' })
     expect(html).toContain(
-      '<div class="min-w-0 flex-1 break-words"><div class="text-sm font-semibold">Archived</div><div class="text-sm opacity-90">One conversation moved to the archive</div></div>',
+      `<div class="min-w-0 flex-1 break-words"><div class="${toastTitleClass}">Archived</div><div class="${toastDescriptionClass}">One conversation moved to the archive</div></div>`,
     )
   })
 
@@ -609,7 +654,7 @@ describe('Toast – title, action and controls (SSR)', () => {
 
   it('renders the action as a type="button" with its label and a focus-visible ring', () => {
     const html = renderToastHtml({ ...base, action: { label: 'Undo', onClick: () => {} } })
-    expect(html).toMatch(/<button type="button" class="[^"]*focus-visible:ring-2[^"]*">Undo<\/button>/)
+    expect(html).toMatch(/<button type="button" class="[^"]*focus-visible:\[outline:2px_solid_[^"]*">Undo<\/button>/)
   })
 
   it('puts the action before the dismiss button', () => {
@@ -622,7 +667,7 @@ describe('Toast – title, action and controls (SSR)', () => {
 
   it('gives the dismiss button a focus-visible ring and hides its glyph from assistive technology', () => {
     const html = renderToastHtml(base, { onDismiss: () => {} })
-    expect(html).toMatch(/<button type="button" class="[^"]*focus-visible:ring-2[^"]*" aria-label="Dismiss">/)
+    expect(html).toMatch(/<button type="button" class="[^"]*focus-visible:\[outline:2px_solid_[^"]*" aria-label="Dismiss">/)
     expect(html).toContain('<span aria-hidden="true">×</span>')
   })
 

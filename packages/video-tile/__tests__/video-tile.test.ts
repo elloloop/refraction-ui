@@ -11,6 +11,11 @@ import {
   videoTileAvatarFallbackClass,
   videoTileAvatarCircleClass,
   videoTileNameChipClass,
+  videoTileBadgeVariants,
+  videoTileMicIconClass,
+  videoTileReactionBadgeClass,
+  videoTileSpeakingIconClass,
+  videoTileTokens,
 } from '../src/index.js'
 
 describe('getInitials', () => {
@@ -128,8 +133,8 @@ describe('videoTileDefaultLabels', () => {
 
 describe('styles', () => {
   it('draws the speaking edge with the success token and the pin edge with primary', () => {
-    expect(videoTileEdgeVariants({ emphasis: 'speaking' })).toContain('border-success')
-    expect(videoTileEdgeVariants({ emphasis: 'pinned' })).toContain('border-primary')
+    expect(videoTileEdgeVariants({ emphasis: 'speaking' })).toContain('border-[color:var(--rfr-video-tile-edge-speaking,hsl(var(--success)))]')
+    expect(videoTileEdgeVariants({ emphasis: 'pinned' })).toContain('border-[color:var(--rfr-video-tile-edge-pinned,hsl(var(--primary)))]')
     expect(videoTileEdgeVariants({ emphasis: 'none' })).toContain('border-transparent')
   })
 
@@ -153,11 +158,33 @@ describe('styles', () => {
   })
 
   it('sizes the avatar to the space above the name chip, so a short tile never overlaps them', () => {
-    // The chip sits at bottom-2 and is under 1.5rem tall; the avatar area ends 2rem up.
+    // The chip sits at bottom-2 and is 1.5rem tall; the avatar area ends 2rem up.
     expect(videoTileNameChipClass).toContain('bottom-2')
     expect(videoTileAvatarFallbackClass).toContain('bottom-8')
     expect(videoTileAvatarFallbackClass).not.toContain('inset-0')
     expect(videoTileAvatarCircleClass).toContain('h-full')
-    expect(videoTileAvatarCircleClass).toContain('max-h-16')
+    expect(videoTileAvatarCircleClass).toContain('max-h-[var(--rfr-video-tile-avatar-size,clamp(4rem,36cqh,7rem))]')
+    // It is never moved further down than the room below it.
+    expect(videoTileAvatarCircleClass).toContain('[translate:0_clamp(0px,calc((100cqh_-_var(--rfr-video-tile-avatar-size,clamp(4rem,36cqh,7rem)))/2),1rem)]')
+  })
+
+  it('gives everything on the picture a fill of its own, to be read on any picture', () => {
+    expect(videoTileNameChipClass).toContain('bg-[var(--rfr-video-tile-name-bg,hsl(var(--background)/0.9))]')
+    expect(videoTileBadgeVariants({ tone: 'pinned' })).toContain('hsl(var(--background)/0.9)')
+    expect(videoTileBadgeVariants({ tone: 'hand' })).toContain('hsl(var(--warning))')
+    expect(videoTileReactionBadgeClass).toContain('hsl(var(--background)/0.9)')
+  })
+
+  it('writes status on the chip in the readable text tones', () => {
+    expect(videoTileMicIconClass).toContain('--destructive-text')
+    expect(videoTileSpeakingIconClass).toContain('--success-text')
+  })
+
+  it('lists what a brand can set', () => {
+    expect(videoTileTokens.name).toBe('video-tile')
+    for (const token of Object.values(videoTileTokens.tokens)) {
+      expect(token.variable).toMatch(/^--rfr-video-tile-/)
+      expect(token.description).not.toBe('')
+    }
   })
 })

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { createNavbar } from '../src/navbar.js'
 import { navbarVariants, navLinkVariants } from '../src/navbar.styles.js'
+import * as exported from '../src/navbar.styles.js'
 
 describe('createNavbar', () => {
   it('provides navigation ARIA props', () => {
@@ -35,18 +36,18 @@ describe('navbarVariants', () => {
 
   it('applies solid variant', () => {
     const classes = navbarVariants({ variant: 'solid' })
-    expect(classes).toContain('bg-background')
+    expect(classes).toContain('bg-[var(--rfr-navbar-bg,hsl(var(--background)))]')
     expect(classes).not.toContain('backdrop-blur')
   })
 })
 
 describe('navLinkVariants', () => {
   it('applies active styles', () => {
-    expect(navLinkVariants({ active: 'true' })).toContain('text-foreground')
+    expect(navLinkVariants({ active: 'true' })).toContain('text-[color:var(--rfr-nav-fg-current,hsl(var(--accent-foreground)))]')
   })
 
   it('applies inactive styles', () => {
-    expect(navLinkVariants({ active: 'false' })).toContain('text-muted-foreground')
+    expect(navLinkVariants({ active: 'false' })).toContain('text-[color:var(--rfr-nav-fg,hsl(var(--muted-foreground)))]')
   })
 })
 
@@ -74,11 +75,9 @@ describe('createNavbar - path matching', () => {
   })
 
   it('does not match partial segment prefix (e.g. /doc does not match /docs)', () => {
-    // startsWith('/doc') would be true for '/docs/api', which is by design
-    // but let's verify the exact behavior
     const api = createNavbar({ currentPath: '/documents/123' })
     expect(api.isActive('/documents')).toBe(true)
-    expect(api.isActive('/doc')).toBe(true) // startsWith behavior
+    expect(api.isActive('/doc')).toBe(false) // startsWith behavior
   })
 
   it('defaults currentPath to "/" when not provided', () => {
@@ -148,16 +147,32 @@ describe('navbarVariants - all variants', () => {
 describe('navLinkVariants - additional', () => {
   it('default (no args) applies inactive styles', () => {
     const classes = navLinkVariants()
-    expect(classes).toContain('text-muted-foreground')
+    expect(classes).toContain('text-[color:var(--rfr-nav-fg,hsl(var(--muted-foreground)))]')
   })
 
   it('all states include transition-colors', () => {
-    expect(navLinkVariants({ active: 'true' })).toContain('transition-colors')
-    expect(navLinkVariants({ active: 'false' })).toContain('transition-colors')
+    expect(navLinkVariants({ active: 'true' })).toContain('transition-[color,background-color]')
+    expect(navLinkVariants({ active: 'false' })).toContain('transition-[color,background-color]')
   })
 
-  it('all states include text-sm and font-medium base', () => {
-    expect(navLinkVariants({ active: 'true' })).toContain('text-sm')
-    expect(navLinkVariants({ active: 'true' })).toContain('font-medium')
+  it('all states include the text size; the current one is heavier than the rest', () => {
+    expect(navLinkVariants({ active: 'true' })).toContain('text-[length:var(--rfr-nav-font-size,var(--font-size-sm,0.875rem))]')
+    expect(navLinkVariants({ active: 'false' })).toContain('text-[length:var(--rfr-nav-font-size,var(--font-size-sm,0.875rem))]')
+    expect(navLinkVariants({ active: 'false' })).toContain('[font-weight:var(--rfr-nav-font-weight,500)]')
+    expect(navLinkVariants({ active: 'true' })).toContain('[font-weight:var(--rfr-nav-font-weight-current,600)]')
+  })
+})
+
+describe('navbarTokens', () => {
+  it('reads every custom property it declares, with the fallback it declares', () => {
+    const classes = [
+      ...Object.values(exported).filter((value) => typeof value === 'string'),
+      ...(['solid', 'blur', 'gradient', 'transparent'] as const).map((variant) => navbarVariants({ variant })),
+      ...(['true', 'false'] as const).map((active) => navLinkVariants({ active })),
+    ].join(' ')
+    for (const { variable, fallback } of Object.values(exported.navbarTokens.tokens)) {
+      // A class writes a space of the value as an underscore.
+      expect(classes).toContain(`var(${variable},${fallback.replaceAll(' ', '_')})`)
+    }
   })
 })

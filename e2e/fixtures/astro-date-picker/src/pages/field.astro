@@ -1,0 +1,76 @@
+---
+import { DatePicker, createDefaultDatePresets } from '../../../../../packages/astro-meta/dist/astro-date-picker/index.ts'
+import '../../../../../.storybook/tokens.css'
+import '../../../../../.storybook/preview.css'
+
+const presets = createDefaultDatePresets()
+const spanish = createDefaultDatePresets({
+  labels: { today: 'Hoy', tomorrow: 'Mañana', nextWeek: 'La próxima semana' },
+})
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Astro date picker</title>
+  </head>
+  <body>
+    <main class="mx-auto max-w-2xl p-8">
+      <h1 class="text-2xl font-semibold">Astro date picker</h1>
+      <form class="mt-8 space-y-8">
+        <div class="space-y-2">
+          <label for="due" class="block text-sm font-medium">Due date</label>
+          <DatePicker id="due" name="due" presets={presets} />
+        </div>
+
+        <div class="space-y-2">
+          <label for="window" class="block text-sm font-medium">Delivery window</label>
+          <DatePicker id="window" name="window" minDate="2026-10-18" maxDate="2026-10-31" />
+        </div>
+
+        <div class="space-y-2">
+          <label for="meeting" class="block text-sm font-medium">Meeting</label>
+          <DatePicker id="meeting" name="meeting" showTime value="2026-10-01T14:30" />
+        </div>
+
+        <div class="space-y-2" lang="es">
+          <label for="entrega" class="block text-sm font-medium">Fecha de entrega</label>
+          <DatePicker
+            id="entrega"
+            name="entrega"
+            locale="es"
+            value="2026-10-12"
+            presets={spanish}
+            presetsLabel="Atajos de fecha"
+            labels={{ chooseDate: 'Elegir fecha', previousMonth: 'Mes anterior', nextMonth: 'Mes siguiente' }}
+          />
+        </div>
+
+        <button type="submit">Send</button>
+        <button type="reset">Reset</button>
+      </form>
+      <p>Changes: <output id="changes"></output></p>
+      <p>Sent: <output id="sent"></output></p>
+      <button type="button" id="open">Open the dialog</button>
+      <dialog id="dialog" class="m-auto overflow-hidden rounded-lg p-6">
+        <label for="inside" class="block text-sm font-medium">First day</label>
+        <DatePicker id="inside" />
+      </dialog>
+    </main>
+    <script>
+      const changes = document.getElementById('changes')!
+      document.addEventListener('rfr-date-change', (event) => {
+        changes.append(`${(event as CustomEvent<{ iso: string }>).detail.iso.slice(0, 10)} `)
+      })
+      document.getElementById('open')!.addEventListener('click', () => {
+        ;(document.getElementById('dialog') as HTMLDialogElement).showModal()
+      })
+      document.querySelector('form')!.addEventListener('submit', (event) => {
+        event.preventDefault()
+        const sent = new FormData(event.target as HTMLFormElement)
+        document.getElementById('sent')!.textContent = [...sent].map(([name, value]) => `${name}=${value}`).join(' ')
+      })
+    </script>
+  </body>
+</html>

@@ -2,7 +2,34 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'opened.dart';
+import 'theme_sweep.dart';
+
 void main() {
+  for (final side in RefractionSheetSide.values) {
+    expectReadableInEveryTheme(
+      'a sheet at the ${side.name}',
+      () => Opened(
+        (context) => RefractionSheet.show<void>(
+          context: context,
+          side: side,
+          showDragHandle: true,
+          title: const Text('Filters'),
+          description: const Text('Show only what matters now.'),
+          content: const Text('Nothing is hidden.'),
+          actions: [
+            RefractionButton(
+              variant: RefractionButtonVariant.outline,
+              onPressed: () {},
+              child: const Text('Reset'),
+            ),
+            RefractionButton(onPressed: () {}, child: const Text('Apply')),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget buildApp(Widget child) {
     return RefractionTheme(
       data: RefractionThemeData.light(),
@@ -413,7 +440,7 @@ void main() {
         await tester.pumpAndSettle();
 
         final material = tester.widget<Material>(find.byType(Material).last);
-        expect(material.color, RefractionThemeData.light().colors.background);
+        expect(material.color, RefractionThemeData.light().colors.popover);
       });
 
       testWidgets('Inner container matches background color and border', (
@@ -449,7 +476,7 @@ void main() {
         );
 
         final decoration = container.decoration as BoxDecoration;
-        expect(decoration.color, RefractionThemeData.light().colors.background);
+        expect(decoration.color, RefractionThemeData.light().colors.popover);
         expect(decoration.border, isNotNull);
       });
 
@@ -480,4 +507,134 @@ void main() {
       });
     });
   }
+
+  Future<Container> panel(
+    WidgetTester tester, {
+    RefractionThemeData? data,
+    RefractionSheetStyle? style,
+    RefractionSheetSide side = RefractionSheetSide.bottom,
+    double? width,
+    bool still = false,
+  }) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        key: UniqueKey(),
+        builder: (context, app) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: still),
+          child: RefractionTheme(
+            data: data ?? RefractionThemeData.light(),
+            child: app!,
+          ),
+        ),
+        home: Scaffold(
+          body: Opened(
+            (context) => RefractionSheet.show<void>(
+              context: context,
+              side: side,
+              style: style,
+              width: width,
+              title: const Text('Title'),
+              content: const Text('Sheet Content'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    if (!still) await tester.pumpAndSettle();
+    return tester.widget<Container>(find.byType(Container).first);
+  }
+
+  testWidgets('a style beats the theme style, which beats the tokens', (
+    tester,
+  ) async {
+    const own = Color(0xFF112233);
+    const themed = Color(0xFF445566);
+    final light = RefractionThemeData.light();
+    BoxDecoration box(Container panel) => panel.decoration! as BoxDecoration;
+
+    var drawn = box(await panel(tester));
+    expect(drawn.color, light.colors.popover);
+    expect(
+      drawn.borderRadius,
+      BorderRadius.vertical(top: Radius.circular(light.radiusSheet)),
+    );
+
+    final data = light.copyWith(
+      componentStyles: const [
+        RefractionSheetStyle(background: themed, radius: 5, height: 111),
+      ],
+    );
+    final container = await panel(tester, data: data);
+    drawn = box(container);
+    expect(drawn.color, themed);
+    expect(
+      drawn.borderRadius,
+      const BorderRadius.vertical(top: Radius.circular(5)),
+    );
+    expect(container.constraints!.maxHeight, 111);
+
+    drawn = box(
+      await panel(
+        tester,
+        data: data,
+        style: const RefractionSheetStyle(background: own),
+      ),
+    );
+    expect(drawn.color, own);
+    expect(
+      drawn.borderRadius,
+      const BorderRadius.vertical(top: Radius.circular(5)),
+    );
+  });
+
+  testWidgets('on a narrow screen a strip of the page stays in view', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final container = await panel(tester, side: RefractionSheetSide.right);
+    expect(container.constraints!.maxWidth, 360 * 0.85);
+  });
+
+  testWidgets('it stays clear of a notch and of the keyboard', (tester) async {
+    tester.view.physicalSize = const Size(800, 600);
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(top: 40, bottom: 20);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 200);
+    addTearDown(tester.view.reset);
+    await panel(tester, side: RefractionSheetSide.right);
+    expect(tester.getTopLeft(find.text('Title')).dy, greaterThan(40));
+    await panel(tester);
+    expect(tester.getBottomLeft(find.byType(Container).first).dy, 400);
+  });
+
+  testWidgets('it is there at once when the system asks for less motion', (
+    tester,
+  ) async {
+    await panel(tester, still: true);
+    expect(tester.hasRunningAnimations, isFalse);
+    expect(find.text('Sheet Content'), findsOneWidget);
+  });
+
+  testWidgets('let go early, it glides back to its edge', (tester) async {
+    await panel(tester, side: RefractionSheetSide.right, width: 400);
+    final text = find.text('Sheet Content');
+    final rest = tester.getTopLeft(text).dx;
+    final drag = await tester.startGesture(tester.getCenter(text));
+    await drag.moveBy(const Offset(30, 0));
+    await drag.moveBy(const Offset(60, 0));
+    await tester.pump();
+    final pulled = tester.getTopLeft(text).dx;
+    expect(pulled, greaterThan(rest + 50));
+    // Held still, so that it is no fling.
+    await tester.pump(const Duration(seconds: 1));
+    await drag.up();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.getTopLeft(text).dx, inExclusiveRange(rest, pulled));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(text).dx, rest);
+  });
 }

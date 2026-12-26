@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import type { Meta, StoryObj } from '@storybook/react'
 import { LocationSelector } from '@refraction-ui/react-location-selector'
 
@@ -49,10 +49,43 @@ export const Controlled: Story = {
         />
         <p className="mt-4 text-sm text-muted-foreground">
           Selected:{' '}
-          <code className="rounded bg-muted px-1 font-mono text-xs">{country}</code> /{' '}
-          <code className="rounded bg-muted px-1 font-mono text-xs">{language}</code>
+          <code className="rounded-sm bg-muted px-1 font-mono text-xs">{country}</code> /{' '}
+          <code className="rounded-sm bg-muted px-1 font-mono text-xs">{language}</code>
         </p>
       </div>
     )
   },
+}
+
+/** Side by side, in a narrow column, and with each field short of room. */
+export const Everything: Story = {
+  render: () => (
+    <div className="space-y-8">
+      <LocationSelector className="w-[28rem]" />
+      <LocationSelector defaultCountry="GB" defaultLanguage="es" className="w-[28rem]" />
+      <LocationSelector defaultCountry="FR" defaultLanguage="fr" className="w-60 sm:flex-col!" />
+      <LocationSelector defaultCountry="GB" className="w-52" />
+    </div>
+  ),
+}
+
+/** A brand's own fields, from custom properties alone. */
+export const Branded: Story = {
+  render: () => (
+    <div
+      className="w-[36rem]"
+      style={{
+        '--rfr-location-selector-radius': '0px',
+        '--rfr-location-selector-height': '3rem',
+        '--rfr-location-selector-padding-x': '1rem',
+        '--rfr-location-selector-font-size': '1rem',
+        '--rfr-location-selector-border': 'hsl(var(--foreground))',
+        '--rfr-location-selector-border-width': '2px',
+        '--rfr-location-selector-icon-fg': 'hsl(var(--foreground))',
+        '--rfr-location-selector-shadow': 'none',
+      } as CSSProperties}
+    >
+      <LocationSelector />
+    </div>
+  ),
 }

@@ -1,24 +1,22 @@
 import { CATEGORY_COUNT, categoryVariableNames } from './themes/categories.js'
 
 /**
- * One categorical colour as Tailwind's nested shape, so it yields
- * `bg-category-N`, `bg-category-N-wash` and `text-category-N-foreground`.
+ * Categorical palette (issue #593), 1..CATEGORY_COUNT: `bg-category-N`,
+ * `bg-category-N-wash` and `text-category-N-foreground`. Flat, because
+ * Tailwind 4 drops a key `1` that has others under it, and with it the classes.
  * The fallbacks are an already contrast-checked neutral pair
  * (muted-foreground / muted / foreground), so a consumer stylesheet that
  * predates the palette still renders a readable chip.
  */
-function categoryColor(index: number) {
-  const vars = categoryVariableNames(index)
-  return {
-    DEFAULT: `hsl(var(${vars.dot}, var(--muted-foreground)))`,
-    wash: `hsl(var(${vars.wash}, var(--muted)))`,
-    foreground: `hsl(var(${vars.foreground}, var(--foreground)))`,
-  }
-}
-
-/** Categorical palette (issue #593), keyed 1..CATEGORY_COUNT. */
-const category: Record<number, ReturnType<typeof categoryColor>> = Object.fromEntries(
-  Array.from({ length: CATEGORY_COUNT }, (_, i) => [i + 1, categoryColor(i + 1)]),
+const category: Record<string, string> = Object.fromEntries(
+  Array.from({ length: CATEGORY_COUNT }, (_, i) => i + 1).flatMap((n) => {
+    const vars = categoryVariableNames(n)
+    return [
+      [`${n}`, `hsl(var(${vars.dot}, var(--muted-foreground)))`],
+      [`${n}-wash`, `hsl(var(${vars.wash}, var(--muted)))`],
+      [`${n}-foreground`, `hsl(var(${vars.foreground}, var(--foreground)))`],
+    ]
+  }),
 )
 
 /** Semantic color tokens mapped to CSS custom properties */
@@ -30,6 +28,9 @@ export const colors = {
   primary: {
     DEFAULT: 'hsl(var(--primary))',
     foreground: 'hsl(var(--primary-foreground))',
+    // `*-text` is the colour as words or an icon on a surface; the plain colour
+    // is a fill, and is often too close to the surface to read.
+    text: 'hsl(var(--primary-text, var(--primary)))',
     // Interaction depth (issue #485) — fall back to DEFAULT is intentional:
     // consumers on older stylesheets that lack these vars keep the base look.
     hover: 'hsl(var(--primary-hover, var(--primary)))',
@@ -47,11 +48,11 @@ export const colors = {
   secondary: { DEFAULT: 'hsl(var(--secondary))', foreground: 'hsl(var(--secondary-foreground))' },
   muted: { DEFAULT: 'hsl(var(--muted))', foreground: 'hsl(var(--muted-foreground))' },
   accent: { DEFAULT: 'hsl(var(--accent))', foreground: 'hsl(var(--accent-foreground))' },
-  destructive: { DEFAULT: 'hsl(var(--destructive))', foreground: 'hsl(var(--destructive-foreground))' },
-  success: { DEFAULT: 'hsl(var(--success))', foreground: 'hsl(var(--success-foreground))' },
-  warning: { DEFAULT: 'hsl(var(--warning))', foreground: 'hsl(var(--warning-foreground))' },
-  info: { DEFAULT: 'hsl(var(--info))', foreground: 'hsl(var(--info-foreground))' },
-  pending: { DEFAULT: 'hsl(var(--pending))', foreground: 'hsl(var(--pending-foreground))' },
+  destructive: { DEFAULT: 'hsl(var(--destructive))', foreground: 'hsl(var(--destructive-foreground))', text: 'hsl(var(--destructive-text, var(--destructive)))' },
+  success: { DEFAULT: 'hsl(var(--success))', foreground: 'hsl(var(--success-foreground))', text: 'hsl(var(--success-text, var(--success)))' },
+  warning: { DEFAULT: 'hsl(var(--warning))', foreground: 'hsl(var(--warning-foreground))', text: 'hsl(var(--warning-text, var(--warning)))' },
+  info: { DEFAULT: 'hsl(var(--info))', foreground: 'hsl(var(--info-foreground))', text: 'hsl(var(--info-text, var(--info)))' },
+  pending: { DEFAULT: 'hsl(var(--pending))', foreground: 'hsl(var(--pending-foreground))', text: 'hsl(var(--pending-text, var(--pending)))' },
   neutral: { DEFAULT: 'hsl(var(--neutral))', foreground: 'hsl(var(--neutral-foreground))' },
   // Extended status roles (issue #485) — default to the existing status hues
   positive: {

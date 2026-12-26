@@ -463,3 +463,46 @@ describe('intrinsic size from the loaded image', () => {
     expect(img().style.height).toBe('600px')
   })
 })
+
+describe('while an image loads, and when it does not', () => {
+  const failing = () => {
+    act(() => {
+      img().dispatchEvent(new Event('error'))
+    })
+  }
+  const spinner = () => dialog()!.querySelector('.animate-spin')
+
+  it('shows a sign of loading, hidden from screen readers, until the image is there', () => {
+    render(<ImageViewer images={images} defaultOpen />)
+    expect(spinner()!.closest('[aria-hidden="true"]')).not.toBeNull()
+    act(() => {
+      img().dispatchEvent(new Event('load'))
+    })
+    expect(spinner()).toBeNull()
+    press('ArrowRight')
+    expect(spinner()).not.toBeNull()
+  })
+
+  it('says what a broken image would have shown, and does not zoom it', () => {
+    render(<ImageViewer images={images} defaultOpen />)
+    press('+')
+    failing()
+    expect(dialog()!.querySelector('img')).toBeNull()
+    expect(spinner()).toBeNull()
+    expect(stage().textContent).toBe('First')
+    expect(query('[data-zoomed]').getAttribute('data-zoomed')).toBe('false')
+    expect(button('Zoom in').getAttribute('aria-disabled')).toBe('true')
+    press('+')
+    wheel({ deltaY: -300, clientX: 400, clientY: 300 })
+    expect(query('[data-zoomed]').getAttribute('data-zoomed')).toBe('false')
+  })
+
+  it('goes on to the next image, and tries a broken one again on the way back', () => {
+    render(<ImageViewer images={images} defaultOpen />)
+    failing()
+    press('ArrowRight')
+    expect(img().alt).toBe('Second')
+    press('ArrowLeft')
+    expect(img().alt).toBe('First')
+  })
+})

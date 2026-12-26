@@ -21,24 +21,25 @@ const spanish = createDefaultDatePresets({
 
       <div class="space-y-2">
         <label for="due" class="block text-sm font-medium">Due date</label>
-        <DatePicker id="due" name="due" presets={presets} />
+        <DatePicker native id="due" name="due" presets={presets} />
         <p>Last change: <output id="due-change"></output></p>
       </div>
 
       <div class="space-y-2">
         <label for="window" class="block text-sm font-medium">Delivery window</label>
         <!-- Local date-times without a zone, so the bounds are the same days wherever the server runs. -->
-        <DatePicker id="window" presets={presets} minDate="2026-10-18T12:00" maxDate="2026-10-31T12:00" />
+        <DatePicker native id="window" presets={presets} minDate="2026-10-18T12:00" maxDate="2026-10-31T12:00" />
       </div>
 
       <div class="space-y-2">
         <label for="meeting" class="block text-sm font-medium">Meeting</label>
-        <DatePicker id="meeting" showTime value="2026-10-01T14:30" presets={presets} />
+        <DatePicker native id="meeting" showTime value="2026-10-01T14:30" presets={presets} />
       </div>
 
       <div class="space-y-2" lang="es">
         <label for="entrega" class="block text-sm font-medium">Fecha de entrega</label>
         <DatePicker
+          native
           id="entrega"
           presets={[...spanish, { id: 'in-two-weeks', label: 'En dos semanas', days: 14 }]}
           presetsLabel="Atajos de fecha"

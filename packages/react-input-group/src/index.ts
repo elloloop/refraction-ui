@@ -16,4 +16,5 @@ export {
   inputGroupAddonVariants,
   inputGroupButtonVariants,
   inputGroupTokens,
+  inputGroupTextVariants,
 } from '@refraction-ui/input-group'

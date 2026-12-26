@@ -1,8 +1,16 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../data/emoji_data.dart';
-import '../theme/refraction_colors.dart';
-import '../theme/refraction_theme.dart';
+import '../internal/focus_ring.dart';
+import '../internal/label_tooltip.dart';
+import '../internal/menu_look.dart';
+import '../internal/pressable.dart';
+import '../internal/roving_grid.dart';
+import '../theme/refraction_component_style.dart';
+import 'dropdown_menu.dart';
+import 'input.dart';
 
 // The emoji model + dataset are defined once in `lib/src/data/*` and shared
 // by the composer's shortcode resolver, so a picker selection and a
@@ -12,6 +20,80 @@ export '../data/emoji_data.dart';
 
 /// A special, non-Unicode tab surfaced alongside the emoji categories.
 enum _SpecialTab { recents, stickers }
+
+/// The look of a [RefractionEmojiPicker]. The picker is a menu with a search
+/// field: what [menu] leaves out comes from the theme's [RefractionMenuStyle],
+/// what [search] leaves out from its [RefractionInputStyle], and the rest from
+/// its tokens.
+///
+/// ```dart
+/// RefractionEmojiPickerStyle(
+///   menu: RefractionMenuStyle(borderRadius: BorderRadius.circular(20)),
+///   cellSize: 44,
+/// )
+/// ```
+class RefractionEmojiPickerStyle
+    extends RefractionComponentStyle<RefractionEmojiPickerStyle> {
+  /// The surface, the headings, and the fill of the open tab and of the emoji
+  /// under the pointer.
+  final RefractionMenuStyle? menu;
+
+  /// The search field.
+  final RefractionInputStyle? search;
+
+  /// The height of a tab. By default that of a menu row.
+  final double? tabHeight;
+
+  /// How large the emoji on a tab is drawn.
+  final double? tabEmojiSize;
+
+  /// The fill of a closed tab under the pointer.
+  final Color? tabHoverBackground;
+
+  /// What the emoji on a closed tab is drawn through. By default it is grey, so
+  /// that the open one stands out.
+  final ColorFilter? tabFilter;
+
+  /// The least width and height of the cell of an emoji. As many as fit are
+  /// side by side.
+  final double? cellSize;
+
+  /// The least width and height of the cell of a sticker.
+  final double? stickerCellSize;
+
+  /// The height of the emoji under the tabs, in a picker that does not fill the
+  /// height it is given.
+  final double? gridHeight;
+
+  /// Creates a style. Everything is optional.
+  const RefractionEmojiPickerStyle({
+    this.menu,
+    this.search,
+    this.tabHeight,
+    this.tabEmojiSize,
+    this.tabHoverBackground,
+    this.tabFilter,
+    this.cellSize,
+    this.stickerCellSize,
+    this.gridHeight,
+  });
+
+  @override
+  RefractionEmojiPickerStyle merge(RefractionEmojiPickerStyle? other) {
+    if (other == null) return this;
+    return RefractionEmojiPickerStyle(
+      menu: menu?.merge(other.menu) ?? other.menu,
+      search: search?.merge(other.search) ?? other.search,
+      tabHeight: tabHeight ?? other.tabHeight,
+      tabEmojiSize: tabEmojiSize ?? other.tabEmojiSize,
+      tabHoverBackground: tabHoverBackground ?? other.tabHoverBackground,
+      tabFilter: tabFilter ?? other.tabFilter,
+      cellSize: cellSize ?? other.cellSize,
+      stickerCellSize: stickerCellSize ?? other.stickerCellSize,
+      gridHeight: gridHeight ?? other.gridHeight,
+    );
+  }
+}
 
 /// A full-featured emoji picker: the complete Unicode set, category tabs with
 /// animated switching, ranked search, recents, and a delightful press/hover
@@ -74,6 +156,9 @@ class RefractionEmojiPicker extends StatefulWidget {
   /// free-floating popover with unbounded height.
   final bool fillHeight;
 
+  /// The look of this one picker, before the theme's own.
+  final RefractionEmojiPickerStyle? style;
+
   const RefractionEmojiPicker({
     super.key,
     this.onSelect,
@@ -86,6 +171,7 @@ class RefractionEmojiPicker extends StatefulWidget {
     this.emojiSize = 22,
     this.width = 320,
     this.fillHeight = false,
+    this.style,
   });
 
   @override
@@ -93,10 +179,16 @@ class RefractionEmojiPicker extends StatefulWidget {
 }
 
 class _RefractionEmojiPickerState extends State<RefractionEmojiPicker> {
-  // One easing family, shared with the composer (issue #426 §7.10).
-  static const Duration _switchBase = Duration(milliseconds: 180);
-  static const Duration _switchReduced = Duration(milliseconds: 90);
-  static const Curve _curve = Curves.easeOutCubic;
+  static const _recentsIcon = EmojiEntry(
+    emoji: '🕘',
+    name: 'Recently used',
+    category: EmojiCategory.objects,
+  );
+  static const _stickersIcon = EmojiEntry(
+    emoji: '🎟️',
+    name: 'Stickers',
+    category: EmojiCategory.activities,
+  );
 
   late String _searchQuery;
   EmojiCategory _activeCategory = EmojiCategory.smileys;
@@ -175,199 +267,176 @@ class _RefractionEmojiPickerState extends State<RefractionEmojiPicker> {
     });
   }
 
-  Duration _switchDuration(bool reduceMotion) =>
-      reduceMotion ? _switchReduced : _switchBase;
-
   @override
   Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context);
-    final colors = theme.colors;
-    final reduceMotion = MediaQuery.of(context).disableAnimations;
-
-    return Container(
-      width: widget.width,
-      decoration: BoxDecoration(
-        color: colors.popover,
-        borderRadius: BorderRadius.circular(theme.borderRadius + 4),
-        border: Border.all(color: colors.border),
-        boxShadow: theme.data.heavyShadow,
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        mainAxisSize: widget.fillHeight ? MainAxisSize.max : MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _buildSearchBar(colors),
-          _buildTabStrip(theme, colors, reduceMotion),
-          _wrapBody(
-            AnimatedSwitcher(
-              duration: _switchDuration(reduceMotion),
-              switchInCurve: _curve,
-              switchOutCurve: _curve,
-              // Opacity-only cross-fade — never a slide/scale (keeps reduced
-              // motion honest per issue #426 §7.10).
-              transitionBuilder: (child, animation) =>
-                  FadeTransition(opacity: animation, child: child),
-              layoutBuilder: (currentChild, previousChildren) => Stack(
-                alignment: Alignment.topCenter,
-                children: [...previousChildren, ?currentChild],
-              ),
-              child: KeyedSubtree(
-                key: ValueKey(_switcherKey()),
-                child: _buildBody(theme, colors),
-              ),
+    final style = RefractionComponentStyle.resolve(context, widget.style);
+    return MenuStyleScope(
+      style: style?.menu,
+      child: Builder(
+        builder: (context) {
+          final look = MenuLook.of(context);
+          return Container(
+            width: widget.width,
+            decoration: look.surface(),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              mainAxisSize: widget.fillHeight
+                  ? MainAxisSize.max
+                  : MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildSearch(look, style),
+                _buildTabs(look, style),
+                _wrapBody(
+                  style,
+                  AnimatedSwitcher(
+                    duration: motionOf(context),
+                    switchInCurve: look.theme.motionCurve,
+                    switchOutCurve: look.theme.motionCurve,
+                    // Only the opacity changes; nothing slides.
+                    transitionBuilder: (child, animation) =>
+                        FadeTransition(opacity: animation, child: child),
+                    layoutBuilder: (currentChild, previousChildren) => Stack(
+                      alignment: Alignment.topCenter,
+                      children: [...previousChildren, ?currentChild],
+                    ),
+                    child: KeyedSubtree(
+                      key: ValueKey(_switcherKey()),
+                      child: _buildBody(look, style),
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ),
-        ],
+          );
+        },
       ),
     );
   }
 
   /// Fills the remaining height inside a bounded parent, or clamps to a fixed
   /// grid height when free-floating.
-  Widget _wrapBody(Widget body) {
-    if (widget.fillHeight) return Expanded(child: body);
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxHeight: 256, minHeight: 256),
-      child: body,
-    );
-  }
+  Widget _wrapBody(RefractionEmojiPickerStyle? style, Widget body) =>
+      widget.fillHeight
+      ? Expanded(child: body)
+      : SizedBox(height: style?.gridHeight ?? 256, child: body);
 
+  /// Typing changes the results in place; only another tab fades.
   String _switcherKey() {
-    if (_searching) return 'search:$_searchQuery';
+    if (_searching) return 'search';
     if (_activeSpecial != null) return 'special:${_activeSpecial!.name}';
     return 'cat:${_activeCategory.name}';
   }
 
-  Widget _buildSearchBar(RefractionColors colors) {
-    return Container(
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: colors.border)),
-      ),
-      child: Row(
-        children: [
-          Padding(
-            padding: const EdgeInsetsDirectional.only(start: 12),
-            child: Icon(Icons.search, size: 18, color: colors.mutedForeground),
-          ),
-          Expanded(
-            child: TextField(
-              controller: _searchController,
-              onChanged: _setSearch,
-              style: TextStyle(color: colors.popoverForeground, fontSize: 14),
-              decoration: InputDecoration(
-                hintText: 'Search emoji',
-                hintStyle: TextStyle(color: colors.mutedForeground),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 10,
+  Widget _buildSearch(MenuLook look, RefractionEmojiPickerStyle? style) {
+    return Padding(
+      padding: EdgeInsets.all(look.theme.spacingSm),
+      child: RefractionInput(
+        controller: _searchController,
+        onChanged: _setSearch,
+        placeholder: 'Search emoji',
+        leadingIcon: const Icon(Icons.search),
+        style: style?.search,
+        suffix: _searching
+            ? Pressable(
+                onPressed: () {
+                  _searchController.clear();
+                  _setSearch('');
+                },
+                builder: (context, hovered, focused) => Container(
+                  foregroundDecoration: focusRing(
+                    shown: focused,
+                    color: look.ringColor,
+                    width: look.theme.focusRingWidth,
+                    borderRadius: BorderRadius.circular(look.theme.radiusSm),
+                  ),
+                  child: Icon(
+                    Icons.close,
+                    semanticLabel: 'Clear search',
+                    color: hovered ? look.foreground : null,
+                  ),
                 ),
-                border: InputBorder.none,
-                isDense: true,
-              ),
-            ),
-          ),
-          if (_searching)
-            IconButton(
-              icon: Icon(Icons.close, size: 16, color: colors.mutedForeground),
-              splashRadius: 16,
-              onPressed: () {
-                _searchController.clear();
-                _setSearch('');
-              },
-            ),
-        ],
+              )
+            : null,
       ),
     );
   }
 
-  Widget _buildTabStrip(
-    RefractionTheme theme,
-    RefractionColors colors,
-    bool reduceMotion,
-  ) {
-    final tabs = <Widget>[
+  Widget _buildTabs(MenuLook look, RefractionEmojiPickerStyle? style) {
+    final tabs = [
       if (_recentEmojis.isNotEmpty)
-        _buildTab(
-          theme: theme,
-          colors: colors,
-          reduceMotion: reduceMotion,
-          glyph: '🕘',
-          label: 'Recently used',
-          active: !_searching && _activeSpecial == _SpecialTab.recents,
-          onTap: () => _setSpecial(_SpecialTab.recents),
+        (
+          entry: _recentsIcon,
+          active: _activeSpecial == _SpecialTab.recents,
+          open: () => _setSpecial(_SpecialTab.recents),
         ),
-      for (final cat in EmojiCategory.values)
-        _buildTab(
-          theme: theme,
-          colors: colors,
-          reduceMotion: reduceMotion,
-          glyph: EmojiData.categoryIcons[cat]!,
-          label: EmojiData.categoryLabels[cat]!,
-          active:
-              !_searching && _activeSpecial == null && _activeCategory == cat,
-          onTap: () => _setCategory(cat),
+      for (final category in EmojiCategory.values)
+        (
+          entry: EmojiEntry(
+            emoji: EmojiData.categoryIcons[category]!,
+            name: EmojiData.categoryLabels[category]!,
+            category: category,
+          ),
+          active: _activeSpecial == null && _activeCategory == category,
+          open: () => _setCategory(category),
         ),
       if (widget.stickers.isNotEmpty)
-        _buildTab(
-          theme: theme,
-          colors: colors,
-          reduceMotion: reduceMotion,
-          glyph: '🎟️',
-          label: 'Stickers',
-          active: !_searching && _activeSpecial == _SpecialTab.stickers,
-          onTap: () => _setSpecial(_SpecialTab.stickers),
+        (
+          entry: _stickersIcon,
+          active: _activeSpecial == _SpecialTab.stickers,
+          open: () => _setSpecial(_SpecialTab.stickers),
         ),
     ];
+    final height = style?.tabHeight ?? look.itemHeight;
+    final size = style?.tabEmojiSize ?? 18;
 
-    return Container(
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: colors.border)),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-      child: Scrollbar(
-        controller: _tabScrollController,
-        child: SingleChildScrollView(
-          controller: _tabScrollController,
-          scrollDirection: Axis.horizontal,
-          child: Row(children: tabs),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTab({
-    required RefractionTheme theme,
-    required RefractionColors colors,
-    required bool reduceMotion,
-    required String glyph,
-    required String label,
-    required bool active,
-    required VoidCallback onTap,
-  }) {
-    return Semantics(
-      button: true,
+    Widget tab(EmojiEntry entry, bool active, VoidCallback open) => _Cell(
+      label: entry.name,
+      tooltip: entry.name,
       selected: active,
-      label: label,
-      child: Tooltip(
-        message: label,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(theme.borderRadius),
-          child: AnimatedContainer(
-            duration: reduceMotion ? Duration.zero : _switchBase,
-            curve: _curve,
-            width: 34,
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            margin: const EdgeInsets.symmetric(horizontal: 1),
-            decoration: BoxDecoration(
-              color: active ? colors.accent : Colors.transparent,
-              borderRadius: BorderRadius.circular(theme.borderRadius),
+      onPressed: open,
+      look: look,
+      fill: active ? look.activeBackground : null,
+      hoverFill: active
+          ? look.activeBackground
+          : style?.tabHoverBackground ?? look.theme.colors.muted,
+      hoverScale: 1,
+      child: active
+          ? widget.emojiRenderer(context, entry, size)
+          : ColorFiltered(
+              colorFilter: style?.tabFilter ?? _grey,
+              child: widget.emojiRenderer(context, entry, size),
             ),
-            child: Text(
-              glyph,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 18, height: 1.0),
+    );
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: look.separatorColor)),
+      ),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          look.theme.spacingSm,
+          0,
+          look.theme.spacingSm,
+          look.theme.spacingSm,
+        ),
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            controller: _tabScrollController,
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final (:entry, :active, :open) in tabs)
+                  SizedBox(
+                    // They share the width, and scroll once that is too little.
+                    width: math.max(
+                      size + look.theme.spacingSm,
+                      constraints.maxWidth / tabs.length,
+                    ),
+                    height: height,
+                    child: tab(entry, active && !_searching, open),
+                  ),
+              ],
             ),
           ),
         ),
@@ -375,214 +444,275 @@ class _RefractionEmojiPickerState extends State<RefractionEmojiPicker> {
     );
   }
 
-  Widget _buildBody(RefractionTheme theme, RefractionColors colors) {
+  Widget _buildBody(MenuLook look, RefractionEmojiPickerStyle? style) {
     if (!_searching && _activeSpecial == _SpecialTab.stickers) {
-      return _buildStickerBody(theme, colors);
+      return _buildStickers(look, style);
     }
     final emojis = _visibleEmojis();
     if (emojis.isEmpty) {
-      return _buildEmpty(
-        colors,
+      return MenuEmpty(
         _searching ? 'No emoji match "$_searchQuery"' : 'Nothing here yet',
       );
     }
-    final header = _searching
-        ? null
-        : (_activeSpecial == _SpecialTab.recents
+    final grid = _Grid(
+      // Other results start at the top.
+      key: ValueKey(_searching ? _searchQuery : null),
+      count: emojis.length,
+      cellSize: style?.cellSize ?? 36,
+      gap: 2,
+      padding: EdgeInsets.fromLTRB(
+        look.theme.spacingSm,
+        _searching ? look.theme.spacingSm : 0,
+        look.theme.spacingSm,
+        look.theme.spacingSm,
+      ),
+      cell: (context, index, focusNode) {
+        final entry = emojis[index];
+        return _Cell(
+          key: ValueKey(entry.emoji),
+          label: entry.name,
+          tooltip: ':${entry.shortcode}:',
+          focusNode: focusNode,
+          onPressed: () => _select(entry),
+          look: look,
+          hoverFill: look.activeBackground,
+          child: widget.emojiRenderer(context, entry, widget.emojiSize),
+        );
+      },
+    );
+    if (_searching) return grid;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        MenuHeading(
+          _activeSpecial == _SpecialTab.recents
               ? 'Recently used'
-              : EmojiData.categoryLabels[_activeCategory]!);
-    return _buildGrid(theme, colors, emojis, header);
-  }
-
-  Widget _buildGrid(
-    RefractionTheme theme,
-    RefractionColors colors,
-    List<EmojiEntry> emojis,
-    String? header,
-  ) {
-    return CustomScrollView(
-      slivers: [
-        if (header != null)
-          SliverToBoxAdapter(child: _sectionHeader(colors, header)),
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-          sliver: SliverGrid(
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 8,
-              mainAxisSpacing: 2,
-              crossAxisSpacing: 2,
-            ),
-            delegate: SliverChildBuilderDelegate(
-              (context, index) => _EmojiCell(
-                key: ValueKey(emojis[index].emoji),
-                entry: emojis[index],
-                theme: theme,
-                renderer: widget.emojiRenderer,
-                size: widget.emojiSize,
-                onTap: () => _select(emojis[index]),
-              ),
-              childCount: emojis.length,
-            ),
-          ),
+              : EmojiData.categoryLabels[_activeCategory]!,
+          inset: look.padding.left,
         ),
+        Expanded(child: grid),
       ],
     );
   }
 
-  Widget _buildStickerBody(RefractionTheme theme, RefractionColors colors) {
+  Widget _buildStickers(MenuLook look, RefractionEmojiPickerStyle? style) {
     final stickers = widget.stickers;
-    if (stickers.isEmpty) {
-      return _buildEmpty(colors, 'No stickers yet');
-    }
-    return GridView.builder(
-      padding: const EdgeInsets.all(8),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 4,
-        mainAxisSpacing: 6,
-        crossAxisSpacing: 6,
-      ),
-      itemCount: stickers.length,
-      itemBuilder: (context, index) {
+    if (stickers.isEmpty) return const MenuEmpty('No stickers yet');
+    return _Grid(
+      count: stickers.length,
+      cellSize: style?.stickerCellSize ?? 64,
+      gap: look.theme.spacingXs,
+      padding: EdgeInsets.all(look.theme.spacingSm),
+      cell: (context, index, focusNode) {
         final sticker = stickers[index];
-        return Semantics(
-          button: true,
+        return _Cell(
           label: sticker.label,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(theme.borderRadius),
-            onTap: () => widget.onStickerSelect?.call(sticker),
-            child: Center(
-              child:
-                  sticker.builder?.call(context, 48) ??
-                  Text(
-                    sticker.glyph ?? '🎟️',
-                    style: const TextStyle(fontSize: 40),
-                  ),
-            ),
-          ),
+          focusNode: focusNode,
+          onPressed: () => widget.onStickerSelect?.call(sticker),
+          look: look,
+          hoverFill: look.activeBackground,
+          hoverScale: 1.05,
+          child:
+              sticker.builder?.call(context, 48) ??
+              Text(
+                sticker.glyph ?? '🎟️',
+                // token-check: allow a sticker is a picture, not text
+                style: const TextStyle(fontSize: 40, height: 1),
+                textScaler: TextScaler.noScaling,
+              ),
         );
       },
     );
   }
-
-  Widget _sectionHeader(RefractionColors colors, String text) => Padding(
-    padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-    child: Text(
-      text,
-      style: TextStyle(
-        fontSize: 12,
-        fontWeight: FontWeight.w600,
-        color: colors.mutedForeground,
-      ),
-    ),
-  );
-
-  Widget _buildEmpty(RefractionColors colors, String text) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Text(
-        text,
-        textAlign: TextAlign.center,
-        style: TextStyle(fontSize: 13, color: colors.mutedForeground),
-      ),
-    ),
-  );
 }
 
-/// A single emoji cell with a delightful press (scale-down) + hover feel.
-///
-/// The press scale is suppressed under reduced motion; hover/splash feedback
-/// remains so the affordance never feels dead.
-class _EmojiCell extends StatefulWidget {
-  final EmojiEntry entry;
-  final RefractionTheme theme;
-  final EmojiRenderer renderer;
-  final double size;
-  final VoidCallback onTap;
+/// Greyscale at half the contrast, so that a black emoji is grey as well and
+/// can be seen on a dark surface.
+const _grey = ColorFilter.matrix([
+  0.1063, 0.3576, 0.0361, 0, 63.75, //
+  0.1063, 0.3576, 0.0361, 0, 63.75, //
+  0.1063, 0.3576, 0.0361, 0, 63.75, //
+  0, 0, 0, 1, 0, //
+]);
 
-  const _EmojiCell({
+/// A grid of buttons that scrolls and is one stop for the Tab key. It keeps the
+/// focus of its own cells, so that it can fade out while another one fades in.
+class _Grid extends StatefulWidget {
+  final int count;
+  final double cellSize;
+  final double gap;
+  final EdgeInsets padding;
+  final Widget Function(BuildContext context, int index, FocusNode focusNode)
+  cell;
+
+  const _Grid({
     super.key,
-    required this.entry,
-    required this.theme,
-    required this.renderer,
-    required this.size,
-    required this.onTap,
+    required this.count,
+    required this.cellSize,
+    required this.gap,
+    required this.padding,
+    required this.cell,
   });
 
   @override
-  State<_EmojiCell> createState() => _EmojiCellState();
+  State<_Grid> createState() => _GridState();
 }
 
-class _EmojiCellState extends State<_EmojiCell> {
+class _GridState extends State<_Grid> {
+  final _focus = RovingGridFocus();
+  final _scroll = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.resize(widget.count);
+  }
+
+  @override
+  void didUpdateWidget(_Grid oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _focus.resize(widget.count);
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Brings the first or the last cell near, which is not built while it is far
+  /// away. The others are at most one row from the one with the focus.
+  void _reveal(int index) {
+    final position = _scroll.position;
+    if (index == 0) position.jumpTo(position.minScrollExtent);
+    if (index == widget.count - 1) position.jumpTo(position.maxScrollExtent);
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final room = constraints.maxWidth - widget.padding.horizontal;
+      final columns = math.max(
+        1,
+        (room + widget.gap) ~/ (widget.cellSize + widget.gap),
+      );
+      return Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        includeSemantics: false,
+        onKeyEvent: (_, event) => _focus.onKey(
+          event,
+          columns: columns,
+          direction: Directionality.of(context),
+          reveal: _reveal,
+        ),
+        child: GridView.builder(
+          controller: _scroll,
+          padding: widget.padding,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: columns,
+            mainAxisSpacing: widget.gap,
+            crossAxisSpacing: widget.gap,
+          ),
+          itemCount: widget.count,
+          itemBuilder: (context, index) =>
+              widget.cell(context, index, _focus[index]),
+        ),
+      );
+    },
+  );
+}
+
+/// A tab, an emoji or a sticker: a picture to press. The fill stays where it
+/// is; the picture grows under the pointer and gives way to a press, unless the
+/// person asked for less motion.
+class _Cell extends StatefulWidget {
+  final String label;
+  final String? tooltip;
+  final bool? selected;
+  final FocusNode? focusNode;
+  final VoidCallback onPressed;
+  final MenuLook look;
+  final Color? fill;
+  final Color hoverFill;
+  final double hoverScale;
+  final Widget child;
+
+  const _Cell({
+    super.key,
+    required this.label,
+    this.tooltip,
+    this.selected,
+    this.focusNode,
+    required this.onPressed,
+    required this.look,
+    this.fill,
+    required this.hoverFill,
+    this.hoverScale = 1.15,
+    required this.child,
+  });
+
+  @override
+  State<_Cell> createState() => _CellState();
+}
+
+class _CellState extends State<_Cell> {
   bool _pressed = false;
+
+  void _press(bool pressed) => setState(() => _pressed = pressed);
 
   @override
   Widget build(BuildContext context) {
-    final colors = widget.theme.colors;
-    final reduceMotion = MediaQuery.of(context).disableAnimations;
-    final scale = (_pressed && !reduceMotion) ? 0.82 : 1.0;
-    return Semantics(
-      button: true,
-      label: widget.entry.name,
-      child: Tooltip(
-        message: ':${widget.entry.shortcode}:',
-        waitDuration: const Duration(milliseconds: 500),
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            onTapDown: (_) => setState(() => _pressed = true),
-            onTapUp: (_) => setState(() => _pressed = false),
-            onTapCancel: () => setState(() => _pressed = false),
-            onTap: widget.onTap,
-            child: AnimatedScale(
-              scale: scale,
-              duration: const Duration(milliseconds: 90),
-              curve: Curves.easeOutCubic,
-              child: _HoverHighlight(
-                color: colors.accent,
-                radius: widget.theme.borderRadius,
-                child: Center(
-                  child: widget.renderer(context, widget.entry, widget.size),
+    final look = widget.look;
+    final motion = motionOf(context);
+    final still = MediaQuery.disableAnimationsOf(context);
+    return LabelTooltip(
+      label: widget.tooltip ?? widget.label,
+      child: Listener(
+        onPointerDown: (_) => _press(true),
+        onPointerUp: (_) => _press(false),
+        onPointerCancel: (_) => _press(false),
+        child: Pressable(
+          focusNode: widget.focusNode,
+          onPressed: widget.onPressed,
+          builder: (context, hovered, focused) => Semantics(
+            label: widget.label,
+            selected: widget.selected,
+            child: AnimatedContainer(
+              duration: motion,
+              curve: look.theme.motionCurve,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: hovered
+                    ? widget.hoverFill
+                    : widget.fill ?? widget.hoverFill.withValues(alpha: 0),
+                borderRadius: look.itemBorderRadius,
+              ),
+              foregroundDecoration: focusRing(
+                shown: focused,
+                color: look.ringColor,
+                width: look.theme.focusRingWidth,
+                borderRadius: look.itemBorderRadius,
+                gap: -look.theme.focusRingWidth,
+              ),
+              child: ExcludeSemantics(
+                child: AnimatedScale(
+                  scale: still
+                      ? 1
+                      : _pressed
+                      ? 0.85
+                      : hovered
+                      ? widget.hoverScale
+                      : 1,
+                  duration: motion,
+                  curve: look.theme.motionCurve,
+                  child: widget.child,
                 ),
               ),
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// A lightweight hover background (cheaper than an InkWell per cell across a
-/// 1800-entry grid; avoids a Material ancestor requirement).
-class _HoverHighlight extends StatefulWidget {
-  final Widget child;
-  final Color color;
-  final double radius;
-
-  const _HoverHighlight({
-    required this.child,
-    required this.color,
-    required this.radius,
-  });
-
-  @override
-  State<_HoverHighlight> createState() => _HoverHighlightState();
-}
-
-class _HoverHighlightState extends State<_HoverHighlight> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: _hovered ? widget.color : Colors.transparent,
-          borderRadius: BorderRadius.circular(widget.radius),
-        ),
-        child: widget.child,
       ),
     );
   }

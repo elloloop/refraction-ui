@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
+import 'theme_sweep.dart';
+
 Widget app(
   Widget child, {
   TextDirection direction = TextDirection.ltr,
@@ -283,5 +285,146 @@ void main() {
       greaterThan(tester.getCenter(find.text('Accept')).dx),
     );
     await tester.pumpWidget(const SizedBox());
+  });
+
+  expectReadableInEveryTheme(
+    'a ringing call and one whose time is up',
+    () => Wrap(
+      children: [
+        for (final left in const [Duration(seconds: 25), Duration.zero])
+          for (final kind in RefractionIncomingCallKind.values)
+            RefractionIncomingCallCard(
+              key: ValueKey((left, kind)),
+              callerName: 'Ada Lovelace',
+              kind: kind,
+              detail: 'Design review',
+              timeout: const Duration(seconds: 30),
+              remaining: left,
+              autofocus: false,
+              onTimeout: () {},
+              onAccept: () {},
+              onDecline: () {},
+            ),
+      ],
+    ),
+    size: const Size(900, 900),
+  );
+
+  testWidgets('puts the buttons side by side, or below each other', (
+    tester,
+  ) async {
+    Rect button(String label) => tester.getRect(
+      find
+          .ancestor(of: find.text(label), matching: find.byType(DecoratedBox))
+          .first,
+    );
+    Future<void> pump(
+      String decline,
+      String accept, [
+      TextDirection direction = TextDirection.ltr,
+    ]) => tester.pumpWidget(
+      app(
+        // A dialog asks what is in it for its height.
+        IntrinsicHeight(
+          child: RefractionIncomingCallCard(
+            callerName: 'Ada',
+            declineLabel: decline,
+            acceptLabel: accept,
+            onAccept: () {},
+            onDecline: () {},
+          ),
+        ),
+        direction: direction,
+      ),
+    );
+
+    for (final direction in TextDirection.values) {
+      await pump('No', 'Yes', direction);
+      final (no, yes) = (button('No'), button('Yes'));
+      expect(no.top, yes.top);
+      expect(no.width, yes.width);
+      expect(no.left < yes.left, direction == TextDirection.ltr);
+    }
+
+    await pump('Send to voicemail', 'Yes');
+    final (no, yes) = (button('Send to voicemail'), button('Yes'));
+    expect(yes.top, no.bottom + 12);
+    expect(yes.left, no.left);
+    expect(yes.width, no.width);
+    expect(yes.width, 352 - 2 * 24);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a style beats the theme style, which beats the tokens', (
+    tester,
+  ) async {
+    final light = RefractionThemeData.minimalLight();
+    final themed = light.copyWith(
+      componentStyles: [
+        RefractionIncomingCallCardStyle(
+          background: light.colors.secondary,
+          acceptColor: light.colors.info,
+          width: 300,
+        ),
+      ],
+    );
+    Future<void> pump(
+      RefractionThemeData data, [
+      RefractionIncomingCallCardStyle? style,
+    ]) => tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: RefractionTheme(
+            data: data,
+            child: Scaffold(
+              body: Center(
+                child: RefractionIncomingCallCard(
+                  callerName: 'Ada Lovelace',
+                  autofocus: false,
+                  onAccept: () {},
+                  onDecline: () {},
+                  style: style,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final cardFinder = find.byType(RefractionIncomingCallCard);
+    BoxDecoration box(Finder finder) =>
+        tester.widget<Container>(finder).decoration! as BoxDecoration;
+    BoxDecoration surface() => box(
+      find.descendant(of: cardFinder, matching: find.byType(Container)).first,
+    );
+    BoxDecoration accept() => box(
+      find
+          .ancestor(of: find.text('Accept'), matching: find.byType(Container))
+          .first,
+    );
+
+    await pump(light);
+    expect(surface().color, light.colors.card);
+    expect(accept().color, light.colors.success);
+    expect(tester.getSize(cardFinder).width, 352);
+
+    await pump(themed);
+    await tester.pumpAndSettle();
+    expect(surface().color, light.colors.secondary);
+    expect(accept().color, light.colors.info);
+    expect(tester.getSize(cardFinder).width, 300);
+
+    await pump(
+      themed,
+      RefractionIncomingCallCardStyle(
+        background: light.colors.muted,
+        acceptColor: light.colors.primary,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(surface().color, light.colors.muted);
+    expect(accept().color, light.colors.primary);
+    expect(tester.getSize(cardFinder).width, 300);
   });
 }

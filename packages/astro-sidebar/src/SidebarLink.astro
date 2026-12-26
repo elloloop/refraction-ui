@@ -1,0 +1,32 @@
+---
+import {
+  getSidebarInitial,
+  sidebarIconClass,
+  sidebarItemVariants,
+  sidebarLabelClass,
+  type SidebarItem,
+} from '@refraction-ui/sidebar'
+import { cn } from '@refraction-ui/shared'
+
+/** The link of one entry, for Sidebar.astro alone. */
+interface Props {
+  item: SidebarItem
+  active: 'true' | 'false' | 'within'
+  collapsed: boolean
+  class?: string
+}
+
+const { item, active, collapsed, class: className } = Astro.props
+const Icon = (item.icon ?? (collapsed ? getSidebarInitial(item.label) : undefined)) as any
+---
+
+<a
+  href={item.href}
+  class={cn(sidebarItemVariants({ active, collapsed: collapsed ? 'true' : 'false' }), className)}
+  aria-label={collapsed ? item.label : undefined}
+  title={collapsed ? item.label : undefined}
+  aria-current={active === 'true' ? 'page' : undefined}
+>
+  {Icon && <span aria-hidden="true" class={sidebarIconClass}>{typeof Icon === 'function' ? <Icon /> : Icon}</span>}
+  {!collapsed && <span class={sidebarLabelClass}>{item.label}</span>}
+</a>

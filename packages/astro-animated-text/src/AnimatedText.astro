@@ -16,9 +16,12 @@ const {
   interval = 2500,
   transitionDuration = 1000,
   class: className,
+  style,
   ...props
 } = Astro.props
 
+// Half of the time to leave, half to come back.
+const half = { 'transition-duration': `${transitionDuration / 2}ms` }
 const classes = cn(animatedTextVariants({ state: 'idle' }), className)
 ---
 
@@ -28,9 +31,8 @@ const classes = cn(animatedTextVariants({ state: 'idle' }), className)
   data-rfr-animated-interval={interval}
   data-rfr-animated-transition-duration={transitionDuration}
   class={classes}
-  aria-live="polite"
-  aria-atomic="true"
-  {...props}
+  style={typeof style === 'string' ? [half, style] : { ...half, ...style }}
+  {...{ 'aria-live': 'polite', 'aria-atomic': 'true', ...props }}
 >
   {words.length > 0 ? words[0] : ''}
 </span>
@@ -47,32 +49,29 @@ const classes = cn(animatedTextVariants({ state: 'idle' }), className)
 
       if (words.length <= 1) return
 
-      const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
       let currentIndex = 0
+      let fade: ReturnType<typeof setTimeout> | undefined
+
+      function next() {
+        currentIndex = (currentIndex + 1) % words.length
+        el.textContent = words[currentIndex]
+        el.style.opacity = ''
+      }
 
       const tick = setInterval(() => {
-        if (prefersReducedMotion) {
-          currentIndex = (currentIndex + 1) % words.length
-          el.textContent = words[currentIndex]
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          next()
         } else {
-          // Exit transition
           el.style.opacity = '0'
-          setTimeout(() => {
-            currentIndex = (currentIndex + 1) % words.length
-            el.textContent = words[currentIndex]
-            // Enter transition
-            el.style.opacity = '1'
-          }, transitionDuration / 2)
+          fade = setTimeout(next, transitionDuration / 2)
         }
       }, interval)
 
-      // Set transition style if motion is allowed
-      if (!prefersReducedMotion) {
-        el.style.transition = `opacity ${transitionDuration / 2}ms ease`
-      }
-
-      // Cleanup on removal (Astro page transitions)
-      el.addEventListener('astro:before-swap', () => clearInterval(tick), { once: true })
+      // The page is about to be swapped for another one.
+      document.addEventListener('astro:before-swap', () => {
+        clearInterval(tick)
+        clearTimeout(fade)
+      }, { once: true })
     })
   }
 

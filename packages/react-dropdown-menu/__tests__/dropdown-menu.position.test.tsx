@@ -28,6 +28,40 @@ describe('computeMenuPosition', () => {
   })
 })
 
+describe('computeMenuPosition in a window', () => {
+  const room = { contentHeight: 200, viewportWidth: 800, viewportHeight: 600 }
+
+  it('stays under the trigger while there is space', () => {
+    expect(computeMenuPosition(rect, 200, 'start', 4, room)).toEqual({
+      position: 'fixed',
+      top: 136,
+      left: 40,
+      minWidth: 100,
+      transformOrigin: '50px 0',
+    })
+  })
+
+  it('opens above when only there is space', () => {
+    const low = { top: 500, bottom: 532, left: 40, right: 140, width: 100 }
+    const place = computeMenuPosition(low, 200, 'start', 4, room)
+    expect(place.top).toBe(500 - 4 - 200)
+    expect(place.maxHeight).toBeUndefined()
+    expect(place.transformOrigin).toBe('50px 100%')
+  })
+
+  it('scrolls when neither side has the space', () => {
+    const place = computeMenuPosition(rect, 200, 'start', 4, { ...room, contentHeight: 900 })
+    expect(place.top).toBe(136)
+    expect(place.maxHeight).toBe(600 - 136 - 8)
+  })
+
+  it('keeps away from both side edges', () => {
+    const right = { top: 100, bottom: 132, left: 700, right: 790, width: 90 }
+    expect(computeMenuPosition(right, 200, 'start', 4, room).left).toBe(800 - 200 - 8)
+    expect(computeMenuPosition(rect, 400, 'end', 4, room).left).toBe(8)
+  })
+})
+
 describe('DropdownMenuContent anchoring and dismissal', () => {
   let container: HTMLDivElement
   let root: Root
@@ -97,6 +131,27 @@ describe('DropdownMenuContent anchoring and dismissal', () => {
     } finally {
       Object.defineProperty(HTMLElement.prototype, 'offsetWidth', offsetWidth)
     }
+  })
+
+  it('moves the focus with the pointer, but not onto a disabled row', () => {
+    act(() =>
+      root.render(
+        <DropdownMenu defaultOpen>
+          <DropdownMenuTrigger>Open</DropdownMenuTrigger>
+          <DropdownMenuContent>
+            <DropdownMenuItem>Rename</DropdownMenuItem>
+            <DropdownMenuItem>Copy link</DropdownMenuItem>
+            <DropdownMenuItem disabled>Move</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>,
+      ),
+    )
+    const [first, second, disabled] = Array.from(document.body.querySelectorAll<HTMLElement>('[role="menuitem"]'))
+    expect(document.activeElement).toBe(first)
+    act(() => second.dispatchEvent(new Event('pointermove', { bubbles: true })))
+    expect(document.activeElement).toBe(second)
+    act(() => disabled.dispatchEvent(new Event('pointermove', { bubbles: true })))
+    expect(document.activeElement).toBe(second)
   })
 
   it('closes on a pointer press outside, not inside', () => {

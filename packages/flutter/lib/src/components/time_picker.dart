@@ -3,9 +3,119 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../internal/anchored_panel.dart';
+import '../internal/field_frame.dart';
+import '../internal/field_status.dart';
+import '../internal/field_text.dart';
+import '../internal/menu_look.dart';
+import '../internal/picker_surface.dart';
 import '../internal/time_text.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import 'dropdown_menu.dart';
 import 'field.dart';
+
+/// The look of a [RefractionTimePicker], down to the pixel. What a field leaves
+/// out comes from the theme's tokens.
+class RefractionTimePickerStyle
+    extends RefractionComponentStyle<RefractionTimePickerStyle> {
+  /// The fill of the field.
+  final Color? background;
+
+  /// The time.
+  final Color? foreground;
+
+  /// The hint while the field is empty.
+  final Color? placeholderColor;
+
+  /// The clock icon.
+  final Color? iconColor;
+
+  /// The outline.
+  final Color? borderColor;
+
+  /// The outline under the pointer. Defaults to [borderColor].
+  final Color? hoverBorderColor;
+
+  /// The outline, the ring and the words of a refused entry.
+  final Color? invalidColor;
+
+  /// The ring around the field that has the focus.
+  final Color? focusRingColor;
+
+  /// The outline's width.
+  final double? borderWidth;
+
+  /// The corners.
+  final BorderRadius? borderRadius;
+
+  /// The least height. Text that is scaled up may need more.
+  final double? height;
+
+  /// The room around time and icon.
+  final EdgeInsetsGeometry? padding;
+
+  /// The time and the hint, on top of the theme's body text.
+  final TextStyle? textStyle;
+
+  /// The shadows under the field.
+  final List<BoxShadow>? shadow;
+
+  /// The words under a field that refused an entry, on top of the theme's
+  /// caption. Their color is [invalidColor].
+  final TextStyle? messageStyle;
+
+  /// How high the list may grow before it scrolls. Defaults to 240.
+  final double? listHeight;
+
+  /// The list of suggestions, before the theme's menu style.
+  final RefractionMenuStyle? menu;
+
+  /// Creates a style. Everything is optional.
+  const RefractionTimePickerStyle({
+    this.background,
+    this.foreground,
+    this.placeholderColor,
+    this.iconColor,
+    this.borderColor,
+    this.hoverBorderColor,
+    this.invalidColor,
+    this.focusRingColor,
+    this.borderWidth,
+    this.borderRadius,
+    this.height,
+    this.padding,
+    this.textStyle,
+    this.shadow,
+    this.messageStyle,
+    this.listHeight,
+    this.menu,
+  });
+
+  @override
+  RefractionTimePickerStyle merge(RefractionTimePickerStyle? other) {
+    if (other == null) return this;
+    return RefractionTimePickerStyle(
+      background: background ?? other.background,
+      foreground: foreground ?? other.foreground,
+      placeholderColor: placeholderColor ?? other.placeholderColor,
+      iconColor: iconColor ?? other.iconColor,
+      borderColor: borderColor ?? other.borderColor,
+      hoverBorderColor:
+          hoverBorderColor ?? borderColor ?? other.hoverBorderColor,
+      invalidColor: invalidColor ?? other.invalidColor,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      borderRadius: borderRadius ?? other.borderRadius,
+      height: height ?? other.height,
+      padding: padding ?? other.padding,
+      textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
+      shadow: shadow ?? other.shadow,
+      messageStyle: other.messageStyle?.merge(messageStyle) ?? messageStyle,
+      listHeight: listHeight ?? other.listHeight,
+      menu: menu?.merge(other.menu) ?? other.menu,
+    );
+  }
+}
 
 /// Why a [RefractionTimePicker] refused what was typed.
 enum RefractionTimeInvalidReason {
@@ -22,6 +132,10 @@ enum RefractionTimeInvalidReason {
 /// 12- or 24-hour clock when Enter is pressed or the field is left. With the
 /// list closed Up and Down step the time; Alt+Down, typing or a press open the
 /// list, where Up and Down move and Enter picks. Escape puts back the value.
+///
+/// An entry that is no time stays as it was typed, with a message below it.
+/// [value] is then the last good time: keep a form from being saved while
+/// [onInvalidChanged] says so.
 ///
 /// ```dart
 /// RefractionTimePicker(
@@ -40,6 +154,10 @@ class RefractionTimePicker extends StatefulWidget {
   /// Called with each newly chosen time, and null when the field is cleared.
   /// Without it the field cannot be edited.
   final ValueChanged<TimeOfDay?>? onChanged;
+
+  /// Called with the reason when an entry is refused, while [value] stays as it
+  /// was, and with null when the field is fine again.
+  final ValueChanged<RefractionTimeInvalidReason?>? onInvalidChanged;
 
   /// Minutes between suggestions and between the steps of Up and Down.
   final int step;
@@ -84,11 +202,15 @@ class RefractionTimePicker extends StatefulWidget {
   /// The focus of the text field.
   final FocusNode? focusNode;
 
+  /// The look of this one picker, before the theme's own time picker style.
+  final RefractionTimePickerStyle? style;
+
   /// Creates a time picker.
   const RefractionTimePicker({
     super.key,
     required this.value,
     required this.onChanged,
+    this.onInvalidChanged,
     this.step = 15,
     this.min = const TimeOfDay(hour: 0, minute: 0),
     this.max = const TimeOfDay(hour: 23, minute: 59),
@@ -103,6 +225,7 @@ class RefractionTimePicker extends StatefulWidget {
     this.placeholder,
     this.enabled = true,
     this.focusNode,
+    this.style,
   }) : assert(step > 0, 'step must be more than 0');
 
   @override
@@ -126,7 +249,8 @@ class _RefractionTimePickerState extends State<RefractionTimePicker> {
   String? _shown;
   int _active = -1;
   RefractionTimeInvalidReason? _invalid;
-  double _rowExtent = 44;
+  double _rowExtent = 0;
+  EdgeInsets _room = EdgeInsets.zero;
 
   FocusNode get _focus => widget.focusNode ?? (_ownFocus ??= FocusNode());
 
@@ -206,14 +330,25 @@ class _RefractionTimePickerState extends State<RefractionTimePicker> {
     final shown = _format(_minutes(widget.value));
     if (!changed && shown == _shown) return;
     _shown = shown;
-    _invalid = null;
     _write(shown);
+    if (_invalid == null) return;
+    _invalid = null;
+    // The app may be building right now.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _invalid == null) widget.onInvalidChanged?.call(null);
+    });
+  }
+
+  void _setInvalid(RefractionTimeInvalidReason? reason) {
+    if (reason == _invalid) return;
+    setState(() => _invalid = reason);
+    widget.onInvalidChanged?.call(reason);
   }
 
   void _reveal(int index) {
     // Once the list has been laid out.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) revealRow(_scroll, index, _rowExtent);
+      if (mounted) revealRow(_scroll, index, _rowExtent, padding: _room);
     });
   }
 
@@ -241,7 +376,7 @@ class _RefractionTimePickerState extends State<RefractionTimePicker> {
       widget.onChanged!(minutes == null ? null : _timeOfDay(minutes));
     }
     _write(_format(minutes));
-    setState(() => _invalid = null);
+    _setInvalid(null);
   }
 
   /// Takes what was typed, or says why it cannot.
@@ -259,7 +394,7 @@ class _RefractionTimePickerState extends State<RefractionTimePicker> {
         ? RefractionTimeInvalidReason.outOfRange
         : null;
     if (reason != null) {
-      setState(() => _invalid = reason);
+      _setInvalid(reason);
     } else {
       _choose(minutes);
     }
@@ -314,7 +449,7 @@ class _RefractionTimePickerState extends State<RefractionTimePicker> {
             ? (down ? 0 : last)
             : (_active + (down ? 1 : -1)).clamp(0, last);
         setState(() => _active = next);
-        revealRow(_scroll, next, _rowExtent);
+        revealRow(_scroll, next, _rowExtent, padding: _room);
       } else {
         // Down is earlier and Up later, as in a number field.
         _step(down ? -1 : 1);
@@ -327,7 +462,7 @@ class _RefractionTimePickerState extends State<RefractionTimePicker> {
     } else if (key == LogicalKeyboardKey.escape &&
         (_open || _invalid != null || _text.text != _shown)) {
       _write(_shown!);
-      setState(() => _invalid = null);
+      _setInvalid(null);
       _close();
     } else {
       return KeyEventResult.ignored;
@@ -346,15 +481,10 @@ class _RefractionTimePickerState extends State<RefractionTimePicker> {
     };
   }
 
-  Widget _row(List<int> times, int index) {
-    final theme = context.refractionTheme;
+  Widget _row(BuildContext context, List<int> times, int index) {
     final time = times[index];
     final selected = time == _minutes(widget.value);
     final active = index == _active;
-    final color = active
-        ? theme.colors.accentForeground
-        : theme.colors.popoverForeground;
-    final style = theme.textStyle.copyWith(fontSize: 14, color: color);
     final start = _minutes(widget.start);
     final duration = start == null
         ? null
@@ -375,44 +505,33 @@ class _RefractionTimePickerState extends State<RefractionTimePicker> {
               _close();
               _focus.requestFocus();
             },
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              decoration: BoxDecoration(
-                color: active ? theme.colors.accent : null,
-                borderRadius: BorderRadius.circular(theme.radiusSm),
-              ),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 24,
-                    child: selected
-                        ? ExcludeSemantics(
-                            child: Icon(Icons.check, size: 16, color: color),
-                          )
-                        : null,
+            child: MenuRow(
+              active: active,
+              trailing: selected
+                  ? const ExcludeSemantics(child: Icon(Icons.check))
+                  : null,
+              child: Text.rich(
+                TextSpan(
+                  text: _format(time),
+                  style: TextStyle(
+                    fontWeight: selected ? FontWeight.w500 : null,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
-                  Expanded(
-                    child: Text.rich(
+                  children: [
+                    if (duration != null)
                       TextSpan(
-                        text: _format(time),
-                        children: [
-                          if (duration != null)
-                            TextSpan(
-                              text: ' ($duration)',
-                              style: TextStyle(
-                                color: active
-                                    ? color
-                                    : theme.colors.mutedForeground,
-                              ),
-                            ),
-                        ],
+                        text: ' ($duration)',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w400,
+                          color: active
+                              ? null
+                              : context.refractionTheme.colors.mutedForeground,
+                        ),
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: style,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
           ),
@@ -421,112 +540,153 @@ class _RefractionTimePickerState extends State<RefractionTimePicker> {
     );
   }
 
-  Widget _buildPanel(BuildContext panelContext) {
+  Widget _buildPanel(BuildContext context, RefractionTimePickerStyle? style) {
     final times = _times;
-    _rowExtent = math.max(
-      44,
-      MediaQuery.textScalerOf(context).scale(14) * 1.5 + 12,
-    );
     return TextFieldTapRegion(
       child: TapRegion(
         groupId: this,
-        child: Semantics(
-          container: true,
-          explicitChildNodes: true,
-          label: widget.listLabel,
-          child: PanelSurface(
-            child: ListView.builder(
-              controller: _scroll,
-              shrinkWrap: true,
-              padding: const EdgeInsets.all(4),
-              itemExtent: _rowExtent,
-              itemCount: times.length,
-              itemBuilder: (context, index) => _row(times, index),
-            ),
+        child: MenuStyleScope(
+          style: style?.menu,
+          child: Builder(
+            builder: (context) {
+              final look = MenuLook.of(context);
+              final text = look.itemTextStyle;
+              _room = look.padding;
+              _rowExtent = math.max(
+                look.itemHeight,
+                MediaQuery.textScalerOf(context).scale(text.fontSize ?? 14) *
+                        (text.height ?? 1.5) +
+                    look.itemPadding.vertical,
+              );
+              return Semantics(
+                container: true,
+                explicitChildNodes: true,
+                label: widget.listLabel,
+                child: PickerListSurface(
+                  child: ListView.builder(
+                    controller: _scroll,
+                    shrinkWrap: true,
+                    padding: _room,
+                    itemExtent: _rowExtent,
+                    itemCount: times.length,
+                    itemBuilder: (context, index) =>
+                        _row(context, times, index),
+                  ),
+                ),
+              );
+            },
           ),
         ),
       ),
     );
   }
 
-  Widget _field() {
-    final theme = context.refractionTheme;
-    final style = theme.textStyle.copyWith(
-      fontSize: 14,
-      color: theme.colors.foreground,
+  Widget _field(RefractionTimePickerStyle? style) {
+    final data = context.refractionTheme;
+    final colors = data.colors;
+    final text = fieldText(
+      data.resolvedTypography.body
+          .copyWith(fontFeatures: const [FontFeature.tabularFigures()])
+          .merge(style?.textStyle),
     );
-    final invalid = _invalid != null;
+    final invalid = _invalid != null || FieldStatus.invalidOf(context);
     return ListenableBuilder(
       listenable: _focus,
-      builder: (context, child) => Container(
-        constraints: const BoxConstraints(minHeight: 44),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: theme.colors.background,
-          borderRadius: BorderRadius.circular(theme.radiusMd),
-          border: Border.all(
-            color: invalid ? theme.colors.destructive : theme.colors.input,
-          ),
-        ),
-        // Always there: adding it on focus would rebuild the text field.
-        foregroundDecoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(theme.radiusMd),
-          border: Border.all(
-            color: !_focus.hasFocus
-                ? Colors.transparent
-                : invalid
-                ? theme.colors.destructive
-                : theme.colors.ring,
-            width: 2,
-          ),
-        ),
-        // Not the Container's own alignment, which fills all the height.
-        child: Align(
-          alignment: AlignmentDirectional.centerStart,
-          heightFactor: 1,
-          child: child,
-        ),
-      ),
-      child: RefractionFieldControl(
-        label: widget.semanticLabel,
-        child: Semantics(
-          expanded: _open,
-          child: TextField(
-            controller: _text,
-            focusNode: _focus,
-            enabled: widget.enabled,
-            readOnly: widget.onChanged == null,
-            autocorrect: false,
-            enableSuggestions: false,
-            style: style,
-            cursorColor: theme.colors.foreground,
-            decoration: InputDecoration.collapsed(
-              hintText: widget.placeholder,
-              hintStyle: style.copyWith(color: theme.colors.mutedForeground),
+      builder: (context, child) => FieldFrame(
+        focused: _focus.hasFocus,
+        disabled: !widget.enabled,
+        onTap: () {
+          _focus.requestFocus();
+          _show();
+        },
+        stateColor: invalid
+            ? style?.invalidColor ?? colors.destructiveText
+            : null,
+        // One that cannot be edited has the fill of the page behind it.
+        background:
+            style?.background ??
+            (widget.enabled && !_editable ? colors.muted : null),
+        borderColor: style?.borderColor,
+        hoverBorderColor: style?.hoverBorderColor,
+        focusRingColor: style?.focusRingColor,
+        borderWidth: style?.borderWidth,
+        borderRadius: style?.borderRadius,
+        minHeight: style?.height ?? data.controlHeightMd,
+        padding:
+            style?.padding ??
+            EdgeInsets.symmetric(
+              horizontal: data.spacingMd,
+              vertical: data.spacingXs,
             ),
-            onTap: _show,
-            onChanged: (text) {
-              _show();
-              setState(() {
-                _invalid = null;
-                // Only an exact match is marked, so that Enter after "10:07"
-                // takes 10:07 and not the suggestion beside it.
-                final typed = _parse(text);
-                _active = typed == null ? -1 : _times.indexOf(typed);
-              });
-              _reveal(_active);
-            },
-            // A keyboard on screen has no Enter key to read.
-            onEditingComplete: _commitActive,
+        shadow: style?.shadow,
+        child: child!,
+      ),
+      child: Row(
+        spacing: data.spacingSm,
+        children: [
+          Expanded(
+            child: TextSelectionTheme(
+              data: TextSelectionThemeData(
+                cursorColor: colors.primary,
+                selectionColor: colors.primary.withValues(alpha: 0.2),
+                selectionHandleColor: colors.primary,
+              ),
+              child: RefractionFieldControl(
+                label: widget.semanticLabel,
+                invalid: _invalid != null,
+                child: Semantics(
+                  expanded: _open,
+                  child: TextField(
+                    controller: _text,
+                    focusNode: _focus,
+                    enabled: widget.enabled,
+                    readOnly: widget.onChanged == null,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    style: text.copyWith(
+                      color: style?.foreground ?? colors.foreground,
+                    ),
+                    cursorColor: colors.primary,
+                    decoration: InputDecoration.collapsed(
+                      hintText: widget.placeholder,
+                      hintStyle: text.copyWith(
+                        color: style?.placeholderColor ?? colors.placeholder,
+                      ),
+                      // Or it says it is 48 high to who asks before the layout.
+                    ).copyWith(isDense: true),
+                    onTap: _show,
+                    onChanged: (text) {
+                      _show();
+                      _setInvalid(null);
+                      setState(() {
+                        // Only an exact match is marked, so that Enter after
+                        // "10:07" takes 10:07 and not the suggestion beside it.
+                        final typed = _parse(text);
+                        _active = typed == null ? -1 : _times.indexOf(typed);
+                      });
+                      _reveal(_active);
+                    },
+                    // A keyboard on screen has no Enter key to read.
+                    onEditingComplete: _commitActive,
+                  ),
+                ),
+              ),
+            ),
           ),
-        ),
+          Icon(
+            Icons.schedule,
+            size: 16,
+            color: style?.iconColor ?? colors.mutedForeground,
+          ),
+        ],
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = context.refractionTheme;
+    final data = context.refractionTheme;
+    final style = RefractionComponentStyle.resolve(context, widget.style);
     final invalid = _invalid;
     return Focus(
       canRequestFocus: false,
@@ -545,33 +705,33 @@ class _RefractionTimePickerState extends State<RefractionTimePicker> {
           TextFieldTapRegion(
             child: TapRegion(
               groupId: this,
+              // Also with the list closed: a press on "Save" must not take the
+              // time from before an entry that nobody has read.
               onTapOutside: (_) {
-                if (!_open) return;
                 _commitText();
                 _close();
               },
               child: AnchoredPanel(
                 controller: _panel,
-                maxHeight: 240,
-                panelBuilder: _buildPanel,
-                child: Opacity(
-                  opacity: widget.enabled ? 1 : 0.5,
-                  child: _field(),
-                ),
+                maxHeight: style?.listHeight ?? 240,
+                panelBuilder: (context) => _buildPanel(context, style),
+                child: _field(style),
               ),
             ),
           ),
           if (invalid != null)
             Padding(
-              padding: const EdgeInsets.only(top: 4),
+              padding: EdgeInsets.only(top: data.spacingSm * 0.75),
               child: Semantics(
                 liveRegion: true,
                 child: Text(
                   _message(invalid),
-                  style: theme.textStyle.copyWith(
-                    fontSize: 12,
-                    color: theme.colors.destructive,
-                  ),
+                  style: data.resolvedTypography.caption
+                      .merge(style?.messageStyle)
+                      .copyWith(
+                        color:
+                            style?.invalidColor ?? data.colors.destructiveText,
+                      ),
                 ),
               ),
             ),

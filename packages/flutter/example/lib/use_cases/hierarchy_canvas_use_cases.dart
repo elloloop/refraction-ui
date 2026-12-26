@@ -35,6 +35,7 @@ Widget defaultHierarchyCanvas(BuildContext context) => const SizedBox(
   width: 420,
   height: 260,
   child: RefractionHierarchyCanvas(
+    semanticLabel: 'Organization',
     items: _items,
     itemBuilder: _person,
     cardSize: Size(150, 56),
@@ -48,6 +49,7 @@ Widget sidewaysHierarchyCanvas(BuildContext context) => const SizedBox(
   width: 420,
   height: 180,
   child: RefractionHierarchyCanvas(
+    semanticLabel: 'Organization',
     items: _items,
     itemBuilder: _person,
     orientation: Axis.horizontal,

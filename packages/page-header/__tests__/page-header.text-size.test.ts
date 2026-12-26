@@ -9,6 +9,6 @@ const PIXEL_TEXT = /\btext-\[\d+(?:\.\d+)?px\]/
 describe('PageHeader text size', () => {
   it('sizes the kicker in rem', () => {
     expect(pageHeaderKickerClass).not.toMatch(PIXEL_TEXT)
-    expect(pageHeaderKickerClass).toContain('text-[0.6875rem]')
+    expect(pageHeaderKickerClass).toContain('text-[length:var(--rfr-page-header-kicker-font-size,0.6875rem)]')
   })
 })

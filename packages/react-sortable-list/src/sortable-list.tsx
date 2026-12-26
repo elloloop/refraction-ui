@@ -14,6 +14,8 @@ import { cn } from '@refraction-ui/shared'
 export interface DragHandleProps {
   /** Must be spread onto the grip element (button). */
   'aria-label': string
+  /** Joins the label with the content of the row, so that each grip names its item. */
+  'aria-labelledby': string
   /** Role is already set inside the component; exposed for convenience. */
   role: 'button'
   tabIndex: number
@@ -67,6 +69,7 @@ function SortableListInner<T>(
   }: SortableListProps<T>,
   ref: React.ForwardedRef<HTMLDivElement>,
 ) {
+  const listId = React.useId()
   const dragFromRef = React.useRef<number | null>(null)
   const [draggingIndex, setDraggingIndex] = React.useState<number | null>(null)
 
@@ -75,10 +78,18 @@ function SortableListInner<T>(
   const handleDragStart = (index: number) => (event: React.DragEvent<HTMLButtonElement>) => {
     if (disabled) { event.preventDefault(); return }
     dragFromRef.current = index
-    setDraggingIndex(index)
+    // The browser takes its picture of the row now. A frame later the row may
+    // change into the place that is left behind.
+    requestAnimationFrame(() => setDraggingIndex(dragFromRef.current))
     // Required by some browsers to initiate drag
     event.dataTransfer.effectAllowed = 'move'
     event.dataTransfer.setData('text/plain', String(index))
+    // The whole row follows the pointer, not only its grip.
+    const row = event.currentTarget.closest<HTMLElement>('[role="listitem"]')
+    if (row) {
+      const box = row.getBoundingClientRect()
+      event.dataTransfer.setDragImage(row, event.clientX - box.left, event.clientY - box.top)
+    }
   }
 
   const handleDragOver = (event: React.DragEvent<HTMLDivElement>) => {
@@ -120,14 +131,18 @@ function SortableListInner<T>(
       className={cn(sortableListVariants({ disabled: disabled ? 'true' : 'false' }), className)}
       {...ariaProps}
       {...dataAttributes}
+      data-disabled={disabled ? 'true' : undefined}
       {...props}
     >
       {items.map((item, index) => {
         const key = getKey(item, index)
         const isDragging = draggingIndex === index
+        const gripId = `${listId}-grip-${index}`
+        const contentId = `${listId}-content-${index}`
 
         const dragHandleProps: DragHandleProps = {
           'aria-label': 'Reorder item',
+          'aria-labelledby': `${gripId} ${contentId}`,
           role: 'button',
           tabIndex: 0,
           onKeyDown: handleGripKeyDown(index),
@@ -138,7 +153,6 @@ function SortableListInner<T>(
           <div
             key={key}
             role="listitem"
-            draggable={!disabled}
             className={sortableListRowVariants({ dragging: isDragging ? 'true' : 'false' })}
             onDragOver={handleDragOver}
             onDragEnter={handleDragEnter(index)}
@@ -147,7 +161,9 @@ function SortableListInner<T>(
           >
             <button
               type="button"
+              id={gripId}
               aria-label={dragHandleProps['aria-label']}
+              aria-labelledby={dragHandleProps['aria-labelledby']}
               role={dragHandleProps.role}
               tabIndex={dragHandleProps.tabIndex}
               onKeyDown={dragHandleProps.onKeyDown}
@@ -172,7 +188,7 @@ function SortableListInner<T>(
                 />
               </svg>
             </button>
-            <div className={sortableListContentClass}>
+            <div id={contentId} className={sortableListContentClass}>
               {renderItem(item, { index, dragHandleProps })}
             </div>
           </div>

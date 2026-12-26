@@ -1,6 +1,10 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+
+import 'theme_sweep.dart';
 
 void main() {
   Widget buildApp(Widget child) {
@@ -68,5 +72,152 @@ void main() {
       await tester.tap(find.text('Twitter'));
       expect(navigated, ['/pricing', 'https://x.com/acme']);
     });
+
+    Color colorOf(WidgetTester tester, String label) =>
+        DefaultTextStyle.of(tester.element(find.text(label))).style.color!;
+
+    testWidgets('a link lights up under the pointer', (tester) async {
+      final colors = RefractionThemeData.light().colors;
+      await tester.pumpWidget(
+        buildApp(RefractionFooter(columns: footerColumns, onNavigate: (_) {})),
+      );
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      await mouse.moveTo(tester.getCenter(find.text('Docs')));
+      await tester.pumpAndSettle();
+      expect(colorOf(tester, 'Docs'), colors.foreground);
+      expect(colorOf(tester, 'Pricing'), colors.mutedForeground);
+    });
+
+    testWidgets('Tab reaches a link and Enter follows it', (tester) async {
+      final navigated = <String>[];
+      await tester.pumpWidget(
+        buildApp(
+          RefractionFooter(columns: footerColumns, onNavigate: navigated.add),
+        ),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect(navigated, ['/docs']);
+    });
+
+    testWidgets('a screen reader hears headings, and links by name when they '
+        'are icons', (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        buildApp(
+          RefractionFooter(
+            columns: footerColumns,
+            socialLinks: const [
+              SocialLink(label: 'Mail', href: '/mail', icon: Icon(Icons.mail)),
+            ],
+            onNavigate: (_) {},
+          ),
+        ),
+      );
+      expect(
+        tester.getSemantics(find.text('Product')),
+        isSemantics(label: 'Product', isHeader: true),
+      );
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Mail')),
+        isSemantics(label: 'Mail', isLink: true, hasTapAction: true),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('two columns stand side by side on a phone, and it can be '
+        'measured', (tester) async {
+      tester.view
+        ..physicalSize = const Size(320, 700)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        buildApp(
+          const SingleChildScrollView(
+            // As a page does that keeps the footer at its bottom.
+            child: IntrinsicHeight(
+              child: RefractionFooter(
+                copyright: '© 2026 Acme, all rights reserved in every place',
+                columns: [
+                  ...footerColumns,
+                  FooterColumn(
+                    title: 'Company',
+                    links: [FooterLink(label: 'About', href: '/about')],
+                  ),
+                ],
+                socialLinks: [
+                  SocialLink(label: 'Mail', href: '/', icon: Icon(Icons.mail)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getTopLeft(find.text('Product')).dy,
+        tester.getTopLeft(find.text('Company')).dy,
+      );
+    });
+
+    testWidgets('its own style wins over the theme, and the theme over the '
+        'tokens', (tester) async {
+      final light = RefractionThemeData.light();
+      Future<(Color, double?)> look(
+        List<RefractionComponentStyle<dynamic>> themed, [
+        RefractionFooterStyle? own,
+      ]) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: RefractionTheme(
+              data: light.copyWith(componentStyles: themed),
+              child: Scaffold(
+                body: RefractionFooter(
+                  style: own,
+                  columns: footerColumns,
+                  socialLinks: const [
+                    SocialLink(
+                      label: 'Mail',
+                      href: '/',
+                      icon: Icon(Icons.mail),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        return (
+          colorOf(tester, 'Docs'),
+          IconTheme.of(tester.element(find.byIcon(Icons.mail))).size,
+        );
+      }
+
+      expect(await look(const []), (light.colors.mutedForeground, 20.0));
+      const themed = <RefractionComponentStyle<dynamic>>[
+        RefractionFooterStyle(foreground: Color(0xFF112233), iconSize: 24),
+      ];
+      expect(await look(themed), (const Color(0xFF112233), 24.0));
+      expect(
+        await look(
+          themed,
+          const RefractionFooterStyle(foreground: Color(0xFF445566)),
+        ),
+        (const Color(0xFF445566), 24.0),
+      );
+    });
+
+    expectReadableInEveryTheme(
+      'a footer',
+      () => RefractionFooter(
+        copyright: '© 2026 Acme',
+        columns: footerColumns,
+        socialLinks: const [SocialLink(label: 'Forum', href: '/forum')],
+        onNavigate: (_) {},
+      ),
+    );
   });
 }

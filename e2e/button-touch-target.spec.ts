@@ -4,7 +4,7 @@ import { test, expect, type Locator } from '@playwright/test'
 // while the button keeps its visual size. Hit-testing is the browser's own
 // answer to "would a tap here land on the button?", so assert on that.
 const TARGET = 44
-const ICON_SIZES = [36, 32, 28] // icon, icon-sm, icon-xs, in the docs example order
+const ICON_SIZES = [40, 32, 28] // icon, icon-sm, icon-xs, in the docs example order
 
 /** Size of the button and, for each offset from its centre, whether a tap there lands on it. */
 async function probe(button: Locator, offsets: Array<[number, number]>) {

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
+import { fileTreeIndent, fileTreeItemVariants } from '../src/file-tree.styles.js'
 import { createFileTree, type FileTreeNode } from '../src/index.js'
 
 const NODES: FileTreeNode[] = [
@@ -215,5 +216,19 @@ describe('createFileTree (subscription)', () => {
     expect(ids(api.getVisibleItems())).toEqual(['src', 'package.json', 'README.md'])
     api.select('README.md')
     expect(api.getState().selectedId).toBe('README.md')
+  })
+})
+
+describe('styles', () => {
+  it('indents a row by the padding and one step for each level above it', () => {
+    expect(fileTreeIndent(1)).toBe('calc(var(--rfr-file-tree-padding-x, 0.5rem) + 0 * var(--rfr-file-tree-indent, 1rem))')
+    expect(fileTreeIndent(3)).toContain('2 * var(--rfr-file-tree-indent, 1rem)')
+  })
+
+  it('gives the selected row its own colours and no hover fill', () => {
+    const selected = fileTreeItemVariants({ selected: 'true' })
+    expect(selected).toContain('--rfr-file-tree-bg-selected')
+    expect(selected).not.toContain('hover:')
+    expect(fileTreeItemVariants()).toContain('hover:bg-[var(--rfr-file-tree-bg-hover,hsl(var(--muted)))]')
   })
 })

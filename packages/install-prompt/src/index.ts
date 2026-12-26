@@ -6,4 +6,11 @@ export {
   type InstallPromptAPI,
 } from './install-prompt.js'
 
-export { installPromptVariants } from './install-prompt.styles.js'
+export {
+  installPromptTokens,
+  installPromptVariants,
+  installPromptMessageClass,
+  installPromptActionsClass,
+  installPromptInstallClass,
+  installPromptDismissClass,
+} from './install-prompt.styles.js'

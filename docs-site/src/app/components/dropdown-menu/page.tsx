@@ -3,13 +3,11 @@ import { PropsTable } from '@/components/props-table'
 import { CodeBlock } from '@/components/code-block'
 import { InstallCommand } from '@/components/install-command'
 
-const dropdownProps = [
-  { name: 'open', type: 'boolean', description: 'Controlled open state.' },
-  { name: 'defaultOpen', type: 'boolean', default: 'false', description: 'Initial open state.' },
-  { name: 'onOpenChange', type: '(open: boolean) => void', description: 'Callback on open change.' },
-  { name: 'children', type: 'ReactNode', description: 'Trigger + Content with items.' },
-  { name: 'DropdownMenuContent align', type: "'start' | 'center' | 'end'", default: "'start'", description: 'The menu is portalled to <body> and anchored under the trigger (following scroll/resize); align picks which trigger edge it lines up with. A pointer press outside closes it.' },
-  { name: 'DropdownMenuContent sideOffset', type: 'number', default: '4', description: 'Gap in px between trigger and menu.' },
+const rootProps = [
+  { name: 'open', type: 'boolean', description: 'Whether the menu is open (controlled).' },
+  { name: 'defaultOpen', type: 'boolean', default: 'false', description: 'Whether the menu starts open (uncontrolled).' },
+  { name: 'onOpenChange', type: '(open: boolean) => void', description: 'Called when the menu opens or closes.' },
+  { name: 'children', type: 'ReactNode', description: 'A DropdownMenuTrigger and a DropdownMenuContent.' },
 ]
 
 const triggerProps = [
@@ -17,33 +15,113 @@ const triggerProps = [
     name: 'asChild',
     type: 'boolean',
     default: 'false',
-    description:
-      'Merge the trigger props/behavior onto the child element instead of rendering a <button> around it. Use with styled triggers like <Button> to avoid nesting a button in a button.',
+    description: 'Makes the one child, such as a `Button`, the trigger, instead of putting a `<button>` around it.',
   },
 ]
 
+const contentProps = [
+  {
+    name: 'align',
+    type: "'start' | 'center' | 'end'",
+    default: "'start'",
+    description: 'The edge of the trigger the menu lines up with. It opens above when only there is room, and scrolls when neither side has enough.',
+  },
+  { name: 'sideOffset', type: 'number', default: '4', description: 'Pixels between the trigger and the menu.' },
+  { name: 'className', type: 'string', description: 'Additional CSS classes, for example a width.' },
+]
+
 const itemProps = [
-  { name: 'disabled', type: 'boolean', default: 'false', description: 'Disables the item: removes it from tab order and blocks selection.' },
-  { name: 'onSelect', type: '() => void', description: 'Callback fired when the item is selected via click or Enter/Space, before the menu closes.' },
+  { name: 'onSelect', type: '() => void', description: 'Called when the item is chosen, by click, Enter or Space. The menu then closes.' },
+  { name: 'variant', type: "'default' | 'destructive'", default: "'default'", description: 'Tone. Use destructive for irreversible actions, and say so in the label.' },
+  { name: 'disabled', type: 'boolean', default: 'false', description: 'The item cannot be chosen, and the arrow keys pass over it.' },
 ]
 
 const usageCode = `import {
-  DropdownMenu, DropdownMenuTrigger, DropdownMenuContent,
-  DropdownMenuItem, DropdownMenuSeparator, DropdownMenuLabel,
+  Button,
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuLabel,
 } from '@refraction-ui/react'
 
-export function MyComponent() {
+interface AccountMenuProps {
+  openProfile: () => void
+  logOut: () => void
+  deleteAccount: () => void
+}
+
+export function AccountMenu({ openProfile, logOut, deleteAccount }: AccountMenuProps) {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger>Open</DropdownMenuTrigger>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline">Account</Button>
+      </DropdownMenuTrigger>
       <DropdownMenuContent>
-        <DropdownMenuLabel>Actions</DropdownMenuLabel>
+        <DropdownMenuLabel>My account</DropdownMenuLabel>
+        <DropdownMenuItem onSelect={openProfile}>Profile</DropdownMenuItem>
+        <DropdownMenuItem disabled>Billing</DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => {}}>Edit</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => {}}>Delete</DropdownMenuItem>
+        <DropdownMenuItem onSelect={logOut}>Log out</DropdownMenuItem>
+        <DropdownMenuItem variant="destructive" onSelect={deleteAccount}>Delete account</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   )
+}`
+
+const astroCode = `---
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuLabel,
+} from '@refraction-ui/astro'
+---
+
+<DropdownMenu>
+  <DropdownMenuTrigger asChild>
+    <Button variant="outline">Account</Button>
+  </DropdownMenuTrigger>
+  <DropdownMenuContent>
+    <DropdownMenuLabel>My account</DropdownMenuLabel>
+    <DropdownMenuItem id="profile">Profile</DropdownMenuItem>
+    <DropdownMenuItem disabled>Billing</DropdownMenuItem>
+    <DropdownMenuSeparator />
+    <DropdownMenuItem id="log-out">Log out</DropdownMenuItem>
+    <DropdownMenuItem id="delete-account" variant="destructive">Delete account</DropdownMenuItem>
+  </DropdownMenuContent>
+</DropdownMenu>
+
+<script>
+  document.querySelector('#log-out')?.addEventListener('click', () => {
+    location.href = '/log-out'
+  })
+</script>`
+
+const brandCode = `/* Once for the whole app: every menu, palette and list follows. */
+:root {
+  --rfr-menu-radius: 0;
+  --rfr-menu-shadow: none;
+  --rfr-menu-border: hsl(var(--foreground));
+  --rfr-menu-item-height: 2.5rem;
+  --rfr-menu-item-padding-x: 1rem;
+  --rfr-menu-item-bg-active: hsl(var(--primary));
+  --rfr-menu-item-fg-active: hsl(var(--primary-foreground));
+}
+
+/* Or one menu alone, through the className of its DropdownMenuContent. */
+.dense-menu {
+  --rfr-menu-item-height: 1.75rem;
+}
+
+/* A destructive item has two of its own. */
+:root {
+  --rfr-dropdown-menu-destructive-fg: hsl(var(--foreground));
+  --rfr-dropdown-menu-destructive-bg-active: hsl(var(--foreground) / 0.1);
 }`
 
 export default function DropdownMenuPage() {
@@ -51,28 +129,23 @@ export default function DropdownMenuPage() {
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">Component</span>
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">Component</span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Dropdown Menu</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          A dropdown menu with items, separators, labels, and disabled items. Accessible keyboard navigation and ARIA support.
-          Uses the headless <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">@refraction-ui/dropdown-menu</code> core.
+          Actions that wait behind a button until they are needed, with headings, lines between groups, icons and
+          shortcuts.
         </p>
       </div>
-      <p className="text-sm text-muted-foreground">
-        Name icon triggers with aria-label. React DropdownMenuTrigger asChild preserves one
-        native button; opening focuses the first enabled item, arrow keys and Home/End move
-        between items, and Escape or selection returns focus to the trigger. Astro uses its
-        native DropdownMenuTrigger directly; buttonVariants from the Astro meta supplies
-        shared button styling without nesting another button.
-      </p>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Examples</h2>
-        <p className="text-sm text-muted-foreground">A menu with labels, separators, actionable items, and a disabled item.</p>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Example</h2>
+        <p className="text-sm text-muted-foreground">
+          An account menu that starts at its button, and the actions of a document, which end at theirs.
+        </p>
         <DropdownMenuExamples section="basic" />
       </section>
-      {/* Install */}
+
       <section className="space-y-3">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
         <InstallCommand frameworkPackages={{ react: '@refraction-ui/react', astro: '@refraction-ui/astro' }} />
@@ -80,19 +153,47 @@ export default function DropdownMenuPage() {
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
-        <CodeBlock frameworks={{ react: usageCode, astro: '<!-- Astro implementation pending -->' }} />
+        <CodeBlock frameworks={{ react: usageCode, astro: astroCode }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          Surface, rows, headings and shortcuts are custom properties, shared by every menu: this one, the context menu,
+          the command palette and the lists of select and combobox. Each one left out follows the theme;{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">menuTokens</code> lists them all, and{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">dropdownMenuTokens</code> adds the two of a destructive item.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Accessibility</h2>
+        <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
+          <li>Opening moves the focus to the first item. The arrow keys, Home and End move it, and pass over disabled items.</li>
+          <li>Enter or Space chooses. Escape closes the menu, and the focus returns to the button.</li>
+          <li>
+            Give a button that shows only an icon an{' '}
+            <code className="whitespace-nowrap text-xs bg-muted px-1 rounded-sm">aria-label</code>.
+          </li>
+        </ul>
       </section>
 
       <div className="h-px bg-border" />
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Props</h2>
-        <PropsTable props={dropdownProps} />
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">DropdownMenu props</h2>
+        <PropsTable props={rootProps} />
       </section>
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">DropdownMenuTrigger props</h2>
         <PropsTable props={triggerProps} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">DropdownMenuContent props</h2>
+        <PropsTable props={contentProps} />
       </section>
 
       <section className="space-y-4">

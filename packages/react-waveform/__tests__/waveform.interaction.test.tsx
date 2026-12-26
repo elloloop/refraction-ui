@@ -165,6 +165,23 @@ describe('Waveform interaction – bar rendering from data', () => {
   })
 })
 
+describe('Waveform interaction – a wave made from an intensity', () => {
+  it('draws half the level at half the height', () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(0)
+    const highest = (intensity: number) => {
+      ctx.fillRect.mockClear()
+      // A new key, so that no bars of the wave before are smoothed into this one.
+      render(
+        React.createElement(Waveform, { key: intensity, intensity, width: 400, height: 100, paused: true }),
+      )
+      return Math.max(...ctx.fillRect.mock.calls.map((call) => call[3]))
+    }
+
+    expect(highest(0.5)).toBeCloseTo(highest(1) / 2)
+    now.mockRestore()
+  })
+})
+
 describe('Waveform interaction – variants', () => {
   it('strokes a path for the line variant instead of drawing bars', () => {
     render(
@@ -226,5 +243,26 @@ describe('Waveform interaction – playing state', () => {
     })
 
     expect(cancelRafSpy).toHaveBeenCalled()
+  })
+})
+
+describe('Waveform interaction – what it is painted with', () => {
+  it('paints with the colour CSS gives the canvas, and again when a theme change gives another', () => {
+    render(React.createElement(Waveform, { samples: [1], barCount: 1, paused: true }))
+    const canvas = container.querySelector('canvas')!
+
+    canvas.style.color = 'rgb(1, 2, 3)'
+    canvas.dispatchEvent(new Event('transitionend'))
+
+    expect(ctx.fillStyle).toBe('rgb(1, 2, 3)')
+    expect(ctx.fillRect).toHaveBeenCalledTimes(2)
+  })
+
+  it('draws the given samples as they are when nothing moves', () => {
+    const props = { barCount: 1, width: 400, height: 100, paused: true }
+    render(React.createElement(Waveform, { ...props, samples: [1] }))
+    render(React.createElement(Waveform, { ...props, samples: [0.5] }))
+
+    expect(ctx.fillRect.mock.calls.map((call) => call[3])).toEqual([100, 50])
   })
 })

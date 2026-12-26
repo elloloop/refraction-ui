@@ -57,7 +57,7 @@ describe('TaskGroup (SSR)', () => {
     expect(out).toContain('role="region"')
     expect(out).toContain('<ul role="list"')
     expect(out).toContain('4 open · 1 overdue')
-    expect(out).toContain('text-destructive')
+    expect(out).toContain('--rfr-task-list-title-fg-overdue')
     expect(out).toContain('data-task-nav')
   })
 
@@ -122,7 +122,7 @@ describe('TaskRow (SSR)', () => {
     expect(out).toContain(`aria-labelledby="${titleId}"`)
     expect(out).toMatch(/aria-describedby="[^"]*-state [^"]*-due"/)
     expect(out).toContain('Not completed')
-    expect(out).toContain('bg-warning/15')
+    expect(out).toContain('--rfr-task-list-due-soon-bg,hsl(var(--warning)/0.16)')
     expect(out).toContain('role="checkbox"')
     expect(out).toContain('aria-label="Complete Write spec"')
     expect(out).not.toContain('aria-readonly')
@@ -158,8 +158,8 @@ describe('TaskRow (SSR)', () => {
         <TaskRow taskId="t1" title="New one" unseen />
       </ul>,
     )
-    expect(out).toMatch(/<span aria-hidden="true" class="size-2[^"]*rounded-full/)
-    expect(out).toContain('font-semibold')
+    expect(out).toMatch(/<span aria-hidden="true" class="absolute[^"]*rounded-full/)
+    expect(out).toContain('--rfr-task-list-row-font-weight-unseen')
     expect(out).toContain('Not completed, Unseen')
     expect(out).toContain('data-unseen=""')
   })
@@ -173,7 +173,7 @@ describe('TaskRow (SSR)', () => {
     expect(out).toContain('aria-checked="true"')
     expect(out).toContain('line-through')
     expect(out).toContain('data-state="completed"')
-    expect(out).not.toContain('text-destructive')
+    expect(out).not.toContain('destructive')
   })
 
   it('reduced motion: animated pieces carry motion-reduce / motion-safe guards', () => {
@@ -212,8 +212,26 @@ describe('TaskRow (SSR)', () => {
         <TaskRow taskId="t1" title="T" />
       </ul>,
     )
-    expect(out).toContain('focus-visible:ring-2')
+    expect(out).toContain('focus-visible:[outline:2px_solid')
     expect(out).toContain('before:-inset-3.5')
+  })
+})
+
+describe('the two boxes of a row in selection mode', () => {
+  it('the one that finishes is round, the one that selects is not', () => {
+    const out = html(
+      <TaskList selectionMode>
+        <TaskRow taskId="t1" title="Plan" onCompletedChanged={() => {}} />
+      </TaskList>,
+    )
+    const round = '--rfr-checkbox-radius:var(--rfr-task-list-check-radius,9999px)'
+    const boxes = out.match(/<button[^>]*role="checkbox"[^>]*>/g) ?? []
+    expect(boxes.map((box) => box.includes(round))).toEqual([false, false, true])
+  })
+
+  it('only a row that opens something has the pointer of a link', () => {
+    expect(html(<TaskRow taskId="t1" title="Plan" />)).toMatch(/<li[^>]*cursor-default/)
+    expect(html(<TaskRow taskId="t1" title="Plan" onTap={() => {}} />)).not.toContain('cursor-default')
   })
 })
 

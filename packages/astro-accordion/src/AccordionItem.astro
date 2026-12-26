@@ -1,0 +1,21 @@
+---
+import { accordionItemVariants } from '@refraction-ui/accordion'
+import { cn } from '@refraction-ui/shared'
+
+interface Props extends astroHTML.JSX.HTMLAttributes {
+  /** Names the item in `defaultValue` and in the `change` event. */
+  value: string
+}
+
+const { value, class: className, ...props } = Astro.props
+// The two attributes in front are read by accordion-parts.ts, in this order.
+---
+
+<div
+  data-rfr-accordion-item={encodeURIComponent(value)}
+  data-state="closed"
+  class={cn(accordionItemVariants(), className)}
+  {...props}
+>
+  <slot />
+</div>

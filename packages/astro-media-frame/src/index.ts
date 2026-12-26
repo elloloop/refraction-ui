@@ -2,6 +2,7 @@ export { default as MediaFrame } from './MediaFrame.astro'
 export {
   createMediaFrame,
   parseMediaRatio,
+  mediaFrameTokens,
   mediaFrameVariants,
   mediaFrameLabelVariants,
   type MediaFrameRatio,

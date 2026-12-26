@@ -14,5 +14,7 @@ export {
 export {
   statusBadgeVariants,
   statusBadgeIconClasses,
+  statusBadgeLabelClasses,
+  statusBadgeTokens,
   type StatusBadgeVariantProps,
 } from './status-badge.styles.js'

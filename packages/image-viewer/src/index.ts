@@ -46,6 +46,7 @@ export {
 } from './image-viewer.js'
 
 export {
+  imageViewerTokens,
   imageViewerContentClass,
   imageViewerBodyClass,
   imageViewerToolbarClass,
@@ -56,8 +57,13 @@ export {
   imageViewerFrameClass,
   imageViewerStageVariants,
   imageViewerImageVariants,
+  imageViewerLoadingClass,
+  imageViewerSpinnerClass,
+  imageViewerBrokenClass,
+  imageViewerBrokenIconClass,
   imageViewerNavVariants,
   imageViewerCaptionClass,
   imageViewerLiveRegionClass,
   imageViewerControlClass,
+  imageViewerNavControlClass,
 } from './image-viewer.styles.js'

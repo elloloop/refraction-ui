@@ -61,6 +61,8 @@ export function laneOffsetPercent(lane = 0, lanes = 5): number {
 export interface FloatingReactionsAriaProps {
   role: string
   'aria-live': 'polite' | 'assertive' | 'off'
+  /** `false`: only the reaction that arrives is read, not all that are still there. */
+  'aria-atomic': 'true' | 'false'
   'aria-label': string
 }
 
@@ -84,6 +86,7 @@ export function createFloatingReactions(): FloatingReactionsAPI {
   const ariaProps: FloatingReactionsAriaProps = {
     role: 'status',
     'aria-live': 'polite',
+    'aria-atomic': 'false',
     'aria-label': 'Reactions',
   }
 

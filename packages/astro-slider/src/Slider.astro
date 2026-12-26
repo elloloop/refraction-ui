@@ -1,5 +1,5 @@
 ---
-import { createSlider } from '@refraction-ui/slider'
+import { createSlider, sliderFillProperty, sliderVariants } from '@refraction-ui/slider'
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
@@ -27,6 +27,7 @@ const {
   disabled,
   variant: _variant,
   class: className,
+  style,
   ...props
 } = Astro.props
 
@@ -40,36 +41,49 @@ const api = createSlider({
   disabled,
   'aria-label': props['aria-label'] as string | undefined,
 })
+
+const fill = api.percentage / 100
+const styles =
+  style && typeof style === 'object'
+    ? { [sliderFillProperty]: fill, ...style }
+    : `${sliderFillProperty}:${fill};${style ?? ''}`
 ---
 
 <input
-  type="range"
   data-rfr-slider
   min={min}
   max={max}
   step={step}
   value={api.value}
   disabled={disabled}
-  class={cn('w-full', className)}
-  {...api.ariaProps}
-  {...api.dataAttributes}
-  {...props}
+  class={cn(sliderVariants(), className)}
+  style={styles}
+  {...{ type: 'range', ...api.ariaProps, ...api.dataAttributes, ...props }}
 />
 
 <script>
-  document.querySelectorAll<HTMLInputElement>('input[data-rfr-slider]').forEach((input) => {
-    if (input.hasAttribute('data-rfr-slider-init')) return
-    input.setAttribute('data-rfr-slider-init', '')
+  import { createSlider, sliderFillProperty } from '@refraction-ui/slider'
 
-    // The native range input owns keyboard/pointer interaction and its own
-    // DOM value; the change is delivered as a bubbling `rfr-value-change`
-    // CustomEvent (SSR-static adapter — consumers re-render with the value).
-    input.addEventListener('input', () => {
-      input.setAttribute('data-value', input.value)
-      input.setAttribute('aria-valuenow', input.value)
-      input.dispatchEvent(
-        new CustomEvent('rfr-value-change', { detail: { value: Number(input.value) }, bubbles: true }),
-      )
+  function initSliders() {
+    document.querySelectorAll<HTMLInputElement>('input[data-rfr-slider]').forEach((input) => {
+      if (input.hasAttribute('data-rfr-slider-init')) return
+      input.setAttribute('data-rfr-slider-init', '')
+
+      // The native range input owns keyboard/pointer interaction and its own
+      // DOM value; the change is delivered as a bubbling `rfr-value-change`
+      // CustomEvent (SSR-static adapter — consumers re-render with the value).
+      input.addEventListener('input', () => {
+        const { percentage } = createSlider({ value: Number(input.value), min: Number(input.min), max: Number(input.max), step: Number(input.step) })
+        input.style.setProperty(sliderFillProperty, String(percentage / 100))
+        input.setAttribute('data-value', input.value)
+        input.setAttribute('aria-valuenow', input.value)
+        input.dispatchEvent(
+          new CustomEvent('rfr-value-change', { detail: { value: Number(input.value) }, bubbles: true }),
+        )
+      })
     })
-  })
+  }
+
+  initSliders()
+  document.addEventListener('astro:after-swap', initSliders)
 </script>

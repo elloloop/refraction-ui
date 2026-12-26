@@ -63,21 +63,21 @@ describe('SegmentedControl (React)', () => {
 
   it('applies md size classes by default', () => {
     const html = render({ defaultValue: 'day' }, basicItems)
-    expect(html).toContain('px-3')
-    expect(html).toContain('text-sm')
+    expect(html).toContain('px-[var(--rfr-segmented-control-item-padding-x,0.75rem)]')
+    expect(html).toContain('text-[length:var(--rfr-segmented-control-item-font-size,var(--font-size-sm,0.875rem))]')
   })
 
   it('applies sm size classes', () => {
     const html = render({ defaultValue: 'day', size: 'sm' }, basicItems)
-    expect(html).toContain('px-2.5')
-    expect(html).toContain('text-xs')
+    expect(html).toContain('px-[var(--rfr-segmented-control-item-padding-x-sm,0.625rem)]')
+    expect(html).toContain('text-[length:var(--rfr-segmented-control-item-font-size-sm,var(--font-size-xs,0.75rem))]')
   })
 
   it('applies the active item visual classes', () => {
     const html = render({ value: 'day' }, basicItems)
-    expect(html).toContain('bg-background')
-    expect(html).toContain('shadow-sm')
-    expect(html).toContain('text-muted-foreground')
+    expect(html).toContain('bg-[var(--rfr-segmented-control-item-bg-checked,var(--segmented-control-raised,hsl(var(--background))))]')
+    expect(html).toContain('[box-shadow:var(--rfr-segmented-control-item-shadow-checked,var(--shadow-sm))]')
+    expect(html).toContain('text-[color:var(--rfr-segmented-control-item-fg,hsl(var(--muted-foreground)))]')
   })
 
   it('appends a custom className on the group', () => {
@@ -86,7 +86,7 @@ describe('SegmentedControl (React)', () => {
       basicItems,
     )
     expect(html).toContain('my-control')
-    expect(html).toContain('bg-muted')
+    expect(html).toContain('bg-[var(--rfr-segmented-control-bg,hsl(var(--muted)))]')
   })
 
   it('passes through aria-label on the group', () => {
@@ -182,14 +182,14 @@ describe('SegmentedControl (React) - additional SSR coverage', () => {
 
   it('group base classes include bg-muted and rounded-lg', () => {
     const html = render({ defaultValue: 'day' }, basicItems)
-    expect(html).toContain('bg-muted')
-    expect(html).toContain('rounded-lg')
+    expect(html).toContain('bg-[var(--rfr-segmented-control-bg,hsl(var(--muted)))]')
+    expect(html).toContain('rounded-[var(--rfr-segmented-control-radius,var(--radius))]')
   })
 
   it('unselected items carry hover and muted text classes', () => {
     const html = render({ value: 'day' }, basicItems)
-    expect(html).toContain('text-muted-foreground')
-    expect(html).toContain('hover:text-foreground')
+    expect(html).toContain('text-[color:var(--rfr-segmented-control-item-fg,hsl(var(--muted-foreground)))]')
+    expect(html).toContain('hover:text-[color:var(--rfr-segmented-control-item-fg-hover,hsl(var(--foreground)))]')
   })
 
   it('throws when SegmentedControlItem is used outside SegmentedControl', () => {

@@ -1,7 +1,7 @@
-import { describe, it, expect } from 'vitest'
+// @vitest-environment jsdom
+import { describe, it, expect, vi } from 'vitest'
 import * as React from 'react'
 import { renderToString } from 'react-dom/server'
-import { JSDOM } from 'jsdom'
 import { MessageRow, type MessageRowAction, type MessageRowProps } from '../src/index.js'
 
 const noop = () => {}
@@ -15,16 +15,22 @@ const ACTIONS: MessageRowAction[] = [
   { icon, label: 'Delete', onSelected: noop, destructive: true },
 ]
 
+/** Renders as a server does, where there is no page; the page only parses the result. */
 function render(props: Partial<MessageRowProps> = {}) {
-  return renderToString(
-    <MessageRow authorName="Ana Lima" timestamp="10:42" body="Ship it on Friday?" {...props} />,
-  )
+  vi.stubGlobal('window', undefined)
+  vi.stubGlobal('document', undefined)
+  try {
+    return renderToString(
+      <MessageRow authorName="Ana Lima" timestamp="10:42" body="Ship it on Friday?" {...props} />,
+    )
+  } finally {
+    vi.unstubAllGlobals()
+  }
 }
 
 /** Parse the SSR string so assertions can follow id references. */
 function parse(html: string): Document {
-  // Parsing only: the render itself is a node-env renderToString.
-  return new JSDOM(html).window.document
+  return new DOMParser().parseFromString(html, 'text/html')
 }
 
 function labelFromLabelledBy(doc: Document): string {
@@ -136,7 +142,7 @@ describe('MessageRow (SSR)', () => {
     const doc = parse(render({ actions: [ACTIONS[4]] }))
     const del = doc.querySelector('button[aria-label="Delete"]')!
     expect(del.hasAttribute('data-destructive')).toBe(true)
-    expect(del.className).toContain('text-destructive')
+    expect(del.className).toContain('text-[color:var(--rfr-message-row-destructive-fg,hsl(var(--destructive-text,var(--destructive))))]')
   })
 
   it('renders the leading slot inside the toolbar', () => {
@@ -178,14 +184,14 @@ describe('MessageRow (SSR)', () => {
     expect(doc.querySelector('[data-highlight="on"]')).not.toBeNull()
     const overlay = doc.querySelector('[data-message-row-highlight]')!
     expect(overlay.getAttribute('aria-hidden')).toBe('true')
-    expect(overlay.className).toContain('ring-inset')
+    expect(overlay.className).toContain('[box-shadow:inset_0_0_0_var(--rfr-message-row-highlight-border-width,')
     expect(parse(render()).querySelector('[data-message-row-highlight]')).toBeNull()
   })
 
   it('is focusable (with the focus ring) only when it has a tap action', () => {
     const tappable = parse(render({ onTap: noop })).querySelector('[role="article"]')!
     expect(tappable.getAttribute('tabindex')).toBe('0')
-    expect(tappable.className).toContain('focus-visible:ring-2')
+    expect(tappable.className).toContain('focus-visible:[outline:2px_solid_var(--rfr-message-row-ring,hsl(var(--ring)))]')
     expect(parse(render()).querySelector('[role="article"]')!.hasAttribute('tabindex')).toBe(false)
   })
 

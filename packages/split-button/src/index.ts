@@ -3,6 +3,7 @@ export {
   createSplitButtonTrigger,
   resolveSplitButtonMenuLabel,
   resolveSplitButtonDivider,
+  isSplitButtonFilled,
   resolveSplitButtonDirection,
   resolveSplitButtonMenuAlign,
   isSplitButtonPartDisabled,
@@ -22,6 +23,7 @@ export {
 } from './split-button.js'
 
 export {
+  splitButtonTokens,
   splitButtonGroupClass,
   splitButtonActionClass,
   splitButtonTriggerVariants,

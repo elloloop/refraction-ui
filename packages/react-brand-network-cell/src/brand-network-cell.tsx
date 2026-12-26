@@ -3,9 +3,11 @@ import {
   createBrandNetworkCell,
   brandNetworkCellVariants,
   brandNetworkCellGlyphClass,
+  brandNetworkCellDomainRowClass,
   brandNetworkCellDomainClass,
   brandNetworkCellCurrentBadgeClass,
   brandNetworkCellBodyClass,
+  brandNetworkCellLinkRowClass,
   brandNetworkCellLinkClass,
 } from '@refraction-ui/brand-network-cell'
 import { cn } from '@refraction-ui/shared'
@@ -35,7 +37,7 @@ export interface BrandNetworkCellProps
  *
  * Renders a glyph monogram (brand tint via inline style), the product domain,
  * a "You are here" badge when `current`, body copy, and an optional visit link.
- * The `current` variant adds `ring-1 ring-primary` to the card border.
+ * The `current` variant outlines the card in the primary colour.
  */
 export const BrandNetworkCell = React.forwardRef<
   HTMLDivElement,
@@ -61,6 +63,7 @@ export const BrandNetworkCell = React.forwardRef<
     return (
       <div
         ref={ref}
+        aria-label={domain}
         className={cn(
           brandNetworkCellVariants({ current: current ? 'true' : 'false' }),
           className,
@@ -73,13 +76,14 @@ export const BrandNetworkCell = React.forwardRef<
         <div
           className={brandNetworkCellGlyphClass}
           style={{ background: glyphBg, color: glyphColor }}
+          data-brand-colour={glyphBg != null || glyphColor != null ? '' : undefined}
           aria-hidden="true"
         >
           {glyph}
         </div>
 
         {/* Domain row */}
-        <div className="flex items-center gap-2">
+        <div className={brandNetworkCellDomainRowClass}>
           <span className={brandNetworkCellDomainClass}>{domain}</span>
           {current && (
             <span className={brandNetworkCellCurrentBadgeClass}>
@@ -93,9 +97,11 @@ export const BrandNetworkCell = React.forwardRef<
 
         {/* Optional link */}
         {href != null && (
-          <a href={href} className={brandNetworkCellLinkClass}>
-            {linkLabel ?? 'Visit →'}
-          </a>
+          <div className={brandNetworkCellLinkRowClass}>
+            <a href={href} className={brandNetworkCellLinkClass}>
+              {linkLabel ?? 'Visit →'}
+            </a>
+          </div>
         )}
       </div>
     )

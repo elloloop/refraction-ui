@@ -54,13 +54,13 @@ export const VoicePill = React.forwardRef<HTMLDivElement, VoicePillProps>(
     } as React.CSSProperties
 
     const pulseStyle = {
-      animationDuration: 'var(--rfr-voice-pill-pulse-duration)',
-      transform: 'scale(var(--rfr-voice-pill-ring-scale))',
+      animationDuration: 'var(--rfr-voice-pill-pulse-duration,1800ms)',
+      transform: 'scale(var(--rfr-voice-pill-ring-scale,1))',
     } as React.CSSProperties
 
     const delayedPulseStyle = {
       ...pulseStyle,
-      animationDelay: 'var(--rfr-voice-pill-pulse-delay)',
+      animationDelay: 'var(--rfr-voice-pill-pulse-delay,-900ms)',
     } as React.CSSProperties
 
     return React.createElement(

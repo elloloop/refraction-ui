@@ -3,7 +3,10 @@ import * as React from 'react'
 import { renderToString } from 'react-dom/server'
 import { Calendar } from '../src/calendar.js'
 
-const FOCUS_RING = ['focus-visible:outline-none', 'focus-visible:ring-2', 'focus-visible:ring-ring']
+const FOCUS_RING = [
+  'focus-visible:[outline:2px_solid_var(--rfr-calendar-ring,hsl(var(--ring)))]',
+  'focus-visible:[outline-offset:2px]',
+]
 
 /** The class list of every `<button>` in the SSR markup, in document order. */
 function buttonClasses(html: string): string[][] {
@@ -34,6 +37,6 @@ describe('Calendar focus rings (React SSR)', () => {
       .filter((tag) => tag.includes('aria-selected="true"'))
     expect(selected).toHaveLength(1)
     const classes = selected[0].match(/class="([^"]*)"/)![1].split(/\s+/)
-    expect(classes).toEqual(expect.arrayContaining(['bg-primary', ...FOCUS_RING]))
+    expect(classes).toEqual(expect.arrayContaining(['bg-[var(--rfr-calendar-day-bg-selected,hsl(var(--primary)))]', ...FOCUS_RING]))
   })
 })

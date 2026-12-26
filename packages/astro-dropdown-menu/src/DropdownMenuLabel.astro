@@ -1,4 +1,5 @@
 ---
+import { menuLabelClass } from '@refraction-ui/dropdown-menu'
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {}
@@ -7,7 +8,7 @@ const { class: className, ...props } = Astro.props
 ---
 
 <div
-  class={cn('px-2 py-1.5 text-sm font-semibold', className)}
+  class={cn(menuLabelClass, className)}
   {...props}
 >
   <slot />

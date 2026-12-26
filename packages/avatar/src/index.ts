@@ -14,6 +14,7 @@ export {
   avatarVariants,
   avatarImageVariants,
   avatarFallbackVariants,
+  avatarTextSizeClasses,
   avatarPresenceVariants,
   avatarTokens,
 } from './avatar.styles.js'

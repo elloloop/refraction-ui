@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
-import '../theme/refraction_theme_data.dart';
 
 /// Layout positions for [RefractionLiveCaptions].
 enum RefractionLiveCaptionsPosition {
@@ -34,9 +34,92 @@ class RefractionCaptionCue {
   });
 }
 
+/// The look of a [RefractionLiveCaptions]. What a field leaves out comes from the theme's
+/// tokens.
+class RefractionLiveCaptionsStyle
+    extends RefractionComponentStyle<RefractionLiveCaptionsStyle> {
+  /// The surface. Defaults to a card that lets a little of the picture through.
+  final Color? background;
+
+  /// Finished captions.
+  final Color? foreground;
+
+  /// The line still being heard, and the words shown before the first one.
+  final Color? interimColor;
+
+  /// The name of the speaker.
+  final Color? speakerColor;
+
+  /// The outline.
+  final Color? borderColor;
+
+  /// The outline's width.
+  final double? borderWidth;
+
+  /// The corners.
+  final BorderRadius? borderRadius;
+
+  /// The shadows around it.
+  final List<BoxShadow>? shadow;
+
+  /// The room around the captions.
+  final EdgeInsetsGeometry? padding;
+
+  /// The room between two captions.
+  final double? gap;
+
+  /// The width at which it stops growing. Defaults to 672.
+  final double? maxWidth;
+
+  /// The captions, on top of the theme's body text. Their color is [foreground]
+  /// or [interimColor].
+  final TextStyle? textStyle;
+
+  /// The name of the speaker, on top of the caption. Its color is
+  /// [speakerColor].
+  final TextStyle? speakerStyle;
+
+  /// Creates a style. Everything is optional.
+  const RefractionLiveCaptionsStyle({
+    this.background,
+    this.foreground,
+    this.interimColor,
+    this.speakerColor,
+    this.borderColor,
+    this.borderWidth,
+    this.borderRadius,
+    this.shadow,
+    this.padding,
+    this.gap,
+    this.maxWidth,
+    this.textStyle,
+    this.speakerStyle,
+  });
+
+  @override
+  RefractionLiveCaptionsStyle merge(RefractionLiveCaptionsStyle? other) {
+    if (other == null) return this;
+    return RefractionLiveCaptionsStyle(
+      background: background ?? other.background,
+      foreground: foreground ?? other.foreground,
+      interimColor: interimColor ?? other.interimColor,
+      speakerColor: speakerColor ?? other.speakerColor,
+      borderColor: borderColor ?? other.borderColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      borderRadius: borderRadius ?? other.borderRadius,
+      shadow: shadow ?? other.shadow,
+      padding: padding ?? other.padding,
+      gap: gap ?? other.gap,
+      maxWidth: maxWidth ?? other.maxWidth,
+      textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
+      speakerStyle: other.speakerStyle?.merge(speakerStyle) ?? speakerStyle,
+    );
+  }
+}
+
 /// A rolling caption overlay for meeting / video surfaces.
 ///
-/// Only the last [maxLines] cues are shown; non-final (interim) cues are rendered dimmed
+/// Only the last [maxLines] cues are shown; non-final (interim) cues are muted
 /// and italic.
 class RefractionLiveCaptions extends StatelessWidget {
   /// The full ordered list of caption cues.
@@ -45,8 +128,13 @@ class RefractionLiveCaptions extends StatelessWidget {
   /// Maximum number of cue lines to display at once. Defaults to 2.
   final int maxLines;
 
-  /// How the container is positioned in the layout. Defaults to [RefractionLiveCaptionsPosition.staticPosition].
+  /// How the container is positioned in the layout. Defaults to
+  /// [RefractionLiveCaptionsPosition.staticPosition].
   final RefractionLiveCaptionsPosition position;
+
+  /// The look of these captions. What it leaves out comes from the
+  /// [RefractionLiveCaptionsStyle] of the theme, and then from its tokens.
+  final RefractionLiveCaptionsStyle? style;
 
   /// Creates a [RefractionLiveCaptions] overlay.
   const RefractionLiveCaptions({
@@ -54,76 +142,73 @@ class RefractionLiveCaptions extends StatelessWidget {
     required this.cues,
     this.maxLines = 2,
     this.position = RefractionLiveCaptionsPosition.staticPosition,
+    this.style,
   });
-
-  Widget _buildCueRow(BuildContext context, RefractionCaptionCue cue, RefractionThemeData theme) {
-    final colors = theme.colors;
-
-    final baseStyle = TextStyle(
-      fontSize: 14.0,
-      color: colors.foreground,
-      fontStyle: cue.isFinal ? FontStyle.normal : FontStyle.italic,
-      height: 1.375, // leading-snug
-    );
-
-    return Opacity(
-      opacity: cue.isFinal ? 1.0 : 0.6,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2.0),
-        child: RichText(
-          text: TextSpan(
-            style: baseStyle,
-            children: [
-              if (cue.speaker != null && cue.speaker!.isNotEmpty) ...[
-                TextSpan(
-                  text: cue.speaker,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w500,
-                    color: colors.mutedForeground,
-                  ),
-                ),
-                const TextSpan(text: ': '),
-              ],
-              TextSpan(text: cue.text),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context);
+    final theme = context.refractionTheme;
     final colors = theme.colors;
+    final style = RefractionComponentStyle.resolve(context, this.style);
+    final borderWidth = style?.borderWidth ?? theme.borderWidth;
 
-    final shownCues = cues.length > maxLines
+    final shown = cues.length > maxLines
         ? cues.sublist(cues.length - maxLines)
         : cues;
+    final base = theme.resolvedTypography.body
+        .copyWith(height: 1.375)
+        .merge(style?.textStyle);
+    final finished = base.copyWith(
+      color: style?.foreground ?? colors.cardForeground,
+    );
+    final interim = base.copyWith(
+      color: style?.interimColor ?? colors.mutedForeground,
+      fontStyle: FontStyle.italic,
+    );
+    final speaker = const TextStyle(fontWeight: FontWeight.w500)
+        .merge(style?.speakerStyle)
+        .copyWith(color: style?.speakerColor ?? colors.mutedForeground);
 
     Widget content = Container(
-      constraints: const BoxConstraints(maxWidth: 672.0), // max-w-2xl
+      constraints: BoxConstraints(maxWidth: style?.maxWidth ?? 672),
       decoration: BoxDecoration(
-        color: colors.card.withValues(alpha: 0.8),
-        borderRadius: BorderRadius.circular(theme.borderRadius),
-        border: Border.all(color: colors.border.withValues(alpha: 0.5)),
+        color: style?.background ?? colors.card.withValues(alpha: 0.92),
+        borderRadius:
+            style?.borderRadius ?? BorderRadius.circular(theme.radiusLg),
+        border: borderWidth > 0
+            ? Border.all(
+                color: style?.borderColor ?? colors.border,
+                width: borderWidth,
+              )
+            : null,
+        boxShadow: style?.shadow ?? theme.elevationMd,
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
+      padding:
+          style?.padding ??
+          EdgeInsets.symmetric(
+            horizontal: theme.spacingLg,
+            vertical: theme.spacingMd,
+          ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: shownCues.isEmpty
-            ? [
-                Text(
-                  'Waiting for captions...',
-                  style: TextStyle(
-                    color: colors.mutedForeground,
-                    fontSize: 14.0,
-                    fontStyle: FontStyle.italic,
-                  ),
-                )
-              ]
-            : shownCues.map((cue) => _buildCueRow(context, cue, theme.data)).toList(),
+        spacing: style?.gap ?? theme.spacingXs,
+        children: [
+          if (shown.isEmpty) Text('Waiting for captions...', style: interim),
+          for (final cue in shown)
+            Text.rich(
+              TextSpan(
+                children: [
+                  if (cue.speaker?.isNotEmpty ?? false) ...[
+                    TextSpan(text: cue.speaker, style: speaker),
+                    const TextSpan(text: ': '),
+                  ],
+                  TextSpan(text: cue.text),
+                ],
+              ),
+              style: cue.isFinal ? finished : interim,
+            ),
+        ],
       ),
     );
 
@@ -131,7 +216,7 @@ class RefractionLiveCaptions extends StatelessWidget {
       content = Align(
         alignment: Alignment.bottomCenter,
         child: Padding(
-          padding: const EdgeInsets.all(16.0),
+          padding: EdgeInsets.all(theme.spacingLg),
           child: content,
         ),
       );

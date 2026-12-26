@@ -3,44 +3,26 @@
  * XAxis — horizontal axis with tick marks and labels.
  * Designed to be used inside a Chart's <g> element.
  */
+import { drawPart, type ChartPart } from './charts-svg.js'
 
-interface Props {
+interface Props extends astroHTML.JSX.HTMLAttributes {
   /** Tick values (strings or numbers) */
   ticks: (number | string)[]
   /** Pixel positions for each tick value */
   positions: number[]
   /** Distance from top of bounded area to axis line */
   height: number
-  /** Tick mark length (default 6) */
+  /** Tick mark length (default 6); below zero they run up across the plot, as gridlines */
   tickSize?: number
-  /** Font size for labels (default 12) */
+  /** Font size for labels in px (default: the theme's smallest) */
   fontSize?: number
 }
 
-const {
-  ticks,
-  positions,
-  height,
-  tickSize = 6,
-  fontSize = 12,
-} = Astro.props
+const { ticks, positions, height, tickSize = 6, fontSize, class: className, ...props } = Astro.props
+const part: ChartPart = { kind: 'xaxis', ticks, positions, height, tickSize, fontSize }
+const { transform, html } = drawPart(part)
 ---
 
-<g transform={`translate(0,${height})`} data-rfr-chart-xaxis>
-  {ticks.map((tick, i) => {
-    const x = positions[i]
-    return (
-      <g transform={`translate(${x},0)`}>
-        <line y2={tickSize} stroke="currentColor" />
-        <text
-          y={tickSize + 9}
-          text-anchor="middle"
-          font-size={fontSize}
-          fill="currentColor"
-        >
-          {String(tick)}
-        </text>
-      </g>
-    )
-  })}
+<g transform={transform} data-rfr-chart-xaxis data-rfr-chart-part={JSON.stringify(part)} class={className} {...props}>
+  <Fragment set:html={html} />
 </g>

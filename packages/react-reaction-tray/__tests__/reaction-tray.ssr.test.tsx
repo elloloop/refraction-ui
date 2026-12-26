@@ -92,8 +92,15 @@ describe('ReactionTray (SSR)', () => {
     expect(html).toMatch(/^<div class="[^"]*extra"[^>]*role="grid"[^>]*aria-label="React to message"/)
   })
 
+  it('leaves its sizes to the styles until a prop gives them', () => {
+    const html = render({})
+    expect(html).not.toContain('style=')
+    expect(html).toContain('size-[var(--rfr-reaction-tray-cell-size,2.75rem)]')
+    expect(render({ glyphSize: 30 })).toContain('font-size:1.875rem;width:1.875rem;height:1.875rem')
+  })
+
   it('has a visible focus ring class on every cell', () => {
     const html = render({ inlineCount: 2 })
-    expect(count(html, /focus-visible:ring-2/g)).toBe(3)
+    expect(count(html, /focus-visible:\[outline:2px_solid_/g)).toBe(3)
   })
 })

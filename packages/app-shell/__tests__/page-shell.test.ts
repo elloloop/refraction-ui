@@ -51,7 +51,7 @@ describe('createPageShell — getSectionClasses', () => {
     expect(classes).toContain('mx-auto')
     expect(classes).toContain('w-full')
     expect(classes).toContain('max-w-[var(--page-max-width)]')
-    expect(classes).toContain('px-4')
+    expect(classes).toContain('px-[var(--rfr-app-shell-gutter,1rem)]')
   })
 
   it('fullWidth section skips max-width and mx-auto', () => {
@@ -59,7 +59,7 @@ describe('createPageShell — getSectionClasses', () => {
     const classes = api.getSectionClasses({ fullWidth: true })
     expect(classes).not.toContain('mx-auto')
     expect(classes).not.toContain('max-w-')
-    expect(classes).toContain('px-4')
+    expect(classes).toContain('px-[var(--rfr-app-shell-gutter,1rem)]')
   })
 
   it('custom maxWidth overrides default', () => {
@@ -72,21 +72,21 @@ describe('createPageShell — getSectionClasses', () => {
   it('padding=false removes padding classes', () => {
     const api = createPageShell()
     const classes = api.getSectionClasses({ padding: false })
-    expect(classes).not.toContain('px-4')
-    expect(classes).not.toContain('sm:px-6')
+    expect(classes).not.toContain('px-[var(--rfr-app-shell-gutter,1rem)]')
+    expect(classes).not.toContain('px-[var(--rfr-app-shell-gutter-sm,1.5rem)]')
   })
 
   it('background=muted adds bg-muted class', () => {
     const api = createPageShell()
     const classes = api.getSectionClasses({ background: 'muted' })
-    expect(classes).toContain('bg-muted')
+    expect(classes).toContain('bg-[var(--rfr-app-shell-section-muted-bg')
   })
 
   it('background=primary adds primary classes', () => {
     const api = createPageShell()
     const classes = api.getSectionClasses({ background: 'primary' })
-    expect(classes).toContain('bg-primary')
-    expect(classes).toContain('text-primary-foreground')
+    expect(classes).toContain('bg-[var(--rfr-app-shell-section-primary-bg')
+    expect(classes).toContain('text-[color:var(--rfr-app-shell-section-primary-fg')
   })
 
   it('background=none adds no background class', () => {
@@ -105,7 +105,7 @@ describe('createPageShell — getSectionClasses', () => {
     const api = createPageShell()
     const classes = api.getSectionClasses({})
     expect(classes).toContain('mx-auto')
-    expect(classes).toContain('px-4')
+    expect(classes).toContain('px-[var(--rfr-app-shell-gutter,1rem)]')
   })
 })
 

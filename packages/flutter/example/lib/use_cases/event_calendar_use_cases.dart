@@ -42,16 +42,18 @@ final _events = [
 ];
 
 Widget _calendar(RefractionEventCalendarView view, {double height = 320}) =>
-    SizedBox(
-      width: 640,
-      child: RefractionEventCalendar(
-        now: DateTime(2026, 10, 14, 10, 15),
-        initialView: view,
-        height: height,
-        dayStartHour: 8,
-        dayEndHour: 18,
-        events: _events,
-        onCreate: (_) {},
+    SingleChildScrollView(
+      child: SizedBox(
+        width: 640,
+        child: RefractionEventCalendar(
+          now: DateTime(2026, 10, 14, 10, 15),
+          initialView: view,
+          height: height,
+          dayStartHour: 8,
+          dayEndHour: 18,
+          events: _events,
+          onCreate: (_) {},
+        ),
       ),
     );
 

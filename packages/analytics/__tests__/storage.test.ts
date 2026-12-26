@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect } from 'vitest'
 import {
   createMemoryStorage,
   createLocalStorageAdapter,
@@ -100,5 +100,29 @@ describe('resolveStorage', () => {
     const s = resolveStorage()
     s.set('x', 'y')
     expect(s.get('x')).toBe('y')
+  })
+
+  describe('in a sandboxed page', () => {
+    const refuse = () => {
+      throw new Error('The document is sandboxed')
+    }
+    afterEach(() => {
+      for (const name of ['localStorage', 'document']) Reflect.deleteProperty(globalThis, name)
+    })
+
+    it('falls back to the cookie when localStorage may not be read', () => {
+      Object.defineProperty(globalThis, 'localStorage', { get: refuse, configurable: true })
+      Object.defineProperty(globalThis, 'document', { value: { cookie: '' }, configurable: true })
+      resolveStorage().set('x', 'y')
+      expect((globalThis as unknown as { document: { cookie: string } }).document.cookie).toContain('x=y')
+    })
+
+    it('falls back to memory when the cookie may not be read either', () => {
+      Object.defineProperty(globalThis, 'localStorage', { get: refuse, configurable: true })
+      Object.defineProperty(globalThis, 'document', { value: Object.defineProperty({}, 'cookie', { get: refuse }), configurable: true })
+      const s = resolveStorage()
+      s.set('x', 'y')
+      expect(s.get('x')).toBe('y')
+    })
   })
 })

@@ -14,4 +14,6 @@ export {
   SANDBOX_FRAME_DEFAULT_MAX_HEIGHT,
   SANDBOX_FRAME_THEME_TOKENS,
   SandboxFrameConfigError,
+  sandboxFrameTokens,
+  sandboxFrameIframeVariants,
 } from '@refraction-ui/sandbox-frame'

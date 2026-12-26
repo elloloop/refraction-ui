@@ -1,17 +1,31 @@
 'use client'
-import { StatusIndicator } from '@refraction-ui/react-status-indicator'
+import { StatusIndicator, type StatusType } from '@refraction-ui/react-status-indicator'
 
 interface StatusIndicatorExamplesProps {
   section: 'basic' | 'children' | 'show-label'
 }
 
+const REGIONS = ['Europe', 'North America', 'Asia']
+
+/** One status for each region. */
+const SERVICES: { name: string; regions: StatusType[] }[] = [
+  { name: 'API', regions: ['success', 'success', 'success'] },
+  { name: 'Search', regions: ['success', 'warning', 'success'] },
+  { name: 'Webhooks', regions: ['error', 'success', 'pending'] },
+]
+
+const WORDS: Partial<Record<StatusType, string>> = {
+  success: 'operational',
+  warning: 'slower than usual',
+  error: 'not delivering',
+  pending: 'reconnecting',
+}
+
 export function StatusIndicatorExamples({ section }: StatusIndicatorExamplesProps) {
   if (section === 'basic') {
-    // Prop is `type`, not `status`. Six values: success | error | warning |
-    // info | pending | neutral. `pulse` defaults on for `pending`.
     return (
       <div className="rounded-xl border border-border bg-card p-8">
-        <div className="flex flex-wrap items-center gap-8">
+        <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
           <StatusIndicator type="success" label="Operational" pulse />
           <StatusIndicator type="warning" label="Degraded" pulse />
           <StatusIndicator type="error" label="Outage" pulse />
@@ -23,38 +37,54 @@ export function StatusIndicatorExamples({ section }: StatusIndicatorExamplesProp
     )
   }
 
-  // Children-as-label fallback (issue #200). When `label` is omitted, children
-  // become the visible label and — if string — the aria-label too. Matches the
-  // composition pattern of Card / Dialog / Callout / Badge.
   if (section === 'children') {
     return (
       <div className="rounded-xl border border-border bg-card p-8">
         <div className="flex flex-col gap-3">
-          <StatusIndicator type="success">Microphone · Built-in · ready</StatusIndicator>
-          <StatusIndicator type="error">API pipeline · Missing keys</StatusIndicator>
-          <StatusIndicator type="warning">
-            <strong>Network</strong> · degraded throughput
+          <StatusIndicator type="success">
+            <strong className="font-medium text-foreground">API</strong> is operational
           </StatusIndicator>
-          <StatusIndicator type="pending">Reconnecting to host…</StatusIndicator>
+          <StatusIndicator type="warning">
+            <strong className="font-medium text-foreground">Search</strong> is slower than usual
+          </StatusIndicator>
+          <StatusIndicator type="error">
+            <strong className="font-medium text-foreground">Webhooks</strong> are not delivering
+          </StatusIndicator>
+          <StatusIndicator type="pending">Reconnecting to the database…</StatusIndicator>
         </div>
       </div>
     )
   }
 
   if (section === 'show-label') {
-    // showLabel=false keeps the aria-label so screen readers still announce
-    // status, but renders only the colored dot — handy in dense tables.
     return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <div className="flex items-center gap-4">
-          <StatusIndicator type="success" label="Service A healthy" showLabel={false} />
-          <StatusIndicator type="warning" label="Service B degraded" showLabel={false} />
-          <StatusIndicator type="error" label="Service C offline" showLabel={false} />
-          <StatusIndicator type="pending" label="Service D reconnecting" showLabel={false} />
-          <span className="text-xs text-muted-foreground">
-            Dot only — screen reader still announces each status
-          </span>
-        </div>
+      <div className="overflow-x-auto rounded-xl border border-border bg-card px-8 py-4">
+        <table className="w-full text-sm text-foreground">
+          <thead>
+            <tr className="border-b border-border text-muted-foreground">
+              <th scope="col" className="py-3 text-start font-medium">Service</th>
+              {REGIONS.map((region) => (
+                <th key={region} scope="col" className="px-3 py-3 text-center font-medium">{region}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {SERVICES.map(({ name, regions }) => (
+              <tr key={name}>
+                <th scope="row" className="py-3 text-start font-medium">{name}</th>
+                {regions.map((type, index) => (
+                  <td key={REGIONS[index]} className="px-3 py-3 text-center">
+                    <StatusIndicator
+                      type={type}
+                      label={`${name} in ${REGIONS[index]}: ${WORDS[type]}`}
+                      showLabel={false}
+                    />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     )
   }

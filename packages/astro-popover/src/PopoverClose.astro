@@ -1,4 +1,5 @@
 ---
+import { popoverButtonClass } from '@refraction-ui/popover'
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {}
@@ -7,10 +8,9 @@ const { class: className, ...props } = Astro.props
 ---
 
 <button
-  type="button"
   data-rfr-popover-close
-  class={cn(className)}
-  {...props}
+  class={cn(popoverButtonClass, className)}
+  {...{ type: 'button', ...props }}
 >
   <slot />
 </button>

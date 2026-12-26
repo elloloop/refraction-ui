@@ -1,16 +1,29 @@
 import * as React from 'react'
 import {
   createNavbar,
+  navbarActionsClass,
+  navbarInnerClass,
+  navbarLinksClass,
+  navbarLinksOpenClass,
+  navbarLogoClass,
+  navbarMenuButtonClass,
   navbarVariants,
+  navLinkIconClass,
+  navLinkLabelClass,
   navLinkVariants,
   type NavLink,
   type NavbarVariant,
 } from '@refraction-ui/navbar'
 import { cn } from '@refraction-ui/shared'
 
+/** A link whose icon is text, as in the core, or any node. */
+export interface NavbarLink extends Omit<NavLink, 'icon'> {
+  icon?: React.ReactNode
+}
+
 export interface NavbarProps extends React.HTMLAttributes<HTMLElement> {
   /** Navigation links */
-  links?: NavLink[]
+  links?: NavbarLink[]
   /** Current pathname for active state */
   currentPath?: string
   /** Visual variant */
@@ -19,13 +32,22 @@ export interface NavbarProps extends React.HTMLAttributes<HTMLElement> {
   logo?: React.ReactNode
   /** Right-side actions slot */
   actions?: React.ReactNode
+  /** Leaves out the menu that holds the links on a phone, for a page with a MobileNav of its own */
+  hideMenu?: boolean
+  /** Name of the button that opens that menu */
+  menuLabel?: string
+  /**
+   * Draws a link in place of `<a>`, such as the one of a router. It gets all
+   * the props of the link, its content among them.
+   */
+  renderLink?: (props: React.ComponentPropsWithoutRef<'a'> & { href: string }) => React.ReactElement
 }
 
 /**
  * Navbar component — renders a sticky header with navigation links.
  *
  * Uses the headless @refraction-ui/navbar core for state and ARIA attributes.
- * Hidden on mobile (links use md:flex).
+ * In a window narrower than 768px the links stand in a menu, which a button opens.
  */
 export const Navbar = React.forwardRef<HTMLElement, NavbarProps>(
   function Navbar(
@@ -35,37 +57,111 @@ export const Navbar = React.forwardRef<HTMLElement, NavbarProps>(
       variant,
       logo,
       actions,
+      hideMenu = false,
+      menuLabel = 'Menu',
+      renderLink,
       className,
       ...props
     },
     ref,
   ) {
-    const api = createNavbar({ links, currentPath, variant })
+    const api = createNavbar({ currentPath, variant })
     const classes = cn(navbarVariants({ variant }), className)
+    const hasMenu = links.length > 0 && !hideMenu
+    const [menuOpen, setMenuOpen] = React.useState(false)
+    const linksId = React.useId()
+    const menuButton = React.useRef<HTMLButtonElement>(null)
+    const nav = React.useRef<HTMLElement>(null)
+
+    React.useEffect(() => {
+      if (!menuOpen) return
+      const onPointerDown = (event: PointerEvent) => {
+        if (!nav.current?.contains(event.target as Node)) setMenuOpen(false)
+      }
+      document.addEventListener('pointerdown', onPointerDown)
+      return () => document.removeEventListener('pointerdown', onPointerDown)
+    }, [menuOpen])
 
     return (
       <header ref={ref} className={classes} {...props}>
         <nav
-          className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4"
+          ref={nav}
+          className={navbarInnerClass}
           {...api.ariaProps}
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape' || !menuOpen) return
+            event.preventDefault()
+            setMenuOpen(false)
+            menuButton.current?.focus()
+          }}
         >
-          {logo && <div className="flex-shrink-0">{logo}</div>}
-          <ul className="hidden items-center gap-6 md:flex">
-            {links.map((link) => (
-              <li key={link.href}>
-                <a
-                  href={link.href}
-                  className={navLinkVariants({
-                    active: api.isActive(link.href) ? 'true' : 'false',
-                  })}
-                  {...api.linkAriaProps(link.href)}
-                >
-                  {link.label}
-                </a>
-              </li>
-            ))}
+          {logo && <div className={navbarLogoClass}>{logo}</div>}
+          {hasMenu && (
+            <button
+              ref={menuButton}
+              type="button"
+              className={navbarMenuButtonClass}
+              aria-label={menuLabel}
+              aria-expanded={menuOpen}
+              aria-controls={linksId}
+              onClick={() => setMenuOpen(!menuOpen)}
+            >
+              <svg
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                {menuOpen ? (
+                  <>
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                  </>
+                ) : (
+                  <>
+                    <line x1="4" y1="6" x2="20" y2="6" />
+                    <line x1="4" y1="12" x2="20" y2="12" />
+                    <line x1="4" y1="18" x2="20" y2="18" />
+                  </>
+                )}
+              </svg>
+            </button>
+          )}
+          <ul
+            id={hasMenu ? linksId : undefined}
+            className={cn(navbarLinksClass, hasMenu && menuOpen && navbarLinksOpenClass)}
+            // A router stays on the page, so a chosen link has to close the menu.
+            onClick={(event) => {
+              if ((event.target as Element).closest('a')) setMenuOpen(false)
+            }}
+          >
+            {links.map((link) => {
+              const linkProps = {
+                href: link.href,
+                className: navLinkVariants({ active: api.isActive(link.href) ? 'true' : 'false' }),
+                ...api.linkAriaProps(link.href),
+                children: (
+                  <>
+                    {link.icon && (
+                      <span aria-hidden="true" className={navLinkIconClass}>
+                        {link.icon}
+                      </span>
+                    )}
+                    <span className={navLinkLabelClass} data-label={link.label}>
+                      {link.label}
+                    </span>
+                  </>
+                ),
+              }
+              return <li key={link.href}>{renderLink ? renderLink(linkProps) : <a {...linkProps} />}</li>
+            })}
           </ul>
-          {actions && <div className="flex items-center gap-2">{actions}</div>}
+          {actions && <div className={navbarActionsClass}>{actions}</div>}
         </nav>
       </header>
     )

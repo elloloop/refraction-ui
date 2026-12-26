@@ -8,31 +8,114 @@ const paymentProps = [
     name: 'disabled',
     type: 'boolean',
     default: 'false',
-    description: 'Dims the surface and blocks pointer interaction with its contents.',
+    description: 'Dims the card and keeps the pointer and the keyboard out of it.',
   },
   {
     name: 'children',
     type: 'React.ReactNode',
-    description: 'The payment form / content rendered inside the styled card surface.',
+    description: 'The parts of the card, or your own fields and buttons.',
   },
   {
     name: 'className',
     type: 'string',
-    description: 'Additional CSS classes for the card container.',
+    description: 'Additional CSS classes for the card.',
   },
 ]
 
-const usageCode = `import { Payment } from '@refraction-ui/react'
+const usageCode = `import {
+  Payment,
+  PaymentHeader,
+  PaymentTitle,
+  PaymentDescription,
+  PaymentContent,
+  PaymentFooter,
+  PaymentButton,
+  Input,
+} from '@refraction-ui/react'
 
-export function MyComponent() {
+export function Checkout({ onPay, paying }) {
   return (
-    <Payment>
-      <h3 className="text-xl font-semibold">Payment details</h3>
-      <p className="text-sm text-muted-foreground">Enter your card to continue.</p>
-      <input placeholder="Card number" />
-      <button>Pay $49.00</button>
-    </Payment>
+    <form onSubmit={onPay}>
+      <Payment disabled={paying}>
+        <PaymentHeader>
+          <PaymentTitle>Payment details</PaymentTitle>
+          <PaymentDescription>Enter your card to complete the purchase.</PaymentDescription>
+        </PaymentHeader>
+        <PaymentContent>
+          <label className="grid gap-1.5 text-sm font-medium">
+            Card number
+            <Input name="number" inputMode="numeric" autoComplete="cc-number" placeholder="1234 1234 1234 1234" />
+          </label>
+          <div className="grid grid-cols-2 gap-4">
+            <label className="grid gap-1.5 text-sm font-medium">
+              Expiry
+              <Input name="expiry" inputMode="numeric" autoComplete="cc-exp" placeholder="MM / YY" />
+            </label>
+            <label className="grid gap-1.5 text-sm font-medium">
+              CVC
+              <Input name="cvc" inputMode="numeric" autoComplete="cc-csc" placeholder="CVC" />
+            </label>
+          </div>
+        </PaymentContent>
+        <PaymentFooter>
+          <PaymentButton>{paying ? 'Paying…' : 'Pay $49.00'}</PaymentButton>
+          <PaymentDescription className="text-center">You can cancel at any time.</PaymentDescription>
+        </PaymentFooter>
+      </Payment>
+    </form>
   )
+}`
+
+const astroCode = `---
+import {
+  Payment,
+  PaymentHeader,
+  PaymentTitle,
+  PaymentDescription,
+  PaymentContent,
+  PaymentFooter,
+  PaymentButton,
+  Input,
+} from '@refraction-ui/astro'
+---
+
+<form method="post">
+  <Payment>
+    <PaymentHeader>
+      <PaymentTitle>Payment details</PaymentTitle>
+      <PaymentDescription>Enter your card to complete the purchase.</PaymentDescription>
+    </PaymentHeader>
+    <PaymentContent>
+      <label class="grid gap-1.5 text-sm font-medium">
+        Card number
+        <Input name="number" inputmode="numeric" autocomplete="cc-number" placeholder="1234 1234 1234 1234" />
+      </label>
+      <div class="grid grid-cols-2 gap-4">
+        <label class="grid gap-1.5 text-sm font-medium">
+          Expiry
+          <Input name="expiry" inputmode="numeric" autocomplete="cc-exp" placeholder="MM / YY" />
+        </label>
+        <label class="grid gap-1.5 text-sm font-medium">
+          CVC
+          <Input name="cvc" inputmode="numeric" autocomplete="cc-csc" placeholder="CVC" />
+        </label>
+      </div>
+    </PaymentContent>
+    <PaymentFooter>
+      <PaymentButton>Pay $49.00</PaymentButton>
+      <PaymentDescription class="text-center">You can cancel at any time.</PaymentDescription>
+    </PaymentFooter>
+  </Payment>
+</form>`
+
+const brandCode = `:root {
+  --rfr-payment-bg: hsl(var(--muted));
+  --rfr-payment-border: transparent;
+  --rfr-payment-shadow: none;
+  --rfr-payment-radius: 1.75rem;
+  --rfr-payment-padding: 2rem;
+  /* The button that pays is a Button. */
+  --rfr-button-radius: var(--radius-pill);
 }`
 
 export default function PaymentPage() {
@@ -40,25 +123,22 @@ export default function PaymentPage() {
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Payment</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          A styled card surface for building checkout and payment forms. It provides the framed
-          container and a <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">disabled</code> state;
-          you compose the fields and actions inside. Built on the headless{' '}
-          <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">@refraction-ui/payment</code> core.
+          The card of a checkout: a title, the fields, and one button as wide as the card. The fields are yours,
+          or those of your payment provider.
         </p>
       </div>
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Basic</h2>
         <p className="text-sm text-muted-foreground">
-          Wrap your form fields and a pay action inside{' '}
-          <code className="text-xs bg-muted px-1 rounded">Payment</code>. The component owns the card framing;
-          the inner markup is entirely yours.
+          <code className="text-xs bg-muted px-1 rounded">Payment</code> is the card. Inside, use the parts for
+          the header, the fields and the footer, or leave out the ones you do not need.
         </p>
         <PaymentExamples section="basic" />
       </section>
@@ -70,18 +150,36 @@ export default function PaymentPage() {
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
-        <CodeBlock frameworks={{ react: usageCode, astro: '<!-- Astro implementation pending -->' }} />
+        <CodeBlock frameworks={{ react: usageCode, astro: astroCode }} />
       </section>
 
       <div className="h-px bg-border" />
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Disabled</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">While it pays</h2>
         <p className="text-sm text-muted-foreground">
-          Pass <code className="text-xs bg-muted px-1 rounded">disabled</code> while a payment is processing
-          to dim the surface and block interaction.
+          Pass <code className="text-xs bg-muted px-1 rounded">disabled</code> while the payment is on its way.
+          The card dims, and neither the pointer nor the keyboard can press Pay a second time.
         </p>
         <PaymentExamples section="disabled" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Declined</h2>
+        <p className="text-sm text-muted-foreground">
+          Say what went wrong at the field it is about, and leave the rest of the form as it was.
+        </p>
+        <PaymentExamples section="declined" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          Every colour and size is a custom property. Each one left out follows the theme;{' '}
+          <code className="text-xs bg-muted px-1 rounded">paymentTokens</code> lists its own, and{' '}
+          <code className="text-xs bg-muted px-1 rounded">buttonTokens</code> those of its button.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <div className="h-px bg-border" />

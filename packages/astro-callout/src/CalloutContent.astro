@@ -1,5 +1,5 @@
 ---
-import { createCalloutContent } from '@refraction-ui/callout'
+import { createCalloutContent, calloutContentVariants } from '@refraction-ui/callout'
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {}
@@ -9,9 +9,8 @@ const api = createCalloutContent()
 ---
 
 <div
-  class={cn('flex-1', className)}
-  {...api.dataAttributes}
-  {...props}
+  class={cn(calloutContentVariants(), className)}
+  {...{ ...api.dataAttributes, ...props }}
 >
   <slot />
 </div>

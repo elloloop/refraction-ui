@@ -94,7 +94,7 @@ describe('PageShell.Nav (React SSR)', () => {
         React.createElement(PageShell.Nav, null, 'nav'),
       ),
     )
-    expect(html).toContain('bg-background')
+    expect(html).toContain('bg-[var(--rfr-app-shell-page-nav-bg')
   })
 
   it('is transparent when configured', () => {
@@ -106,7 +106,7 @@ describe('PageShell.Nav (React SSR)', () => {
       ),
     )
     expect(html).toContain('bg-transparent')
-    expect(html).not.toContain('bg-background')
+    expect(html).not.toContain('bg-[var(--rfr-app-shell-page-nav-bg')
   })
 
   it('uses CSS variable for height', () => {
@@ -146,8 +146,8 @@ describe('PageShell.Section (React SSR)', () => {
         React.createElement(PageShell.Section, null, 'sec'),
       ),
     )
-    expect(html).toContain('px-4')
-    expect(html).toContain('py-12')
+    expect(html).toContain('px-[var(--rfr-app-shell-gutter,1rem)]')
+    expect(html).toContain('py-[var(--rfr-app-shell-section-padding-y,3rem)]')
   })
 
   it('fullWidth section skips container constraints', () => {
@@ -181,7 +181,7 @@ describe('PageShell.Section (React SSR)', () => {
         React.createElement(PageShell.Section, { background: 'muted' }, 'sec'),
       ),
     )
-    expect(html).toContain('bg-muted')
+    expect(html).toContain('bg-[var(--rfr-app-shell-section-muted-bg')
   })
 })
 
@@ -270,7 +270,7 @@ describe('PageShell — full composition (React SSR)', () => {
     expect(html).toContain('Features')
     expect(html).toContain('Footer links')
     expect(html).toContain('bg-transparent')
-    expect(html).toContain('bg-muted')
+    expect(html).toContain('bg-[var(--rfr-app-shell-section-muted-bg')
     expect(html).toContain('max-w-5xl')
     expect(html).toContain('role="navigation"')
     expect(html).toContain('role="contentinfo"')

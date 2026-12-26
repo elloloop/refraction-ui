@@ -127,6 +127,40 @@ describe('Tabs interaction — uncontrolled selection', () => {
   })
 })
 
+describe("Tabs interaction — the caller's own onClick", () => {
+  /** Clicks the second tab, whose own handler is `onClick`, and gives the steps that followed. */
+  function steps(onClick: (event: React.MouseEvent) => void): string[] {
+    const found: string[] = []
+    render(
+      <Tabs defaultValue="a" onValueChange={(value) => found.push(`select ${value}`)}>
+        <TabsList>
+          <TabsTrigger value="a">Tab A</TabsTrigger>
+          <TabsTrigger
+            value="b"
+            onClick={(event) => {
+              found.push('click')
+              onClick(event)
+            }}
+          >
+            Tab B
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>,
+    )
+    click(tabs()[1])
+    return found
+  }
+
+  it('runs first, and the tab is selected all the same', () => {
+    expect(steps(() => {})).toEqual(['click', 'select b'])
+  })
+
+  it('keeps the selection when it prevents the default', () => {
+    expect(steps((event) => event.preventDefault())).toEqual(['click'])
+    expect(tabs()[0].getAttribute('aria-selected')).toBe('true')
+  })
+})
+
 describe('Tabs interaction — roving tabindex', () => {
   it('only the selected tab is tabbable', () => {
     render(React.createElement(BasicTabs))

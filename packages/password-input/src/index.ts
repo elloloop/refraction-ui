@@ -6,4 +6,9 @@ export {
   type PasswordInputAPI,
 } from './password-input.js'
 
-export { passwordToggleVariants } from './password-input.styles.js'
+export {
+  passwordInputTokens,
+  passwordInputVariants,
+  passwordToggleVariants,
+  passwordWrapperVariants,
+} from './password-input.styles.js'

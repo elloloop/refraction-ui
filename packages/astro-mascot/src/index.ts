@@ -1,6 +1,7 @@
 export { default as Mascot } from './Mascot.astro'
 export {
   createMascot,
+  mascotStylesheet,
   mascotVariants,
   mascotTokens,
   type MascotMood,

@@ -22,6 +22,7 @@ export {
 export { EMOJI_GLYPH_ANIMATED_KEYS } from './emoji-glyph-manifest.js'
 
 export {
+  emojiGlyphTokens,
   emojiGlyphClass,
   emojiGlyphLayerVariants,
   emojiGlyphNativeClass,

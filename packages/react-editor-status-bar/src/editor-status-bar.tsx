@@ -5,6 +5,7 @@ import {
   partitionSegments,
   editorStatusBarVariants,
   statusBarGroupClass,
+  statusBarGroupEndClass,
   statusBarSegmentVariants,
   type StatusSegment,
   type StatusSegmentTone,
@@ -146,7 +147,7 @@ export const EditorStatusBar = React.forwardRef<
             </span>
           ))}
         </div>
-        <div className={statusBarGroupClass}>
+        <div className={cn(statusBarGroupClass, statusBarGroupEndClass)}>
           {right.map((seg) => (
             <span
               key={seg.id}

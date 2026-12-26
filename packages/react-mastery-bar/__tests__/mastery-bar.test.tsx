@@ -47,12 +47,29 @@ describe('MasteryBar (SSR)', () => {
   it('applies the size variant to the track', () => {
     const sm = render({ value: 50, size: 'sm' })
     const lg = render({ value: 50, size: 'lg' })
-    expect(sm).toContain('h-1.5')
-    expect(lg).toContain('h-3')
+    expect(sm).toContain('--rfr-mastery-bar-height-sm')
+    expect(lg).toContain('--rfr-mastery-bar-height-lg')
   })
 
   it('does not render a header row when neither label prop is given', () => {
     const html = render({ value: 40 })
     expect(html).not.toContain('justify-between')
+  })
+
+  const bar = (html: string) => /<div[^>]*role="progressbar"[^>]*>/.exec(html)?.[0]
+
+  it('is named by the leading label', () => {
+    expect(bar(render({ value: 40, leadingLabel: 'React' }))).toContain('aria-label="React"')
+  })
+
+  it('puts the name a caller gives on the progressbar', () => {
+    const html = render({ value: 40, leadingLabel: 'React', 'aria-label': 'React mastery' })
+    expect(bar(html)).toContain('aria-label="React mastery"')
+    expect(html.match(/aria-label=/g)).toHaveLength(1)
+    expect(bar(render({ value: 40, 'aria-labelledby': 'heading' }))).toContain('aria-labelledby="heading"')
+  })
+
+  it('keeps a lone label at the end', () => {
+    expect(render({ value: 40, label: '40%' })).toMatch(/<span class="ms-auto [^"]*">40%/)
   })
 })

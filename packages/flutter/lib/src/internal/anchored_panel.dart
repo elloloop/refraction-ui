@@ -18,7 +18,10 @@ const _margin = 8.0;
   final below = window.bottom - anchor.bottom - gap;
   final above = anchor.top - gap - window.top;
   final goesBelow = below >= wanted.height || below >= above;
-  final height = math.max(0.0, math.min(wanted.height, goesBelow ? below : above));
+  final height = math.max(
+    0.0,
+    math.min(wanted.height, goesBelow ? below : above),
+  );
   final width = math.min(wanted.width, window.width);
   final start = direction == TextDirection.ltr
       ? anchor.left
@@ -95,12 +98,18 @@ class AnchoredPanel extends StatelessWidget {
   );
 }
 
-/// Scrolls a list of rows of one height so that row [index] shows.
-void revealRow(ScrollController controller, int index, double extent) {
+/// Scrolls a list of rows of one height so that row [index] shows, and the
+/// first and the last with the [padding] the list has around its rows.
+void revealRow(
+  ScrollController controller,
+  int index,
+  double extent, {
+  EdgeInsets padding = EdgeInsets.zero,
+}) {
   if (!controller.hasClients || index < 0) return;
   final position = controller.position;
   final top = index * extent;
-  final bottom = top + extent - position.viewportDimension;
+  final bottom = top + extent + padding.vertical - position.viewportDimension;
   if (top < position.pixels) {
     controller.jumpTo(top);
   } else if (bottom > position.pixels) {

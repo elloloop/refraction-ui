@@ -7,9 +7,19 @@ export {
   type VideoStageTileActionsContext,
 } from './video-stage.js'
 export {
+  videoStageTokens,
   videoStageDefaultLabels,
   type VideoStageLabels,
   type VideoStageLayout,
   type VideoStageMode,
   type VideoStageFocusReason,
+  videoStageGridVariants,
+  videoStageRailSectionVariants,
+  videoStageRailTileVariants,
+  videoStageRailVariants,
+  videoStageScrollAreaVariants,
+  videoStageScrollThumbVariants,
+  videoStageScrollTrackVariants,
+  videoStageScrollerVariants,
+  videoStageSpotlightVariants,
 } from '@refraction-ui/video-stage'

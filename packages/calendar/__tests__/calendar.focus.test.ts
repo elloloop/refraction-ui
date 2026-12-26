@@ -1,7 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import { calendarNavButtonStyles, dayVariants } from '../src/calendar.styles.js'
 
-const FOCUS_RING = ['focus-visible:outline-none', 'focus-visible:ring-2', 'focus-visible:ring-ring']
+const FOCUS_RING = [
+  'focus-visible:[outline:2px_solid_var(--rfr-calendar-ring,hsl(var(--ring)))]',
+  'focus-visible:[outline-offset:2px]',
+]
 
 const classesOf = (styles: string) => styles.split(/\s+/)
 

@@ -1,75 +1,49 @@
 'use client'
 
+import * as React from 'react'
 import { Button } from '@refraction-ui/react-button'
+import { Glyph } from '../cast'
 
 interface ButtonExamplesProps {
-  section: 'variants' | 'sizes' | 'states' | 'primary-alias' | 'brand' | 'touch-target'
+  section: 'variants' | 'sizes' | 'states' | 'touch-target'
 }
 
-function StarIcon() {
+const card = 'rounded-[var(--card-radius,var(--radius))] border border-border bg-card p-6 sm:p-8'
+
+/** A button above the value it was given. */
+function Labelled({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-    </svg>
+    <div className="flex flex-col items-center gap-3">
+      <div className="flex h-11 items-center">{children}</div>
+      <code className="font-mono text-xs text-muted-foreground">{label}</code>
+    </div>
   )
 }
+
+const VARIANTS = [
+  { variant: 'default', words: 'Save changes' },
+  { variant: 'secondary', words: 'Read the guide' },
+  { variant: 'outline', words: 'Export' },
+  { variant: 'ghost', words: 'Not now' },
+  { variant: 'soft', words: 'Add a note' },
+  { variant: 'tertiary', words: 'Upgrade' },
+  { variant: 'destructive', words: 'Delete project' },
+  { variant: 'link', words: 'See all plans' },
+] as const
 
 // For illustration only: outlines the otherwise invisible extended hit area.
 const showHitArea = 'after:outline-dashed after:outline-1 after:outline-primary/60'
 
 export function ButtonExamples({ section }: ButtonExamplesProps) {
-  // Issue #485 — soft tinted brand fill + a real second brand accent.
-  if (section === 'brand') {
-    return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <div className="flex flex-wrap items-start gap-6">
-          <div className="flex flex-col items-center gap-2.5">
-            <Button variant="soft">Soft</Button>
-            <span className="text-xs text-muted-foreground font-medium">soft</span>
-          </div>
-          <div className="flex flex-col items-center gap-2.5">
-            <Button variant="tertiary">Tertiary</Button>
-            <span className="text-xs text-muted-foreground font-medium">tertiary</span>
-          </div>
-        </div>
-      </div>
-    )
-  }
-
   if (section === 'variants') {
     return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <div className="flex flex-wrap items-start gap-6">
-          <div className="flex flex-col items-center gap-2.5">
-            <Button variant="default" action="save" onClick={() => alert('Saved!')}>Default</Button>
-            <span className="text-xs text-muted-foreground font-medium">Default</span>
-          </div>
-          <div className="flex flex-col items-center gap-2.5">
-            <Button variant="primary">Primary</Button>
-            <span className="text-xs text-muted-foreground font-medium">
-              Primary <span className="text-muted-foreground/60">(alias)</span>
-            </span>
-          </div>
-          <div className="flex flex-col items-center gap-2.5">
-            <Button variant="destructive" shortcut="Ctrl+D" onClick={() => alert('Deleted!')}>Destructive</Button>
-            <span className="text-xs text-muted-foreground font-medium">Destructive</span>
-          </div>
-          <div className="flex flex-col items-center gap-2.5">
-            <Button variant="outline">Outline</Button>
-            <span className="text-xs text-muted-foreground font-medium">Outline</span>
-          </div>
-          <div className="flex flex-col items-center gap-2.5">
-            <Button variant="secondary">Secondary</Button>
-            <span className="text-xs text-muted-foreground font-medium">Secondary</span>
-          </div>
-          <div className="flex flex-col items-center gap-2.5">
-            <Button variant="ghost">Ghost</Button>
-            <span className="text-xs text-muted-foreground font-medium">Ghost</span>
-          </div>
-          <div className="flex flex-col items-center gap-2.5">
-            <Button variant="link">Link</Button>
-            <span className="text-xs text-muted-foreground font-medium">Link</span>
-          </div>
+      <div className={card}>
+        <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-4">
+          {VARIANTS.map(({ variant, words }) => (
+            <Labelled key={variant} label={variant}>
+              <Button variant={variant}>{words}</Button>
+            </Labelled>
+          ))}
         </div>
       </div>
     )
@@ -77,32 +51,35 @@ export function ButtonExamples({ section }: ButtonExamplesProps) {
 
   if (section === 'sizes') {
     return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <div className="flex flex-wrap items-end gap-6">
-          <div className="flex flex-col items-center gap-2.5">
-            <Button size="xs">Extra Small</Button>
-            <span className="text-xs text-muted-foreground font-medium">xs</span>
-          </div>
-          <div className="flex flex-col items-center gap-2.5">
-            <Button size="sm">Small</Button>
-            <span className="text-xs text-muted-foreground font-medium">sm</span>
-          </div>
-          <div className="flex flex-col items-center gap-2.5">
-            <Button size="default">Default</Button>
-            <span className="text-xs text-muted-foreground font-medium">default</span>
-          </div>
-          <div className="flex flex-col items-center gap-2.5">
-            <Button size="lg">Large</Button>
-            <span className="text-xs text-muted-foreground font-medium">lg</span>
-          </div>
-          <div className="flex flex-col items-center gap-2.5">
-            <Button size="icon" aria-label="Star">
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-              </svg>
+      <div className={card}>
+        <div className="flex flex-wrap items-end justify-center gap-x-6 gap-y-8 sm:justify-start">
+          <Labelled label="xs">
+            <Button size="xs">Reply</Button>
+          </Labelled>
+          <Labelled label="sm">
+            <Button size="sm">Invite</Button>
+          </Labelled>
+          <Labelled label="default">
+            <Button>Save changes</Button>
+          </Labelled>
+          <Labelled label="lg">
+            <Button size="lg">Get started</Button>
+          </Labelled>
+          <Labelled label="icon">
+            <Button size="icon" aria-label="Search">
+              <Glyph name="search" />
             </Button>
-            <span className="text-xs text-muted-foreground font-medium">icon</span>
-          </div>
+          </Labelled>
+          <Labelled label="icon-sm">
+            <Button size="icon-sm" aria-label="Search">
+              <Glyph name="search" />
+            </Button>
+          </Labelled>
+          <Labelled label="icon-xs">
+            <Button size="icon-xs" aria-label="Search">
+              <Glyph name="search" className="size-3.5" />
+            </Button>
+          </Labelled>
         </div>
       </div>
     )
@@ -110,24 +87,19 @@ export function ButtonExamples({ section }: ButtonExamplesProps) {
 
   if (section === 'states') {
     return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <div className="flex flex-wrap items-start gap-6">
-          <div className="flex flex-col items-center gap-2.5">
-            <Button loading>Loading...</Button>
-            <span className="text-xs text-muted-foreground font-medium">Loading</span>
-          </div>
-          <div className="flex flex-col items-center gap-2.5">
-            <Button disabled>Disabled</Button>
-            <span className="text-xs text-muted-foreground font-medium">Disabled</span>
-          </div>
-          <div className="flex flex-col items-center gap-2.5">
-            <Button variant="destructive" loading>Deleting...</Button>
-            <span className="text-xs text-muted-foreground font-medium">Destructive + Loading</span>
-          </div>
-          <div className="flex flex-col items-center gap-2.5">
-            <Button variant="outline" disabled>Disabled Outline</Button>
-            <span className="text-xs text-muted-foreground font-medium">Outline + Disabled</span>
-          </div>
+      <div className={card}>
+        <div className="flex flex-wrap items-center gap-4">
+          <Button loading>Saving</Button>
+          <Button variant="destructive" loading>
+            Deleting
+          </Button>
+          <Button variant="outline" size="icon" loading aria-label="Downloading">
+            <Glyph name="download" />
+          </Button>
+          <Button disabled>Save changes</Button>
+          <Button variant="outline" disabled>
+            Sold out
+          </Button>
         </div>
       </div>
     )
@@ -137,53 +109,28 @@ export function ButtonExamples({ section }: ButtonExamplesProps) {
   // their visual size and their place in the layout.
   if (section === 'touch-target') {
     return (
-      <div className="rounded-xl border border-border bg-card p-8">
+      <figure className={card}>
         <div className="flex flex-wrap items-center gap-10">
-          <div className="flex flex-col items-center gap-4">
-            <Button size="icon" variant="outline" touchTarget aria-label="Star" className={showHitArea}>
-              <StarIcon />
+          <Labelled label="icon · 40px">
+            <Button size="icon" variant="outline" touchTarget aria-label="Favourite" className={showHitArea}>
+              <Glyph name="star" />
             </Button>
-            <code className="text-xs text-muted-foreground font-mono">icon · 36px</code>
-          </div>
-          <div className="flex flex-col items-center gap-4">
-            <Button size="icon-sm" variant="outline" touchTarget aria-label="Star" className={showHitArea}>
-              <StarIcon />
+          </Labelled>
+          <Labelled label="icon-sm · 32px">
+            <Button size="icon-sm" variant="outline" touchTarget aria-label="Favourite" className={showHitArea}>
+              <Glyph name="star" />
             </Button>
-            <code className="text-xs text-muted-foreground font-mono">icon-sm · 32px</code>
-          </div>
-          <div className="flex flex-col items-center gap-4">
-            <Button size="icon-xs" variant="outline" touchTarget aria-label="Star" className={showHitArea}>
-              <StarIcon />
+          </Labelled>
+          <Labelled label="icon-xs · 28px">
+            <Button size="icon-xs" variant="outline" touchTarget aria-label="Favourite" className={showHitArea}>
+              <Glyph name="star" className="size-3.5" />
             </Button>
-            <code className="text-xs text-muted-foreground font-mono">icon-xs · 28px</code>
-          </div>
-          <div className="flex items-center text-xs text-muted-foreground max-w-xs">
-            The dashed outline marks the 44×44 hit area; it is drawn here for illustration only.
-          </div>
+          </Labelled>
         </div>
-      </div>
-    )
-  }
-
-  // Issue #201 — `primary` aliases `default` so muscle-memory from MUI/Chakra
-  // /Mantine no longer falls through to unstyled text. The two render identically.
-  if (section === 'primary-alias') {
-    return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <div className="flex flex-wrap items-start gap-6">
-          <div className="flex flex-col items-center gap-2.5">
-            <Button variant="default">Save</Button>
-            <code className="text-xs text-muted-foreground font-mono">variant=&quot;default&quot;</code>
-          </div>
-          <div className="flex flex-col items-center gap-2.5">
-            <Button variant="primary">Save</Button>
-            <code className="text-xs text-muted-foreground font-mono">variant=&quot;primary&quot;</code>
-          </div>
-          <div className="flex items-center text-xs text-muted-foreground max-w-xs">
-            Both render with the same emphasis classes. <code className="px-1 bg-muted rounded">primary</code> is a typed alias of <code className="px-1 bg-muted rounded">default</code>.
-          </div>
-        </div>
-      </div>
+        <figcaption className="mt-6 text-xs text-muted-foreground">
+          The dashed line marks the area that takes a tap. It is drawn for this page only.
+        </figcaption>
+      </figure>
     )
   }
 

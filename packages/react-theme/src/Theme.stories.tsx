@@ -1,6 +1,6 @@
 /**
- * @refraction-ui/react-theme is a headless provider/hook package — no standalone UI.
- * Stories below are documentation cards demonstrating the API surface.
+ * Documentation cards for the provider, the hook and the pre-paint script. The
+ * one part with a look, `ThemeToggle`, has its stories with the docs.
  */
 import * as React from 'react'
 
@@ -32,12 +32,13 @@ export const Overview = {
       title="@refraction-ui/react-theme"
       body={
         <>
-          Three exports: <code>ThemeProvider</code> (wraps your app),{' '}
-          <code>useTheme</code> (hook), and <code>ThemeScript</code> (inline{' '}
-          <code>&lt;script&gt;</code> for SSR flash-prevention). Headless — no UI.
+          Four exports: <code>ThemeProvider</code> (wraps your app),{' '}
+          <code>useTheme</code> (hook), <code>ThemeToggle</code> (light, dark or
+          system, as segments or a menu), and <code>ThemeScript</code> (inline{' '}
+          <code>&lt;script&gt;</code> for SSR flash-prevention).
         </>
       }
-      code={`import { ThemeProvider, ThemeScript, useTheme } from '@refraction-ui/react/theme'`}
+      code={`import { ThemeProvider, ThemeScript, ThemeToggle, useTheme } from '@refraction-ui/react/theme'`}
     />
   ),
 }

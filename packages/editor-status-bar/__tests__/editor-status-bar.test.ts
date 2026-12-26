@@ -3,6 +3,11 @@ import {
   formatCursorPosition,
   partitionSegments,
   createEditorStatusBar,
+  editorStatusBarTokens,
+  editorStatusBarVariants,
+  statusBarGroupClass,
+  statusBarGroupEndClass,
+  statusBarSegmentVariants,
   type StatusSegment,
 } from '../src/index.js'
 
@@ -57,5 +62,20 @@ describe('createEditorStatusBar', () => {
   it('includes a data-component attribute for styling hooks', () => {
     const { dataAttributes } = createEditorStatusBar()
     expect(dataAttributes['data-component']).toBe('editor-status-bar')
+  })
+})
+
+describe('editor status bar look', () => {
+  it('reads every custom property it declares, with the fallback it declares', () => {
+    const classes = [
+      editorStatusBarVariants(),
+      statusBarGroupClass,
+      statusBarGroupEndClass,
+      ...(['default', 'muted', 'accent'] as const).map((tone) => statusBarSegmentVariants({ tone })),
+    ].join(' ')
+    for (const { variable, fallback } of Object.values(editorStatusBarTokens.tokens)) {
+      // A class writes a space of the value as an underscore.
+      expect(classes).toContain(`var(${variable},${fallback.replaceAll(' ', '_')})`)
+    }
   })
 })

@@ -1,8 +1,14 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../internal/docked_bar.dart';
+import '../internal/focus_ring.dart';
+import '../internal/rise_in.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import 'button.dart';
 
 /// Why a [RefractionSnackbar] closed.
 enum RefractionSnackbarCloseReason {
@@ -12,8 +18,111 @@ enum RefractionSnackbarCloseReason {
   /// A person took its action.
   action,
 
-  /// A person dismissed it, or another snackbar took its place.
+  /// A person dismissed it, another snackbar took its place, or
+  /// [RefractionSnackbar.close] closed it.
   dismiss,
+}
+
+/// The look of a [RefractionSnackbar], down to the pixel.
+///
+/// What a field leaves out comes from the theme's tokens.
+class RefractionSnackbarStyle
+    extends RefractionComponentStyle<RefractionSnackbarStyle> {
+  /// The fill.
+  final Color? background;
+
+  /// The message.
+  final Color? foreground;
+
+  /// The outline.
+  final Color? borderColor;
+
+  /// The outline's width.
+  final double? borderWidth;
+
+  /// The corners.
+  final BorderRadius? borderRadius;
+
+  /// The shadow.
+  final List<BoxShadow>? shadow;
+
+  /// The room around the content.
+  final EdgeInsetsGeometry? padding;
+
+  /// The room between the message and the buttons.
+  final double? gap;
+
+  /// The most it is wide, on a screen that is wider than a phone.
+  final double? maxWidth;
+
+  /// The room between the bar and the edges of the screen.
+  final EdgeInsetsGeometry? margin;
+
+  /// The message, on top of the theme's body text. Its color is [foreground].
+  final TextStyle? textStyle;
+
+  /// The words of the action.
+  final Color? actionColor;
+
+  /// The action, on top of the theme's body text. Its color is [actionColor].
+  final TextStyle? actionStyle;
+
+  /// The cross of the dismiss button.
+  final Color? dismissColor;
+
+  /// The cross under the pointer. Defaults to [foreground].
+  final Color? dismissHoverColor;
+
+  /// The fill of a button under the pointer.
+  final Color? hoverBackground;
+
+  /// The ring around the button that has the keyboard's focus.
+  final Color? focusRingColor;
+
+  /// Creates a style. Everything is optional.
+  const RefractionSnackbarStyle({
+    this.background,
+    this.foreground,
+    this.borderColor,
+    this.borderWidth,
+    this.borderRadius,
+    this.shadow,
+    this.padding,
+    this.gap,
+    this.maxWidth,
+    this.margin,
+    this.textStyle,
+    this.actionColor,
+    this.actionStyle,
+    this.dismissColor,
+    this.dismissHoverColor,
+    this.hoverBackground,
+    this.focusRingColor,
+  });
+
+  @override
+  RefractionSnackbarStyle merge(RefractionSnackbarStyle? other) {
+    if (other == null) return this;
+    return RefractionSnackbarStyle(
+      background: background ?? other.background,
+      foreground: foreground ?? other.foreground,
+      borderColor: borderColor ?? other.borderColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      borderRadius: borderRadius ?? other.borderRadius,
+      shadow: shadow ?? other.shadow,
+      padding: padding ?? other.padding,
+      gap: gap ?? other.gap,
+      maxWidth: maxWidth ?? other.maxWidth,
+      margin: margin ?? other.margin,
+      textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
+      actionColor: actionColor ?? other.actionColor,
+      actionStyle: other.actionStyle?.merge(actionStyle) ?? actionStyle,
+      dismissColor: dismissColor ?? other.dismissColor,
+      dismissHoverColor: dismissHoverColor ?? other.dismissHoverColor,
+      hoverBackground: hoverBackground ?? other.hoverBackground,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+    );
+  }
 }
 
 /// A short message about something that just happened, with at most one
@@ -23,7 +132,8 @@ enum RefractionSnackbarCloseReason {
 /// inside it. `RefractionSnackbar` is the Flutter analogue of the `Snackbar`
 /// component from the React Refraction UI package. Like [RefractionToast] it
 /// is called and not built: [show] puts it above the page, at the bottom
-/// start corner, and gives back why it closed.
+/// start corner, and gives back why it closed. It stands above a
+/// [RefractionBottomNav] or a docked [RefractionAdaptiveTabNav] there.
 ///
 /// ```dart
 /// RefractionButton(
@@ -55,7 +165,8 @@ class RefractionSnackbar {
   /// it calls [onAction] and closes with [RefractionSnackbarCloseReason.action].
   /// It stays for [duration] while not pointed at or focused;
   /// [Duration.zero] keeps it until it is acted on. [dismissLabel] is the
-  /// accessible name of the dismiss button.
+  /// accessible name of the dismiss button. [style] is the look of this one
+  /// snackbar, before the theme's own snackbar style.
   ///
   /// The future completes once, with why it closed. Showing another snackbar
   /// closes the one on screen with [RefractionSnackbarCloseReason.dismiss].
@@ -69,6 +180,7 @@ class RefractionSnackbar {
     VoidCallback? onAction,
     Duration duration = defaultDuration,
     String dismissLabel = 'Dismiss',
+    RefractionSnackbarStyle? style,
   }) {
     final overlay = Overlay.of(context);
     // The overlay may sit above the theme, so the bar is given the theme of
@@ -91,6 +203,8 @@ class RefractionSnackbar {
           onAction: onAction,
           duration: duration,
           dismissLabel: dismissLabel,
+          style: style,
+          overlay: overlay,
           onClosed: (reason) {
             entry.remove();
             entry.dispose();
@@ -103,6 +217,25 @@ class RefractionSnackbar {
     overlay.insert(entry);
     return closed.future;
   }
+
+  /// Closes the snackbar on screen, for when what it says no longer holds,
+  /// such as an Undo for something that is gone by now. Without one it does
+  /// nothing.
+  ///
+  /// The future of its [show] completes with
+  /// [RefractionSnackbarCloseReason.dismiss].
+  static void close() {
+    final current = _current;
+    if (current == null) return;
+    if (current.currentState case final bar?) {
+      bar.close(RefractionSnackbarCloseReason.dismiss);
+      return;
+    }
+    // It was shown in this very frame and is not on screen yet.
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => current.currentState?.close(RefractionSnackbarCloseReason.dismiss),
+    );
+  }
 }
 
 class _SnackbarView extends StatefulWidget {
@@ -111,6 +244,10 @@ class _SnackbarView extends StatefulWidget {
   final VoidCallback? onAction;
   final Duration duration;
   final String dismissLabel;
+  final RefractionSnackbarStyle? style;
+
+  /// What it lies in.
+  final OverlayState overlay;
 
   /// Called once, when the bar has left the screen.
   final ValueChanged<RefractionSnackbarCloseReason> onClosed;
@@ -122,6 +259,8 @@ class _SnackbarView extends StatefulWidget {
     required this.onAction,
     required this.duration,
     required this.dismissLabel,
+    required this.style,
+    required this.overlay,
     required this.onClosed,
   });
 
@@ -130,46 +269,67 @@ class _SnackbarView extends StatefulWidget {
 }
 
 class _SnackbarViewState extends State<_SnackbarView>
-    with TickerProviderStateMixin {
+    with SingleTickerProviderStateMixin {
   /// The width from which the bar is as wide as its words, and no wider than
-  /// [_maxWidth]. Below it the bar spans the screen.
+  /// its style allows. Below it the bar spans the screen.
   static const double _wide = 640;
-  static const double _maxWidth = 448;
-  static const double _margin = 16;
 
-  late final AnimationController _entrance = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 180),
-  );
+  late final AnimationController _entrance = AnimationController(vsync: this);
 
-  /// Its time on screen. Stopping it keeps what is left, and a person who
-  /// asked for less motion is given the same time to read as anyone.
-  late final AnimationController _time = AnimationController(
-    vsync: this,
-    duration: widget.duration,
-    animationBehavior: AnimationBehavior.preserve,
-  );
+  /// Counts its time on screen down in steps of [_step], so that stopping it
+  /// keeps what is left. It draws nothing: the page rests while the bar waits.
+  Timer? _time;
+  late Duration _left = widget.duration;
+  static const _step = Duration(milliseconds: 100);
   bool _pointedAt = false;
   bool _focused = false;
   bool _closing = false;
 
+  /// How much of the bottom of the overlay is behind a docked bar.
+  double _dock = 0;
+
   @override
   void initState() {
     super.initState();
-    _entrance.forward();
-    _time.addStatusListener((status) {
-      if (status == AnimationStatus.completed) {
-        close(RefractionSnackbarCloseReason.timeout);
-      }
-    });
+    DockedBar.changes.addListener(_standClear);
+    _entrance.addListener(_standClear);
+    _watchFrames();
     _hold();
+  }
+
+  /// A page that moves takes its bar along, so the bar is looked up after every
+  /// frame that there is, and not only when it says that it changed.
+  void _watchFrames() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted) return;
+    _standClear();
+    _watchFrames();
+  });
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _entrance.duration = motionOf(context);
+    if (!_closing) _entrance.forward();
   }
 
   @override
   void dispose() {
-    _time.dispose();
+    DockedBar.changes.removeListener(_standClear);
+    _time?.cancel();
     _entrance.dispose();
     super.dispose();
+  }
+
+  /// Keeps above what is docked at the bottom of the overlay.
+  void _standClear() {
+    if (!mounted || !widget.overlay.mounted) return;
+    final area = widget.overlay.context.findRenderObject();
+    if (area is! RenderBox || !area.hasSize) return;
+    final dock = DockedBar.coverOf(
+      area,
+      keyboard: MediaQuery.viewInsetsOf(context).bottom,
+    );
+    if (dock != _dock) setState(() => _dock = dock);
   }
 
   /// Runs its time while nobody holds it, and stops it while somebody does.
@@ -178,9 +338,15 @@ class _SnackbarViewState extends State<_SnackbarView>
     _focused = focused ?? _focused;
     if (_closing || widget.duration == Duration.zero) return;
     if (_pointedAt || _focused) {
-      _time.stop();
+      _time?.cancel();
+      _time = null;
     } else {
-      _time.forward();
+      _time ??= Timer.periodic(_step, (_) {
+        _left -= _step;
+        if (_left <= Duration.zero) {
+          close(RefractionSnackbarCloseReason.timeout);
+        }
+      });
     }
   }
 
@@ -188,7 +354,7 @@ class _SnackbarViewState extends State<_SnackbarView>
   Future<void> close(RefractionSnackbarCloseReason reason) async {
     if (_closing) return;
     _closing = true;
-    _time.stop();
+    _time?.cancel();
     await _entrance.reverse();
     widget.onClosed(reason);
   }
@@ -197,94 +363,127 @@ class _SnackbarViewState extends State<_SnackbarView>
   void closeNow(RefractionSnackbarCloseReason reason) {
     if (_closing) return;
     _closing = true;
-    _time.stop();
+    _time?.cancel();
     widget.onClosed(reason);
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = RefractionTheme.of(context).data;
+    final style = RefractionComponentStyle.resolve(context, widget.style);
     final colors = theme.colors;
+    final body = theme.resolvedTypography.body;
+    final foreground = style?.foreground ?? colors.popoverForeground;
+    final gap = style?.gap ?? theme.spacingMd;
+    final outline = style?.borderWidth ?? theme.borderWidth;
     final isWide = MediaQuery.sizeOf(context).width >= _wide;
-    final still = MediaQuery.disableAnimationsOf(context);
-    final entrance = still
-        ? const AlwaysStoppedAnimation<double>(1)
-        : CurvedAnimation(parent: _entrance, curve: Curves.easeOutCubic);
 
+    Widget button({
+      required VoidCallback onPressed,
+      required RefractionButtonSize size,
+      required Color ink,
+      required Widget child,
+      Color? hoverInk,
+      TextStyle? textStyle,
+      String? label,
+    }) => RefractionButton(
+      variant: RefractionButtonVariant.ghost,
+      size: size,
+      onPressed: onPressed,
+      semanticLabel: label,
+      style: RefractionButtonStyle(
+        hoverBackground:
+            style?.hoverBackground ?? foreground.withValues(alpha: 0.06),
+        foreground: ink,
+        hoverForeground: hoverInk,
+        focusRingColor: style?.focusRingColor,
+        height: theme.controlHeightSm,
+        textStyle: textStyle,
+      ),
+      child: child,
+    );
+
+    // The buttons are taller than a line of text, so they stand in the room
+    // above, below and after it; only the text keeps clear of the edges.
     final bar = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding:
+          style?.padding ??
+          EdgeInsetsDirectional.fromSTEB(
+            theme.spacingLg,
+            theme.spacingSm,
+            theme.spacingSm,
+            theme.spacingSm,
+          ),
       decoration: BoxDecoration(
-        color: colors.popover,
-        borderRadius: BorderRadius.circular(theme.borderRadius),
-        border: Border.all(color: colors.border),
-        boxShadow: theme.heavyShadow,
+        color: style?.background ?? colors.popover,
+        borderRadius:
+            style?.borderRadius ?? BorderRadius.circular(theme.radiusLg),
+        border: outline > 0
+            ? Border.all(
+                color: style?.borderColor ?? colors.border,
+                width: outline,
+              )
+            : null,
+        boxShadow: style?.shadow ?? theme.elevationLg,
       ),
       child: Row(
         mainAxisSize: isWide ? MainAxisSize.min : MainAxisSize.max,
         children: [
           Flexible(
             fit: isWide ? FlexFit.loose : FlexFit.tight,
-            child: Text(
-              widget.message,
-              style: theme.textStyle.copyWith(
-                fontSize: 14,
-                color: colors.popoverForeground,
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: theme.spacingXs),
+              child: Text(
+                widget.message,
+                style: body.merge(style?.textStyle).copyWith(color: foreground),
               ),
             ),
           ),
-          if (widget.actionLabel != null) ...[
-            const SizedBox(width: 12),
-            _SnackbarButton(
-              label: widget.actionLabel!,
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          SizedBox(width: gap),
+          if (widget.actionLabel != null)
+            button(
+              size: RefractionButtonSize.sm,
               onPressed: () {
                 widget.onAction!();
                 close(RefractionSnackbarCloseReason.action);
               },
-              builder: (hovered) => Text(
-                widget.actionLabel!,
-                style: theme.textStyle.copyWith(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: colors.primary,
-                ),
-              ),
+              ink: style?.actionColor ?? colors.primaryText,
+              textStyle: body
+                  .copyWith(fontWeight: FontWeight.w600)
+                  .merge(style?.actionStyle),
+              child: Text(widget.actionLabel!),
             ),
-          ],
-          const SizedBox(width: 12),
-          _SnackbarButton(
-            label: widget.dismissLabel,
-            padding: const EdgeInsets.all(4),
+          button(
+            size: RefractionButtonSize.icon,
             onPressed: () => close(RefractionSnackbarCloseReason.dismiss),
-            builder: (hovered) => Icon(
-              Icons.close,
-              size: 14,
-              color: hovered ? colors.foreground : colors.mutedForeground,
-            ),
+            ink: style?.dismissColor ?? colors.mutedForeground,
+            hoverInk: style?.dismissHoverColor ?? foreground,
+            label: widget.dismissLabel,
+            child: const Icon(Icons.close),
           ),
         ],
       ),
     );
 
     return Positioned(
-      left: _margin,
-      right: _margin,
-      bottom: _margin,
+      left: 0,
+      right: 0,
+      bottom: math.max(_dock, MediaQuery.viewInsetsOf(context).bottom),
       child: SafeArea(
-        child: Align(
-          alignment: AlignmentDirectional.bottomStart,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: isWide ? _maxWidth : double.infinity,
-            ),
-            child: FadeTransition(
-              opacity: entrance,
-              child: SlideTransition(
-                position: Tween<Offset>(
-                  begin: const Offset(0, 0.25),
-                  end: Offset.zero,
-                ).animate(entrance),
-                child: Material(
+        // A docked bar already keeps clear of the edge of the screen.
+        bottom: _dock == 0,
+        child: Padding(
+          padding: style?.margin ?? EdgeInsets.all(theme.spacingLg),
+          child: Align(
+            alignment: AlignmentDirectional.bottomStart,
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: isWide ? style?.maxWidth ?? 448 : double.infinity,
+              ),
+              child: riseTransition(
+                _entrance.drive(CurveTween(curve: theme.motionCurve)),
+                Material(
                   type: MaterialType.transparency,
                   child: Semantics(
                     container: true,
@@ -303,69 +502,6 @@ class _SnackbarViewState extends State<_SnackbarView>
                 ),
               ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// A small button of the bar: muted behind it when pointed at, and ringed
-/// when the keyboard is on it.
-class _SnackbarButton extends StatefulWidget {
-  final String label;
-  final EdgeInsets padding;
-  final VoidCallback onPressed;
-  final Widget Function(bool hovered) builder;
-
-  const _SnackbarButton({
-    required this.label,
-    required this.padding,
-    required this.onPressed,
-    required this.builder,
-  });
-
-  @override
-  State<_SnackbarButton> createState() => _SnackbarButtonState();
-}
-
-class _SnackbarButtonState extends State<_SnackbarButton> {
-  bool _hovered = false;
-  bool _highlighted = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = RefractionTheme.of(context).data.colors;
-
-    return Semantics(
-      container: true,
-      excludeSemantics: true,
-      button: true,
-      label: widget.label,
-      onTap: widget.onPressed,
-      child: FocusableActionDetector(
-        mouseCursor: SystemMouseCursors.click,
-        onShowHoverHighlight: (hovered) => setState(() => _hovered = hovered),
-        onShowFocusHighlight: (shown) => setState(() => _highlighted = shown),
-        actions: {
-          ActivateIntent: CallbackAction<ActivateIntent>(
-            onInvoke: (_) => widget.onPressed(),
-          ),
-        },
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: widget.onPressed,
-          child: Container(
-            padding: widget.padding,
-            decoration: BoxDecoration(
-              color: _hovered ? colors.muted : null,
-              borderRadius: BorderRadius.circular(4),
-              border: Border.all(
-                color: _highlighted ? colors.ring : Colors.transparent,
-                width: 2,
-              ),
-            ),
-            child: widget.builder(_hovered),
           ),
         ),
       ),

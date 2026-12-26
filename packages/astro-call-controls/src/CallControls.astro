@@ -27,18 +27,18 @@ const {
 } = Astro.props
 
 const { ariaProps, dataAttributes } = createCallControls({ controls })
+// What the caller passes is merged into one spread: of two attributes with one name the browser keeps the first.
+const attributes = { ...ariaProps, ...dataAttributes, ...rest }
 
-function toneClass(tone: CallControlTone | undefined): string {
-  return callControlButtonVariants({ tone: tone ?? 'default', size })
+// Without an icon a button shows its label instead of standing there empty.
+function toneClass(tone: CallControlTone | undefined, hasIcon: boolean): string {
+  return callControlButtonVariants({ tone: tone ?? 'default', size, content: hasIcon ? 'icon' : 'text' })
 }
 ---
 
 <div
   class={cn(callControlsVariants({ size }), className)}
-  role={ariaProps.role}
-  aria-label={ariaProps['aria-label']}
-  {...dataAttributes}
-  {...rest}
+  {...attributes}
 >
   {controls
     ? controls.map((ctrl) => (
@@ -46,10 +46,10 @@ function toneClass(tone: CallControlTone | undefined): string {
           type="button"
           aria-label={ctrl.label}
           aria-pressed={ctrl.pressed !== undefined ? ctrl.pressed : undefined}
-          class={toneClass(ctrl.tone)}
+          class={toneClass(ctrl.tone, Boolean(ctrl.icon))}
         >
           {ctrl.icon && <span aria-hidden="true">{ctrl.icon}</span>}
-          <span class={callControlLabelClass}>{ctrl.label}</span>
+          <span class={ctrl.icon ? callControlLabelClass : undefined}>{ctrl.label}</span>
         </button>
       ))
     : <slot />

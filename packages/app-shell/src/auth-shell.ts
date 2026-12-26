@@ -1,3 +1,5 @@
+import { authShellCardVariants, authShellVariants } from './app-shell.styles.js'
+
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
@@ -33,16 +35,6 @@ const DEFAULTS: Required<AuthShellConfig> = {
 }
 
 // ---------------------------------------------------------------------------
-// Class maps
-// ---------------------------------------------------------------------------
-
-const MAX_WIDTH_CLASSES: Record<AuthShellConfig['maxWidth'] & string, string> = {
-  xs: 'max-w-xs',
-  sm: 'max-w-sm',
-  md: 'max-w-md',
-}
-
-// ---------------------------------------------------------------------------
 // Factory
 // ---------------------------------------------------------------------------
 
@@ -52,33 +44,13 @@ export function createAuthShell(config?: AuthShellConfig): AuthShellAPI {
     ...(config ? Object.fromEntries(Object.entries(config).filter(([_, v]) => v !== undefined)) : {})
   } as Required<AuthShellConfig>
 
-  const containerParts: string[] = ['min-h-screen', 'flex', 'w-full']
-
-  if (resolved.position === 'center') {
-    containerParts.push('items-center', 'justify-center')
-  } else {
-    // left-aligned: vertically centered, padded from left
-    containerParts.push('items-center', 'justify-start', 'pl-8 sm:pl-16 lg:pl-24')
-  }
-
-  if (resolved.showBackground) {
-    containerParts.push('bg-muted')
-  }
-
-  const cardParts: string[] = [
-    'w-full',
-    MAX_WIDTH_CLASSES[resolved.maxWidth],
-    'rounded-lg',
-    'border',
-    'bg-card',
-    'p-6',
-    'shadow-sm',
-  ]
-
   return {
     config: resolved,
-    containerClasses: containerParts.join(' '),
-    cardClasses: cardParts.join(' '),
+    containerClasses: authShellVariants({
+      position: resolved.position,
+      background: resolved.showBackground ? 'true' : 'false',
+    }),
+    cardClasses: authShellCardVariants({ maxWidth: resolved.maxWidth }),
     ariaProps: {
       role: 'main',
       'aria-label': 'Authentication',

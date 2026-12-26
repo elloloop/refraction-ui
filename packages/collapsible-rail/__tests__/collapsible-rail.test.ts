@@ -133,10 +133,10 @@ describe('class variants', () => {
   it('hides the edge control with a closed overlay and follows its tone', () => {
     expect(railEdgeToggleVariants({ open: 'false' })).toContain('[@media(max-width:767px)]:hidden')
     expect(railEdgeToggleVariants({ open: 'true' })).not.toContain('hidden')
-    expect(railEdgeToggleVariants()).toContain('bg-card')
-    expect(railEdgeToggleVariants({ tone: 'tertiary' })).toContain('bg-tertiary')
+    expect(railEdgeToggleVariants()).toContain('bg-[var(--rfr-collapsible-rail-toggle-bg,hsl(var(--card)))]')
+    expect(railEdgeToggleVariants({ tone: 'tertiary' })).toContain('bg-[var(--rfr-collapsible-rail-toggle-tertiary-bg')
     expect(railEdgeToggleVariants()).toContain('-end-3')
-    expect(railEdgeToggleVariants()).toContain('focus-visible:ring-2')
+    expect(railEdgeToggleVariants()).toContain('focus-visible:[outline:2px_solid_var(--rfr-collapsible-rail-toggle-ring,hsl(var(--ring)))]')
   })
 
   it('mirrors the chevron in right-to-left text and never shows the backdrop on a wide viewport', () => {

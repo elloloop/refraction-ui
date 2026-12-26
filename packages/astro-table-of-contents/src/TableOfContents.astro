@@ -1,53 +1,76 @@
 ---
-import { cn } from '@refraction-ui/shared';
+import { cn } from '@refraction-ui/shared'
+import { tableOfContentsStyles, tableOfContentsListStyles } from '@refraction-ui/table-of-contents'
 
 export interface Props extends astroHTML.JSX.HTMLAttributes {
-  selectors?: string;
+  /** Which headings are listed. */
+  selectors?: string
+  /** A selector of the element whose headings are listed. Default: the whole page. */
+  container?: string
 }
 
-const { selectors = 'h2, h3, h4', class: className, ...props } = Astro.props;
+const { selectors = 'h2, h3, h4', container, class: className, ...props } = Astro.props
 ---
 
-<nav class={cn("space-y-1 refraction-toc", className)} data-selectors={selectors} {...props as any}>
-  <ul class="m-0 list-none p-0 toc-list">
-  </ul>
+{/* Hidden until the page's headings are read: without any there is nothing to show. */}
+<nav
+  class={cn(tableOfContentsStyles, className)}
+  data-rfr-toc
+  data-selectors={selectors}
+  data-container={container}
+  hidden
+  {...{ 'aria-label': 'Table of contents', ...props }}
+>
+  <ul class={tableOfContentsListStyles}></ul>
 </nav>
 
 <script>
-  import { parseHeadings, observeHeadings } from '@refraction-ui/table-of-contents';
+  import {
+    parseHeadings,
+    observeHeadings,
+    getTableOfContentsDepth,
+    tableOfContentsLinkVariants,
+  } from '@refraction-ui/table-of-contents'
 
-  document.querySelectorAll('.refraction-toc').forEach((el) => {
-    const selectors = el.getAttribute('data-selectors') || 'h2, h3, h4';
-    const container = document.body;
-    const headings = parseHeadings(container, selectors);
-    const list = el.querySelector('.toc-list');
-    
-    if (!list || headings.length === 0) return;
+  function initTablesOfContents() {
+    document.querySelectorAll<HTMLElement>('[data-rfr-toc]').forEach((nav) => {
+      if (nav.hasAttribute('data-rfr-toc-init')) return
+      nav.setAttribute('data-rfr-toc-init', '')
 
-    headings.forEach(heading => {
-      const li = document.createElement('li');
-      li.className = `py-1 ${heading.level === 3 ? 'pl-4' : heading.level === 4 ? 'pl-8' : ''}`;
-      
-      const a = document.createElement('a');
-      a.href = `#${heading.id}`;
-      a.className = 'block text-sm transition-colors hover:text-foreground text-muted-foreground toc-link';
-      a.textContent = heading.text;
-      a.dataset.id = heading.id;
-      
-      li.appendChild(a);
-      list.appendChild(li);
-    });
+      const { selectors = '', container } = nav.dataset
+      const within = (container && document.querySelector<HTMLElement>(container)) || document.body
+      const headings = parseHeadings(within, selectors)
+      const list = nav.querySelector('ul')
+      if (!list || headings.length === 0) return
 
-    observeHeadings(headings.map(h => h.id), (activeId) => {
-      el.querySelectorAll('.toc-link').forEach(link => {
-        if ((link as HTMLAnchorElement).dataset.id === activeId) {
-          link.classList.remove('text-muted-foreground');
-          link.classList.add('font-medium', 'text-foreground');
-        } else {
-          link.classList.remove('font-medium', 'text-foreground');
-          link.classList.add('text-muted-foreground');
-        }
-      });
-    });
-  });
+      const links = headings.map(({ id, text }) => {
+        const link = document.createElement('a')
+        link.href = `#${id}`
+        link.textContent = text
+        const item = document.createElement('li')
+        item.append(link)
+        list.append(item)
+        return link
+      })
+
+      const draw = (activeId?: string) =>
+        headings.forEach(({ id, level }, i) => {
+          const active = id === activeId
+          links[i].className = tableOfContentsLinkVariants({
+            active: active ? 'true' : 'false',
+            depth: getTableOfContentsDepth(level),
+          })
+          if (active) links[i].setAttribute('aria-current', 'location')
+          else links[i].removeAttribute('aria-current')
+        })
+
+      draw()
+      nav.hidden = false
+      const stop = observeHeadings(headings.map(({ id }) => id), draw)
+      document.addEventListener('astro:before-swap', stop, { once: true })
+    })
+  }
+
+  initTablesOfContents()
+  document.addEventListener('astro:after-swap', initTablesOfContents)
 </script>

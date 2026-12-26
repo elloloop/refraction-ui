@@ -2,7 +2,49 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+
+/// The look of a [RefractionLevelBars] and a [RefractionLiveLevelBars]. What a
+/// field leaves out comes from the theme's tokens.
+class RefractionLevelBarsStyle
+    extends RefractionComponentStyle<RefractionLevelBarsStyle> {
+  /// The bars. Defaults to [RefractionColors.primary].
+  final Color? color;
+
+  /// The height of the row, which a level of 1 fills.
+  final double? height;
+
+  /// The width of one bar.
+  final double? barWidth;
+
+  /// The space between two bars.
+  final double? gap;
+
+  /// The ends of a bar. They are round by default.
+  final BorderRadius? borderRadius;
+
+  /// Creates a style. Everything is optional.
+  const RefractionLevelBarsStyle({
+    this.color,
+    this.height,
+    this.barWidth,
+    this.gap,
+    this.borderRadius,
+  });
+
+  @override
+  RefractionLevelBarsStyle merge(RefractionLevelBarsStyle? other) {
+    if (other == null) return this;
+    return RefractionLevelBarsStyle(
+      color: color ?? other.color,
+      height: height ?? other.height,
+      barWidth: barWidth ?? other.barWidth,
+      gap: gap ?? other.gap,
+      borderRadius: borderRadius ?? other.borderRadius,
+    );
+  }
+}
 
 /// Audio level bars for recording and microphone checks: one bar for each of
 /// the [levels], from left to right, drawn exactly as given.
@@ -32,17 +74,23 @@ class RefractionLevelBars extends StatelessWidget {
   /// Whether the bars get lower towards both ends of the row.
   final bool taper;
 
-  /// The bars' colour, from the theme. Defaults to [RefractionColors.primary].
+  /// The bars' colour, from the theme. Defaults to that of [style], and then to
+  /// [RefractionColors.primary].
   final Color? color;
 
-  /// The height of the row, which a level of 1 fills.
-  final double height;
+  /// The height of the row, which a level of 1 fills. Defaults to that of
+  /// [style], and then to 24.
+  final double? height;
 
-  /// The width of one bar.
-  final double barWidth;
+  /// The width of one bar. Defaults to that of [style], and then to 3.
+  final double? barWidth;
 
-  /// The space between two bars.
-  final double gap;
+  /// The space between two bars. Defaults to that of [style], and then to 2.
+  final double? gap;
+
+  /// The look of these bars. What it leaves out comes from the
+  /// [RefractionLevelBarsStyle] of the theme, and then from its tokens.
+  final RefractionLevelBarsStyle? style;
 
   /// What a screen reader calls the level, such as "Microphone level".
   final String? label;
@@ -53,13 +101,14 @@ class RefractionLevelBars extends StatelessWidget {
     required this.levels,
     this.taper = false,
     this.color,
-    this.height = 24,
-    this.barWidth = 3,
-    this.gap = 2,
+    this.height,
+    this.barWidth,
+    this.gap,
+    this.style,
     this.label,
-  }) : assert(height > 0, 'height must be more than 0'),
-       assert(barWidth > 0, 'barWidth must be more than 0'),
-       assert(gap >= 0, 'gap must be 0 or more');
+  }) : assert(height == null || height > 0, 'height must be more than 0'),
+       assert(barWidth == null || barWidth > 0, 'barWidth must be more than 0'),
+       assert(gap == null || gap >= 0, 'gap must be 0 or more');
 
   @override
   Widget build(BuildContext context) {
@@ -74,6 +123,7 @@ class RefractionLevelBars extends StatelessWidget {
       height: height,
       barWidth: barWidth,
       gap: gap,
+      style: style,
       label: label,
       ease: Duration.zero,
     );
@@ -112,17 +162,23 @@ class RefractionLiveLevelBars extends StatefulWidget {
   /// How often [level] is read into the row.
   final Duration interval;
 
-  /// The bars' colour, from the theme. Defaults to [RefractionColors.primary].
+  /// The bars' colour, from the theme. Defaults to that of [style], and then to
+  /// [RefractionColors.primary].
   final Color? color;
 
-  /// The height of the row, which a level of 1 fills.
-  final double height;
+  /// The height of the row, which a level of 1 fills. Defaults to that of
+  /// [style], and then to 24.
+  final double? height;
 
-  /// The width of one bar.
-  final double barWidth;
+  /// The width of one bar. Defaults to that of [style], and then to 3.
+  final double? barWidth;
 
-  /// The space between two bars.
-  final double gap;
+  /// The space between two bars. Defaults to that of [style], and then to 2.
+  final double? gap;
+
+  /// The look of these bars. What it leaves out comes from the
+  /// [RefractionLevelBarsStyle] of the theme, and then from its tokens.
+  final RefractionLevelBarsStyle? style;
 
   /// What a screen reader calls the level, such as "Microphone level". It says
   /// the level now as a percent.
@@ -135,14 +191,15 @@ class RefractionLiveLevelBars extends StatefulWidget {
     this.bars = 16,
     this.interval = const Duration(milliseconds: 100),
     this.color,
-    this.height = 24,
-    this.barWidth = 3,
-    this.gap = 2,
+    this.height,
+    this.barWidth,
+    this.gap,
+    this.style,
     this.label,
   }) : assert(bars > 0, 'bars must be more than 0'),
-       assert(height > 0, 'height must be more than 0'),
-       assert(barWidth > 0, 'barWidth must be more than 0'),
-       assert(gap >= 0, 'gap must be 0 or more');
+       assert(height == null || height > 0, 'height must be more than 0'),
+       assert(barWidth == null || barWidth > 0, 'barWidth must be more than 0'),
+       assert(gap == null || gap >= 0, 'gap must be 0 or more');
 
   @override
   State<RefractionLiveLevelBars> createState() =>
@@ -207,6 +264,7 @@ class _RefractionLiveLevelBarsState extends State<RefractionLiveLevelBars> {
       height: widget.height,
       barWidth: widget.barWidth,
       gap: widget.gap,
+      style: widget.style,
       label: widget.label,
       ease: reduceMotion ? Duration.zero : const Duration(milliseconds: 100),
     );
@@ -218,9 +276,10 @@ class _Bars extends StatelessWidget {
   final List<double> levels;
   final double value;
   final Color? color;
-  final double height;
-  final double barWidth;
-  final double gap;
+  final double? height;
+  final double? barWidth;
+  final double? gap;
+  final RefractionLevelBarsStyle? style;
   final String? label;
   final Duration ease;
 
@@ -231,21 +290,27 @@ class _Bars extends StatelessWidget {
     required this.height,
     required this.barWidth,
     required this.gap,
+    required this.style,
     required this.label,
     required this.ease,
   });
 
   @override
   Widget build(BuildContext context) {
+    final theme = context.refractionTheme;
+    final style = RefractionComponentStyle.resolve(context, this.style);
+    final height = this.height ?? style?.height ?? 24;
+    final barWidth = this.barWidth ?? style?.barWidth ?? 3;
     final decoration = BoxDecoration(
-      color: color ?? context.refractionColors.primary,
-      borderRadius: BorderRadius.circular(barWidth / 2),
+      color: color ?? style?.color ?? theme.colors.primary,
+      borderRadius:
+          style?.borderRadius ?? BorderRadius.circular(theme.radiusPill),
     );
     final row = SizedBox(
       height: height,
       child: Row(
         mainAxisSize: MainAxisSize.min,
-        spacing: gap,
+        spacing: gap ?? style?.gap ?? 2,
         children: [
           for (final level in levels)
             AnimatedContainer(

@@ -9,7 +9,9 @@ export {
 export {
   editorTabsVariants,
   editorTabVariants,
+  editorTabFrameClass,
   editorTabDirtyDotClass,
   editorTabCloseButtonClass,
   editorTabIconClass,
+  editorTabsTokens,
 } from './editor-tabs.styles.js'

@@ -62,6 +62,18 @@ it('focuses the first available control, wraps both directions, and restores the
   expect(ref.current).toBeNull()
 })
 
+it('restores a trigger that the browser did not focus on the click, as in Safari', async () => {
+  await show(<Dialog><DialogTrigger asChild><button>Open</button></DialogTrigger><DialogContent>
+    <DialogTitle>Preferences</DialogTitle><DialogClose>Done</DialogClose>
+  </DialogContent></Dialog>)
+  const trigger = element<HTMLButtonElement>('[aria-haspopup="dialog"]')
+  expect(document.activeElement).toBe(document.body)
+  await act(async () => { trigger.click() })
+  await press('Escape')
+  expect(document.querySelector('[role="dialog"]')).toBeNull()
+  expect(document.activeElement).toBe(trigger)
+})
+
 it('focuses an empty panel and keeps Tab there until Escape closes it', async () => {
   await show(<Dialog><DialogTrigger>Open</DialogTrigger><DialogContent>
     <DialogTitle>Loading</DialogTitle>
@@ -143,4 +155,41 @@ it('allows child portals to own focus and cancel their native Escape', async () 
   expect(document.querySelector('[role="dialog"]')).not.toBeNull()
   trigger.focus()
   expect(document.activeElement).toBe(element('input[aria-label="Name"]'))
+})
+
+it('keeps the page behind it still until the last dialog over it closes', async () => {
+  const ui = (outer: boolean, inner: boolean, modal = true) => <>
+    <Dialog open={outer} modal={modal}><DialogContent aria-label="Outer" /></Dialog>
+    <Dialog open={inner} modal={modal}><DialogContent aria-label="Inner" /></Dialog>
+  </>
+  await show(ui(true, true))
+  expect(document.body.style.overflow).toBe('hidden')
+  await act(async () => { root!.render(ui(false, true)) })
+  expect(document.body.style.overflow).toBe('hidden')
+  await act(async () => { root!.render(ui(false, false)) })
+  expect(document.body.style.overflow).toBe('')
+  await act(async () => { root!.render(ui(true, false, false)) })
+  expect(document.body.style.overflow).toBe('')
+})
+
+it('stays above an on-screen keyboard', async () => {
+  const area = Object.assign(new EventTarget(), { height: 800, offsetTop: 0, scale: 1 })
+  vi.stubGlobal('visualViewport', area)
+  const height = vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(800)
+  await show(<Dialog defaultOpen><DialogContent aria-label="Feedback"><textarea /></DialogContent></Dialog>)
+  const panel = element('[role="dialog"]')
+  panel.getBoundingClientRect = () => {
+    const top = 250 + (Number.parseFloat(panel.style.marginTop) || 0)
+    return { top, bottom: top + 300, height: 300 } as DOMRect
+  }
+  element('textarea').scrollIntoView = () => {}
+  area.height = 450
+  area.dispatchEvent(new Event('resize'))
+  expect(panel.style.maxHeight).toBe('418px')
+  expect(panel.getBoundingClientRect().bottom).toBe(434)
+  area.height = 800
+  area.dispatchEvent(new Event('resize'))
+  expect(panel.style.length).toBe(0)
+  height.mockRestore()
+  vi.unstubAllGlobals()
 })

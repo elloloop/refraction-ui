@@ -24,7 +24,7 @@ describe('NativeSelect (SSR)', () => {
       h(NativeSelect, { size: 'sm', className: 'sel', containerClassName: 'wrap' }, h('option', null, 'A')),
     )
     expect(html).toMatch(/<span class="[^"]*wrap"/)
-    expect(html).toMatch(/<select class="[^"]*h-8[^"]*sel"/)
+    expect(html).toMatch(/<select class="[^"]* h-\[var\(--rfr-native-select-height-sm,[^"]* sel"/)
     expect(html).not.toContain(' size=')
   })
 })

@@ -4,7 +4,17 @@ import { renderToString } from 'react-dom/server'
 import { ThreadView } from '../src/thread-view.js'
 import type { MessageData } from '@refraction-ui/thread-view'
 
-const FOCUS_RING = ['focus-visible:outline-none', 'focus-visible:ring-2', 'focus-visible:ring-ring']
+const FOCUS_RING = [
+  'focus-visible:[outline:2px_solid_var(--rfr-thread-view-ring,hsl(var(--ring)))]',
+  'focus-visible:[outline-offset:2px]',
+]
+
+/** Reply is a Button, so it draws Button's ring in the colour of the thread's. */
+const REPLY_RING = [
+  'focus-visible:[outline:2px_solid_var(--rfr-button-ring,hsl(var(--ring)))]',
+  'focus-visible:[outline-offset:2px]',
+  '[--rfr-button-ring:var(--rfr-thread-view-ring,hsl(var(--ring)))]',
+]
 
 const message: MessageData = {
   id: 'm1',
@@ -28,15 +38,22 @@ describe('ThreadView focus rings (React SSR)', () => {
   it('renders every control (two reactions and Reply) with a focus ring', () => {
     const buttons = buttonClasses(html)
     expect(buttons).toHaveLength(3)
-    for (const classes of buttons) {
+    const [reacted, notReacted, reply] = buttons
+    for (const classes of [reacted, notReacted]) {
       expect(classes).toEqual(expect.arrayContaining(FOCUS_RING))
     }
+    expect(reply).toEqual(expect.arrayContaining(REPLY_RING))
   })
 
   it('keeps the reacted pill highlighted', () => {
     const [reacted, notReacted] = buttonClasses(html)
-    expect(reacted).toContain('border-primary')
-    expect(notReacted).toContain('border-border')
+    expect(reacted).toContain('border-[color:var(--rfr-thread-view-reaction-border-pressed,hsl(var(--primary)))]')
+    expect(notReacted).toContain('border-[color:var(--rfr-thread-view-reaction-border,hsl(var(--border)))]')
+  })
+
+  it('says which reactions are the reader’s own, not by colour alone', () => {
+    const pressed = [...html.matchAll(/aria-pressed="(true|false)"/g)].map((match) => match[1])
+    expect(pressed).toEqual(['true', 'false'])
   })
 
   it('reveals the Reply action when it receives keyboard focus', () => {

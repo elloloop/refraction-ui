@@ -2,46 +2,106 @@ import { AnimatedTextExamples } from './examples'
 import { PropsTable } from '@/components/props-table'
 import { CodeBlock } from '@/components/code-block'
 import { InstallCommand } from '@/components/install-command'
+
 const animatedTextProps = [
-  { name: 'words (AnimatedText)', type: 'string[]', description: 'Array of words to cycle through.' },
-  { name: 'text (TypewriterText)', type: 'string', description: 'Text to type out character by character.' },
+  { name: 'words', type: 'string[]', description: 'The words, shown one after the other.' },
+  { name: 'interval', type: 'number', default: '2500', description: 'Milliseconds from one word to the next.' },
+  { name: 'transitionDuration', type: 'number', default: '1000', description: 'Milliseconds a change takes: half for the old word to fade out, half for the new one to fade in.' },
   { name: 'className', type: 'string', description: 'Additional CSS classes.' },
 ]
+
+const typewriterProps = [
+  { name: 'text', type: 'string', description: 'The text to type out. Another text starts over.' },
+  { name: 'speed', type: 'number', default: '50', description: 'Milliseconds from one letter to the next.' },
+  { name: 'startDelay', type: 'number', default: '0', description: 'Milliseconds before the first letter.' },
+  { name: 'className', type: 'string', description: 'Additional CSS classes.' },
+]
+
 const usageCode = `import { AnimatedText, TypewriterText } from '@refraction-ui/react'
-export function MyComponent() {
+
+export function Welcome() {
   return (
-    <div>
-      <AnimatedText words={['fast', 'beautiful', 'accessible']} />
-      <TypewriterText text="Hello, World!" />
-    </div>
+    <>
+      <h1>
+        Interfaces that are <AnimatedText words={['calm.', 'accessible.', 'fast.']} />
+      </h1>
+      <p>
+        <TypewriterText text="Three people replied overnight." startDelay={400} />
+      </p>
+    </>
   )
 }`
+
+const astroUsageCode = `---
+import { AnimatedText, TypewriterText } from '@refraction-ui/astro'
+---
+
+<h1>
+  Interfaces that are <AnimatedText words={['calm.', 'accessible.', 'fast.']} />
+</h1>
+<p>
+  <TypewriterText text="Three people replied overnight." startDelay={400} />
+</p>`
+
+const brandCode = `/* Once for the whole app, or on any element around some of them. */
+:root {
+  --rfr-animated-text-fg: hsl(var(--primary-text));
+  --rfr-animated-text-cursor-fg: hsl(var(--primary));
+  --rfr-animated-text-cursor-width: 0.5em;
+}`
+
 export default function AnimatedTextPage() {
   return (
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">Component</span>
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">Component</span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Animated Text</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          Word carousel and typewriter text animation components.
-          Uses the headless <code className="text-sm font-mono bg-muted px-1.5 py-0.5 rounded-md">@refraction-ui/animated-text</code> core.
+          Text that moves, in two ways: a word that gives way to the next one in a list, and a line typed out letter by
+          letter.
         </p>
       </div>
+
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Examples</h2>
-        <p className="text-sm text-muted-foreground">Word carousel rotates words; typewriter types character by character.</p>
+        <p className="text-sm text-muted-foreground">
+          The word carousel fades from one word to the next. The typewriter holds the room of the whole text from the
+          start, so no line jumps while it types. Someone who asked for less motion gets the words without the fade, and
+          the text all at once.
+        </p>
         <AnimatedTextExamples section="basic" />
       </section>
-      {/* Install */}
+
       <section className="space-y-3">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
         <InstallCommand frameworkPackages={{ react: '@refraction-ui/react', astro: '@refraction-ui/astro' }} />
       </section>
 
-      <section className="space-y-4"><h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2><CodeBlock frameworks={{ react: usageCode, astro: '<!-- Astro implementation pending -->' }} /></section>
-      <section className="space-y-4"><h2 className="text-xl font-semibold tracking-tight text-foreground">Props</h2><PropsTable props={animatedTextProps} /></section>
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
+        <CodeBlock frameworks={{ react: usageCode, astro: astroUsageCode }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          The colour of the word and the cursor are custom properties; size and weight come from the text around them.{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">animatedTextTokens</code> lists them all.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
+      </section>
+
+      <div className="h-px bg-border" />
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Props</h2>
+        <h3 className="text-sm font-semibold text-foreground">AnimatedText</h3>
+        <PropsTable props={animatedTextProps} />
+        <h3 className="text-sm font-semibold text-foreground">TypewriterText</h3>
+        <PropsTable props={typewriterProps} />
+      </section>
     </div>
   )
 }

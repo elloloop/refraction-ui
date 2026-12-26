@@ -1,0 +1,15 @@
+---
+import { createCodeBlockContent, codeBlockContentVariants } from '@refraction-ui/code-block'
+import { cn } from '@refraction-ui/shared'
+
+/**
+ * The code. It is a tab stop, so that the arrow keys can scroll long lines;
+ * `tabindex={undefined}` takes that away.
+ */
+interface Props extends astroHTML.JSX.HTMLAttributes {}
+
+const { class: className, ...props } = { tabindex: 0, ...Astro.props }
+const api = createCodeBlockContent()
+---
+
+<pre class={cn(codeBlockContentVariants(), className)} {...{ ...api.dataAttributes, ...props }}><slot /></pre>

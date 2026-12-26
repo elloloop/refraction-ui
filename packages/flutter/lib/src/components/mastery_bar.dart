@@ -1,5 +1,64 @@
 import 'package:flutter/material.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+
+/// The look of a [RefractionMasteryBar]. What a field leaves out comes from
+/// the theme's tokens; a text style is laid over the one they give.
+class RefractionMasteryBarStyle
+    extends RefractionComponentStyle<RefractionMasteryBarStyle> {
+  /// The fill. Defaults to [RefractionColors.primary].
+  final Color? color;
+
+  /// The fill of a muted bar.
+  final Color? mutedColor;
+
+  /// The track behind the fill.
+  final Color? trackColor;
+
+  /// The height of the track. It replaces that of the size.
+  final double? height;
+
+  /// The corners of the track and the fill.
+  final BorderRadius? borderRadius;
+
+  /// The room between the labels and the track.
+  final double? spacing;
+
+  /// The label at the start.
+  final TextStyle? leadingLabelStyle;
+
+  /// The label at the end.
+  final TextStyle? labelStyle;
+
+  /// Creates a style. Everything is optional.
+  const RefractionMasteryBarStyle({
+    this.color,
+    this.mutedColor,
+    this.trackColor,
+    this.height,
+    this.borderRadius,
+    this.spacing,
+    this.leadingLabelStyle,
+    this.labelStyle,
+  });
+
+  @override
+  RefractionMasteryBarStyle merge(RefractionMasteryBarStyle? other) {
+    if (other == null) return this;
+    return RefractionMasteryBarStyle(
+      color: color ?? other.color,
+      mutedColor: mutedColor ?? other.mutedColor,
+      trackColor: trackColor ?? other.trackColor,
+      height: height ?? other.height,
+      borderRadius: borderRadius ?? other.borderRadius,
+      spacing: spacing ?? other.spacing,
+      leadingLabelStyle:
+          other.leadingLabelStyle?.merge(leadingLabelStyle) ??
+          leadingLabelStyle,
+      labelStyle: other.labelStyle?.merge(labelStyle) ?? labelStyle,
+    );
+  }
+}
 
 /// Height presets for the [RefractionMasteryBar] track.
 enum RefractionMasteryBarSize {
@@ -35,6 +94,10 @@ class RefractionMasteryBar extends StatelessWidget {
   /// Renders the fill at reduced opacity to indicate a muted/secondary state.
   final bool muted;
 
+  /// The look of this bar. What it leaves out comes from the
+  /// [RefractionMasteryBarStyle] of the theme, and then from its tokens.
+  final RefractionMasteryBarStyle? style;
+
   /// Creates a [RefractionMasteryBar].
   const RefractionMasteryBar({
     super.key,
@@ -43,92 +106,109 @@ class RefractionMasteryBar extends StatelessWidget {
     this.leadingLabel,
     this.size = RefractionMasteryBarSize.md,
     this.muted = false,
+    this.style,
   });
 
   @override
   Widget build(BuildContext context) {
-    final theme = RefractionTheme.of(context).data;
+    final theme = context.refractionTheme;
     final colors = theme.colors;
+    final themed = theme.componentStyle<RefractionMasteryBarStyle>();
+    final look = style?.merge(themed) ?? themed;
+    final type = theme.resolvedTypography.caption;
 
-    final clampedValue = value.clamp(0.0, 100.0);
-    final hasHeader = leadingLabel != null || label != null;
+    final fraction = value.isNaN ? 0.0 : value.clamp(0.0, 100.0) / 100;
+    final radius =
+        look?.borderRadius ?? BorderRadius.circular(theme.radiusPill);
+    final height =
+        look?.height ??
+        switch (size) {
+          RefractionMasteryBarSize.sm => 6.0,
+          RefractionMasteryBarSize.md => 8.0,
+          RefractionMasteryBarSize.lg => 12.0,
+        };
+    final fill = muted
+        ? look?.mutedColor ?? colors.primary.withValues(alpha: 0.5)
+        : look?.color ?? colors.primary;
 
-    double trackHeight;
-    switch (size) {
-      case RefractionMasteryBarSize.sm:
-        trackHeight = 6.0;
-        break;
-      case RefractionMasteryBarSize.md:
-        trackHeight = 8.0;
-        break;
-      case RefractionMasteryBarSize.lg:
-        trackHeight = 12.0;
-        break;
-    }
-
-    Widget? headerRow;
-    if (hasHeader) {
-      headerRow = Padding(
-        padding: const EdgeInsets.only(bottom: 4),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          children: [
-            if (leadingLabel != null)
-              Text(
-                leadingLabel!,
-                style: theme.textStyle.copyWith(
-                  fontSize: 12,
-                  color: colors.mutedForeground,
-                ),
-              )
-            else
-              const SizedBox(),
-            if (label != null)
-              Text(
-                label!,
-                style: theme.textStyle.copyWith(
-                  fontSize: 12,
-                  color: colors.mutedForeground,
-                ),
+    final header = Padding(
+      padding: EdgeInsets.only(bottom: look?.spacing ?? 6),
+      child: Row(
+        // A lone label at the end keeps its place there.
+        mainAxisAlignment: leadingLabel == null
+            ? MainAxisAlignment.end
+            : MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        spacing: theme.spacingMd,
+        children: [
+          if (leadingLabel case final leadingLabel?)
+            Flexible(
+              flex: 3,
+              child: Text(
+                leadingLabel,
+                style: type
+                    .copyWith(
+                      color: colors.foreground,
+                      fontWeight: FontWeight.w500,
+                    )
+                    .merge(look?.leadingLabelStyle),
               ),
-          ],
-        ),
-      );
-    }
-
-    final track = Container(
-      width: double.infinity,
-      height: trackHeight,
-      decoration: BoxDecoration(
-        color: colors.muted,
-        borderRadius: BorderRadius.circular(100),
+            ),
+          if (label case final label?)
+            Flexible(
+              flex: 2,
+              child: Text(
+                label,
+                textAlign: TextAlign.end,
+                style: type
+                    .copyWith(
+                      color: colors.mutedForeground,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    )
+                    .merge(look?.labelStyle),
+              ),
+            ),
+        ],
       ),
-      clipBehavior: Clip.antiAlias,
-      alignment: Alignment.centerLeft,
-      child: FractionallySizedBox(
-        widthFactor: clampedValue / 100.0,
-        heightFactor: 1.0,
-        child: Container(
-          decoration: BoxDecoration(
-            color: muted ? colors.primary.withValues(alpha: 0.7) : colors.primary,
-            borderRadius: BorderRadius.circular(100),
+    );
+
+    final track = ClipRRect(
+      borderRadius: radius,
+      child: Container(
+        height: height,
+        color:
+            look?.trackColor ?? colors.mutedForeground.withValues(alpha: 0.2),
+        alignment: AlignmentDirectional.centerStart,
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(end: fraction),
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : theme.motionDuration,
+          curve: theme.motionCurve,
+          builder: (context, drawn, child) => FractionallySizedBox(
+            alignment: AlignmentDirectional.centerStart,
+            widthFactor: drawn,
+            heightFactor: 1,
+            child: child,
+          ),
+          child: DecoratedBox(
+            decoration: BoxDecoration(color: fill, borderRadius: radius),
           ),
         ),
       ),
     );
 
+    final percent = '${(fraction * 100).toStringAsFixed(0)}%';
     return Semantics(
-      value: '${clampedValue.toStringAsFixed(0)}%',
+      container: true,
+      excludeSemantics: true,
       label: leadingLabel ?? 'Mastery progress',
+      value: label == null || label == percent ? percent : '$label, $percent',
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ?headerRow,
-          track,
-        ],
+        children: [if (leadingLabel != null || label != null) header, track],
       ),
     );
   }

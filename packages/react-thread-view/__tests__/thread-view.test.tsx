@@ -45,7 +45,7 @@ describe('ThreadView (React SSR)', () => {
 
   it('renders the author initial when no avatarUrl is set', () => {
     const html = renderToString(React.createElement(ThreadView, { messages: [makeMessage()] }))
-    expect(html).toContain('>A</div>')
+    expect(html).toContain('>A</span></div>')
     expect(html).not.toContain('<img')
   })
 
@@ -80,8 +80,8 @@ describe('ThreadView (React SSR)', () => {
         ],
       }),
     )
-    expect(html).toContain('border-primary')
-    expect(html).toContain('bg-primary/10')
+    expect(html).toContain('border-[color:var(--rfr-thread-view-reaction-border-pressed,hsl(var(--primary)))]')
+    expect(html).toContain('bg-[var(--rfr-thread-view-reaction-bg-pressed,hsl(var(--primary-soft,var(--accent))))]')
   })
 
   it('renders a singular reply indicator for one reply', () => {

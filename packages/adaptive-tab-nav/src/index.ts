@@ -7,4 +7,12 @@ export {
   type AdaptiveTabNavItemAttributes,
   type AdaptiveTabNavAPI,
 } from './adaptive-tab-nav.js'
-export { adaptiveTabNavVariants, adaptiveTabNavItemVariants } from './adaptive-tab-nav.styles.js'
+export {
+  adaptiveTabNavTokens,
+  adaptiveTabNavVariants,
+  adaptiveTabNavItemVariants,
+  adaptiveTabNavIconClass,
+  adaptiveTabNavCountVariants,
+  adaptiveTabNavCountSlotVariants,
+  adaptiveTabNavLabelClass,
+} from './adaptive-tab-nav.styles.js'

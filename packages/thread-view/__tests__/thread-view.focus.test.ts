@@ -7,7 +7,10 @@ import {
 
 // The ring every focusable thread control must carry so keyboard focus is
 // visible without a global `:focus-visible` rule in the host app.
-const FOCUS_RING = ['focus-visible:outline-none', 'focus-visible:ring-2', 'focus-visible:ring-ring']
+const FOCUS_RING = [
+  'focus-visible:[outline:2px_solid_var(--rfr-thread-view-ring,hsl(var(--ring)))]',
+  'focus-visible:[outline-offset:2px]',
+]
 
 const classesOf = (styles: string) => styles.split(/\s+/)
 
@@ -17,13 +20,17 @@ describe('ThreadView focus styles', () => {
   })
 
   it('keeps the reacted and not-reacted reaction colours', () => {
-    expect(threadReactionVariants({ reacted: 'true' })).toContain('border-primary')
-    expect(threadReactionVariants({ reacted: 'false' })).toContain('border-border')
-    expect(threadReactionVariants()).toContain('border-border')
+    expect(threadReactionVariants({ reacted: 'true' })).toContain('border-[color:var(--rfr-thread-view-reaction-border-pressed,hsl(var(--primary)))]')
+    expect(threadReactionVariants({ reacted: 'false' })).toContain('border-[color:var(--rfr-thread-view-reaction-border,hsl(var(--border)))]')
+    expect(threadReactionVariants()).toContain('border-[color:var(--rfr-thread-view-reaction-border,hsl(var(--border)))]')
   })
 
   it('gives the reply button a focus ring', () => {
-    expect(classesOf(threadReplyButtonStyles)).toEqual(expect.arrayContaining(FOCUS_RING))
+    expect(classesOf(threadReplyButtonStyles)).toEqual(expect.arrayContaining([
+      'focus-visible:[outline:2px_solid_var(--rfr-button-ring,hsl(var(--ring)))]',
+      'focus-visible:[outline-offset:2px]',
+      '[--rfr-button-ring:var(--rfr-thread-view-ring,hsl(var(--ring)))]',
+    ]))
   })
 
   it('reveals the hover-only actions while one of them has focus', () => {

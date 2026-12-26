@@ -22,7 +22,10 @@ export {
 } from './toast.js'
 
 export {
+  toastTokens,
   toastVariants,
+  toastIconPaths,
+  toastIconClass,
   toastContentClass,
   toastTitleClass,
   toastDescriptionClass,

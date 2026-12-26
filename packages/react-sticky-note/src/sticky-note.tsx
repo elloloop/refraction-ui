@@ -26,7 +26,7 @@ export interface StickyNoteProps
   y?: number
   /** Whether the note can be dragged. Requires `onMove` to receive updates. */
   draggable?: boolean
-  /** Called with the new `{ x, y }` position after a drag completes. */
+  /** Called with the new `{ x, y }` position on every step of a drag. */
   onMove?: (position: { x: number; y: number }) => void
 }
 
@@ -60,6 +60,7 @@ export const StickyNote = React.forwardRef<HTMLDivElement, StickyNoteProps>(
     ref,
   ) {
     const { ariaProps, dataAttributes } = createStickyNote({ color })
+    const canDrag = draggable && onMove != null
 
     // Drag state — kept in refs to avoid re-renders during drag.
     const dragOrigin = React.useRef<{ pointerX: number; pointerY: number; noteX: number; noteY: number } | null>(null)
@@ -71,9 +72,11 @@ export const StickyNote = React.forwardRef<HTMLDivElement, StickyNoteProps>(
 
     const handlePointerDown = React.useCallback(
       (e: React.PointerEvent<HTMLDivElement>) => {
-        if (!draggable || !onMove) return
+        if (!canDrag) return
         // Only primary button.
         if (e.button !== 0) return
+        // A press on a control is for the control: it places the caret, or follows a link.
+        if (e.target instanceof Element && e.target.closest('a, button, input, select, textarea')) return
         e.currentTarget.setPointerCapture(e.pointerId)
         dragOrigin.current = {
           pointerX: e.clientX,
@@ -82,7 +85,7 @@ export const StickyNote = React.forwardRef<HTMLDivElement, StickyNoteProps>(
           noteY: y ?? 0,
         }
       },
-      [draggable, onMove, x, y],
+      [canDrag, x, y],
     )
 
     const handlePointerMove = React.useCallback(
@@ -102,18 +105,20 @@ export const StickyNote = React.forwardRef<HTMLDivElement, StickyNoteProps>(
     return (
       <div
         ref={ref}
-        className={cn(stickyNoteVariants({ color }), className)}
+        className={cn(stickyNoteVariants({ color, draggable: canDrag ? 'true' : 'false' }), className)}
         style={{ ...positionStyle, ...style }}
         {...ariaProps}
         {...dataAttributes}
-        onPointerDown={draggable && onMove ? handlePointerDown : undefined}
-        onPointerMove={draggable && onMove ? handlePointerMove : undefined}
-        onPointerUp={draggable && onMove ? handlePointerUp : undefined}
+        onPointerDown={canDrag ? handlePointerDown : undefined}
+        onPointerMove={canDrag ? handlePointerMove : undefined}
+        onPointerUp={canDrag ? handlePointerUp : undefined}
+        onPointerCancel={canDrag ? handlePointerUp : undefined}
         {...props}
       >
         {onTextChange != null ? (
           <textarea
             className={stickyNoteTextClass}
+            aria-label={props['aria-label'] ?? 'Note'}
             value={text ?? ''}
             onChange={(e) => onTextChange(e.target.value)}
             placeholder="Type a note…"

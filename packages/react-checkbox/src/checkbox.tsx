@@ -21,32 +21,27 @@ export interface CheckboxProps extends Omit<React.ButtonHTMLAttributes<HTMLButto
  * Uses the headless @refraction-ui/checkbox core for state, ARIA, and keyboard handling.
  */
 export const Checkbox = React.forwardRef<HTMLButtonElement, CheckboxProps>(
-  function Checkbox({ checked = false, onCheckedChange, disabled = false, size = 'default', className, ...props }, ref) {
+  function Checkbox({ checked = false, onCheckedChange, disabled = false, size = 'default', className, onClick, onKeyDown, ...props }, ref) {
     const api = createCheckbox({ checked, disabled })
 
     const checkedVariant = checked === 'indeterminate' ? 'indeterminate' : checked ? 'true' : 'false'
 
-    const handleClick = () => {
-      if (api.isInteractive) {
-        if (checked === 'indeterminate') {
-          onCheckedChange?.(true)
-        } else {
-          onCheckedChange?.(!checked)
-        }
-      }
+    const toggle = () => {
+      if (api.isInteractive) onCheckedChange?.(checked === 'indeterminate' ? true : !checked)
+    }
+
+    // A handler of the consumer runs first; preventDefault() in it keeps the box as it is.
+    const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+      onClick?.(e)
+      if (!e.defaultPrevented) toggle()
     }
 
     const handleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
-      if (e.key === ' ') {
-        e.preventDefault()
-        if (api.isInteractive) {
-          if (checked === 'indeterminate') {
-            onCheckedChange?.(true)
-          } else {
-            onCheckedChange?.(!checked)
-          }
-        }
-      }
+      onKeyDown?.(e)
+      if (e.key !== ' ' || e.defaultPrevented) return
+      e.preventDefault()
+      // A key held down repeats; the box changes once.
+      if (!e.repeat) toggle()
     }
 
     return (

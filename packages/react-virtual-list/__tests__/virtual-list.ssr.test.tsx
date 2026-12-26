@@ -35,7 +35,7 @@ describe('VirtualList (SSR)', () => {
     expect(html).toMatch(/^<div[^>]*role="list"/)
     expect(html).toContain('tabindex="0"')
     expect(html).toContain('aria-label="History"')
-    expect(html).toContain('focus-visible:ring-2')
+    expect(html).toContain('focus-visible:[outline:2px_solid_var(--rfr-virtual-list-ring,hsl(var(--ring)))]')
     expect(html).toContain('overflow-y-auto')
   })
 

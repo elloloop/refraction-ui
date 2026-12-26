@@ -2,6 +2,7 @@ import * as React from 'react'
 import {
   createVideoGrid,
   computeGridColumns,
+  videoGridRest,
   videoGridVariants,
   videoGridSpotlightClass,
   videoGridFilmstripClass,
@@ -106,6 +107,7 @@ function VideoGridInner<T extends VideoTileData>(
 
   const api = createVideoGrid({ layout: effectiveLayout })
   const columns = computeGridColumns(count)
+  const { rest, shift } = videoGridRest(count)
 
   const tile = (participant: T, region: VideoGridRegion): React.ReactNode => {
     const tileProps = tilePropsFor(participant, region, renderMedia)
@@ -149,8 +151,14 @@ function VideoGridInner<T extends VideoTileData>(
   return (
     <div
       ref={ref}
-      className={cn(videoGridVariants({ layout: effectiveLayout }), className)}
-      style={{ gridTemplateColumns: `repeat(${columns}, 1fr)`, ...style }}
+      className={cn(videoGridVariants({ layout: effectiveLayout, rest }), className)}
+      style={
+        {
+          gridTemplateColumns: `repeat(${columns}, 1fr)`,
+          '--video-grid-shift': shift || undefined,
+          ...style,
+        } as React.CSSProperties
+      }
       {...api.ariaProps}
       {...api.dataAttributes}
       {...props}

@@ -36,8 +36,14 @@ export {
 export {
   type BreakpointName,
   type AppShellSubscriber,
+  appShellTokens,
   resolveBreakpoint,
   createAppShell,
   createPageShell,
   createAuthShell,
+  appShellSidebarVariants,
+  authShellCardVariants,
+  authShellVariants,
+  pageShellFooterGridVariants,
+  pageShellNavVariants,
 } from '@refraction-ui/app-shell'

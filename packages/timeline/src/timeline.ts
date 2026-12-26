@@ -61,10 +61,11 @@ export function createTimeline(
  * Accessibility props for a single timeline item.
  *
  * Every item gets `role="listitem"` regardless of status so screen readers
- * announce the full list correctly.
+ * announce the full list correctly. The current one says so, which its marker
+ * tells only to the eye.
  */
-export function getTimelineItemAria(): Partial<AccessibilityProps> {
-  return { role: 'listitem' }
+export function getTimelineItemAria(status?: TimelineItemStatus): Partial<AccessibilityProps> {
+  return { role: 'listitem', ...(status === 'current' ? { 'aria-current': 'step' } : {}) }
 }
 
 /**

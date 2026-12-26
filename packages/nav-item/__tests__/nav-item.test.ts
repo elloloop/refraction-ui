@@ -1,4 +1,8 @@
 import { describe, it, expect } from 'vitest'
+import { adaptiveTabNavItemVariants, adaptiveTabNavTokens } from '../../adaptive-tab-nav/src/adaptive-tab-nav.styles.js'
+import { bottomNavTabVariants, bottomNavTokens } from '../../bottom-nav/src/bottom-nav.styles.js'
+import { mobileNavLinkVariants, mobileNavTokens } from '../../mobile-nav/src/mobile-nav.styles.js'
+import { navLinkVariants, navbarTokens } from '../../navbar/src/navbar.styles.js'
 import {
   createNavItem,
   formatNavItemCount,
@@ -13,6 +17,7 @@ import {
   navItemLiveDotVariants,
   navItemTooltipTriggerVariants,
 } from '../src/index.js'
+import * as exported from '../src/index.js'
 
 describe('formatNavItemCount', () => {
   it('returns null when there is nothing to show', () => {
@@ -180,18 +185,18 @@ describe('createNavItem', () => {
 
 describe('nav item styles', () => {
   it('gives the collapsed item a 44px square target', () => {
-    expect(navItemVariants({ collapsed: 'true' })).toContain('size-11')
-    expect(navItemVariants({ collapsed: 'false' })).toContain('min-h-11')
+    expect(navItemVariants({ collapsed: 'true' })).toContain('size-[var(--rfr-nav-item-height,2.75rem)]')
+    expect(navItemVariants({ collapsed: 'false' })).toContain('min-h-[var(--rfr-nav-item-height,2.75rem)]')
   })
 
   it('distinguishes selection by weight as well as colour', () => {
-    expect(navItemVariants({ selected: 'true' })).toContain('font-semibold')
-    expect(navItemVariants({ selected: 'false' })).toContain('font-medium')
+    expect(navItemVariants({ selected: 'true' })).toContain('[font-weight:var(--rfr-nav-font-weight-current,600)]')
+    expect(navItemVariants({ selected: 'false' })).toContain('[font-weight:var(--rfr-nav-font-weight,500)]')
   })
 
   it('carries a focus-visible ring and a reduced-motion opt-out', () => {
     const cls = navItemVariants()
-    expect(cls).toContain('focus-visible:ring-2')
+    expect(cls).toContain('focus-visible:[outline:2px_solid_var(--rfr-nav-ring,hsl(var(--ring)))]')
     expect(cls).toContain('motion-reduce:transition-none')
   })
 
@@ -205,5 +210,40 @@ describe('nav item styles', () => {
     expect(navItemTooltipTriggerVariants({ collapsed: 'true' })).toBe('inline-flex')
     expect(navItemTooltipTriggerVariants({ collapsed: 'false' })).toBe('contents')
     expect(navItemTooltipTriggerVariants()).toBe('contents')
+  })
+})
+
+describe('navItemTokens', () => {
+  const flags = ['true', 'false'] as const
+
+  it('reads every custom property it declares, with the fallback it declares', () => {
+    const classes = [
+      ...Object.values(exported).filter((value) => typeof value === 'string'),
+      ...flags.flatMap((collapsed) => [
+        ...flags.map((selected) => navItemVariants({ selected, collapsed })),
+        ...(['inline', 'corner'] as const).map((placement) => navItemCountVariants({ placement })),
+      ]),
+    ].join(' ')
+    for (const { variable, fallback } of Object.values(exported.navItemTokens.tokens)) {
+      // A class writes a space of the value as an underscore.
+      expect(classes).toContain(`var(${variable},${fallback.replaceAll(' ', '_')})`)
+    }
+  })
+
+  // A brand sets `--rfr-nav-*` once, so every navigation has to give them the same meaning.
+  it.each([
+    [navbarTokens, flags.map((active) => navLinkVariants({ active }))],
+    [mobileNavTokens, flags.map((current) => mobileNavLinkVariants({ current }))],
+    [bottomNavTokens, flags.map((active) => bottomNavTabVariants({ active }))],
+    [adaptiveTabNavTokens, flags.map((active) => adaptiveTabNavItemVariants({ active }))],
+  ])('$name reads the same entry', ({ name, tokens }, classes) => {
+    const written = navItemVariants({ selected: 'true' }) + ' ' + navItemVariants({ selected: 'false' })
+    const entry = written.split(' ').filter((c) => c.includes('--rfr-nav-') && !c.includes('--rfr-nav-item-'))
+    // Under an icon the text is smaller, so the bottom nav sizes its own.
+    const shared = (text: string) => name !== 'bottom-nav' || !text.includes('--rfr-nav-font-size')
+    for (const className of entry.filter(shared)) expect(classes.join(' ')).toContain(className)
+    for (const { variable, fallback } of Object.values(exported.navTokens).filter((t) => shared(t.variable))) {
+      expect(Object.values(tokens)).toContainEqual(expect.objectContaining({ variable, fallback }))
+    }
   })
 })

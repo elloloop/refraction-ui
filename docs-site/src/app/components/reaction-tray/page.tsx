@@ -10,92 +10,92 @@ const reactionTrayProps = [
     name: 'options',
     type: 'ReactionTrayOption[]',
     description:
-      'Every reaction, in order: `{ id, glyph, label, isActive? }`. `glyph` is an emoji string or any React node; `label` is the accessible name; `isActive` marks the current user’s reaction.',
+      'Every reaction in order, each with an `id`, a `glyph` to show, an emoji or your own picture, and a `label` that names it. `isActive` marks one that is yours.',
   },
   {
     name: 'onSelected',
     type: '(option: ReactionTrayOption) => void',
-    description:
-      'Called with the picked option on click, Enter or Space. Flip its `isActive` in response to toggle.',
+    description: 'Called with the reaction that was picked. Turn its `isActive` round to add it or take it back.',
   },
   {
     name: 'inlineCount',
     type: 'number',
     default: '6',
-    description: 'How many options show inline; the rest move behind “More”. No toggle when all fit.',
+    description: 'How many show at first. An arrow opens the rest; there is none when all of them fit.',
   },
   {
     name: 'initiallyExpanded',
     type: 'boolean',
     default: 'false',
-    description: 'Start with the overflow options revealed.',
+    description: 'Starts with the rest open.',
   },
   {
     name: 'moreLabel',
     type: 'string',
     default: "'More reactions'",
-    description: 'Accessible name of the toggle while collapsed.',
+    description: 'What the arrow is called while the rest is closed.',
   },
   {
     name: 'fewerLabel',
     type: 'string',
     default: "'Fewer reactions'",
-    description: 'Accessible name of the toggle while expanded.',
+    description: 'What the arrow is called while the rest is open.',
   },
   {
     name: 'cellSize',
     type: 'number',
     default: '44',
-    description:
-      'Cell edge in CSS px, rendered in rem so it follows the user’s font size. Never below 44.',
+    description: 'Width and height of each place, in pixels. Never below 44. It grows with the text size a reader has set.',
   },
   {
     name: 'glyphSize',
     type: 'number',
     default: '24',
-    description: 'Glyph size in CSS px, rendered in rem. Capped at the cell size.',
+    description: 'Size of the emoji, in pixels. Never larger than its place.',
   },
   {
     name: 'autofocus',
     type: 'boolean',
     default: 'false',
-    description: 'Focus the first cell on mount, e.g. when a long-press opens the tray.',
+    description: 'Moves the focus to the first reaction when the tray appears, for one that a long press opens.',
   },
   {
     name: 'renderGlyph',
     type: '(option: ReactionTrayOption) => React.ReactNode',
     default: 'option => option.glyph',
-    description: 'Custom glyph painter (artwork, animation). The glyph is hidden from assistive tech either way.',
+    description: 'Draws each reaction your way: a picture, an animation. A screen reader reads the `label` all the same.',
   },
   {
     name: 'aria-label',
     type: 'string',
     default: "'Reactions'",
-    description: 'Accessible name of the grid.',
+    description: 'What the tray is called for a screen reader.',
   },
   {
     name: 'className',
     type: 'string',
-    description: 'Additional CSS classes for the tray surface.',
+    description: 'Additional CSS classes for the tray.',
   },
 ]
 
-const usageCode = `import { ReactionTray, type ReactionTrayOption } from '@refraction-ui/react'
+const usageCode = `import { useState } from 'react'
+import { ReactionTray, type ReactionTrayOption } from '@refraction-ui/react'
 
 const initial: ReactionTrayOption[] = [
   { id: 'thumbs-up', glyph: '👍', label: 'Thumbs up' },
   { id: 'heart', glyph: '❤️', label: 'Heart', isActive: true },
   { id: 'joy', glyph: '😂', label: 'Tears of joy' },
-  // …
+  { id: 'party', glyph: '🎉', label: 'Party' },
+  { id: 'rocket', glyph: '🚀', label: 'Rocket' },
 ]
 
 export function MessageReactions() {
-  const [options, setOptions] = React.useState(initial)
+  const [options, setOptions] = useState(initial)
 
   return (
     <ReactionTray
       options={options}
-      inlineCount={6}
+      inlineCount={4}
       onSelected={(picked) =>
         setOptions((list) =>
           list.map((o) => (o.id === picked.id ? { ...o, isActive: !o.isActive } : o)),
@@ -106,58 +106,50 @@ export function MessageReactions() {
   )
 }`
 
+const glyphCode = `<ReactionTray
+  options={options}
+  onSelected={toggle}
+  renderGlyph={(option) => (
+    <span className={option.isActive ? undefined : 'grayscale'}>{option.glyph}</span>
+  )}
+  aria-label="React to message"
+/>`
+
+const brandCode = `/* The surface is every menu's: set once, and all of them change. */
+:root {
+  --rfr-menu-radius: 2rem;
+  --rfr-menu-padding-x: 0.5rem;
+  --rfr-menu-padding-y: 0.5rem;
+
+  /* The tray's alone. */
+  --rfr-reaction-tray-cell-size: 3rem;
+  --rfr-reaction-tray-glyph-size: 1.75rem;
+  --rfr-reaction-tray-bg-selected: hsl(var(--foreground));
+  --rfr-reaction-tray-border-selected: transparent;
+}`
+
 export default function ReactionTrayPage() {
   return (
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Reaction Tray</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          A small set of quick reactions with the rest one step away behind “More” — for a
-          message toolbar or a long-press menu. Each reaction is a toggle; the grid is fully
-          keyboard navigable.
+          The reactions people use most, in one row, with the rest one press away. Open it from the toolbar of a
+          message, or with a long press on it.
         </p>
       </div>
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Basic</h2>
         <p className="text-sm text-muted-foreground">
-          Six reactions inline, the rest behind the chevron. Pick one to toggle it; the glyph
-          pops briefly.
+          Six reactions show, and the arrow opens the rest. Pick one to add it, and once more to take it back.
         </p>
         <ReactionTrayExamples section="basic" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Expanded with custom labels</h2>
-        <p className="text-sm text-muted-foreground">
-          <code className={code}>initiallyExpanded</code> opens the overflow rows;{' '}
-          <code className={code}>moreLabel</code> and <code className={code}>fewerLabel</code>{' '}
-          name the toggle in each state.
-        </p>
-        <ReactionTrayExamples section="expanded" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Cell and glyph size</h2>
-        <p className="text-sm text-muted-foreground">
-          <code className={code}>cellSize</code> and <code className={code}>glyphSize</code> are
-          given in px and rendered in rem; cells never shrink below 44 px.
-        </p>
-        <ReactionTrayExamples section="sizes" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Custom glyphs</h2>
-        <p className="text-sm text-muted-foreground">
-          <code className={code}>renderGlyph</code> swaps how a glyph is painted — artwork,
-          an animation, or (here) a muted look for reactions you have not used.
-        </p>
-        <ReactionTrayExamples section="custom-glyph" />
       </section>
 
       <section className="space-y-3">
@@ -170,36 +162,71 @@ export default function ReactionTrayPage() {
         <CodeBlock code={usageCode} />
       </section>
 
+      <div className="h-px bg-border" />
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">All of them open</h2>
+        <p className="text-sm text-muted-foreground">
+          <code className={code}>initiallyExpanded</code> starts with every reaction in sight. <code className={code}>inlineCount</code>{' '}
+          sets how many stand in the first row, and so how wide the tray is.
+        </p>
+        <ReactionTrayExamples section="expanded" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Sizes</h2>
+        <p className="text-sm text-muted-foreground">
+          <code className={code}>cellSize</code> and <code className={code}>glyphSize</code> are in pixels. A place is never smaller
+          than 44, so that a finger can hit it.
+        </p>
+        <ReactionTrayExamples section="sizes" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Your own pictures</h2>
+        <p className="text-sm text-muted-foreground">
+          <code className={code}>renderGlyph</code> draws each reaction your way: a picture, an animation, or, as here,
+          grey until it is yours.
+        </p>
+        <ReactionTrayExamples section="custom-glyph" />
+        <CodeBlock code={glyphCode} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          Colours, sizes and corners are custom properties. What you leave out follows the theme.{' '}
+          <code className={code}>reactionTrayTokens</code> lists its own, and{' '}
+          <code className={code}>menuTokens</code> those every menu shares.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
+      </section>
+
+      <div className="h-px bg-border" />
+
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Accessibility</h2>
         <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
           <li>
-            The tray is a <code className={code}>role=&quot;grid&quot;</code> with one tab stop.
-            Arrow keys move in two dimensions, Home/End go to the ends of the row, and
-            Ctrl+Home/Ctrl+End to the ends of the grid. Moves never wrap.
+            Tab stops once at the tray, a <code className={code}>role=&quot;grid&quot;</code>. The arrow keys move from
+            reaction to reaction, Home and End to the ends of the row, and with Ctrl to the first and the last of all.
           </li>
           <li>
-            Each reaction is a native button with <code className={code}>aria-pressed</code>,
-            named by its <code className={code}>label</code>, so Enter and Space toggle it. The
-            emoji itself is hidden from assistive tech so it is not read twice.
+            Each reaction is a button with <code className={code}>aria-pressed</code>, called by its{' '}
+            <code className={code}>label</code>. The emoji itself is not read, so nothing is heard twice.
           </li>
           <li>
-            The More/Fewer toggle carries <code className={code}>aria-expanded</code> and stays
-            at the end of the first row, so focus remains on it while the extra rows open or
-            close beneath.
+            The arrow has <code className={code}>aria-expanded</code> and stays at the end of the first row, so the focus
+            remains on it while the other rows open and close below.
           </li>
           <li>
-            Active reactions get a visible border as well as a tint — not colour alone — and
-            every cell shows a focus ring and is at least 44 × 44 px.
+            A reaction of yours has an outline as well as a tint, and each place is at least 44 pixels wide and high.
           </li>
           <li>
-            The select pop and the chevron turn are switched off under{' '}
-            <code className={code}>prefers-reduced-motion</code>.
+            Nothing moves for a reader who asks for that with <code className={code}>prefers-reduced-motion</code>.
           </li>
         </ul>
       </section>
-
-      <div className="h-px bg-border" />
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Props</h2>

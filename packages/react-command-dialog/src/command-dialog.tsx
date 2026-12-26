@@ -3,15 +3,12 @@ import {
   COMMAND_DIALOG_ALL_FILTER,
   buildCommandDialogSections,
   commandDialogContentClass,
-  commandDialogEmptyClass,
   commandDialogFilterChipVariants,
   commandDialogFiltersClass,
-  commandDialogInputClass,
   commandDialogInputRowClass,
   commandDialogItemDescriptionClass,
   commandDialogItemIconClass,
   commandDialogItemTextClass,
-  commandDialogListClass,
   commandDialogLoadingClass,
   commandDialogSpinnerClass,
   DEFAULT_COMMAND_DIALOG_PLATFORM,
@@ -70,7 +67,7 @@ export interface CommandDialogProps {
   groups?: readonly CommandDialogGroupData[]
   /** Group ids in display order, so streamed results do not reshuffle. */
   groupOrder?: readonly string[]
-  /** Results are being fetched; shows a status row and marks the list busy. */
+  /** Results are being fetched; shows the status at the end of the field and marks the list busy. */
   loading?: boolean
   /** Called with the raw input text on every change, and with `''` on close. */
   onQueryChange?: (query: string) => void
@@ -158,24 +155,6 @@ function useControllable<T>(
   return [value, set]
 }
 
-function SearchIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="size-4 shrink-0 text-muted-foreground"
-    >
-      <circle cx="11" cy="11" r="7" />
-      <path d="m20 20-3.5-3.5" />
-    </svg>
-  )
-}
-
 function CheckIcon() {
   return (
     <svg
@@ -186,7 +165,7 @@ function CheckIcon() {
       strokeWidth="3"
       strokeLinecap="round"
       strokeLinejoin="round"
-      className="size-3.5"
+      className="size-3 shrink-0"
     >
       <path d="m5 12 5 5L20 7" />
     </svg>
@@ -371,14 +350,16 @@ export const CommandDialog = React.forwardRef<HTMLDivElement, CommandDialogProps
         <DialogTitle className="sr-only">{title}</DialogTitle>
         <Command onOpenChange={setOpen} filter={keepEveryItem}>
           <div className={commandDialogInputRowClass}>
-            <SearchIcon />
             <CommandInput
               value={query}
               onChange={handleInputChange}
               aria-label={title}
               placeholder={placeholder}
-              className={commandDialogInputClass}
             />
+            <div role="status" aria-live="polite" className={loading ? commandDialogLoadingClass : 'sr-only'}>
+              {loading ? <span aria-hidden="true" className={commandDialogSpinnerClass} /> : null}
+              {statusText}
+            </div>
           </div>
           {filterOptions.length > 0 ? (
             <FilterChips
@@ -388,12 +369,8 @@ export const CommandDialog = React.forwardRef<HTMLDivElement, CommandDialogProps
               onChange={setRequestedFilter}
             />
           ) : null}
-          <div role="status" aria-live="polite" className={loading ? commandDialogLoadingClass : 'sr-only'}>
-            {loading ? <span aria-hidden="true" className={commandDialogSpinnerClass} /> : null}
-            {statusText}
-          </div>
-          <CommandList aria-busy={loading} className={commandDialogListClass}>
-            {loading ? null : <CommandEmpty className={commandDialogEmptyClass}>{emptyLabel}</CommandEmpty>}
+          <CommandList aria-busy={loading}>
+            {loading ? null : <CommandEmpty>{emptyLabel}</CommandEmpty>}
             {sections.map((section) => (
               <CommandGroup key={section.id} heading={section.heading} data-section={section.kind}>
                 {section.items.map((item) => (

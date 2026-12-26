@@ -7,10 +7,11 @@ import {
   emptyStateTitleClass,
   emptyStateDescriptionClass,
   emptyStateActionsClass,
+  type EmptyStateTitleLevel,
   type EmptyStateTone,
 } from '@refraction-ui/empty-state'
 
-export type { EmptyStateTone }
+export type { EmptyStateTitleLevel, EmptyStateTone }
 
 export interface EmptyStateProps
   extends Omit<React.HTMLAttributes<HTMLDivElement>, 'title'> {
@@ -20,6 +21,8 @@ export interface EmptyStateProps
   tone?: EmptyStateTone
   /** Primary heading. */
   title: React.ReactNode
+  /** Heading element of the title. Defaults to `h3`; pick the level that fits the page outline. */
+  as?: EmptyStateTitleLevel
   /** Optional supporting copy (supports rich children). */
   description?: React.ReactNode
   /** Optional action row (e.g. buttons), centered under the description. */
@@ -42,6 +45,7 @@ export const EmptyState = React.forwardRef<HTMLDivElement, EmptyStateProps>(
       icon,
       tone = 'neutral',
       title,
+      as: Heading = 'h3',
       description,
       actions,
       bordered = false,
@@ -67,7 +71,7 @@ export const EmptyState = React.forwardRef<HTMLDivElement, EmptyStateProps>(
             {icon}
           </div>
         )}
-        <h3 className={emptyStateTitleClass}>{title}</h3>
+        <Heading className={emptyStateTitleClass}>{title}</Heading>
         {description != null && (
           <p className={emptyStateDescriptionClass}>{description}</p>
         )}

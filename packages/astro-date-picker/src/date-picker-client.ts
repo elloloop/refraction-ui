@@ -1,48 +1,11 @@
-import {
-  formatDate,
-  isDateOutOfRange,
-  resolveDatePreset,
-  withTimeOf,
-  type DatePreset,
-  type DatePickerWeekday,
-} from '@refraction-ui/date-picker'
+import { fromDateFieldValue, isDateOutOfRange, toDateFieldValue, withTimeOf } from '@refraction-ui/date-picker'
+import { dispatchDateChange } from './date-change-event.js'
+import { setUpDateField } from './date-field-client.js'
+import { dayOfPreset } from './date-presets-client.js'
 
-/** Dispatched from the input, bubbling, whenever it gets a new value. */
-export const DATE_CHANGE_EVENT = 'rfr-date-change'
+export { DATE_CHANGE_EVENT } from './date-change-event.js'
 
 const INIT = 'data-rfr-datepicker-init'
-
-/** The local calendar day of a native value, `YYYY-MM-DD` or `YYYY-MM-DDTHH:mm`. */
-function parseLocalDay(value: string): Date | undefined {
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value)
-  return match ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : undefined
-}
-
-/** The local date and time of a `datetime-local` value. */
-function parseLocalDateTime(value: string): Date | undefined {
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(value)
-  if (!match) return undefined
-  const [year, month, day, hours, minutes] = match.slice(1).map(Number)
-  return new Date(year, month - 1, day, hours, minutes)
-}
-
-function nativeValue(date: Date, withTime: boolean): string {
-  return withTime ? formatDate(date, 'YYYY-MM-DDTHH:mm', true) : formatDate(date, 'YYYY-MM-DD', false)
-}
-
-function optionalNumber(value: string | undefined): number | undefined {
-  return value === undefined || value === '' ? undefined : Number(value)
-}
-
-/** Read a preset back from the data attributes it was server-rendered with. */
-function readPreset(button: HTMLButtonElement): DatePreset {
-  return {
-    id: button.dataset.rfrDatepickerPreset ?? '',
-    label: button.textContent?.trim() ?? '',
-    days: optionalNumber(button.dataset.rfrDatepickerPresetDays),
-    weekday: optionalNumber(button.dataset.rfrDatepickerPresetWeekday) as DatePickerWeekday | undefined,
-  }
-}
 
 /**
  * The value a preset would give the input today, or undefined when it cannot
@@ -50,22 +13,20 @@ function readPreset(button: HTMLButtonElement): DatePreset {
  */
 function presetValue(button: HTMLButtonElement, input: HTMLInputElement): string | undefined {
   if (input.disabled || input.readOnly) return undefined
-  const day = resolveDatePreset(readPreset(button), new Date())
-  if (isDateOutOfRange(day, parseLocalDay(input.min), parseLocalDay(input.max))) return undefined
+  const day = dayOfPreset(button)
+  if (isDateOutOfRange(day, fromDateFieldValue(input.min), fromDateFieldValue(input.max))) return undefined
   const withTime = input.type === 'datetime-local'
-  return nativeValue(withTime ? withTimeOf(day, parseLocalDateTime(input.value)) : day, withTime)
+  return toDateFieldValue(withTime ? withTimeOf(day, fromDateFieldValue(input.value)) : day, withTime)
 }
 
 function setUpInput(input: HTMLInputElement): void {
+  // An empty date is shown like a placeholder.
+  const markEmpty = () => input.toggleAttribute('data-empty', !input.value)
+  markEmpty()
+  input.addEventListener('input', markEmpty)
   input.addEventListener('change', () => {
-    if (!input.value) return
-    const date = new Date(input.value)
-    input.dispatchEvent(
-      new CustomEvent(DATE_CHANGE_EVENT, {
-        detail: { date, iso: date.toISOString() },
-        bubbles: true,
-      }),
-    )
+    markEmpty()
+    if (input.value) dispatchDateChange(input, input.value)
   })
 }
 
@@ -95,14 +56,14 @@ function setUpPreset(button: HTMLButtonElement): void {
 
 /** Wire every date picker and preset under `root` that is not wired yet. */
 export function initDatePickers(root: ParentNode = document): void {
-  root.querySelectorAll<HTMLInputElement>('input[data-rfr-datepicker]').forEach((input) => {
-    if (input.hasAttribute(INIT)) return
-    input.setAttribute(INIT, '')
-    setUpInput(input)
-  })
-  root.querySelectorAll<HTMLButtonElement>('button[data-rfr-datepicker-preset]').forEach((button) => {
-    if (button.hasAttribute(INIT)) return
-    button.setAttribute(INIT, '')
-    setUpPreset(button)
-  })
+  const setUpNew = <T extends HTMLElement>(selector: string, setUp: (element: T) => void) => {
+    for (const element of root.querySelectorAll<T>(`${selector}:not([${INIT}])`)) {
+      element.setAttribute(INIT, '')
+      setUp(element)
+    }
+  }
+  setUpNew<HTMLElement>('div[data-rfr-datepicker]', setUpDateField)
+  // With `native`, the input is the whole field and its presets stand under it.
+  setUpNew<HTMLInputElement>('input[data-rfr-datepicker]', setUpInput)
+  setUpNew<HTMLButtonElement>('button[data-rfr-datepicker-preset]:not(div[data-rfr-datepicker] *)', setUpPreset)
 }

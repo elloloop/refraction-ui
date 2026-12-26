@@ -1,18 +1,21 @@
 ---
+import { popoverButtonClass } from '@refraction-ui/popover'
 import { cn } from '@refraction-ui/shared'
 
-interface Props extends astroHTML.JSX.HTMLAttributes {}
+interface Props extends astroHTML.JSX.ButtonHTMLAttributes {
+  /** Make the one element inside the trigger, such as a `Button`, in place of a button around it. */
+  asChild?: boolean
+}
 
-const { class: className, ...props } = Astro.props
+const { asChild = false, class: className, ...props } = Astro.props
+// popover-parts.ts reads the first attribute, and puts them all on the child.
+const Trigger = asChild ? 'rfr-as-child' : 'button'
 ---
 
-<button
-  type="button"
+<Trigger
   data-rfr-popover-trigger
-  aria-haspopup="dialog"
-  aria-expanded="false"
-  class={cn(className)}
-  {...props}
+  class={cn(popoverButtonClass, className)}
+  {...{ type: asChild ? undefined : 'button', 'aria-haspopup': 'dialog', ...props }}
 >
   <slot />
-</button>
+</Trigger>

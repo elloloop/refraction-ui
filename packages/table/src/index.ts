@@ -7,6 +7,7 @@ export {
 } from './table.js'
 
 export {
+  tableTokens,
   tableContainerClass,
   tableRootVariants,
   tableCaptionClass,

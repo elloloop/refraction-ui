@@ -14,7 +14,7 @@ const markupTextProps = [
     type: "'markup' | 'message'",
     default: "'markup'",
     description:
-      '`markup`: `**bold**`, `{token}` and `` `code` ``. `message`: `**bold**`, `` `code` ``, auto-linked URLs and `mentions`; braces are literal.',
+      '`markup` reads `**bold**`, inline code and `{token}`. `message` reads `**bold**`, inline code, web addresses and `mentions`, and leaves braces as they are typed.',
   },
   {
     name: 'inline',
@@ -36,7 +36,7 @@ const markupTextProps = [
   {
     name: 'strongClassName',
     type: 'string',
-    description: 'Extra classes for bold runs (default weight is `font-semibold`). Flutter `strongStyle`.',
+    description: 'Extra classes for bold runs (semibold by default). Flutter `strongStyle`.',
   },
   {
     name: 'textAlign',
@@ -91,14 +91,23 @@ parseMarkupText('Press **{key}**')
 // → [{ type: 'text', text: 'Press ', strong: false },
 //    { type: 'token', name: 'key', strong: true }]`
 
-const code = (value: string) => <code className="text-xs bg-muted px-1 rounded">{value}</code>
+const brandCode = `/* On :root for all marked-up text, or on any element around it. */
+:root {
+  --rfr-markup-text-strong-font-weight: 700;
+  --rfr-markup-text-mention-bg: transparent;
+  --rfr-markup-text-mention-fg: hsl(var(--primary-text));
+  --rfr-markup-text-mention-radius: 9999px;
+  --rfr-markup-text-code-bg: hsl(var(--secondary));
+}`
+
+const code = (value: string) => <code className="text-xs bg-muted px-1 rounded-sm">{value}</code>
 
 export default function MarkupTextPage() {
   return (
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
@@ -122,11 +131,21 @@ export default function MarkupTextPage() {
         <MarkupTextExamples section="instructions" />
       </section>
 
+      <section className="space-y-3">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
+        <InstallCommand frameworkPackages={{ react: '@refraction-ui/react' }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
+        <CodeBlock frameworks={{ react: usageCode }} />
+      </section>
+
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Message text</h2>
         <p className="text-sm text-muted-foreground">
           With {code('mode="message"')}, mention chips come from structured {code('mentions')}{' '}
-          ranges (UTF-16 offsets, the shape the composer&apos;s resolved tokens already use), never
+          ranges (UTF-16 offsets into the text), never
           from matching {code('@')} in the text. A mention is atomic: markup inside its range is
           inert, and when ranges overlap the earliest one wins. URLs starting with{' '}
           {code('http://')}, {code('https://')}, {code('www.')} or {code('mailto:')} are linked,
@@ -191,14 +210,13 @@ export default function MarkupTextPage() {
         </ul>
       </section>
 
-      <section className="space-y-3">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
-        <InstallCommand frameworkPackages={{ react: '@refraction-ui/react' }} />
-      </section>
-
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
-        <CodeBlock frameworks={{ react: usageCode }} />
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          The text takes its size and colour from the text around it. What stands out in it is custom properties;
+          each one left out follows the theme, and {code('markupTextTokens')} lists them all.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <div className="h-px bg-border" />

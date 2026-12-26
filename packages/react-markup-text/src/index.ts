@@ -15,6 +15,7 @@ export {
   normalizeMarkupTextMentions,
   sanitizeMarkupTextHref,
   MARKUP_TEXT_LINK_REL,
+  markupTextTokens,
   type MarkupTextMode,
   type MarkupTextMention,
   type MarkupTextLinkKind,
@@ -22,4 +23,6 @@ export {
   type MarkupTextRun,
   type ParseMarkupTextOptions,
   type MarkupTextAlign,
+  markupTextMentionVariants,
+  markupTextVariants,
 } from '@refraction-ui/markup-text'

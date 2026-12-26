@@ -13,6 +13,8 @@ export interface FeedbackDialogProps {
   onSubmit?: (data: FeedbackData) => void | Promise<void>
   /** Feedback type */
   type?: FeedbackType
+  /** Prefix for generated ids; an adapter passes a stable one for hydration. */
+  idPrefix?: string
 }
 
 export interface FeedbackData {
@@ -20,6 +22,51 @@ export interface FeedbackData {
   email?: string
   type: FeedbackType
   selectedText?: string
+}
+
+/** The `submit` event of the Astro dialog. */
+export interface FeedbackSubmitEvent extends CustomEvent<FeedbackData> {
+  /**
+   * Takes a promise the dialog waits for before it says thank you. When one is
+   * rejected, the form says that it could not be sent.
+   */
+  waitUntil(sending: Promise<unknown>): void
+}
+
+/** The words of a feedback dialog. */
+export interface FeedbackDialogLabels {
+  /** Heading of the form, and the name of the dialog. */
+  title: string
+  /** Name of the comment field. */
+  comment: string
+  commentPlaceholder: string
+  /** Name of the field for an address to answer to. */
+  email: string
+  emailPlaceholder: string
+  cancel: string
+  submit: string
+  /** The submit button while the feedback is being sent. */
+  submitting: string
+  /** Said when it could not be sent. What was written stays in the form. */
+  error: string
+  /** The thanks, once it is sent. */
+  success: string
+  /** The button under the thanks. */
+  close: string
+}
+
+export const FEEDBACK_DIALOG_DEFAULT_LABELS: Readonly<FeedbackDialogLabels> = {
+  title: 'Send Feedback',
+  comment: 'Feedback comment',
+  commentPlaceholder: 'Your feedback...',
+  email: 'Email',
+  emailPlaceholder: 'Email (optional)',
+  cancel: 'Cancel',
+  submit: 'Submit',
+  submitting: 'Submitting...',
+  error: 'Your feedback could not be sent. Please try again.',
+  success: 'Thank you for your feedback!',
+  close: 'Close',
 }
 
 export interface FeedbackFormState {
@@ -32,6 +79,8 @@ export interface FeedbackDialogState {
   open: boolean
   isSubmitting: boolean
   isSubmitted: boolean
+  /** Whether the last try to send it failed. */
+  isFailed: boolean
 }
 
 export interface FeedbackDialogAPI {
@@ -67,6 +116,7 @@ export function createFeedbackDialog(props: FeedbackDialogProps = {}): FeedbackD
 
   let isSubmitting = false
   let isSubmitted = false
+  let isFailed = false
 
   const formState: FeedbackFormState = {
     comment: '',
@@ -74,7 +124,7 @@ export function createFeedbackDialog(props: FeedbackDialogProps = {}): FeedbackD
     honeypot: '',
   }
 
-  const feedbackId = generateId('rfr-feedback')
+  const feedbackId = props.idPrefix ? `${props.idPrefix}-feedback` : generateId('rfr-feedback')
 
   function setField(field: keyof FeedbackFormState, value: string): void {
     formState[field] = value
@@ -91,6 +141,7 @@ export function createFeedbackDialog(props: FeedbackDialogProps = {}): FeedbackD
     }
 
     isSubmitting = true
+    isFailed = false
 
     const data: FeedbackData = {
       comment: formState.comment,
@@ -104,6 +155,7 @@ export function createFeedbackDialog(props: FeedbackDialogProps = {}): FeedbackD
       isSubmitted = true
     } catch {
       isSubmitting = false
+      isFailed = true
     }
   }
 
@@ -113,6 +165,7 @@ export function createFeedbackDialog(props: FeedbackDialogProps = {}): FeedbackD
     formState.honeypot = ''
     isSubmitting = false
     isSubmitted = false
+    isFailed = false
   }
 
   const ariaProps: Partial<AccessibilityProps> & Record<string, unknown> = {
@@ -134,6 +187,9 @@ export function createFeedbackDialog(props: FeedbackDialogProps = {}): FeedbackD
         },
         get isSubmitted() {
           return isSubmitted
+        },
+        get isFailed() {
+          return isFailed
         },
       }
     },

@@ -134,6 +134,72 @@ describe('react-form: id wiring', () => {
   })
 })
 
+describe('react-form: the words that describe a control', () => {
+  /** Every id the control names, with whether it is on the page. */
+  const named = () =>
+    (container.querySelector('input')!.getAttribute('aria-describedby') ?? '')
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((id) => [id.replace(/^.*-form-item-/, ''), document.getElementById(id) !== null])
+
+  function OneField({ children, error }: { children?: React.ReactNode; error?: { type: string; message?: string } }) {
+    // The form takes the errors again when they are another object.
+    const errors = React.useMemo(() => error && { email: error }, [error])
+    const form = useForm<{ email: string }>({ defaultValues: { email: '' }, errors })
+    return (
+      <Form {...form}>
+        <FormField
+          control={form.control}
+          name="email"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Email</FormLabel>
+              <FormControl>
+                <Input {...field} />
+              </FormControl>
+              {children}
+            </FormItem>
+          )}
+        />
+      </Form>
+    )
+  }
+
+  const wrong = { type: 'required', message: 'Enter your email.' }
+
+  it('names nothing when there is nothing', () => {
+    render(<OneField />)
+    expect(container.querySelector('input')!.hasAttribute('aria-describedby')).toBe(false)
+  })
+
+  it('names no description that is not there beside an error', () => {
+    render(<OneField error={wrong}><FormMessage /></OneField>)
+    expect(named()).toEqual([['message', true]])
+  })
+
+  it('names no message when none is drawn', () => {
+    render(<OneField error={wrong} />)
+    expect(named()).toEqual([])
+    // An error without words, and a message without words of its own.
+    render(<OneField error={{ type: 'required' }}><FormMessage /></OneField>)
+    expect(named()).toEqual([])
+  })
+
+  it('finds words inside another component, and lets go of them when they go', () => {
+    const Help = () => <FormDescription>For your receipts.</FormDescription>
+    render(<OneField><Help /></OneField>)
+    expect(named()).toEqual([['description', true]])
+    render(<OneField />)
+    expect(named()).toEqual([])
+  })
+
+  it('names no words that are written and never drawn', () => {
+    const Closed = (_: { children: React.ReactNode }) => null
+    render(<OneField><Closed><FormDescription>For your receipts.</FormDescription></Closed></OneField>)
+    expect(named()).toEqual([])
+  })
+})
+
 describe('react-form: validation lifecycle', () => {
   it('does not set aria-invalid before validation runs', () => {
     render(<BasicForm />)

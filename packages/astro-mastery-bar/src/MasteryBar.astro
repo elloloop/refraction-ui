@@ -31,11 +31,14 @@ const {
   size = 'md',
   muted = false,
   class: className,
+  // The names belong to the progressbar, not to the box around it.
+  'aria-label': ariaLabel,
+  'aria-labelledby': ariaLabelledby,
   ...rest
 } = Astro.props
 
 const clamped = clampPercent(value)
-const { ariaProps, dataAttributes } = createMasteryBar({ value })
+const { ariaProps, dataAttributes } = createMasteryBar({ value, leadingLabel })
 const hasHeader = leadingLabel != null || label != null
 const fillWidth = `${clamped}%`
 ---
@@ -47,7 +50,15 @@ const fillWidth = `${clamped}%`
       {label != null && <span class={masteryBarLabelClass}>{label}</span>}
     </div>
   )}
-  <div class={masteryBarVariants({ size })} {...ariaProps} {...dataAttributes}>
+  <div
+    class={masteryBarVariants({ size })}
+    {...{
+      ...ariaProps,
+      ...dataAttributes,
+      ...(ariaLabel != null && { 'aria-label': ariaLabel }),
+      'aria-labelledby': ariaLabelledby,
+    }}
+  >
     <div
       class={masteryBarFillVariants({ muted: muted ? 'true' : 'false' })}
       style={`width:${fillWidth}`}

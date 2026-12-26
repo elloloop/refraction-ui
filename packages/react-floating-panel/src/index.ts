@@ -11,6 +11,7 @@ export {
   clampFloatingPanelPosition,
   getNextFloatingPanelCorner,
   isFloatingPanelCorner,
+  floatingPanelTokens,
   floatingPanelVariants,
   FLOATING_PANEL_CORNERS,
   FLOATING_PANEL_DEFAULT_CORNER,
@@ -18,4 +19,5 @@ export {
   type FloatingPanelLayout,
   type FloatingPanelPoint,
   type FloatingPanelSize,
+  floatingPanelHandleVariants,
 } from '@refraction-ui/floating-panel'

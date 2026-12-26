@@ -3,7 +3,7 @@ import { PropsTable } from '@/components/props-table'
 import { CodeBlock } from '@/components/code-block'
 import { InstallCommand } from '@/components/install-command'
 
-const code = 'text-xs bg-muted px-1 rounded'
+const code = 'rounded-sm bg-muted px-1 font-mono text-xs'
 
 const keycapProps = [
   {
@@ -28,7 +28,7 @@ const keycapProps = [
     name: 'highlighted',
     type: 'boolean',
     default: 'false',
-    description: 'The key is emphasised (e.g. the one to press next) with a ring and a tint.',
+    description: 'Marks the key to press next with a ring and a tint.',
   },
   {
     name: 'minWidth',
@@ -45,7 +45,7 @@ const keycapProps = [
     name: 'platform',
     type: "'mac' | 'windows'",
     description:
-      'Legend set for a string `legend`. Detected from the browser when omitted; inject it for deterministic SSR and tests.',
+      'Legend set for a string `legend`. The reader’s own platform when left out.',
   },
   {
     name: 'className',
@@ -64,7 +64,7 @@ const keyLegendProps = [
   {
     name: 'icon',
     type: 'React.ReactNode',
-    description: 'Custom artwork printed instead of the glyph or word. Decorative — `word` still names the key.',
+    description: 'Your own drawing in place of the glyph or word. It is decorative: `word` still names the key.',
   },
   {
     name: 'side',
@@ -81,7 +81,7 @@ const keyLegendProps = [
     name: 'platform',
     type: "'mac' | 'windows'",
     description:
-      "Legend set. `'windows'` covers every non-Apple platform. Detected when omitted; the server renders `'windows'` and the client switches after hydration.",
+      "Legend set. `'windows'` covers every non-Apple platform. The reader’s own when left out: the server writes `'windows'` and a Mac changes it when the page is ready.",
   },
   {
     name: 'className',
@@ -106,7 +106,7 @@ export function DictationHint({ held }: { held: boolean }) {
   )
 }
 
-// "Mod" is ⌘ on macOS and Ctrl elsewhere. Pass platform for deterministic SSR.
+// "Mod" is ⌘ on a Mac and Ctrl elsewhere.
 export function SearchShortcut() {
   return (
     <span>
@@ -115,41 +115,59 @@ export function SearchShortcut() {
   )
 }`
 
+const brandCode = `/* Once for the whole app, or on any element around some of them. */
+:root {
+  --rfr-keycap-radius: 0.5rem;
+  --rfr-keycap-lip-width: 3px;
+  --rfr-keycap-bg: hsl(var(--foreground));
+  --rfr-keycap-fg: hsl(var(--background));
+  --rfr-keycap-border: hsl(var(--muted-foreground));
+  --rfr-keycap-side-fg: hsl(var(--background));
+}`
+
 export default function KeycapPage() {
   return (
     <div className="space-y-12">
       <div>
         <div className="flex items-center gap-3 mb-2">
-          <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+          <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
             Component
           </span>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Keycap</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          A key as it is printed — <code className={code}>Keycap</code> draws the key and{' '}
-          <code className={code}>KeyLegend</code> prints what is on it, with platform-aware
-          glyphs (⌥ Option on macOS, Alt on Windows), a side, and pressed and highlighted states.
-          Use it to tell people which physical key to hold or press.
+          A key as it is printed on a keyboard, with the signs of a Mac or the words of Windows. Use it to tell people
+          which key to press or hold.
         </p>
       </div>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Basic</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">In instructions</h2>
         <p className="text-sm text-muted-foreground">
-          A string legend is a key id or a word. <code className={code}>Mod</code> is the
-          platform&apos;s primary modifier; <code className={code}>minWidth</code> widens a key
-          such as the space bar.
+          A keycap sits on the line of the text around it. A screen reader hears &quot;Hold Right Option to
+          dictate&quot;, never the sign.
         </p>
-        <KeycapExamples section="basic" />
+        <KeycapExamples section="inline" />
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
+        <InstallCommand frameworkPackages={{ react: '@refraction-ui/react' }} />
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Inline in a sentence</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
+        <CodeBlock frameworks={{ react: usageCode }} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Keys on their own</h2>
         <p className="text-sm text-muted-foreground">
-          Keycaps sit on the text baseline, so they read naturally in instructions. A screen reader
-          hears &quot;Hold Right Option to dictate&quot;, not the ⌥ glyph.
+          <code className={code}>legend</code> takes the name of a key or any word.{' '}
+          <code className={code}>Mod</code> is ⌘ on a Mac and Ctrl elsewhere, and{' '}
+          <code className={code}>minWidth</code> widens a key such as the space bar.
         </p>
-        <KeycapExamples section="inline" />
+        <KeycapExamples section="basic" />
       </section>
 
       <section className="space-y-4">
@@ -165,7 +183,7 @@ export default function KeycapPage() {
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Pressed and highlighted</h2>
         <p className="text-sm text-muted-foreground">
           <code className={code}>pressed</code> flattens the key and moves it down;{' '}
-          <code className={code}>highlighted</code> adds a ring. Both change shape, not just colour.
+          <code className={code}>highlighted</code> adds a ring. Each changes the shape as well as the color.
         </p>
         <KeycapExamples section="states" />
       </section>
@@ -173,8 +191,7 @@ export default function KeycapPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Hold to talk</h2>
         <p className="text-sm text-muted-foreground">
-          Drive <code className={code}>pressed</code> from real key events. Press and hold Alt
-          (Option on a Mac) while this page has focus.
+          Set <code className={code}>pressed</code> from the real key. Hold Alt, or Option on a Mac, to see it go down.
         </p>
         <KeycapExamples section="hold" />
       </section>
@@ -192,9 +209,8 @@ export default function KeycapPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Platforms</h2>
         <p className="text-sm text-muted-foreground">
-          Glyphs and names reuse ShortcutBadge&apos;s platform mapping. Pass{' '}
-          <code className={code}>platform</code> to pin the legend set; otherwise it is detected
-          after hydration.
+          The keys follow the computer they are read on. Give <code className={code}>platform</code> to show the keys of
+          one platform to everybody.
         </p>
         <KeycapExamples section="platforms" />
       </section>
@@ -204,30 +220,27 @@ export default function KeycapPage() {
         <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
           <li>
             Rendered as <code className={code}>&lt;kbd&gt;</code>. The printed glyph is{' '}
-            <code className={code}>aria-hidden</code>; a visually hidden name (&quot;Right
-            Option&quot;) is read instead, so it works inside running text.
+            <code className={code}>aria-hidden</code>, and its name (&quot;Right Option&quot;) is read
+            instead, so it works inside running text.
           </li>
           <li>
-            A keycap describes a key — it is not a control, so it is not focusable and has no
-            role. Announce live state changes (a key becoming held) in your own{' '}
-            <code className={code}>aria-live</code> region, as the hold example does.
+            A keycap describes a key and is not a control, so it takes no focus. Say that a key is
+            held in an <code className={code}>aria-live</code> region of your own, as the hold example does.
           </li>
           <li>
-            Pressed and highlighted are shown by shape (lip, offset, ring) as well as colour.
-            Transitions stop under <code className={code}>prefers-reduced-motion</code>.
+            The key stops moving for people who ask for less motion.
           </li>
-          <li>Text sizes are rem-based and colours are theme tokens, so light, dark and system themes all work.</li>
         </ul>
       </section>
 
-      <section className="space-y-3">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
-        <InstallCommand frameworkPackages={{ react: '@refraction-ui/react' }} />
-      </section>
-
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
-        <CodeBlock frameworks={{ react: usageCode }} />
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
+        <p className="text-sm text-muted-foreground">
+          The fill, the lip, the corners, the sizes and the look of each state are custom
+          properties. Each one left out follows the theme;{' '}
+          <code className={code}>keycapTokens</code> lists them all.
+        </p>
+        <CodeBlock code={brandCode} language="css" />
       </section>
 
       <div className="h-px bg-border" />

@@ -40,6 +40,23 @@ describe('astro-field', () => {
     expect(html).not.toContain('data-slot="field-hint"')
   })
 
+  it('shows an error in place of the hint, with the id the control describes itself by', async () => {
+    const html = await render(
+      { label: 'Email', htmlFor: 'email', hint: 'We never share it.', error: 'Enter your email.' },
+      '<input id="email" aria-invalid="true" aria-describedby="email-error" />',
+    )
+    expect(html).toMatch(/<p[^>]*role="alert"[^>]*id="email-error"[^>]*>Enter your email\.<\/p>/)
+    expect(html).not.toContain('We never share it.')
+    expect(html).toMatch(/<div[^>]*data-invalid/)
+  })
+
+  it('marks required and optional fields in the label', async () => {
+    const required = await render({ label: 'Email', htmlFor: 'email', required: true, optional: true })
+    expect(required).toMatch(/<label[^>]*>Email<span aria-hidden="true"[^>]*>\*<\/span><\/label>/)
+    const optional = await render({ label: 'Phone', htmlFor: 'email', optional: true })
+    expect(optional).toMatch(/<label[^>]*>Phone<span[^>]*> \(optional\)<\/span><\/label>/)
+  })
+
   it('puts the control before the label in the inline layout', async () => {
     const html = await render(
       { label: 'Show archived', htmlFor: 'archived', layout: 'inline', hint: 'Closed items too.' },
@@ -49,6 +66,18 @@ describe('astro-field', () => {
     expect(html.indexOf('<input')).toBeLessThan(html.indexOf('<label'))
     expect(html.match(/<input/g)).toHaveLength(1)
     expect(html).toMatch(/<p[^>]*class="[^"]*col-start-2/)
+  })
+
+  it('puts the words before the control in the horizontal layout', async () => {
+    const html = await render(
+      { label: 'Weekly digest', htmlFor: 'digest', layout: 'horizontal', hint: 'Every Monday.' },
+      '<input type="checkbox" id="digest" />',
+    )
+    const order = ['data-slot="field-words"', '<label', 'data-slot="field-hint"', 'data-slot="field-control"', '<input']
+    const places = order.map((part) => html.indexOf(part))
+    expect(places).not.toContain(-1)
+    expect(places).toEqual([...places].sort((a, b) => a - b))
+    expect(html.match(/<input/g)).toHaveLength(1)
   })
 
   it('applies the eyebrow label, grow and a consumer class', async () => {

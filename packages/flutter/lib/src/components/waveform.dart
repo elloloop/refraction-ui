@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
 /// The visual variant for [RefractionWaveform].
@@ -171,6 +172,7 @@ class _WaveformPainter extends CustomPainter {
   final double intensity;
   final double amplitude;
   final int barCount;
+  final BorderRadius barRadius;
 
   _WaveformPainter({
     required this.samples,
@@ -179,6 +181,7 @@ class _WaveformPainter extends CustomPainter {
     required this.intensity,
     required this.amplitude,
     required this.barCount,
+    required this.barRadius,
   });
 
   @override
@@ -218,7 +221,10 @@ class _WaveformPainter extends CustomPainter {
       final x = i * slotWidth + (slotWidth - barWidth) / 2;
       final y = center - barHeight / 2;
 
-      canvas.drawRect(Rect.fromLTWH(x, y, barWidth, barHeight), paint);
+      canvas.drawRRect(
+        barRadius.toRRect(Rect.fromLTWH(x, y, barWidth, barHeight)),
+        paint,
+      );
     }
   }
 
@@ -261,14 +267,15 @@ class _WaveformPainter extends CustomPainter {
     final centerY = size.height / 2;
     const ringCount = 3;
     final baseRadius = minDimension * 0.16;
-    final radiusStep = minDimension * 0.13;
+    // The outer ring at full level still fits inside.
+    final radiusStep = minDimension * 0.11;
 
     paint.style = PaintingStyle.stroke;
     paint.strokeWidth = math.max(1.5, minDimension * 0.018);
 
     for (int i = 0; i < ringCount; i++) {
       final progress = (i + 1) / ringCount;
-      final pulse = peak * minDimension * 0.1 * progress;
+      final pulse = peak * minDimension * 0.09 * progress;
       final radius = baseRadius + radiusStep * i + pulse;
 
       final alpha = (0.28 + progress * 0.34).clamp(0.0, 1.0);
@@ -285,7 +292,35 @@ class _WaveformPainter extends CustomPainter {
         oldDelegate.color != color ||
         oldDelegate.intensity != intensity ||
         oldDelegate.amplitude != amplitude ||
-        oldDelegate.barCount != barCount;
+        oldDelegate.barCount != barCount ||
+        oldDelegate.barRadius != barRadius;
+  }
+}
+
+/// The look of a [RefractionWaveform]. What a field leaves out comes from the
+/// theme's tokens.
+class RefractionWaveformStyle
+    extends RefractionComponentStyle<RefractionWaveformStyle> {
+  /// The bars, the line or the rings. Defaults to [RefractionColors.primary].
+  final Color? color;
+
+  /// The ends of a bar. They are round by default.
+  final BorderRadius? barRadius;
+
+  /// The height. Defaults to 80.
+  final double? height;
+
+  /// Creates a style. Everything is optional.
+  const RefractionWaveformStyle({this.color, this.barRadius, this.height});
+
+  @override
+  RefractionWaveformStyle merge(RefractionWaveformStyle? other) {
+    if (other == null) return this;
+    return RefractionWaveformStyle(
+      color: color ?? other.color,
+      barRadius: barRadius ?? other.barRadius,
+      height: height ?? other.height,
+    );
   }
 }
 
@@ -315,17 +350,23 @@ class RefractionWaveform extends StatefulWidget {
   /// The degree of temporal smoothing (0.0 to 0.99). Defaults to 0.8.
   final double smoothing;
 
-  /// The color of the waveform geometry. Defaults to `colors.accent2`.
+  /// The color of the waveform geometry. Defaults to that of [style], and then
+  /// to [RefractionColors.primary].
   final Color? color;
 
-  /// Whether the animation should pause. Defaults to false.
+  /// Whether the animation should pause. Defaults to false. While it does,
+  /// [samples] are drawn exactly as given.
   final bool paused;
 
   /// Explicit width. If omitted, spans to fill available parent width.
   final double? width;
 
-  /// Explicit height. Defaults to 80.0.
-  final double height;
+  /// Explicit height. Defaults to that of [style], and then to 80.
+  final double? height;
+
+  /// The look of this one waveform. What it leaves out comes from the
+  /// [RefractionWaveformStyle] of the theme, and then from its tokens.
+  final RefractionWaveformStyle? style;
 
   const RefractionWaveform({
     super.key,
@@ -338,7 +379,8 @@ class RefractionWaveform extends StatefulWidget {
     this.color,
     this.paused = false,
     this.width,
-    this.height = 80.0,
+    this.height,
+    this.style,
   });
 
   @override
@@ -378,9 +420,11 @@ class _RefractionWaveformState extends State<RefractionWaveform>
     _updateTickerState();
   }
 
+  bool get _still =>
+      widget.paused || (MediaQuery.maybeDisableAnimationsOf(context) ?? false);
+
   void _updateTickerState() {
-    final disableAnimations = MediaQuery.of(context).disableAnimations;
-    final isPaused = widget.paused || disableAnimations;
+    final isPaused = _still;
 
     if (!isPaused && !_ticker.isActive) {
       _ticker.start();
@@ -411,29 +455,32 @@ class _RefractionWaveformState extends State<RefractionWaveform>
     }
 
     _renderedSamples = _smoothWaveformSamples(
-      _previousSamples,
+      // A waveform that stands still shows its samples, not the way to them.
+      widget.samples != null && _still ? null : _previousSamples,
       nextSamples,
       widget.smoothing,
     );
     _previousSamples = _renderedSamples;
 
-    final theme = RefractionTheme.of(context);
-    final actualColor = widget.color ?? theme.colors.accent;
+    final theme = context.refractionTheme;
+    final style = RefractionComponentStyle.resolve(context, widget.style);
 
     return Semantics(
       label: 'Audio waveform',
       image: true,
       child: SizedBox(
         width: widget.width ?? double.infinity,
-        height: widget.height,
+        height: widget.height ?? style?.height ?? 80,
         child: CustomPaint(
           painter: _WaveformPainter(
             samples: _renderedSamples,
             variant: widget.variant,
-            color: actualColor,
+            color: widget.color ?? style?.color ?? theme.colors.primary,
             intensity: widget.intensity,
             amplitude: _normalizeAmplitude(widget.amplitude),
             barCount: barCount,
+            barRadius:
+                style?.barRadius ?? BorderRadius.circular(theme.radiusPill),
           ),
         ),
       ),

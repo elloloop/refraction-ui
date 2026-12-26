@@ -46,6 +46,7 @@ describe('labels', () => {
     expect(labels.showMore(1, 'Monday')).toBe('Show 1 more event on Monday')
     expect(labels.eventCount(0)).toBe('No events')
     expect(labels.eventCount(2)).toBe('2 events')
+    expect(labels.loading).toBe('Loading…')
   })
 })
 
@@ -174,6 +175,59 @@ describe('createEventCalendar — day view', () => {
   })
 })
 
+describe('createEventCalendar — events outside the hours', () => {
+  const release: EventCalendarEvent = {
+    id: 'release',
+    title: 'Release',
+    start: { date: '2026-10-14', minutes: 20 * H },
+    end: { date: '2026-10-14', minutes: 21 * H + 30 },
+  }
+  const hours = { date: '2026-10-14', now: NOW, events: [review, release], dayStartHour: 9, dayEndHour: 17 }
+
+  it('shows the hours they need, with a line for each', () => {
+    const model = createEventCalendar({ ...hours, view: 'day' })
+    expect(model.timed[0].map((segment) => segment.event.id)).toEqual(['review', 'release'])
+    expect(model.grid).toEqual({ dayStartMinutes: 9 * H, dayEndMinutes: 22 * H, slotMinutes: 30 })
+    expect(model.slots).toHaveLength(26)
+  })
+
+  it('keeps to the hours asked for on a day without them', () => {
+    const model = createEventCalendar({ ...hours, view: 'day', date: '2026-10-15' })
+    expect(model.grid).toMatchObject({ dayStartMinutes: 9 * H, dayEndMinutes: 17 * H })
+  })
+})
+
+describe('createEventCalendar — loading', () => {
+  const base = { date: '2026-10-14', now: NOW, dayStartHour: 9, dayEndHour: 14 }
+
+  it.each([
+    ['day', 1],
+    ['week', 7],
+    ['month', 35],
+  ] as const)('has something to stand for the events of a %s', (view, days) => {
+    const model = createEventCalendar({ ...base, view, events: [], loading: true })
+    expect(model.loading).toBe(true)
+    expect(model.placeholders).toHaveLength(days)
+    expect(model.placeholders.every((blocks) => blocks.length > 0)).toBe(true)
+  })
+
+  it.each(['week', 'month'] as const)('shows the events of a %s that are there already', (view) => {
+    expect(createEventCalendar({ ...base, view, events: [review], loading: true }).placeholders).toEqual([])
+    expect(createEventCalendar({ ...base, view, events: [offsite], loading: true }).placeholders).toEqual([])
+  })
+
+  it('stands in for a week that has none yet, whatever other weeks have', () => {
+    const model = createEventCalendar({ ...base, view: 'week', date: '2026-11-11', events: [review], loading: true })
+    expect(model.placeholders).toHaveLength(7)
+  })
+
+  it('has none otherwise', () => {
+    const model = createEventCalendar({ ...base, view: 'week', events: [] })
+    expect(model.loading).toBe(false)
+    expect(model.placeholders).toEqual([])
+  })
+})
+
 describe('createEventCalendar — month view', () => {
   const many: EventCalendarEvent[] = Array.from({ length: 5 }, (_, i) => ({
     id: `m${i}`,
@@ -212,14 +266,22 @@ describe('createEventCalendar — month view', () => {
 
 describe('styles', () => {
   it('maps colour token names to token fills with paired foregrounds', () => {
-    expect(eventCalendarEventVariants({ color: 'success' })).toContain('bg-success text-success-foreground')
-    expect(eventCalendarEventVariants({})).toContain('bg-primary text-primary-foreground')
+    expect(eventCalendarEventVariants({ color: 'success' })).toContain(
+      'bg-[var(--rfr-event-calendar-event-success-bg,hsl(var(--success)))] text-[color:var(--rfr-event-calendar-event-success-fg,hsl(var(--success-foreground)))]',
+    )
+    expect(eventCalendarEventVariants({})).toContain(
+      'bg-[var(--rfr-event-calendar-event-primary-bg,hsl(var(--primary)))] text-[color:var(--rfr-event-calendar-event-primary-fg,hsl(var(--primary-foreground)))]',
+    )
     expect(eventCalendarEventVariants({ layout: 'chip' })).toContain('w-full')
   })
 
   it('uses string boolean variants and stops motion when reduced', () => {
-    expect(eventCalendarMonthCellVariants({ outside: 'true' })).toContain('text-muted-foreground')
+    expect(eventCalendarMonthCellVariants({ outside: 'true' })).toContain(
+      'text-[color:var(--rfr-event-calendar-outside-fg,hsl(var(--muted-foreground)))]',
+    )
     expect(eventCalendarEventVariants({})).toContain('motion-reduce:transition-none')
-    expect(eventCalendarEventVariants({})).toContain('focus-visible:ring-2')
+    expect(eventCalendarEventVariants({})).toContain(
+      'focus-visible:[outline:2px_solid_var(--rfr-event-calendar-ring,hsl(var(--ring)))]',
+    )
   })
 })

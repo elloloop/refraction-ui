@@ -1,46 +1,68 @@
 'use client'
 
+import type { ReactNode } from 'react'
 import { SkipToContent } from '@refraction-ui/react-skip-to-content'
 
 interface SkipToContentExamplesProps {
-  section: 'default' | 'custom-target'
+  section: 'default' | 'try' | 'custom-target'
 }
 
+/** A small page with the link at its start; `translate` makes it the window the link is fixed to. */
+export function SkipToContentPageDemo({ children, targetId }: { children: ReactNode; targetId: string }) {
+  return (
+    <div className="overflow-hidden rounded-lg border border-border bg-background [transform:translateZ(0)]">
+      {children}
+      <div className="flex h-18 items-center justify-end gap-5 border-b border-border px-5 text-sm text-muted-foreground">
+        <span>Timetable</span>
+        <span className="max-sm:hidden">Prices</span>
+        <span className="max-sm:hidden">Help</span>
+      </div>
+      <div
+        id={targetId}
+        tabIndex={-1}
+        className="space-y-1 p-5 text-sm outline-none focus-visible:bg-muted"
+      >
+        <p className="font-medium text-foreground">The ferry leaves earlier in May</p>
+        <p className="text-muted-foreground">
+          From the first of the month it goes at 7:40, and again at noon. The last one back is at 21:15.
+        </p>
+      </div>
+    </div>
+  )
+}
+
+/** Shows the link without the focus it waits for. */
+const shown = 'translate-y-0!'
+
+const Key = ({ children }: { children: ReactNode }) => (
+  <kbd className="rounded-sm border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">{children}</kbd>
+)
+
 export function SkipToContentExamples({ section }: SkipToContentExamplesProps) {
-  if (section === 'default') {
-    return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <p className="mb-4 text-sm text-muted-foreground">
-          The link is visually hidden until focused. Press <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 text-xs">Tab</kbd>{' '}
-          inside this card to reveal it.
-        </p>
-        <div className="relative rounded-lg border border-dashed border-border p-6">
-          <SkipToContent />
-          <div className="text-sm text-muted-foreground">Page chrome (nav, header, etc.)</div>
-          <div id="main-content" className="mt-4 rounded-md bg-muted p-4 text-sm">
-            <code className="text-xs">#main-content</code> — the focus target.
-          </div>
-        </div>
-      </div>
-    )
-  }
-
-  if (section === 'custom-target') {
-    return (
-      <div className="rounded-xl border border-border bg-card p-8">
-        <p className="mb-4 text-sm text-muted-foreground">
-          Point at any element id with <code className="text-xs">targetId</code> and override the label.
-        </p>
-        <div className="relative rounded-lg border border-dashed border-border p-6">
-          <SkipToContent targetId="article-body">Skip to article</SkipToContent>
-          <div className="text-sm text-muted-foreground">Sidebar / table of contents</div>
-          <div id="article-body" className="mt-4 rounded-md bg-muted p-4 text-sm">
-            <code className="text-xs">#article-body</code>
-          </div>
-        </div>
-      </div>
-    )
-  }
-
-  return null
+  return (
+    <div className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-8">
+      {section === 'default' && (
+        <SkipToContentPageDemo targetId="skip-shown">
+          <SkipToContent targetId="skip-shown" className={shown} />
+        </SkipToContentPageDemo>
+      )}
+      {section === 'try' && (
+        <>
+          <p className="text-sm text-muted-foreground">
+            Click on this line, then press <Key>Tab</Key> for the link and <Key>Enter</Key> to follow it.
+          </p>
+          <SkipToContentPageDemo targetId="skip-try">
+            <SkipToContent targetId="skip-try" />
+          </SkipToContentPageDemo>
+        </>
+      )}
+      {section === 'custom-target' && (
+        <SkipToContentPageDemo targetId="timetable-news">
+          <SkipToContent targetId="timetable-news" className={shown}>
+            Skip to the news
+          </SkipToContent>
+        </SkipToContentPageDemo>
+      )}
+    </div>
+  )
 }
