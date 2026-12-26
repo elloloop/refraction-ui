@@ -585,6 +585,8 @@ drive('emoji-picker', 'has emoji that are walked with the arrow keys', async ({ 
   await expect(stop).toBeFocused()
   await page.keyboard.press('ArrowDown')
   await expect(emojis.first()).toBeFocused()
+  // The panel grows a little as it opens; where a cell stands is only right after that.
+  await one.evaluate((element) => Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => undefined))))
   await page.keyboard.press('End')
   await page.keyboard.press('ArrowRight')
   const second = (await stop.boundingBox())!
