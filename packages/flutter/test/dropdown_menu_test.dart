@@ -1,4 +1,6 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
@@ -445,9 +447,8 @@ void main() {
         withDelete: true,
         style: const RefractionMenuStyle(destructiveColor: own),
       );
-      Color? ink(String label) => DefaultTextStyle.of(
-        tester.element(find.text(label)),
-      ).style.color;
+      Color? ink(String label) =>
+          DefaultTextStyle.of(tester.element(find.text(label))).style.color;
       expect(ink('Delete'), own);
       expect(ink('Rename'), isNot(own));
     });
@@ -473,6 +474,318 @@ void main() {
       await tester.pumpAndSettle();
       expect(active('Rename'), isFalse);
       expect(active('Move'), isTrue);
+    });
+
+    testWidgets('a style sets the width, the tint of a destructive row and the '
+        'color of a check', (tester) async {
+      const tint = Color(0xFF123456);
+      const check = Color(0xFF654321);
+      await tester.pumpWidget(
+        themed(
+          RefractionDropdownMenu(
+            trigger: const Text('Open'),
+            style: const RefractionMenuStyle(
+              width: 240,
+              destructiveActiveBackground: tint,
+              indicatorColor: check,
+            ),
+            items: [
+              RefractionDropdownItem(label: 'Rename', onSelected: () {}),
+              RefractionContextMenuCheckboxItem(
+                label: 'Hidden',
+                checked: true,
+                onChanged: (_) {},
+              ),
+              RefractionDropdownItem(
+                label: 'Delete',
+                destructive: true,
+                onSelected: () {},
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      expect(rectOf(tester, surface(tester)).width, 240);
+      expect(tester.widget<Icon>(find.byIcon(Icons.check)).color, check);
+      await hover(tester, find.text('Delete'));
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Container &&
+              widget.decoration is BoxDecoration &&
+              (widget.decoration! as BoxDecoration).color == tint,
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('an inset row and heading start where the others do', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        themed(
+          RefractionDropdownMenu(
+            trigger: const Text('Open'),
+            items: [
+              RefractionDropdownGroup(
+                label: 'File',
+                inset: true,
+                children: [
+                  RefractionDropdownItem(
+                    label: 'Copy',
+                    icon: const Icon(Icons.copy),
+                    onSelected: () {},
+                  ),
+                  RefractionDropdownItem(
+                    label: 'Rename',
+                    inset: true,
+                    onSelected: () {},
+                  ),
+                  RefractionDropdownSubmenu(
+                    label: 'More',
+                    inset: true,
+                    children: [RefractionDropdownItem(label: 'Move')],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      final start = tester.getTopLeft(find.text('Copy')).dx;
+      for (final label in ['File', 'Rename', 'More']) {
+        expect(tester.getTopLeft(find.text(label)).dx, start, reason: label);
+      }
+    });
+  });
+
+  group('Place', () {
+    Future<(Rect trigger, Rect menu)> open(
+      WidgetTester tester, {
+      RefractionPlacementAlign align = RefractionPlacementAlign.start,
+      TextDirection direction = TextDirection.ltr,
+      double? sideOffset,
+      // ignore: deprecated_member_use_from_same_package
+      AlignmentOffset? alignmentOffset,
+      double triggerWidth = 60,
+    }) async {
+      const trigger = Key('trigger');
+      await tester.pumpWidget(
+        themed(
+          Center(
+            child: RefractionDropdownMenu(
+              key: UniqueKey(),
+              align: align,
+              sideOffset: sideOffset,
+              // ignore: deprecated_member_use_from_same_package
+              alignmentOffset: alignmentOffset,
+              trigger: SizedBox(key: trigger, width: triggerWidth, height: 20),
+              items: [
+                RefractionDropdownItem(label: 'Rename', onSelected: () {}),
+              ],
+            ),
+          ),
+          direction: direction,
+        ),
+      );
+      await tester.tap(find.byKey(trigger), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      return (
+        tester.getRect(find.byKey(trigger)),
+        tester.getRect(
+          find
+              .ancestor(
+                of: find.text('Rename'),
+                matching: find.byType(Material),
+              )
+              .at(1),
+        ),
+      );
+    }
+
+    testWidgets('its start, middle or end is in line with the trigger', (
+      tester,
+    ) async {
+      for (final direction in TextDirection.values) {
+        final isRtl = direction == TextDirection.rtl;
+        for (final align in RefractionPlacementAlign.values) {
+          final (trigger, menu) = await open(
+            tester,
+            align: align,
+            direction: direction,
+          );
+          final reason = '$align $direction';
+          expect(menu.width, 160, reason: reason);
+          expect(menu.top - trigger.bottom, 4, reason: reason);
+          final (on, at) = switch (align) {
+            RefractionPlacementAlign.center => (
+              menu.center.dx,
+              trigger.center.dx,
+            ),
+            RefractionPlacementAlign.start when !isRtl => (
+              menu.left,
+              trigger.left,
+            ),
+            RefractionPlacementAlign.end when isRtl => (
+              menu.left,
+              trigger.left,
+            ),
+            _ => (menu.right, trigger.right),
+          };
+          expect(on, moreOrLessEquals(at), reason: reason);
+        }
+      }
+    });
+
+    testWidgets('it is never narrower than its trigger', (tester) async {
+      final (trigger, menu) = await open(tester, triggerWidth: 280);
+      expect(trigger.width, 280);
+      expect(menu.width, 280);
+    });
+
+    testWidgets('the gap is set by sideOffset, or by the old offset', (
+      tester,
+    ) async {
+      var (trigger, menu) = await open(tester, sideOffset: 12);
+      expect(menu.top - trigger.bottom, 12);
+      (trigger, menu) = await open(
+        tester,
+        // ignore: deprecated_member_use_from_same_package
+        alignmentOffset: const AlignmentOffset(Offset(10, 20)),
+      );
+      expect(menu.top - trigger.bottom, 20);
+      expect(menu.left - trigger.left, 10);
+    });
+  });
+
+  group('Keyboard and focus', () {
+    final chosen = <String>[];
+    final openings = <bool>[];
+
+    setUp(() {
+      chosen.clear();
+      openings.clear();
+    });
+
+    Widget menu({MenuController? controller, Widget? before}) => themed(
+      Column(
+        children: [
+          ?before,
+          RefractionDropdownMenu(
+            controller: controller,
+            onOpenChanged: openings.add,
+            trigger: RefractionButton(
+              onPressed: () => chosen.add('pressed'),
+              child: const Text('Actions'),
+            ),
+            items: [
+              for (final label in ['Copy', 'Cut', 'Paste'])
+                RefractionDropdownItem(
+                  label: label,
+                  onSelected: () => chosen.add(label),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+
+    Future<void> key(WidgetTester tester, LogicalKeyboardKey key) async {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+    }
+
+    bool focused(WidgetTester tester, String label) =>
+        Focus.of(tester.element(find.text(label))).hasPrimaryFocus;
+
+    testWidgets('a button opens it on the first row, letters and End move, '
+        'Escape gives the focus back', (tester) async {
+      await tester.pumpWidget(menu());
+      await key(tester, LogicalKeyboardKey.tab);
+      expect(focused(tester, 'Actions'), isTrue);
+      await key(tester, LogicalKeyboardKey.enter);
+      expect(chosen, ['pressed']);
+      expect(focused(tester, 'Copy'), isTrue);
+
+      await key(tester, LogicalKeyboardKey.keyP);
+      expect(focused(tester, 'Paste'), isTrue);
+      await key(tester, LogicalKeyboardKey.home);
+      expect(focused(tester, 'Copy'), isTrue);
+      await key(tester, LogicalKeyboardKey.end);
+      expect(focused(tester, 'Paste'), isTrue);
+
+      await key(tester, LogicalKeyboardKey.escape);
+      expect(find.text('Paste'), findsNothing);
+      expect(focused(tester, 'Actions'), isTrue);
+      expect(openings, [true, false]);
+    });
+
+    testWidgets('a mouse opens it without a highlighted row, and the arrows '
+        'then enter it', (tester) async {
+      await tester.pumpWidget(menu());
+      for (var i = 0; i < 2; i++) {
+        await tester.tap(find.text('Actions'), kind: PointerDeviceKind.mouse);
+        await tester.pumpAndSettle();
+        expect(focused(tester, 'Copy'), isFalse);
+        await key(tester, LogicalKeyboardKey.arrowDown);
+        expect(focused(tester, 'Copy'), isTrue);
+        await tester.tap(find.text('Cut'), kind: PointerDeviceKind.mouse);
+        await tester.pumpAndSettle();
+        expect(find.text('Copy'), findsNothing);
+      }
+      expect(chosen, ['pressed', 'Cut', 'pressed', 'Cut']);
+    });
+
+    testWidgets('opened with a finger it leaves the focus in a field', (
+      tester,
+    ) async {
+      final field = FocusNode();
+      addTearDown(field.dispose);
+      await tester.pumpWidget(menu(before: TextField(focusNode: field)));
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+      await tester.tap(find.text('Actions'));
+      await tester.pumpAndSettle();
+      expect(find.text('Copy'), findsOneWidget);
+      expect(field.hasPrimaryFocus, isTrue);
+    });
+
+    testWidgets('a controller opens and closes it', (tester) async {
+      final controller = MenuController();
+      await tester.pumpWidget(menu(controller: controller));
+      controller.open();
+      await tester.pumpAndSettle();
+      expect(find.text('Copy'), findsOneWidget);
+      controller.close();
+      await tester.pumpAndSettle();
+      expect(find.text('Copy'), findsNothing);
+      expect(openings, [true, false]);
+    });
+
+    testWidgets('a screen reader hears of one button and opens it', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(menu());
+      SemanticsNode node() => tester.getSemantics(find.text('Actions'));
+      Matcher spoken({required bool expanded}) => isSemantics(
+        label: 'Actions',
+        isButton: true,
+        hasExpandedState: true,
+        isExpanded: expanded,
+        hasTapAction: true,
+      );
+      expect(node(), spoken(expanded: false));
+      node().owner!.performAction(node().id, SemanticsAction.tap);
+      await tester.pumpAndSettle();
+      expect(chosen, ['pressed']);
+      expect(find.text('Copy'), findsOneWidget);
+      expect(node(), spoken(expanded: true));
+      handle.dispose();
     });
   });
 }

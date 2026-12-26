@@ -10,6 +10,10 @@ export interface DialogProps {
   onOpenChange?: (open: boolean) => void
   /** Whether the dialog is modal (default: true) */
   modal?: boolean
+  /** Whether a press on the shade closes it (default: true) */
+  closeOnPressOutside?: boolean
+  /** Whether Escape closes it (default: true) */
+  closeOnEscape?: boolean
 }
 
 export interface DialogState {
@@ -31,7 +35,9 @@ export interface DialogAPI {
   close(): void
   /** Toggle the dialog */
   toggle(): void
-  /** Keyboard handlers (Escape to close) */
+  /** Whether a press on the shade closes it */
+  closeOnPressOutside: boolean
+  /** Keyboard handlers (Escape to close, unless `closeOnEscape` is false) */
   keyboardHandlers: KeyboardHandlerMap
   /** Generated IDs for aria linking */
   ids: {
@@ -47,7 +53,14 @@ export interface DialogAPI {
 }
 
 export function createDialog(props: DialogProps = {}): DialogAPI {
-  const { open: controlledOpen, defaultOpen = false, onOpenChange, modal = true } = props
+  const {
+    open: controlledOpen,
+    defaultOpen = false,
+    onOpenChange,
+    modal = true,
+    closeOnPressOutside = true,
+    closeOnEscape = true,
+  } = props
 
   const machine = createMachine<'open' | 'closed', 'OPEN' | 'CLOSE'>({
     initial: controlledOpen ?? defaultOpen ? 'open' : 'closed',
@@ -84,12 +97,14 @@ export function createDialog(props: DialogProps = {}): DialogAPI {
     }
   }
 
-  const keyboardHandlers: KeyboardHandlerMap = {
-    [Keys.Escape]: (e) => {
-      e.preventDefault()
-      closeDialog()
-    },
-  }
+  const keyboardHandlers: KeyboardHandlerMap = closeOnEscape
+    ? {
+        [Keys.Escape]: (e) => {
+          e.preventDefault()
+          closeDialog()
+        },
+      }
+    : {}
 
   const triggerProps: Partial<AccessibilityProps> & Record<string, unknown> = {
     'aria-expanded': isOpen(),
@@ -110,7 +125,7 @@ export function createDialog(props: DialogProps = {}): DialogAPI {
   }
 
   const focusTrapConfig: Omit<FocusTrapConfig, 'container'> = {
-    onEscape: closeDialog,
+    ...(closeOnEscape && { onEscape: closeDialog }),
     returnFocusOnDeactivate: true,
   }
 
@@ -122,6 +137,7 @@ export function createDialog(props: DialogProps = {}): DialogAPI {
     open: openDialog,
     close: closeDialog,
     toggle: toggleDialog,
+    closeOnPressOutside,
     keyboardHandlers,
     ids: {
       content: contentId,

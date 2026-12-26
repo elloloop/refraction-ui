@@ -87,13 +87,16 @@ export const urlDomainClass =
  *
  * live  → the theme's success colour
  * rec   → its destructive colour, with a pulsing dot
+ *
+ * The tint lies over the colour of the page rather than that of the bar, which is
+ * too close to the text in a dark theme.
  */
 export const statusBadgeVariants = cva({
-  base: 'inline-flex items-center gap-1.5 justify-self-end rounded-[var(--rfr-browser-chrome-mock-badge-radius,var(--rfr-badge-radius,var(--badge-radius,9999px)))] px-2 py-0.5 uppercase leading-4 tracking-wide text-[length:var(--rfr-browser-chrome-mock-badge-font-size,var(--rfr-badge-font-size-sm,0.6875rem))] [font-weight:var(--rfr-browser-chrome-mock-badge-font-weight,600)]',
+  base: 'inline-flex items-center gap-1.5 justify-self-end bg-[hsl(var(--background))] rounded-[var(--rfr-browser-chrome-mock-badge-radius,var(--rfr-badge-radius,var(--badge-radius,9999px)))] px-2 py-0.5 uppercase leading-4 tracking-wide text-[length:var(--rfr-browser-chrome-mock-badge-font-size,var(--rfr-badge-font-size-sm,0.6875rem))] [font-weight:var(--rfr-browser-chrome-mock-badge-font-weight,600)]',
   variants: {
     status: {
-      live: 'bg-[var(--rfr-browser-chrome-mock-badge-live-bg,hsl(var(--success)/0.08))] text-[color:var(--rfr-browser-chrome-mock-badge-live-fg,hsl(var(--success-text,var(--success))))]',
-      rec: 'bg-[var(--rfr-browser-chrome-mock-badge-rec-bg,hsl(var(--destructive-text,var(--destructive))/0.08))] text-[color:var(--rfr-browser-chrome-mock-badge-rec-fg,hsl(var(--destructive-text,var(--destructive))))]',
+      live: '[background-image:linear-gradient(var(--rfr-browser-chrome-mock-badge-live-bg,hsl(var(--success)/0.08))_0_0)] text-[color:var(--rfr-browser-chrome-mock-badge-live-fg,hsl(var(--success-text,var(--success))))]',
+      rec: '[background-image:linear-gradient(var(--rfr-browser-chrome-mock-badge-rec-bg,hsl(var(--destructive-text,var(--destructive))/0.08))_0_0)] text-[color:var(--rfr-browser-chrome-mock-badge-rec-fg,hsl(var(--destructive-text,var(--destructive))))]',
     },
   },
   defaultVariants: {

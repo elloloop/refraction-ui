@@ -30,3 +30,18 @@ Widget defaultPageHeader(BuildContext context) {
 @widgetbook.UseCase(name: 'Narrow', type: RefractionPageHeader)
 Widget narrowPageHeader(BuildContext context) =>
     SizedBox(width: 320, child: defaultPageHeader(context));
+
+@widgetbook.UseCase(name: 'Full-width actions', type: RefractionPageHeader)
+Widget fullWidthActionsPageHeader(BuildContext context) => SizedBox(
+  width: 320,
+  child: Padding(
+    padding: const EdgeInsets.all(16),
+    child: RefractionPageHeader(
+      title: const Text('Projects'),
+      fullWidthActions: true,
+      actions: [
+        RefractionButton(onPressed: () {}, child: const Text('New project')),
+      ],
+    ),
+  ),
+);

@@ -1,15 +1,9 @@
 'use client'
 
-import * as React from 'react'
 import { DiffViewer, type DiffFile } from '@refraction-ui/react-diff-viewer'
 
-interface Change extends DiffFile {
-  original: string
-  modified: string
-}
-
 /** Lines short enough to be read in two columns beside the list of files. */
-const CHANGES: Change[] = [
+const CHANGES: DiffFile[] = [
   {
     path: 'src/cart.ts',
     status: 'modified',
@@ -73,35 +67,26 @@ exports.round = (price) => {
 /** A dozen lines need no map beside them. */
 const editorOptions = { minimap: { enabled: false } }
 
-/** The file that is chosen, and the texts that go with it. */
-function useChange() {
-  const [index, setIndex] = React.useState(0)
-  const { original, modified } = CHANGES[index]
-  return { files: CHANGES, activeFileIndex: index, onFileSelect: setIndex, original, modified, editorOptions }
-}
-
 const key = 'rounded-sm bg-muted px-1 font-mono'
 
 function SideBySide() {
-  const change = useChange()
   return (
     <div>
       <div className="h-[360px] overflow-hidden rounded-lg border border-border">
-        <DiffViewer {...change} theme="light" sidebarWidth={200} statusBarTitle="free-shipping" />
+        <DiffViewer files={CHANGES} editorOptions={editorOptions} theme="light" sidebarWidth={200} statusBarTitle="free-shipping" />
       </div>
       <p className="mt-3 text-xs text-muted-foreground">
-        <kbd className={key}>j</kbd> and <kbd className={key}>k</kbd> go to the next and the previous file, and{' '}
-        <kbd className={key}>b</kbd> hides the list.
+        <kbd className={key}>j</kbd> and <kbd className={key}>k</kbd> go to the next and the previous file,{' '}
+        <kbd className={key}>b</kbd> hides the list, and <kbd className={key}>v</kbd> changes between two columns and one.
       </p>
     </div>
   )
 }
 
 function Inline() {
-  const change = useChange()
   return (
     <div className="h-[380px] overflow-hidden rounded-lg border border-border">
-      <DiffViewer {...change} viewMode="inline" theme="light" showSidebar={false} />
+      <DiffViewer files={CHANGES} editorOptions={editorOptions} viewMode="inline" theme="light" showSidebar={false} />
     </div>
   )
 }

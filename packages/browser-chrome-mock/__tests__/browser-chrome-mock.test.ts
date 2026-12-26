@@ -64,6 +64,14 @@ describe('status', () => {
   it('tints a recording with the colour of its text, which shows on a dark theme too', () => {
     expect(styles.statusBadgeVariants({ status: 'rec' })).toContain('hsl(var(--destructive-text,var(--destructive))/0.08)')
   })
+
+  it('lays the tint over the colour of the page, not over the bar', () => {
+    for (const status of ['live', 'rec'] as const) {
+      const classes = styles.statusBadgeVariants({ status })
+      expect(classes).toContain('bg-[hsl(var(--background))]')
+      expect(classes).toContain(`[background-image:linear-gradient(var(--rfr-browser-chrome-mock-badge-${status}-bg,`)
+    }
+  })
 })
 
 describe('createBrowserChromeMock', () => {

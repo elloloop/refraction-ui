@@ -13,6 +13,7 @@ export const inlineEditorTokens: TokenContract = {
     bg: { variable: '--rfr-inline-editor-bg', fallback: 'hsl(var(--background))', description: 'Fill' },
     'bg-hover': { variable: '--rfr-inline-editor-bg-hover', fallback: 'hsl(var(--muted)/0.5)', description: 'Fill under the pointer, while the text is only shown' },
     fg: { variable: '--rfr-inline-editor-fg', fallback: 'hsl(var(--foreground))', description: 'Text' },
+    placeholder: { variable: '--rfr-inline-editor-placeholder', fallback: 'hsl(var(--placeholder,var(--muted-foreground)))', description: 'What stands in for a text that is empty' },
     border: { variable: '--rfr-inline-editor-border', fallback: 'hsl(var(--input))', description: 'Outline' },
     'border-hover': { variable: '--rfr-inline-editor-border-hover', fallback: 'hsl(var(--foreground)/0.25)', description: 'Outline under the pointer' },
     'border-width': { variable: '--rfr-inline-editor-border-width', fallback: 'max(1px,var(--border-width,1px))', description: 'Outline width, and that of the lines inside' },
@@ -108,6 +109,10 @@ export const previewVariants = cva({
     size: 'md',
   },
 })
+
+/** Shows the `data-placeholder` of the text while it is empty. */
+export const previewPlaceholderClass =
+  'empty:before:text-[color:var(--rfr-inline-editor-placeholder,hsl(var(--placeholder,var(--muted-foreground))))] empty:before:content-[attr(data-placeholder)]'
 
 /** The row of Cancel and Save. */
 export const editorFooterClass =

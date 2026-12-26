@@ -4,7 +4,7 @@ import * as React from 'react'
 import { VideoGrid } from '@refraction-ui/react-video-grid'
 import type { VideoTileData } from '@refraction-ui/react-video-grid'
 import { VideoTile, getVideoTileLabel } from '@refraction-ui/react-video-tile'
-import { Button } from '@refraction-ui/react-button'
+import { IconButton } from '@refraction-ui/react-icon-button'
 import { DemoScreen, LiveDemoVideo } from '../../../components/demo-call-media'
 import { CameraPicture, type Person } from '../video-tile/pictures'
 
@@ -161,15 +161,12 @@ function TileOptionsExample() {
               pinned={region === 'spotlight'}
               menu={
                 region === 'filmstrip' ? (
-                  <Button
-                    variant="outline"
-                    size="icon-xs"
-                    className="size-7"
-                    aria-label={`Spotlight ${getVideoTileLabel(p.name, p)}`}
+                  <IconButton
+                    variant="ghost"
+                    icon={<SpotlightIcon />}
+                    label={`Spotlight ${getVideoTileLabel(p.name, p)}`}
                     onClick={() => setSpotlightId(p.id)}
-                  >
-                    <SpotlightIcon />
-                  </Button>
+                  />
                 ) : undefined
               }
             />

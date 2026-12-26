@@ -14,6 +14,8 @@ type Story = StoryObj<typeof ResizableLayout>
 
 export const Horizontal: Story = { render: () => <ResizableLayoutExamples section="horizontal" /> }
 export const Vertical: Story = { render: () => <ResizableLayoutExamples section="vertical" /> }
+/** Hide the list with the button, drag it closed, or press Enter on the divider. */
+export const Collapsible: Story = { render: () => <ResizableLayoutExamples section="collapsible" /> }
 
 const frame = 'h-48 overflow-hidden rounded-[var(--radius)] border border-border'
 
@@ -94,6 +96,8 @@ export const Branded: Story = {
         '--rfr-resizable-divider-color': 'hsl(var(--primary))',
         '--rfr-resizable-divider-hover': 'hsl(var(--foreground))',
         '--rfr-resizable-divider-size': '3px',
+        '--rfr-resizable-divider-size-hover': '7px',
+        '--rfr-resizable-divider-extent': '16px',
       } as React.CSSProperties}
     >
       <ResizableLayout defaultSizes={[35, 65]} className={frame}>

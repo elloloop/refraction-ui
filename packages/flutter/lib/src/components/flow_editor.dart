@@ -3,8 +3,10 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../internal/canvas_frame.dart';
 import '../internal/canvas_layer.dart';
 import '../internal/focus_ring.dart';
+import '../internal/modifier_keys.dart';
 import '../internal/pressable.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
@@ -66,6 +68,19 @@ class FlowEdge {
   });
 }
 
+/// How high a [RefractionFlowEditor] is in a page that scrolls. Elsewhere it is
+/// as high as there is room.
+enum RefractionFlowEditorSize {
+  /// 256 pixels, unless a [RefractionFlowEditorStyle] says otherwise.
+  sm,
+
+  /// 384 pixels, unless a [RefractionFlowEditorStyle] says otherwise.
+  md,
+
+  /// 512 pixels, unless a [RefractionFlowEditorStyle] says otherwise.
+  lg,
+}
+
 Size _sizeOf(FlowNode node) => Size(node.width ?? 160, node.height ?? 48);
 
 /// The look of a [RefractionFlowEditor].
@@ -73,7 +88,35 @@ Size _sizeOf(FlowNode node) => Size(node.width ?? 160, node.height ?? 48);
 /// What a field leaves out comes from the theme's tokens.
 class RefractionFlowEditorStyle
     extends RefractionComponentStyle<RefractionFlowEditorStyle> {
-  /// The canvas, its grid and the zoom buttons.
+  /// The canvas.
+  final Color? background;
+
+  /// The line around the editor.
+  final Color? borderColor;
+
+  /// The width of the lines around the editor and its nodes.
+  final double? borderWidth;
+
+  /// The corners of the editor.
+  final BorderRadius? borderRadius;
+
+  /// The height of a small editor in a page that scrolls.
+  final double? heightSm;
+
+  /// The height of a medium one.
+  final double? heightMd;
+
+  /// The height of a large one.
+  final double? heightLg;
+
+  /// How long a node takes from one look to the next.
+  final Duration? duration;
+
+  /// The dots of the grid.
+  final Color? gridColor;
+
+  /// The canvas, its grid and the zoom buttons, where they are not as in every
+  /// other canvas.
   final RefractionInfiniteCanvasStyle? canvas;
 
   /// The lines between nodes, with their arrowheads.
@@ -97,7 +140,7 @@ class RefractionFlowEditorStyle
   /// That line, drawn twice as wide, of the selected node.
   final Color? nodeBorderColorSelected;
 
-  /// The width of that line.
+  /// The width of that line. Defaults to [borderWidth].
   final double? nodeBorderWidth;
 
   /// The corners of a node.
@@ -106,7 +149,14 @@ class RefractionFlowEditorStyle
   /// The shadow of a node.
   final List<BoxShadow>? nodeShadow;
 
+  /// What it becomes under the pointer.
+  final List<BoxShadow>? nodeShadowHover;
+
+  /// What it is on the selected node.
+  final List<BoxShadow>? nodeShadowSelected;
+
   /// That shadow under the pointer, and of the selected node.
+  @Deprecated('Use nodeShadowHover and nodeShadowSelected')
   final List<BoxShadow>? nodeShadowRaised;
 
   /// The room around the content of a node.
@@ -123,6 +173,15 @@ class RefractionFlowEditorStyle
 
   /// Creates a style. Everything is optional.
   const RefractionFlowEditorStyle({
+    this.background,
+    this.borderColor,
+    this.borderWidth,
+    this.borderRadius,
+    this.heightSm,
+    this.heightMd,
+    this.heightLg,
+    this.duration,
+    this.gridColor,
     this.canvas,
     this.edgeColor,
     this.edgeWidth,
@@ -134,17 +193,30 @@ class RefractionFlowEditorStyle
     this.nodeBorderWidth,
     this.nodeBorderRadius,
     this.nodeShadow,
+    List<BoxShadow>? nodeShadowHover,
+    List<BoxShadow>? nodeShadowSelected,
+    @Deprecated('Use nodeShadowHover and nodeShadowSelected')
     this.nodeShadowRaised,
     this.nodePadding,
     this.nodeTextStyle,
     this.focusRingColor,
     this.focusRingWidth,
-  });
+  }) : nodeShadowHover = nodeShadowHover ?? nodeShadowRaised,
+       nodeShadowSelected = nodeShadowSelected ?? nodeShadowRaised;
 
   @override
   RefractionFlowEditorStyle merge(RefractionFlowEditorStyle? other) {
     if (other == null) return this;
     return RefractionFlowEditorStyle(
+      background: background ?? other.background,
+      borderColor: borderColor ?? other.borderColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      borderRadius: borderRadius ?? other.borderRadius,
+      heightSm: heightSm ?? other.heightSm,
+      heightMd: heightMd ?? other.heightMd,
+      heightLg: heightLg ?? other.heightLg,
+      duration: duration ?? other.duration,
+      gridColor: gridColor ?? other.gridColor,
       canvas: canvas?.merge(other.canvas) ?? other.canvas,
       edgeColor: edgeColor ?? other.edgeColor,
       edgeWidth: edgeWidth ?? other.edgeWidth,
@@ -158,6 +230,9 @@ class RefractionFlowEditorStyle
       nodeBorderWidth: nodeBorderWidth ?? other.nodeBorderWidth,
       nodeBorderRadius: nodeBorderRadius ?? other.nodeBorderRadius,
       nodeShadow: nodeShadow ?? other.nodeShadow,
+      nodeShadowHover: nodeShadowHover ?? other.nodeShadowHover,
+      nodeShadowSelected: nodeShadowSelected ?? other.nodeShadowSelected,
+      // ignore: deprecated_member_use_from_same_package
       nodeShadowRaised: nodeShadowRaised ?? other.nodeShadowRaised,
       nodePadding: nodePadding ?? other.nodePadding,
       nodeTextStyle: other.nodeTextStyle?.merge(nodeTextStyle) ?? nodeTextStyle,
@@ -190,11 +265,33 @@ class RefractionFlowEditor extends StatelessWidget {
   /// Id of the currently selected node (controlled).
   final String? selectedId;
 
+  /// The zoom of the canvas, when you keep it yourself.
+  final double? zoom;
+
+  /// How far the canvas is moved to the right, when you keep it yourself.
+  final double? x;
+
+  /// How far the canvas is moved down, when you keep it yourself.
+  final double? y;
+
+  /// Called when the canvas is moved or zoomed. One with a [zoom], [x] or [y]
+  /// stays still without it.
+  final ValueChanged<CanvasTransform>? onTransformChange;
+
   /// Whether to show the pan/zoom grid.
   final bool showGrid;
 
   /// Whether to show zoom/pan controls.
   final bool showControls;
+
+  /// How high the editor is in a page that scrolls.
+  final RefractionFlowEditorSize size;
+
+  /// What a screen reader calls the editor.
+  final String semanticLabel;
+
+  /// The names of the zoom buttons.
+  final RefractionInfiniteCanvasLabels labels;
 
   /// The look of this one editor. What it leaves out comes from the
   /// [RefractionFlowEditorStyle] of the theme, and then from its tokens.
@@ -208,8 +305,15 @@ class RefractionFlowEditor extends StatelessWidget {
     this.onNodeMove,
     this.renderNode,
     this.selectedId,
+    this.zoom,
+    this.x,
+    this.y,
+    this.onTransformChange,
     this.showGrid = true,
     this.showControls = true,
+    this.size = RefractionFlowEditorSize.md,
+    this.semanticLabel = 'Flow editor',
+    this.labels = const RefractionInfiniteCanvasLabels(),
     this.style,
   });
 
@@ -234,53 +338,77 @@ class RefractionFlowEditor extends StatelessWidget {
     // What the lines of the labels are drawn against.
     final background =
         style?.canvas?.background ??
+        style?.background ??
         theme.componentStyle<RefractionInfiniteCanvasStyle>()?.background ??
         colors.background;
 
-    return RefractionInfiniteCanvas(
-      showGrid: showGrid,
-      showControls: showControls,
-      contentBounds: bounds,
-      style: style?.canvas,
-      child: CanvasLayer(
-        bounds: bounds,
-        lines: _FlowEdgePainter(
-          nodes: nodes,
-          edges: edges,
-          color:
-              style?.edgeColor ?? colors.mutedForeground.withValues(alpha: 0.6),
-          width: style?.edgeWidth ?? 1.5,
-          background: background,
-          labelStyle: theme.resolvedTypography.caption
-              .copyWith(
-                color: colors.mutedForeground,
-                fontWeight: FontWeight.w500,
-              )
-              .merge(style?.edgeLabelStyle),
-          textDirection: Directionality.of(context),
-          textScaler: MediaQuery.textScalerOf(context),
-        ),
-        nodes: [
-          for (final node in nodes)
-            (
-              at: Offset(node.x, node.y),
-              // The node that is dragged stays the same one while others come
-              // and go.
-              key: ValueKey(node.id),
-              child: _FlowNodeBox(
-                node: node,
-                selected: node.selected || node.id == selectedId,
-                style: style,
-                onPressed: onNodeClick == null
-                    ? null
-                    : () => onNodeClick!(node.id),
-                onMove: onNodeMove == null
-                    ? null
-                    : (to) => onNodeMove!(node.id, to.dx, to.dy),
-                child: renderNode?.call(node),
+    final canvas = RefractionInfiniteCanvasStyle(
+      background: background,
+      gridColor: style?.gridColor,
+    );
+
+    return CanvasFrame(
+      semanticLabel: semanticLabel,
+      background: background,
+      borderColor: style?.borderColor,
+      borderWidth: style?.borderWidth ?? CanvasFrame.lineWidth(context),
+      borderRadius: style?.borderRadius,
+      height: switch (size) {
+        RefractionFlowEditorSize.sm => style?.heightSm ?? 256,
+        RefractionFlowEditorSize.md => style?.heightMd ?? 384,
+        RefractionFlowEditorSize.lg => style?.heightLg ?? 512,
+      },
+      child: RefractionInfiniteCanvas(
+        zoom: zoom,
+        x: x,
+        y: y,
+        onTransformChange: onTransformChange,
+        showGrid: showGrid,
+        showControls: showControls,
+        contentBounds: bounds,
+        labels: labels,
+        style: style?.canvas?.merge(canvas) ?? canvas,
+        child: CanvasLayer(
+          bounds: bounds,
+          lines: _FlowEdgePainter(
+            nodes: nodes,
+            edges: edges,
+            color:
+                style?.edgeColor ??
+                colors.mutedForeground.withValues(alpha: 0.6),
+            width: style?.edgeWidth ?? 1.5,
+            background: background,
+            labelStyle: theme.resolvedTypography.caption
+                .copyWith(
+                  color: colors.mutedForeground,
+                  fontWeight: FontWeight.w500,
+                )
+                .merge(style?.edgeLabelStyle),
+            textDirection: Directionality.of(context),
+            textScaler: MediaQuery.textScalerOf(context),
+          ),
+          nodes: [
+            for (final node in nodes)
+              (
+                at: Offset(node.x, node.y),
+                // The node that is dragged stays the same one while others come
+                // and go.
+                key: ValueKey(node.id),
+                child: _FlowNodeBox(
+                  node: node,
+                  selected: node.selected || node.id == selectedId,
+                  style: style,
+                  onPressed: onNodeClick == null
+                      ? null
+                      : () => onNodeClick!(node.id),
+                  onMove: onNodeMove == null
+                      ? null
+                      : (to) => onNodeMove!(node.id, to.dx, to.dy),
+                  child: renderNode?.call(node),
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -314,11 +442,14 @@ class _FlowNodeBoxState extends State<_FlowNodeBox> {
   static const double _keyStep = 8;
 
   Offset _place = Offset.zero;
+  bool _dragging = false;
 
   Offset get _now => Offset(widget.node.x, widget.node.y);
 
   KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
-    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    if (event is KeyUpEvent || shortcutModifierHeld()) {
+      return KeyEventResult.ignored;
+    }
     final step = switch (event.logicalKey) {
       LogicalKeyboardKey.arrowLeft => const Offset(-_keyStep, 0),
       LogicalKeyboardKey.arrowRight => const Offset(_keyStep, 0),
@@ -331,6 +462,10 @@ class _FlowNodeBoxState extends State<_FlowNodeBox> {
     return KeyEventResult.handled;
   }
 
+  void _drop() {
+    if (_dragging) setState(() => _dragging = false);
+  }
+
   @override
   Widget build(BuildContext context) {
     final onPressed = widget.onPressed;
@@ -339,7 +474,13 @@ class _FlowNodeBoxState extends State<_FlowNodeBox> {
       return MergeSemantics(child: _box(context, false, false));
     }
 
-    final box = Pressable(onPressed: onPressed ?? () {}, builder: _box);
+    final box = Pressable(
+      onPressed: onPressed ?? () {},
+      builder: (context, hovered, focused) => MouseRegion(
+        cursor: _dragging ? SystemMouseCursors.grabbing : MouseCursor.defer,
+        child: _box(context, hovered, focused),
+      ),
+    );
     if (onMove == null) return box;
     return Focus(
       // The node inside holds the focus; this one only hears its keys.
@@ -347,8 +488,13 @@ class _FlowNodeBoxState extends State<_FlowNodeBox> {
       skipTraversal: true,
       onKeyEvent: _handleKey,
       child: GestureDetector(
-        onPanStart: (_) => _place = _now,
+        onPanStart: (_) => setState(() {
+          _place = _now;
+          _dragging = true;
+        }),
         onPanUpdate: (details) => onMove(_place += details.delta),
+        onPanEnd: (_) => _drop(),
+        onPanCancel: _drop,
         child: box,
       ),
     );
@@ -360,15 +506,17 @@ class _FlowNodeBoxState extends State<_FlowNodeBox> {
     final style = widget.style;
     final radius =
         style?.nodeBorderRadius ?? BorderRadius.circular(theme.radiusMd);
-    final lineWidth = style?.nodeBorderWidth ?? theme.borderWidth;
+    final lineWidth =
+        style?.nodeBorderWidth ??
+        style?.borderWidth ??
+        CanvasFrame.lineWidth(context);
     final chosen = style?.nodeBorderColorSelected ?? colors.primary;
-    final raised = style?.nodeShadowRaised ?? theme.elevationMd;
     final size = _sizeOf(widget.node);
 
     return Semantics(
       selected: widget.selected,
       child: AnimatedContainer(
-        duration: motionOf(context),
+        duration: motionOf(context, style?.duration),
         curve: theme.motionCurve,
         width: size.width,
         height: size.height,
@@ -379,20 +527,26 @@ class _FlowNodeBoxState extends State<_FlowNodeBox> {
         decoration: BoxDecoration(
           color: style?.nodeBackground ?? colors.card,
           borderRadius: radius,
-          border: Border.all(
-            color: widget.selected
-                ? chosen
-                : hovered
-                ? style?.nodeBorderColorHover ??
-                      colors.mutedForeground.withValues(alpha: 0.5)
-                : style?.nodeBorderColor ?? colors.border,
-            width: lineWidth,
-          ),
+          // A line of no width is still drawn, one device pixel thin.
+          border: lineWidth > 0
+              ? Border.all(
+                  color: widget.selected
+                      ? chosen
+                      : hovered
+                      ? style?.nodeBorderColorHover ??
+                            colors.mutedForeground.withValues(alpha: 0.5)
+                      : style?.nodeBorderColor ?? colors.border,
+                  width: lineWidth,
+                )
+              : null,
           boxShadow: widget.selected
-              // Outside the box, so that its content does not move.
-              ? [BoxShadow(color: chosen, spreadRadius: lineWidth), ...?raised]
+              ? [
+                  // Outside the box, so that its content does not move.
+                  BoxShadow(color: chosen, spreadRadius: lineWidth),
+                  ...?style?.nodeShadowSelected ?? theme.elevationMd,
+                ]
               : hovered
-              ? raised
+              ? style?.nodeShadowHover ?? theme.elevationMd
               : style?.nodeShadow ?? theme.elevationSm,
         ),
         foregroundDecoration: focusRing(

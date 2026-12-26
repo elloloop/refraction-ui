@@ -180,6 +180,18 @@ describe('StatusIndicator (React) – structure and styling', () => {
     expect(html).toContain('gap-[var(--rfr-status-indicator-gap,0.375rem)]')
   })
 
+  it('passes on the other attributes of a span', () => {
+    const html = renderToString(
+      <StatusIndicator
+        type="success"
+        id="search"
+        data-testid="search-status"
+        style={{ '--rfr-status-indicator-size': '1rem' } as React.CSSProperties}
+      />,
+    )
+    expect(html).toMatch(/^<span[^>]* id="search" data-testid="search-status" style="--rfr-status-indicator-size:1rem"/)
+  })
+
   it('dot has a fixed size, never shrinks and is round', () => {
     const html = renderToString(
       React.createElement(StatusIndicator, { type: 'success' }),

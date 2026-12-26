@@ -18,8 +18,14 @@ class PressLook extends StatelessWidget {
   /// What a press does. Without it the area is disabled.
   final VoidCallback? onPressed;
 
+  /// Whether a press leads to another place.
+  final bool link;
+
   /// What a screen reader says after the name.
   final String? semanticHint;
+
+  /// Holds the area's focus, for an owner that moves it.
+  final FocusNode? focusNode;
 
   final PressLookBuilder builder;
 
@@ -27,7 +33,9 @@ class PressLook extends StatelessWidget {
     super.key,
     required this.onPressed,
     required this.builder,
+    this.link = false,
     this.semanticHint,
+    this.focusNode,
   });
 
   /// The fill while held down, where the style gives none: that under the
@@ -40,7 +48,9 @@ class PressLook extends StatelessWidget {
   Widget build(BuildContext context) => _Held(
     builder: (context, held, onPressedChanged) => Pressable(
       onPressed: onPressed,
+      link: link,
       semanticHint: semanticHint,
+      focusNode: focusNode,
       onPressedChanged: onPressedChanged,
       builder: (context, hovered, focused) =>
           builder(context, hovered, focused, held && onPressed != null),

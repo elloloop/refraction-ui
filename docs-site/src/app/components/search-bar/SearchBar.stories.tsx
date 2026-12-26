@@ -21,6 +21,9 @@ export const Everything = {
       <SearchBar aria-label="Filled" defaultValue="calendar" />
       <SearchBar aria-label="Loading" defaultValue="calendar" loading />
       <SearchBar aria-label="Disabled" defaultValue="calendar" disabled />
+      <SearchBar aria-label="Read-only" defaultValue="calendar" readOnly />
+      <SearchBar aria-label="Small" defaultValue="calendar" size="sm" />
+      <SearchBar aria-label="Large" defaultValue="calendar" size="lg" />
       <SearchBar aria-label="No rows yet" defaultValue="cal">
         <SearchResults />
       </SearchBar>

@@ -120,6 +120,94 @@ describe('ResizableDivider with the pointer', () => {
   })
 })
 
+describe('panes in px that collapse', () => {
+  /** Panes are drawn as long as their style says, in a layout of 1000px. */
+  const draw = () => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const panes = [...host.querySelectorAll<HTMLElement>('[data-pane-index]')]
+      if (!panes.includes(this as HTMLElement)) return { width: 1000, height: 400 } as DOMRect
+      const px = panes.map((pane) => (pane.style.flexGrow === '0' ? Number.parseFloat(pane.style.flexBasis) : 0))
+      const own = px[panes.indexOf(this as HTMLElement)]
+      return { width: own || 1000 - px.reduce((total, one) => total + one, 0), height: 400 } as DOMRect
+    })
+  }
+  afterEach(() => vi.restoreAllMocks())
+
+  const pane = (index: number) => host.querySelector<HTMLElement>(`[data-pane-index="${index}"]`)!
+  const divider = () => host.querySelector<HTMLElement>('[role="separator"]')!
+  const panes = [{ defaultSize: '280px', minSize: '200px', collapsible: true, collapsedSize: '48px' } as const, {}]
+  const parts = (
+    <>
+      <ResizablePane index={0}>List</ResizablePane>
+      <ResizableDivider index={0} />
+      <ResizablePane index={1}>Message</ResizablePane>
+    </>
+  )
+  const drag = (type: string, clientX: number) =>
+    act(() => void divider().dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX })))
+
+  it('says where the divider stands in percent, and is dragged in px', () => {
+    draw()
+    const onSizesChange = vi.fn()
+    act(() => root.render(<ResizableLayout panes={panes} onSizesChange={onSizesChange}>{parts}</ResizableLayout>))
+    expect(divider().getAttribute('aria-valuenow')).toBe('28')
+    expect([pane(0).style.flexBasis, pane(0).style.minWidth, pane(1).style.flexGrow]).toEqual(['280px', '200px', '100'])
+    divider().setPointerCapture = vi.fn()
+    drag('pointerdown', 280)
+    drag('pointermove', 300)
+    expect(onSizesChange).toHaveBeenLastCalledWith([300, 100])
+    expect(pane(0).style.flexBasis).toBe('300px')
+  })
+
+  it('closes when it is dragged far enough, and opens with the Enter key', () => {
+    draw()
+    const onCollapsedChange = vi.fn()
+    act(() => root.render(<ResizableLayout panes={panes} onCollapsedChange={onCollapsedChange}>{parts}</ResizableLayout>))
+    divider().setPointerCapture = vi.fn()
+    drag('pointerdown', 280)
+    drag('pointermove', 200)
+    expect(onCollapsedChange).not.toHaveBeenCalled()
+    drag('pointermove', 100)
+    drag('pointermove', 90)
+    drag('pointerup', 90)
+    expect(onCollapsedChange.mock.calls).toEqual([[[true, false]]])
+    expect(pane(0).dataset.collapsed).toBe('true')
+    expect([pane(0).style.flexBasis, pane(0).style.minWidth]).toEqual(['48px', ''])
+
+    expect(press(divider(), 'Enter')).toBe(true)
+    expect(onCollapsedChange).toHaveBeenLastCalledWith([false, false])
+    expect(pane(0).dataset.collapsed).toBeUndefined()
+    expect(pane(0).style.flexBasis).toBe('280px')
+  })
+
+  it('follows the page that keeps track of it', () => {
+    const show = (closed: boolean) =>
+      act(() =>
+        root.render(
+          <ResizableLayout defaultSizes={[30, 70]} panes={[{ collapsible: true }]} collapsed={[closed, false]}>
+            {parts}
+          </ResizableLayout>,
+        ),
+      )
+    show(true)
+    expect(pane(0).style.visibility).toBe('hidden')
+    // The page says nothing to this, so the pane stays closed.
+    press(divider(), 'Enter')
+    expect(pane(0).style.visibility).toBe('hidden')
+    show(false)
+    expect([pane(0).style.visibility, pane(0).style.flexBasis]).toEqual(['', '30%'])
+  })
+
+  it('gives a layout ref to the page without calling it on every render', () => {
+    const ref = vi.fn()
+    const show = (label: string) =>
+      act(() => root.render(<ResizableLayout ref={ref} aria-label={label}>{parts}</ResizableLayout>))
+    show('Mail')
+    show('Post')
+    expect(ref).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('persistKey', () => {
   const stored = new Map<string, string>()
   const layout = (

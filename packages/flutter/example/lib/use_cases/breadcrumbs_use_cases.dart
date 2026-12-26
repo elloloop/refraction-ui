@@ -4,8 +4,9 @@ import 'package:refraction_ui/refraction_ui.dart';
 
 @widgetbook.UseCase(name: 'Default', type: RefractionBreadcrumbs)
 Widget defaultBreadcrumbs(BuildContext context) {
-  return const RefractionBreadcrumbs(
-    items: [
+  return RefractionBreadcrumbs(
+    onNavigate: (_) {},
+    items: const [
       BreadcrumbItem(label: 'Home', href: '/'),
       BreadcrumbItem(label: 'Docs', href: '/docs'),
       BreadcrumbItem(label: 'Components', href: '/docs/components'),
@@ -16,12 +17,23 @@ Widget defaultBreadcrumbs(BuildContext context) {
 
 @widgetbook.UseCase(name: 'Custom Separator', type: RefractionBreadcrumbs)
 Widget customSeparatorBreadcrumbs(BuildContext context) {
-  return const RefractionBreadcrumbs(
+  return RefractionBreadcrumbs(
     separator: '›',
-    items: [
+    onNavigate: (_) {},
+    items: const [
       BreadcrumbItem(label: 'Store', href: '/store'),
       BreadcrumbItem(label: 'Books', href: '/store/books'),
       BreadcrumbItem(label: 'Design Systems'),
     ],
+  );
+}
+
+@widgetbook.UseCase(name: 'From a path, shortened', type: RefractionBreadcrumbs)
+Widget pathBreadcrumbs(BuildContext context) {
+  return RefractionBreadcrumbs(
+    pathname: '/workspace/projects/website/settings/team-members',
+    labels: const {'team-members': 'People'},
+    maxItems: 3,
+    onNavigate: (_) {},
   );
 }

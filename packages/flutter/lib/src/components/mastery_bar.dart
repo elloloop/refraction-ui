@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../internal/corrected_style.dart';
+import '../internal/focus_ring.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
@@ -15,8 +18,16 @@ class RefractionMasteryBarStyle
   /// The track behind the fill.
   final Color? trackColor;
 
-  /// The height of the track. It replaces that of the size.
+  /// The height of the track in every size that [sizes] leaves out.
   final double? height;
+
+  /// Corrections for single sizes, such as a [height] of 16 for the largest.
+  /// They win over the fields beside them.
+  final Map<RefractionMasteryBarSize, RefractionMasteryBarStyle> sizes;
+
+  /// How long the fill takes to a new value. Defaults to twice
+  /// [RefractionThemeData.motionDuration], and to nothing under reduced motion.
+  final Duration? duration;
 
   /// The corners of the track and the fill.
   final BorderRadius? borderRadius;
@@ -36,6 +47,8 @@ class RefractionMasteryBarStyle
     this.mutedColor,
     this.trackColor,
     this.height,
+    this.sizes = const {},
+    this.duration,
     this.borderRadius,
     this.spacing,
     this.leadingLabelStyle,
@@ -50,6 +63,12 @@ class RefractionMasteryBarStyle
       mutedColor: mutedColor ?? other.mutedColor,
       trackColor: trackColor ?? other.trackColor,
       height: height ?? other.height,
+      sizes: {
+        ...other.sizes,
+        for (final MapEntry(:key, :value) in sizes.entries)
+          key: value.merge(other.sizes[key]),
+      },
+      duration: duration ?? other.duration,
       borderRadius: borderRadius ?? other.borderRadius,
       spacing: spacing ?? other.spacing,
       leadingLabelStyle:
@@ -58,6 +77,10 @@ class RefractionMasteryBarStyle
       labelStyle: other.labelStyle?.merge(labelStyle) ?? labelStyle,
     );
   }
+
+  /// The style of a bar of [size].
+  RefractionMasteryBarStyle of(RefractionMasteryBarSize size) =>
+      sizes[size]?.merge(this) ?? this;
 }
 
 /// Height presets for the [RefractionMasteryBar] track.
@@ -94,6 +117,10 @@ class RefractionMasteryBar extends StatelessWidget {
   /// Renders the fill at reduced opacity to indicate a muted/secondary state.
   final bool muted;
 
+  /// What a screen reader calls the bar. Defaults to [leadingLabel], and
+  /// without one to 'Mastery progress'.
+  final String? semanticLabel;
+
   /// The look of this bar. What it leaves out comes from the
   /// [RefractionMasteryBarStyle] of the theme, and then from its tokens.
   final RefractionMasteryBarStyle? style;
@@ -106,6 +133,7 @@ class RefractionMasteryBar extends StatelessWidget {
     this.leadingLabel,
     this.size = RefractionMasteryBarSize.md,
     this.muted = false,
+    this.semanticLabel,
     this.style,
   });
 
@@ -113,8 +141,7 @@ class RefractionMasteryBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.refractionTheme;
     final colors = theme.colors;
-    final themed = theme.componentStyle<RefractionMasteryBarStyle>();
-    final look = style?.merge(themed) ?? themed;
+    final look = correctedStyle(context, style, (each) => each.of(size));
     final type = theme.resolvedTypography.caption;
 
     final fraction = value.isNaN ? 0.0 : value.clamp(0.0, 100.0) / 100;
@@ -182,10 +209,11 @@ class RefractionMasteryBar extends StatelessWidget {
         alignment: AlignmentDirectional.centerStart,
         child: TweenAnimationBuilder<double>(
           tween: Tween(end: fraction),
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : theme.motionDuration,
-          curve: theme.motionCurve,
+          duration: motionOf(
+            context,
+            look?.duration ?? theme.motionDuration * 2,
+          ),
+          curve: Curves.easeOut,
           builder: (context, drawn, child) => FractionallySizedBox(
             alignment: AlignmentDirectional.centerStart,
             widthFactor: drawn,
@@ -203,7 +231,7 @@ class RefractionMasteryBar extends StatelessWidget {
     return Semantics(
       container: true,
       excludeSemantics: true,
-      label: leadingLabel ?? 'Mastery progress',
+      label: semanticLabel ?? leadingLabel ?? 'Mastery progress',
       value: label == null || label == percent ? percent : '$label, $percent',
       child: Column(
         mainAxisSize: MainAxisSize.min,

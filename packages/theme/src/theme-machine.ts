@@ -70,7 +70,8 @@ export function createTheme(
     : defaultMode
 
   // Detect system preference
-  let systemPrefersDark = mediaQuery?.matches('(prefers-color-scheme: dark)') ?? false
+  const readSystem = () => mediaQuery?.matches('(prefers-color-scheme: dark)') ?? false
+  let systemPrefersDark = readSystem()
 
   let state: ThemeState = {
     mode,
@@ -90,19 +91,23 @@ export function createTheme(
     notify()
   }
 
-  // Listen for system preference changes
-  if (mediaQuery) {
-    cleanupMediaQuery = mediaQuery.subscribe(
-      '(prefers-color-scheme: dark)',
-      (matches) => {
-        systemPrefersDark = matches
-        if (mode === 'system') {
-          state = { mode, resolved: resolveTheme(mode, systemPrefersDark) }
-          notify()
-        }
-      },
-    )
+  function setSystem(prefersDark: boolean) {
+    if (prefersDark === systemPrefersDark) return
+    systemPrefersDark = prefersDark
+    if (mode === 'system') {
+      state = { mode, resolved: resolveTheme(mode, systemPrefersDark) }
+      notify()
+    }
   }
+
+  // Listen for system preference changes
+  function followSystem() {
+    if (!mediaQuery || cleanupMediaQuery) return
+    cleanupMediaQuery = mediaQuery.subscribe('(prefers-color-scheme: dark)', setSystem)
+    // It may have changed while nobody listened.
+    setSystem(readSystem())
+  }
+  followSystem()
 
   return {
     getState() {
@@ -117,6 +122,8 @@ export function createTheme(
 
     subscribe(fn: (state: ThemeState) => void) {
       listeners.add(fn)
+      // React takes a component away and puts it back in development: a theme that was let go follows the system again.
+      followSystem()
       return () => {
         listeners.delete(fn)
       }
@@ -125,6 +132,7 @@ export function createTheme(
     destroy() {
       listeners.clear()
       cleanupMediaQuery?.()
+      cleanupMediaQuery = null
     },
   }
 }

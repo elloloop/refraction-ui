@@ -13,6 +13,10 @@ import {
 
 export type { EmptyStateTitleLevel, EmptyStateTone }
 
+/** Whether React draws anything for `node`: not so for `condition && <Button />` without its condition. */
+const isDrawn = (node: React.ReactNode) =>
+  node != null && typeof node !== 'boolean' && node !== ''
+
 export interface EmptyStateProps
   extends Omit<React.HTMLAttributes<HTMLDivElement>, 'title'> {
   /** Optional icon rendered inside a tone-tinted rounded chip. */
@@ -66,16 +70,16 @@ export const EmptyState = React.forwardRef<HTMLDivElement, EmptyStateProps>(
         {...api.dataAttributes}
         {...props}
       >
-        {icon != null && (
+        {isDrawn(icon) && (
           <div aria-hidden="true" className={emptyStateIconChipVariants({ tone })}>
             {icon}
           </div>
         )}
         <Heading className={emptyStateTitleClass}>{title}</Heading>
-        {description != null && (
+        {isDrawn(description) && (
           <p className={emptyStateDescriptionClass}>{description}</p>
         )}
-        {actions != null && (
+        {isDrawn(actions) && (
           <div className={emptyStateActionsClass}>{actions}</div>
         )}
       </div>

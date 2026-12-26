@@ -1,5 +1,6 @@
 import * as React from 'react'
 import {
+  DEFAULT_WAVEFORM_CSS_HEIGHT,
   createIntensitySamples,
   createWaveform,
   drawWaveform,
@@ -77,10 +78,10 @@ export const Waveform = React.forwardRef<HTMLDivElement, WaveformProps>(
       () => ({
         ...style,
         width: toCssDimension(width) ?? style?.width ?? '100%',
-        height: toCssDimension(height) ?? style?.height ?? `${api.config.height}px`,
+        height: toCssDimension(height) ?? style?.height ?? DEFAULT_WAVEFORM_CSS_HEIGHT,
         '--waveform-color': api.config.color,
       }) as React.CSSProperties & { '--waveform-color': string },
-      [api.config.color, api.config.height, height, style, width],
+      [api.config.color, height, style, width],
     )
 
     const setRootRef = React.useCallback(

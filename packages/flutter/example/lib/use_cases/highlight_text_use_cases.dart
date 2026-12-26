@@ -12,12 +12,12 @@ Widget defaultHighlightText(BuildContext context) {
     children: [
       RefractionHighlightText(
         'Crème brûlée recipe',
-        terms: const ['creme'],
+        query: 'creme',
         style: style,
       ),
       RefractionHighlightText(
         'The cat sat beside the concatenation',
-        terms: const ['cat'],
+        query: 'cat',
         wholeWord: true,
         style: style,
       ),
@@ -27,5 +27,34 @@ Widget defaultHighlightText(BuildContext context) {
         style: style,
       ),
     ],
+  );
+}
+
+@widgetbook.UseCase(name: 'Over two lines', type: RefractionHighlightText)
+Widget wrappedHighlightText(BuildContext context) {
+  final style = context.refractionTheme.textStyle.copyWith(fontSize: 16);
+  return SizedBox(
+    width: 260,
+    child: RefractionHighlightText(
+      'A phrase of several words is marked as one, on every line it is on.',
+      query: 'several words is marked as one, on every',
+      style: style,
+    ),
+  );
+}
+
+@widgetbook.UseCase(name: 'Branded', type: RefractionHighlightText)
+Widget brandedHighlightText(BuildContext context) {
+  final colors = context.refractionColors;
+  return RefractionHighlightText(
+    'A quieter tint for Crème brûlée',
+    query: 'creme brulee',
+    style: context.refractionTheme.textStyle.copyWith(fontSize: 16),
+    look: RefractionHighlightTextStyle(
+      background: colors.primary.withValues(alpha: 0.12),
+      markStyle: TextStyle(color: colors.foreground),
+      borderRadius: const BorderRadius.all(Radius.circular(6)),
+      spread: 3,
+    ),
   );
 }

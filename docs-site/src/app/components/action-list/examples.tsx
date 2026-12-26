@@ -6,7 +6,7 @@ import { ActionList, ActionListItem } from '@refraction-ui/react-action-list'
 const card = 'rounded-[var(--card-radius,var(--radius))] border border-border bg-card'
 
 interface ActionListExamplesProps {
-  section: 'basic' | 'compact' | 'disabled'
+  section: 'basic' | 'links' | 'compact' | 'disabled'
 }
 
 const reports = [
@@ -42,6 +42,18 @@ export function ActionListExamples({ section }: ActionListExamplesProps) {
           ))}
         </ActionList>
         <Selected value={opened} />
+      </div>
+    )
+  }
+
+  if (section === 'links') {
+    return (
+      <div className={card}>
+        <ActionList aria-label="Reports as links">
+          {reports.map((r) => (
+            <ActionListItem key={r.id} title={r.title} description={r.description} trailing={r.trailing} href={`#${r.id}`} />
+          ))}
+        </ActionList>
       </div>
     )
   }

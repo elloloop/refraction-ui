@@ -69,6 +69,15 @@ describe('the day a key goes to', () => {
     expect(go(new Date(2026, 6, 10), 'ArrowRight', range)).toBe('7/10')
   })
 
+  it('goes to the ends of the month with Control, and leaves its other keys alone', () => {
+    const range = { minDate: june(3), disabledDates: [june(30)] }
+    expect(go(june(18), 'Home', {}, { ctrlKey: true })).toBe('6/1')
+    expect(go(june(18), 'End', {}, { ctrlKey: true })).toBe('6/30')
+    expect(go(june(18), 'Home', range, { ctrlKey: true })).toBe('6/3')
+    expect(go(june(18), 'End', range, { ctrlKey: true })).toBe('6/29')
+    expect(go(june(18), 'ArrowRight', {}, { ctrlKey: true })).toBeUndefined()
+  })
+
   it('leaves every other key alone', () => {
     for (const key of ['Enter', ' ', 'Tab', 'Escape', 'a']) expect(go(june(18), key)).toBeUndefined()
   })
@@ -107,4 +116,7 @@ it('names the look of a day', () => {
   const look = (date: Date) => getDayState(days.find((day) => day.date.getTime() === date.getTime())!)
   expect([18, 19, 10, 11].map((day) => look(june(day)))).toEqual(['selected', 'disabled', 'today', 'default'])
   expect(look(new Date(2026, 6, 1))).toBe('outside')
+  // Today is today beside the month as well.
+  const july = createCalendar({ month: new Date(2026, 6, 1), today: june(30) })
+  expect(getDayState(july.days.find((day) => day.isToday)!)).toBe('today')
 })

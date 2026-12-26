@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../theme/refraction_theme_data.dart';
+import 'focus_ring.dart';
 
 /// The surface of a card: fill, outline, corners and shadow. What is left out
 /// comes from the theme, so every card-like widget starts from the same look.
@@ -20,7 +21,7 @@ BoxDecoration cardSurface(
     border: width > 0
         ? Border.all(color: borderColor ?? data.colors.border, width: width)
         : null,
-    boxShadow: shadow ?? data.elevationSm,
+    boxShadow: shadow ?? data.cardShadow,
   );
 }
 
@@ -35,6 +36,24 @@ BoxDecoration cardRing(
   borderRadius: borderRadius ?? BorderRadius.circular(data.radiusLg),
   border: Border.all(color: color, width: width ?? data.focusRingWidth),
 );
+
+/// The outline around a card that can be pressed and has the keyboard's focus.
+/// It stands a little off the card, as around every other control.
+BoxDecoration? cardFocusRing(
+  RefractionThemeData data, {
+  required bool shown,
+  Color? color,
+  BorderRadius? borderRadius,
+}) => focusRing(
+  shown: shown,
+  color: color ?? data.colors.ring,
+  width: data.focusRingWidth,
+  borderRadius: borderRadius ?? BorderRadius.circular(data.radiusLg),
+);
+
+/// The outline of a card under the pointer, where the card can be pressed.
+Color cardHoverBorder(RefractionThemeData data) =>
+    data.colors.foreground.withValues(alpha: 0.25);
 
 /// The fill of a card under the pointer: a little closer to its text, in a
 /// light theme as in a dark one.

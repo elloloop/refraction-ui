@@ -7,8 +7,10 @@ export {
 export {
   type VideoState,
   type VideoPlayerAPI,
+  type VideoPlayerLabels,
   playerVariants,
   controlsVariants,
   overlayVariants,
+  videoPlayerTimeVariants,
   videoPlayerTokens,
 } from '@refraction-ui/video-player'

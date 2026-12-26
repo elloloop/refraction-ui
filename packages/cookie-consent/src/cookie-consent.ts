@@ -2,6 +2,7 @@ import type {
   CookieCategory,
   CookieConsentAPI,
   CookieConsentConfig,
+  CookieConsentLabels,
   CookieConsentState,
   ConsentPreferences,
 } from './types.js'
@@ -15,6 +16,18 @@ export const DEFAULT_CATEGORIES: CookieCategory[] = [
   { id: 'analytics', label: 'Analytics', description: 'Helps us understand how the site is used.' },
   { id: 'marketing', label: 'Marketing', description: 'Used to personalize ads and measure campaigns.' },
 ]
+
+export const COOKIE_CONSENT_DEFAULT_LABELS: Readonly<CookieConsentLabels> = {
+  banner: 'Cookie consent',
+  customize: 'Customize',
+  rejectAll: 'Reject all',
+  acceptAll: 'Accept all',
+  settingsTitle: 'Cookie preferences',
+  settingsDescription: 'Toggle the categories you want to allow.',
+  alwaysOn: 'Always on',
+  back: '← Back',
+  save: 'Save preferences',
+}
 
 interface Persisted {
   version?: string

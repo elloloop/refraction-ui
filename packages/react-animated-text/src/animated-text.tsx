@@ -2,17 +2,23 @@ import * as React from 'react'
 import {
   createAnimatedText,
   createTypewriter,
+  animatedTextEnterVariants,
+  animatedTextStyles,
   animatedTextVariants,
   typewriterRestClass,
-  typewriterStyles,
   typewriterVariants,
   type AnimatedTextProps as CoreAnimatedTextProps,
+  type EnteringTextProps as CoreEnteringTextProps,
   type TypewriterProps as CoreTypewriterProps,
 } from '@refraction-ui/animated-text'
 import { cn } from '@refraction-ui/shared'
 
-/** One stylesheet for the page, however many typewriters it has. */
-const STYLE_HREF = 'refraction-ui/animated-text'
+/** One stylesheet for the page, however many texts move on it. */
+const styles = (
+  <style href="refraction-ui/animated-text" precedence="refraction-ui">
+    {animatedTextStyles}
+  </style>
+)
 
 /** Asked for when a motion starts, never while rendering: a server cannot know. */
 function prefersReducedMotion(): boolean {
@@ -22,16 +28,83 @@ function prefersReducedMotion(): boolean {
   )
 }
 
+/** What was given last, so that another function does not start a motion over. */
+function useLatest<T>(value: T): React.RefObject<T> {
+  const latest = React.useRef(value)
+  React.useEffect(() => {
+    latest.current = value
+  })
+  return latest
+}
+
+type SpanProps = Omit<React.HTMLAttributes<HTMLSpanElement>, 'children'>
+
 /* ------------------------------------------------------------------ */
-/*  AnimatedText — word carousel                                       */
+/*  AnimatedText — a word carousel, or a text that comes in            */
 /* ------------------------------------------------------------------ */
 
+/** Give it `words` to go through, or one `text` that comes in once. */
 export interface AnimatedTextProps
-  extends Omit<React.HTMLAttributes<HTMLSpanElement>, 'children'>,
-    CoreAnimatedTextProps {}
+  extends SpanProps,
+    Partial<CoreAnimatedTextProps>,
+    Partial<CoreEnteringTextProps> {}
 
 export const AnimatedText = React.forwardRef<HTMLSpanElement, AnimatedTextProps>(
   function AnimatedText(
+    { words = [], interval, transitionDuration, text, type, duration, onFinished, ...props },
+    ref,
+  ) {
+    return text === undefined ? (
+      <WordCarousel
+        ref={ref}
+        words={words}
+        interval={interval}
+        transitionDuration={transitionDuration}
+        {...props}
+      />
+    ) : (
+      <EnteringText
+        ref={ref}
+        text={text}
+        type={type}
+        duration={duration}
+        onFinished={onFinished}
+        {...props}
+      />
+    )
+  },
+)
+
+const EnteringText = React.forwardRef<HTMLSpanElement, SpanProps & CoreEnteringTextProps>(
+  function EnteringText(
+    { text, type = 'fade', duration = 500, onFinished, className, style, ...props },
+    ref,
+  ) {
+    const finished = useLatest(onFinished)
+
+    React.useEffect(() => {
+      const timer = setTimeout(() => finished.current?.(), prefersReducedMotion() ? 0 : duration)
+      return () => clearTimeout(timer)
+    }, [text, type, duration, finished])
+
+    return (
+      <span
+        // Another text comes in as the first one did.
+        key={`${type} ${text}`}
+        ref={ref}
+        className={cn(animatedTextEnterVariants({ type }), className)}
+        style={{ animationDuration: `${duration}ms`, ...style }}
+        {...props}
+      >
+        {styles}
+        {text}
+      </span>
+    )
+  },
+)
+
+const WordCarousel = React.forwardRef<HTMLSpanElement, SpanProps & CoreAnimatedTextProps>(
+  function WordCarousel(
     { words, interval = 2500, transitionDuration = 1000, className, style, ...props },
     ref,
   ) {
@@ -86,33 +159,35 @@ export const AnimatedText = React.forwardRef<HTMLSpanElement, AnimatedTextProps>
 /* ------------------------------------------------------------------ */
 
 export interface TypewriterTextProps
-  extends Omit<React.HTMLAttributes<HTMLSpanElement>, 'children'>,
+  extends SpanProps,
     CoreTypewriterProps {}
 
 export const TypewriterText = React.forwardRef<HTMLSpanElement, TypewriterTextProps>(
-  function TypewriterText({ text, speed = 50, startDelay = 0, className, ...props }, ref) {
+  function TypewriterText(
+    { text, speed = 50, startDelay = 0, onFinished, className, ...props },
+    ref,
+  ) {
     const [typed, setTyped] = React.useState(0)
+    const finished = useLatest(onFinished)
 
     React.useEffect(() => {
-      if (prefersReducedMotion()) {
-        setTyped(text.length)
-        return
-      }
-
-      let count = 0
+      const still = prefersReducedMotion()
+      let count = still ? text.length : 0
       let timer: ReturnType<typeof setTimeout>
       const type = () => {
-        if (count >= text.length) return
-        // A whole character: an emoji is two or more units long.
-        count += String.fromCodePoint(text.codePointAt(count)!).length
-        setTyped(count)
-        timer = setTimeout(type, speed)
+        if (count < text.length) {
+          // A whole character: an emoji is two or more units long.
+          count += String.fromCodePoint(text.codePointAt(count)!).length
+          setTyped(count)
+        }
+        if (count < text.length) timer = setTimeout(type, speed)
+        else finished.current?.()
       }
-      setTyped(0)
-      timer = setTimeout(type, startDelay)
+      setTyped(count)
+      timer = setTimeout(type, still ? 0 : startDelay)
 
       return () => clearTimeout(timer)
-    }, [text, speed, startDelay])
+    }, [text, speed, startDelay, finished])
 
     const api = createTypewriter({ text })
     api.state.currentIndex = typed
@@ -120,9 +195,7 @@ export const TypewriterText = React.forwardRef<HTMLSpanElement, TypewriterTextPr
 
     return (
       <span ref={ref} className={cn(className)} role="img" aria-label={text} {...props}>
-        <style href={STYLE_HREF} precedence="refraction-ui">
-          {typewriterStyles}
-        </style>
+        {styles}
         <span className={typewriterVariants({ cursor: api.isComplete() ? 'hidden' : 'blinking' })}>
           {visible}
         </span>

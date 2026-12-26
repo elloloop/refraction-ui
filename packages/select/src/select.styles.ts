@@ -44,7 +44,7 @@ export const selectTokens: TokenContract = {
 
 // The ring lies over the outline, so nothing moves and no gap shows. It stays while the list is open.
 export const selectTriggerVariants = cva({
-  base: `flex w-full min-w-0 items-center justify-between gap-2 rounded-[var(--rfr-select-radius,calc(var(--radius)-2px))] border-[length:var(--rfr-select-border-width,max(1px,var(--border-width,1px)))] border-solid border-[color:var(--rfr-select-border,hsl(var(--input)))] bg-[var(--rfr-select-bg,hsl(var(--background)))] text-[color:var(--rfr-select-fg,hsl(var(--foreground)))] px-[var(--rfr-select-padding-x,0.75rem)] py-1 text-left [box-shadow:var(--rfr-select-shadow,var(--shadow-sm))] transition-[color,background-color,border-color] motion-reduce:transition-none enabled:hover:border-[color:var(--rfr-select-border-hover,hsl(var(--foreground)/0.25))] focus-visible:[outline:2px_solid_var(--rfr-select-ring,hsl(var(--ring)))] focus-visible:[outline-offset:-1px] data-[state=open]:[outline:2px_solid_var(--rfr-select-ring,hsl(var(--ring)))] data-[state=open]:[outline-offset:-1px] aria-[invalid=true]:border-[color:var(--rfr-select-border-invalid,hsl(var(--destructive-text,var(--destructive))))] aria-[invalid=true]:focus-visible:[outline:2px_solid_var(--rfr-select-border-invalid,hsl(var(--destructive-text,var(--destructive))))] aria-[invalid=true]:data-[state=open]:[outline:2px_solid_var(--rfr-select-border-invalid,hsl(var(--destructive-text,var(--destructive))))] disabled:cursor-not-allowed disabled:opacity-[var(--rfr-select-disabled-opacity,var(--disabled-opacity,0.5))] ${touchTextClass}`,
+  base: `flex w-full min-w-0 items-center justify-between gap-2 rounded-[var(--rfr-select-radius,calc(var(--radius)-2px))] border-[length:var(--rfr-select-border-width,max(1px,var(--border-width,1px)))] border-solid border-[color:var(--rfr-select-border,hsl(var(--input)))] bg-[var(--rfr-select-bg,hsl(var(--background)))] text-[color:var(--rfr-select-fg,hsl(var(--foreground)))] px-[var(--rfr-select-padding-x,0.75rem)] py-1 text-start [box-shadow:var(--rfr-select-shadow,var(--shadow-sm))] transition-[color,background-color,border-color] motion-reduce:transition-none hover:[&:enabled:not([aria-invalid=true])]:border-[color:var(--rfr-select-border-hover,hsl(var(--foreground)/0.25))] focus-visible:[outline:2px_solid_var(--rfr-select-ring,hsl(var(--ring)))] focus-visible:[outline-offset:-1px] data-[state=open]:[outline:2px_solid_var(--rfr-select-ring,hsl(var(--ring)))] data-[state=open]:[outline-offset:-1px] aria-[invalid=true]:border-[color:var(--rfr-select-border-invalid,hsl(var(--destructive-text,var(--destructive))))] aria-[invalid=true]:focus-visible:[outline:2px_solid_var(--rfr-select-border-invalid,hsl(var(--destructive-text,var(--destructive))))] aria-[invalid=true]:data-[state=open]:[outline:2px_solid_var(--rfr-select-border-invalid,hsl(var(--destructive-text,var(--destructive))))] disabled:cursor-not-allowed disabled:opacity-[var(--rfr-select-disabled-opacity,var(--disabled-opacity,0.5))] ${touchTextClass}`,
   variants: {
     size: {
       sm: 'h-[var(--rfr-select-height-sm,calc(var(--input-height,2.5rem)-0.5rem))] text-[length:var(--rfr-select-font-size-sm,var(--font-size-xs,0.75rem))] [--typed-text-size:var(--rfr-select-font-size-sm,var(--font-size-xs,0.75rem))]',
@@ -63,7 +63,7 @@ export const selectTriggerVariants = cva({
  * edge; `--list-available-height` holds it inside the window.
  */
 export const selectContentVariants = cva({
-  base: `absolute left-0 top-full mt-1 w-full origin-top overflow-y-auto overflow-x-hidden overscroll-contain [:where(&)]:max-h-[min(var(--list-max-height,24rem),var(--list-available-height,100dvh))] data-[side=top]:bottom-full data-[side=top]:top-auto data-[side=top]:mb-1 data-[side=top]:mt-0 data-[side=top]:origin-bottom data-[align=end]:left-auto data-[align=end]:right-0 ${menuPanelClass} ${menuPaddingClass}`,
+  base: `absolute start-0 top-full mt-1 w-full origin-top overflow-y-auto overflow-x-hidden overscroll-contain [:where(&)]:max-h-[min(var(--list-max-height,24rem),var(--list-available-height,100dvh))] data-[side=top]:bottom-full data-[side=top]:top-auto data-[side=top]:mb-1 data-[side=top]:mt-0 data-[side=top]:origin-bottom data-[align=end]:start-auto data-[align=end]:end-0 ${menuPanelClass} ${menuPaddingClass}`,
   variants: {
     position: {
       popper: '',
@@ -81,7 +81,7 @@ export const selectContentVariants = cva({
  * active row.
  */
 export const selectItemVariants = cva({
-  base: `relative cursor-default text-left outline-none ${menuCheckRowClass} ${menuRowFocusClass} ${menuRowHighlightedClass} ${menuRingClass} ${menuRowDisabledClass} ${menuIconClass} [:where(&:not(:focus,[data-highlighted])_svg)]:text-[color:var(--rfr-menu-icon-fg,hsl(var(--muted-foreground)))]`,
+  base: `relative cursor-default text-start outline-none ${menuCheckRowClass} ${menuRowFocusClass} ${menuRowHighlightedClass} ${menuRingClass} ${menuRowDisabledClass} ${menuIconClass} [:where(&:not(:focus,[data-highlighted])_svg)]:text-[color:var(--rfr-menu-icon-fg,hsl(var(--muted-foreground)))]`,
   variants: {
     selected: {
       true: 'font-medium',

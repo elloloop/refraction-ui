@@ -296,6 +296,165 @@ void main() {
     expect(await edges(600), (116.0, 684.0));
   });
 
+  testWidgets('its content stays in the middle of a very wide window', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(1480, 800)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      buildApp(
+        const RefractionNavbar(logo: Text('Acme'), actions: Text('Sign in')),
+      ),
+    );
+    expect(tester.getTopLeft(find.text('Acme')).dx, 116);
+    expect(tester.getTopRight(find.text('Sign in')).dx, 1364);
+  });
+
+  group('the links stand', () {
+    Future<(double, double)> edges(
+      WidgetTester tester, {
+      Widget? logo,
+      Widget? actions,
+      TextDirection direction = TextDirection.ltr,
+    }) async {
+      await tester.pumpWidget(
+        buildApp(
+          Directionality(
+            textDirection: direction,
+            child: RefractionNavbar(
+              logo: logo,
+              actions: actions,
+              links: const [NavLink(label: 'Docs', href: '/docs')],
+            ),
+          ),
+        ),
+      );
+      final link = tester.getRect(find.text('Docs'));
+      return (link.left, link.right);
+    }
+
+    testWidgets('at the edge of the page where nothing stands before or after '
+        'them', (tester) async {
+      expect((await edges(tester)).$1, 16);
+      expect((await edges(tester, actions: const Text('Sign in'))).$1, 16);
+      expect((await edges(tester, logo: const Text('Acme'))).$2, 784);
+      expect((await edges(tester, direction: TextDirection.rtl)).$2, 784);
+      expect(
+        (await edges(
+          tester,
+          logo: const Text('Acme'),
+          direction: TextDirection.rtl,
+        )).$1,
+        16,
+      );
+    });
+
+    testWidgets('halfway between the logo and the actions', (tester) async {
+      final (left, right) = await edges(
+        tester,
+        logo: const Text('Acme'),
+        actions: const Text('Sign in'),
+      );
+      final before = left - tester.getRect(find.text('Acme')).right;
+      final after = tester.getRect(find.text('Sign in')).left - right;
+      expect(before, closeTo(after, 1));
+    });
+  });
+
+  testWidgets('a variant says how much shows through', (tester) async {
+    Future<BoxDecoration> bar(RefractionNavbarVariant variant) async {
+      await tester.pumpWidget(
+        buildApp(RefractionNavbar(links: links, variant: variant)),
+      );
+      return tester
+              .widget<Container>(
+                find
+                    .descendant(
+                      of: find.byType(RefractionNavbar),
+                      matching: find.byType(Container),
+                    )
+                    .first,
+              )
+              .decoration!
+          as BoxDecoration;
+    }
+
+    final fill = RefractionThemeData.light().colors.background;
+    final blurred = find.byType(BackdropFilter);
+
+    expect((await bar(RefractionNavbarVariant.solid)).color, fill);
+    expect(blurred, findsNothing);
+
+    final faint = (await bar(RefractionNavbarVariant.blur)).color!;
+    expect(faint.a, closeTo(0.8, 0.01));
+    expect(faint.withValues(alpha: 1), fill);
+    expect(blurred, findsOneWidget);
+
+    final gradient =
+        (await bar(RefractionNavbarVariant.gradient)).gradient!
+            as LinearGradient;
+    expect(gradient.colors, [fill, faint]);
+    expect(blurred, findsOneWidget);
+
+    final none = await bar(RefractionNavbarVariant.transparent);
+    expect(none.color, isNull);
+    expect((none.border! as Border).bottom.color, Colors.transparent);
+    // The line keeps its room, so that the links stay where they are.
+    expect((none.border! as Border).bottom.width, 1);
+    expect(blurred, findsNothing);
+  });
+
+  testWidgets('its style sets the gaps, the icons and the shadow of the menu', (
+    tester,
+  ) async {
+    const shadow = [BoxShadow(blurRadius: 3)];
+    Widget app({required bool narrow}) => buildApp(
+      RefractionNavbar(
+        logo: const Text('Acme'),
+        links: const [NavLink(label: 'Home', href: '/', icon: Icons.home)],
+        actions: const Text('Sign in'),
+        onNavigate: (_) {},
+        forceMobileLayout: narrow,
+        style: const RefractionNavbarStyle(
+          gap: 40,
+          iconSize: 30,
+          iconGap: 11,
+          menuShadow: shadow,
+        ),
+      ),
+    );
+    await tester.pumpWidget(app(narrow: false));
+    final icon = tester.getRect(find.byIcon(Icons.home));
+    expect(icon.size, const Size(30, 30));
+    expect(tester.getRect(find.text('Home')).left - icon.right, 11);
+
+    await tester.pumpWidget(app(narrow: true));
+    final button = tester.getRect(find.byType(RefractionIconButton));
+    expect(button.left - tester.getRect(find.text('Sign in')).right, 40);
+    // The icon, and not the room around it, ends where the page does.
+    expect(tester.getRect(find.byIcon(Icons.menu)).size, const Size(24, 24));
+    expect(tester.getRect(find.byIcon(Icons.menu)).right, 784);
+
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Container &&
+            widget.decoration is BoxDecoration &&
+            (widget.decoration! as BoxDecoration).boxShadow == shadow,
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('it has a name for a screen reader', (tester) async {
+    await tester.pumpWidget(buildApp(const RefractionNavbar(links: links)));
+    expect(find.bySemanticsLabel('Main navigation'), findsOneWidget);
+  });
+
   testWidgets('it holds large text, and grows with it', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

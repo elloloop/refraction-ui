@@ -54,6 +54,12 @@ describe('SortableList (SSR)', () => {
     expect(names).toEqual(['Reorder item Alpha', 'Reorder item Beta', 'Reorder item Gamma'])
   })
 
+  it('takes the name of the grips in other words', () => {
+    const html = render({ gripLabel: 'Zeile verschieben' })
+    expect((html.match(/aria-label="Zeile verschieben"/g) ?? []).length).toBe(items.length)
+    expect(html).not.toContain('Reorder item')
+  })
+
   it('gives the name to a grip of the caller too', () => {
     const labels: string[] = []
     render({ renderItem: (item, { dragHandleProps }) => {

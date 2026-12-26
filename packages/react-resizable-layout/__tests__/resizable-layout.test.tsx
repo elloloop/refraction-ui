@@ -76,6 +76,23 @@ describe('ResizablePane (React)', () => {
     expect(html).toContain('flex-basis:60%')
   })
 
+  it('comes from the server in px, and closed', () => {
+    const html = renderToString(
+      React.createElement(
+        ResizableLayout,
+        {
+          panes: [{ defaultSize: '280px', minSize: '200px' }, {}, { defaultSize: '320px', collapsible: true }],
+          defaultCollapsed: [false, false, true],
+        },
+        [0, 1, 2].map((index) => React.createElement(ResizablePane, { index, key: index })),
+      ),
+    )
+    expect(html).toContain('flex-basis:280px;flex-grow:0;flex-shrink:1;min-width:200px')
+    expect(html).toContain('flex-basis:0px;flex-grow:100;flex-shrink:1')
+    expect(html).toContain('flex-basis:0%;flex-grow:0;flex-shrink:0;visibility:hidden')
+    expect(html).toContain('data-collapsed="true"')
+  })
+
   it('sets data-pane-index', () => {
     const html = renderToString(
       React.createElement(
@@ -123,6 +140,16 @@ describe('ResizableDivider (React)', () => {
       ),
     )
     expect(html).toContain('cursor-row-resize')
+  })
+
+  it('has a name, which the layout or the divider itself can change', () => {
+    const show = (layout: object, divider: object) =>
+      renderToString(
+        React.createElement(ResizableLayout, layout, React.createElement(ResizableDivider, { index: 0, ...divider })),
+      )
+    expect(show({}, {})).toContain('aria-label="Resize"')
+    expect(show({ dividerLabel: 'Move the line' }, {})).toContain('aria-label="Move the line"')
+    expect(show({}, { 'aria-label': 'Width of the list' })).toContain('aria-label="Width of the list"')
   })
 
   it('is keyboard focusable', () => {

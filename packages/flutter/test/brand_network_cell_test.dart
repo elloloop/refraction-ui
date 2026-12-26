@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
 import 'theme_sweep.dart';
+import 'widget_test_helper.dart';
 
 const _own = Color(0xFF0B7A4B);
 const _themed = Color(0xFF7A0B4B);
@@ -235,10 +236,59 @@ void main() {
         ),
         RefractionThemeData.light(),
       );
-      return tester.getTopLeft(find.text('Body'));
+      return tester.getTopLeft(find.text('studio.example'));
     }
 
     final resting = await domain(current: false);
-    expect((await domain(current: true)).dx, resting.dx);
+    expect(await domain(current: true), resting);
+    final line = _box(tester).border!.top;
+    expect(line.color, RefractionThemeData.light().colors.primary);
+    expect(line.width, 2);
+    expect(line.strokeOutset, 1);
+  });
+
+  testWidgets('a screen reader hears the domain once', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await _pump(
+      tester,
+      const RefractionBrandNetworkCell(
+        glyph: 'S',
+        domain: 'studio.example',
+        body: 'Body',
+      ),
+      RefractionThemeData.light(),
+    );
+    expect(
+      tester.getSemantics(find.text('Body')).label,
+      'studio.example\nBody',
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('the pointer changes the fill in the time the style says', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        RefractionBrandNetworkCell(
+          glyph: 'S',
+          domain: 'studio.example',
+          body: 'Body',
+          onTap: () {},
+          style: const RefractionBrandNetworkCellStyle(
+            hoverBackground: _own,
+            duration: Duration(milliseconds: 20),
+          ),
+        ),
+        width: 320,
+      ),
+    );
+    await hover(tester, find.text('Body'));
+    await tester.pump();
+    expect(_box(tester).color, _own);
+    expect(
+      tester.widget<AnimatedContainer>(find.byType(AnimatedContainer)).duration,
+      const Duration(milliseconds: 20),
+    );
   });
 }

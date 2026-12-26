@@ -26,8 +26,10 @@ class AccordionPage extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               const RefractionAccordion(
+                initialValue: ["accessible"],
                 children: [
                   RefractionAccordionItem(
+                    value: "accessible",
                     title: Text("Is it accessible?"),
                     content: Text(
                       "Yes. It adheres to the WAI-ARIA design pattern.",
@@ -70,6 +72,11 @@ class AccordionPage extends StatelessWidget {
                     content: Text(
                       "The components are fully responsive and utilize intrinsic sizing to flex appropriately.",
                     ),
+                  ),
+                  RefractionAccordionItem(
+                    title: Text("One that is not enabled"),
+                    content: Text("It cannot be opened."),
+                    enabled: false,
                   ),
                 ],
               ),

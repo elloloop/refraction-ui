@@ -3,7 +3,7 @@ import { generateId } from '@refraction-ui/shared'
 export interface Reaction {
   /** The emoji character. Identifies the reaction within its bar. */
   emoji: string
-  /** Number of users who reacted with this emoji */
+  /** Number of users who reacted with this emoji. 0 is not written down. */
   count: number
   /** Whether the current user has reacted */
   userReacted: boolean
@@ -106,6 +106,11 @@ export interface ReactionBarProps {
   maxVisible?: number
   /** Whether an overflowing bar is expanded to show every reaction. */
   expanded?: boolean
+  /**
+   * Whether a reaction can be pressed. Without it a reaction is a picture with
+   * a name, not a button that does nothing. Default: true.
+   */
+  interactive?: boolean
   /** Overrides for the user-facing strings. */
   strings?: Partial<ReactionBarStrings>
   /**
@@ -165,7 +170,7 @@ function reactionLabel(reaction: Reaction): string {
 }
 
 export function createReactionBar(props: ReactionBarProps): ReactionBarAPI {
-  const { reactions, onToggle, maxVisible, expanded = false } = props
+  const { reactions, onToggle, maxVisible, expanded = false, interactive = true } = props
   const strings: ReactionBarStrings = { ...defaultReactionBarStrings, ...props.strings }
 
   const idPrefix = props.idPrefix ?? generateId('rfr-reactions')
@@ -199,8 +204,7 @@ export function createReactionBar(props: ReactionBarProps): ReactionBarAPI {
 
   function getReactionAriaProps(reaction: Reaction): Record<string, string | number | boolean> {
     const props: Record<string, string | number | boolean> = {
-      role: 'button',
-      'aria-pressed': reaction.userReacted,
+      ...(interactive ? { role: 'button', 'aria-pressed': reaction.userReacted } : { role: 'img' }),
       'aria-label': strings.reactionSemantics(
         reactionLabel(reaction),
         reaction.count,

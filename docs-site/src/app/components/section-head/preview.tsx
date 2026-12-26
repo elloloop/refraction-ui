@@ -5,7 +5,7 @@ import { SectionHead } from '@refraction-ui/react-section-head'
 export default function Preview() {
   return (
     <SectionHead
-      as="h3"
+      headingLevel={3}
       className="w-72"
       style={
         {

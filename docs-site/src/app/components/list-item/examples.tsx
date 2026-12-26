@@ -5,7 +5,7 @@ import { ListItem, ListItemGroup, ListItemAction } from '@refraction-ui/react-li
 import { Badge } from '@refraction-ui/react-badge'
 import { cast, Face, Glyph, type CastMember } from '../cast'
 
-type Section = 'conversations' | 'picker' | 'multiselect' | 'density' | 'truncation'
+type Section = 'conversations' | 'links' | 'picker' | 'multiselect' | 'density' | 'truncation'
 
 const card = 'rounded-[var(--card-radius,var(--radius))] border border-border bg-card p-2'
 
@@ -81,7 +81,7 @@ function ConversationsExample() {
   return (
     <div className={`max-w-sm ${card}`}>
       <nav aria-label="Conversations">
-        <ListItemGroup context="navigation">
+        <ListItemGroup kind="navigation">
           {conversations.map((c) => (
             <ListItem
               key={c.id}
@@ -111,6 +111,26 @@ function ConversationsExample() {
   )
 }
 
+const SETTINGS = [
+  { title: 'Profile', subtitle: 'Your name and picture' },
+  { title: 'Notifications', subtitle: 'What reaches you, and when' },
+  { title: 'Billing', subtitle: 'Plans and invoices' },
+]
+
+function LinksExample() {
+  return (
+    <div className={`max-w-sm ${card}`}>
+      <nav aria-label="Settings">
+        <ListItemGroup kind="navigation">
+          {SETTINGS.map(({ title, subtitle }, index) => (
+            <ListItem key={title} title={title} subtitle={subtitle} href={`#${title.toLowerCase()}`} selected={index === 0} />
+          ))}
+        </ListItemGroup>
+      </nav>
+    </div>
+  )
+}
+
 function PickerExample() {
   const [reviewer, setReviewer] = React.useState<CastMember>('grace')
   return (
@@ -118,7 +138,7 @@ function PickerExample() {
       <p id="list-item-picker-label" className="px-3 pb-3 pt-2 text-sm font-medium text-foreground">
         Who should review this?
       </p>
-      <ListItemGroup context="listbox" aria-labelledby="list-item-picker-label">
+      <ListItemGroup kind="choice" aria-labelledby="list-item-picker-label">
         {PEOPLE.map((who) => (
           <ListItem
             key={who}
@@ -146,7 +166,7 @@ function MultiselectExample() {
           {invited.length} of {PEOPLE.length}
         </span>
       </p>
-      <ListItemGroup context="listbox" multiselectable aria-label="Invite people">
+      <ListItemGroup kind="choice" multiselectable aria-label="Invite people">
         {PEOPLE.map((who) => (
           <ListItem
             key={who}
@@ -171,7 +191,7 @@ function DensityExample() {
           <p className="px-3 py-2 text-xs font-medium text-muted-foreground">
             {density === 'compact' ? 'Compact' : 'Comfortable'}
           </p>
-          <ListItemGroup context="navigation">
+          <ListItemGroup kind="navigation">
             {CONVERSATIONS.slice(0, 3).map((c) => (
               <ListItem
                 key={c.id}
@@ -193,7 +213,7 @@ function DensityExample() {
 function TruncationExample() {
   return (
     <div className={`max-w-xs ${card}`}>
-      <ListItemGroup context="navigation">
+      <ListItemGroup kind="navigation">
         <ListItem
           leading={<Picture />}
           title="Platform, infrastructure and developer experience"
@@ -213,6 +233,8 @@ export function ListItemExamples({ section }: ListItemExamplesProps) {
   switch (section) {
     case 'conversations':
       return <ConversationsExample />
+    case 'links':
+      return <LinksExample />
     case 'picker':
       return <PickerExample />
     case 'multiselect':

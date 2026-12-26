@@ -86,7 +86,8 @@ const kanbanBoardProps = [
   {
     name: 'labels',
     type: 'Partial<KanbanLabels>',
-    description: 'Your own words, for a language other than English.',
+    description:
+      'Your own words, for a language other than English, such as `{ more: \'noch {count}\' }`. The type `KanbanLabels` names them all.',
   },
   {
     name: 'columnHeader',
@@ -103,6 +104,49 @@ const kanbanBoardProps = [
     name: 'className',
     type: 'string',
     description: 'Additional CSS classes for the board container.',
+  },
+]
+
+const kanbanColumnProps = [
+  {
+    name: 'def',
+    type: 'KanbanColumnDef',
+    description: 'The column: its `id`, `title`, and its `accent`, `note` and `limit` if it has any.',
+  },
+  {
+    name: 'count',
+    type: 'number',
+    description: 'The number beside the title. Left out, it is the number of cards inside.',
+  },
+  {
+    name: 'header / footer',
+    type: 'ReactNode',
+    description:
+      'What stands above the cards instead of the title and the number, and what stands below them instead of the button of `onAddCard`. In Astro these are slots.',
+  },
+  {
+    name: 'onAddCard',
+    type: '() => void',
+    description: 'Shows a button below the cards that adds one. In Astro: `addCard` and the event `rfr-kanban-add`.',
+  },
+  {
+    name: 'headingLevel / scrollCards / labels',
+    type: 'number / boolean / Partial<KanbanLabels>',
+    description: 'As on the board.',
+  },
+]
+
+const kanbanCardProps = [
+  {
+    name: 'accent',
+    type: 'string',
+    description: 'The color of the top edge of the card, any CSS color.',
+  },
+  {
+    name: 'clickable',
+    type: 'boolean',
+    description:
+      'Whether the card answers to the pointer. With an `onClick` it is a button, for the keyboard too. On by default on a board with `onCardClick`.',
   },
 ]
 
@@ -287,6 +331,13 @@ export default function KanbanBoardPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Props</h2>
         <PropsTable props={kanbanBoardProps} />
+        <h3 className="text-base font-semibold tracking-tight text-foreground">KanbanColumn</h3>
+        <p className="text-sm text-muted-foreground">
+          One column without a board, with <code className="text-xs bg-muted px-1 rounded-sm">KanbanCard</code> elements inside.
+        </p>
+        <PropsTable props={kanbanColumnProps} />
+        <h3 className="text-base font-semibold tracking-tight text-foreground">KanbanCard</h3>
+        <PropsTable props={kanbanCardProps} />
       </section>
     </div>
   )

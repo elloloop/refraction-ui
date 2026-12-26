@@ -157,9 +157,10 @@ function clientPoint(event: { clientX: number; clientY: number }): ImageViewerPo
   return { x: event.clientX, y: event.clientY }
 }
 
-function Icon({ children }: { children: React.ReactNode }) {
+function Icon({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
     <svg
+      className={className}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -177,8 +178,9 @@ const CloseIcon = () => <Icon><path d="M18 6 6 18M6 6l12 12" /></Icon>
 const ZoomInIcon = () => <Icon><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5M11 8v6M8 11h6" /></Icon>
 const ZoomOutIcon = () => <Icon><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5M8 11h6" /></Icon>
 const ResetIcon = () => <Icon><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></Icon>
-const PreviousIcon = () => <Icon><path d="m15 18-6-6 6-6" /></Icon>
-const NextIcon = () => <Icon><path d="m9 18 6-6-6-6" /></Icon>
+// Previous sits where a line of text starts, so the two arrows turn with it.
+const PreviousIcon = () => <Icon className="rtl:-scale-x-100"><path d="m15 18-6-6 6-6" /></Icon>
+const NextIcon = () => <Icon className="rtl:-scale-x-100"><path d="m9 18 6-6-6-6" /></Icon>
 const BrokenIcon = () => (
   <Icon>
     <path d="M21 13.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5l4-4 5 5 3-3 2 1.5 4-1.5V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v4" />
@@ -294,7 +296,8 @@ function ImageViewerBody({
   keyHandlerRef.current = (event) => {
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return
     if (isEditableTarget(event.target)) return
-    const action = getImageViewerKeyAction(event.key, { zoomed })
+    const rtl = getComputedStyle(event.currentTarget).direction === 'rtl'
+    const action = getImageViewerKeyAction(event.key, { zoomed, rtl })
     if (!action) return
     event.preventDefault()
     switch (action.type) {

@@ -8,6 +8,8 @@ export interface ChecklistItemData {
   checked?: boolean
   /** Optional additional description text. */
   description?: string
+  /** Whether the item takes no press and looks faded. Its tick still shows. */
+  disabled?: boolean
 }
 
 export interface ChecklistAPI {

@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../internal/focus_ring.dart';
 import '../internal/press_look.dart';
+import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
@@ -11,6 +12,10 @@ import '../theme/refraction_theme.dart';
 /// theme's tokens.
 class RefractionPaneHeaderStyle
     extends RefractionComponentStyle<RefractionPaneHeaderStyle> {
+  /// The height of the bar at the normal text size. Set in the theme, the panes
+  /// of a split view share it.
+  final double? height;
+
   /// The fill of the bar.
   final Color? background;
 
@@ -54,8 +59,12 @@ class RefractionPaneHeaderStyle
   /// The focus ring of a title that is a button.
   final Color? focusRingColor;
 
+  /// The time the fill of a title that is a button takes to change.
+  final Duration? duration;
+
   /// Creates a style. Everything is optional.
   const RefractionPaneHeaderStyle({
+    this.height,
     this.background,
     this.foreground,
     this.borderColor,
@@ -70,12 +79,14 @@ class RefractionPaneHeaderStyle
     this.titlePressedBackground,
     this.titleBorderRadius,
     this.focusRingColor,
+    this.duration,
   });
 
   @override
   RefractionPaneHeaderStyle merge(RefractionPaneHeaderStyle? other) {
     if (other == null) return this;
     return RefractionPaneHeaderStyle(
+      height: height ?? other.height,
       background: background ?? other.background,
       foreground: foreground ?? other.foreground,
       borderColor: borderColor ?? other.borderColor,
@@ -91,6 +102,7 @@ class RefractionPaneHeaderStyle
           titlePressedBackground ?? other.titlePressedBackground,
       titleBorderRadius: titleBorderRadius ?? other.titleBorderRadius,
       focusRingColor: focusRingColor ?? other.focusRingColor,
+      duration: duration ?? other.duration,
     );
   }
 }
@@ -145,9 +157,11 @@ class RefractionPaneHeader extends StatelessWidget {
   /// What a screen reader says that pressing the title does.
   final String? titleHint;
 
-  /// The height of the bar at the normal text size. Give neighbouring panes
-  /// the same one.
-  final double height;
+  final double? _height;
+
+  /// The height of this one bar at the normal text size. Without it, it is the
+  /// one of the [style] or the theme, or [defaultHeight].
+  double get height => _height ?? style?.height ?? defaultHeight;
 
   /// The title's heading level for a screen reader, from 1 to 6.
   final int headingLevel;
@@ -165,10 +179,11 @@ class RefractionPaneHeader extends StatelessWidget {
     this.actions = const [],
     this.onTitlePressed,
     this.titleHint,
-    this.height = defaultHeight,
+    double? height,
     this.headingLevel = 2,
     this.style,
-  }) : assert(height > 0, 'height must be more than 0'),
+  }) : _height = height,
+       assert(height == null || height > 0, 'height must be more than 0'),
        assert(
          headingLevel >= 1 && headingLevel <= 6,
          'headingLevel must be from 1 to 6',
@@ -188,14 +203,15 @@ class RefractionPaneHeader extends StatelessWidget {
         MediaQuery.textScalerOf(context).scale(textSize) / textSize;
 
     return Container(
-      height: height * math.max(1, textScale),
+      height:
+          (_height ?? style?.height ?? defaultHeight) * math.max(1, textScale),
       padding: EdgeInsets.symmetric(horizontal: padding),
       decoration: BoxDecoration(
         color: style?.background ?? colors.background,
         border: Border(
           bottom: BorderSide(
             color: style?.borderColor ?? colors.border,
-            width: style?.borderWidth ?? theme.borderWidth,
+            width: style?.borderWidth ?? theme.lineWidth,
           ),
         ),
       ),
@@ -241,33 +257,40 @@ class RefractionPaneHeader extends StatelessWidget {
     final theme = context.refractionTheme;
     final colors = theme.colors;
     final corners =
-        style?.titleBorderRadius ?? BorderRadius.circular(theme.radiusMd);
+        style?.titleBorderRadius ?? BorderRadius.circular(theme.radiusSm);
     final title = _buildTitle(context, style);
     final hoverFill = style?.titleHoverBackground ?? colors.muted;
     return PressLook(
       onPressed: onTitlePressed,
       semanticHint: titleHint,
-      builder: (context, hovered, focused, pressed) => Container(
-        constraints: const BoxConstraints(minHeight: _minTapTarget),
-        padding: EdgeInsets.symmetric(horizontal: padding),
-        decoration: BoxDecoration(
-          color: pressed
-              ? style?.titlePressedBackground ??
-                    PressLook.fill(hoverFill, colors.foreground)
-              : hovered
-              ? hoverFill
-              : null,
-          borderRadius: corners,
-        ),
+      builder: (context, hovered, focused, pressed) => DecoratedBox(
+        position: DecorationPosition.foreground,
         // Inside the edge: outside, it would touch the controls beside it.
-        foregroundDecoration: focusRing(
-          shown: focused,
-          color: style?.focusRingColor ?? colors.ring,
-          width: theme.focusRingWidth,
-          borderRadius: corners,
-          gap: -theme.focusRingWidth,
+        decoration:
+            focusRing(
+              shown: focused,
+              color: style?.focusRingColor ?? colors.ring,
+              width: theme.focusRingWidth,
+              borderRadius: corners,
+              gap: -theme.focusRingWidth,
+            ) ??
+            const BoxDecoration(),
+        child: AnimatedContainer(
+          duration: motionOf(context, style?.duration),
+          curve: theme.motionCurve,
+          constraints: const BoxConstraints(minHeight: _minTapTarget),
+          padding: EdgeInsets.symmetric(horizontal: padding),
+          decoration: BoxDecoration(
+            color: pressed
+                ? style?.titlePressedBackground ??
+                      PressLook.fill(hoverFill, colors.foreground)
+                : hovered
+                ? hoverFill
+                : hoverFill.withValues(alpha: 0),
+            borderRadius: corners,
+          ),
+          child: title,
         ),
-        child: title,
       ),
     );
   }
@@ -291,7 +314,7 @@ class RefractionPaneHeader extends StatelessWidget {
                     .copyWith(
                       color: foreground,
                       fontWeight: type.title.fontWeight,
-                      height: type.title.height,
+                      height: 20 / 14,
                     )
                     .merge(style?.titleStyle),
               ),
@@ -299,7 +322,10 @@ class RefractionPaneHeader extends StatelessWidget {
                 _line(
                   subtitle!,
                   type.caption
-                      .copyWith(color: theme.colors.mutedForeground)
+                      .copyWith(
+                        color: theme.colors.mutedForeground,
+                        height: 16 / 12,
+                      )
                       .merge(style?.subtitleStyle),
                 ),
             ],

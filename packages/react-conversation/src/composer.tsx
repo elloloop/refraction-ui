@@ -317,6 +317,8 @@ export const Composer = React.forwardRef<HTMLDivElement, ComposerProps>(
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    // The keys choose a word while one is being composed, as in Japanese.
+    if (e.nativeEvent.isComposing) return
     if (menuOpen) {
       if (e.key === 'ArrowDown') return (e.preventDefault(), setActive((a) => (a + 1) % items.length))
       if (e.key === 'ArrowUp') return (e.preventDefault(), setActive((a) => (a - 1 + items.length) % items.length))

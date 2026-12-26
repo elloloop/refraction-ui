@@ -3,12 +3,14 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
 import '../internal/announce.dart';
 import '../internal/button_colors.dart';
 import '../internal/button_look.dart';
 import '../internal/focus_ring.dart';
 import '../internal/frame_safe_notifier.dart';
 import '../internal/press_look.dart';
+import '../internal/theme_measures.dart';
 import '../theme/hsl_color.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
@@ -17,8 +19,11 @@ import 'button.dart';
 
 /// Scrolls a list to one of its items: the one with [key], or the one at
 /// [index] when the list has no keys.
-typedef RefractionScrollToItem =
-    void Function(Object? key, int index, {required bool animate});
+typedef RefractionScrollToItem = void Function(
+  Object? key,
+  int index, {
+  required bool animate,
+});
 
 /// Knows whether a list is at its newest item, and how many items came in
 /// while it was not.
@@ -327,6 +332,9 @@ class RefractionJumpToLatestStyle
   /// The room around the arrow and the text.
   final EdgeInsetsGeometry? padding;
 
+  /// The room between the arrow and the text.
+  final double? gap;
+
   /// The size of the arrow.
   final double? iconSize;
 
@@ -335,6 +343,11 @@ class RefractionJumpToLatestStyle
 
   /// The focus ring.
   final Color? focusRingColor;
+
+  /// How long the button takes to come and to go. Defaults to a third more
+  /// than [RefractionThemeData.motionDuration], and to nothing under reduced
+  /// motion.
+  final Duration? duration;
 
   /// Creates a style. Everything is optional.
   const RefractionJumpToLatestStyle({
@@ -348,9 +361,11 @@ class RefractionJumpToLatestStyle
     this.shadow,
     this.height,
     this.padding,
+    this.gap,
     this.iconSize,
     this.textStyle,
     this.focusRingColor,
+    this.duration,
   });
 
   @override
@@ -367,9 +382,11 @@ class RefractionJumpToLatestStyle
       shadow: shadow ?? other.shadow,
       height: height ?? other.height,
       padding: padding ?? other.padding,
+      gap: gap ?? other.gap,
       iconSize: iconSize ?? other.iconSize,
       textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
       focusRingColor: focusRingColor ?? other.focusRingColor,
+      duration: duration ?? other.duration,
     );
   }
 }
@@ -384,7 +401,7 @@ class RefractionJumpToLatest extends StatefulWidget {
   final RefractionJumpToLatestController controller;
 
   /// Where a press goes.
-  final RefractionJumpTarget target;
+  final RefractionJumpTarget jumpTo;
 
   /// The words on the button when nothing new came in.
   final String latestLabel;
@@ -408,13 +425,18 @@ class RefractionJumpToLatest extends StatefulWidget {
   const RefractionJumpToLatest({
     super.key,
     required this.controller,
-    this.target = RefractionJumpTarget.latest,
+    RefractionJumpTarget jumpTo = RefractionJumpTarget.latest,
     this.latestLabel = 'Jump to latest',
     this.formatNewCount = _newMessages,
     this.formatAnnouncement,
     this.announceDelay = const Duration(seconds: 1),
     this.style,
-  });
+    @Deprecated('Use jumpTo') RefractionJumpTarget? target,
+  }) : jumpTo = target ?? jumpTo;
+
+  /// The old name of [jumpTo].
+  @Deprecated('Use jumpTo')
+  RefractionJumpTarget get target => jumpTo;
 
   static String _newMessages(int count) =>
       count == 1 ? '1 new message' : '$count new messages';
@@ -467,7 +489,7 @@ class _RefractionJumpToLatestState extends State<RefractionJumpToLatest> {
 
   void _jump() {
     final animate = !MediaQuery.disableAnimationsOf(context);
-    switch (widget.target) {
+    switch (widget.jumpTo) {
       case RefractionJumpTarget.latest:
         widget.controller.jump(animate: animate);
       case RefractionJumpTarget.firstUnread:
@@ -509,13 +531,16 @@ class _RefractionJumpToLatestState extends State<RefractionJumpToLatest> {
             : Color.lerp(background, colors.foreground, 0.2)!);
     final borderColor = style?.borderColor ?? face.border;
     final borderWidth =
-        style?.borderWidth ?? button?.borderWidth ?? theme.borderWidth;
+        style?.borderWidth ?? button?.borderWidth ?? theme.lineWidth;
     final ringColor =
         style?.focusRingColor ?? button?.focusRingColor ?? colors.ring;
     final count = widget.controller.newCount;
     final visible = !widget.controller.atEnd;
     final still = MediaQuery.disableAnimationsOf(context);
-    final duration = motionOf(context);
+    final duration = motionOf(
+      context,
+      style?.duration ?? theme.motionDuration * (4 / 3),
+    );
 
     return IgnorePointer(
       ignoring: !visible,
@@ -523,14 +548,16 @@ class _RefractionJumpToLatestState extends State<RefractionJumpToLatest> {
         excluding: !visible,
         child: ExcludeSemantics(
           excluding: !visible,
-          child: AnimatedSlide(
-            offset: Offset(0, visible || still ? 0 : 0.2),
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(end: visible || still ? 0 : 8),
             duration: duration,
-            curve: theme.motionCurve,
+            curve: Curves.easeOut,
+            builder: (context, down, child) =>
+                Transform.translate(offset: Offset(0, down), child: child),
             child: AnimatedOpacity(
               opacity: visible ? 1 : 0,
               duration: duration,
-              curve: theme.motionCurve,
+              curve: Curves.easeOut,
               child: PressLook(
                 onPressed: _jump,
                 builder: (context, hovered, focused, pressed) => Semantics(
@@ -554,8 +581,12 @@ class _RefractionJumpToLatestState extends State<RefractionJumpToLatest> {
                       borderRadius:
                           style?.borderRadius ??
                           BorderRadius.circular(theme.radiusPill),
-                      border: borderColor != null && borderWidth > 0
-                          ? Border.all(color: borderColor, width: borderWidth)
+                      // An outline that is not seen takes its room too.
+                      border: borderWidth > 0
+                          ? Border.all(
+                              color: borderColor ?? Colors.transparent,
+                              width: borderWidth,
+                            )
                           : null,
                       boxShadow: [
                         ...?style?.shadow ?? theme.elevationMd,
@@ -571,7 +602,7 @@ class _RefractionJumpToLatestState extends State<RefractionJumpToLatest> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       mainAxisAlignment: MainAxisAlignment.center,
-                      spacing: 6,
+                      spacing: style?.gap ?? 6,
                       children: [
                         Icon(
                           Icons.arrow_downward,

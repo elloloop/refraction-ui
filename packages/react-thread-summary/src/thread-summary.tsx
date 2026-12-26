@@ -5,9 +5,11 @@ import {
   threadSummaryClass,
   threadSummaryAvatarsVariants,
   threadSummaryAvatarClass,
+  threadSummaryTextClass,
   threadSummaryLabelClass,
   threadSummaryDetailClass,
   type ThreadSummaryAvatar,
+  type ThreadSummaryParticipant,
 } from '@refraction-ui/thread-summary'
 import {
   Avatar,
@@ -18,7 +20,7 @@ import {
 } from '@refraction-ui/react-avatar'
 import { cn } from '@refraction-ui/shared'
 
-export type { ThreadSummaryAvatar }
+export type { ThreadSummaryAvatar, ThreadSummaryParticipant }
 
 /** Size of each replier avatar; the same scale as `Avatar`'s `size`. */
 export type ThreadSummaryAvatarSize = AvatarSize
@@ -28,13 +30,15 @@ const DEFAULT_AVATAR_SIZE: ThreadSummaryAvatarSize = 'xs'
 
 export interface ThreadSummaryProps
   extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'type'> {
-  /** Repliers, shown as a stacked, decorative avatar row (first `maxAvatars`). */
-  avatars?: ThreadSummaryAvatar[]
+  /** Who wrote in the thread, the most important first. The first `maxAvatars` are shown as a stack of faces, which is decoration. */
+  participants?: ThreadSummaryParticipant[]
+  /** @deprecated Use `participants`. */
+  avatars?: ThreadSummaryParticipant[]
   /** Visible summary, e.g. "12 replies". */
   label: string
   /** Secondary text, e.g. "Last reply 2 h ago". */
   detail?: string
-  /** Opens the thread. Called on click and on Enter/Space (native button). */
+  /** Opens the thread, as `onClick` does, which runs first and can stop it. */
   onTap?: (event: React.MouseEvent<HTMLButtonElement>) => void
   /** Accessible name override. Defaults to `label` + `detail`. */
   semanticLabel?: string
@@ -50,14 +54,15 @@ export interface ThreadSummaryProps
  *
  * The whole line is a single native `<button>`: the replier avatars are
  * decorative (`aria-hidden`) and the accessible name comes from
- * `semanticLabel`, or `label` + `detail`. The row `flex-wrap`s so the detail
- * moves onto a second line on narrow rows instead of overflowing. Avatars are
+ * `semanticLabel`, or `label` + `detail`. In a narrow row the detail goes to a second
+ * line, under the count. Avatars are
  * rendered with `Avatar` from `@refraction-ui/react-avatar`.
  */
 export const ThreadSummary = React.forwardRef<HTMLButtonElement, ThreadSummaryProps>(
   function ThreadSummary(
     {
       avatars,
+      participants = avatars,
       label,
       detail,
       onTap,
@@ -70,12 +75,12 @@ export const ThreadSummary = React.forwardRef<HTMLButtonElement, ThreadSummaryPr
     },
     ref,
   ) {
-    const visible = getThreadSummaryVisibleAvatars(avatars, maxAvatars)
+    const visible = getThreadSummaryVisibleAvatars(participants, maxAvatars)
     const api = createThreadSummary({
       label,
       detail,
       semanticLabel,
-      avatarCount: avatars?.length ?? 0,
+      avatarCount: participants?.length ?? 0,
     })
 
     const handleClick = (event: React.MouseEvent<HTMLButtonElement>) => {
@@ -108,14 +113,16 @@ export const ThreadSummary = React.forwardRef<HTMLButtonElement, ThreadSummaryPr
             ))}
           </span>
         )}
-        <span className={threadSummaryLabelClass} data-slot="thread-summary-label">
-          {label}
-        </span>
-        {detail && (
-          <span className={threadSummaryDetailClass} data-slot="thread-summary-detail">
-            {detail}
+        <span className={threadSummaryTextClass}>
+          <span className={threadSummaryLabelClass} data-slot="thread-summary-label">
+            {label}
           </span>
-        )}
+          {detail && (
+            <span className={threadSummaryDetailClass} data-slot="thread-summary-detail">
+              {detail}
+            </span>
+          )}
+        </span>
       </button>
     )
   },

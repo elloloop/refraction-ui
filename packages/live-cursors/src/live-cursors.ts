@@ -62,6 +62,40 @@ export function assignCursorColor(id: string, index?: number): string {
   return CURSOR_COLORS[hash % CURSOR_COLORS.length]
 }
 
+/**
+ * The color of each cursor, in the order of the list. A person's own `color`
+ * wins. Everybody else gets the free palette color nearest to their place in the
+ * list, or the least used one once all are taken.
+ *
+ * `remembered` holds the color of everybody seen so far, by `id`. Pass the same
+ * map each time, and people keep their color while others come and go, and get
+ * it back when they return.
+ */
+export function assignCursorColors(
+  cursors: readonly Pick<CursorData, 'id' | 'color'>[],
+  remembered: Map<string, string> = new Map(),
+): string[] {
+  const uses = new Map(CURSOR_COLORS.map((color) => [color, 0]))
+  const take = (color: string) => uses.set(color, (uses.get(color) ?? 0) + 1)
+
+  // Who has a color comes first, so that nobody new is given it.
+  const kept = cursors.map(({ id, color }) => color ?? remembered.get(id))
+  for (const color of kept) if (color !== undefined) take(color)
+
+  return cursors.map(({ id }, index) => {
+    const own = kept[index]
+    if (own !== undefined) return own
+    let free = assignCursorColor(id, index)
+    for (let step = 1; step < CURSOR_COLORS.length; step++) {
+      const next = assignCursorColor(id, index + step)
+      if ((uses.get(next) ?? 0) < (uses.get(free) ?? 0)) free = next
+    }
+    take(free)
+    remembered.set(id, free)
+    return free
+  })
+}
+
 export interface LiveCursorsAPI {
   /** ARIA attributes to spread on the overlay container. */
   ariaProps: Record<string, string | number | boolean>

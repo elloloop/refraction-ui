@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 
 import '../internal/clock_text.dart';
 import '../internal/focus_ring.dart';
+import '../internal/spinner_ring.dart';
+import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'button.dart';
@@ -80,6 +82,9 @@ class RefractionVoiceNoteStyle
   /// The surface.
   final Color? background;
 
+  /// The text on the surface: the speed, where [speedColor] says nothing.
+  final Color? foreground;
+
   /// The outline.
   final Color? borderColor;
 
@@ -95,10 +100,12 @@ class RefractionVoiceNoteStyle
   /// The shadows around it. There are none by default.
   final List<BoxShadow>? shadow;
 
-  /// The room around the player.
+  /// The room around the player. Defaults to 8; the play button is drawn 4
+  /// inside the room a finger has for it, so it stands 12 off the edge.
   final EdgeInsetsGeometry? padding;
 
-  /// The room between the buttons and the waveform.
+  /// The room between the buttons and the waveform. Defaults to 8, with those 4
+  /// beside it.
   final double? gap;
 
   /// The width at which it stops growing. Defaults to 384.
@@ -125,7 +132,8 @@ class RefractionVoiceNoteStyle
   /// The words of a note that cannot be played, and their icon.
   final Color? errorColor;
 
-  /// The words of the speed button. Defaults to those of a ghost button.
+  /// The words of the speed button. Defaults to [foreground], and then to those
+  /// of a ghost button.
   final Color? speedColor;
 
   /// The line under the waveform, on top of the theme's caption. Its color is
@@ -135,6 +143,7 @@ class RefractionVoiceNoteStyle
   /// Creates a style. Everything is optional.
   const RefractionVoiceNoteStyle({
     this.background,
+    this.foreground,
     this.borderColor,
     this.errorBorderColor,
     this.borderWidth,
@@ -159,6 +168,7 @@ class RefractionVoiceNoteStyle
     if (other == null) return this;
     return RefractionVoiceNoteStyle(
       background: background ?? other.background,
+      foreground: foreground ?? other.foreground,
       borderColor: borderColor ?? other.borderColor,
       errorBorderColor: errorBorderColor ?? other.errorBorderColor,
       borderWidth: borderWidth ?? other.borderWidth,
@@ -198,10 +208,12 @@ class RefractionVoiceNoteStyle
 ///   onPlay: player.play,
 ///   onPause: player.pause,
 ///   onSeek: player.seek,
+///   onPlaybackRateChanged: player.setSpeed,
 /// )
 /// ```
 class RefractionVoiceNote extends StatefulWidget {
-  /// The loudness along the note, each from 0 to 1, in any number.
+  /// The loudness along the note, each from 0 to 1, in any number; about 60
+  /// look best. Without any the waveform is a row of dots.
   final List<double> samples;
 
   /// Where playback is.
@@ -222,14 +234,30 @@ class RefractionVoiceNote extends StatefulWidget {
   /// Moves playback.
   final ValueChanged<Duration> onSeek;
 
-  /// The speed, when the app keeps it. Without it the player does.
-  final double? rate;
+  /// The speed, when the app keeps it. Without it the player does, from
+  /// [initialPlaybackRate] on.
+  final double? playbackRate;
+
+  /// The speed to start with, when the app does not keep it.
+  final double initialPlaybackRate;
+
+  /// The speeds the speed button goes through, and then from the start again.
+  final List<double> playbackRates;
+
+  /// Called with the next of [playbackRates]. Set the player to it.
+  final ValueChanged<double>? onPlaybackRateChanged;
+
+  /// The speed, when the app keeps it.
+  @Deprecated('Use playbackRate')
+  double? get rate => playbackRate;
 
   /// The speeds the speed button goes through.
-  final List<double> rates;
+  @Deprecated('Use playbackRates')
+  List<double> get rates => playbackRates;
 
-  /// Called with the next speed. Set the player to it.
-  final ValueChanged<double>? onRateChanged;
+  /// Called with the next speed.
+  @Deprecated('Use onPlaybackRateChanged')
+  ValueChanged<double>? get onRateChanged => onPlaybackRateChanged;
 
   /// The words the player shows and says.
   final RefractionVoiceNoteLabels labels;
@@ -250,12 +278,19 @@ class RefractionVoiceNote extends StatefulWidget {
     this.status = RefractionVoiceNoteStatus.idle,
     this.position = Duration.zero,
     this.duration,
-    this.rate,
-    this.rates = const [1, 1.5, 2],
-    this.onRateChanged,
+    double? playbackRate,
+    this.initialPlaybackRate = 1,
+    List<double>? playbackRates,
+    ValueChanged<double>? onPlaybackRateChanged,
+    @Deprecated('Use playbackRate') double? rate,
+    @Deprecated('Use playbackRates') List<double>? rates,
+    @Deprecated('Use onPlaybackRateChanged')
+    ValueChanged<double>? onRateChanged,
     this.labels = const RefractionVoiceNoteLabels(),
     this.style,
-  });
+  }) : playbackRate = playbackRate ?? rate,
+       playbackRates = playbackRates ?? rates ?? const [1, 1.5, 2],
+       onPlaybackRateChanged = onPlaybackRateChanged ?? onRateChanged;
 
   @override
   State<RefractionVoiceNote> createState() => _RefractionVoiceNoteState();
@@ -271,11 +306,11 @@ class _RefractionVoiceNoteState extends State<RefractionVoiceNote> {
   /// on through a pause.
   static const _silence = 0.1;
 
-  double? _rate;
+  late double _rate = widget.initialPlaybackRate;
   bool _focused = false;
 
   double get _speed {
-    final rate = widget.rate ?? _rate ?? 1;
+    final rate = widget.playbackRate ?? _rate;
     return rate.isFinite && rate > 0 ? rate : 1;
   }
 
@@ -294,13 +329,13 @@ class _RefractionVoiceNoteState extends State<RefractionVoiceNote> {
       _length > Duration.zero;
 
   void _nextRate() {
-    final rates = widget.rates;
+    final rates = widget.playbackRates;
     // A speed that is not in the list starts the list again.
     final next = rates.isEmpty
         ? 1.0
         : rates[(rates.indexOf(_speed) + 1) % rates.length];
     setState(() => _rate = next);
-    widget.onRateChanged?.call(next);
+    widget.onPlaybackRateChanged?.call(next);
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
@@ -407,7 +442,6 @@ class _RefractionVoiceNoteState extends State<RefractionVoiceNote> {
                   color: style?.focusRingColor ?? colors.ring,
                   width: theme.focusRingWidth,
                   borderRadius: BorderRadius.circular(theme.radiusSm),
-                  gap: 0,
                 ),
                 child: Opacity(
                   opacity: enabled ? 1 : theme.disabledOpacity,
@@ -488,11 +522,10 @@ class _RefractionVoiceNoteState extends State<RefractionVoiceNote> {
         .merge(style?.timeStyle)
         .copyWith(color: failed ? errorColor : timeColor);
     final gap = style?.gap ?? theme.spacingSm;
-    final borderWidth = style?.borderWidth ?? theme.borderWidth;
+    final borderWidth = style?.borderWidth ?? theme.lineWidth;
     final speed = _speed;
     final speedText =
         '${speed == speed.roundToDouble() ? speed.round() : speed}×';
-    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
     return Semantics(
       container: true,
@@ -508,7 +541,8 @@ class _RefractionVoiceNoteState extends State<RefractionVoiceNote> {
           border: borderWidth > 0
               ? Border.all(
                   color: failed
-                      ? style?.errorBorderColor ?? colors.destructive
+                      ? style?.errorBorderColor ??
+                            colors.destructiveText.withValues(alpha: 0.5)
                       : style?.borderColor ?? colors.border,
                   width: borderWidth,
                 )
@@ -552,9 +586,9 @@ class _RefractionVoiceNoteState extends State<RefractionVoiceNote> {
                       size: RefractionButtonSize.sm,
                       onPressed: failed ? null : _nextRate,
                       style: RefractionButtonStyle(
-                        foreground: style?.speedColor,
+                        foreground: style?.speedColor ?? style?.foreground,
                       ),
-                      child: Text(speedText),
+                      child: Text(speedText, textDirection: TextDirection.ltr),
                     ),
                   ),
                 ),
@@ -575,25 +609,21 @@ class _RefractionVoiceNoteState extends State<RefractionVoiceNote> {
                           // when the words wrap.
                           SizedBox(
                             height:
-                                MediaQuery.textScalerOf(
-                                  context,
-                                ).scale(small.fontSize ?? 12) *
+                                MediaQuery.textScalerOf(context)
+                                    .scale(small.fontSize ?? 12) *
                                 (small.height ?? 1.3),
                             child: Center(
                               child: failed
                                   ? Icon(
-                                      Icons.error_outline,
-                                      size: 14,
+                                      Icons.error,
+                                      size: 12,
                                       color: errorColor,
                                     )
-                                  : SizedBox.square(
-                                      dimension: 12,
-                                      child: ExcludeSemantics(
-                                        child: CircularProgressIndicator(
-                                          value: reduceMotion ? 0.75 : null,
-                                          strokeWidth: 2,
-                                          color: timeColor,
-                                        ),
+                                  : SpinnerRing(
+                                      size: 12,
+                                      color: timeColor,
+                                      trackColor: timeColor.withValues(
+                                        alpha: timeColor.a * 0.25,
                                       ),
                                     ),
                             ),

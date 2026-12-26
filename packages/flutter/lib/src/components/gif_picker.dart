@@ -4,7 +4,9 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+
 import '../internal/announce.dart';
+import '../internal/label_tooltip.dart';
 import '../internal/menu_look.dart';
 import '../internal/pressable.dart';
 import '../internal/roving_grid.dart';
@@ -40,7 +42,8 @@ class RefractionGifItem {
   /// What is seen in it, for a screen reader.
   final String? alt;
 
-  /// The name of the GIF, for a screen reader when there is no [alt].
+  /// The name of the GIF, in a tooltip, and for a screen reader when there is
+  /// no [alt].
   final String? title;
 
   /// A few words on the GIF, such as "In review".
@@ -210,6 +213,12 @@ class RefractionGifPickerStyle
   /// The room between the edge and the content, and between the parts.
   final double? padding;
 
+  /// The most height the results take before they scroll.
+  final double? maxHeight;
+
+  /// The least height of the results, so that little moves when there are none.
+  final double? minHeight;
+
   /// The room between two GIFs.
   final double? itemGap;
 
@@ -228,6 +237,8 @@ class RefractionGifPickerStyle
     this.search,
     this.badge,
     this.padding,
+    this.maxHeight,
+    this.minHeight,
     this.itemGap,
     this.itemBorderRadius,
     this.hoverColor,
@@ -242,6 +253,8 @@ class RefractionGifPickerStyle
       search: search?.merge(other.search) ?? other.search,
       badge: badge?.merge(other.badge) ?? other.badge,
       padding: padding ?? other.padding,
+      maxHeight: maxHeight ?? other.maxHeight,
+      minHeight: minHeight ?? other.minHeight,
       itemGap: itemGap ?? other.itemGap,
       itemBorderRadius: itemBorderRadius ?? other.itemBorderRadius,
       hoverColor: hoverColor ?? other.hoverColor,
@@ -303,10 +316,14 @@ class RefractionGifPicker extends StatefulWidget {
   /// The tab shown. Give it to control the tabs; otherwise the picker keeps it.
   final RefractionGifTab? tab;
 
+  /// The tab shown at first, where [tab] is left out. By default the first of
+  /// [tabs].
+  final RefractionGifTab? initialTab;
+
   /// Called with the tab that the reader chooses.
   final ValueChanged<RefractionGifTab>? onTabChanged;
 
-  /// The tabs, in order. The first is shown at first.
+  /// The tabs, in order. One alone is not shown as a tab.
   final List<RefractionGifTab> tabs;
 
   /// The words in the search box at first. [results] are already for them.
@@ -317,6 +334,10 @@ class RefractionGifPicker extends StatefulWidget {
 
   /// How many GIFs are side by side.
   final int columns;
+
+  /// Whether everyone sees pictures that do not move. By default those who
+  /// asked for less motion do.
+  final bool? reducedMotion;
 
   /// The words of the picker.
   final RefractionGifPickerLabels labels;
@@ -331,7 +352,8 @@ class RefractionGifPicker extends StatefulWidget {
   final RefractionGifPickerSize size;
 
   /// The height of the results at most.
-  final double maxResultsHeight;
+  @Deprecated('Use RefractionGifPickerStyle.maxHeight')
+  final double? maxResultsHeight;
 
   /// The look of this one picker. What it leaves out comes from the
   /// [RefractionGifPickerStyle] of the theme, and then from its tokens.
@@ -348,16 +370,18 @@ class RefractionGifPicker extends StatefulWidget {
     this.status = RefractionGifStatus.ready,
     this.onRetry,
     this.tab,
+    this.initialTab,
     this.onTabChanged,
     this.tabs = RefractionGifTab.values,
     this.initialQuery = '',
     this.debounce = const Duration(milliseconds: 300),
     this.columns = 3,
+    this.reducedMotion,
     this.labels = const RefractionGifPickerLabels(),
     this.emptyState,
     this.attribution,
     this.size = RefractionGifPickerSize.md,
-    this.maxResultsHeight = 320,
+    @Deprecated('Use RefractionGifPickerStyle.maxHeight') this.maxResultsHeight,
     this.style,
   }) : assert(tabs.length > 0, 'a picker needs a tab'),
        assert(columns > 0, 'a picker needs a column');
@@ -372,20 +396,20 @@ class _RefractionGifPickerState extends State<RefractionGifPicker> {
   /// The room around the GIFs, so that a focus ring is not cut off.
   static const double _ringRoom = 2;
 
-  /// The least height of the results, so that little moves when there are none.
-  static const double _minResultsHeight = 160;
-
   late final _query = TextEditingController(text: widget.initialQuery);
   final _scroll = ScrollController();
   final _focus = RovingGridFocus();
-  late RefractionGifTab _tab = widget.tabs.first;
+  late RefractionGifTab _tab = widget.initialTab ?? widget.tabs.first;
   late List<RefractionGifItem> _items = _unique(widget.results);
   Timer? _typing;
 
   /// The search that the results are for.
   late (String, RefractionGifTab) _searched = _search;
 
-  RefractionGifTab get _shownTab => widget.tab ?? _tab;
+  RefractionGifTab get _shownTab {
+    final tab = widget.tab ?? _tab;
+    return widget.tabs.contains(tab) ? tab : widget.tabs.first;
+  }
 
   String get _words => _query.text.trim().replaceAll(RegExp(r'\s+'), ' ');
 
@@ -479,7 +503,14 @@ class _RefractionGifPickerState extends State<RefractionGifPicker> {
     return MenuStyleScope(
       style: style?.menu,
       child: Builder(
-        builder: (context) => _picker(_Look(MenuLook.of(context), style)),
+        builder: (context) => _picker(
+          _Look(
+            MenuLook.of(context),
+            style,
+            // ignore: deprecated_member_use_from_same_package
+            maxHeight: widget.maxResultsHeight,
+          ),
+        ),
       ),
     );
   }
@@ -515,17 +546,19 @@ class _RefractionGifPickerState extends State<RefractionGifPicker> {
                 ),
               ),
               if (widget.tabs.length > 1)
-                RefractionSegmentedControl<RefractionGifTab>(
-                  value: _shownTab,
-                  onValueChange: _onTab,
-                  size: RefractionSegmentedControlSize.sm,
-                  items: [
-                    for (final tab in widget.tabs)
-                      RefractionSegmentedControlItem(
-                        value: tab,
-                        label: labels.tab(tab),
-                      ),
-                  ],
+                SizedBox(
+                  width: double.infinity,
+                  child: RefractionSegmentedControl<RefractionGifTab>(
+                    value: _shownTab,
+                    onChanged: _onTab,
+                    items: [
+                      for (final tab in widget.tabs)
+                        RefractionSegmentedControlItem(
+                          value: tab,
+                          label: labels.tab(tab),
+                        ),
+                    ],
+                  ),
                 ),
               Semantics(
                 container: true,
@@ -535,21 +568,23 @@ class _RefractionGifPickerState extends State<RefractionGifPicker> {
                 value: _statusText(widget),
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
-                    minHeight: math.min(
-                      _minResultsHeight,
-                      widget.maxResultsHeight,
-                    ),
-                    maxHeight: widget.maxResultsHeight,
+                    minHeight: look.minHeight,
+                    maxHeight: look.maxHeight,
                   ),
                   child: _body(look),
                 ),
               ),
               if (widget.attribution != null)
-                Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: DefaultTextStyle(
-                    style: look.quiet,
-                    child: widget.attribution!,
+                Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: look.theme.spacingXs,
+                  ),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: DefaultTextStyle(
+                      style: look.quiet,
+                      child: widget.attribution!,
+                    ),
                   ),
                 ),
             ],
@@ -682,7 +717,7 @@ class _RefractionGifPickerState extends State<RefractionGifPicker> {
         shrinkWrap: true,
         // The GIF below is always built, however tall this one is.
         scrollCacheExtent: ScrollCacheExtent.pixels(
-          math.max(widget.maxResultsHeight * 2, 640),
+          math.max(look.maxHeight * 2, 640),
         ),
         slivers: [
           SliverPadding(
@@ -734,11 +769,12 @@ class _RefractionGifPickerState extends State<RefractionGifPicker> {
     final item = _items[index];
     final badge = item.badge?.trim() ?? '';
     final room = look.theme.spacingXs;
-    final image = MediaQuery.disableAnimationsOf(context)
-        ? item.preview
-        : item.animated ?? item.preview;
+    final still =
+        widget.reducedMotion ?? MediaQuery.disableAnimationsOf(context);
+    final image = still ? item.preview : item.animated ?? item.preview;
+    final title = item.title?.trim() ?? '';
 
-    return Pressable(
+    final cell = Pressable(
       focusNode: _focus[index],
       onPressed: () => widget.onSelected(item),
       builder: (context, hovered, focused) => Semantics(
@@ -799,21 +835,25 @@ class _RefractionGifPickerState extends State<RefractionGifPicker> {
         ),
       ),
     );
+    return title.isEmpty ? cell : LabelTooltip(label: title, child: cell);
   }
 }
 
 /// What a picker is drawn with.
 class _Look {
-  _Look(this.menu, this.style);
+  _Look(this.menu, this.style, {double? maxHeight})
+    : maxHeight = maxHeight ?? style?.maxHeight ?? 320;
 
   final MenuLook menu;
   final RefractionGifPickerStyle? style;
+  final double maxHeight;
 
+  double get minHeight => math.min(style?.minHeight ?? 160, maxHeight);
   RefractionThemeData get theme => menu.theme;
   double get padding => style?.padding ?? theme.spacingSm;
   double get itemGap => style?.itemGap ?? theme.spacingXs;
   BorderRadius get itemBorderRadius =>
-      style?.itemBorderRadius ?? BorderRadius.circular(theme.radiusMd);
+      style?.itemBorderRadius ?? BorderRadius.circular(theme.radiusSm);
   Color get hoverColor =>
       style?.hoverColor ?? theme.colors.foreground.withValues(alpha: 0.09);
 
@@ -833,6 +873,7 @@ class _Look {
     final own = RefractionBadgeStyle(
       background: theme.colors.background,
       foreground: theme.colors.foreground,
+      shadow: theme.elevationSm,
     );
     return style?.badge?.merge(own) ?? own;
   }

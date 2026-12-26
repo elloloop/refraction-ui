@@ -1,9 +1,12 @@
 ---
-import { tableRowClass } from '@refraction-ui/table'
+import { tableRowVariants } from '@refraction-ui/table'
 import { cn } from '@refraction-ui/shared'
 
-interface Props extends astroHTML.JSX.HTMLAttributes {}
-const { class: className, ...rest } = Astro.props
+interface Props extends astroHTML.JSX.HTMLAttributes {
+  /** Whether the row is one of those chosen: it is filled, and a screen reader is told. */
+  selected?: boolean
+}
+const { selected, class: className, ...rest } = Astro.props
 ---
 
-<tr class={cn(tableRowClass, className)} {...{ 'data-slot': 'table-row', ...rest }}><slot /></tr>
+<tr aria-selected={selected} class={cn(tableRowVariants({ selected: selected ? 'true' : 'false' }), className)} {...{ 'data-slot': 'table-row', ...rest }}><slot /></tr>

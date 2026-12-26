@@ -141,6 +141,19 @@ describe('PresenceIndicator (React) – sizes', () => {
   })
 })
 
+describe('PresenceIndicator (React) – attributes', () => {
+  it('passes on the other attributes of a span', () => {
+    const html = renderToString(
+      <PresenceIndicator
+        status="online"
+        id="ada"
+        style={{ '--rfr-presence-indicator-online-bg': 'teal' } as React.CSSProperties}
+      />,
+    )
+    expect(html).toMatch(/^<span[^>]* id="ada" style="--rfr-presence-indicator-online-bg:teal"/)
+  })
+})
+
 describe('PresenceIndicator (React) – package re-exports', () => {
   it('re-exports headless STATUS_COLORS and STATUS_LABELS maps', () => {
     expect(STATUS_COLORS.online).toBe('green')

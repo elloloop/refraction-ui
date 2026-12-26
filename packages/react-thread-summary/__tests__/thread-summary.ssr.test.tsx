@@ -33,7 +33,7 @@ function parse(html: string): HTMLElement {
 
 describe('ThreadSummary (SSR)', () => {
   it('renders the whole line as ONE button with no nested controls', () => {
-    const html = render({ avatars: people, label: '12 replies', detail: 'Last reply 2 h ago' })
+    const html = render({ participants: people, label: '12 replies', detail: 'Last reply 2 h ago' })
     expect((html.match(/<button/g) ?? []).length).toBe(1)
     expect(html).toContain('type="button"')
     expect(html).not.toContain('role="button"')
@@ -61,7 +61,7 @@ describe('ThreadSummary (SSR)', () => {
   })
 
   it('hides the avatar stack from assistive technology and caps it', () => {
-    const button = parse(render({ avatars: people, label: '4 replies' }))
+    const button = parse(render({ participants: people, label: '4 replies' }))
     const stack = button.querySelector('[data-slot="thread-summary-avatars"]')
     expect(stack?.getAttribute('aria-hidden')).toBe('true')
     expect(stack?.querySelectorAll('[data-slot="avatar"]')).toHaveLength(3)
@@ -73,7 +73,7 @@ describe('ThreadSummary (SSR)', () => {
   })
 
   it('honours maxAvatars and avatarSize', () => {
-    const button = parse(render({ avatars: people, label: 'x', maxAvatars: 4, avatarSize: 'sm' }))
+    const button = parse(render({ participants: people, label: 'x', maxAvatars: 4, avatarSize: 'sm' }))
     const avatars = button.querySelectorAll('[data-slot="avatar"]')
     expect(avatars).toHaveLength(4)
     expect(avatars[0].className).toContain('size-[var(--rfr-avatar-size-sm,2rem)]')
@@ -86,23 +86,27 @@ describe('ThreadSummary (SSR)', () => {
     expect(button.getAttribute('data-has-detail')).toBe('false')
   })
 
-  it('lays out as wrapping flex items so a narrow row breaks onto a second line', () => {
+  it('puts the detail under the count in a narrow row, beside the faces', () => {
     const button = parse(
-      render({ avatars: people, label: '12 replies', detail: 'Last reply 2 h ago', className: 'w-40' }),
+      render({ participants: people, label: '12 replies', detail: 'Last reply 2 h ago', className: 'w-40' }),
     )
-    expect(button.className).toContain('flex-wrap')
     expect(button.className).toContain('max-w-full')
     expect(button.className).toContain('w-40')
-    const items = Array.from(button.children).map((el) => el.getAttribute('data-slot'))
-    // Avatars, label and detail are separate siblings, so each can wrap.
-    expect(items).toEqual([
-      'thread-summary-avatars',
+    expect(button.children).toHaveLength(2)
+    const words = button.children[1]
+    expect(words.className).toContain('flex-wrap')
+    expect(Array.from(words.children).map((el) => el.getAttribute('data-slot'))).toEqual([
       'thread-summary-label',
       'thread-summary-detail',
     ])
     expect(button.querySelector('[data-slot="thread-summary-label"]')?.className).toContain(
       'break-words',
     )
+  })
+
+  it('takes the old name of its people', () => {
+    const button = parse(render({ avatars: people, label: '4 replies' }))
+    expect(button.querySelectorAll('[data-slot="avatar"]')).toHaveLength(3)
   })
 
   it('passes disabled through to the native button', () => {

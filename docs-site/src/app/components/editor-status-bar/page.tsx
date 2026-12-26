@@ -74,6 +74,12 @@ const segmentProps = [
     default: "'default'",
     description: 'How much it stands out.',
   },
+  {
+    name: 'quiet',
+    type: 'boolean',
+    default: 'false',
+    description: 'Whether a screen reader leaves out its changes, for one that changes with every key.',
+  },
 ]
 
 const usageCode = `import { EditorStatusBar } from '@refraction-ui/react'
@@ -86,7 +92,6 @@ interface EditorFooterProps {
 export function EditorFooter({ cursor, saved }: EditorFooterProps) {
   return (
     <EditorStatusBar
-      aria-live="off"
       line={cursor.line}
       col={cursor.col}
       indentation="Spaces: 4"
@@ -213,9 +218,10 @@ export default function EditorStatusBarPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Accessibility</h2>
         <p className="text-sm text-muted-foreground">
-          A screen reader says what changes in the bar. That suits a bar that says when the file is saved, and
-          is too much for one that follows the cursor: give that one <Code>aria-live=&quot;off&quot;</Code>, as
-          in the example.
+          A screen reader says what changes in the bar, such as that the file is saved. Where the cursor is it
+          leaves out: that changes with every key. Give a segment of your own that does the same{' '}
+          <Code>quiet</Code>. With <Code>aria-live=&quot;off&quot;</Code> the whole bar is only read when
+          somebody goes to it.
         </p>
       </section>
 

@@ -8,12 +8,6 @@ Widget infiniteCanvasDefaultUseCase(BuildContext context) {
     body: RefractionInfiniteCanvas(
       showGrid: true,
       showControls: true,
-      contentBounds: const CanvasBounds(
-        minX: 0,
-        minY: 0,
-        maxX: 1000,
-        maxY: 1000,
-      ),
       child: SizedBox(
         width: 1000,
         height: 1000,

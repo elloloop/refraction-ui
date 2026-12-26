@@ -6,5 +6,6 @@ export {
   type NavbarVariant,
   navbarTokens,
   navbarVariants,
+  navbarLinksCompactVariants,
   navLinkVariants,
 } from '@refraction-ui/navbar'

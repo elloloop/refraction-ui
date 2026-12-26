@@ -27,10 +27,14 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
+    "@refraction-ui/button": "workspace:*",
     "@refraction-ui/emoji-picker": "workspace:*",
+    "@refraction-ui/input": "workspace:*",
     "@refraction-ui/shared": "workspace:*"
   },
-  "devDependencies": {},
+  "devDependencies": {
+    "jsdom": "29.0.2"
+  },
   "sideEffects": false,
   "license": "MIT",
   "repository": {

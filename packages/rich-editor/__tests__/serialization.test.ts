@@ -932,3 +932,16 @@ describe('serialization', () => {
     })
   })
 })
+
+describe('fromHTML text and lists', () => {
+  const texts = (html: string) => fromHTML(html).blocks.map((block) => block.content.map((segment) => ('text' in segment ? segment.text : '')).join(''))
+
+  it('keeps an escaped entity as the text it was', () => {
+    expect(texts('<p>&amp;lt;b&amp;gt; &lt;i&gt; &amp;amp;</p>')).toEqual(['&lt;b&gt; <i> &amp;'])
+  })
+
+  it('reads every item of a list, and leaves one that never ends', () => {
+    expect(texts('<ul><li>one</li><li>two</li></ul>')).toEqual(['one', 'two'])
+    expect(texts('<ol><li>one</li><li>two</ol>')).toEqual(['one'])
+  })
+})

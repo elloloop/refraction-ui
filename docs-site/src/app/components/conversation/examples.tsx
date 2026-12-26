@@ -2,15 +2,17 @@
 
 import {
   Chat,
+  MessageList,
   useConversation,
   type ChatMessage,
   type ChatTransport,
   type ConversationConfig,
+  type MessageListItem,
 } from '@refraction-ui/react-conversation'
 import { siteFolder } from '../site-files'
 
 interface ConversationExamplesProps {
-  section: 'basic'
+  section: 'basic' | 'list'
 }
 
 const me = { id: 'me', name: 'You' }
@@ -118,12 +120,35 @@ const config: ConversationConfig = {
   },
 }
 
-export function ConversationExamples({ section }: ConversationExamplesProps) {
+function BasicExample() {
   const conversation = useConversation(config)
-  if (section !== 'basic') return null
   return (
     <div className="h-[38rem]">
       <Chat conversation={conversation} currentUserId="me" emojiArtwork twemojiBaseUrl={siteFolder('emoji')} />
     </div>
   )
+}
+
+const order: MessageListItem[] = [
+  { id: 'joined', role: 'system', content: 'You are talking to the shop' },
+  { id: 'question', role: 'user', content: 'Where is my order?', createdAt: new Date(2026, 0, 12, 9, 41) },
+  {
+    id: 'answer',
+    role: 'assistant',
+    authorName: 'Nora',
+    content: 'It left this morning and arrives tomorrow before noon.',
+    createdAt: new Date(2026, 0, 12, 9, 42),
+  },
+]
+
+function ListExample() {
+  return (
+    <div className="max-h-96 overflow-y-auto rounded-lg border">
+      <MessageList messages={order} isLoading aria-label="Messages" />
+    </div>
+  )
+}
+
+export function ConversationExamples({ section }: ConversationExamplesProps) {
+  return section === 'list' ? <ListExample /> : <BasicExample />
 }

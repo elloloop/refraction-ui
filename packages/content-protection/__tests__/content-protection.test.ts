@@ -1,6 +1,14 @@
 import { describe, it, expect } from 'vitest'
 import { createContentProtection, getWatermarkTile } from '../src/content-protection.js'
-import { contentProtectionVariants, watermarkVariants } from '../src/content-protection.styles.js'
+import {
+  contentProtectionAreaVariants,
+  contentProtectionContentVariants,
+  contentProtectionOverlayClass,
+  contentProtectionScrimClass,
+  contentProtectionTokens,
+  contentProtectionVariants,
+  watermarkVariants,
+} from '../src/content-protection.styles.js'
 
 describe('createContentProtection', () => {
   it('generates event handlers when enabled', () => {
@@ -69,6 +77,63 @@ describe('createContentProtection', () => {
   it('does not set data-protected when disabled', () => {
     const api = createContentProtection({ enabled: false })
     expect(api.dataAttributes['data-protected']).toBeUndefined()
+  })
+})
+
+describe('lock', () => {
+  it('is off until somebody locks the content', () => {
+    expect(createContentProtection().lock).toBeNull()
+    expect(createContentProtection().dataAttributes['data-locked']).toBeUndefined()
+  })
+
+  it('blurs the content and keeps the pointer out', () => {
+    const api = createContentProtection({ isLocked: true })
+    expect(api.lock).toEqual({ blurred: true, absorbing: true, style: { filter: 'blur(4px)' } })
+    expect(api.dataAttributes['data-locked']).toBe('true')
+  })
+
+  it('takes how strong the blur is, and leaves it out with 0', () => {
+    expect(createContentProtection({ isLocked: true, blurSigma: 9 }).lock!.style).toEqual({ filter: 'blur(9px)' })
+    const clear = createContentProtection({ isLocked: true, blurSigma: 0 }).lock!
+    expect(clear.blurred).toBe(false)
+    expect(clear.style).toBeUndefined()
+  })
+
+  it('lets the pointer through when asked to', () => {
+    expect(createContentProtection({ isLocked: true, absorbPointersWhenLocked: false }).lock!.absorbing).toBe(false)
+  })
+
+  it('is part of what `enabled` turns off', () => {
+    expect(createContentProtection({ isLocked: true, enabled: false }).lock).toBeNull()
+  })
+})
+
+describe('watermarkConfig', () => {
+  it('leaves the opacity to the custom property until a prop sets it', () => {
+    expect(createContentProtection({ watermarkText: 'Draft' }).watermarkConfig!.style).toBeUndefined()
+    const config = createContentProtection({ watermarkText: 'Draft', watermarkOpacity: 0.2, watermarkAngle: 30 }).watermarkConfig!
+    expect(config).toEqual({
+      text: 'Draft',
+      opacity: 0.2,
+      angle: 30,
+      style: { '--rfr-content-protection-watermark-opacity': '0.2' },
+    })
+  })
+})
+
+describe('contentProtectionTokens', () => {
+  it('reads every custom property it declares, with the fallback it declares', () => {
+    const classes = [
+      contentProtectionVariants(),
+      contentProtectionAreaVariants({ locked: 'true' }),
+      contentProtectionContentVariants({ locked: 'true', absorbing: 'true' }),
+      contentProtectionScrimClass,
+      contentProtectionOverlayClass,
+      watermarkVariants(),
+    ].join(' ')
+    for (const { variable, fallback } of Object.values(contentProtectionTokens.tokens)) {
+      expect(classes).toContain(`var(${variable},${fallback.replaceAll(' ', '_')})`)
+    }
   })
 })
 

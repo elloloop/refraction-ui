@@ -4,7 +4,7 @@ import * as React from 'react'
 import { TableOfContents } from '@refraction-ui/react-table-of-contents'
 
 interface TableOfContentsExamplesProps {
-  section: 'default'
+  section: 'default' | 'items'
 }
 
 export interface TableOfContentsDemoProps {
@@ -55,6 +55,24 @@ export function TableOfContentsExamples({ section }: TableOfContentsExamplesProp
     return (
       <div className="rounded-xl border border-border bg-card p-8">
         <TableOfContentsDemo id="example" />
+      </div>
+    )
+  }
+
+  if (section === 'items') {
+    return (
+      <div className="rounded-xl border border-border bg-card p-8">
+        <TableOfContents
+          aria-label="Chapters"
+          activeId="chapter-2"
+          items={[
+            { id: 'chapter-1', text: 'Before you begin' },
+            { id: 'chapter-2', text: 'Your first project' },
+            { id: 'chapter-2-files', text: 'Where the files go', level: 3 },
+            { id: 'chapter-3', text: 'Going live' },
+          ]}
+          className="w-60"
+        />
       </div>
     )
   }

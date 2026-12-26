@@ -1,0 +1,17 @@
+---
+import { sheetOverlayStyles } from '@refraction-ui/sheet'
+import { cn } from '@refraction-ui/shared'
+
+interface Props extends astroHTML.JSX.HTMLAttributes {}
+
+const { class: className, ...props } = Astro.props
+// The first attribute is read by dialog-parts.ts.
+---
+
+<div
+  data-rfr-sheet-overlay
+  class={cn(sheetOverlayStyles, className)}
+  {...{ hidden: true, ...props }}
+>
+  <slot />
+</div>

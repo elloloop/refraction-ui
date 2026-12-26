@@ -8,18 +8,17 @@ describe('createAccordion (single)', () => {
     expect(api.isOpen('a')).toBe(false)
   })
 
-  it('opens the toggled item and closes it only when collapsible', () => {
+  it('opens the toggled item and closes it again unless it is not collapsible', () => {
     const api = createAccordion()
     api.toggleItem('a')
     expect(api.getState().value).toBe('a')
-    // Not collapsible: re-toggling the open item keeps it open.
     api.toggleItem('a')
-    expect(api.getState().value).toBe('a')
+    expect(api.getState().value).toBe('')
 
-    const collapsible = createAccordion({ collapsible: true })
-    collapsible.toggleItem('a')
-    collapsible.toggleItem('a')
-    expect(collapsible.getState().value).toBe('')
+    const fixed = createAccordion({ collapsible: false })
+    fixed.toggleItem('a')
+    fixed.toggleItem('a')
+    expect(fixed.getState().value).toBe('a')
   })
 
   it('keeps only one item open at a time', () => {

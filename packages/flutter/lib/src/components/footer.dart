@@ -1,9 +1,12 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+
+import '../internal/even_grid.dart';
 import '../internal/focus_ring.dart';
 import '../internal/label_tooltip.dart';
 import '../internal/pressable.dart';
+import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
@@ -23,13 +26,14 @@ class RefractionFooterStyle
   /// The room around what the footer holds.
   final EdgeInsets? padding;
 
-  /// The width that what the footer holds never goes over.
+  /// The width that what the footer holds, with the room at its sides, never
+  /// goes over.
   final double? maxWidth;
 
   /// The room between columns, and between those and the last row.
   final double? gap;
 
-  /// The least width of a column.
+  /// The least width of a column. Two always fit side by side.
   final double? columnWidth;
 
   /// The titles of the columns, on top of the theme's text.
@@ -51,6 +55,9 @@ class RefractionFooterStyle
   /// is one of the foregrounds.
   final TextStyle? textStyle;
 
+  /// The time a change of color takes.
+  final Duration? duration;
+
   /// Creates a style. Everything is optional.
   const RefractionFooterStyle({
     this.background,
@@ -66,6 +73,7 @@ class RefractionFooterStyle
     this.focusRingColor,
     this.iconSize,
     this.textStyle,
+    this.duration,
   });
 
   @override
@@ -85,6 +93,7 @@ class RefractionFooterStyle
       focusRingColor: focusRingColor ?? other.focusRingColor,
       iconSize: iconSize ?? other.iconSize,
       textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
+      duration: duration ?? other.duration,
     );
   }
 }
@@ -134,9 +143,10 @@ class FooterColumn {
 
 /// Site-wide footer with link columns, social links, and a copyright row.
 ///
-/// Renders the [columns] of [FooterLink]s in a wrapping row; below them a
-/// divider separates the bottom row containing [copyright] (left) and
-/// [socialLinks] (right). All link taps emit through [onNavigate].
+/// Puts the [columns] of [FooterLink]s side by side, as many as there is room
+/// for and two on a phone. Below them a line sets the last row apart, with the
+/// [copyright] at its start and the [socialLinks] at its end. Every link that
+/// is pressed is reported to [onNavigate].
 ///
 /// ```dart
 /// RefractionFooter(
@@ -153,17 +163,22 @@ class FooterColumn {
 /// )
 /// ```
 class RefractionFooter extends StatelessWidget {
-  /// Copyright text shown at the bottom-left. If null, defaults to the
-  /// current year prefixed with the copyright symbol.
+  /// The text at the start of the last row. Left out, it is
+  /// "© 2026 All rights reserved.", with the [year].
   final String? copyright;
 
-  /// Social links shown at the bottom-right.
+  /// The year in the default [copyright] text: the current one where it is left
+  /// out.
+  final int? year;
+
+  /// Social links at the end of the last row.
   final List<SocialLink> socialLinks;
 
-  /// Columns of footer links shown above the divider. Defaults to empty.
+  /// Columns of links above the last row.
   final List<FooterColumn> columns;
 
-  /// Called with the tapped link's href.
+  /// Called with the href of a link that is pressed. Without it the links are
+  /// disabled.
   final ValueChanged<String>? onNavigate;
 
   /// The look of this one footer, before the theme's own footer style.
@@ -173,6 +188,7 @@ class RefractionFooter extends StatelessWidget {
   const RefractionFooter({
     super.key,
     this.copyright,
+    this.year,
     this.socialLinks = const [],
     this.columns = const [],
     this.onNavigate,
@@ -185,12 +201,17 @@ class RefractionFooter extends StatelessWidget {
     final colors = theme.colors;
     final type = theme.resolvedTypography;
     final style = RefractionComponentStyle.resolve(context, this.style);
-    final borderWidth = style?.borderWidth ?? math.max(1, theme.borderWidth);
+    final borderWidth = style?.borderWidth ?? theme.lineWidth;
     final gap = style?.gap ?? theme.spacingXl + theme.spacingSm;
-    // Two columns stand side by side on a phone too.
-    final columnWidth =
-        style?.columnWidth ??
-        (MediaQuery.sizeOf(context).width < 600 ? 120.0 : 160.0);
+    final padding =
+        style?.padding ??
+        EdgeInsets.symmetric(
+          horizontal: theme.spacingLg,
+          vertical: theme.spacingLg * 2,
+        );
+    // Each link brings the room above and below it that a finger may press, so
+    // the room around the links is that much less.
+    double less(double room) => math.max(0, room - _FooterLink.reach);
     final text = type.body.merge(style?.textStyle);
     final foreground = style?.foreground ?? colors.mutedForeground;
     final line = borderWidth > 0
@@ -208,56 +229,58 @@ class RefractionFooter extends StatelessWidget {
         color: style?.background ?? colors.background,
         border: line,
       ),
-      padding:
-          style?.padding ??
-          EdgeInsets.symmetric(
-            horizontal: theme.spacingXl,
-            vertical: theme.spacingXl * 2,
-          ),
       child: Align(
         alignment: Alignment.topCenter,
         heightFactor: 1,
-        child: ConstrainedBox(
+        child: Container(
           constraints: BoxConstraints(maxWidth: style?.maxWidth ?? 1280),
+          padding: padding.copyWith(bottom: less(padding.bottom)),
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (columns.isNotEmpty) ...[
-                Wrap(
-                  spacing: gap,
-                  runSpacing: gap,
+                EvenGrid(
+                  columns: EvenGrid.asManyAsFit,
+                  leastColumns: 2,
+                  minWidth: style?.columnWidth ?? 160,
+                  columnGap: gap,
+                  rowGap: less(gap),
+                  sameHeight: false,
                   children: [
                     for (final column in columns)
-                      ConstrainedBox(
-                        constraints: BoxConstraints(
-                          minWidth: columnWidth,
-                          maxWidth: math.max(columnWidth, 240),
-                        ),
-                        child: _column(context, column, style),
-                      ),
+                      _column(context, column, style),
                   ],
                 ),
-                SizedBox(height: gap),
+                SizedBox(height: less(gap)),
                 DecoratedBox(
                   decoration: BoxDecoration(border: line),
                   child: SizedBox(height: borderWidth),
                 ),
-                SizedBox(height: theme.spacingXl),
+                SizedBox(height: less(theme.spacingXl)),
               ],
               Wrap(
                 alignment: WrapAlignment.spaceBetween,
                 crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: theme.spacingXl,
-                runSpacing: theme.spacingSm,
+                spacing: 32,
+                runSpacing: 16 - 2 * _FooterLink.reach,
                 children: [
-                  Text(
-                    copyright ?? '© ${DateTime.now().year}',
-                    style: text.copyWith(color: foreground),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: _FooterLink.reach,
+                    ),
+                    child: Text(
+                      copyright ??
+                          '© ${year ?? DateTime.now().year} '
+                              'All rights reserved.',
+                      style: text.copyWith(color: foreground),
+                    ),
                   ),
                   if (socialLinks.isNotEmpty)
                     Wrap(
                       crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: theme.spacingLg,
+                      spacing: 20,
+                      runSpacing: 12 - 2 * _FooterLink.reach,
                       children: [
                         for (final social in socialLinks)
                           LabelTooltip(
@@ -309,7 +332,7 @@ class RefractionFooter extends StatelessWidget {
                 .merge(style?.titleStyle),
           ),
         ),
-        SizedBox(height: theme.spacingSm),
+        const SizedBox(height: 12 - _FooterLink.reach),
         for (final link in column.links)
           _FooterLink(
             label: link.label,
@@ -323,6 +346,9 @@ class RefractionFooter extends StatelessWidget {
 
 /// A link of the footer: quiet at rest, plain text under the pointer.
 class _FooterLink extends StatelessWidget {
+  /// How far above and below the words a press counts: halfway to the next one.
+  static const double reach = 5;
+
   final String label;
   final Widget? icon;
   final VoidCallback? onPressed;
@@ -349,7 +375,7 @@ class _FooterLink extends StatelessWidget {
         final icon = this.icon;
         return Padding(
           // Room for a finger. The ring stays close to the text.
-          padding: const EdgeInsets.symmetric(vertical: 6),
+          padding: const EdgeInsets.symmetric(vertical: reach),
           child: DecoratedBox(
             position: DecorationPosition.foreground,
             decoration:
@@ -363,7 +389,8 @@ class _FooterLink extends StatelessWidget {
                 const BoxDecoration(),
             child: icon == null
                 ? AnimatedDefaultTextStyle(
-                    duration: motionOf(context),
+                    duration: motionOf(context, style?.duration),
+                    curve: theme.motionCurve,
                     style: theme.resolvedTypography.body
                         .merge(style?.textStyle)
                         .copyWith(color: color),

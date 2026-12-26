@@ -2,9 +2,13 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+
 import '../internal/choice_area.dart';
 import '../internal/choice_keys.dart';
 import '../internal/focus_ring.dart';
+import '../internal/room_for_ring.dart';
+import '../internal/theme_measures.dart';
+import '../internal/touch_area.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
@@ -59,8 +63,12 @@ class RefractionSlotPickerStyle
   /// The least width of a time. As many as fit stand side by side.
   final double? slotWidth;
 
-  /// The least height of a time. Text that is scaled up may need more.
+  /// The least height of a time. Text that is scaled up may need more, and on
+  /// a phone or a tablet it is higher by default.
   final double? slotHeight;
+
+  /// The room inside a time.
+  final EdgeInsetsGeometry? slotPadding;
 
   /// The corners of a time.
   final BorderRadius? slotBorderRadius;
@@ -91,6 +99,9 @@ class RefractionSlotPickerStyle
   /// The line for a day without times, on top of the theme's body style.
   final TextStyle? emptyStyle;
 
+  /// How much of a time that is taken shows, from 0 to 1.
+  final double? disabledOpacity;
+
   /// Creates a style. Everything is optional.
   const RefractionSlotPickerStyle({
     this.background,
@@ -109,6 +120,7 @@ class RefractionSlotPickerStyle
     this.dayBorderRadius,
     this.slotWidth,
     this.slotHeight,
+    this.slotPadding,
     this.slotBorderRadius,
     this.spacing,
     this.sectionSpacing,
@@ -118,6 +130,7 @@ class RefractionSlotPickerStyle
     this.dayStyle,
     this.slotStyle,
     this.emptyStyle,
+    this.disabledOpacity,
   });
 
   @override
@@ -145,6 +158,7 @@ class RefractionSlotPickerStyle
       dayBorderRadius: dayBorderRadius ?? other.dayBorderRadius,
       slotWidth: slotWidth ?? other.slotWidth,
       slotHeight: slotHeight ?? other.slotHeight,
+      slotPadding: slotPadding ?? other.slotPadding,
       slotBorderRadius: slotBorderRadius ?? other.slotBorderRadius,
       spacing: spacing ?? other.spacing,
       sectionSpacing: sectionSpacing ?? other.sectionSpacing,
@@ -154,6 +168,7 @@ class RefractionSlotPickerStyle
       dayStyle: text(dayStyle, other.dayStyle),
       slotStyle: text(slotStyle, other.slotStyle),
       emptyStyle: text(emptyStyle, other.emptyStyle),
+      disabledOpacity: disabledOpacity ?? other.disabledOpacity,
     );
   }
 }
@@ -181,7 +196,8 @@ class SlotSelection {
   /// The `id` of the selected day.
   final String dayId;
 
-  /// The selected time slot string (e.g. "10:00 AM").
+  /// The selected time slot string (e.g. "10:00 AM"). An empty one is a day
+  /// without a time yet.
   final String slot;
 
   const SlotSelection({required this.dayId, required this.slot});
@@ -203,6 +219,26 @@ class SlotSelection {
 /// The days stand in a row that scrolls where they do not fit, and the times
 /// of the chosen one below it, as many side by side as there is room for. Tab
 /// stops once at the days and once at the times, and the arrow keys choose.
+///
+/// Picking a day shows its times and calls [onDaySelected]. [onChange] is
+/// called once there is a time as well, which is at once when the chosen time
+/// is free on the new day too.
+///
+/// ```dart
+/// RefractionSlotPicker(
+///   days: const [
+///     SlotDay(id: '2026-06-15', weekday: 'Mon', dayNum: 15),
+///     SlotDay(id: '2026-06-16', weekday: 'Tue', dayNum: 16),
+///   ],
+///   slotsByDay: const {
+///     '2026-06-15': ['9:00 AM', '10:00 AM', '2:00 PM'],
+///     '2026-06-16': ['11:00 AM', '3:00 PM'],
+///   },
+///   timezoneLabel: 'Eastern Time',
+///   value: visit,
+///   onChange: (selection) => setState(() => visit = selection),
+/// )
+/// ```
 class RefractionSlotPicker extends StatefulWidget {
   /// The list of days to show as chips.
   final List<SlotDay> days;
@@ -216,15 +252,34 @@ class RefractionSlotPicker extends StatefulWidget {
   /// Initial selection for uncontrolled usage.
   final SlotSelection? defaultValue;
 
-  /// Called when the user picks a day or a time. A day picked before a time
-  /// comes with an empty [SlotSelection.slot].
+  /// Called when the user picks a day and a time.
   final void Function(SlotSelection)? onChange;
 
-  /// Label shown beside the "Pick a time" heading (e.g. "Eastern Time").
+  /// The day whose times show, when the app holds it. Without it the picker
+  /// does.
+  final String? selectedDayId;
+
+  /// The day whose times show at first. Without it that of the selection.
+  final String? initialSelectedDayId;
+
+  /// Called when another day is picked, before there is a time on it. Load its
+  /// times here.
+  final ValueChanged<String>? onDaySelected;
+
+  /// Label shown beside [timeLabel] (e.g. "Eastern Time").
   final String? timezoneLabel;
 
   /// Slot strings that should be rendered as disabled.
   final List<String> disabledSlots;
+
+  /// The heading of the days, and their name for a screen reader.
+  final String dayLabel;
+
+  /// The heading of the times, and their name for a screen reader.
+  final String timeLabel;
+
+  /// Stands in place of the times on a day that has none.
+  final String emptyLabel;
 
   /// The look of this one picker, before the theme's own slot picker style.
   final RefractionSlotPickerStyle? style;
@@ -236,8 +291,14 @@ class RefractionSlotPicker extends StatefulWidget {
     this.value,
     this.defaultValue,
     this.onChange,
+    this.selectedDayId,
+    this.initialSelectedDayId,
+    this.onDaySelected,
     this.timezoneLabel,
     this.disabledSlots = const [],
+    this.dayLabel = 'Pick a day',
+    this.timeLabel = 'Pick a time',
+    this.emptyLabel = 'No times on this day.',
     this.style,
   });
 
@@ -247,6 +308,11 @@ class RefractionSlotPicker extends StatefulWidget {
 
 class _RefractionSlotPickerState extends State<RefractionSlotPicker> {
   SlotSelection? _internalSelection;
+
+  /// The day whose times are shown, for the selection [_openedFor]. Without a
+  /// time it is no selection yet, so it is held here until that changes.
+  String? _openedDayId;
+  SlotSelection? _openedFor;
   final _dayKeys = ChoiceKeys();
   final _slotKeys = ChoiceKeys();
 
@@ -254,6 +320,8 @@ class _RefractionSlotPickerState extends State<RefractionSlotPicker> {
   void initState() {
     super.initState();
     _internalSelection = widget.defaultValue;
+    _openedDayId = widget.initialSelectedDayId;
+    _openedFor = _effectiveSelection;
   }
 
   @override
@@ -265,17 +333,32 @@ class _RefractionSlotPickerState extends State<RefractionSlotPicker> {
 
   SlotSelection? get _effectiveSelection => widget.value ?? _internalSelection;
 
+  String? get _shownDayId {
+    if (widget.selectedDayId case final dayId?) return dayId;
+    final selection = _effectiveSelection;
+    final opened = _openedFor == selection ? _openedDayId : null;
+    return opened ?? selection?.dayId;
+  }
+
   void _select(SlotSelection next) {
     if (widget.value == null) setState(() => _internalSelection = next);
     widget.onChange?.call(next);
   }
 
   void _selectDay(String dayId) {
-    final slots = widget.slotsByDay[dayId] ?? const [];
-    final slot = _effectiveSelection?.slot ?? '';
+    final selection = _effectiveSelection;
+    final another = dayId != _shownDayId;
+    setState(() {
+      _openedDayId = dayId;
+      _openedFor = selection;
+    });
+    if (another) widget.onDaySelected?.call(dayId);
     // The time goes along only where it is free on the new day too.
-    final keep = slots.contains(slot) && !widget.disabledSlots.contains(slot);
-    _select(SlotSelection(dayId: dayId, slot: keep ? slot : ''));
+    final slot = selection?.slot;
+    final slots = widget.slotsByDay[dayId] ?? const [];
+    if (slots.contains(slot) && !widget.disabledSlots.contains(slot)) {
+      _select(SlotSelection(dayId: dayId, slot: slot!));
+    }
   }
 
   @override
@@ -287,7 +370,8 @@ class _RefractionSlotPickerState extends State<RefractionSlotPicker> {
 
     final days = widget.days;
     final selection = _effectiveSelection;
-    final dayId = selection?.dayId;
+    final dayId = _shownDayId;
+    final chosenSlot = selection?.dayId == dayId ? selection?.slot : null;
     final slots = widget.slotsByDay[dayId] ?? const <String>[];
     bool free(int index) => !widget.disabledSlots.contains(slots[index]);
     void selectSlot(int index) =>
@@ -299,7 +383,7 @@ class _RefractionSlotPickerState extends State<RefractionSlotPicker> {
     );
     _slotKeys.update(
       count: slots.length,
-      chosen: slots.indexWhere((slot) => slot == selection?.slot),
+      chosen: slots.indexWhere((slot) => slot == chosenSlot),
       enabled: free,
     );
 
@@ -307,19 +391,24 @@ class _RefractionSlotPickerState extends State<RefractionSlotPicker> {
         .copyWith(color: data.colors.foreground, fontWeight: FontWeight.w600)
         .merge(style?.labelStyle);
     final spacing = style?.spacing ?? data.spacingSm;
-    final slotHeight = style?.slotHeight ?? data.controlHeightLg;
+    final slotHeight =
+        style?.slotHeight ??
+        (TouchArea.byFinger(context)
+            ? data.controlHeightLg
+            : data.controlHeightMd);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Pick a day', style: label),
+        Text(widget.dayLabel, style: label),
         SizedBox(height: data.spacingSm),
         _Group(
+          label: widget.dayLabel,
           keys: _dayKeys,
           onMove: (index) => _selectDay(days[index].id),
           // The row may scroll, and a focus ring lies around its days.
           child: ClipRect(
-            clipper: const _RoomForRing(),
+            clipper: const RoomForRing(),
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               clipBehavior: Clip.none,
@@ -333,7 +422,9 @@ class _RefractionSlotPickerState extends State<RefractionSlotPicker> {
                       label: '${day.weekday} ${day.dayNum}',
                       selected: day.id == dayId,
                       onPressed: () => _selectDay(day.id),
-                      borderRadius: style?.dayBorderRadius,
+                      borderRadius:
+                          style?.dayBorderRadius ??
+                          BorderRadius.circular(data.radiusMd),
                       constraints: BoxConstraints(
                         minWidth: style?.dayWidth ?? 56,
                       ),
@@ -345,12 +436,12 @@ class _RefractionSlotPickerState extends State<RefractionSlotPicker> {
                           ),
                       builder: (color) => Column(
                         mainAxisSize: MainAxisSize.min,
-                        spacing: 2,
+                        spacing: data.spacingXs,
                         children: [
                           Text(
                             day.weekday,
                             style: type.caption
-                                .copyWith(color: muted)
+                                .copyWith(color: muted, height: 1)
                                 .merge(style?.weekdayStyle)
                                 .copyWith(
                                   color: day.id == dayId ? color : null,
@@ -359,7 +450,10 @@ class _RefractionSlotPickerState extends State<RefractionSlotPicker> {
                           Text(
                             '${day.dayNum}',
                             style: _digits(type.title)
-                                .copyWith(fontSize: type.body.fontSize! + 2)
+                                .copyWith(
+                                  fontSize: type.body.fontSize! + 2,
+                                  height: 1,
+                                )
                                 .merge(style?.dayStyle)
                                 .copyWith(color: color),
                           ),
@@ -377,7 +471,7 @@ class _RefractionSlotPickerState extends State<RefractionSlotPicker> {
             spacing: data.spacingSm,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text('Pick a time', style: label),
+              Text(widget.timeLabel, style: label),
               if (widget.timezoneLabel case final timezone?)
                 Text(
                   timezone,
@@ -393,7 +487,7 @@ class _RefractionSlotPickerState extends State<RefractionSlotPicker> {
               constraints: BoxConstraints(minHeight: slotHeight),
               alignment: AlignmentDirectional.centerStart,
               child: Text(
-                'No times on this day.',
+                widget.emptyLabel,
                 style: type.body
                     .copyWith(color: muted)
                     .merge(style?.emptyStyle),
@@ -401,14 +495,14 @@ class _RefractionSlotPickerState extends State<RefractionSlotPicker> {
             )
           else
             _Group(
+              label: widget.timeLabel,
               keys: _slotKeys,
               onMove: selectSlot,
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final width = constraints.maxWidth;
-                  final least = MediaQuery.textScalerOf(
-                    context,
-                  ).scale(style?.slotWidth ?? 88);
+                  final least = MediaQuery.textScalerOf(context)
+                      .scale(style?.slotWidth ?? 88);
                   final columns = math.max(
                     1,
                     (width + spacing) ~/ (least + spacing),
@@ -428,15 +522,19 @@ class _RefractionSlotPickerState extends State<RefractionSlotPicker> {
                             style: style,
                             focusNode: _slotKeys[index],
                             label: slot,
-                            selected: slot == selection?.slot,
+                            selected: slot == chosenSlot,
                             disabled: !free(index),
                             onPressed: () => selectSlot(index),
-                            borderRadius: style?.slotBorderRadius,
+                            borderRadius:
+                                style?.slotBorderRadius ??
+                                BorderRadius.circular(data.buttonRadius),
                             constraints: BoxConstraints(minHeight: slotHeight),
-                            padding: EdgeInsets.symmetric(
-                              horizontal: data.spacingSm,
-                              vertical: data.spacingXs,
-                            ),
+                            padding:
+                                style?.slotPadding ??
+                                EdgeInsets.symmetric(
+                                  horizontal: data.spacingSm,
+                                  vertical: data.spacingXs,
+                                ),
                             builder: (color) => Text(
                               slot,
                               textAlign: TextAlign.center,
@@ -462,30 +560,26 @@ class _RefractionSlotPickerState extends State<RefractionSlotPicker> {
       style.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
 }
 
-/// The room for a focus ring around what is inside.
-class _RoomForRing extends CustomClipper<Rect> {
-  const _RoomForRing();
-
-  @override
-  Rect getClip(Size size) => (Offset.zero & size).inflate(6);
-
-  @override
-  bool shouldReclip(_RoomForRing oldClipper) => false;
-}
-
 /// One choice out of several, to a screen reader and to the keyboard.
 class _Group extends StatelessWidget {
+  final String label;
   final ChoiceKeys keys;
   final ValueChanged<int> onMove;
   final Widget child;
 
-  const _Group({required this.keys, required this.onMove, required this.child});
+  const _Group({
+    required this.label,
+    required this.keys,
+    required this.onMove,
+    required this.child,
+  });
 
   @override
   Widget build(BuildContext context) => Semantics(
     container: true,
     explicitChildNodes: true,
     role: SemanticsRole.radioGroup,
+    label: label,
     child: ChoiceKeyListener(
       onKeyEvent: (_, event) => keys.onKey(
         event,
@@ -505,7 +599,7 @@ class _Item extends StatelessWidget {
   final bool selected;
   final bool disabled;
   final VoidCallback onPressed;
-  final BorderRadius? borderRadius;
+  final BorderRadius borderRadius;
   final BoxConstraints constraints;
   final EdgeInsetsGeometry padding;
 
@@ -550,8 +644,7 @@ class _Item extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final data = RefractionTheme.of(context).data;
-    final radius = borderRadius ?? BorderRadius.circular(data.radiusMd);
-    final borderWidth = style?.borderWidth ?? data.borderWidth;
+    final borderWidth = style?.borderWidth ?? data.lineWidth;
     return MergeSemantics(
       child: Semantics(
         inMutuallyExclusiveGroup: true,
@@ -563,7 +656,9 @@ class _Item extends StatelessWidget {
           disabled: disabled,
           onPressed: onPressed,
           builder: (context, hovered, focused) => Opacity(
-            opacity: disabled ? data.disabledOpacity : 1,
+            opacity: disabled
+                ? style?.disabledOpacity ?? data.disabledOpacity
+                : 1,
             child: AnimatedContainer(
               duration: motionOf(context),
               curve: data.motionCurve,
@@ -571,8 +666,8 @@ class _Item extends StatelessWidget {
               padding: padding,
               decoration: BoxDecoration(
                 color: _fill(data, hovered),
-                borderRadius: radius,
-                boxShadow: style?.shadow,
+                borderRadius: borderRadius,
+                boxShadow: style?.shadow ?? data.buttonShadow,
                 // The chosen one keeps the room of its outline, so that a
                 // choice does not change the size.
                 border: borderWidth > 0
@@ -588,7 +683,7 @@ class _Item extends StatelessWidget {
                 shown: focused,
                 color: style?.focusRingColor ?? data.colors.ring,
                 width: data.focusRingWidth,
-                borderRadius: radius,
+                borderRadius: borderRadius,
               ),
               child: Center(
                 widthFactor: 1,

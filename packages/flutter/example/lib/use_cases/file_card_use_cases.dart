@@ -24,6 +24,12 @@ Widget defaultFileCard(BuildContext context) => Column(
       onCancel: () {},
     ),
     RefractionFileCard(
+      name: 'recording.webm',
+      sizeBytes: 8400000,
+      status: RefractionFileCardStatus.uploading,
+      onCancel: () {},
+    ),
+    RefractionFileCard(
       name: 'measurements.csv',
       sizeBytes: 5300,
       status: RefractionFileCardStatus.failed,

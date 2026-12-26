@@ -18,19 +18,20 @@ const formProps = [
   },
   {
     name: 'FormItem',
-    type: 'HTMLAttributes<HTMLDivElement>',
-    description: 'Stacks the parts of one field and gives them the id they share.',
+    type: 'HTMLAttributes<HTMLDivElement> & { required?: boolean; optional?: boolean; optionalLabel?: string }',
+    description:
+      'Stacks the parts of one field and gives them the id they share. `required` puts an asterisk after the label and tells a screen reader; `optional` says after it that the field may stay empty, in the words of `optionalLabel`.',
   },
   {
     name: 'FormLabel',
     type: 'LabelHTMLAttributes<HTMLLabelElement>',
-    description: 'The label, tied to the control. Takes the colour of errors while the value is not valid.',
+    description: 'The label, tied to the control. `--rfr-form-label-fg-invalid` gives it a colour of its own while the value is not valid.',
   },
   {
     name: 'FormControl',
     type: 'HTMLAttributes<HTMLElement>',
     description:
-      'Wraps exactly one control and sets its `id`, `aria-describedby` and `aria-invalid`. It names the description and the message only while they are there. Adds no element.',
+      'Wraps exactly one control and sets its `id`, `aria-describedby`, `aria-invalid` and `aria-required`. It names the description and the message only while they are there. Adds no element.',
   },
   {
     name: 'FormDescription',
@@ -41,6 +42,12 @@ const formProps = [
     name: 'FormMessage',
     type: 'HTMLAttributes<HTMLParagraphElement>',
     description: 'The error of the field, or its children while there is none. Draws nothing when both are empty.',
+  },
+  {
+    name: 'FormError',
+    type: 'HTMLAttributes<HTMLDivElement>',
+    description:
+      'What went wrong with the whole form: the message of `setError(\'root\', …)`, or its children while there is none. Read out as it appears. Draws nothing when both are empty.',
   },
   {
     name: 'useFormField',
@@ -127,7 +134,10 @@ export default function FormPage() {
         <p className="text-sm text-muted-foreground">
           Give <code className="text-xs bg-muted px-1 rounded-sm">FormField</code> the <code className="text-xs bg-muted px-1 rounded-sm">rules</code> of its
           value. <code className="text-xs bg-muted px-1 rounded-sm">FormMessage</code> says what is wrong, and
-          the label and the control show it too. Correct the address and the error goes.
+          the control shows it too. Correct the address and the error goes. For what is wrong with the form as a whole,
+          such as an answer of your server, call{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">form.setError(&apos;root&apos;, …)</code>:{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">FormError</code> shows it, and the next attempt takes it away.
         </p>
         <FormExamples section="validation" />
       </section>

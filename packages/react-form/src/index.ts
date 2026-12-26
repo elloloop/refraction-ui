@@ -2,6 +2,7 @@ export {
   Form,
   FormControl,
   FormDescription,
+  FormError,
   FormField,
   FormItem,
   FormLabel,
@@ -11,14 +12,18 @@ export {
   type FormLabelProps,
   type FormControlProps,
   type FormDescriptionProps,
+  type FormErrorProps,
   type FormMessageProps,
 } from './form.js'
 
 export {
   formDescriptionVariants,
+  formErrorVariants,
   formItemVariants,
   formLabelVariants,
   formMessageVariants,
+  formOptionalClass,
+  formRequiredClass,
   formTokens,
 } from './form.styles.js'
 

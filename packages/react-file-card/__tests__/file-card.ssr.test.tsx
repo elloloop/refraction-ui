@@ -48,9 +48,24 @@ describe('FileCard (SSR)', () => {
   it('keeps the full name for AT and as a tooltip when visually truncated', () => {
     const name = 'quarterly-financial-report-final.pdf'
     const out = html(<FileCard name={name} maxNameLength={24} onOpen={() => {}} />)
-    expect(out).toContain('<span aria-hidden="true">quarterly-…ort-final.pdf</span>')
+    expect(out).toMatch(/<span aria-hidden="true"[^>]*>quarterly-…ort-final\.pdf<\/span>/)
     expect(out).toContain(`<span class="sr-only">${name}</span>`)
     expect(out).toContain(`title="${name}"`)
+  })
+
+  it('gives a name two lines, so that its extension is not cut off', () => {
+    for (const maxNameLength of [32, 8]) {
+      const out = html(<FileCard name="interview-notes.pdf" maxNameLength={maxNameLength} onOpen={() => {}} />)
+      const button = /<button([^>]*)>\s*<span([^>]*)>/.exec(out)
+      expect(button?.[1]).not.toContain('truncate')
+      expect(button?.[2]).toContain('line-clamp-2')
+    }
+  })
+
+  it('takes the kind and the writing of the size', () => {
+    const out = html(<FileCard name="notes.txt" kind="code" sizeBytes={12} formatSize={(bytes) => `${bytes} octets`} />)
+    expect(out).toContain('data-kind="code"')
+    expect(out).toContain('Code · 12 octets')
   })
 
   it('describes the open control with the metadata and status', () => {
@@ -81,6 +96,14 @@ describe('FileCard (SSR)', () => {
       expect(out).toContain('width:45%')
       expect(out).toContain('Uploading · 45%')
       expect(out).toContain('aria-label="Cancel upload"')
+    })
+
+    it('has the bar across the card, below the name and the buttons', () => {
+      const out = html(<FileCard name="a.zip" status="uploading" progress={45} onCancel={() => {}} />)
+      const [track, button] = [out.indexOf('role="progressbar"'), out.indexOf('aria-label="Cancel upload"')]
+      expect(track).toBeGreaterThan(button)
+      expect(out).toMatch(/^<div[^>]*class="[^"]*flex-wrap/)
+      expect(out).toMatch(/<div class="[^"]*w-full[^"]*" role="progressbar"[^>]*><div[^>]*><\/div><\/div><\/div>$/)
     })
 
     it('makes the progress animation static under reduced motion', () => {
@@ -149,7 +172,7 @@ describe('FileCard (SSR)', () => {
     const out = html(
       <FileCard name="clip.mp4" size={1024} duration={125} dimensions={{ width: 1280, height: 720 }} />,
     )
-    expect(out).toContain('Video · 1 KB · 2:05 · 1,280 × 720')
+    expect(out).toContain('Video · 1 KB · 2:05 · 1280 × 720')
   })
 
   it('uses a custom icon in place of the kind glyph', () => {
@@ -179,7 +202,7 @@ describe('FileCard (SSR)', () => {
 
   it('gives the open control a visible focus ring', () => {
     const out = html(<FileCard name="a" onOpen={() => {}} />)
-    expect(out).toContain('focus-visible:after:[outline:2px_solid_var(--rfr-file-card-ring,hsl(var(--ring)))]')
+    expect(out).toContain('focus-visible:after:[outline:var(--rfr-file-card-ring-width,2px)_solid_var(--rfr-file-card-ring,hsl(var(--ring)))]')
     expect(out).toContain('focus-visible:after:[outline-offset:2px]')
   })
 })

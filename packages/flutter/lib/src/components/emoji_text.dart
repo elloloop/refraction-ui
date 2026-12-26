@@ -38,3 +38,61 @@ List<InlineSpan> refractionEmojiTextSpans(
   if (cursor < text.length) spans.add(TextSpan(text: text.substring(cursor)));
   return spans;
 }
+
+/// Text whose emoji are drawn as [RefractionEmojiPicker] draws them, so that
+/// what people typed looks the same everywhere. A screen reader reads the text
+/// as it was typed.
+///
+/// ```dart
+/// RefractionEmojiText('We won 🎉 thank you ❤️')
+/// ```
+///
+/// A selection leaves the pictures out: copy [text] where people can copy it.
+class RefractionEmojiText extends StatelessWidget {
+  /// The text, with its emoji.
+  final String text;
+
+  /// The look of the text; what it leaves out comes from the text around it.
+  /// An emoji is as large as the text.
+  final TextStyle? style;
+
+  /// Draws the emoji. By default the Twemoji pictures that come with the
+  /// package.
+  final EmojiRenderer emojiRenderer;
+
+  /// How the lines stand.
+  final TextAlign? textAlign;
+
+  /// The most lines there are.
+  final int? maxLines;
+
+  /// What becomes of text that has no room.
+  final TextOverflow? overflow;
+
+  /// Creates a text.
+  const RefractionEmojiText(
+    this.text, {
+    super.key,
+    this.style,
+    this.emojiRenderer = twemojiEmojiRenderer,
+    this.textAlign,
+    this.maxLines,
+    this.overflow,
+  });
+
+  @override
+  Widget build(BuildContext context) => Text.rich(
+    TextSpan(
+      children: refractionEmojiTextSpans(
+        text,
+        size: DefaultTextStyle.of(context).style.merge(style).fontSize ?? 14,
+        renderer: emojiRenderer,
+      ),
+    ),
+    style: style,
+    semanticsLabel: text,
+    textAlign: textAlign,
+    maxLines: maxLines,
+    overflow: overflow,
+  );
+}

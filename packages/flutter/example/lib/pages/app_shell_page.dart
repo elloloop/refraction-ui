@@ -1,58 +1,52 @@
 import 'package:flutter/material.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
-class AppShellPage extends StatefulWidget {
+class AppShellPage extends StatelessWidget {
   const AppShellPage({super.key});
 
   @override
-  State<AppShellPage> createState() => _AppShellPageState();
-}
-
-class _AppShellPageState extends State<AppShellPage> {
-  bool _leftOpen = false;
-
-  @override
   Widget build(BuildContext context) {
+    final theme = context.refractionTheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'App Shell',
-          style: TextStyle(
-            fontSize: 32,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.5,
-          ),
-        ),
+        Text('App Shell', style: theme.resolvedTypography.display),
         const SizedBox(height: 12),
-        const Text(
-          'A comprehensive layout shell for Refraction UI applications.',
-          style: TextStyle(fontSize: 16, color: Colors.grey),
+        Text(
+          'The frame of an app: a header, a sidebar that becomes a drawer on a '
+          'phone, the page, and a bar at the bottom of a phone.',
+          style: theme.resolvedTypography.body.copyWith(
+            color: theme.colors.mutedForeground,
+          ),
         ),
         const SizedBox(height: 32),
         Container(
           height: 600,
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
-            border: Border.all(
-              color: RefractionTheme.of(context).colors.border,
-            ),
+            border: Border.all(color: theme.colors.border),
             borderRadius: BorderRadius.circular(12),
           ),
           child: RefractionAppShell(
-            isLeftSidebarOpen: _leftOpen,
-            onLeftSidebarOpenChanged: (val) => setState(() => _leftOpen = val),
-            header: RefractionNavbar(
-              logo: const Text(
-                'Brand',
-                style: TextStyle(fontWeight: FontWeight.bold),
+            header: RefractionAppShellHeader(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('Brand', style: theme.resolvedTypography.label),
+                  Builder(
+                    builder: (context) => RefractionButton(
+                      variant: RefractionButtonVariant.outline,
+                      size: RefractionButtonSize.sm,
+                      onPressed: RefractionAppShell.of(context)!
+                          .toggleLeftSidebar,
+                      child: const Text('Sidebar'),
+                    ),
+                  ),
+                ],
               ),
-              forceMobileLayout:
-                  true, // Forces hamburger menu rendering (conceptual, as we add an action manually)
-              actions: IconButton(
-                icon: const Icon(Icons.menu),
-                onPressed: () => setState(() => _leftOpen = !_leftOpen),
-              ),
+            ),
+            mobileNav: const RefractionAppShellMobileNav(
+              children: [Icon(Icons.home), Icon(Icons.dashboard)],
             ),
             leftSidebar: const RefractionSidebar(
               currentPath: '/home',
@@ -84,9 +78,9 @@ class _AppShellPageState extends State<AppShellPage> {
                 ),
               ],
             ),
-            content: Container(
-              color: RefractionTheme.of(context).colors.muted,
-              child: const Center(child: Text('Main Content Area')),
+            content: const RefractionAppShellContent(
+              maxWidth: 896,
+              child: Text('Main content area'),
             ),
           ),
         ),

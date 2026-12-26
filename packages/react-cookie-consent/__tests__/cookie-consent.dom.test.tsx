@@ -4,7 +4,16 @@ import * as React from 'react'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import type { TokenContract } from '@refraction-ui/shared'
-import { CookieConsent, cookieConsentTokens, useCookieConsent, type CookieConsentConfig, type UseCookieConsentResult } from '../src/index.js'
+import {
+  COOKIE_CONSENT_DEFAULT_LABELS,
+  CookieConsent,
+  cookieConsentTokens,
+  useCookieConsent,
+  type CookieConsentConfig,
+  type CookieConsentLabels,
+  type CookieConsentProps,
+  type UseCookieConsentResult,
+} from '../src/index.js'
 
 // React 19 expects this flag when running outside a browser bundler.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -25,9 +34,9 @@ afterEach(() => {
   container.remove()
 })
 
-function Page({ config }: { config?: CookieConsentConfig }) {
+function Page({ config, ...banner }: { config?: CookieConsentConfig } & Omit<CookieConsentProps, 'consent'>) {
   consent = useCookieConsent({ storage: undefined, ...config })
-  return <CookieConsent consent={consent} />
+  return <CookieConsent consent={consent} {...banner} />
 }
 
 const draw = (config?: CookieConsentConfig) => act(() => root.render(<Page config={config} />))
@@ -76,6 +85,25 @@ describe('CookieConsent in a browser', () => {
     expect(document.activeElement!.textContent).toBe('Cookie preferences')
     press('← Back')
     expect(document.activeElement).toBe(button('Customize'))
+  })
+
+  it('says every word it is given, and keeps the English ones for the rest', () => {
+    const labels = Object.fromEntries(
+      Object.keys(COOKIE_CONSENT_DEFAULT_LABELS).map((name) => [name, `my ${name}`]),
+    ) as unknown as CookieConsentLabels
+    const categories = [{ id: 'necessary', label: 'Signing in', required: true }]
+    act(() => root.render(<Page config={{ categories }} labels={labels} />))
+    expect(banner()!.getAttribute('aria-label')).toBe('my banner')
+    const prompt = banner()!.textContent
+    press('my customize')
+    const said = `${prompt}${banner()!.textContent}`
+    for (const [name, label] of Object.entries(labels)) if (name !== 'banner') expect(said).toContain(label)
+    for (const label of Object.values(COOKIE_CONSENT_DEFAULT_LABELS)) expect(said).not.toContain(label)
+
+    press('my back')
+    act(() => root.render(<Page labels={{ customize: 'Choose' }} />))
+    expect(button('Choose')).toBeDefined()
+    expect(button('Reject all')).toBeDefined()
   })
 
   it('hands out its custom properties like every other component', () => {

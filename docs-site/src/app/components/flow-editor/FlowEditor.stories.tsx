@@ -35,7 +35,7 @@ const edges: FlowEdge[] = [
 export const Everything = {
   render: () => (
     <div className="grid gap-6 md:grid-cols-2">
-      <FlowEditor nodes={nodes} edges={edges} aria-label="As it comes" className="h-64" />
+      <FlowEditor nodes={nodes} edges={edges} onNodeClick={() => {}} size="sm" aria-label="Nodes to click" />
       <FlowEditor
         nodes={nodes}
         edges={edges}
@@ -44,7 +44,7 @@ export const Everything = {
         aria-label="Without grid and buttons"
         className="h-64"
       />
-      <FlowEditor nodes={[]} edges={[]} aria-label="Empty" className="h-64" />
+      <FlowEditor nodes={[]} edges={[]} size="sm" aria-label="Empty" />
       <FlowEditor
         nodes={nodes.map((node) => ({ ...node, height: 56, label: node.id === 'c' ? 'Delivery' : node.label }))}
         edges={edges}
@@ -74,6 +74,7 @@ export const Branded = {
           '--rfr-flow-editor-edge-width': '2px',
           '--rfr-flow-editor-label-fg': 'hsl(var(--foreground))',
           '--rfr-flow-editor-node-radius': '999px',
+          '--rfr-flow-editor-node-border-width': '2px',
           '--rfr-flow-editor-node-border': 'transparent',
           '--rfr-flow-editor-node-shadow': 'var(--shadow-md)',
           '--rfr-flow-editor-node-font-weight': '600',

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
 import 'theme_sweep.dart';
+import 'widget_test_helper.dart';
 
 void main() {
   Widget buildApp(Widget child) {
@@ -28,7 +29,7 @@ void main() {
   }
 
   group('RefractionCallout', () {
-    testWidgets('renders title, description, and default standard icon', (
+    testWidgets('renders title and description, and no icon without a status', (
       WidgetTester tester,
     ) async {
       await tester.pumpWidget(
@@ -42,7 +43,7 @@ void main() {
 
       expect(find.text('Tip'), findsOneWidget);
       expect(find.text('You can drag files into the editor.'), findsOneWidget);
-      expect(find.byIcon(Icons.lightbulb_outline), findsOneWidget);
+      expect(find.byType(Icon), findsNothing);
     });
 
     testWidgets('status variants route through the theme color tokens', (
@@ -62,7 +63,7 @@ void main() {
         ),
         (RefractionCalloutVariant.info, Icons.info_outline, colors.infoText),
         (
-          RefractionCalloutVariant.error,
+          RefractionCalloutVariant.destructive,
           Icons.cancel_outlined,
           colors.destructiveText,
         ),
@@ -75,6 +76,7 @@ void main() {
 
         expect(find.byIcon(icon), findsOneWidget);
         expect(iconThemeOf(tester).color, expectedColor);
+        expect(iconThemeOf(tester).size, 18);
       }
       expect({for (final (_, icon, _) in cases) icon}, hasLength(cases.length));
     });
@@ -152,6 +154,149 @@ void main() {
       expect(
         tester.getCenter(find.byKey(const Key('icon'))).dy,
         closeTo(tester.getCenter(find.text('One line')).dy, 0.51),
+      );
+    }
+  });
+
+  testWidgets('its action goes below the text where both do not fit', (
+    tester,
+  ) async {
+    Future<(Rect, Rect)> draw(double width, TextDirection direction) async {
+      await tester.pumpWidget(
+        themed(
+          RefractionCallout(
+            title: 'Your trial ends in three days',
+            description: 'Choose a plan to keep your projects.',
+            variant: RefractionCalloutVariant.warning,
+            action: const SizedBox(key: Key('action'), width: 120, height: 32),
+          ),
+          direction: direction,
+          width: width,
+        ),
+      );
+      return (
+        tester.getRect(find.byType(RefractionCallout)),
+        tester.getRect(find.byKey(const Key('action'))),
+      );
+    }
+
+    for (final direction in TextDirection.values) {
+      final rtl = direction == TextDirection.rtl;
+      var (box, action) = await draw(500, direction);
+      expect(action.center.dy, moreOrLessEquals(box.center.dy));
+
+      (box, action) = await draw(300, direction);
+      final text = tester.getRect(
+        find.text('Choose a plan to keep your projects.'),
+      );
+      expect(action.top, moreOrLessEquals(text.bottom + 12));
+      expect(
+        rtl ? action.left - box.left : box.right - action.right,
+        moreOrLessEquals(17),
+      );
+    }
+  });
+
+  testWidgets('holds a widget in the place of its description', (tester) async {
+    await tester.pumpWidget(
+      buildApp(
+        const RefractionCallout(title: 'Title', child: Text('With a link')),
+      ),
+    );
+    final style = DefaultTextStyle.of(
+      tester.element(find.text('With a link')),
+    ).style;
+    final data = RefractionThemeData.light();
+    expect(style.fontSize, data.resolvedTypography.body.fontSize);
+    expect(style.color, data.colors.foreground.withValues(alpha: 0.8));
+  });
+
+  test('needs something to say, once', () {
+    expect(() => RefractionCallout(icon: Text('!')), throwsAssertionError);
+    expect(
+      () => RefractionCallout(description: 'Text', child: Text('Text')),
+      throwsAssertionError,
+    );
+  });
+
+  testWidgets('its title is a heading before the text', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      buildApp(
+        const RefractionCallout(
+          title: 'Title',
+          description: 'Text',
+          headingLevel: 2,
+        ),
+      ),
+    );
+    final title = tester.getSemantics(find.text('Title'));
+    expect(title.label, 'Title');
+    expect(title.flagsCollection.isHeader, isTrue);
+    expect(title.headingLevel, 2);
+    expect(tester.getSemantics(find.text('Text')).label, 'Text');
+    handle.dispose();
+  });
+
+  testWidgets('a destructive one is said when it appears, as one text', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    Future<bool> said(RefractionCalloutVariant variant, {bool? live}) async {
+      await tester.pumpWidget(
+        buildApp(
+          RefractionCallout(
+            title: 'Title',
+            description: 'Text',
+            variant: variant,
+            liveRegion: live,
+          ),
+        ),
+      );
+      final node = tester.getSemantics(find.text('Title'));
+      if (!node.flagsCollection.isLiveRegion) return false;
+      expect(node.label, 'Title\nText');
+      expect(node.flagsCollection.isHeader, isFalse);
+      return true;
+    }
+
+    for (final variant in RefractionCalloutVariant.values) {
+      expect(
+        await said(variant),
+        variant == RefractionCalloutVariant.destructive,
+      );
+    }
+    expect(await said(RefractionCalloutVariant.success, live: true), isTrue);
+    expect(
+      await said(RefractionCalloutVariant.destructive, live: false),
+      isFalse,
+    );
+    handle.dispose();
+  });
+
+  test('error is the old name of destructive', () {
+    expect(
+      // ignore: deprecated_member_use_from_same_package
+      RefractionCalloutVariant.error,
+      RefractionCalloutVariant.destructive,
+    );
+  });
+
+  testWidgets('its style sets the room under the title', (tester) async {
+    for (final (gap, expected) in [(null, 2.0), (10.0, 10.0)]) {
+      await tester.pumpWidget(
+        buildApp(
+          RefractionCallout(
+            title: 'Title',
+            description: 'Text',
+            style: RefractionCalloutStyle(titleGap: gap),
+          ),
+        ),
+      );
+      expect(
+        tester.getTopLeft(find.text('Text')).dy -
+            tester.getBottomLeft(find.text('Title')).dy,
+        moreOrLessEquals(expected),
       );
     }
   });

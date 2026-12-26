@@ -87,6 +87,55 @@ describe('ProgressBar (React)', () => {
     )
     expect(html).toContain('--rfr-progress-display-bar-height-lg')
   })
+
+  it('is called by its label, which stands above the bar', () => {
+    const html = renderToString(<ProgressBar value={60} label="Uploading" />)
+    expect(html).toContain('aria-label="Uploading"')
+    expect(html.indexOf('>Uploading<')).toBeLessThan(html.indexOf('width:60%'))
+    expect(html.match(/role="progressbar"/g)).toHaveLength(1)
+  })
+
+  it('is called by a label that is an element too, unless it has a name of its own', () => {
+    const html = renderToString(<ProgressBar value={60} label={<b>Uploading</b>} />)
+    const id = html.match(/aria-labelledby="([^"]+)"/)?.[1]
+    expect(html).toContain(`<span id="${id}"`)
+    const named = renderToString(<ProgressBar value={60} label={<b>60%</b>} aria-label="Upload" />)
+    expect(named).toContain('aria-label="Upload"')
+    expect(named).not.toContain('aria-labelledby')
+  })
+
+  it('is a circle with its label below it', () => {
+    const html = renderToString(<ProgressBar value={45} type="circular" size="lg" label="Processing" />)
+    expect(html).toContain('stroke-dasharray="45 100"')
+    expect(html).toContain('--rfr-progress-display-circle-size-lg')
+    expect(html.indexOf('</svg>')).toBeLessThan(html.indexOf('>Processing<'))
+    expect(html).toContain('aria-valuenow="45"')
+  })
+})
+
+describe('StatsGrid and BadgeDisplay (React)', () => {
+  it('take an element as an icon', () => {
+    const icon = <svg data-icon="flame" />
+    expect(renderToString(<StatsGrid stats={[{ label: 'Streak', value: 7, icon }]} />)).toContain('data-icon="flame"')
+    expect(renderToString(<BadgeDisplay badges={[{ name: 'First win', icon, isUnlocked: true }]} />)).toContain(
+      'data-icon="flame"',
+    )
+  })
+
+  it('say in your words that a badge is locked', () => {
+    const html = renderToString(
+      <BadgeDisplay badges={[{ name: 'First win', icon: '*', isUnlocked: false }]} lockedLabel="Noch offen" />,
+    )
+    expect(html).toContain('>Noch offen<')
+    expect(html).toContain('aria-label="First win (noch offen)"')
+  })
+
+  it('stand as many in a row as `columns` says', () => {
+    expect(renderToString(<StatsGrid stats={[]} columns={2} />)).toContain('1_*_var(--rfr-progress-display-gap,1rem))/2')
+    expect(renderToString(<BadgeDisplay badges={[]} columns={5} />)).toContain(
+      '4_*_var(--rfr-progress-display-gap,1rem))/5',
+    )
+  })
 })
 
 describe('BadgeDisplay (React)', () => {

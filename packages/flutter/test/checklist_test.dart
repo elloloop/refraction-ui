@@ -226,5 +226,96 @@ void main() {
       await tester.pumpWidget(themed(RefractionChecklist(items: testItems)));
       expect(ink(), RefractionThemeData.minimalLight().colors.foreground);
     });
+
+    testWidgets('an item that is off, and a list that is, take no press', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final toggled = <String>[];
+      Widget list({bool disabled = false}) => themed(
+        RefractionChecklist(
+          items: const [
+            RefractionChecklistItemData(id: 'badges', label: 'Print badges'),
+            RefractionChecklistItemData(
+              id: 'hand',
+              label: 'Hand them out',
+              checked: true,
+              disabled: true,
+            ),
+          ],
+          disabled: disabled,
+          onItemToggle: toggled.add,
+          style: const RefractionChecklistStyle(disabledOpacity: 0.3),
+        ),
+      );
+      double opacity(String label) => tester
+          .widget<Opacity>(
+            find
+                .ancestor(of: find.text(label), matching: find.byType(Opacity))
+                .first,
+          )
+          .opacity;
+
+      await tester.pumpWidget(list());
+      await tester.tap(find.text('Hand them out'));
+      await tester.tap(find.text('Print badges'));
+      expect(toggled, ['badges']);
+      expect(opacity('Hand them out'), 0.3);
+      expect(opacity('Print badges'), 1);
+      // What is done still shows.
+      expect(
+        tester.getSemantics(find.text('Hand them out')),
+        isSemantics(hasEnabledState: true, isEnabled: false, isChecked: true),
+      );
+
+      await tester.pumpWidget(list(disabled: true));
+      await tester.tap(find.text('Print badges'));
+      await press(tester, LogicalKeyboardKey.tab);
+      await press(tester, LogicalKeyboardKey.space);
+      expect(toggled, ['badges']);
+      handle.dispose();
+    });
+
+    testWidgets('has a name of its own', (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        themed(
+          RefractionChecklist(
+            items: testItems,
+            semanticLabel: 'Before the trip',
+          ),
+        ),
+      );
+      expect(find.bySemanticsLabel('Before the trip'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('a style sets the time a change takes, in the box too', (
+      tester,
+    ) async {
+      const time = Duration(milliseconds: 10);
+      await tester.pumpWidget(
+        themed(
+          RefractionChecklist(
+            items: testItems,
+            style: const RefractionChecklistStyle(duration: time),
+          ),
+        ),
+      );
+      for (final box in drawnBoxes(tester)) {
+        expect(box.duration, time);
+      }
+    });
+
+    testWidgets('a description stands two pixels below its label', (
+      tester,
+    ) async {
+      await tester.pumpWidget(themed(RefractionChecklist(items: testItems)));
+      expect(
+        tester.getTopLeft(find.text('Detail of Task One')).dy -
+            tester.getBottomLeft(find.text('Task One')).dy,
+        closeTo(2, 0.01),
+      );
+    });
   });
 }

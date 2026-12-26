@@ -28,7 +28,9 @@
   },
   "dependencies": {
     "@refraction-ui/video-player": "workspace:*",
-    "@refraction-ui/shared": "workspace:*"
+    "@refraction-ui/shared": "workspace:*",
+    "@refraction-ui/react-slider": "workspace:*",
+    "@refraction-ui/react-spinner": "workspace:*"
   },
   "peerDependencies": {
     "react": ">=18",

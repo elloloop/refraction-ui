@@ -9,7 +9,6 @@ class LanguageSelectorPage extends StatefulWidget {
 }
 
 class _LanguageSelectorPageState extends State<LanguageSelectorPage> {
-  List<String> _singleValue = [];
   List<String> _multiValue = ['en'];
 
   final _options = const [
@@ -65,8 +64,6 @@ class _LanguageSelectorPageState extends State<LanguageSelectorPage> {
             const SizedBox(height: 16),
             RefractionLanguageSelector(
               options: _options,
-              value: _singleValue,
-              onChanged: (val) => setState(() => _singleValue = val),
               placeholder: 'Select a language...',
             ),
             const SizedBox(height: 32),
@@ -84,6 +81,33 @@ class _LanguageSelectorPageState extends State<LanguageSelectorPage> {
               onChanged: (val) => setState(() => _multiValue = val),
               multiple: true,
               placeholder: 'Select languages...',
+            ),
+            const SizedBox(height: 32),
+            Text(
+              'Sizes and states',
+              style: theme.data.textStyle.copyWith(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 16,
+              runSpacing: 16,
+              children: [
+                for (final size in RefractionSelectSize.values)
+                  RefractionLanguageSelector(
+                    options: _options,
+                    initialValue: const ['en'],
+                    size: size,
+                  ),
+                RefractionLanguageSelector(
+                  options: _options,
+                  value: const ['en'],
+                  disabled: true,
+                ),
+                RefractionLanguageSelector(options: _options, invalid: true),
+              ],
             ),
           ],
         ),

@@ -1,14 +1,14 @@
 'use client'
 
 import * as React from 'react'
-import { ThreadSummary, type ThreadSummaryAvatar } from '@refraction-ui/react-thread-summary'
+import { ThreadSummary, type ThreadSummaryParticipant } from '@refraction-ui/react-thread-summary'
 import { cast, Face, portraits, type CastMember } from '../cast'
 
 interface ThreadSummaryExamplesProps {
   section: 'in-message' | 'sizes' | 'narrow' | 'branded'
 }
 
-const replier = (who: CastMember): ThreadSummaryAvatar => ({ id: who, name: cast[who], src: portraits[who] })
+const replier = (who: CastMember): ThreadSummaryParticipant => ({ id: who, name: cast[who], src: portraits[who] })
 const repliers = (['ada', 'grace', 'alan', 'katherine'] as const).map(replier)
 
 // The gap between the faces takes the colour of what is behind them.
@@ -28,11 +28,11 @@ export function ThreadSummaryExamples({ section }: ThreadSummaryExamplesProps) {
   if (section === 'sizes') {
     return (
       <div className={`${frame} flex flex-col items-start gap-3`}>
-        <ThreadSummary className="-ms-1.5" avatars={repliers} label="12 replies" detail="2 h ago" />
-        <ThreadSummary className="-ms-1.5" avatars={repliers} label="12 replies" detail="2 h ago" avatarSize="sm" />
+        <ThreadSummary className="-ms-1.5" participants={repliers} label="12 replies" detail="2 h ago" />
+        <ThreadSummary className="-ms-1.5" participants={repliers} label="12 replies" detail="2 h ago" avatarSize="sm" />
         <ThreadSummary
           className="-ms-1.5"
-          avatars={repliers}
+          participants={repliers}
           label="12 replies"
           detail="2 h ago"
           avatarSize="sm"
@@ -50,7 +50,7 @@ export function ThreadSummaryExamples({ section }: ThreadSummaryExamplesProps) {
           <div className="min-w-0">
             <p className="text-sm font-semibold leading-5 text-foreground">Margaret</p>
             <p className="text-sm text-foreground">Who can test this today?</p>
-            <ThreadSummary className="-ms-1.5 mt-1" avatars={repliers} label="4 replies" detail="Last reply yesterday" />
+            <ThreadSummary className="-ms-1.5 mt-1" participants={repliers} label="4 replies" detail="Last reply yesterday" />
           </div>
         </div>
       </div>
@@ -60,7 +60,7 @@ export function ThreadSummaryExamples({ section }: ThreadSummaryExamplesProps) {
   if (section === 'branded') {
     return (
       <div className={frame} style={brand}>
-        <ThreadSummary className="-ms-1.5" avatars={repliers} label="12 replies" detail="2 h ago" />
+        <ThreadSummary className="-ms-1.5" participants={repliers} label="12 replies" detail="2 h ago" />
       </div>
     )
   }
@@ -85,7 +85,7 @@ function InMessageExample() {
         <p className="text-sm text-foreground">The draft is up. Tell me by Friday what is missing.</p>
         <ThreadSummary
           className="-ms-1.5 mt-1"
-          avatars={[replier('ada'), replier('grace')]}
+          participants={[replier('ada'), replier('grace')]}
           label="3 replies"
           detail="Last reply 2 h ago"
           semanticLabel="3 replies to Barbara, last reply 2 h ago"

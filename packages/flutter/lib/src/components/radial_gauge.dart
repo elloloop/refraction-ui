@@ -1,5 +1,9 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+
+import '../internal/corrected_style.dart';
+import '../internal/focus_ring.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
@@ -26,6 +30,18 @@ class RefractionRadialGaugeStyle
   /// The thickness of the ring. Defaults to 8.
   final double? thickness;
 
+  /// The width and height of a gauge of [RefractionRadialGaugeSize.md], 120
+  /// unless you set it. The ring and its text grow and shrink with it.
+  final double? size;
+
+  /// The look of single sizes, before the fields that hold for all, such as a
+  /// [size] of 240 and a [labelStyle] with larger letters for the largest.
+  final Map<RefractionRadialGaugeSize, RefractionRadialGaugeStyle> sizes;
+
+  /// How long the arc takes to a new value. Defaults to twice
+  /// [RefractionThemeData.motionDuration], and to nothing under reduced motion.
+  final Duration? duration;
+
   /// The value or the label.
   final TextStyle? labelStyle;
 
@@ -40,6 +56,9 @@ class RefractionRadialGaugeStyle
     this.dangerColor,
     this.trackColor,
     this.thickness,
+    this.size,
+    this.sizes = const {},
+    this.duration,
     this.labelStyle,
     this.sublabelStyle,
   });
@@ -54,10 +73,22 @@ class RefractionRadialGaugeStyle
       dangerColor: dangerColor ?? other.dangerColor,
       trackColor: trackColor ?? other.trackColor,
       thickness: thickness ?? other.thickness,
+      size: size ?? other.size,
+      sizes: {
+        ...other.sizes,
+        for (final MapEntry(:key, :value) in sizes.entries)
+          key: value.merge(other.sizes[key]),
+      },
+      duration: duration ?? other.duration,
       labelStyle: other.labelStyle?.merge(labelStyle) ?? labelStyle,
       sublabelStyle: other.sublabelStyle?.merge(sublabelStyle) ?? sublabelStyle,
     );
   }
+
+  /// The style of a gauge of [size]: the corrections for that size, then the
+  /// fields that hold for every size.
+  RefractionRadialGaugeStyle of(RefractionRadialGaugeSize size) =>
+      sizes[size]?.merge(this) ?? this;
 }
 
 /// Visual size of a [RefractionRadialGauge].
@@ -178,6 +209,17 @@ class RefractionRadialGauge extends StatelessWidget {
     RefractionRadialGaugeSize.lg => 160,
   };
 
+  /// What a style says the width and height is.
+  double? _ownSize(BuildContext context) {
+    double? of(RefractionRadialGaugeStyle? from) =>
+        from?.sizes[size]?.size ??
+        (size == RefractionRadialGaugeSize.md ? from?.size : null);
+    return of(style) ??
+        of(
+          context.refractionTheme.componentStyle<RefractionRadialGaugeStyle>(),
+        );
+  }
+
   RefractionGaugeTone _tone(double value) {
     final sorted = [...?zones]..sort((a, b) => a.upTo.compareTo(b.upTo));
     if (sorted.isEmpty) return RefractionGaugeTone.defaultTone;
@@ -191,8 +233,8 @@ class RefractionRadialGauge extends StatelessWidget {
     final type = theme.resolvedTypography;
     final (label, sublabel) = switch (size) {
       RefractionRadialGaugeSize.sm => (
-        type.body.copyWith(fontWeight: FontWeight.w600, height: 1.3),
-        type.caption.apply(fontSizeFactor: 5 / 6),
+        type.body.copyWith(height: 1.3),
+        type.caption.apply(fontSizeFactor: 11 / 12),
       ),
       RefractionRadialGaugeSize.md => (type.title, type.caption),
       RefractionRadialGaugeSize.lg => (
@@ -200,12 +242,18 @@ class RefractionRadialGauge extends StatelessWidget {
         type.body,
       ),
     };
+    const figures = [FontFeature.tabularFigures()];
     return (
       label.copyWith(
         color: theme.colors.foreground,
-        fontFeatures: const [FontFeature.tabularFigures()],
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0,
+        fontFeatures: figures,
       ),
-      sublabel.copyWith(color: theme.colors.mutedForeground),
+      sublabel.copyWith(
+        color: theme.colors.mutedForeground,
+        fontFeatures: figures,
+      ),
     );
   }
 
@@ -213,8 +261,7 @@ class RefractionRadialGauge extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.refractionTheme;
     final colors = theme.colors;
-    final themed = theme.componentStyle<RefractionRadialGaugeStyle>();
-    final look = style?.merge(themed) ?? themed;
+    final look = correctedStyle(context, style, (each) => each.of(size));
     final stroke = thickness ?? look?.thickness ?? 8;
     final (labelStyle, sublabelStyle) = _type(theme);
 
@@ -230,49 +277,54 @@ class RefractionRadialGauge extends StatelessWidget {
     };
     final trackColor =
         look?.trackColor ?? colors.mutedForeground.withValues(alpha: 0.2);
-    final valueText = clamped % 1 == 0
-        ? clamped.toInt().toString()
-        : clamped.toStringAsFixed(1);
+    final rounded = (clamped * 10).round() / 10;
+    final valueText = rounded % 1 == 0 ? '${rounded.toInt()}' : '$rounded';
 
     // The value is said by the gauge itself, so its text is not said again.
     final center =
         label ?? (showValue ? ExcludeSemantics(child: Text(valueText)) : null);
 
+    final gauge = SizedBox.square(
+      dimension: _diameter,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(end: fraction),
+        duration: motionOf(context, look?.duration ?? theme.motionDuration * 2),
+        curve: Curves.easeOut,
+        builder: (context, drawn, child) => CustomPaint(
+          painter: _RadialGaugePainter(
+            fraction: drawn,
+            thickness: stroke,
+            trackColor: trackColor,
+            arcColor: arcColor,
+          ),
+          child: child,
+        ),
+        child: Padding(
+          padding: EdgeInsets.all(stroke + theme.spacingXs),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (center != null)
+                _fitted(center, labelStyle.merge(look?.labelStyle)),
+              if (sublabel case final sublabel?)
+                _fitted(sublabel, sublabelStyle.merge(look?.sublabelStyle)),
+            ],
+          ),
+        ),
+      ),
+    );
+
     return Semantics(
       container: true,
       label: semanticLabel,
       value: valueText,
-      child: SizedBox.square(
-        dimension: _diameter,
-        child: TweenAnimationBuilder<double>(
-          tween: Tween(end: fraction),
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : theme.motionDuration,
-          curve: theme.motionCurve,
-          builder: (context, drawn, child) => CustomPaint(
-            painter: _RadialGaugePainter(
-              fraction: drawn,
-              thickness: stroke,
-              trackColor: trackColor,
-              arcColor: arcColor,
-            ),
-            child: child,
-          ),
-          child: Padding(
-            padding: EdgeInsets.all(stroke + theme.spacingXs),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (center != null)
-                  _fitted(center, labelStyle.merge(look?.labelStyle)),
-                if (sublabel case final sublabel?)
-                  _fitted(sublabel, sublabelStyle.merge(look?.sublabelStyle)),
-              ],
-            ),
-          ),
+      child: switch (_ownSize(context)) {
+        final own? => SizedBox.square(
+          dimension: own,
+          child: FittedBox(child: gauge),
         ),
-      ),
+        null => gauge,
+      },
     );
   }
 

@@ -148,6 +148,31 @@ describe('a column', () => {
     expect(html).toContain('overflow-y-auto')
     expect(html).toContain('Add card to Applied')
   })
+
+  it('takes a header and a footer of your own without a board too', () => {
+    const html = renderToString(
+      React.createElement(
+        KanbanColumn,
+        {
+          def: { id: 'a', title: 'Applied' },
+          header: React.createElement('header', null, 'Mine'),
+          footer: React.createElement('footer', null, 'Below'),
+          onAddCard: () => {},
+        },
+        'Alice',
+      ),
+    )
+    expect(html).toContain('<header>Mine</header>')
+    expect(html).not.toContain('<h3')
+    expect(html).toContain('<footer>Below</footer>')
+    expect(html).not.toContain('Add card')
+  })
+
+  it('names the button for the cards it leaves out in your own words', () => {
+    const html = renderBoard({ cardCap: 1, labels: { more: 'noch {count}' } })
+    expect(html).toContain('>noch 1<')
+    expect(html).not.toContain('more<')
+  })
 })
 
 describe('cards that move', () => {

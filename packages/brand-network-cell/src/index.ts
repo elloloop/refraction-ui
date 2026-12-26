@@ -14,4 +14,5 @@ export {
   brandNetworkCellBodyClass,
   brandNetworkCellLinkRowClass,
   brandNetworkCellLinkClass,
+  brandNetworkCellLinkNameClass,
 } from './brand-network-cell.styles.js'

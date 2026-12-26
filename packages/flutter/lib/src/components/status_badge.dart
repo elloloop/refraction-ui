@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'badge.dart';
@@ -13,6 +14,11 @@ class RefractionStatusBadgeStyle
   /// The room between the mark and the label.
   final double? gap;
 
+  /// The room before the mark, also where the badge has a padding of its own.
+  /// Defaults to a little less than after the label, so that the mark sits as
+  /// deep in the round end as the text does.
+  final double? paddingStart;
+
   /// The width and height of the icon.
   final double? iconSize;
 
@@ -26,6 +32,7 @@ class RefractionStatusBadgeStyle
   /// Creates a style. Everything is optional.
   const RefractionStatusBadgeStyle({
     this.gap,
+    this.paddingStart,
     this.iconSize,
     this.dotSize,
     this.badge,
@@ -36,6 +43,7 @@ class RefractionStatusBadgeStyle
     if (other == null) return this;
     return RefractionStatusBadgeStyle(
       gap: gap ?? other.gap,
+      paddingStart: paddingStart ?? other.paddingStart,
       iconSize: iconSize ?? other.iconSize,
       dotSize: dotSize ?? other.dotSize,
       badge: badge?.merge(other.badge) ?? other.badge,
@@ -67,7 +75,7 @@ class RefractionStatusBadgeStyle
 ///  * [RefractionBadge], which draws the pill.
 ///  * [RefractionStatusIndicator], a dot with a label and no pill.
 class RefractionStatusBadge extends StatelessWidget {
-  /// The status in words.
+  /// The status in words. Spaces at its ends are left out.
   final String label;
 
   /// The badge's colours. The default is the outline, on which a coloured dot
@@ -141,29 +149,53 @@ class RefractionStatusBadge extends StatelessWidget {
       );
     }
 
-    // A round mark looks further from a round end than a letter does.
-    final badge = RefractionBadgeStyle.resolve(context, style?.badge, variant);
-    final tucked = leading == null || badge?.padding != null
-        ? null
-        : EdgeInsetsDirectional.fromSTEB(
-            theme.spacingXs * 1.75,
-            theme.spacingXs / 2,
-            theme.spacingXs * 2.5,
-            theme.spacingXs / 2,
-          );
-
     return RefractionBadge(
       variant: variant,
-      style: RefractionBadgeStyle(padding: tucked).merge(style?.badge),
+      style: RefractionBadgeStyle(
+        padding: leading == null ? null : _tucked(context, style),
+      ).merge(style?.badge),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (leading != null) ...[leading, SizedBox(width: gap)],
           Flexible(
-            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+            child: Text(
+              label.trim(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         ],
       ),
+    );
+  }
+
+  /// The padding of a badge with a mark, which looks further from a round end
+  /// than a letter does. Null where the one of the badge's style holds.
+  EdgeInsetsGeometry? _tucked(
+    BuildContext context,
+    RefractionStatusBadgeStyle? style,
+  ) {
+    final theme = context.refractionTheme;
+    final padding = RefractionBadgeStyle.resolve(
+      context,
+      style?.badge,
+      variant,
+    )?.padding;
+    final start = style?.paddingStart;
+    if (padding != null && start == null) return null;
+    final direction = Directionality.of(context);
+    final around =
+        padding?.resolve(direction) ??
+        EdgeInsets.symmetric(
+          horizontal: theme.spacingXs * 2.25,
+          vertical: theme.spacingXs / 2,
+        );
+    return EdgeInsetsDirectional.fromSTEB(
+      start ?? theme.spacingXs * 1.75,
+      around.top,
+      direction == TextDirection.ltr ? around.right : around.left,
+      around.bottom,
     );
   }
 }

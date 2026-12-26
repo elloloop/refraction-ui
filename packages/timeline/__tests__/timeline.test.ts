@@ -98,6 +98,10 @@ describe('the look of a timeline', () => {
     }
   })
 
+  it('has less room between marker and text where the text stands below', () => {
+    expect(timelineItemVariants({ orientation: 'horizontal' })).toContain('gap-[var(--rfr-timeline-marker-gap,0.625rem)]')
+  })
+
   it('colours the line after an event that is done', () => {
     expect(timelineConnectorVariants({ status: 'done' })).toContain('--rfr-timeline-connector-bg-done')
     expect(timelineConnectorVariants()).not.toContain('--rfr-timeline-connector-bg-done')

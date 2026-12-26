@@ -188,18 +188,11 @@ void main() {
           RefractionAccordion(
             key: ValueKey(allowMultiple),
             allowMultiple: allowMultiple,
+            initialValue: const ['1', '2'],
             children: const [
               RefractionAccordionItem(title: Text('A'), content: Text('a')),
-              RefractionAccordionItem(
-                title: Text('B'),
-                content: Text('b'),
-                defaultOpen: true,
-              ),
-              RefractionAccordionItem(
-                title: Text('C'),
-                content: Text('c'),
-                defaultOpen: true,
-              ),
+              RefractionAccordionItem(title: Text('B'), content: Text('b')),
+              RefractionAccordionItem(title: Text('C'), content: Text('c')),
             ],
           ),
         ),
@@ -218,6 +211,142 @@ void main() {
     await tester.tap(find.text('B'));
     await tester.pumpAndSettle();
     expect(tester.getSemantics(find.text('B')), isSemantics(isExpanded: false));
+  });
+
+  const named = [
+    RefractionAccordionItem(value: 'a', title: Text('A'), content: Text('a')),
+    RefractionAccordionItem(value: 'b', title: Text('B'), content: Text('b')),
+  ];
+
+  testWidgets('it opens the items it is told to and tells which are open', (
+    tester,
+  ) async {
+    final heard = <List<String>>[];
+    await tester.pumpWidget(
+      buildTestApp(
+        RefractionAccordion(
+          initialValue: const ['b'],
+          onChanged: heard.add,
+          children: named,
+        ),
+      ),
+    );
+    expect(open(tester, 'b'), isTrue);
+    await tester.tap(find.text('A'));
+    await tester.pumpAndSettle();
+    expect((open(tester, 'a'), open(tester, 'b')), (true, false));
+    await tester.tap(find.text('A'));
+    await tester.pumpAndSettle();
+    expect(open(tester, 'a'), isFalse);
+    expect(heard, [
+      ['a'],
+      <String>[],
+    ]);
+  });
+
+  testWidgets('its owner can decide which items are open', (tester) async {
+    final heard = <List<String>>[];
+    Widget accordion(List<String> value) => buildTestApp(
+      RefractionAccordion(
+        allowMultiple: true,
+        value: value,
+        onChanged: heard.add,
+        children: named,
+      ),
+    );
+    await tester.pumpWidget(accordion(const ['a']));
+    await tester.tap(find.text('B'));
+    await tester.pumpAndSettle();
+    expect((open(tester, 'a'), open(tester, 'b')), (true, false));
+    expect(heard.single, ['a', 'b']);
+    await tester.pumpWidget(accordion(heard.single));
+    await tester.pumpAndSettle();
+    expect((open(tester, 'a'), open(tester, 'b')), (true, true));
+  });
+
+  testWidgets('one that is not collapsible keeps an item open', (tester) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        const RefractionAccordion(
+          collapsible: false,
+          initialValue: ['a'],
+          children: named,
+        ),
+      ),
+    );
+    await tester.tap(find.text('A'));
+    await tester.pumpAndSettle();
+    expect(open(tester, 'a'), isTrue);
+    await tester.tap(find.text('B'));
+    await tester.pumpAndSettle();
+    expect((open(tester, 'a'), open(tester, 'b')), (false, true));
+  });
+
+  testWidgets('an item that is not enabled keeps its place and stays closed', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      buildTestApp(
+        const RefractionAccordion(
+          style: RefractionAccordionStyle(disabledOpacity: 0.3),
+          children: [
+            RefractionAccordionItem(
+              title: Text('A'),
+              content: Text('a'),
+              enabled: false,
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.tap(find.text('A'));
+    await tester.pumpAndSettle();
+    expect(open(tester, 'a'), isFalse);
+    expect(
+      tester
+          .widget<Opacity>(
+            find
+                .ancestor(of: find.text('A'), matching: find.byType(Opacity))
+                .first,
+          )
+          .opacity,
+      0.3,
+    );
+    expect(
+      tester.getSemantics(find.text('A')),
+      isSemantics(hasEnabledState: true, isEnabled: false),
+    );
+    handle.dispose();
+  });
+
+  testWidgets('a title is a heading and still a button', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      buildTestApp(const RefractionAccordion(headingLevel: 2, children: two)),
+    );
+    final title = tester.getSemantics(find.text('Item 1'));
+    expect(title.headingLevel, 2);
+    expect(title, isSemantics(isHeader: true, isButton: true));
+    handle.dispose();
+  });
+
+  testWidgets('a style sets how long it takes to open', (tester) async {
+    const slow = Duration(milliseconds: 700);
+    await tester.pumpWidget(
+      buildTestApp(
+        const RefractionAccordion(
+          style: RefractionAccordionStyle(duration: slow),
+          children: two,
+        ),
+      ),
+    );
+    expect(
+      tester
+          .widget<AnimatedCrossFade>(find.byType(AnimatedCrossFade).first)
+          .duration,
+      slow,
+    );
   });
 
   testWidgets('its own style wins over the theme, and the theme over the '
@@ -241,7 +370,7 @@ void main() {
       return (chevron.color, chevron.size);
     }
 
-    expect(await look(const []), (light.colors.mutedForeground, 20.0));
+    expect(await look(const []), (light.colors.mutedForeground, 16.0));
     const themed = <RefractionComponentStyle<dynamic>>[
       RefractionAccordionStyle(
         chevronColor: Color(0xFF112233),

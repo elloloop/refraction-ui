@@ -40,6 +40,18 @@ describe('AdaptiveTabNav (SSR)', () => {
     expect(nav).toMatch(/class="[^"]*\[@media\(max-width:767px\)\]:fixed[^"]* my-bar"/)
   })
 
+  it('has a name of its own until it is given one', () => {
+    const html = renderToString(<AdaptiveTabNav items={ITEMS} active="home" onSelect={() => {}} />)
+    expect(html).toContain('aria-label="Main navigation"')
+  })
+
+  it('is docked, or not, in any window where the caller says so', () => {
+    const nav = (docked?: boolean) => render('home', { docked }).match(/<nav\b[^>]*>/)![0]
+    expect(nav()).toContain('[@media(max-width:767px)]:fixed')
+    expect(nav(true)).toMatch(/class="[^"]*(?<=[ "])fixed(?=[ "])/)
+    expect(nav(false)).not.toContain('fixed')
+  })
+
   it('renders a native button per section, in order, that submits nothing', () => {
     const buttons = tabs(render('home'))
     expect(buttons).toHaveLength(3)

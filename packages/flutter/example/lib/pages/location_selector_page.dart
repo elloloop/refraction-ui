@@ -42,7 +42,7 @@ class _LocationSelectorPageState extends State<LocationSelectorPage> {
             ),
             const SizedBox(height: 8),
             Text(
-              'A component that combines country and language selection into a single row (or column on smaller screens).',
+              'A component that combines country and language selection into a single row, or a column where there is less room.',
               style: theme.data.textStyle.copyWith(
                 color: theme.colors.mutedForeground,
               ),
@@ -65,6 +65,23 @@ class _LocationSelectorPageState extends State<LocationSelectorPage> {
                 },
               ),
             ),
+            const SizedBox(height: 32),
+            const RefractionLocationSelector(
+              countryLabel: 'Land',
+              languageLabel: 'Sprache',
+              countries: [
+                RefractionLocationOption(code: 'DE', name: 'Deutschland'),
+                RefractionLocationOption(code: 'AT', name: 'Österreich'),
+              ],
+              languages: [
+                RefractionLocationOption(code: 'de', name: 'Deutsch'),
+                RefractionLocationOption(code: 'fr', name: 'Französisch'),
+              ],
+              defaultCountry: 'AT',
+              defaultLanguage: 'de',
+            ),
+            const SizedBox(height: 32),
+            const RefractionLocationSelector(disabled: true),
             const SizedBox(height: 32),
             Text(
               'Current Selection',

@@ -1,34 +1,136 @@
 ---
-import { carouselClass, createCarousel, type CarouselType, type CarouselValue } from '@refraction-ui/carousel'
+import {
+  carouselArrowClass,
+  carouselArrowIconPaths,
+  carouselArrowSideClass,
+  carouselClass,
+  carouselDotClass,
+  carouselIndicatorClass,
+  carouselIndicatorsAlignmentClass,
+  carouselIndicatorsClass,
+  carouselSlidesClass,
+  carouselTrackClass,
+  createCarousel,
+  type CarouselIndicatorAlignment,
+  type CarouselType,
+  type CarouselValue,
+} from '@refraction-ui/carousel'
 import { cn } from '@refraction-ui/shared'
 import { connectParts } from './carousel-parts.js'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
-  /** One panel open at a time (`single`, the default) or any number. */
-  type?: CarouselType
-  /** With one panel at a time: whether the open one can be closed again. */
+  /**
+   * `slides`: every element in it is a page that slides from side to side.
+   * `single`, the default, and `multiple` are panels that open and close, one
+   * at a time or any number; an `Accordion` is the same.
+   */
+  type?: CarouselType | 'slides'
+  /** With one panel at a time: whether the open one can be closed again (default true). */
   collapsible?: boolean
   /** The panel, or panels, open from the start. */
   defaultValue?: CarouselValue
+  /** Slides: the page that is shown first, from 0 (default 0). */
+  defaultPage?: number
+  /** Slides: whether there are buttons at the sides (default true). */
+  showArrows?: boolean
+  /** Slides: whether there is a dot for each page (default true). */
+  showIndicators?: boolean
+  /** Slides: where the dots stand (default 'bottom-center'). */
+  indicatorAlignment?: CarouselIndicatorAlignment
+  /**
+   * Slides: whether it moves on by itself. It waits while the pointer is over it
+   * or the focus in it, and stays still for someone who asked for less motion.
+   */
+  autoPlay?: boolean
+  /** Slides: the time between two of those moves, in milliseconds (default 4000). */
+  autoPlayInterval?: number
+  /** Slides: name of the button to the page before (default 'Previous'). */
+  previousLabel?: string
+  /** Slides: name of the button to the page after (default 'Next'). */
+  nextLabel?: string
+  /** Slides: what a screen reader calls a page, with `{page}` for its number (default 'Page {page}'). */
+  pageLabel?: string
 }
 
-const { type = 'single', collapsible = false, defaultValue, class: className, ...props } = Astro.props
-const { isOpen } = createCarousel({ type, collapsible, defaultValue })
-const parts = connectParts((await Astro.slots.render('default')) ?? '', isOpen)
+const {
+  type = 'single',
+  collapsible = true,
+  defaultValue,
+  defaultPage = 0,
+  showArrows = true,
+  showIndicators = true,
+  indicatorAlignment = 'bottom-center',
+  autoPlay = false,
+  autoPlayInterval,
+  previousLabel = 'Previous',
+  nextLabel = 'Next',
+  pageLabel = 'Page {page}',
+  class: className,
+  ...props
+} = Astro.props
+
+const parts =
+  type === 'slides'
+    ? undefined
+    : connectParts(
+        (await Astro.slots.render('default')) ?? '',
+        createCarousel({ type, collapsible, defaultValue }).isOpen,
+      )
+// The script shows them: it counts the pages, and without it they would do nothing.
+const arrows = showArrows ? ([['previous', previousLabel], ['next', nextLabel]] as const) : []
 ---
 
-<div
-  data-rfr-carousel={type}
-  data-rfr-carousel-collapsible={collapsible ? '' : undefined}
-  class={cn(carouselClass, className)}
-  {...props}
->
-  <Fragment set:html={parts} />
-</div>
+{
+  parts === undefined ? (
+    <div
+      role="group"
+      aria-roledescription="carousel"
+      data-rfr-carousel-slides={defaultPage}
+      data-rfr-carousel-auto-play={autoPlay ? (autoPlayInterval ?? '') : undefined}
+      data-rfr-carousel-page-label={pageLabel}
+      class={cn(carouselSlidesClass, className)}
+      {...props}
+    >
+      <div data-rfr-carousel-track tabindex="0" role="group" aria-label={pageLabel.replace('{page}', String(defaultPage + 1))} class={carouselTrackClass}>
+        <slot />
+      </div>
+      {arrows.map(([side, label]) => (
+        <button type="button" hidden data-rfr-carousel-arrow={side} aria-label={label} class={cn(carouselArrowClass, carouselArrowSideClass[side])}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d={carouselArrowIconPaths[side]} />
+          </svg>
+        </button>
+      ))}
+      {showIndicators && (
+        <div hidden data-rfr-carousel-indicators class={cn(carouselIndicatorsClass, carouselIndicatorsAlignmentClass[indicatorAlignment])}>
+          <div>
+            <button type="button" class={carouselIndicatorClass}>
+              <span class={carouselDotClass} />
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  ) : (
+    <div
+      data-rfr-carousel={type}
+      data-rfr-carousel-collapsible={collapsible ? '' : undefined}
+      class={cn(carouselClass, className)}
+      {...props}
+    >
+      <Fragment set:html={parts} />
+    </div>
+  )
+}
 
 <script>
   import { initCarousels } from './carousel-client.js'
+  import { initCarouselSlides } from './slides-client.js'
 
-  initCarousels()
-  document.addEventListener('astro:after-swap', initCarousels)
+  const init = () => {
+    initCarousels()
+    initCarouselSlides()
+  }
+  init()
+  document.addEventListener('astro:after-swap', init)
 </script>

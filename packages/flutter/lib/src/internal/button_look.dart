@@ -1,9 +1,12 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+
 import '../components/button.dart';
 import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
+import 'field_group.dart';
+import 'focus_ring.dart' as focus;
 
 /// The look of a button inside another component: what the first of [styles]
 /// says, then the next one, then the theme's own button style.
@@ -27,16 +30,103 @@ RefractionButtonStyle? buttonLook(
   return look;
 }
 
+/// What a size means in a theme, for every component that is a button.
+extension ButtonMeasures on RefractionButtonSize {
+  /// Whether it is a square for one icon.
+  bool get isSquare => switch (this) {
+    RefractionButtonSize.icon ||
+    RefractionButtonSize.iconSm ||
+    RefractionButtonSize.iconXs => true,
+    _ => false,
+  };
+
+  /// The height, and the width of a square.
+  double heightIn(RefractionThemeData theme) => switch (this) {
+    RefractionButtonSize.xs ||
+    RefractionButtonSize.iconXs => math.max(24, theme.controlHeightSm - 4),
+    RefractionButtonSize.sm ||
+    RefractionButtonSize.iconSm => theme.controlHeightSm,
+    RefractionButtonSize.defaultSize ||
+    RefractionButtonSize.icon => theme.controlHeightMd,
+    RefractionButtonSize.lg => theme.controlHeightLg,
+  };
+
+  /// The room around the content.
+  EdgeInsetsGeometry paddingIn(RefractionThemeData theme) => switch (this) {
+    RefractionButtonSize.xs => EdgeInsets.symmetric(
+      horizontal: theme.spacingSm,
+      vertical: theme.spacingXs / 2,
+    ),
+    RefractionButtonSize.sm => EdgeInsets.symmetric(
+      horizontal: theme.spacingMd,
+      vertical: theme.spacingXs,
+    ),
+    RefractionButtonSize.defaultSize => EdgeInsets.symmetric(
+      horizontal: theme.spacingLg,
+      vertical: theme.spacingXs,
+    ),
+    RefractionButtonSize.lg => EdgeInsets.symmetric(
+      horizontal: theme.spacingLg * 2,
+      vertical: theme.spacingSm,
+    ),
+    _ => EdgeInsets.zero,
+  };
+
+  /// The text, without its colour.
+  TextStyle textIn(RefractionThemeData theme) {
+    final type = theme.resolvedTypography;
+    return switch (this) {
+      RefractionButtonSize.xs ||
+      RefractionButtonSize.sm ||
+      RefractionButtonSize.iconXs ||
+      RefractionButtonSize.iconSm => type.caption,
+      RefractionButtonSize.lg => type.body.apply(fontSizeFactor: 8 / 7),
+      _ => type.body,
+    }.copyWith(
+      fontWeight: type.label.fontWeight,
+      decoration: TextDecoration.none,
+    );
+  }
+}
+
+/// The shadow of a button when no style says its own.
+extension ButtonShadow on RefractionButtonVariant {
+  /// What the theme has for its buttons, and none for one without a box. It
+  /// fades with a button that is not [enabled].
+  List<BoxShadow>? shadowIn(RefractionThemeData theme, {bool enabled = true}) {
+    final shadow = switch (this) {
+      RefractionButtonVariant.ghost || RefractionButtonVariant.link => null,
+      _ => theme.buttonShadow,
+    };
+    if (enabled || shadow == null) return shadow;
+    return [
+      for (final layer in shadow)
+        layer.copyWith(
+          color: layer.color.withValues(
+            alpha: layer.color.a * theme.disabledOpacity,
+          ),
+        ),
+    ];
+  }
+}
+
 /// The painted box of a button: its [decoration] follows the state within the
-/// theme's motion, and [focusRing] lies over it without moving the content.
+/// theme's motion, and [focusRing] stands around it without moving anything.
 class ButtonBox extends StatelessWidget {
   final BoxDecoration decoration;
 
   /// The ring's colour while the keyboard's focus is here, `null` otherwise.
   final Color? focusRing;
 
+  /// A colour for the gap between the box and its ring, where something other
+  /// than the page is beside the button.
+  final Color? ringGapColor;
+
   final BoxConstraints? constraints;
   final EdgeInsetsGeometry? padding;
+
+  /// How long a change of colour takes, in place of the theme's motion.
+  final Duration? duration;
   final Widget child;
 
   const ButtonBox({
@@ -44,34 +134,48 @@ class ButtonBox extends StatelessWidget {
     required this.decoration,
     required this.focusRing,
     required this.child,
+    this.ringGapColor,
     this.constraints,
     this.padding,
+    this.duration,
   });
+
+  /// The gap between a button and its ring.
+  static const double _gap = 2;
 
   @override
   Widget build(BuildContext context) {
     final theme = context.refractionTheme;
     final ring = focusRing;
-    BoxDecoration line(Color color, double width) => BoxDecoration(
-      borderRadius: decoration.borderRadius,
-      border: Border.all(color: color, width: width),
-    );
-    // A line of the page's colour inside the ring: in most themes the ring has
-    // the colour of the primary fill and would vanish into it.
+    final width = theme.focusRingWidth;
+    // The parts of a field group are cut off at its edge, so the ring of a
+    // button in one lies inside.
+    final inside = FieldGroupScope.maybeOf(context) != null;
+    // Between the ring and a fill of the same colour, which many themes have,
+    // there has to be another one.
+    final between = inside ? theme.colors.background : ringGapColor;
+    BoxDecoration line(Color? color, double width, double gap) =>
+        focus.focusRing(
+          shown: ring != null && color != null,
+          color: color ?? theme.colors.ring,
+          width: width,
+          gap: gap,
+          shape: decoration.shape,
+          borderRadius: decoration.borderRadius?.resolve(
+            Directionality.of(context),
+          ),
+        ) ??
+        const BoxDecoration();
     return DecoratedBox(
       position: DecorationPosition.foreground,
-      decoration: ring == null
-          ? const BoxDecoration()
-          : line(ring, theme.focusRingWidth),
+      decoration: line(ring, width, inside ? -width : _gap),
       child: DecoratedBox(
         position: DecorationPosition.foreground,
-        decoration: ring == null
-            ? const BoxDecoration()
-            : line(theme.colors.background, theme.focusRingWidth * 1.5),
+        decoration: inside
+            ? line(between, width * 1.5, width * -1.5)
+            : line(between, _gap, 0),
         child: _FadingBox(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : theme.motionDuration,
+          duration: focus.motionOf(context, duration),
           curve: theme.motionCurve,
           decoration: decoration,
           constraints: constraints,
@@ -110,13 +214,11 @@ class _FadingBoxState extends AnimatedWidgetBaseState<_FadingBox> {
 
   @override
   void forEachTween(TweenVisitor<dynamic> visitor) {
-    _decoration =
-        visitor(
-              _decoration,
-              widget.decoration,
-              (value) => _FadingDecorationTween(begin: value as BoxDecoration),
-            )
-            as _FadingDecorationTween?;
+    _decoration = visitor(
+      _decoration,
+      widget.decoration,
+      (value) => _FadingDecorationTween(begin: value as BoxDecoration),
+    ) as _FadingDecorationTween?;
   }
 
   @override

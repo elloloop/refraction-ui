@@ -34,6 +34,30 @@ Widget defaultActionList(BuildContext context) {
   );
 }
 
+@widgetbook.UseCase(name: 'Links', type: RefractionActionList)
+Widget linkActionList(BuildContext context) {
+  return Center(
+    child: SizedBox(
+      width: 420,
+      child: RefractionActionList(
+        semanticLabel: 'Reports',
+        children: [
+          for (final (title, trailing) in const [
+            ('Quarterly report', '2 hours ago'),
+            ('Annual summary', 'Yesterday'),
+          ])
+            RefractionActionListItem(
+              title: Text(title),
+              trailing: Text(trailing),
+              isLink: true,
+              onPressed: () {},
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
 @widgetbook.UseCase(name: 'Compact', type: RefractionActionList)
 Widget compactActionList(BuildContext context) {
   return Center(

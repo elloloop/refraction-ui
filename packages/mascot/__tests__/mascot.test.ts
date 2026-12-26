@@ -51,6 +51,16 @@ describe('mascotStylesheet', () => {
     }
   })
 
+  it('still reads the old name of the back legs', () => {
+    expect(mascotStylesheet).toContain(
+      '.skin-d { fill: var(--rfr-mascot-back-leg-bg, var(--rfr-mascot-skin-d-bg, hsl(var(--rfr-mascot-skin-d)))); }',
+    )
+  })
+
+  it('sways at the pace of the float unless it has its own', () => {
+    expect(mascotStylesheet).toContain('rfrMascotSway var(--rfr-mascot-duration-sway, var(--rfr-mascot-duration, 3s))')
+  })
+
   it('moves only for people who did not ask for less motion', () => {
     const [still, moving] = mascotStylesheet.split('@media (prefers-reduced-motion: no-preference)')
     expect(still).not.toContain('animation:')

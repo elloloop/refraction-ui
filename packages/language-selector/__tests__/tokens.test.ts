@@ -12,9 +12,14 @@ import {
   selectorVariants,
 } from '../src/index.js'
 
+it('has the sizes of every other field', () => {
+  expect(selectorVariants()).toBe(selectorVariants({ size: 'default' }))
+  expect(selectorVariants({ size: 'md' })).toBe(selectorVariants({ size: 'default' }))
+})
+
 describe('languageSelectorTokens', () => {
   const classes = [
-    ...(['sm', 'md', 'lg'] as const).map((size) => selectorVariants({ size })),
+    ...(['sm', 'default', 'lg'] as const).map((size) => selectorVariants({ size })),
     languageSelectorValueClass,
     languageSelectorIconClass,
     languageSelectorListClass,

@@ -1,6 +1,7 @@
 export {
   createReactionTray,
   buildReactionTrayLayout,
+  countReactionTrayFit,
   getNextReactionTrayIndex,
   isReactionTrayNavigationKey,
   clampReactionTrayIndex,

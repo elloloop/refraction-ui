@@ -3,6 +3,14 @@ import type { Align, Side } from './variants.js'
 /** The room a surface keeps from the window's edges, in px. */
 const WINDOW_PADDING = 8
 
+/** Which way text runs. */
+export type Direction = 'ltr' | 'rtl'
+
+/** The way the text around `element` runs, for a side called start or end. */
+export function directionOf(element: Element): Direction {
+  return getComputedStyle(element).direction === 'rtl' ? 'rtl' : 'ltr'
+}
+
 const OPPOSITE: Record<Side, Side> = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' }
 
 export interface PlacementInput {
@@ -14,6 +22,8 @@ export interface PlacementInput {
   side: Side
   /** Which edges line up along that side. Defaults to `center`. */
   align?: Align
+  /** Which way the text runs: `start` is the right edge in `rtl`. Defaults to `ltr`. */
+  direction?: Direction
   /** Gap between trigger and surface in px. */
   offset: number
 }
@@ -34,7 +44,7 @@ export interface Placement {
  * Places a floating surface beside its trigger and inside the window: a menu, a
  * popover, a tooltip. Pure, so it is unit-testable.
  */
-export function placeBeside({ trigger, content, viewport, side, align = 'center', offset }: PlacementInput): Placement {
+export function placeBeside({ trigger, content, viewport, side, align = 'center', direction = 'ltr', offset }: PlacementInput): Placement {
   const room: Record<Side, number> = {
     top: trigger.top - offset - WINDOW_PADDING,
     bottom: viewport.height - trigger.bottom - offset - WINDOW_PADDING,
@@ -51,8 +61,8 @@ export function placeBeside({ trigger, content, viewport, side, align = 'center'
   const available = Math.max(0, isBeside(placed) ? viewport.height - 2 * WINDOW_PADDING : room[placed])
   const height = Math.min(content.height, available)
 
-  const along = (from: number, to: number, size: number, whole: number) => {
-    const start = align === 'start' ? from : align === 'end' ? to - size : (from + to - size) / 2
+  const along = (from: number, to: number, size: number, whole: number, atFrom: Align = 'start') => {
+    const start = align === 'center' ? (from + to - size) / 2 : align === atFrom ? from : to - size
     const kept = Math.max(WINDOW_PADDING, Math.min(start, whole - size - WINDOW_PADDING))
     // Pushed in from the window's edge, but never past the trigger when that scrolls away.
     const least = Math.min(from, to - size) - WINDOW_PADDING
@@ -62,7 +72,7 @@ export function placeBeside({ trigger, content, viewport, side, align = 'center'
 
   const left = placed === 'left' ? trigger.left - offset - content.width
     : placed === 'right' ? trigger.right + offset
-    : along(trigger.left, trigger.right, content.width, viewport.width)
+    : along(trigger.left, trigger.right, content.width, viewport.width, direction === 'rtl' ? 'end' : 'start')
   const top = placed === 'top' ? trigger.top - offset - height
     : placed === 'bottom' ? trigger.bottom + offset
     : along(trigger.top, trigger.bottom, height, viewport.height)

@@ -6,7 +6,7 @@ import { Button } from '@refraction-ui/react-button'
 import { NavItem } from '@refraction-ui/react-nav-item'
 
 interface AppShellExamplesProps {
-  section: 'layout' | 'phone'
+  section: 'layout' | 'phone' | 'details'
 }
 
 const DESTINATIONS = [
@@ -194,11 +194,87 @@ export function AppShellDemo({
   )
 }
 
+/** On a phone the details wait in a drawer, which this button opens. */
+function DetailsButton() {
+  const { api, state } = useAppShell()
+  if (!state.isMobile) return null
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      className="ms-auto"
+      aria-expanded={state.rightSidebarOpen}
+      onClick={() => api.toggleRightSidebar()}
+    >
+      Details
+    </Button>
+  )
+}
+
+const DETAILS = [
+  { label: 'Owner', value: 'Design' },
+  { label: 'Due', value: '14 March' },
+  { label: 'People', value: '9' },
+]
+
+/** A header over everything, details at the other side, and a bar below. */
+export function AppShellDetailsDemo({ className = 'h-[24rem]', config }: { className?: string; config?: AppShellConfig }) {
+  const [current, onChange] = React.useState<Destination>('Projects')
+  const { rows } = DESTINATIONS.find(({ label }) => label === current)!
+  return (
+    <div className={`overflow-hidden rounded-[var(--radius)] border border-border [transform:translateZ(0)] ${className}`}>
+      <AppShell className="h-full" config={{ ...WIDTHS, rightSidebarWidth: '12rem', sidebarDefaultCollapsed: true, ...config }}>
+        <AppShell.Header className="gap-2">
+          <SidebarToggle />
+          <span className="text-sm font-semibold text-foreground">{current}</span>
+          <DetailsButton />
+        </AppShell.Header>
+        <AppShell.Body>
+          <AppShell.Sidebar className="p-3">
+            <Places current={current} onChange={onChange} />
+          </AppShell.Sidebar>
+          <AppShell.Content>
+            <ul className="divide-y divide-border text-sm text-muted-foreground">
+              {rows.map((row) => (
+                <li key={row} className="py-3">
+                  {row}
+                </li>
+              ))}
+            </ul>
+          </AppShell.Content>
+          <AppShell.RightSidebar aria-label="Details" className="p-4">
+            <dl className="space-y-3 text-sm">
+              {DETAILS.map(({ label, value }) => (
+                <div key={label}>
+                  <dt className="text-xs text-muted-foreground">{label}</dt>
+                  <dd className="mt-0.5">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </AppShell.RightSidebar>
+        </AppShell.Body>
+        <AppShell.Footer className="border-t border-border px-4 py-2 text-xs text-muted-foreground">
+          {rows.length} entries
+        </AppShell.Footer>
+        <AppShell.Overlay />
+      </AppShell>
+    </div>
+  )
+}
+
 export function AppShellExamples({ section }: AppShellExamplesProps) {
   if (section === 'layout') {
     return (
       <div className="rounded-[var(--card-radius,var(--radius))] border border-border bg-card p-4 sm:p-8">
         <AppShellDemo />
+      </div>
+    )
+  }
+
+  if (section === 'details') {
+    return (
+      <div className="rounded-[var(--card-radius,var(--radius))] border border-border bg-card p-4 sm:p-8">
+        <AppShellDetailsDemo />
       </div>
     )
   }

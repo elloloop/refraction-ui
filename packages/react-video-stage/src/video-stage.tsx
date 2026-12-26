@@ -5,10 +5,12 @@ import {
   getVideoStageDensity,
   getVideoStageGridScrollAxis,
   getVideoStageGridShape,
+  getVideoStageRailMaxHeight,
   getVideoStageRailPlacement,
   getVideoStageRailScrollAxis,
   getVideoStageScreenShareIds,
   getVideoStageScrollMetrics,
+  getVideoStageScrollPage,
   nextActiveSpeakerId,
   resolveVideoStageId,
   selectVideoStageFocus,
@@ -213,6 +215,11 @@ function sameMetrics(a: VideoStageScrollMetrics | null, b: VideoStageScrollMetri
 
 type ScrollerAxis = 'horizontal' | 'vertical'
 
+/** 1, or -1 where the content starts at the right and `scrollLeft` counts down from zero. */
+function inlineSign(el: HTMLElement): 1 | -1 {
+  return getComputedStyle(el).direction === 'rtl' ? -1 : 1
+}
+
 /** Live scroll metrics of `ref` along `axis`; re-measured when `contentKey` changes. */
 function useScrollMetrics(
   ref: React.RefObject<HTMLElement | null>,
@@ -227,7 +234,7 @@ function useScrollMetrics(
     const update = () => {
       const next =
         axis === 'horizontal'
-          ? getVideoStageScrollMetrics(el.scrollLeft, el.clientWidth, el.scrollWidth)
+          ? getVideoStageScrollMetrics(el.scrollLeft * inlineSign(el), el.clientWidth, el.scrollWidth)
           : getVideoStageScrollMetrics(el.scrollTop, el.clientHeight, el.scrollHeight)
       setMetrics((prev) => (sameMetrics(prev, next) ? prev : next))
     }
@@ -311,7 +318,13 @@ function Scroller({ axis, targetRef, controlsId, contentKey, labels }: ScrollerP
   const scrollPage = (direction: 1 | -1) => {
     const el = targetRef.current
     if (!el) return
-    const delta = (horizontal ? el.clientWidth : el.clientHeight) * direction
+    const tile = el.firstElementChild?.getBoundingClientRect()
+    const { columnGap, rowGap } = getComputedStyle(el)
+    const delta =
+      direction *
+      (horizontal
+        ? inlineSign(el) * getVideoStageScrollPage(el.clientWidth, tile?.width ?? 0, parseFloat(columnGap) || 0)
+        : getVideoStageScrollPage(el.clientHeight, tile?.height ?? 0, parseFloat(rowGap) || 0))
     if (typeof el.scrollBy === 'function') {
       el.scrollBy({
         [horizontal ? 'left' : 'top']: delta,
@@ -324,7 +337,7 @@ function Scroller({ axis, targetRef, controlsId, contentKey, labels }: ScrollerP
     }
   }
   const thumbStyle: React.CSSProperties = horizontal
-    ? { left: `${metrics.offsetPct}%`, width: `${metrics.sizePct}%` }
+    ? { insetInlineStart: `${metrics.offsetPct}%`, width: `${metrics.sizePct}%` }
     : { top: `${metrics.offsetPct}%`, height: `${metrics.sizePct}%` }
 
   return (
@@ -381,8 +394,8 @@ interface TileOptionsProps {
 }
 
 /**
- * A tile's options: a trigger at its top-right corner, and when open the
- * actions inline to its left. Inline rather than a popup, so nothing covers
+ * A tile's options: a trigger at its top end corner, and when open the
+ * actions inline beside it. Inline rather than a popup, so nothing covers
  * the neighbouring tiles and the grid and rail still scroll.
  */
 function TileOptions({
@@ -755,6 +768,7 @@ function VideoStageInner<T extends VideoStageParticipant>(
               id={railId}
               ref={railRef}
               className={videoStageRailVariants({ placement, density })}
+              style={{ maxHeight: getVideoStageRailMaxHeight(size) }}
               data-video-stage-region="rail"
             >
               {others.map((p) => (

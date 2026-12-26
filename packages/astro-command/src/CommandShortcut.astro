@@ -1,0 +1,11 @@
+---
+import { commandShortcutClass } from '@refraction-ui/command'
+import { cn } from '@refraction-ui/shared'
+
+/** The keys that do the same as a CommandItem, at the end of it. */
+interface Props extends astroHTML.JSX.HTMLAttributes {}
+
+const { class: className, ...props } = Astro.props
+---
+
+<span data-rfr-command-shortcut class={cn(commandShortcutClass, className)} {...props}><slot /></span>

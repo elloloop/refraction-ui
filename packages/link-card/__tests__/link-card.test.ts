@@ -8,3 +8,10 @@ describe('link-card core — data-slot contract', () => {
     })
   })
 })
+
+describe('a disabled link card', () => {
+  it('is still a link to a screen reader, and says that it cannot be followed', () => {
+    expect(createLinkCard({ disabled: true }).ariaProps).toEqual({ role: 'link', 'aria-disabled': true })
+    expect(createLinkCard().ariaProps).toBeUndefined()
+  })
+})

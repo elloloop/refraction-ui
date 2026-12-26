@@ -20,12 +20,13 @@ export const navbarTokens: TokenContract = {
     gap: { variable: '--rfr-navbar-gap', fallback: '1rem', description: 'Least room between logo, links and actions' },
     'link-height': { variable: '--rfr-navbar-link-height', fallback: '2.25rem', description: 'Height of a link' },
     'link-padding-x': { variable: '--rfr-navbar-link-padding-x', fallback: '0.75rem', description: 'Room left and right in a link' },
-    'icon-size': { variable: '--rfr-navbar-icon-size', fallback: '1.25rem', description: 'Size of an icon that has none of its own' },
+    'icon-size': { variable: '--rfr-navbar-icon-size', fallback: 'var(--rfr-nav-icon-size,1.25rem)', description: 'Size of an icon that has none of its own' },
     'icon-gap': { variable: '--rfr-navbar-icon-gap', fallback: '0.5rem', description: 'Room between an icon and its label' },
     'link-gap': { variable: '--rfr-navbar-link-gap', fallback: '0.25rem', description: 'Room between links' },
     'menu-bg': { variable: '--rfr-navbar-menu-bg', fallback: 'var(--rfr-navbar-bg,hsl(var(--background)))', description: 'Fill of the menu the links stand in on a phone' },
     'menu-padding': { variable: '--rfr-navbar-menu-padding', fallback: '0.5rem', description: 'Room around the links of that menu' },
     'menu-link-height': { variable: '--rfr-navbar-menu-link-height', fallback: '2.75rem', description: 'Least height of a link in that menu, and the size of the button that opens it' },
+    'menu-shadow': { variable: '--rfr-navbar-menu-shadow', fallback: 'var(--shadow-md)', description: 'Shadow of that menu' },
   },
 }
 
@@ -45,12 +46,16 @@ export const navbarVariants = cva({
   },
 })
 
-/** The row inside the bar. */
-export const navbarInnerClass =
-  'relative mx-auto flex h-[var(--rfr-navbar-height,3.5rem)] max-w-[var(--rfr-navbar-width,80rem)] items-center justify-between gap-[var(--rfr-navbar-gap,1rem)] px-[var(--rfr-navbar-padding-x,1rem)]'
+const inner =
+  'relative mx-auto flex h-[var(--rfr-navbar-height,3.5rem)] max-w-[var(--rfr-navbar-width,80rem)] items-center gap-[var(--rfr-navbar-gap,1rem)] px-[var(--rfr-navbar-padding-x,1rem)]'
 
-/** On a phone, what follows the logo stands together at the end. */
+/** The row inside the bar. On a phone, what follows the logo stands together at the end. */
+export const navbarInnerClass = `${inner} justify-between max-md:justify-end`
 export const navbarLogoClass = 'flex-shrink-0 max-md:me-auto'
+
+/** The same two for a bar that is drawn as on a phone in every window. */
+export const navbarInnerCompactClass = `${inner} justify-end`
+export const navbarLogoCompactClass = 'flex-shrink-0 me-auto'
 
 /**
  * The links. A list at the end of the row reaches out by the room inside its
@@ -64,16 +69,32 @@ export const navbarLinksClass =
 export const navbarLinksOpenClass = [
   'max-md:absolute max-md:inset-x-0 max-md:top-full max-md:flex max-md:max-h-[calc(100dvh-var(--rfr-navbar-height,3.5rem))] max-md:flex-col max-md:items-stretch max-md:overflow-y-auto max-md:p-[var(--rfr-navbar-menu-padding,0.5rem)]',
   'max-md:first:ms-0 max-md:[button:first-child+&]:ms-0 max-md:last:me-0',
-  'max-md:border-solid max-md:border-y-[length:var(--rfr-navbar-border-width,max(1px,var(--border-width,1px)))] max-md:border-[color:var(--rfr-navbar-border,hsl(var(--border)))] max-md:bg-[var(--rfr-navbar-menu-bg,var(--rfr-navbar-bg,hsl(var(--background))))]',
+  'max-md:border-solid max-md:border-y-[length:var(--rfr-navbar-border-width,max(1px,var(--border-width,1px)))] max-md:border-[color:var(--rfr-navbar-border,hsl(var(--border)))] max-md:bg-[var(--rfr-navbar-menu-bg,var(--rfr-navbar-bg,hsl(var(--background))))] max-md:[box-shadow:var(--rfr-navbar-menu-shadow,var(--shadow-md))]',
   'max-md:[&>li>*]:h-auto max-md:[&>li>*]:min-h-[var(--rfr-navbar-menu-link-height,2.75rem)] max-md:[&>li>*]:w-full max-md:[&>li>*]:whitespace-normal',
 ].join(' ')
+
+const menuButton = `order-last -me-2.5 inline-flex size-[var(--rfr-navbar-menu-link-height,2.75rem)] shrink-0 cursor-pointer items-center justify-center rounded-[var(--rfr-nav-radius,calc(var(--radius)-2px))] ${navEntryClass} ${navEntryIdleClass}`
+
+/** The links of a bar that is drawn as on a phone in every window: the panel below the bar, or nothing while it is closed. */
+export const navbarLinksCompactVariants = cva({
+  base: [
+    'absolute inset-x-0 top-full max-h-[calc(100dvh-var(--rfr-navbar-height,3.5rem))] flex-col items-stretch gap-[var(--rfr-navbar-link-gap,0.25rem)] overflow-y-auto p-[var(--rfr-navbar-menu-padding,0.5rem)]',
+    'border-solid border-y-[length:var(--rfr-navbar-border-width,max(1px,var(--border-width,1px)))] border-[color:var(--rfr-navbar-border,hsl(var(--border)))] bg-[var(--rfr-navbar-menu-bg,var(--rfr-navbar-bg,hsl(var(--background))))] [box-shadow:var(--rfr-navbar-menu-shadow,var(--shadow-md))]',
+    '[&>li>*]:h-auto [&>li>*]:min-h-[var(--rfr-navbar-menu-link-height,2.75rem)] [&>li>*]:w-full [&>li>*]:whitespace-normal',
+  ].join(' '),
+  variants: { open: { true: 'flex', false: 'hidden' } },
+  defaultVariants: { open: 'false' },
+})
 
 /**
  * The button that opens the menu, on a phone only. It comes before the links,
  * so that the Tab key goes from it into them, and is drawn at the end of the
  * bar with its icon on the edge of the page.
  */
-export const navbarMenuButtonClass = `order-last -me-2.5 inline-flex size-[var(--rfr-navbar-menu-link-height,2.75rem)] shrink-0 cursor-pointer items-center justify-center rounded-[var(--rfr-nav-radius,calc(var(--radius)-2px))] md:hidden ${navEntryClass} ${navEntryIdleClass}`
+export const navbarMenuButtonClass = `${menuButton} md:hidden`
+
+/** The same button for a bar that is drawn as on a phone in every window. */
+export const navbarMenuButtonCompactClass = menuButton
 
 export const navbarActionsClass = 'flex flex-shrink-0 items-center gap-2'
 
@@ -92,7 +113,7 @@ export const navLinkVariants = cva({
 
 /** Around the icon of a link, before its words. */
 export const navLinkIconClass =
-  'inline-flex shrink-0 items-center justify-center text-[length:var(--rfr-navbar-icon-size,1.25rem)] leading-none [:where(&>svg:not([width]))]:size-[var(--rfr-navbar-icon-size,1.25rem)]'
+  'inline-flex shrink-0 items-center justify-center text-[length:var(--rfr-navbar-icon-size,var(--rfr-nav-icon-size,1.25rem))] leading-none [:where(&>svg:not([width]))]:size-[var(--rfr-navbar-icon-size,var(--rfr-nav-icon-size,1.25rem))]'
 
 /**
  * Around the words of a link, which `data-label` repeats: it keeps the width

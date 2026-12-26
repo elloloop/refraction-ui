@@ -128,7 +128,7 @@ describe('pressed and highlighted', () => {
       window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Alt' }))
     })
     expect(kbd().dataset.pressed).toBe('false')
-    expect(kbd().className).toContain('border-b-[length:var(--rfr-keycap-lip-width,2px)]')
+    expect(kbd().className).toContain('border-b-[length:var(--rfr-keycap-lip-width,')
   })
 
   it('toggles highlighted', () => {

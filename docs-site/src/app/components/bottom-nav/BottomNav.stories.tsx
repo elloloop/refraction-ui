@@ -22,7 +22,7 @@ export const Default: Story = {
   ),
 }
 
-/** With icons, without, with text for icons, five long names, and on a page no tab leads to. */
+/** With icons, without, icons only, five long names, and on a page no tab leads to. */
 export const Everything: Story = {
   render: () => (
     <div className="grid items-start gap-6 md:grid-cols-2">
@@ -47,6 +47,9 @@ export const Everything: Story = {
           currentPath="/notifications"
           style={inFrame}
         />
+      </Phone>
+      <Phone>
+        <BottomNav aria-label="Icons only" tabs={tabs} currentPath="/inbox" showLabels={false} style={inFrame} />
       </Phone>
       <Phone>
         <BottomNav aria-label="None is current" tabs={tabs} currentPath="/nowhere" style={inFrame} />

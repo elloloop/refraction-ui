@@ -53,7 +53,10 @@ function initPill(bar: HTMLElement, pill: HTMLButtonElement): void {
     pill.setAttribute('aria-label', pill.getAttribute(`data-rfr-rb-label-${state}`) ?? '')
     pill.className = pill.getAttribute(`data-rfr-rb-class-${state}`) ?? pill.className
     const countEl = pill.querySelector<HTMLElement>('[data-rfr-rb-count]')
-    if (countEl) countEl.textContent = String(count)
+    if (countEl) {
+      countEl.textContent = String(count)
+      countEl.hidden = count === 0
+    }
 
     const detail: ReactionToggleDetail = { emoji, userReacted: on, count }
     bar.dispatchEvent(new CustomEvent('rfr-reaction-toggle', { detail, bubbles: true }))
@@ -61,7 +64,7 @@ function initPill(bar: HTMLElement, pill: HTMLButtonElement): void {
 }
 
 function initChip(bar: HTMLElement, chip: HTMLElement): void {
-  const pill = chip.querySelector<HTMLButtonElement>('[data-rfr-rb-emoji]')
+  const pill = chip.querySelector<HTMLElement>('[data-rfr-rb-pill]')
   const tooltip = chip.querySelector<HTMLElement>('[role="tooltip"]')
   if (!pill || !tooltip) return
 

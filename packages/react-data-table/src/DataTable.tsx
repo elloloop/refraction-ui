@@ -30,11 +30,13 @@ import {
   dataTableSelectBoxClass,
   dataTableSelectCellClass,
   dataTableSelectHeadClass,
+  dataTableSizeClass,
   dataTableSkeletonClass,
   dataTableSkeletonRowClass,
   dataTableStatusClass,
   type ColumnDef,
   type DataTableRowId,
+  type DataTableSize,
   type SortDirection,
 } from '@refraction-ui/data-table'
 import { Checkbox } from '@refraction-ui/react-checkbox'
@@ -61,6 +63,8 @@ export interface DataTableProps<T = Record<string, unknown>, Id extends DataTabl
   extends Omit<React.TableHTMLAttributes<HTMLTableElement>, 'children'> {
   columns: DataTableColumn<T>[]
   data: T[]
+  /** Text size and room in the cells: `sm` for many rows at once, `lg` for few. */
+  size?: DataTableSize
   /**
    * `id` of the column the rows are sorted by. The table starts with it, sorts
    * by itself when a header is pressed, and follows it whenever it changes.
@@ -74,6 +78,10 @@ export interface DataTableProps<T = Record<string, unknown>, Id extends DataTabl
   filters?: Record<string, string>
   /** Called when the text of a filter changes. To control the filters, give it back in `filters`. */
   onFilter?: (columnId: string, value: string) => void
+  /** Name of a filter. Defaults to "Filter" and the header, or the `id` where the header is not a text. */
+  filterLabel?: (column: DataTableColumn<T>) => string
+  /** Text in a filter that is empty. */
+  filterPlaceholder?: string
   emptyMessage?: React.ReactNode
   /**
    * Rows are on their way. The header and the filters stay. Rows that are
@@ -130,18 +138,21 @@ function sameFilters(a: Record<string, string> = {}, b: Record<string, string> =
   return Object.keys({ ...a, ...b }).every((id) => (a[id] ?? '') === (b[id] ?? ''))
 }
 
-function filterLabel(header: React.ReactNode, id: string): string {
-  return typeof header === 'string' || typeof header === 'number' ? String(header) : id
+function defaultFilterLabel({ header, id }: { header: React.ReactNode; id: string }): string {
+  return `Filter ${typeof header === 'string' || typeof header === 'number' ? header : id}`
 }
 
 export function DataTable<T = Record<string, unknown>, Id extends DataTableRowId = DataTableRowId>({
   columns,
   data,
+  size = 'md',
   sortBy: givenSortBy,
   sortDir: givenSortDir = 'asc',
   onSort,
   filters: givenFilters,
   onFilter,
+  filterLabel = defaultFilterLabel,
+  filterPlaceholder = 'Filter...',
   className,
   emptyMessage = 'No data available',
   loading = false,
@@ -275,7 +286,7 @@ export function DataTable<T = Record<string, unknown>, Id extends DataTableRowId
       <span aria-live="polite" className={dataTableStatusClass}>
         {loading ? loadingLabel : null}
       </span>
-      <table className={cn(tableVariants(), className)} role="table" aria-busy={loading || undefined} {...tableProps}>
+      <table className={cn(tableVariants({ size }), className)} role="table" aria-busy={loading || undefined} {...tableProps}>
         {caption != null && <caption className={dataTableCaptionClass}>{caption}</caption>}
         <thead>
           <tr role="row">
@@ -345,10 +356,10 @@ export function DataTable<T = Record<string, unknown>, Id extends DataTableRowId
                     <input
                       type="text"
                       className={cn(dataTableFilterClass, dataTableAlignClass[resolveColumnAlign(col)])}
-                      aria-label={`Filter ${filterLabel(col.header, col.id)}`}
+                      aria-label={filterLabel(col)}
                       value={filters[col.id] ?? ''}
                       onChange={(e) => handleFilter(col.id, e.target.value)}
-                      placeholder="Filter..."
+                      placeholder={filterPlaceholder}
                     />
                   ) : null}
                 </th>
@@ -360,9 +371,9 @@ export function DataTable<T = Record<string, unknown>, Id extends DataTableRowId
           {loading && rows.length === 0 ? (
             Array.from({ length: loadingRows }, (_, index) => (
               <tr key={index} aria-hidden="true" className={cn(rowVariants(), dataTableSkeletonRowClass)}>
-                {selectable && <td className={cn(cellVariants(), dataTableSelectCellClass)} />}
+                {selectable && <td className={cn(cellVariants({ size }), dataTableSelectCellClass)} />}
                 {columns.map((col) => (
-                  <td key={col.id} className={cn(cellVariants(), dataTableAlignClass[resolveColumnAlign(col)], col.className)}>
+                  <td key={col.id} className={cn(cellVariants({ size }), dataTableAlignClass[resolveColumnAlign(col)], col.className)}>
                     <span className={dataTableSkeletonClass} />
                   </td>
                 ))}
@@ -388,7 +399,7 @@ export function DataTable<T = Record<string, unknown>, Id extends DataTableRowId
                 className={cn(rowVariants({ selected: isSelected ? 'true' : 'false' }), rowProps.className)}
               >
                 {selectable && (
-                  <td role="cell" data-select-cell="true" className={cn(cellVariants(), dataTableSelectCellClass)}>
+                  <td role="cell" data-select-cell="true" className={cn(cellVariants({ size }), dataTableSelectCellClass)}>
                     <Checkbox
                       className={dataTableSelectBoxClass}
                       aria-label={selectRowLabel?.(row, rowIndex) ?? getSelectRowLabel(columns, row)}
@@ -402,7 +413,7 @@ export function DataTable<T = Record<string, unknown>, Id extends DataTableRowId
                     key={col.id}
                     {...api.getCellProps(col as unknown as ColumnDef<T>, row)}
                     className={cn(
-                      cellVariants(),
+                      cellVariants({ size }),
                       dataTableAlignClass[resolveColumnAlign(col)],
                       col.numeric && dataTableNumericClass,
                       col.className,
@@ -425,7 +436,7 @@ export function DataTable<T = Record<string, unknown>, Id extends DataTableRowId
     <div>
       {table}
       {totalPages > 1 && (
-        <div className={dataTablePagerClass}>
+        <div className={cn(dataTableSizeClass[size], dataTablePagerClass)}>
           <Pagination page={page} totalPages={totalPages} onPageChange={goToPage} />
         </div>
       )}

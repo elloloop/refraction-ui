@@ -177,6 +177,20 @@ describe('createTheme', () => {
     expect(fn).not.toHaveBeenCalled()
   })
 
+  it('follows the system again once somebody listens after destroy', () => {
+    let prefersDark = false
+    const mq = createMockMediaQuery()
+    const theme = createTheme({}, undefined, { ...mq, matches: () => prefersDark })
+    theme.destroy()
+    prefersDark = true
+    const fn = vi.fn()
+    theme.subscribe(fn)
+    expect(theme.getState().resolved).toBe('dark') // it changed while nobody listened
+    mq.trigger(false)
+    expect(theme.getState().resolved).toBe('light')
+    expect(fn).toHaveBeenLastCalledWith({ mode: 'system', resolved: 'light' })
+  })
+
   it('custom storageKey reads/writes correctly', () => {
     const storage = createMockStorage()
     storage.set('custom-key', 'dark')

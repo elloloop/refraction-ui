@@ -7,6 +7,7 @@ const checkboxProps = [
   { name: 'checked', type: "boolean | 'indeterminate'", default: 'false', description: 'Whether the box is ticked. `indeterminate` draws a dash, for a box that stands for several others.' },
   { name: 'onCheckedChange', type: "(checked: CheckedState) => void", description: 'Called on a click and on the space bar, with the state the box would have next. A mixed box becomes ticked.' },
   { name: 'disabled', type: 'boolean', default: 'false', description: 'The box is dimmed, and cannot be clicked or focused.' },
+  { name: 'aria-invalid', type: 'boolean', description: 'The choice is wrong, such as terms nobody agreed to: the outline takes the colour of an error, and a screen reader says so. A `Field` with an error sets it.' },
   { name: 'size', type: "'sm' | 'default' | 'lg'", default: "'default'", description: 'Size of the box: 14, 16 or 20 pixels.' },
   { name: 'className', type: 'string', description: 'Additional CSS classes.' },
 ]
@@ -89,7 +90,9 @@ export default function CheckboxPage() {
       {/* Sizes */}
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Sizes</h2>
-        <p className="text-sm text-muted-foreground">Three sizes: small, default, and large.</p>
+        <p className="text-sm text-muted-foreground">
+          Three sizes: small, default, and large. A finger presses an area of at least 44 pixels around each.
+        </p>
         <CheckboxExamples section="sizes" />
       </section>
 

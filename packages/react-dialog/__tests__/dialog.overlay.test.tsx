@@ -80,4 +80,11 @@ describe('DialogOverlay', () => {
     act(() => overlay().click())
     expect(onOpenChange.mock.calls).toEqual([[false]])
   })
+
+  it('leaves the dialog open when that is told to stay', () => {
+    const onOpenChange = vi.fn()
+    render(<Dialog open closeOnPressOutside={false} onOpenChange={onOpenChange}><DialogOverlay className="shade" /></Dialog>)
+    act(() => overlay().click())
+    expect(onOpenChange).not.toHaveBeenCalled()
+  })
 })

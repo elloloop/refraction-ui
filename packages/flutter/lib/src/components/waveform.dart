@@ -1,6 +1,8 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
@@ -22,17 +24,17 @@ int _normalizeBarCount(int? value) {
 }
 
 double _normalizeSmoothing(double? value) {
-  if (value == null || value.isNaN) return 0.8;
+  if (value == null || !value.isFinite) return 0.8;
   return value.clamp(0.0, 0.99);
 }
 
 double _normalizeIntensity(double? value) {
-  if (value == null || value.isNaN) return 1.0;
+  if (value == null || !value.isFinite) return 1.0;
   return value.clamp(0.0, 1.0);
 }
 
 double _normalizeAmplitude(double? value) {
-  if (value == null || value.isNaN) return 1.0;
+  if (value == null || !value.isFinite) return 1.0;
   return value.clamp(0.0, 1.0);
 }
 
@@ -278,8 +280,7 @@ class _WaveformPainter extends CustomPainter {
       final pulse = peak * minDimension * 0.09 * progress;
       final radius = baseRadius + radiusStep * i + pulse;
 
-      final alpha = (0.28 + progress * 0.34).clamp(0.0, 1.0);
-      paint.color = color.withValues(alpha: alpha);
+      paint.color = color.withValues(alpha: color.a * (0.28 + progress * 0.34));
 
       canvas.drawCircle(Offset(centerX, centerY), radius, paint);
     }
@@ -364,6 +365,10 @@ class RefractionWaveform extends StatefulWidget {
   /// Explicit height. Defaults to that of [style], and then to 80.
   final double? height;
 
+  /// What a screen reader says for the picture, such as whose voice it is.
+  /// Defaults to 'Audio waveform'.
+  final String semanticLabel;
+
   /// The look of this one waveform. What it leaves out comes from the
   /// [RefractionWaveformStyle] of the theme, and then from its tokens.
   final RefractionWaveformStyle? style;
@@ -380,6 +385,7 @@ class RefractionWaveform extends StatefulWidget {
     this.paused = false,
     this.width,
     this.height,
+    this.semanticLabel = 'Audio waveform',
     this.style,
   });
 
@@ -447,11 +453,8 @@ class _RefractionWaveformState extends State<RefractionWaveform>
     if (widget.samples != null) {
       nextSamples = _normalizeWaveformSamples(widget.samples, barCount);
     } else {
-      nextSamples = _createIntensitySamples(
-        widget.intensity,
-        barCount,
-        _elapsedSeconds,
-      );
+      // At full level: the painter scales every sample by the intensity.
+      nextSamples = _createIntensitySamples(1, barCount, _elapsedSeconds);
     }
 
     _renderedSamples = _smoothWaveformSamples(
@@ -466,7 +469,7 @@ class _RefractionWaveformState extends State<RefractionWaveform>
     final style = RefractionComponentStyle.resolve(context, widget.style);
 
     return Semantics(
-      label: 'Audio waveform',
+      label: widget.semanticLabel,
       image: true,
       child: SizedBox(
         width: widget.width ?? double.infinity,

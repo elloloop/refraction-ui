@@ -46,7 +46,7 @@ const render = (
 
 describe('FlowEditor (SSR)', () => {
   it('renders a label for each node', () => {
-    const html = render()
+    const html = render({ onNodeClick: () => {} })
     expect(html).toContain('Start')
     expect(html).toContain('Process')
     expect(html).toContain('End')
@@ -69,11 +69,25 @@ describe('FlowEditor (SSR)', () => {
   })
 
   it('applies selected ring when selectedId matches', () => {
-    const html = render({ selectedId: 'n2' })
+    const html = render({ selectedId: 'n2', onNodeClick: () => {} })
     // The selected node should have aria-pressed="true"
     expect(html).toContain('aria-pressed="true"')
     // Only one node is selected
     expect((html.match(/aria-pressed="true"/g) ?? []).length).toBe(1)
+  })
+
+  it('has nodes to read, and no buttons, when nobody listens', () => {
+    const html = render({ selectedId: 'n2' })
+    expect(html).not.toContain('role="button"')
+    expect(html).not.toContain('aria-pressed')
+    expect(html).not.toContain('tabindex')
+    expect((html.match(/aria-current="true"/g) ?? []).length).toBe(1)
+    expect(render({ onNodeMove: () => {} })).toContain('role="button"')
+  })
+
+  it('is as high as its size says', () => {
+    expect(render()).toContain('--rfr-flow-editor-height-md')
+    expect(render({ size: 'lg' })).toContain('--rfr-flow-editor-height-lg')
   })
 
   it('exposes group role and aria-label on the root', () => {

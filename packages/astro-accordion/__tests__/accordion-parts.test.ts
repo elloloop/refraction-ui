@@ -50,6 +50,14 @@ describe('connectParts', () => {
     expect(buttons.map((el) => el.getAttribute('aria-expanded'))).toEqual(['true', 'false', 'false'])
   })
 
+  it('gives its own headings their level, and no other', () => {
+    const heading = (text: string) => `<h3 data-rfr-accordion-heading class="flex"><button>${text}</button></h3>`
+    const inner = connectParts(heading('Inner'), () => false, 'h4')
+    expect(connectParts(`${heading('Outer')}${inner}<h3>Mine</h3>`, () => false, 'h2')).toBe(
+      '<h2 class="flex"><button>Outer</button></h2><h4 class="flex"><button>Inner</button></h4><h3>Mine</h3>',
+    )
+  })
+
   it('leaves everything else as it is', () => {
     expect(connectParts('<p>Plain</p>', () => true)).toBe('<p>Plain</p>')
     const loose = '<button data-rfr-accordion-trigger data-state="closed">Loose</button>'

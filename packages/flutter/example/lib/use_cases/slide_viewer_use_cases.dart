@@ -63,3 +63,25 @@ Widget customRendererSlideViewer(BuildContext context) {
     ),
   );
 }
+
+@widgetbook.UseCase(name: 'Compact', type: RefractionSlideViewer)
+Widget compactSlideViewer(BuildContext context) {
+  return const SizedBox(
+    height: 400,
+    child: RefractionSlideViewer(
+      size: RefractionSlideViewerSize.compact,
+      slides: [
+        SlideData(
+          id: '1',
+          type: SlideType.lesson,
+          content: 'At most 672 wide, however large the window is.',
+        ),
+        SlideData(
+          id: '2',
+          type: SlideType.summary,
+          content: 'That is all for today.',
+        ),
+      ],
+    ),
+  );
+}

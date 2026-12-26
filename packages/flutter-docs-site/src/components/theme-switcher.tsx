@@ -5,6 +5,7 @@ import { useTheme } from '@refraction-ui/react-theme'
 import {
   THEMES,
   DEFAULT_THEME,
+  getDepthVariables,
   type ThemeDefinition,
 } from '@refraction-ui/tailwind-config'
 
@@ -13,10 +14,9 @@ const STORAGE_KEY = 'rfr-theme-preset'
 function applyTheme(theme: ThemeDefinition) {
   const root = document.documentElement
 
-  // Apply color variables based on current light/dark mode
-  const isDark = root.classList.contains('dark')
-  const colors = isDark ? theme.colors.dark : theme.colors.light
-  for (const [key, value] of Object.entries(colors)) {
+  // Apply colors, shadows and the shade behind a dialog of the current light/dark mode
+  const mode = root.classList.contains('dark') ? 'dark' : 'light'
+  for (const [key, value] of Object.entries({ ...theme.colors[mode], ...getDepthVariables(theme, mode) })) {
     root.style.setProperty(key, value)
   }
 
@@ -40,15 +40,7 @@ function applyTheme(theme: ThemeDefinition) {
   root.style.setProperty('--button-radius', theme.buttonRadius)
   root.style.setProperty('--card-radius', theme.cardRadius)
 
-  // Apply shadows
-  for (const [key, value] of Object.entries(theme.shadows)) {
-    root.style.setProperty(`--shadow-${key}`, value)
-  }
-  root.style.setProperty('--card-shadow', theme.cardShadow)
-  root.style.setProperty('--button-shadow', theme.buttonShadow)
-
-  // Apply glass & overlay
-  root.style.setProperty('--overlay-opacity', theme.overlayOpacity)
+  // Apply glass
   root.style.setProperty('--backdrop-blur', theme.backdropBlur)
   root.style.setProperty('--glass-bg', theme.glassBackground)
 

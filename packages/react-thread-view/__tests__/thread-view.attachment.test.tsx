@@ -53,6 +53,16 @@ describe('ThreadView attachments', () => {
     expect(links[0].textContent).toBe('spec.pdf(opens in a new tab)')
   })
 
+  it('shows a picture as one, and the size of a file', () => {
+    show([
+      { ...file('photo', '/files/photo.png'), type: 'image/png' },
+      { ...spec, size: 1536 },
+    ])
+    const image = host.querySelector('a img')!
+    expect([image.getAttribute('src'), image.getAttribute('alt')]).toEqual(['/files/photo.png', 'photo.pdf'])
+    expect(host.querySelectorAll('a')[1].textContent).toBe('spec.pdf1.5 KB(opens in a new tab)')
+  })
+
   it('shows only the name when the address is not safe to open', () => {
     show([file('bad', 'javascript:alert(1)'), file('data', 'data:text/html,x'), file('none', '')])
     expect(host.querySelector('a')).toBeNull()

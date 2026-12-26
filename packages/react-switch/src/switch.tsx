@@ -19,23 +19,25 @@ export interface SwitchProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonE
  * Uses the headless @refraction-ui/switch core for state, ARIA, and keyboard handling.
  */
 export const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
-  function Switch({ checked = false, onCheckedChange, disabled = false, size = 'default', className, ...props }, ref) {
+  function Switch({ checked = false, onCheckedChange, disabled = false, size = 'default', className, onClick, onKeyDown, ...props }, ref) {
     const api = createSwitch({ checked, disabled })
 
-    const handleClick = () => {
-      if (api.isInteractive) {
-        onCheckedChange?.(!checked)
-      }
+    const toggle = () => {
+      if (api.isInteractive) onCheckedChange?.(!checked)
+    }
+
+    // A handler of the consumer runs first; preventDefault() in it keeps the switch as it is.
+    const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+      onClick?.(e)
+      if (!e.defaultPrevented) toggle()
     }
 
     const handleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
-      if (e.key === ' ') {
-        e.preventDefault()
-        // A key held down repeats; the switch turns once.
-        if (api.isInteractive && !e.repeat) {
-          onCheckedChange?.(!checked)
-        }
-      }
+      onKeyDown?.(e)
+      if (e.key !== ' ' || e.defaultPrevented) return
+      e.preventDefault()
+      // A key held down repeats; the switch turns once.
+      if (!e.repeat) toggle()
     }
 
     return (

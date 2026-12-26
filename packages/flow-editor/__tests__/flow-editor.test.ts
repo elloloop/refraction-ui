@@ -6,6 +6,7 @@ import {
   edgeArrowPath,
   edgeMidpoint,
   flowEditorTokens,
+  flowNodeLabelClass,
   flowNodeVariants,
   contentBounds,
   createFlowEditor,
@@ -130,6 +131,16 @@ describe('look', () => {
   it('draws a selected node with a line of its own', () => {
     expect(flowNodeVariants({ selected: 'true' })).toContain('--rfr-flow-editor-node-border-selected')
     expect(flowNodeVariants()).not.toContain('--rfr-flow-editor-node-border-selected')
+  })
+
+  it('gives the line around a node a width of its own, in both places it is drawn', () => {
+    const width = flowEditorTokens.tokens.nodeBorderWidth
+    expect(flowNodeVariants({ selected: 'true' }).split(`var(${width.variable},${width.fallback})`)).toHaveLength(3)
+  })
+
+  it('lets a long name take two lines', () => {
+    expect(flowNodeLabelClass).toContain('line-clamp-2')
+    expect(flowNodeLabelClass).not.toContain('truncate')
   })
 
   it('shows hover and focus only on a node that can be used', () => {

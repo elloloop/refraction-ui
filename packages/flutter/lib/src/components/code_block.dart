@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../internal/announce.dart';
-import '../internal/code_text.dart';
-import '../internal/keyboard_scroll_region.dart';
+import '../internal/code_scroll.dart';
+import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
+import '../theme/refraction_syntax_colors.dart';
 import '../theme/refraction_theme.dart';
 import 'button.dart';
 
@@ -46,6 +48,12 @@ class RefractionCodeBlockStyle
   /// The code, on top of the theme's body in its font for code.
   final TextStyle? codeStyle;
 
+  /// The colours of the code that [RefractionCodeBlock.language] can read.
+  final RefractionSyntaxColors? syntaxColors;
+
+  /// The ring around code that has the focus. The theme's ring by default.
+  final Color? focusRingColor;
+
   /// The fill of the header.
   final Color? headerBackground;
 
@@ -71,6 +79,8 @@ class RefractionCodeBlockStyle
     this.shadow,
     this.padding,
     this.codeStyle,
+    this.syntaxColors,
+    this.focusRingColor,
     this.headerBackground,
     this.headerHeight,
     this.headerStyle,
@@ -89,6 +99,9 @@ class RefractionCodeBlockStyle
       shadow: shadow ?? other.shadow,
       padding: padding ?? other.padding,
       codeStyle: other.codeStyle?.merge(codeStyle) ?? codeStyle,
+      syntaxColors:
+          syntaxColors?.merge(other.syntaxColors) ?? other.syntaxColors,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
       headerBackground: headerBackground ?? other.headerBackground,
       headerHeight: headerHeight ?? other.headerHeight,
       headerStyle: other.headerStyle?.merge(headerStyle) ?? headerStyle,
@@ -100,19 +113,25 @@ class RefractionCodeBlockStyle
   }
 }
 
-/// A component that renders a block of code with a monospaced font,
-/// a slightly darker background, and an optional copy button.
+/// Code in a frame: its language above, a button that copies it, and the
+/// colours of its syntax.
 ///
-/// Long lines scroll sideways, with the arrow keys too.
+/// Long lines scroll sideways, with the arrow keys too. Code runs from left to
+/// right in every language of the page.
 class RefractionCodeBlock extends StatefulWidget {
   /// The string of code to display.
   final String code;
 
-  /// The language identifier, displayed at the top left of the block.
+  /// Colours the [code], and stands at the start of the header. The common
+  /// languages are known by their names and by the endings of their files,
+  /// such as `dart`, `TypeScript`, `py` or `yaml`.
   final String? language;
 
-  /// Whether to show the copy button at the top right of the block.
-  /// Defaults to true.
+  /// Stands in the header in place of the [language], such as the name of a
+  /// file.
+  final Widget? header;
+
+  /// Whether a button in the header copies the [code]. Defaults to true.
   final bool showCopyButton;
 
   /// What a screen reader calls the code, said when it takes the focus to be
@@ -128,6 +147,7 @@ class RefractionCodeBlock extends StatefulWidget {
     super.key,
     required this.code,
     this.language,
+    this.header,
     this.showCopyButton = true,
     this.semanticLabel,
     this.style,
@@ -138,7 +158,6 @@ class RefractionCodeBlock extends StatefulWidget {
 }
 
 class _RefractionCodeBlockState extends State<RefractionCodeBlock> {
-  final ScrollController _scroll = ScrollController();
   Timer? _reset;
 
   bool get _copied => _reset?.isActive ?? false;
@@ -146,7 +165,6 @@ class _RefractionCodeBlockState extends State<RefractionCodeBlock> {
   @override
   void dispose() {
     _reset?.cancel();
-    _scroll.dispose();
     super.dispose();
   }
 
@@ -167,12 +185,21 @@ class _RefractionCodeBlockState extends State<RefractionCodeBlock> {
     final type = data.resolvedTypography;
     final style = RefractionComponentStyle.resolve(context, widget.style);
 
-    final radius = style?.borderRadius ?? BorderRadius.circular(data.radiusMd);
+    final radius = style?.borderRadius ?? BorderRadius.circular(data.radiusLg);
     final line = BorderSide(
       color: style?.borderColor ?? colors.border,
-      width: style?.borderWidth ?? data.borderWidth,
+      width: style?.borderWidth ?? data.lineWidth,
     );
-    final language = widget.language;
+    final header =
+        widget.header ??
+        switch (widget.language) {
+          final language? => Text(
+            language,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          null => null,
+        };
 
     return Container(
       width: double.infinity,
@@ -189,10 +216,12 @@ class _RefractionCodeBlockState extends State<RefractionCodeBlock> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (language != null || widget.showCopyButton)
+            if (header != null || widget.showCopyButton)
               Container(
                 constraints: BoxConstraints(
-                  minHeight: style?.headerHeight ?? data.controlHeightMd,
+                  minHeight:
+                      style?.headerHeight ??
+                      data.controlHeightSm + data.spacingSm,
                 ),
                 padding: EdgeInsetsDirectional.only(
                   start: data.spacingLg,
@@ -205,47 +234,31 @@ class _RefractionCodeBlockState extends State<RefractionCodeBlock> {
                   border: Border(bottom: line),
                 ),
                 child: Row(
+                  spacing: data.spacingMd,
                   children: [
                     Expanded(
-                      child: language == null
-                          ? const SizedBox.shrink()
-                          : Text(
-                              language,
-                              style: type.caption
-                                  .copyWith(
-                                    color: colors.mutedForeground,
-                                    fontWeight: FontWeight.w500,
-                                  )
-                                  .merge(style?.headerStyle),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                      child: DefaultTextStyle.merge(
+                        style: type.caption
+                            .copyWith(
+                              color: colors.mutedForeground,
+                              fontWeight: FontWeight.w500,
+                            )
+                            .merge(style?.headerStyle),
+                        child: header ?? const SizedBox.shrink(),
+                      ),
                     ),
                     if (widget.showCopyButton) _copyButton(context, style),
                   ],
                 ),
               ),
-            KeyboardScrollRegion(
-              horizontal: _scroll,
-              semanticLabel: widget.semanticLabel ?? widget.language ?? 'Code',
-              child: SingleChildScrollView(
-                controller: _scroll,
-                scrollDirection: Axis.horizontal,
-                padding:
-                    style?.padding ??
-                    EdgeInsets.symmetric(
-                      horizontal: data.spacingLg,
-                      vertical: data.spacingMd,
-                    ),
-                child: Text(
-                  widget.code,
-                  softWrap: false,
-                  style: codeText(
-                    data,
-                    type.body,
-                  ).copyWith(color: colors.foreground).merge(style?.codeStyle),
-                ),
-              ),
+            CodeScroll(
+              code: widget.code,
+              language: widget.language,
+              style: style?.codeStyle,
+              padding: style?.padding,
+              syntaxColors: style?.syntaxColors,
+              ringColor: style?.focusRingColor,
+              semanticLabel: widget.semanticLabel,
             ),
           ],
         ),
@@ -260,6 +273,7 @@ class _RefractionCodeBlockState extends State<RefractionCodeBlock> {
     final quiet = RefractionButtonStyle(
       foreground: colors.mutedForeground,
       hoverForeground: colors.accentForeground,
+      borderRadius: BorderRadius.circular(data.radiusSm),
       height: data.controlHeightSm - data.spacingXs,
       padding: EdgeInsets.symmetric(horizontal: data.spacingSm),
     );

@@ -117,7 +117,7 @@ export function RailDemo({ tone = 'default', storageKey, defaultCollapsed, class
     <div
       className={`relative flex overflow-hidden rounded-lg border border-border bg-background text-foreground [transform:translateZ(0)] ${className}`}
     >
-      {mobile && open && <RailBackdrop aria-label="Close navigation" onClick={rail.closeMobile} />}
+      {mobile && open && <RailBackdrop aria-label="Close navigation" onClick={rail.close} />}
       <CollapsibleRail
         collapsed={collapsed}
         open={open}
@@ -147,7 +147,7 @@ export function RailDemo({ tone = 'default', storageKey, defaultCollapsed, class
               onClick={(event) => {
                 event.preventDefault()
                 setCurrent(item.label)
-                rail.closeMobile()
+                rail.close()
               }}
               className={`${entry.base} ${look.ring} ${current === item.label ? look.current : look.other}`}
             >
@@ -159,7 +159,7 @@ export function RailDemo({ tone = 'default', storageKey, defaultCollapsed, class
       </CollapsibleRail>
       <div className="min-w-0 flex-1 space-y-3 p-6 sm:ps-8">
         {mobile && (
-          <Button variant="outline" onClick={rail.openMobile}>
+          <Button variant="outline" onClick={rail.open}>
             Open navigation
           </Button>
         )}

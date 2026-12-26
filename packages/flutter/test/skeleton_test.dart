@@ -91,6 +91,41 @@ void main() {
       );
     });
 
+    testWidgets('a block has the corners of the theme, or none', (
+      WidgetTester tester,
+    ) async {
+      BorderRadiusGeometry? corners() =>
+          (tester.widget<Container>(find.byType(Container).last).decoration!
+                  as BoxDecoration)
+              .borderRadius;
+      final theme = RefractionThemeData.light();
+      for (final (shape, radius) in [
+        (null, BorderRadius.circular(theme.radiusSm)),
+        (SkeletonShape.rounded, BorderRadius.circular(theme.radiusSm)),
+        (SkeletonShape.rectangular, null),
+      ]) {
+        await tester.pumpWidget(
+          buildApp(
+            shape == null
+                ? const RefractionSkeleton(height: 40, animate: false)
+                : RefractionSkeleton(shape: shape, height: 40, animate: false),
+          ),
+        );
+        expect(corners(), radius, reason: '$shape');
+      }
+    });
+
+    testWidgets('fades to half and back', (WidgetTester tester) async {
+      await tester.pumpWidget(
+        buildApp(const RefractionSkeleton(width: 100, height: 100)),
+      );
+      expect(opacityOf(tester), 1);
+      await tester.pump(const Duration(seconds: 1));
+      expect(opacityOf(tester), closeTo(0.5, 0.01));
+      await tester.pump(const Duration(seconds: 1));
+      expect(opacityOf(tester), closeTo(1, 0.01));
+    });
+
     testWidgets('text shape defaults to a 16px line', (
       WidgetTester tester,
     ) async {
@@ -190,7 +225,7 @@ void main() {
           color: brand,
           borderRadius: BorderRadius.zero,
           textHeight: 10,
-          lineGap: 4,
+          textGap: 4,
         ),
       ],
     );
@@ -220,5 +255,12 @@ void main() {
       themed(const RefractionSkeletonText(animate: false), theme: theme),
     );
     expect(tester.getSize(find.byType(RefractionSkeletonText)).height, 38);
+  });
+
+  test('lineGap is the old name of textGap', () {
+    // ignore: deprecated_member_use_from_same_package
+    const old = RefractionSkeletonStyle(lineGap: 4);
+    expect(old.textGap, 4);
+    expect(const RefractionSkeletonStyle().merge(old).textGap, 4);
   });
 }

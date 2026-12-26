@@ -70,6 +70,7 @@ export * from '@refraction-ui/astro-rich-editor'
 export * from '@refraction-ui/astro-search-bar'
 export * from '@refraction-ui/astro-select'
 export * from '@refraction-ui/astro-sidebar'
+export * from '@refraction-ui/astro-sheet'
 export * from '@refraction-ui/astro-skeleton'
 export * from '@refraction-ui/astro-spinner'
 export * from '@refraction-ui/astro-slide-viewer'
@@ -103,6 +104,7 @@ export * from '@refraction-ui/astro-payment'
 
 
 export * from '@refraction-ui/astro-command-input'
+export * from '@refraction-ui/astro-log-viewer'
 export * from '@refraction-ui/astro-logger'
 
 // astro-analytics: selective re-export, not `export *` — astro-logger (above)

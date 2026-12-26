@@ -4,7 +4,7 @@ import { findComponent, searchCatalog } from '../src/catalog/search.js'
 import type { Catalog, Prop } from '../src/catalog/types.js'
 import { catalogFromTypes } from '../src/catalog/installed.js'
 import { findInstalled } from '../src/project/packages.js'
-import { folder, installed, installedTypes, refraction, sampleCatalog } from './support.js'
+import { assets, folder, installed, installedTypes, refraction, sampleCatalog } from './support.js'
 
 const ids = (query: string) => searchCatalog(sampleCatalog(), query).map((match) => match.component.id)
 
@@ -111,6 +111,26 @@ describe('refraction list, search, show and tokens', () => {
     expect(out).toContain('Also takes every HTMLButtonElement attribute.')
     expect(out).toContain('variants  Variants')
     expect(out).toContain('https://example.com/components/button/')
+  })
+
+  it('says what a component is called in Flutter, or why it is not there', async () => {
+    const catalog = sampleCatalog()
+    const [button] = catalog.components
+    button.settings = ['--rfr-button-bg', '--rfr-button-fg']
+    catalog.components.push({ ...button, id: 'slot', parts: [{ name: 'Slot', from: catalog.package, props: [] }], settings: undefined })
+    const show = (...args: string[]) => refraction(['show', ...args], { cwd: folder(), assetsDir: assets(catalog) })
+    expect((await show('button')).out).toContain('In Flutter: RefractionButton\n')
+    expect((await show('button')).out).toContain('Style it with 2 custom properties, such as --rfr-button-bg. `refraction show button --json` lists them.')
+    expect((await show('slot')).out).toMatch(/\nNot in Flutter: .+\./)
+    const { json } = await show('button', 'slot', '--json')
+    expect(json.components[0]).toMatchObject({ counterpart: { framework: 'flutter', name: 'RefractionButton' }, settings: button.settings })
+    expect(json.components[1].counterpart).toEqual({ framework: 'flutter', reason: expect.any(String) })
+  })
+
+  it('says nothing about Flutter for Astro, which is not compared with it', async () => {
+    const { out } = await refraction(['show', 'button'], { cwd: folder(), assetsDir: assets(sampleCatalog({ framework: 'astro' })) })
+    expect(out).toContain('Button')
+    expect(out).not.toContain('Flutter')
   })
 
   it('shows the types a prop needs', async () => {

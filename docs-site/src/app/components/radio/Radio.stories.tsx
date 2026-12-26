@@ -32,6 +32,19 @@ export const Variants: Story = {
   ),
 }
 
+/** Muted words below the text. */
+export const Descriptions: Story = {
+  render: () => (
+    <RadioGroup defaultValue="team" name="access" aria-label="Who can open this folder" className="max-w-xs">
+      <RadioItem value="you" description="Nobody else can see that it exists.">Only you</RadioItem>
+      <RadioItem value="team" description="The 12 people in Design can edit it, and everybody in the company can find it.">
+        Your team
+      </RadioItem>
+      <RadioItem value="link" description="Turned off by your company." disabled>Anyone with the link</RadioItem>
+    </RadioGroup>
+  ),
+}
+
 const long = 'We write once a week, on Monday morning, with everything that changed in the projects you follow. Nothing is sent when nothing changed.'
 
 /** Both directions, chosen and not, disabled, invalid, and text over more lines. */

@@ -310,6 +310,215 @@ void main() {
       );
     });
 
+    testWidgets('the chosen tab is lighter than its track in every theme', (
+      tester,
+    ) async {
+      for (final MapEntry(key: name, value: data) in themeSweep.entries) {
+        await tester.pumpWidget(_app(_three(), data: data));
+        await tester.pumpAndSettle();
+        expect(
+          _box(tester, 'Tab 1').color!.computeLuminance(),
+          greaterThan(data.colors.muted.computeLuminance()),
+          reason: name,
+        );
+      }
+    });
+
+    testWidgets('in a dark theme the chosen tab follows a track of its own '
+        'colour', (tester) async {
+      await tester.pumpWidget(
+        _app(
+          _three(style: const RefractionTabsStyle(background: Colors.black)),
+          data: RefractionThemeData.dark(),
+        ),
+      );
+      final fill = _box(tester, 'Tab 1').color!;
+      for (final part in [fill.r, fill.g, fill.b]) {
+        expect(part, moreOrLessEquals(0.14, epsilon: 0.01));
+      }
+    });
+
+    testWidgets('selectedIndex holds the choice, and onChanged tells of a new '
+        'one', (tester) async {
+      final told = <int>[];
+      RefractionTabs tabs(int index) => RefractionTabs(
+        selectedIndex: index,
+        onChanged: told.add,
+        tabs: const ['Tab 1', 'Tab 2'],
+        children: const [Text('Content 1'), Text('Content 2')],
+      );
+      await tester.pumpWidget(_app(tabs(0)));
+      await tester.tap(find.text('Tab 2'));
+      await tester.pumpAndSettle();
+      expect(told, [1]);
+      expect(find.text('Content 1'), findsOneWidget);
+
+      await tester.pumpWidget(_app(tabs(1)));
+      await tester.pumpAndSettle();
+      expect(find.text('Content 2'), findsOneWidget);
+    });
+
+    testWidgets('it tells of a new choice that it holds itself', (
+      tester,
+    ) async {
+      final told = <int>[];
+      await tester.pumpWidget(
+        _app(
+          RefractionTabs(
+            onChanged: told.add,
+            tabs: const ['Tab 1', 'Tab 2'],
+            children: const [Text('Content 1'), Text('Content 2')],
+          ),
+        ),
+      );
+      await tester.tap(find.text('Tab 2'));
+      await tester.pumpAndSettle();
+      expect(told, [1]);
+      expect(find.text('Content 2'), findsOneWidget);
+    });
+
+    group('with items', () {
+      Widget items({Axis orientation = Axis.horizontal}) =>
+          RefractionTabs.items(
+            orientation: orientation,
+            items: const [
+              RefractionTabItem(
+                label: 'Tab 1',
+                icon: Icon(Icons.person),
+                child: Text('Content 1'),
+              ),
+              RefractionTabItem(
+                label: 'Tab 2',
+                enabled: false,
+                child: Text('Content 2'),
+              ),
+              RefractionTabItem(label: 'Third tab', child: Text('Content 3')),
+            ],
+          );
+
+      testWidgets(
+        'a disabled tab is faded, takes no press and is passed over',
+        (tester) async {
+          final handle = tester.ensureSemantics();
+          await tester.pumpWidget(_app(items()));
+          await tester.tap(find.text('Tab 2'));
+          await tester.pumpAndSettle();
+          expect(find.text('Content 1'), findsOneWidget);
+          expect(
+            tester.getSemantics(find.text('Tab 2')),
+            isSemantics(
+              label: 'Tab 2',
+              role: SemanticsRole.tab,
+              hasEnabledState: true,
+              isEnabled: false,
+            ),
+          );
+          expect(
+            tester
+                .widget<Opacity>(
+                  find.ancestor(
+                    of: find.text('Tab 2'),
+                    matching: find.byType(Opacity),
+                  ),
+                )
+                .opacity,
+            _light.disabledOpacity,
+          );
+
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+          await tester.pumpAndSettle();
+          expect(find.text('Content 3'), findsOneWidget);
+          handle.dispose();
+        },
+      );
+
+      testWidgets('an icon stands before the name in its colour', (
+        tester,
+      ) async {
+        await tester.pumpWidget(_app(items()));
+        expect(tester.getSize(find.byIcon(Icons.person)).height, 16);
+        expect(
+          IconTheme.of(tester.element(find.byIcon(Icons.person))).color,
+          _light.colors.foreground,
+        );
+        expect(
+          tester.getTopLeft(find.text('Tab 1')).dx -
+              tester.getTopRight(find.byIcon(Icons.person)).dx,
+          6,
+        );
+      });
+
+      testWidgets('vertical tabs stand under each other beside the panel, '
+          'as wide as the longest', (tester) async {
+        await tester.pumpWidget(_app(items(orientation: Axis.vertical)));
+        Rect box(String label) => tester.getRect(
+          find.ancestor(
+            of: find.text(label),
+            matching: find.byType(AnimatedContainer),
+          ),
+        );
+        expect(box('Third tab').top, box('Tab 2').bottom + _light.spacingXs);
+        expect(box('Tab 1').width, box('Third tab').width);
+        expect(
+          tester.getTopLeft(find.text('Content 1')).dx,
+          greaterThan(box('Tab 1').right),
+        );
+      });
+
+      testWidgets('the arrow keys go along the tabs only', (tester) async {
+        await tester.pumpWidget(_app(items(orientation: Axis.vertical)));
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pumpAndSettle();
+        expect(find.text('Content 1'), findsOneWidget);
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pumpAndSettle();
+        expect(find.text('Content 3'), findsOneWidget);
+
+        await tester.pumpWidget(_app(_three()));
+        await tester.pumpAndSettle();
+        final open = find.textContaining('Content');
+        final before = tester.widget<Text>(open).data;
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pumpAndSettle();
+        expect(tester.widget<Text>(open).data, before);
+      });
+    });
+
+    testWidgets('its style sets the corners of a tab and the room above the '
+        'tabs', (tester) async {
+      await tester.pumpWidget(
+        _app(
+          _three(
+            style: RefractionTabsStyle(
+              tabBorderRadius: BorderRadius.circular(3),
+              verticalPadding: 0,
+            ),
+          ),
+        ),
+      );
+      expect(_box(tester, 'Tab 1').borderRadius, BorderRadius.circular(3));
+      final track = find
+          .ancestor(
+            of: find.byType(SingleChildScrollView),
+            matching: find.byType(Container),
+          )
+          .first;
+      expect(tester.getSize(track).height, 32);
+    });
+
+    expectReadableInEveryTheme(
+      'a list of tabs beside its panel',
+      () => RefractionTabs.items(
+        orientation: Axis.vertical,
+        items: const [
+          RefractionTabItem(label: 'Overview', child: Text('One')),
+          RefractionTabItem(label: 'Members', child: Text('Two')),
+        ],
+      ),
+    );
+
     expectReadableInEveryTheme(
       'a bar of tabs',
       () => RefractionTabs(

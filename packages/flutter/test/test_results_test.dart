@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
@@ -202,6 +203,88 @@ void main() {
     expect(of(summary).color, themed);
     expect(of('adds numbers').color, own);
     expect(of('adds numbers').fontSize, 17);
+  });
+
+  testWidgets('each part takes a look of its own', (tester) async {
+    const row = Color(0xFF010203);
+    const badge = Color(0xFF020304);
+    const fill = Color(0xFF030405);
+    const line = Color(0xFF040506);
+    const words = Color(0xFF050607);
+    const expected = Color(0xFF060708);
+    const actual = Color(0xFF070809);
+    await tester.pumpWidget(
+      buildTestApp(
+        const RefractionTestResults(
+          results: every,
+          style: RefractionTestResultsStyle(
+            failureColor: Color(0xFFAA0000),
+            borderWidth: 3,
+            rowPassBackground: row,
+            badgePassForeground: badge,
+            summaryFailBackground: fill,
+            summaryFailBorderColor: line,
+            summaryFailForeground: words,
+            expectedForeground: expected,
+            actualForeground: actual,
+          ),
+        ),
+      ),
+    );
+    TextStyle of(String text) => tester.widget<Text>(find.text(text)).style!;
+    final summary = find.text('1/3 passed · 1 failed · 1 skipped');
+    final bar =
+        tester
+                .widget<Container>(
+                  find
+                      .ancestor(of: summary, matching: find.byType(Container))
+                      .first,
+                )
+                .decoration!
+            as BoxDecoration;
+    expect(bar.color, fill);
+    expect(bar.border!.top, const BorderSide(color: line, width: 3));
+    expect(tester.widget<Text>(summary).style!.color, words);
+    expect(of('{"id": 1}').color, expected);
+    expect(of('{"id": 2}').color, actual);
+    expect(
+      tester
+          .widgetList<DecoratedBox>(
+            find.ancestor(
+              of: find.text('adds numbers'),
+              matching: find.byType(DecoratedBox),
+            ),
+          )
+          .map((box) => (box.decoration as BoxDecoration).color),
+      contains(row),
+    );
+    expect(
+      DefaultTextStyle.of(tester.element(find.text('PASS'))).style.color,
+      badge,
+    );
+  });
+
+  testWidgets('the words before the values are quiet, and it is a list', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      buildTestApp(const RefractionTestResults(results: every)),
+    );
+    final colors = RefractionThemeData.minimalLight().colors;
+    final word = tester.widget<Text>(find.text('expected')).style!;
+    expect(word.color, colors.mutedForeground);
+    expect(word.height, 1.625);
+    expect(
+      tester.getRect(find.text('{"id": 1}')).left -
+          tester.getRect(find.text('expected')).right,
+      12,
+    );
+    expect(
+      tester.getSemantics(find.text('adds numbers')),
+      isSemantics(role: SemanticsRole.listItem),
+    );
+    handle.dispose();
   });
 
   expectReadableInEveryTheme(

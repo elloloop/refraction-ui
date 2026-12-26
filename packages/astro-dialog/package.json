@@ -3,7 +3,9 @@
   "version": "0.2.5",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./dialog-client": "./src/dialog-client.ts",
+    "./dialog-parts": "./src/dialog-parts.ts"
   },
   "files": [
     "src"

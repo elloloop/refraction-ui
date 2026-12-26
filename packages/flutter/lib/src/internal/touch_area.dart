@@ -24,7 +24,8 @@ class TouchArea extends SingleChildRenderObjectWidget {
     required super.child,
   });
 
-  static bool _byFinger(BuildContext context) =>
+  /// Whether the app is on a phone or a tablet.
+  static bool byFinger(BuildContext context) =>
       switch (Theme.of(context).platform) {
         TargetPlatform.android || TargetPlatform.iOS => true,
         _ => false,
@@ -32,14 +33,14 @@ class TouchArea extends SingleChildRenderObjectWidget {
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderTouchArea(least, reach, enabled: _byFinger(context));
+      _RenderTouchArea(least, reach, enabled: byFinger(context));
 
   @override
   void updateRenderObject(BuildContext context, RenderObject renderObject) {
     (renderObject as _RenderTouchArea)
       ..least = least
       ..reach = reach
-      ..enabled = _byFinger(context);
+      ..enabled = byFinger(context);
   }
 }
 

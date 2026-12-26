@@ -3,6 +3,10 @@ export { ContentProtection, type ContentProtectionProps } from './content-protec
 // Re-export headless types for convenience
 export {
   type WatermarkConfig,
+  contentProtectionAreaVariants,
+  contentProtectionContentVariants,
+  contentProtectionOverlayClass,
+  contentProtectionScrimClass,
   contentProtectionTokens,
   contentProtectionVariants,
   watermarkVariants,

@@ -5,6 +5,7 @@ import {
   hierarchyLayout,
   hierarchyLineClass,
   hierarchyLinesClass,
+  hierarchyTreeClass,
   type HierarchyGeometry,
   type HierarchyItem,
   type HierarchyOrientation,
@@ -12,12 +13,17 @@ import {
 
 export interface HierarchyCanvasProps extends Omit<HTMLAttributes<HTMLDivElement>, 'children'> {
   items: HierarchyItem[];
-  orientation: HierarchyOrientation;
+  /** The way the levels follow each other: downwards, or from the start of a line to its end. */
+  orientation?: HierarchyOrientation;
   /** Magnifies the whole tree. */
   scale?: number;
   geometry?: Partial<HierarchyGeometry>;
   renderItem: (id: string) => ReactNode;
+  /** What a screen reader says after a card, from its level, 1 at the top. */
+  levelLabel?: (level: number) => string;
 }
+
+const level = (number: number) => `Level ${number}`;
 
 /**
  * Cards arranged as a tree, joined by lines, in a view that scrolls both ways.
@@ -26,7 +32,16 @@ export interface HierarchyCanvasProps extends Omit<HTMLAttributes<HTMLDivElement
  */
 export const HierarchyCanvas = forwardRef<HTMLDivElement, HierarchyCanvasProps>(
   function HierarchyCanvas(
-    { items, orientation, scale = 1, geometry, renderItem, className = '', ...props },
+    {
+      items,
+      orientation = 'vertical',
+      scale = 1,
+      geometry,
+      renderItem,
+      levelLabel = level,
+      className = '',
+      ...props
+    },
     forwardedRef,
   ) {
     const viewport = useRef<HTMLDivElement | null>(null);
@@ -81,17 +96,16 @@ export const HierarchyCanvas = forwardRef<HTMLDivElement, HierarchyCanvasProps>(
           }}
         >
           <div
+            className={hierarchyTreeClass}
             style={{
-              position: 'absolute',
               width: layout.width,
               height: layout.height,
-              left: `max(0px, calc((100% - ${layout.width * scale}px) / 2))`,
+              insetInlineStart: `max(0px, calc((100% - ${layout.width * scale}px) / 2))`,
               top:
                 orientation === 'horizontal'
                   ? `max(0px, calc((100% - ${layout.height * scale}px) / 2))`
                   : 0,
               transform: `scale(${scale})`,
-              transformOrigin: 'top left',
             }}
           >
             <svg
@@ -115,9 +129,10 @@ export const HierarchyCanvas = forwardRef<HTMLDivElement, HierarchyCanvasProps>(
                     else anchors.current.delete(id);
                   }}
                   data-hierarchy-node={id}
-                  style={{ position: 'absolute', left: point.x, top: point.y, width, height }}
+                  style={{ position: 'absolute', insetInlineStart: point.x, top: point.y, width, height }}
                 >
                   {renderItem(id)}
+                  <span className="sr-only">{levelLabel(layout.levels.get(id) ?? 1)}</span>
                 </div>
               );
             })}

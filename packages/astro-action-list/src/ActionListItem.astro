@@ -12,17 +12,23 @@ import {
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.ButtonHTMLAttributes {
-  /** Primary line. */
-  title: string
-  /** Optional supporting line under the title. */
+  /** Primary line (or use the `title` slot). */
+  title?: string
+  /** Optional supporting line under the title (or use the `description` slot). */
   description?: string
-  /** Optional tertiary line. */
+  /** Optional tertiary line (or use the `meta` slot). */
   meta?: string
   /** Optional trailing column (or use the `trailing` slot). */
   trailing?: string
   /** Row padding. */
   density?: ActionListDensity
   disabled?: boolean
+  /** The place the row leads to. It is then an `<a>`, unless it is `disabled`. */
+  href?: string
+  /** Where the link opens, as on an `<a>`. */
+  target?: string
+  /** The `rel` of the link, as on an `<a>`. */
+  rel?: string
 }
 
 const {
@@ -32,28 +38,42 @@ const {
   trailing,
   density = 'default',
   disabled = false,
+  href,
+  target,
+  rel,
   class: className,
   ...rest
 } = Astro.props
 const api = createActionListItem({ disabled, density })
+const isLink = href !== undefined && !disabled
+const Tag = isLink ? 'a' : 'button'
+const hasDescription = description != null || Astro.slots.has('description')
+const hasMeta = meta != null || Astro.slots.has('meta')
 const hasTrailing = trailing != null || Astro.slots.has('trailing')
 ---
 
 <li>
-  <button
-    disabled={disabled}
+  <Tag
     class={cn(actionListItemVariants({ density }), className)}
-    {...{ type: 'button', ...api.ariaProps, ...api.dataAttributes, ...rest }}
+    {...{ ...(isLink ? { href, target, rel } : { type: 'button', disabled }), ...api.ariaProps, ...api.dataAttributes, ...rest }}
   >
     <span class={actionListItemBodyClass}>
-      <span class={actionListItemTitleClass}>{title}</span>
-      {description && <span class={actionListItemDescriptionClass}>{description}</span>}
-      {meta && <span class={actionListItemMetaClass}>{meta}</span>}
+      <span class={actionListItemTitleClass}><slot name="title">{title}</slot></span>
+      {hasDescription && (
+        <span class={actionListItemDescriptionClass}>
+          <slot name="description">{description}</slot>
+        </span>
+      )}
+      {hasMeta && (
+        <span class={actionListItemMetaClass}>
+          <slot name="meta">{meta}</slot>
+        </span>
+      )}
     </span>
     {hasTrailing && (
       <span class={actionListItemTrailingClass}>
         <slot name="trailing">{trailing}</slot>
       </span>
     )}
-  </button>
+  </Tag>
 </li>

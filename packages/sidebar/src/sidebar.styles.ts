@@ -16,10 +16,12 @@ export const sidebarTokens: TokenContract = {
     'nav-bg-active': { variable: '--rfr-nav-bg-active', fallback: 'hsl(var(--sidebar-foreground,var(--foreground))/0.1)', description: 'Fill while pressed' },
     'nav-bg-current': { variable: '--rfr-nav-bg-current', fallback: 'hsl(var(--sidebar-accent,var(--accent)))', description: 'Fill of the current entry' },
     'nav-ring': { variable: '--rfr-nav-ring', fallback: 'hsl(var(--sidebar-ring,var(--ring)))', description: 'Focus ring' },
+    'nav-ring-width': { variable: '--rfr-nav-ring-width', fallback: '2px', description: 'Width of the focus ring' },
     'nav-radius': { variable: '--rfr-nav-radius', fallback: 'calc(var(--radius)-2px)', description: 'Corners' },
     'nav-font-size': { variable: '--rfr-nav-font-size', fallback: 'var(--font-size-sm,0.875rem)', description: 'Text size' },
     'nav-font-weight': { variable: '--rfr-nav-font-weight', fallback: '500', description: 'Text weight, as a number' },
     'nav-font-weight-current': { variable: '--rfr-nav-font-weight-current', fallback: '600', description: 'Text weight of the current entry' },
+    'nav-icon-size': { variable: '--rfr-nav-icon-size', fallback: '1.25rem', description: 'Size of an icon, in every navigation' },
     'nav-duration': { variable: '--rfr-nav-duration', fallback: 'var(--transition-duration,150ms)', description: 'Time a change of colour takes' },
     bg: { variable: '--rfr-sidebar-bg', fallback: 'hsl(var(--sidebar-background,var(--background)))', description: 'Fill' },
     border: { variable: '--rfr-sidebar-border', fallback: 'hsl(var(--sidebar-border,var(--border)))', description: 'Line between sidebar and page' },
@@ -35,7 +37,7 @@ export const sidebarTokens: TokenContract = {
     'item-padding-x': { variable: '--rfr-sidebar-item-padding-x', fallback: '0.75rem', description: 'Room left and right in an entry; the titles start at the same line' },
     'item-gap': { variable: '--rfr-sidebar-item-gap', fallback: '0.75rem', description: 'Room between icon and label' },
     'list-gap': { variable: '--rfr-sidebar-list-gap', fallback: '0.125rem', description: 'Room between entries' },
-    'icon-size': { variable: '--rfr-sidebar-icon-size', fallback: '1.25rem', description: 'Size of the icon' },
+    'icon-size': { variable: '--rfr-sidebar-icon-size', fallback: 'var(--rfr-nav-icon-size,1.25rem)', description: 'Size of the icon' },
   },
 }
 
@@ -76,7 +78,7 @@ export const sidebarItemVariants = cva({
   base: [
     'flex min-h-[var(--rfr-sidebar-item-height,2.25rem)] items-center rounded-[var(--rfr-nav-radius,calc(var(--radius)-2px))] text-[length:var(--rfr-nav-font-size,var(--font-size-sm,0.875rem))] leading-5 no-underline [@media(pointer:coarse)]:min-h-[max(2.75rem,var(--rfr-sidebar-item-height,2.25rem))]',
     'transition-[color,background-color] duration-[var(--rfr-nav-duration,var(--transition-duration,150ms))] motion-reduce:transition-none',
-    'focus-visible:[outline:2px_solid_var(--rfr-nav-ring,hsl(var(--sidebar-ring,var(--ring))))] focus-visible:[outline-offset:-2px]',
+    'focus-visible:[outline:var(--rfr-nav-ring-width,2px)_solid_var(--rfr-nav-ring,hsl(var(--sidebar-ring,var(--ring))))] focus-visible:[outline-offset:calc(var(--rfr-nav-ring-width,2px)*-1)]',
   ].join(' '),
   variants: {
     active: {
@@ -101,7 +103,7 @@ export const sidebarItemVariants = cva({
 
 /** A box of one size for every icon, so the labels start on one line. */
 export const sidebarIconClass =
-  'inline-flex size-[var(--rfr-sidebar-icon-size,1.25rem)] shrink-0 items-center justify-center leading-none [&>svg]:size-full'
+  'inline-flex size-[var(--rfr-sidebar-icon-size,var(--rfr-nav-icon-size,1.25rem))] shrink-0 items-center justify-center leading-none [&>svg]:size-full'
 
 export const sidebarLabelClass = 'min-w-0 flex-1 break-words text-start'
 
@@ -117,7 +119,7 @@ export const sidebarToggleVariants = cva({
   base: [
     'absolute inset-y-0 end-0 inline-flex w-[var(--rfr-sidebar-item-height,2.25rem)] cursor-pointer items-center justify-center rounded-[var(--rfr-nav-radius,calc(var(--radius)-2px))] [@media(pointer:coarse)]:w-[max(2.75rem,var(--rfr-sidebar-item-height,2.25rem))]',
     'transition-[color,background-color] duration-[var(--rfr-nav-duration,var(--transition-duration,150ms))] motion-reduce:transition-none',
-    'focus-visible:[outline:2px_solid_var(--rfr-nav-ring,hsl(var(--sidebar-ring,var(--ring))))] focus-visible:[outline-offset:-2px]',
+    'focus-visible:[outline:var(--rfr-nav-ring-width,2px)_solid_var(--rfr-nav-ring,hsl(var(--sidebar-ring,var(--ring))))] focus-visible:[outline-offset:calc(var(--rfr-nav-ring-width,2px)*-1)]',
   ].join(' '),
   variants: {
     // On the fill of the current entry it takes the colour of the words there.
@@ -138,7 +140,7 @@ export const sidebarToggleIconClass =
 
 /** The children of an entry, along a line from the middle of its icon. Their words start where its words do. */
 export const sidebarSublistClass =
-  'm-0 ms-[calc(var(--rfr-sidebar-item-padding-x,0.75rem)+var(--rfr-sidebar-icon-size,1.25rem)/2)] mt-[var(--rfr-sidebar-list-gap,0.125rem)] list-none border-solid border-s-[length:var(--rfr-sidebar-border-width,max(1px,var(--border-width,1px)))] border-[color:var(--rfr-sidebar-border,hsl(var(--sidebar-border,var(--border))))] p-0 ps-[calc(var(--rfr-sidebar-icon-size,1.25rem)/2-1px)] [&:not([hidden])]:flex flex-col gap-[var(--rfr-sidebar-list-gap,0.125rem)]'
+  'm-0 ms-[calc(var(--rfr-sidebar-item-padding-x,0.75rem)+var(--rfr-sidebar-icon-size,var(--rfr-nav-icon-size,1.25rem))/2)] mt-[var(--rfr-sidebar-list-gap,0.125rem)] list-none border-solid border-s-[length:var(--rfr-sidebar-border-width,max(1px,var(--border-width,1px)))] border-[color:var(--rfr-sidebar-border,hsl(var(--sidebar-border,var(--border))))] p-0 ps-[calc(var(--rfr-sidebar-icon-size,var(--rfr-nav-icon-size,1.25rem))/2-1px)] [&:not([hidden])]:flex flex-col gap-[var(--rfr-sidebar-list-gap,0.125rem)]'
 
 /** What stands for an entry without an icon while the sidebar shows icons only: its first letter. */
 export function getSidebarInitial(label: string): string {

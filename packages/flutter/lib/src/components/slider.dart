@@ -1,13 +1,23 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../internal/focus_ring.dart';
+import '../internal/modifier_keys.dart';
+import '../internal/pointer_focus.dart';
+import '../internal/touch_area.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import 'field.dart';
 
 /// The look of a [RefractionSlider], down to the pixel. What a field leaves
 /// out comes from the theme's tokens.
 class RefractionSliderStyle
     extends RefractionComponentStyle<RefractionSliderStyle> {
+  /// The height of the area that takes the pointer. A finger gets 40 or more.
+  final double? height;
+
   /// The part of the track before the thumb.
   final Color? activeTrackColor;
 
@@ -38,15 +48,30 @@ class RefractionSliderStyle
   /// The shadows under the thumb.
   final List<BoxShadow>? thumbShadow;
 
-  /// What spreads around the thumb under the pointer and while it is dragged.
-  /// Defaults to a faint [activeTrackColor].
+  /// What takes the place of [thumbShadow] under the pointer: a halo. Defaults
+  /// to a faint [activeTrackColor].
+  final List<BoxShadow>? thumbShadowHover;
+
+  /// What takes the place of [thumbShadow] while the thumb is dragged: a wider
+  /// halo. Defaults to a faint [activeTrackColor].
+  final List<BoxShadow>? thumbShadowActive;
+
+  /// The color of the halo, under the pointer and while the thumb is dragged.
+  @Deprecated('Use thumbShadowHover and thumbShadowActive')
   final Color? haloColor;
 
   /// The ring around the thumb that has the keyboard's focus.
   final Color? focusRingColor;
 
+  /// How long the halo takes to grow.
+  final Duration? duration;
+
+  /// The opacity of a slider that is off.
+  final double? disabledOpacity;
+
   /// Creates a style. Everything is optional.
   const RefractionSliderStyle({
+    this.height,
     this.activeTrackColor,
     this.inactiveTrackColor,
     this.trackHeight,
@@ -57,14 +82,21 @@ class RefractionSliderStyle
     this.thumbSize,
     this.thumbRadius,
     this.thumbShadow,
-    this.haloColor,
+    this.thumbShadowHover,
+    this.thumbShadowActive,
+    @Deprecated('Use thumbShadowHover and thumbShadowActive') this.haloColor,
     this.focusRingColor,
+    this.duration,
+    this.disabledOpacity,
   });
 
   @override
   RefractionSliderStyle merge(RefractionSliderStyle? other) {
     if (other == null) return this;
+    // Without its own, the halo goes with the track of the same style.
+    final ownHalo = activeTrackColor != null || haloColor != null;
     return RefractionSliderStyle(
+      height: height ?? other.height,
       activeTrackColor: activeTrackColor ?? other.activeTrackColor,
       inactiveTrackColor: inactiveTrackColor ?? other.inactiveTrackColor,
       trackHeight: trackHeight ?? other.trackHeight,
@@ -76,36 +108,50 @@ class RefractionSliderStyle
       thumbSize: thumbSize ?? other.thumbSize,
       thumbRadius: thumbRadius ?? other.thumbRadius,
       thumbShadow: thumbShadow ?? other.thumbShadow,
-      // Without its own, it goes with the track of the same style.
+      thumbShadowHover:
+          thumbShadowHover ?? (ownHalo ? null : other.thumbShadowHover),
+      thumbShadowActive:
+          thumbShadowActive ?? (ownHalo ? null : other.thumbShadowActive),
       haloColor:
           haloColor ?? (activeTrackColor == null ? other.haloColor : null),
       focusRingColor: focusRingColor ?? other.focusRingColor,
+      duration: duration ?? other.duration,
+      disabledOpacity: disabledOpacity ?? other.disabledOpacity,
     );
   }
 }
 
-/// An interactive single-value slider styled with [RefractionTheme].
+/// Picks a number from a range.
 ///
 /// `RefractionSlider` mirrors the `RefractionSlider` component from the
 /// React and Astro Refraction UI packages (a shadcn-equivalent
-/// pattern). It is a thin wrapper around the Material [Slider], with its keys
-/// and its gestures, that draws its own track and thumb from the theme.
+/// pattern). It has the gestures of the Material [Slider], and draws its own
+/// track and thumb from the theme.
+///
+/// The arrow keys move it by a [step], Page up and Page down by ten, and Home
+/// and End go to the two ends. In a [RefractionField] it has the label of that
+/// for its name.
 ///
 /// The track runs from edge to edge of the slider, so it lines up with what is
-/// above and below it.
+/// above and below it. On a phone or a tablet the slider is as tall as a finger
+/// needs.
 ///
 /// ```dart
 /// double volume = 0.5;
 /// RefractionSlider(
+///   semanticLabel: 'Volume',
 ///   value: volume,
 ///   onChanged: (v) => setState(() => volume = v),
 /// );
 /// ```
 class RefractionSlider extends StatefulWidget {
-  /// The currently selected value.
-  ///
-  /// Must lie within `[min, max]`.
-  final double value;
+  /// The currently selected value, kept within `[min, max]`. Left out, the
+  /// slider keeps the value by itself.
+  final double? value;
+
+  /// The value at first, in a slider that keeps it by itself. Defaults to
+  /// [min].
+  final double? initialValue;
 
   /// The minimum value the slider can take. Defaults to `0.0`.
   final double min;
@@ -113,63 +159,242 @@ class RefractionSlider extends StatefulWidget {
   /// The maximum value the slider can take. Defaults to `1.0`.
   final double max;
 
-  /// Called as the user drags the thumb.
+  /// How far apart the values are that it can take, counted from [min]. Left
+  /// out it takes any, and an arrow key moves it by a hundredth of the range.
+  final double? step;
+
+  /// Called with the new value as the user moves the thumb.
   ///
-  /// Set to `null` to disable interaction; the slider is then dimmed.
+  /// A slider without it is disabled, unless it keeps the value by itself.
   final ValueChanged<double>? onChanged;
+
+  /// Whether nobody can move the slider; it is then dimmed.
+  final bool disabled;
+
+  /// What the slider sets, for a screen reader, such as "Volume". In a
+  /// [RefractionField] it is the label of the field.
+  final String? semanticLabel;
+
+  /// What a screen reader says for a value, such as "20 degrees". It says how
+  /// many percent of the range it is otherwise.
+  final String Function(double value)? semanticFormatterCallback;
+
+  /// Holds the slider's focus.
+  final FocusNode? focusNode;
+
+  /// Whether the slider takes the focus when it appears.
+  final bool autofocus;
 
   /// Optional override for the filled (active) portion of the track.
   /// Defaults to [RefractionColors.primary].
+  @Deprecated('Use a style with activeTrackColor')
   final Color? activeColor;
 
   /// Optional override for the unfilled (inactive) portion of the track.
   /// Defaults to a faint [RefractionColors.mutedForeground].
+  @Deprecated('Use a style with inactiveTrackColor')
   final Color? inactiveColor;
 
   /// The look of this one slider, before the theme's own slider style.
-  /// [activeColor] and [inactiveColor] come before it.
   final RefractionSliderStyle? style;
 
-  /// Creates a slider bound to [value] within `[min, max]`.
+  /// Creates a slider for a value within `[min, max]`.
   const RefractionSlider({
     super.key,
-    required this.value,
+    this.value,
+    this.initialValue,
     this.min = 0.0,
     this.max = 1.0,
+    this.step,
     this.onChanged,
-    this.activeColor,
-    this.inactiveColor,
+    this.disabled = false,
+    this.semanticLabel,
+    this.semanticFormatterCallback,
+    this.focusNode,
+    this.autofocus = false,
+    @Deprecated('Use a style with activeTrackColor') this.activeColor,
+    @Deprecated('Use a style with inactiveTrackColor') this.inactiveColor,
     this.style,
-  });
+  }) : assert(step == null || step > 0, 'A step goes forward.'),
+       assert(
+         value == null || initialValue == null,
+         'A slider that keeps the value by itself has no value.',
+       );
 
   @override
   State<RefractionSlider> createState() => _RefractionSliderState();
 }
 
 class _RefractionSliderState extends State<RefractionSlider> {
+  late double _own = widget.initialValue ?? widget.min;
+  final _ownFocus = FocusNode();
   bool _focused = false;
+  bool _hovered = false;
+  bool _dragged = false;
+
+  FocusNode get _focus => widget.focusNode ?? _ownFocus;
+
+  bool get _keepsValue => widget.value == null;
+
+  bool get _enabled =>
+      !widget.disabled && (widget.onChanged != null || _keepsValue);
+
+  double get _value => _nearest(widget.value ?? _own);
+
+  double get _range => math.max(0, widget.max - widget.min);
+
+  /// How far one press of an arrow key goes.
+  double get _step => widget.step ?? _range / 100;
+
+  /// How far one swipe of a screen reader goes: as far as the platform's own
+  /// sliders, or it takes too many to get anywhere.
+  double get _swipe => math.max(
+    widget.step ?? 0,
+    _range *
+        switch (Theme.of(context).platform) {
+          TargetPlatform.iOS || TargetPlatform.macOS => 0.1,
+          _ => 0.05,
+        },
+  );
 
   @override
-  void initState() {
-    super.initState();
-    FocusManager.instance.addHighlightModeListener(_onHighlightMode);
+  void didUpdateWidget(RefractionSlider oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_enabled) _dragged = false;
   }
 
   @override
   void dispose() {
-    FocusManager.instance.removeHighlightModeListener(_onHighlightMode);
+    _ownFocus.dispose();
     super.dispose();
   }
 
-  void _onHighlightMode(FocusHighlightMode mode) {
-    if (_focused) setState(() {});
+  /// The value nearest to [value] that the slider can take.
+  double _nearest(double value) {
+    var to = value
+        .clamp(widget.min, math.max(widget.min, widget.max))
+        .toDouble();
+    if (widget.step case final step?) {
+      var steps = ((to - widget.min) / step).round();
+      // The last step may not reach the end.
+      if (widget.min + steps * step > widget.max) steps--;
+      // Without the noise of a sum of doubles: 0.3 and not 0.30000000000000004.
+      final digits = math.max(_digits(widget.min), _digits(step));
+      to = double.parse((widget.min + steps * step).toStringAsFixed(digits));
+    }
+    return to;
   }
+
+  void _moveTo(double value) {
+    final next = _nearest(value);
+    if (next == _value) return;
+    if (_keepsValue) setState(() => _own = next);
+    widget.onChanged?.call(next);
+  }
+
+  void _drag(bool dragged) {
+    if (dragged) _focus.requestFocus();
+    if (_dragged != dragged) setState(() => _dragged = dragged);
+  }
+
+  KeyEventResult _onKey(FocusNode _, KeyEvent event) {
+    if (!_enabled || event is KeyUpEvent || shortcutModifierHeld()) {
+      return KeyEventResult.ignored;
+    }
+    // An arrow moves the thumb the way it points.
+    final right = Directionality.of(context) == TextDirection.ltr
+        ? _step
+        : -_step;
+    // With a remote control, up and down lead to another widget.
+    final upAndDown =
+        MediaQuery.navigationModeOf(context) == NavigationMode.traditional;
+    final to = switch (event.logicalKey) {
+      LogicalKeyboardKey.arrowRight => _value + right,
+      LogicalKeyboardKey.arrowLeft => _value - right,
+      LogicalKeyboardKey.arrowUp when upAndDown => _value + _step,
+      LogicalKeyboardKey.arrowDown when upAndDown => _value - _step,
+      LogicalKeyboardKey.pageUp => _value + _step * 10,
+      LogicalKeyboardKey.pageDown => _value - _step * 10,
+      LogicalKeyboardKey.home => widget.min,
+      LogicalKeyboardKey.end => widget.max,
+      _ => null,
+    };
+    if (to == null) return KeyEventResult.ignored;
+    _moveTo(to);
+    return KeyEventResult.handled;
+  }
+
+  String _say(double value) =>
+      widget.semanticFormatterCallback?.call(value) ??
+      '${_range == 0 ? 0 : ((value - widget.min) / _range * 100).round()}%';
 
   @override
   Widget build(BuildContext context) {
     final data = RefractionTheme.of(context).data;
-    final colors = data.colors;
     final style = RefractionComponentStyle.resolve(context, widget.style);
+    final value = _value;
+    final (more, less) = (_nearest(value + _swipe), _nearest(value - _swipe));
+
+    return Semantics(
+      container: true,
+      child: RefractionFieldControl(
+        label: widget.semanticLabel,
+        child: Semantics(
+          slider: true,
+          enabled: _enabled,
+          value: _say(value),
+          increasedValue: _enabled ? _say(more) : null,
+          decreasedValue: _enabled ? _say(less) : null,
+          onIncrease: _enabled ? () => _moveTo(more) : null,
+          onDecrease: _enabled ? () => _moveTo(less) : null,
+          child: Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            includeSemantics: false,
+            onKeyEvent: _onKey,
+            child: PointerFocus(
+              builder: (context, pressed) => FocusableActionDetector(
+                enabled: _enabled,
+                focusNode: _focus,
+                autofocus: widget.autofocus,
+                onShowFocusHighlight: (shown) =>
+                    setState(() => _focused = shown),
+                onShowHoverHighlight: (shown) =>
+                    setState(() => _hovered = shown),
+                child: Opacity(
+                  opacity: _enabled
+                      ? 1
+                      : style?.disabledOpacity ?? data.disabledOpacity,
+                  child: SizedBox(
+                    height: math.max(
+                      style?.height ?? 20,
+                      TouchArea.byFinger(context) ? 40 : 0,
+                    ),
+                    child: _track(
+                      context,
+                      style,
+                      value,
+                      focused: _focused && !pressed,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The track and the thumb, with their gestures.
+  Widget _track(
+    BuildContext context,
+    RefractionSliderStyle? style,
+    double value, {
+    required bool focused,
+  }) {
+    final data = RefractionTheme.of(context).data;
+    final colors = data.colors;
     final activeColor = widget.activeColor;
     final active = activeColor ?? style?.activeTrackColor ?? colors.primary;
     final inactive =
@@ -177,14 +402,26 @@ class _RefractionSliderState extends State<RefractionSlider> {
         style?.inactiveTrackColor ??
         colors.mutedForeground.withValues(alpha: 0.25);
     final thumb = style?.thumbColor ?? colors.background;
-    final halo = activeColor == null ? style?.haloColor : null;
-    final showRing =
-        _focused &&
-        FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
 
-    return Opacity(
-      opacity: widget.onChanged == null ? data.disabledOpacity : 1,
-      child: SliderTheme(
+    // The halo goes with the color of this one slider.
+    final own = activeColor == null ? style : null;
+    List<BoxShadow> halo(double reach, double alpha) => [
+      BoxShadow(
+        color: own?.haloColor ?? active.withValues(alpha: alpha),
+        spreadRadius: reach,
+      ),
+    ];
+    final shadow = !_enabled || !(_hovered || _dragged)
+        ? style?.thumbShadow ?? data.elevationSm ?? const []
+        : _dragged
+        ? own?.thumbShadowActive ?? halo(7, 0.2)
+        : own?.thumbShadowHover ?? halo(5, 0.12);
+
+    return TweenAnimationBuilder<Decoration>(
+      tween: DecorationTween(end: BoxDecoration(boxShadow: shadow)),
+      duration: motionOf(context, style?.duration),
+      curve: data.motionCurve,
+      builder: (context, shown, child) => SliderTheme(
         data: SliderThemeData(
           trackHeight: style?.trackHeight ?? 6,
           activeTrackColor: active,
@@ -193,43 +430,48 @@ class _RefractionSliderState extends State<RefractionSlider> {
           disabledInactiveTrackColor: inactive,
           thumbColor: thumb,
           disabledThumbColor: thumb,
-          overlayColor: WidgetStateColor.resolveWith((states) {
-            final dragged = states.contains(WidgetState.dragged);
-            // The keyboard's focus has its own ring.
-            if (!dragged && !states.contains(WidgetState.hovered)) {
-              return Colors.transparent;
-            }
-            return halo ?? active.withValues(alpha: dragged ? 0.2 : 0.12);
-          }),
           trackShape: _TrackShape(
             radius: style?.trackRadius ?? Radius.circular(data.radiusPill),
           ),
-          overlayShape: const _HaloShape(),
+          overlayShape: SliderComponentShape.noOverlay,
           thumbShape: _ThumbShape(
             size: style?.thumbSize ?? 18,
             radius: style?.thumbRadius ?? Radius.circular(data.radiusPill),
             borderColor: activeColor ?? style?.thumbBorderColor ?? active,
             borderWidth: style?.thumbBorderWidth ?? 2,
-            shadow: style?.thumbShadow ?? data.elevationSm ?? const [],
-            ringColor: showRing ? style?.focusRingColor ?? colors.ring : null,
+            shadow: (shown as BoxDecoration).boxShadow ?? const [],
+            ringColor: focused ? style?.focusRingColor ?? colors.ring : null,
             ringWidth: data.focusRingWidth,
           ),
         ),
-        child: Focus(
-          canRequestFocus: false,
-          skipTraversal: true,
-          includeSemantics: false,
-          onFocusChange: (focused) => setState(() => _focused = focused),
+        child: child!,
+      ),
+      // The keys, the focus and what a screen reader is told are above.
+      child: ExcludeSemantics(
+        child: ExcludeFocus(
           child: Slider(
-            value: widget.value,
+            value: value,
             min: widget.min,
-            max: widget.max,
-            onChanged: widget.onChanged,
+            max: math.max(widget.min, widget.max),
+            mouseCursor: _enabled
+                ? SystemMouseCursors.click
+                : SystemMouseCursors.forbidden,
+            onChanged: _enabled ? _moveTo : null,
+            onChangeStart: (_) => _drag(true),
+            onChangeEnd: (_) => _drag(false),
           ),
         ),
       ),
     );
   }
+}
+
+/// How many digits [number] has after the point.
+int _digits(double number) {
+  final [digits, ...exponent] = '$number'.split('e');
+  final written = digits.contains('.') ? digits.split('.').last.length : 0;
+  final moved = exponent.isEmpty ? 0 : int.parse(exponent.single);
+  return (written - moved).clamp(0, 20);
 }
 
 /// A track from edge to edge. The thumb stays inside it at both ends.
@@ -306,42 +548,6 @@ class _TrackShape extends SliderTrackShape {
               bottomRight: radius,
             ),
       active,
-    );
-  }
-}
-
-/// What spreads around the thumb under the pointer and while it is dragged.
-class _HaloShape extends SliderComponentShape {
-  const _HaloShape();
-
-  /// How far it reaches past the thumb.
-  static const double _reach = 6;
-
-  /// As large as a finger needs: this is also how tall the slider is, and
-  /// where the pointer counts as over the thumb.
-  @override
-  Size getPreferredSize(bool isEnabled, bool isDiscrete) =>
-      const Size.square(40);
-
-  @override
-  void paint(
-    PaintingContext context,
-    Offset center, {
-    required Animation<double> activationAnimation,
-    required Animation<double> enableAnimation,
-    required bool isDiscrete,
-    required TextPainter labelPainter,
-    required RenderBox parentBox,
-    required SliderThemeData sliderTheme,
-    required TextDirection textDirection,
-    required double value,
-    required double textScaleFactor,
-    required Size sizeWithOverflow,
-  }) {
-    final thumb = sliderTheme.thumbShape! as _ThumbShape;
-    context.canvas.drawRRect(
-      thumb.around(center, _reach * activationAnimation.value),
-      Paint()..color = sliderTheme.overlayColor!,
     );
   }
 }

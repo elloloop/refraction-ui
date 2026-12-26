@@ -2,12 +2,30 @@ import 'package:flutter/material.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
-// Exporting types directly needed for cases
-
 @widgetbook.UseCase(name: 'Default', type: RefractionSlotPicker)
 Widget defaultSlotPickerUseCase(BuildContext context) {
   return const _SlotPickerDemo();
 }
+
+@widgetbook.UseCase(name: 'Open on a day', type: RefractionSlotPicker)
+Widget openSlotPickerUseCase(BuildContext context) => const Padding(
+  padding: EdgeInsets.all(16),
+  child: RefractionSlotPicker(
+    days: [
+      SlotDay(id: 'mon', weekday: 'Mo', dayNum: 15),
+      SlotDay(id: 'tue', weekday: 'Di', dayNum: 16),
+      SlotDay(id: 'wed', weekday: 'Mi', dayNum: 17),
+    ],
+    slotsByDay: {
+      'mon': ['09:00', '10:00', '11:30'],
+      'tue': ['14:00'],
+    },
+    initialSelectedDayId: 'mon',
+    dayLabel: 'Tag wählen',
+    timeLabel: 'Uhrzeit wählen',
+    emptyLabel: 'Keine Zeiten an diesem Tag.',
+  ),
+);
 
 class _SlotPickerDemo extends StatefulWidget {
   const _SlotPickerDemo();
@@ -51,7 +69,7 @@ class _SlotPickerDemoState extends State<_SlotPickerDemo> {
             },
           ),
           const SizedBox(height: 24),
-          if (_selection != null && _selection!.slot.isNotEmpty)
+          if (_selection != null)
             Text(
               'Selected: ${_selection!.dayId} at ${_selection!.slot}',
               style: const TextStyle(fontWeight: FontWeight.bold),

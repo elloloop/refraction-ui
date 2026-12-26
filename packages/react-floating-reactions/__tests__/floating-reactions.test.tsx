@@ -51,18 +51,20 @@ describe('FloatingReactions (SSR)', () => {
     expect(html).toContain('aria-atomic="false"')
   })
 
-  it('applies the lane offset as a left% inline style', () => {
+  it('stands in the middle of its lane, and a narrow overlay does not cut it', () => {
     const reactions: FloatingReaction[] = [{ id: '1', emoji: '👋', lane: 0 }]
     // lane 0, lanes default 5 → 10%
     const html = render({ reactions, lanes: 5 })
-    expect(html).toContain('left:10%')
+    expect(html).toContain(
+      'left:clamp(calc(var(--rfr-floating-reactions-size,2rem)/2),10%,calc(100% - calc(var(--rfr-floating-reactions-size,2rem)/2)))',
+    )
   })
 
   it('applies a different lane offset for lane 2', () => {
     const reactions: FloatingReaction[] = [{ id: '1', emoji: '❤️', lane: 2 }]
     // lane 2, lanes 5 → 50%
     const html = render({ reactions, lanes: 5 })
-    expect(html).toContain('left:50%')
+    expect(html).toContain(',50%,')
   })
 
   it('accepts additional className', () => {

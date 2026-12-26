@@ -28,6 +28,15 @@ void main() {
     },
   );
 
+  testWidgets('takes the initials of the first and the last word', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestApp(const RefractionVideoTile(name: 'Ludwig van Beethoven')),
+    );
+    expect(find.text('LB'), findsOneWidget);
+  });
+
   testWidgets('RefractionVideoTile displays mediaSlot when provided', (
     WidgetTester tester,
   ) async {
@@ -287,6 +296,10 @@ void main() {
     expect(avatar.center, const Offset(320, 180));
     expect(avatar.width, 112);
 
+    // It grows with the room above the name, not with the whole tile.
+    (avatar, _) = await at(400, 240);
+    expect(avatar.width, 72);
+
     (avatar, name) = await at(144, 81);
     expect(avatar.width, greaterThanOrEqualTo(24));
     expect(avatar.bottom, lessThan(name.top));
@@ -428,6 +441,85 @@ void main() {
       }
       expect(tester.getCenter(find.byIcon(Icons.more_horiz)).dx, 320 - row);
     }
+  });
+
+  testWidgets('draws every badge to one measure', (tester) async {
+    Future<void> pump([RefractionVideoTileStyle? style]) => tester.pumpWidget(
+      buildTestApp(
+        RefractionVideoTile(
+          name: 'Ada',
+          pinned: true,
+          handRaised: true,
+          reaction: const Text('A'),
+          style: style,
+        ),
+      ),
+    );
+    Finder badge(Finder inside) =>
+        find.ancestor(of: inside, matching: find.byType(Container)).first;
+    BoxDecoration look(Finder inside) =>
+        tester.widget<Container>(badge(inside)).decoration! as BoxDecoration;
+    final pin = find.byIcon(Icons.push_pin_outlined);
+    final hand = find.byIcon(Icons.back_hand_outlined);
+    final reaction = find.text('A');
+
+    await pump();
+    for (final inside in [pin, hand, reaction]) {
+      expect(tester.getSize(badge(inside)).height, 28);
+      expect(look(inside).border, isNull);
+    }
+    expect(tester.getSize(pin).width, 16);
+    expect(tester.getSize(hand).width, 16);
+    expect(DefaultTextStyle.of(tester.element(reaction)).style.fontSize, 16);
+    expect(look(reaction).color, look(pin).color);
+
+    await pump(
+      RefractionVideoTileStyle(
+        badgeSize: 42,
+        badgeRadius: BorderRadius.circular(6),
+        badgeBackground: colors.card,
+      ),
+    );
+    for (final inside in [pin, hand, reaction]) {
+      expect(tester.getSize(badge(inside)).height, 42);
+      expect(look(inside).borderRadius, BorderRadius.circular(6));
+    }
+    expect(tester.getSize(pin).width, 24);
+    expect(DefaultTextStyle.of(tester.element(reaction)).style.fontSize, 24);
+    expect(look(reaction).color, colors.card);
+    expect(look(pin).color, colors.card);
+  });
+
+  testWidgets('takes the time of the edge from the style, then the theme', (
+    tester,
+  ) async {
+    Duration time() => tester
+        .widget<AnimatedContainer>(find.byType(AnimatedContainer))
+        .duration;
+    await tester.pumpWidget(
+      buildTestApp(const RefractionVideoTile(name: 'Ada')),
+    );
+    expect(time(), RefractionThemeData.minimalLight().motionDuration);
+
+    const slow = RefractionVideoTileStyle(duration: Duration(seconds: 1));
+    await tester.pumpWidget(
+      buildTestApp(const RefractionVideoTile(name: 'Ada', style: slow)),
+    );
+    expect(time(), const Duration(seconds: 1));
+
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(disableAnimations: true),
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: RefractionTheme(
+            data: RefractionThemeData.minimalLight(),
+            child: const RefractionVideoTile(name: 'Ada', style: slow),
+          ),
+        ),
+      ),
+    );
+    expect(time(), Duration.zero);
   });
 
   testWidgets('leaves a menu button that has a fill as it is', (tester) async {

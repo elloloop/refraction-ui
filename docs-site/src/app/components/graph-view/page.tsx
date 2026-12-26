@@ -32,7 +32,7 @@ const graphViewProps = [
     type: 'Partial<GraphViewLabels>',
     default: 'English',
     description:
-      'Your own words, or another language: one for each state, `mastered`, `in-progress`, `not-started` and `highlight`, and `legend`, the name of the legend for screen readers.',
+      'Your own words, or another language: one for each state, `mastered`, `in-progress`, `not-started` and `highlight`, `legend`, the name of the legend for screen readers, and `zoomControls`, `zoomOut`, `zoomIn` and `fit`, those of the zoom buttons.',
   },
   {
     name: 'aria-label',

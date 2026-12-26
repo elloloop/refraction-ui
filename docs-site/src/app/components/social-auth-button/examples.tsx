@@ -29,6 +29,7 @@ export function SocialAuthButtonExamples({ section }: SocialAuthButtonExamplesPr
         <div className="grid max-w-sm gap-3">
           <SocialAuthButton provider="google" />
           <SocialAuthButton provider="google" loading />
+          <SocialAuthButton provider="microsoft" loading loadingLabel="Opening Microsoft…" />
           <SocialAuthButton provider="github" disabled />
         </div>
       </div>

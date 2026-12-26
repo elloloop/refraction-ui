@@ -1,6 +1,7 @@
 export { default as Field } from './Field.astro'
 export {
   createField,
+  fieldLabelId,
   fieldHintId,
   fieldErrorId,
   fieldVariants,

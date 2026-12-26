@@ -1,5 +1,8 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
 import '../internal/focus_ring.dart';
 import '../internal/pressable.dart';
 import '../theme/refraction_component_style.dart';
@@ -20,13 +23,17 @@ class RefractionCarouselStyle
   final double? arrowInset;
 
   /// The dot of the page that is shown.
-  final Color? activeColor;
+  final Color? activeIndicatorColor;
 
   /// The other dots.
-  final Color? inactiveColor;
+  final Color? indicatorColor;
+
+  /// One of the other dots under the pointer. [indicatorColor] when that is set
+  /// and this is not.
+  final Color? hoverIndicatorColor;
 
   /// The surface behind the dots, so that they can be told from any picture.
-  final Color? indicatorBackground;
+  final Color? indicatorsBackground;
 
   /// The height of the dots, and the width of the ones that are not shown.
   final double? indicatorSize;
@@ -40,17 +47,26 @@ class RefractionCarouselStyle
   /// The room between the dots and the edge of the carousel.
   final double? indicatorInset;
 
+  /// The outline of the pages, and of a dot, that has the keyboard's focus.
+  final Color? focusRingColor;
+
+  /// How long a dot takes to grow and to change its colour.
+  final Duration? duration;
+
   /// Creates a style. Everything is optional.
   const RefractionCarouselStyle({
     this.arrow,
     this.arrowInset,
-    this.activeColor,
-    this.inactiveColor,
-    this.indicatorBackground,
+    this.activeIndicatorColor,
+    this.indicatorColor,
+    this.hoverIndicatorColor,
+    this.indicatorsBackground,
     this.indicatorSize,
     this.activeIndicatorWidth,
     this.indicatorRadius,
     this.indicatorInset,
+    this.focusRingColor,
+    this.duration,
   });
 
   @override
@@ -59,36 +75,68 @@ class RefractionCarouselStyle
     return RefractionCarouselStyle(
       arrow: arrow?.merge(other.arrow) ?? other.arrow,
       arrowInset: arrowInset ?? other.arrowInset,
-      activeColor: activeColor ?? other.activeColor,
-      inactiveColor: inactiveColor ?? other.inactiveColor,
-      indicatorBackground: indicatorBackground ?? other.indicatorBackground,
+      activeIndicatorColor: activeIndicatorColor ?? other.activeIndicatorColor,
+      indicatorColor: indicatorColor ?? other.indicatorColor,
+      hoverIndicatorColor: hoverIndicatorColor ?? other.hoverIndicatorColor,
+      indicatorsBackground: indicatorsBackground ?? other.indicatorsBackground,
       indicatorSize: indicatorSize ?? other.indicatorSize,
       activeIndicatorWidth: activeIndicatorWidth ?? other.activeIndicatorWidth,
       indicatorRadius: indicatorRadius ?? other.indicatorRadius,
       indicatorInset: indicatorInset ?? other.indicatorInset,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+      duration: duration ?? other.duration,
     );
   }
 }
 
-/// A carousel widget for swiping through a list of items.
+/// Pages side by side, one at a time: swiped, turned with the arrows and the
+/// dots, or by themselves with [autoPlay].
 ///
-/// Under the hood, this uses a [PageView] and provides built-in arrow controls
-/// and dot indicators.
+/// ```dart
+/// RefractionCarousel(
+///   height: 240,
+///   semanticLabel: 'Tour',
+///   children: [for (final step in steps) TourPage(step)],
+/// )
+/// ```
+///
+/// The pages are one stop for the keyboard, where the arrow keys turn them. A
+/// carousel with fewer than two pages has no arrows and no dots.
 class RefractionCarousel extends StatefulWidget {
-  /// The widgets to display in the carousel.
+  /// The pages.
   final List<Widget> children;
 
-  /// Optional controller to manage the page state externally.
+  /// Turns the pages from outside. Without it the carousel makes its own.
   final PageController? controller;
 
-  /// Called whenever the page changes.
+  /// The page that is shown first, from 0. A [controller] brings its own.
+  final int initialPage;
+
+  /// The page that is shown, from 0. Change it to move there, which does not
+  /// call [onPageChanged]. A reader still moves on, and that does.
+  final int? page;
+
+  /// Called with the page, from 0, that a reader or the time moved it to, as
+  /// the move begins. The pages passed on the way there are not told of.
   final ValueChanged<int>? onPageChanged;
 
-  /// Whether to show the dot indicators. Defaults to true.
+  /// Whether there is a dot for each page. Defaults to true.
   final bool showIndicators;
 
-  /// Whether to show the navigation arrows. Defaults to true.
+  /// Whether there are arrows at the sides. Defaults to true.
   final bool showArrows;
+
+  /// What a screen reader calls the carousel.
+  final String? semanticLabel;
+
+  /// Name of the arrow to the page before.
+  final String previousLabel;
+
+  /// Name of the arrow to the page after.
+  final String nextLabel;
+
+  /// What a screen reader calls a page, counted from 1. "Page 1" by default.
+  final String Function(int page)? pageLabel;
 
   /// Whether the carousel should automatically scroll to the next page.
   ///
@@ -108,8 +156,9 @@ class RefractionCarousel extends StatefulWidget {
   /// Optional fixed height for the carousel. If null, takes up available space or intrinsic size of children.
   final double? height;
 
-  /// The alignment of the dot indicators.
-  final Alignment indicatorAlignment;
+  /// Where the dots stand. An [AlignmentDirectional] follows the direction of
+  /// the text.
+  final AlignmentGeometry indicatorAlignment;
 
   /// The look of this one carousel. What it leaves out comes from the
   /// [RefractionCarouselStyle] of the theme, and then from its tokens.
@@ -120,9 +169,15 @@ class RefractionCarousel extends StatefulWidget {
     super.key,
     required this.children,
     this.controller,
+    this.initialPage = 0,
+    this.page,
     this.onPageChanged,
     this.showIndicators = true,
     this.showArrows = true,
+    this.semanticLabel,
+    this.previousLabel = 'Previous',
+    this.nextLabel = 'Next',
+    this.pageLabel,
     this.autoPlay = false,
     this.autoPlayInterval = const Duration(seconds: 4),
     this.animationDuration = const Duration(milliseconds: 300),
@@ -143,6 +198,18 @@ class _RefractionCarouselState extends State<RefractionCarousel> {
   Timer? _timer;
   bool _hovered = false;
   bool _focused = false;
+  bool _arrowFocused = false;
+
+  /// Takes the arrow keys that turn the pages.
+  late final FocusNode _pages = FocusNode(debugLabel: 'RefractionCarousel')
+    ..addListener(() => setState(() {}));
+
+  /// Whether it is on its way to [_currentPage], past pages that nobody asked
+  /// for, and the count of such moves: a new one takes over from the last.
+  bool _gliding = false;
+  int _moves = 0;
+
+  int get _last => widget.children.isEmpty ? 0 : widget.children.length - 1;
 
   PageController get _controller =>
       widget.controller ??
@@ -151,7 +218,9 @@ class _RefractionCarouselState extends State<RefractionCarousel> {
   @override
   void initState() {
     super.initState();
-    _currentPage = widget.controller?.initialPage ?? 0;
+    _currentPage =
+        widget.controller?.initialPage ??
+        (widget.page ?? widget.initialPage).clamp(0, _last);
     if (widget.autoPlay) _startTimer();
   }
 
@@ -164,9 +233,15 @@ class _RefractionCarouselState extends State<RefractionCarousel> {
       // The page view lets go of it in the build that follows.
       WidgetsBinding.instance.addPostFrameCallback((_) => unused.dispose());
     }
-    if (_currentPage >= widget.children.length) {
-      _currentPage = widget.children.isEmpty ? 0 : widget.children.length - 1;
+    final page = widget.page;
+    if (page != null && page != oldWidget.page) {
+      _currentPage = page;
+      // The page view hears of its new pages in the build that follows.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _moveTo(_currentPage);
+      });
     }
+    _currentPage = _currentPage.clamp(0, _last);
     if (widget.autoPlay != oldWidget.autoPlay ||
         widget.autoPlayInterval != oldWidget.autoPlayInterval) {
       _stopTimer();
@@ -179,7 +254,7 @@ class _RefractionCarouselState extends State<RefractionCarousel> {
       if (!mounted || !_controller.hasClients) return;
       if (_hovered || _focused || widget.children.length < 2) return;
       if (MediaQuery.disableAnimationsOf(context)) return;
-      _goToPage((_currentPage + 1) % widget.children.length);
+      _goTo((_currentPage + 1) % widget.children.length);
     });
   }
 
@@ -192,24 +267,66 @@ class _RefractionCarouselState extends State<RefractionCarousel> {
   void dispose() {
     _stopTimer();
     _ownController?.dispose();
+    _pages.dispose();
     super.dispose();
   }
 
-  void _onPageChanged(int index) {
-    setState(() => _currentPage = index);
-    widget.onPageChanged?.call(index);
+  void _arrive(int page) {
+    if (page == _currentPage) return;
+    setState(() => _currentPage = page);
+    widget.onPageChanged?.call(page);
   }
 
-  void _goToPage(int index) {
+  void _onPageChanged(int page) {
+    if (!_gliding) _arrive(page);
+  }
+
+  Future<void> _moveTo(int page) async {
+    if (!_controller.hasClients) return;
+    final move = ++_moves;
     if (MediaQuery.disableAnimationsOf(context)) {
-      _controller.jumpToPage(index);
-    } else {
-      _controller.animateToPage(
-        index,
-        duration: widget.animationDuration,
-        curve: widget.animationCurve,
-      );
+      _gliding = false;
+      _controller.jumpToPage(page);
+      return;
     }
+    _gliding = true;
+    await _controller.animateToPage(
+      page,
+      duration: widget.animationDuration,
+      curve: widget.animationCurve,
+    );
+    if (!mounted || move != _moves) return;
+    _gliding = false;
+    // A reader may have taken the pages on the way.
+    if (_controller.hasClients) _arrive(_controller.page!.round());
+  }
+
+  void _goTo(int page) {
+    _arrive(page);
+    _moveTo(page);
+  }
+
+  void _press(int page) {
+    _goTo(page);
+    // This arrow has nowhere left to go, and gives up its focus.
+    if (_arrowFocused && (page == 0 || page == _last)) _pages.requestFocus();
+  }
+
+  KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
+    // What is on a page keeps its own arrow keys.
+    if (event is KeyUpEvent || !node.hasPrimaryFocus) {
+      return KeyEventResult.ignored;
+    }
+    final forward = Directionality.of(context) == TextDirection.rtl ? -1 : 1;
+    final step = switch (event.logicalKey) {
+      LogicalKeyboardKey.arrowRight => forward,
+      LogicalKeyboardKey.arrowLeft => -forward,
+      _ => 0,
+    };
+    if (step == 0) return KeyEventResult.ignored;
+    final page = _currentPage + step;
+    if (page >= 0 && page <= _last) _goTo(page);
+    return KeyEventResult.handled;
   }
 
   @override
@@ -220,17 +337,40 @@ class _RefractionCarouselState extends State<RefractionCarousel> {
       widget.style,
     );
 
-    Widget content = PageView.builder(
-      controller: _controller,
-      onPageChanged: _onPageChanged,
-      itemCount: widget.children.length,
-      itemBuilder: (context, index) => widget.children[index],
+    final turns = widget.children.length > 1;
+    final pageLabel = widget.pageLabel ?? (page) => 'Page $page';
+    final ringColor = style?.focusRingColor ?? theme.colors.ring;
+
+    Widget content = Focus(
+      focusNode: _pages,
+      canRequestFocus: turns,
+      skipTraversal: !turns,
+      includeSemantics: false,
+      onKeyEvent: _onKeyEvent,
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration:
+            // Inside the edge: a card around the pages would cut it off.
+            focusRing(
+              shown: _pages.hasPrimaryFocus,
+              color: ringColor,
+              width: theme.focusRingWidth,
+              gap: -theme.focusRingWidth,
+            ) ??
+            const BoxDecoration(),
+        child: PageView.builder(
+          controller: _controller,
+          onPageChanged: _onPageChanged,
+          itemCount: widget.children.length,
+          itemBuilder: (context, index) => widget.children[index],
+        ),
+      ),
     );
     if (widget.height != null) {
       content = SizedBox(height: widget.height, child: content);
     }
 
-    return MouseRegion(
+    final carousel = MouseRegion(
       onEnter: (_) => _hovered = true,
       onExit: (_) => _hovered = false,
       child: Focus(
@@ -241,36 +381,41 @@ class _RefractionCarouselState extends State<RefractionCarousel> {
           alignment: Alignment.center,
           children: [
             content,
-            if (widget.showArrows)
+            if (widget.showArrows && turns)
               Positioned.fill(
                 child: Padding(
                   padding: EdgeInsets.symmetric(
                     horizontal: style?.arrowInset ?? theme.spacingXs,
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      _Arrow(
-                        icon: Icons.chevron_left,
-                        label: 'Previous',
-                        onPressed: _currentPage > 0
-                            ? () => _goToPage(_currentPage - 1)
-                            : null,
-                        style: style?.arrow,
-                      ),
-                      _Arrow(
-                        icon: Icons.chevron_right,
-                        label: 'Next',
-                        onPressed: _currentPage < widget.children.length - 1
-                            ? () => _goToPage(_currentPage + 1)
-                            : null,
-                        style: style?.arrow,
-                      ),
-                    ],
+                  child: Focus(
+                    canRequestFocus: false,
+                    skipTraversal: true,
+                    onFocusChange: (focused) => _arrowFocused = focused,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        _Arrow(
+                          icon: Icons.chevron_left,
+                          label: widget.previousLabel,
+                          onPressed: _currentPage > 0
+                              ? () => _press(_currentPage - 1)
+                              : null,
+                          style: style?.arrow,
+                        ),
+                        _Arrow(
+                          icon: Icons.chevron_right,
+                          label: widget.nextLabel,
+                          onPressed: _currentPage < _last
+                              ? () => _press(_currentPage + 1)
+                              : null,
+                          style: style?.arrow,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            if (widget.showIndicators && widget.children.isNotEmpty)
+            if (widget.showIndicators && turns)
               Positioned.fill(
                 child: Padding(
                   padding: EdgeInsets.all(
@@ -281,26 +426,22 @@ class _RefractionCarouselState extends State<RefractionCarousel> {
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         color:
-                            style?.indicatorBackground ??
+                            style?.indicatorsBackground ??
                             theme.colors.background.withValues(alpha: 0.8),
                         borderRadius: BorderRadius.circular(theme.radiusPill),
                       ),
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: theme.spacingXs,
-                        ),
-                        child: Wrap(
-                          alignment: WrapAlignment.center,
-                          children: [
-                            for (var i = 0; i < widget.children.length; i++)
-                              _Dot(
-                                label: 'Page ${i + 1}',
-                                active: i == _currentPage,
-                                onPressed: () => _goToPage(i),
-                                style: style,
-                              ),
-                          ],
-                        ),
+                      child: Wrap(
+                        alignment: WrapAlignment.center,
+                        children: [
+                          for (var i = 0; i < widget.children.length; i++)
+                            _Dot(
+                              label: pageLabel(i + 1),
+                              active: i == _currentPage,
+                              onPressed: () => _goTo(i),
+                              ringColor: ringColor,
+                              style: style,
+                            ),
+                        ],
                       ),
                     ),
                   ),
@@ -309,6 +450,15 @@ class _RefractionCarouselState extends State<RefractionCarousel> {
           ],
         ),
       ),
+    );
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      label: widget.semanticLabel,
+      value: widget.children.isEmpty ? null : pageLabel(_currentPage + 1),
+      focusable: turns ? true : null,
+      focused: turns ? _pages.hasPrimaryFocus : null,
+      child: carousel,
     );
   }
 }
@@ -355,12 +505,14 @@ class _Dot extends StatelessWidget {
   final String label;
   final bool active;
   final VoidCallback onPressed;
+  final Color ringColor;
   final RefractionCarouselStyle? style;
 
   const _Dot({
     required this.label,
     required this.active,
     required this.onPressed,
+    required this.ringColor,
     required this.style,
   });
 
@@ -368,7 +520,7 @@ class _Dot extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.refractionTheme;
     final size = style?.indicatorSize ?? theme.spacingSm;
-    final activeColor = style?.activeColor ?? theme.colors.primary;
+    final activeColor = style?.activeIndicatorColor ?? theme.colors.primary;
     final radius =
         style?.indicatorRadius ?? BorderRadius.circular(theme.radiusPill);
     return Pressable(
@@ -378,29 +530,27 @@ class _Dot extends StatelessWidget {
         selected: active,
         child: Padding(
           // Room for a finger around a dot that is small.
-          padding: EdgeInsets.symmetric(
-            horizontal: theme.spacingXs,
-            vertical: theme.spacingSm,
-          ),
+          padding: EdgeInsets.all(theme.spacingSm),
           child: DecoratedBox(
             position: DecorationPosition.foreground,
             decoration:
                 focusRing(
                   shown: focused,
-                  color: theme.colors.ring,
+                  color: ringColor,
                   width: theme.focusRingWidth,
                   borderRadius: radius,
                 ) ??
                 const BoxDecoration(),
             child: AnimatedContainer(
-              duration: motionOf(context),
+              duration: motionOf(context, style?.duration),
               curve: theme.motionCurve,
               width: active ? style?.activeIndicatorWidth ?? size * 3 : size,
               height: size,
               decoration: BoxDecoration(
                 color: active
                     ? activeColor
-                    : style?.inactiveColor ??
+                    : (hovered ? style?.hoverIndicatorColor : null) ??
+                          style?.indicatorColor ??
                           theme.colors.mutedForeground.withValues(
                             alpha: hovered ? 1 : 0.6,
                           ),

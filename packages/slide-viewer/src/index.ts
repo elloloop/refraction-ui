@@ -1,5 +1,6 @@
 export {
   createSlideViewer,
+  getSlideViewerKey,
   type SlideViewerProps,
   type SlideViewerAPI,
   type SlideViewerState,

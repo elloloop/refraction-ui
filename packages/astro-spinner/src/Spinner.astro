@@ -1,7 +1,7 @@
 ---
 import {
   createSpinner,
-  SPINNER_ARC,
+  SPINNER_DASH,
   spinnerArcClass,
   spinnerDrawingClass,
   spinnerLabelClass,
@@ -27,8 +27,18 @@ const api = createSpinner({ label: (label || ariaLabel) ?? label })
 
 <span class={cn(spinnerVariants({ size }), className)} {...{ ...api.ariaProps, ...api.dataAttributes, ...props }}>
   <svg class={spinnerDrawingClass} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-    <circle class={spinnerTrackClass} cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-    <path class={spinnerArcClass} fill="currentColor" d={SPINNER_ARC}></path>
+    <circle class={spinnerTrackClass} cx="12" cy="12" r="10" stroke-width="4"></circle>
+    <circle
+      class={spinnerArcClass}
+      cx="12"
+      cy="12"
+      r="10"
+      stroke="currentColor"
+      stroke-width="4"
+      pathLength={SPINNER_DASH.pathLength}
+      stroke-dasharray={SPINNER_DASH.dash}
+      transform={SPINNER_DASH.rotate}
+    ></circle>
   </svg>
   {api.label && <span class={spinnerLabelClass}>{api.label}</span>}
 </span>

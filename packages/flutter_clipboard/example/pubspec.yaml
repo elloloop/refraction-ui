@@ -1,0 +1,30 @@
+name: refraction_ui_clipboard_example
+description: "A composer that takes images from the clipboard."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.10.1
+
+dependencies:
+  flutter:
+    sdk: flutter
+  refraction_ui: ^0.53.0
+  refraction_ui_clipboard:
+    path: ../
+
+dev_dependencies:
+  integration_test:
+    sdk: flutter
+  flutter_test:
+    sdk: flutter
+  flutter_lints: 6.0.0
+  # The integration test puts an image on the clipboard with it.
+  super_clipboard: ">0.9.1 <0.11.0"
+
+dependency_overrides:
+  refraction_ui:
+    path: ../../flutter
+
+flutter:
+  uses-material-design: true

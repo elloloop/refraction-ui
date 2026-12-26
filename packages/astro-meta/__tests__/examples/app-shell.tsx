@@ -8,7 +8,11 @@ export const app = (
     </AppShell.Sidebar>
     <AppShell.Main>
       <AppShell.Header>Today</AppShell.Header>
-      <AppShell.Content maxWidth="6xl">Twelve orders</AppShell.Content>
+      <AppShell.Body>
+        <AppShell.Content maxWidth="6xl">Twelve orders</AppShell.Content>
+        <AppShell.RightSidebar>Order 12</AppShell.RightSidebar>
+      </AppShell.Body>
+      <AppShell.Footer>Open until six</AppShell.Footer>
     </AppShell.Main>
     <AppShell.MobileNav>Orders</AppShell.MobileNav>
     <AppShell.Overlay />

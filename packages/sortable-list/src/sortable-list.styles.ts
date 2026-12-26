@@ -22,6 +22,7 @@ export const sortableListTokens: TokenContract = {
     'bg-dragging': { variable: '--rfr-sortable-list-bg-dragging', fallback: 'hsl(var(--muted))', description: 'Fill of the place a dragged row will take' },
     'border-dragging': { variable: '--rfr-sortable-list-border-dragging', fallback: 'hsl(var(--ring))', description: 'Outline of that place' },
     'opacity-dragging': { variable: '--rfr-sortable-list-opacity-dragging', fallback: '0.6', description: 'Opacity of that place' },
+    'grip-gap': { variable: '--rfr-sortable-list-grip-gap', fallback: '0.75rem', description: 'Room between the grip and the content' },
     'grip-fg': { variable: '--rfr-sortable-list-grip-fg', fallback: 'hsl(var(--muted-foreground))', description: 'Grip' },
     'grip-fg-hover': { variable: '--rfr-sortable-list-grip-fg-hover', fallback: 'hsl(var(--foreground))', description: 'Grip under the pointer' },
     'grip-bg-hover': { variable: '--rfr-sortable-list-grip-bg-hover', fallback: 'hsl(var(--muted))', description: 'Fill behind the grip under the pointer' },
@@ -51,7 +52,7 @@ export const sortableListVariants = cva({
  */
 export const sortableListRowVariants = cva({
   base: [
-    'flex min-h-[var(--rfr-sortable-list-height,2.75rem)] items-center gap-3 rounded-[var(--rfr-sortable-list-radius,calc(var(--radius)-2px))] border-[length:var(--rfr-sortable-list-border-width,max(1px,var(--border-width,1px)))]',
+    'flex min-h-[var(--rfr-sortable-list-height,2.75rem)] items-center gap-[var(--rfr-sortable-list-grip-gap,0.75rem)] rounded-[var(--rfr-sortable-list-radius,calc(var(--radius)-2px))] border-[length:var(--rfr-sortable-list-border-width,max(1px,var(--border-width,1px)))]',
     'px-[var(--rfr-sortable-list-padding-x,0.75rem)] py-[var(--rfr-sortable-list-padding-y,0.5rem)] [box-shadow:var(--rfr-sortable-list-shadow,none)]',
     'text-[length:var(--rfr-sortable-list-font-size,var(--font-size-sm,0.875rem))] leading-[calc(1.25/0.875)] text-[color:var(--rfr-sortable-list-fg,hsl(var(--card-foreground,var(--foreground))))]',
     'transition-colors duration-[var(--rfr-sortable-list-duration,var(--transition-duration,150ms))] motion-reduce:transition-none',
@@ -69,10 +70,12 @@ export const sortableListRowVariants = cva({
 
 /**
  * The drag-grip handle. Its box is larger than its icon, and the margins take
- * the difference back, so the icon stands on the row's padding.
+ * the difference back, so the icon stands on the row's padding. A finger may
+ * miss it by a little, and does not scroll the page from it.
  */
 export const sortableListGripClass = [
-  '-mx-1.5 flex size-7 shrink-0 cursor-grab items-center justify-center rounded-[var(--rfr-sortable-list-grip-radius,min(calc(var(--radius)-2px),0.375rem))] active:cursor-grabbing',
+  'relative -mx-1.5 flex size-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-[var(--rfr-sortable-list-grip-radius,min(calc(var(--radius)-2px),0.375rem))] active:cursor-grabbing',
+  "[@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:-inset-2 [@media(pointer:coarse)]:after:content-['']",
   'text-[color:var(--rfr-sortable-list-grip-fg,hsl(var(--muted-foreground)))] transition-colors duration-[var(--rfr-sortable-list-duration,var(--transition-duration,150ms))] motion-reduce:transition-none',
   'hover:bg-[var(--rfr-sortable-list-grip-bg-hover,hsl(var(--muted)))] hover:text-[color:var(--rfr-sortable-list-grip-fg-hover,hsl(var(--foreground)))]',
   'focus-visible:[outline:2px_solid_var(--rfr-sortable-list-ring,hsl(var(--ring)))] focus-visible:[outline-offset:0px]',

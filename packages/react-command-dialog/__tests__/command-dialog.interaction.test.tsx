@@ -285,6 +285,39 @@ describe('query, results and highlighting', () => {
     expect(document.querySelector('[role="listbox"]')!.getAttribute('aria-busy')).toBe('false')
     expect(options()).toHaveLength(3)
   })
+
+  it('does not choose a result of the text before with Enter while it searches', () => {
+    const onSelect = vi.fn()
+    render(<Harness defaultOpen loading onSelect={onSelect} />)
+    key(input(), { key: 'Enter' })
+    expect(onSelect).not.toHaveBeenCalled()
+    render(<Harness defaultOpen onSelect={onSelect} />)
+    key(input(), { key: 'Enter' })
+    expect(onSelect).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows and says that the search failed in place of its groups', () => {
+    const recent = [{ id: 'notes', label: 'Notes' }]
+    render(<Harness defaultOpen error defaultRecentItems={recent} />)
+    const status = document.querySelector('[role="status"]')!
+    expect(status.textContent).toBe('The search failed. Change the text to try again.')
+    // What was opened last is not part of the search.
+    expect(options().map((option) => option.dataset.value)).toEqual(['notes'])
+
+    render(<Harness key="none" defaultOpen error errorLabel="No connection" emptyLabel="Nothing" />)
+    expect(options()).toHaveLength(0)
+    expect(document.querySelector('[role="listbox"]')!.textContent).toBe('No connection')
+    expect(document.querySelector('[role="status"]')!.textContent).toBe('No connection')
+
+    render(<Harness key="none" defaultOpen error loading errorLabel="No connection" />)
+    expect(document.querySelector('[role="status"]')!.textContent).toBe('Searching…')
+  })
+
+  it('has one voice: the line for no results is not read out a second time', () => {
+    render(<Harness defaultOpen groups={[]} />)
+    type('zzz')
+    expect([...document.querySelectorAll('[role="status"]')].map((region) => region.textContent)).toEqual(['0 results'])
+  })
 })
 
 describe('selecting', () => {
@@ -383,6 +416,30 @@ describe('filter chips', () => {
     expect(document.activeElement).toBe(radios()[2])
     key(radios()[2], { key: 'Home' })
     expect(radios()[0].getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('follows right-to-left text', () => {
+    render(<Harness defaultOpen />)
+    const group = document.querySelector<HTMLElement>('[role="radiogroup"]')!
+    group.style.direction = 'rtl'
+    radios()[0].focus()
+    key(radios()[0], { key: 'ArrowLeft' })
+    expect(document.activeElement).toBe(radios()[1])
+  })
+
+  it('leaves the shortcut that closes the dialog to the page', () => {
+    render(<Harness defaultOpen />)
+    radios()[0].focus()
+    key(radios()[0], { key: 'k', ctrlKey: true })
+    expect(dialog()).toBeNull()
+  })
+
+  it('says how many results a chip leaves, before anything is typed too', () => {
+    render(<Harness defaultOpen />)
+    const status = document.querySelector('[role="status"]')!
+    expect(status.textContent).toBe('')
+    act(() => radios()[1].click())
+    expect(status.textContent).toBe('2 results')
   })
 
   it('Enter on a chip does not select a result', () => {

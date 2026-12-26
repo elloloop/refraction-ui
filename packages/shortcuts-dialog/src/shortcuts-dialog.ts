@@ -90,6 +90,8 @@ export interface ShortcutsDialogLabels {
   openShortcut: string
   /** Word between alternative combos of one row ("⌘ / or ?"). */
   alternative: string
+  /** Heading of the shortcuts that name no group. */
+  generalGroup: string
   /** Live-region text announcing how many shortcuts are shown. */
   resultCount: (count: number) => string
 }
@@ -128,6 +130,7 @@ export const SHORTCUTS_DIALOG_DEFAULT_LABELS: Readonly<ShortcutsDialogLabels> = 
   close: 'Close',
   openShortcut: 'Show keyboard shortcuts',
   alternative: 'or',
+  generalGroup: SHORTCUTS_DIALOG_DEFAULT_GROUP,
   resultCount: (count) => (count === 1 ? '1 shortcut' : `${count} shortcuts`),
 }
 
@@ -283,19 +286,23 @@ export function dedupeShortcutsDialogShortcuts(
   })
 }
 
-function resolveGroup(group: string | undefined): string {
+function resolveGroup(group: string | undefined, generalGroup: string): string {
   const trimmed = group?.trim()
-  return trimmed ? trimmed : SHORTCUTS_DIALOG_DEFAULT_GROUP
+  return trimmed ? trimmed : generalGroup
 }
 
-/** Merges shortcuts with the same group and description into one row with several combos. */
+/**
+ * Merges shortcuts with the same group and description into one row with
+ * several combos. The ones without a group are in `generalGroup`.
+ */
 export function toShortcutsDialogRows(
   shortcuts: readonly ShortcutsDialogShortcut[],
   platform: KeycapPlatform,
+  generalGroup: string = SHORTCUTS_DIALOG_DEFAULT_GROUP,
 ): ShortcutsDialogRow[] {
   const rows = new Map<string, ShortcutsDialogRow>()
   for (const shortcut of shortcuts) {
-    const group = resolveGroup(shortcut.group)
+    const group = resolveGroup(shortcut.group, generalGroup)
     const description = shortcut.description.trim()
     const id = `${group}${ROW_ID_SEPARATOR}${description}`
     const combo = formatShortcutsDialogCombo(shortcut.keys, platform)
@@ -380,6 +387,8 @@ export interface ShortcutsDialogOptions extends GroupShortcutsDialogOptions {
   platform: KeycapPlatform
   /** Search text. */
   query?: string
+  /** Heading of the shortcuts that name no group. Default `SHORTCUTS_DIALOG_DEFAULT_GROUP`. */
+  generalGroup?: string
 }
 
 export interface ShortcutsDialogAPI {
@@ -395,8 +404,15 @@ export interface ShortcutsDialogAPI {
 
 /** Dedupe → merge into rows → filter by query → group and sort. */
 export function createShortcutsDialog(options: ShortcutsDialogOptions): ShortcutsDialogAPI {
-  const { shortcuts, platform, query = '', groupOrder, locale } = options
-  const rows = toShortcutsDialogRows(dedupeShortcutsDialogShortcuts(shortcuts, platform), platform)
+  const {
+    shortcuts,
+    platform,
+    query = '',
+    generalGroup = SHORTCUTS_DIALOG_DEFAULT_GROUP,
+    groupOrder = [generalGroup],
+    locale,
+  } = options
+  const rows = toShortcutsDialogRows(dedupeShortcutsDialogShortcuts(shortcuts, platform), platform, generalGroup)
   const matches = filterShortcutsDialogRows(rows, query)
   return {
     sections: groupShortcutsDialogRows(matches, { groupOrder, locale }),

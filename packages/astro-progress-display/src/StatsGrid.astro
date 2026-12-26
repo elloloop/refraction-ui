@@ -14,14 +14,17 @@ import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
   stats: StatCardData[]
+  /** @deprecated It is never drawn. Use `BadgeDisplay`. */
   badges?: BadgeData[]
+  /** The most that stand in a row; fewer do where a card would get too narrow. Defaults to 3. */
+  columns?: 2 | 3 | 4
 }
 
-const { stats, badges = [], class: className, ...props } = Astro.props
+const { stats, badges = [], columns = 3, class: className, ...props } = Astro.props
 const api = createProgressDisplay({ stats, badges })
 ---
 
-<div class={cn(statsGridVariants(), className)} {...{ ...api.ariaProps, ...props }}>
+<div class={cn(statsGridVariants({ columns: `${columns}` }), className)} {...{ ...api.ariaProps, ...props }}>
   {(api.stats || []).map((stat) => (
     <div class={statCardVariants({ color: statCardColor(stat.color) })}>
       {stat.icon && <span class={statCardIconClass} aria-hidden="true">{stat.icon}</span>}

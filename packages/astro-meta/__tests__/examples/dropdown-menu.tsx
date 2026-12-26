@@ -2,9 +2,11 @@ import { Button } from '@refraction-ui/react-button'
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@refraction-ui/react-dropdown-menu'
 import type { Pair } from '../to-astro'
@@ -40,3 +42,20 @@ export default pair(true)
 export const closed = pair(false)
 
 export const plainTrigger = pair(true, true)
+
+const grouped = (
+  <DropdownMenu defaultOpen>
+    <DropdownMenuTrigger>View</DropdownMenuTrigger>
+    <DropdownMenuContent align="center">
+      <DropdownMenuGroup aria-label="Zoom">
+        <DropdownMenuLabel inset>Zoom</DropdownMenuLabel>
+        <DropdownMenuItem inset textValue="In">
+          Zoom in
+          <DropdownMenuShortcut>+</DropdownMenuShortcut>
+        </DropdownMenuItem>
+      </DropdownMenuGroup>
+    </DropdownMenuContent>
+  </DropdownMenu>
+)
+
+export const groups: Pair = { react: grouped, astro: grouped, unwrap: '[data-rfr-dropdown-menu]', floats: true }

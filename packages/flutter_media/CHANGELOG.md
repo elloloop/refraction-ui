@@ -4,7 +4,7 @@
   others in a rail, with pinning and zoom.
 - Add a raised hand, a shared screen, a menu, `fill` and `labels` to `RefractionVideoTile`,
   and tell a screen reader what a tile shows.
-- Add `renderMedia`, `tileBuilder` and `tileLabels` to `RefractionVideoGrid`.
+- Add `renderMedia`, `renderTile` and `tileLabels` to `RefractionVideoGrid`.
 - Change `RefractionVideoTile`: a tile that is both speaking and pinned has the colour of
   speaking, and the ring is inside the tile, in the theme's success colour.
 - Change the controls of `RefractionVideoPlayer` to a bar over the picture with a slider
@@ -25,6 +25,24 @@
 - Add `labels` and `style` to `RefractionVideoPlayer`, and `style` to
   `RefractionVideoGrid`, `RefractionVideoStage` and `RefractionVideoTile`, for the words,
   colours and sizes of each part.
+- Change the initials of `RefractionVideoTile` to those of a `RefractionAvatar`, the first
+  letters of the first and the last word. The avatar leaves room for the name below it, the
+  badges have icons of 16, and a pin has no line around it.
+- Add `renderTile` and `renderTileActions` to `RefractionVideoStage`. Its rail scrolls by
+  whole tiles, and the button of the options is filled while they are open.
+- Change `RefractionVideoPlayer`: the time is `0:05 / 1:40`, where it was `00:05 / 01:40`, the
+  poster stays until the video first plays, and the controls hide when a mouse leaves. Without
+  a `src` or a `controller` it says "Coming soon", where it failed an assertion.
+- Add `RefractionVideoState.error`, which `onStateChanged` reports for a video that cannot be
+  played. A `switch` over the states without a default needs it.
+- Add `size` to `RefractionVideoPlayer`, with `RefractionVideoPlayerSize`, the labels `empty`
+  and `time`, and `barBorderWidth`, `barHeight`, `barMargin`, `emptyStyle` and `duration` to its
+  style. `controls` and `emptyStyle` are the new names of `showControls` and `errorStyle`,
+  which still work and are deprecated.
+- Add `duration` to `RefractionVideoTileStyle`.
+- Fix the left and right arrow keys in `RefractionVideoPlayer`: they go back and on by 5
+  seconds, and follow the direction of the text. Sound that is turned on again is as loud as
+  it was.
 - Need `refraction_ui` 0.53.0 or later, which has the component styles.
 
 ## 0.1.1

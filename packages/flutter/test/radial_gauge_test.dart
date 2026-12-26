@@ -116,9 +116,8 @@ void main() {
           data: data ?? RefractionThemeData.minimalLight(),
           child: Builder(
             builder: (context) => MediaQuery(
-              data: MediaQuery.of(
-                context,
-              ).copyWith(textScaler: TextScaler.linear(textScale)),
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: TextScaler.linear(textScale)),
               child: Scaffold(body: Center(child: child)),
             ),
           ),
@@ -232,6 +231,138 @@ void main() {
     final text = tester.getRect(find.text('Strongly recommended'));
     expect(text.left, greaterThanOrEqualTo(gauge.left + 12 - 0.01));
     expect(text.right, lessThanOrEqualTo(gauge.right - 12 + 0.01));
+  });
+
+  testWidgets('shows one decimal at most, and none that is 0', (tester) async {
+    for (final (value, text) in [
+      (42.0, '42'),
+      (42.5, '42.5'),
+      (100 / 3, '33.3'),
+      (2.96, '3'),
+    ]) {
+      await tester.pumpWidget(
+        app(RefractionRadialGauge(key: ValueKey(value), value: value)),
+      );
+      expect(find.text(text), findsOneWidget);
+    }
+  });
+
+  testWidgets('a new value takes twice as long as a change of state', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(const RefractionRadialGauge(value: 42)));
+    expect(
+      tester
+          .widget<TweenAnimationBuilder<double>>(
+            find.byType(TweenAnimationBuilder<double>),
+          )
+          .duration,
+      const Duration(milliseconds: 300),
+    );
+  });
+
+  testWidgets('its value is no heading, whatever those look like', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(
+        const RefractionRadialGauge(value: 42),
+        data: RefractionThemeData.minimalLight().copyWith(
+          typography: const RefractionTypography(
+            headingWeight: FontWeight.w400,
+          ),
+        ),
+      ),
+    );
+    final style = tester
+        .widget<RichText>(
+          find.descendant(of: find.text('42'), matching: find.byType(RichText)),
+        )
+        .text
+        .style!;
+    expect(style.fontWeight, FontWeight.w600);
+    expect(style.letterSpacing, 0);
+  });
+
+  testWidgets('its text has the size that goes with the ring', (tester) async {
+    double? of(String text) => tester
+        .widget<RichText>(
+          find.descendant(of: find.text(text), matching: find.byType(RichText)),
+        )
+        .text
+        .style!
+        .fontSize;
+    for (final (size, label, sublabel) in [
+      (RefractionRadialGaugeSize.sm, 14.0, 11.0),
+      (RefractionRadialGaugeSize.md, 20.0, 12.0),
+      (RefractionRadialGaugeSize.lg, 26.0, 14.0),
+    ]) {
+      await tester.pumpWidget(
+        app(
+          RefractionRadialGauge(
+            value: 42,
+            size: size,
+            sublabel: const Text('Score'),
+          ),
+        ),
+      );
+      expect(of('42'), closeTo(label, 0.01));
+      expect(of('Score'), closeTo(sublabel, 0.01));
+    }
+  });
+
+  testWidgets('a style corrects one size, and the drawing goes with it', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(
+        const Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            RefractionRadialGauge(value: 42, key: Key('md')),
+            RefractionRadialGauge(
+              value: 42,
+              key: Key('lg'),
+              size: RefractionRadialGaugeSize.lg,
+            ),
+          ],
+        ),
+        data: RefractionThemeData.minimalLight().copyWith(
+          componentStyles: const [
+            RefractionRadialGaugeStyle(
+              size: 90,
+              sizes: {
+                RefractionRadialGaugeSize.lg: RefractionRadialGaugeStyle(
+                  size: 240,
+                  labelStyle: TextStyle(fontSize: 40),
+                ),
+              },
+              duration: Duration(seconds: 1),
+            ),
+          ],
+        ),
+      ),
+    );
+    expect(tester.getSize(find.byKey(const Key('md'))), const Size(90, 90));
+    expect(tester.getSize(find.byKey(const Key('lg'))), const Size(240, 240));
+    final text = tester.widget<RichText>(
+      find.descendant(
+        of: find.byKey(const Key('lg')),
+        matching: find.byType(RichText),
+      ),
+    );
+    expect(text.text.style!.fontSize, 40);
+    expect(
+      tester
+          .widget<TweenAnimationBuilder<double>>(
+            find.descendant(
+              of: find.byKey(const Key('md')),
+              matching: find.byType(TweenAnimationBuilder<double>),
+            ),
+          )
+          .duration,
+      const Duration(seconds: 1),
+    );
   });
 
   testWidgets('says its name and its value once', (tester) async {

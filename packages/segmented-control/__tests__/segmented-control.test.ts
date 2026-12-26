@@ -14,6 +14,7 @@ describe('getNextSegmentIndex', () => {
 
   it('moves to the previous index and wraps before the start', () => {
     expect(getNextSegmentIndex(1, 'ArrowLeft', 3)).toBe(0)
+    expect(getNextSegmentIndex(1, 'ArrowLeft', 3, { rtl: true })).toBe(2)
     expect(getNextSegmentIndex(0, 'ArrowUp', 3)).toBe(2)
   })
 

@@ -7,6 +7,7 @@ export { utilitiesPlugin } from './utilities.js'
 export {
   // Types
   type ThemeDefinition,
+  type ThemeShadows,
   // Individual themes
   refractionTheme,
   luxeTheme,
@@ -21,8 +22,12 @@ export {
   glassaTheme,
   // Utilities
   generateThemeCSS,
+  getDepthVariables,
   getThemeVariableNames,
 } from './themes/glassa.js'
+
+// The themes that began in the Flutter package
+export { minimalTheme, fintechTheme, wellnessTheme, creativeTheme, productivityTheme } from './themes/palettes.js'
 
 // Categorical palette (dot / wash / foreground per category)
 export { CATEGORY_COUNT, categoryTokens, categoryVariableNames } from './themes/categories.js'

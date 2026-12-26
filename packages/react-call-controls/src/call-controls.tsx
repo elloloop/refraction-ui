@@ -154,6 +154,7 @@ export const CallControls = React.forwardRef<HTMLDivElement, CallControlsProps>(
           ref={ref}
           className={cn(callControlsVariants({ size }), className)}
           {...api.ariaProps}
+          aria-label={labels?.toolbar ?? callControlsDefaultLabels.toolbar}
           {...api.dataAttributes}
           {...rest}
           onKeyDown={handleKeyDown}

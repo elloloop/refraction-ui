@@ -3,6 +3,7 @@ import {
   createSlotPicker,
   slotsForDay,
   isSlotSelected,
+  SLOT_PICKER_DEFAULT_LABELS,
   slotPickerVariants,
   slotPickerDayRowClass,
   slotPickerDayVariants,
@@ -15,16 +16,20 @@ import {
   slotPickerEmptyClass,
   type SlotDay,
   type SlotSelection,
+  type SlotPickerLabels,
 } from '@refraction-ui/slot-picker'
 import { cn } from '@refraction-ui/shared'
 
-/** A chosen time is told with an `rfr-slot-change` event, whose `detail` holds the `dayId` and the `slot`. */
+/**
+ * A chosen time is told with an `rfr-slot-change` event, whose `detail` holds the `dayId` and the `slot`. Another day
+ * is told with `rfr-slot-day-change` before there is a time on it, with the `dayId`.
+ */
 interface Props extends astroHTML.JSX.HTMLAttributes {
   /** The list of days to show as chips. */
   days: SlotDay[]
   /** Map of dayId → available time slot strings. */
   slotsByDay: Record<string, string[]>
-  /** The currently-selected day (determines which slots are shown). Defaults to the day of `value`. */
+  /** The day whose times show at first. Defaults to the day of `value`. */
   selectedDayId?: string
   /** The full selection (day + slot) used to highlight the selected slot. */
   value?: SlotSelection
@@ -32,6 +37,8 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   timezoneLabel?: string
   /** Slot strings that should be rendered as disabled. */
   disabledSlots?: string[]
+  /** The picker's own words, for a page in another language. */
+  labels?: Partial<SlotPickerLabels>
 }
 
 const {
@@ -41,11 +48,13 @@ const {
   selectedDayId = value?.dayId,
   timezoneLabel,
   disabledSlots = [],
+  labels,
   class: className,
   ...rest
 } = Astro.props
 
-const { ariaProps, dataAttributes } = createSlotPicker()
+const { ariaProps, dataAttributes } = createSlotPicker(labels)
+const words = { ...SLOT_PICKER_DEFAULT_LABELS, ...labels }
 
 // Tab reaches the chosen one of a group, or its first when none is chosen.
 const dayStop = days.some((day) => day.id === selectedDayId) ? selectedDayId : days[0]?.id
@@ -58,8 +67,8 @@ const timesOf = days.map((day) => {
 
 <div class={cn(slotPickerVariants(), className)} data-rfr-slot-picker {...{ ...ariaProps, ...dataAttributes, ...rest }}>
   <div>
-    <p class={slotPickerSectionLabelClass}>Pick a day</p>
-    <div role="radiogroup" aria-label="Pick a day" class={slotPickerDayRowClass}>
+    <p class={slotPickerSectionLabelClass}>{words.day}</p>
+    <div role="radiogroup" aria-label={words.day} class={slotPickerDayRowClass}>
       {
         days.map((day) => {
           const isSelected = selectedDayId === day.id
@@ -88,13 +97,13 @@ const timesOf = days.map((day) => {
     timesOf.map(({ day, slots, stop }) => (
       <div data-rfr-slot-times={day.id} hidden={day.id !== selectedDayId}>
         <p class={slotPickerSectionLabelClass}>
-          Pick a time
+          {words.time}
           {timezoneLabel && <span class={slotPickerTimezoneClass}>{timezoneLabel}</span>}
         </p>
         {slots.length === 0 ? (
-          <p class={slotPickerEmptyClass}>No times on this day.</p>
+          <p class={slotPickerEmptyClass}>{words.empty}</p>
         ) : (
-          <div role="radiogroup" aria-label="Pick a time" class={slotPickerGridClass}>
+          <div role="radiogroup" aria-label={words.time} class={slotPickerGridClass}>
             {slots.map((slot) => {
               const isSelected = isSlotSelected(value, day.id, slot)
               const isDisabled = disabledSlots.includes(slot)
@@ -125,7 +134,12 @@ const timesOf = days.map((day) => {
 </div>
 
 <script>
-  import { slotPickerDayVariants, slotPickerSlotVariants, slotPickerWeekdayVariants } from '@refraction-ui/slot-picker'
+  import {
+    moveSlotChoice,
+    slotPickerDayVariants,
+    slotPickerSlotVariants,
+    slotPickerWeekdayVariants,
+  } from '@refraction-ui/slot-picker'
 
   function initSlotPickers() {
     document.querySelectorAll<HTMLElement>('[data-rfr-slot-picker]').forEach((root) => {
@@ -156,6 +170,9 @@ const timesOf = days.map((day) => {
 
       function chooseDay(day: HTMLButtonElement) {
         const dayId = day.dataset.rfrSlotDay ?? ''
+        if (day.dataset.state !== 'checked') {
+          root.dispatchEvent(new CustomEvent('rfr-slot-day-change', { detail: { dayId }, bubbles: true }))
+        }
         const slot = root.querySelector<HTMLElement>('[data-rfr-slot][data-state=checked]')?.dataset.rfrSlot
         for (const one of days) {
           const selected = one === day ? 'true' : 'false'
@@ -177,18 +194,9 @@ const timesOf = days.map((day) => {
         else chooseDay(radio)
       })
 
-      // Arrow keys choose the next or the one before, as in every group of radios.
       root.addEventListener('keydown', (event) => {
-        const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key]
-        const group = (event.target as Element).closest('[role=radiogroup]')
-        if (!step || !group) return
-        const radios = [...group.querySelectorAll<HTMLButtonElement>('[role=radio]:enabled')]
-        const from = radios.indexOf(event.target as HTMLButtonElement)
-        if (from === -1) return
-        event.preventDefault()
-        const next = radios[(from + step + radios.length) % radios.length]
-        next.focus()
-        next.click()
+        const group = (event.target as Element).closest<HTMLElement>('[role=radiogroup]')
+        if (group) moveSlotChoice(event, group)
       })
     })
   }

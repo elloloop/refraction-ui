@@ -4,6 +4,9 @@ import {
   reorder,
   getNextOrderIndex,
   createSortableList,
+  getSortableDropIndex,
+  isSortableMoveKey,
+  sortableMovedLabel,
   sortableListRowVariants,
   sortableListTokens,
   sortableListVariants,
@@ -94,6 +97,37 @@ describe('getNextOrderIndex', () => {
     expect(getNextOrderIndex(4, 'ArrowDown', 5)).toBe(4)
     expect(getNextOrderIndex(0, 'ArrowUp', 5)).toBe(0)
   })
+})
+
+describe('isSortableMoveKey', () => {
+  const press = (key: string, held = {}) => ({ key, altKey: false, ctrlKey: false, metaKey: false, ...held })
+
+  it('is an arrow, Home or End', () => {
+    for (const key of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'])
+      expect(isSortableMoveKey(press(key))).toBe(true)
+    for (const key of ['Enter', ' ', 'Tab', 'a']) expect(isSortableMoveKey(press(key))).toBe(false)
+  })
+
+  it('leaves the shortcuts of the browser alone', () => {
+    for (const held of ['altKey', 'ctrlKey', 'metaKey'])
+      expect(isSortableMoveKey(press('ArrowLeft', { [held]: true }))).toBe(false)
+  })
+})
+
+describe('getSortableDropIndex', () => {
+  const others = [{ top: 0, bottom: 40 }, { top: 44, bottom: 144 }]
+
+  it('counts the rows whose middle is above', () => {
+    expect(getSortableDropIndex(-50, others)).toBe(0)
+    expect(getSortableDropIndex(21, others)).toBe(1)
+    expect(getSortableDropIndex(94, others)).toBe(1)
+    expect(getSortableDropIndex(95, others)).toBe(2)
+    expect(getSortableDropIndex(900, others)).toBe(2)
+  })
+})
+
+it('says the place, with 1 at the top', () => {
+  expect(sortableMovedLabel(2, 3)).toBe('Moved to 2 of 3')
 })
 
 describe('createSortableList', () => {

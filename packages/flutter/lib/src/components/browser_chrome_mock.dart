@@ -1,7 +1,10 @@
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
+
+import '../internal/breathing.dart';
 import '../internal/code_text.dart';
+import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'badge.dart';
@@ -44,30 +47,40 @@ class RefractionBrowserChromeMockStyle
   /// The size of the three buttons of the window.
   final double? dotSize;
 
-  /// The three buttons, from the first to the last.
-  final List<Color>? dotColors;
+  /// The first of them.
+  final Color? closeDotColor;
+
+  /// The second.
+  final Color? minimizeDotColor;
+
+  /// The third.
+  final Color? zoomDotColor;
 
   /// The address field.
-  final Color? addressBackground;
+  final Color? urlBackground;
 
   /// Its outline.
-  final Color? addressBorderColor;
+  final Color? urlBorderColor;
 
   /// Its corners.
-  final double? addressRadius;
+  final double? urlRadius;
 
   /// Its width, where there is room for it.
-  final double? addressWidth;
+  final double? urlWidth;
 
   /// The text of the address. What it leaves out comes from the theme.
-  final TextStyle? addressStyle;
+  final TextStyle? urlStyle;
 
-  /// The domain, on top of [addressStyle].
+  /// The domain, on top of [urlStyle].
   final TextStyle? domainStyle;
 
   /// The status. What it leaves out comes from the theme's
   /// [RefractionBadgeStyle].
   final RefractionBadgeStyle? badge;
+
+  /// Corrections for a window with one status, as a [badge] of its own.
+  final Map<RefractionBrowserChromeStatus, RefractionBrowserChromeMockStyle>
+  statuses;
 
   /// Creates a style. Everything is optional.
   const RefractionBrowserChromeMockStyle({
@@ -79,14 +92,17 @@ class RefractionBrowserChromeMockStyle
     this.barBackground,
     this.barPadding,
     this.dotSize,
-    this.dotColors,
-    this.addressBackground,
-    this.addressBorderColor,
-    this.addressRadius,
-    this.addressWidth,
-    this.addressStyle,
+    this.closeDotColor,
+    this.minimizeDotColor,
+    this.zoomDotColor,
+    this.urlBackground,
+    this.urlBorderColor,
+    this.urlRadius,
+    this.urlWidth,
+    this.urlStyle,
     this.domainStyle,
     this.badge,
+    this.statuses = const {},
   });
 
   @override
@@ -103,16 +119,23 @@ class RefractionBrowserChromeMockStyle
       barBackground: barBackground ?? other.barBackground,
       barPadding: barPadding ?? other.barPadding,
       dotSize: dotSize ?? other.dotSize,
-      dotColors: dotColors ?? other.dotColors,
-      addressBackground: addressBackground ?? other.addressBackground,
-      addressBorderColor: addressBorderColor ?? other.addressBorderColor,
-      addressRadius: addressRadius ?? other.addressRadius,
-      addressWidth: addressWidth ?? other.addressWidth,
-      addressStyle: other.addressStyle?.merge(addressStyle) ?? addressStyle,
+      closeDotColor: closeDotColor ?? other.closeDotColor,
+      minimizeDotColor: minimizeDotColor ?? other.minimizeDotColor,
+      zoomDotColor: zoomDotColor ?? other.zoomDotColor,
+      urlBackground: urlBackground ?? other.urlBackground,
+      urlBorderColor: urlBorderColor ?? other.urlBorderColor,
+      urlRadius: urlRadius ?? other.urlRadius,
+      urlWidth: urlWidth ?? other.urlWidth,
+      urlStyle: other.urlStyle?.merge(urlStyle) ?? urlStyle,
       domainStyle: other.domainStyle?.merge(domainStyle) ?? domainStyle,
       badge: badge?.merge(other.badge) ?? other.badge,
+      statuses: statuses.isEmpty ? other.statuses : statuses,
     );
   }
+
+  /// This style with what it says for [status] on top.
+  RefractionBrowserChromeMockStyle of(RefractionBrowserChromeStatus? status) =>
+      statuses[status]?.merge(this) ?? this;
 }
 
 /// What comes before the path, the query or the fragment, with its scheme if
@@ -122,21 +145,26 @@ final _origin = RegExp(
   caseSensitive: false,
 );
 
-/// RefractionBrowserChromeMock — a decorative browser window frame.
+/// A browser window around a screenshot, a demo or any other content, with an
+/// address and, if you want, a status.
 ///
-/// Renders a mock browser chrome with traffic-light dots, a monospace URL bar
-/// (bold domain + normal path), an optional status badge, and a content area.
+/// The buttons and the address are only for show; the page inside works as
+/// usual.
 ///
-/// Mirrors the react-browser-chrome-mock / astro-browser-chrome-mock equivalents.
+/// Mirrors the `@refraction-ui/browser-chrome-mock` React component.
 class RefractionBrowserChromeMock extends StatelessWidget {
-  /// URL to display in the address bar. Bold domain + normal path.
+  /// The address. Its domain is bold, and a long one is cut at its end.
   final String url;
 
-  /// Optional status badge shown in the chrome bar.
+  /// What is happening in the window. The dot of a recording pulses, and stands
+  /// still for someone who asked for less motion.
   final RefractionBrowserChromeStatus? status;
 
-  /// Content to display inside the browser viewport.
+  /// The page in the window. It fills the width, without room of its own.
   final Widget child;
+
+  /// What the window is, for a screen reader. Defaults to 'Browser preview'.
+  final String semanticLabel;
 
   /// The look of this one window. What it leaves out comes from the
   /// [RefractionBrowserChromeMockStyle] of the theme, and then from its tokens.
@@ -148,6 +176,7 @@ class RefractionBrowserChromeMock extends StatelessWidget {
     required this.url,
     this.status,
     required this.child,
+    this.semanticLabel = 'Browser preview',
     this.style,
   });
 
@@ -155,19 +184,18 @@ class RefractionBrowserChromeMock extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.refractionTheme;
     final colors = theme.colors;
-    final look =
-        RefractionComponentStyle.resolve<RefractionBrowserChromeMockStyle>(
-          context,
-          style,
-        );
+    final themed = theme.componentStyle<RefractionBrowserChromeMockStyle>()?.of(
+      status,
+    );
+    final look = style?.of(status).merge(themed) ?? themed;
     final radius = look?.radius ?? theme.radiusLg;
-    final lineWidth = look?.borderWidth ?? theme.borderWidth;
+    final lineWidth = look?.borderWidth ?? theme.lineWidth;
     final lineColor = look?.borderColor ?? colors.border;
 
     return Semantics(
       container: true,
       explicitChildNodes: true,
-      label: 'Browser frame for $url',
+      label: semanticLabel,
       child: Container(
         decoration: BoxDecoration(
           color: look?.background ?? colors.card,
@@ -175,7 +203,7 @@ class RefractionBrowserChromeMock extends StatelessWidget {
           border: lineWidth > 0
               ? Border.all(color: lineColor, width: lineWidth)
               : null,
-          boxShadow: look?.shadow ?? theme.elevationSm,
+          boxShadow: look?.shadow ?? theme.cardShadow,
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(math.max(0, radius - lineWidth)),
@@ -228,7 +256,7 @@ class RefractionBrowserChromeMock extends StatelessWidget {
           height: 1.5,
           color: colors.mutedForeground,
         )
-        .merge(look?.addressStyle);
+        .merge(look?.urlStyle);
     final domainStyle = TextStyle(
       fontWeight: FontWeight.w600,
       color: colors.foreground,
@@ -237,9 +265,11 @@ class RefractionBrowserChromeMock extends StatelessWidget {
     final path = url.substring(domain.length);
     final line =
         scaler.scale(addressStyle.fontSize!) * (addressStyle.height ?? 1.5);
-    final dotColors =
-        look?.dotColors ??
-        [colors.destructiveText, colors.warning, colors.success];
+    final dotColors = [
+      look?.closeDotColor ?? colors.destructiveText,
+      look?.minimizeDotColor ?? colors.warning,
+      look?.zoomDotColor ?? colors.success,
+    ];
     final dotSize = look?.dotSize ?? 10;
 
     // The address is in the middle of the window, with a status and without.
@@ -259,36 +289,33 @@ class RefractionBrowserChromeMock extends StatelessWidget {
               ),
           ],
         ),
-        // The label of the whole window says it already.
-        middle: ExcludeSemantics(
-          child: Container(
-            width: look?.addressWidth ?? 384,
-            alignment: Alignment.center,
-            padding: EdgeInsets.symmetric(horizontal: theme.spacingMd),
-            decoration: BoxDecoration(
-              color: look?.addressBackground ?? colors.background,
-              borderRadius: BorderRadius.circular(
-                look?.addressRadius ?? theme.radiusMd,
-              ),
-              border: lineWidth > 0
-                  ? Border.all(
-                      color: look?.addressBorderColor ?? colors.border,
-                      width: lineWidth,
-                    )
-                  : null,
+        middle: Container(
+          width: look?.urlWidth ?? 384,
+          alignment: Alignment.center,
+          padding: EdgeInsets.symmetric(horizontal: theme.spacingMd),
+          decoration: BoxDecoration(
+            color: look?.urlBackground ?? colors.background,
+            borderRadius: BorderRadius.circular(
+              look?.urlRadius ?? theme.radiusSm,
             ),
-            child: RichText(
-              textAlign: TextAlign.center,
-              textScaler: scaler,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              text: TextSpan(
-                style: addressStyle,
-                children: [
-                  TextSpan(text: domain, style: domainStyle),
-                  if (path.isNotEmpty) TextSpan(text: path),
-                ],
-              ),
+            border: lineWidth > 0
+                ? Border.all(
+                    color: look?.urlBorderColor ?? colors.border,
+                    width: lineWidth,
+                  )
+                : null,
+          ),
+          child: RichText(
+            textAlign: TextAlign.center,
+            textScaler: scaler,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            text: TextSpan(
+              style: addressStyle,
+              children: [
+                TextSpan(text: domain, style: domainStyle),
+                if (path.isNotEmpty) TextSpan(text: path),
+              ],
             ),
           ),
         ),
@@ -309,7 +336,7 @@ class RefractionBrowserChromeMock extends StatelessWidget {
     final colors = theme.colors;
     final isRec = status == RefractionBrowserChromeStatus.rec;
     final (fill, text) = isRec
-        ? (colors.destructive, colors.destructiveText)
+        ? (colors.destructiveText, colors.destructiveText)
         : (colors.success, colors.successText);
     final own = RefractionBadgeStyle(
       // Over the page's colour rather than the bar's, which is too close to the
@@ -319,27 +346,30 @@ class RefractionBrowserChromeMock extends StatelessWidget {
         colors.background,
       ),
       foreground: text,
-      padding: EdgeInsets.symmetric(horizontal: theme.spacingSm, vertical: 1),
-      textStyle: TextStyle(
-        fontSize: theme.resolvedTypography.kicker.fontSize,
+      padding: EdgeInsets.symmetric(horizontal: theme.spacingSm, vertical: 2),
+      borderWidth: 0,
+      textStyle: const TextStyle(
         fontWeight: FontWeight.w600,
-        letterSpacing: 0.4,
+        letterSpacing: 0.275,
       ),
     );
 
     return RefractionBadge(
+      size: RefractionBadgeSize.sm,
       style: look?.badge?.merge(own) ?? own,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         spacing: 6,
         children: [
           if (isRec)
-            Container(
-              width: 6,
-              height: 6,
-              decoration: BoxDecoration(
-                color: look?.badge?.foreground ?? text,
-                shape: BoxShape.circle,
+            Breathing(
+              child: Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  color: look?.badge?.foreground ?? text,
+                  shape: BoxShape.circle,
+                ),
               ),
             ),
           Text(status.name.toUpperCase()),

@@ -153,6 +153,10 @@ export interface KanbanColumnProps
   def: KanbanColumnDef
   /** Card count shown in the header badge. If omitted, derived from children. */
   count?: number
+  /** A header of your own instead of the title and the number of cards. */
+  header?: React.ReactNode
+  /** What stands below the cards, and stays when they scroll. It takes the place of the button of `onAddCard`. */
+  footer?: React.ReactNode
   /** Shows a button below the cards that adds one. */
   onAddCard?: () => void
 }
@@ -165,7 +169,7 @@ export interface KanbanColumnProps
  */
 export const KanbanColumn = React.forwardRef<HTMLDivElement, KanbanColumnProps>(
   function KanbanColumn(
-    { def, count, headingLevel, scrollCards = false, labels, onAddCard, className, children, style, ...props },
+    { def, count, header, footer, headingLevel, scrollCards = false, labels, onAddCard, className, children, style, ...props },
     ref,
   ) {
     const derivedCount =
@@ -182,10 +186,11 @@ export const KanbanColumn = React.forwardRef<HTMLDivElement, KanbanColumnProps>(
         <ColumnParts
           def={def}
           count={derivedCount}
+          header={header}
           headingLevel={headingLevel}
           scrolls={scrollCards}
           labels={words}
-          footer={onAddCard && <AddButton def={def} labels={words} onClick={onAddCard} />}
+          footer={footer ?? (onAddCard && <AddButton def={def} labels={words} onClick={onAddCard} />)}
         >
           {children}
         </ColumnParts>
@@ -532,7 +537,7 @@ export function KanbanBoard<T>({
                     className={kanbanOverflowButtonClass}
                     onClick={() => onShowMore?.(def.id)}
                   >
-                    {`+${overflow} more`}
+                    {fillKanbanLabel(words.more, { count: overflow })}
                   </button>
                 )}
               </ColumnParts>

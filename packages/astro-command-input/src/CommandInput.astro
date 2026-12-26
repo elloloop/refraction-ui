@@ -3,11 +3,22 @@ import { commandInputFieldClass, commandInputWrapperClass } from '@refraction-ui
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
   placeholder?: string
+  /** Dims the field, and takes neither the focus nor text. */
+  disabled?: boolean
 }
 
-const { class: className, ...props } = Astro.props
+const { class: className, disabled = false, ...props } = Astro.props
+const field = {
+  role: 'textbox',
+  contenteditable: disabled ? undefined : 'plaintext-only',
+  'aria-multiline': 'true',
+  'aria-disabled': disabled ? 'true' : undefined,
+  // The empty field shows its placeholder; this is what a screen reader reads.
+  'aria-placeholder': props.placeholder,
+  ...props,
+} as const
 ---
 
 <div class:list={[commandInputWrapperClass, className]}>
-  <div contenteditable="plaintext-only" class={commandInputFieldClass} {...{ role: 'textbox', ...props }}><slot /></div>
+  <div class={commandInputFieldClass} {...field}><slot /></div>
 </div>

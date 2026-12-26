@@ -22,6 +22,10 @@ export interface InstallPromptProps extends React.HTMLAttributes<HTMLDivElement>
   dismissLabel?: string
   /** Message text. Default: 'Install this app for a better experience' */
   message?: string
+  /** Called when the install button is pressed, once the browser has been asked. */
+  onInstall?: () => void
+  /** Called when the banner is dismissed. */
+  onDismiss?: () => void
 }
 
 function createLocalStorage(): StorageAdapter {
@@ -57,6 +61,8 @@ export const InstallPrompt = React.forwardRef<HTMLDivElement, InstallPromptProps
       installLabel = 'Install',
       dismissLabel = 'Dismiss',
       message = 'Install this app for a better experience',
+      onInstall,
+      onDismiss,
       className,
       ...props
     },
@@ -117,6 +123,7 @@ export const InstallPrompt = React.forwardRef<HTMLDivElement, InstallPromptProps
             onClick={() => {
               api.dismiss()
               setVisible(false)
+              onDismiss?.()
             }}
           >
             {dismissLabel}
@@ -127,6 +134,7 @@ export const InstallPrompt = React.forwardRef<HTMLDivElement, InstallPromptProps
             onClick={() => {
               api.install(promptEventRef.current ?? undefined)
               setVisible(false)
+              onInstall?.()
             }}
           >
             {installLabel}

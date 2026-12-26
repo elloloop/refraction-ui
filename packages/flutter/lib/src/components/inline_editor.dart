@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../internal/editor_parts.dart';
@@ -5,6 +7,7 @@ import '../internal/field_frame.dart';
 import '../internal/field_text.dart';
 import '../internal/focus_ring.dart';
 import '../internal/pressable.dart';
+import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'button.dart';
@@ -12,11 +15,11 @@ import 'button.dart';
 /// The look of a [RefractionInlineEditor]. What a field leaves out comes from
 /// the theme's tokens.
 ///
-/// Its Cancel and Save, and the icons of its toolbar, are [RefractionButton]s
-/// and follow the theme's [RefractionButtonStyle].
+/// Its Cancel and Save are [RefractionButton]s and follow the theme's
+/// [RefractionButtonStyle].
 class RefractionInlineEditorStyle
     extends RefractionComponentStyle<RefractionInlineEditorStyle> {
-  /// The fill while editing.
+  /// The fill.
   final Color? background;
 
   /// The fill under the pointer, while the text is only shown.
@@ -28,11 +31,11 @@ class RefractionInlineEditorStyle
   /// What stands in for a text that is empty.
   final Color? placeholderColor;
 
-  /// The outline. Without it, a text that is only shown has one under the
-  /// pointer alone.
+  /// The outline.
   final Color? borderColor;
 
-  /// The outline under the pointer. Defaults to [borderColor].
+  /// The outline under the pointer. Defaults to [borderColor], and without it to
+  /// a darker one than at rest.
   final Color? hoverBorderColor;
 
   /// The width of the outline and of the lines inside.
@@ -50,6 +53,9 @@ class RefractionInlineEditorStyle
   /// The room around the text and its preview.
   final EdgeInsetsGeometry? padding;
 
+  /// The least height of the text while editing.
+  final double? height;
+
   /// The text, on top of the theme's. Its color is [foreground].
   final TextStyle? textStyle;
 
@@ -59,9 +65,22 @@ class RefractionInlineEditorStyle
   /// The fill of the preview.
   final Color? previewBackground;
 
-  /// The icons of the toolbar. Defaults to [foreground], or without it to those
-  /// of a ghost button.
-  final Color? iconColor;
+  /// The icon buttons of the toolbar. Defaults to [foreground], and without it
+  /// to the theme's muted text.
+  final Color? actionForeground;
+
+  /// Those buttons under the pointer. Defaults to [actionForeground].
+  final Color? actionHoverForeground;
+
+  /// Their fill under the pointer.
+  final Color? actionHoverBackground;
+
+  /// Their corners.
+  final BorderRadius? actionBorderRadius;
+
+  /// The old name of [actionForeground].
+  @Deprecated('Use actionForeground')
+  Color? get iconColor => actionForeground;
 
   /// Creates a style. Everything is optional.
   const RefractionInlineEditorStyle({
@@ -76,11 +95,16 @@ class RefractionInlineEditorStyle
     this.focusRingColor,
     this.shadow,
     this.padding,
+    this.height,
     this.textStyle,
     this.dividerColor,
     this.previewBackground,
-    this.iconColor,
-  });
+    Color? actionForeground,
+    this.actionHoverForeground,
+    this.actionHoverBackground,
+    this.actionBorderRadius,
+    @Deprecated('Use actionForeground') Color? iconColor,
+  }) : actionForeground = actionForeground ?? iconColor;
 
   @override
   RefractionInlineEditorStyle merge(RefractionInlineEditorStyle? other) {
@@ -98,19 +122,74 @@ class RefractionInlineEditorStyle
       focusRingColor: focusRingColor ?? other.focusRingColor,
       shadow: shadow ?? other.shadow,
       padding: padding ?? other.padding,
+      height: height ?? other.height,
       textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
       dividerColor: dividerColor ?? other.dividerColor,
       previewBackground: previewBackground ?? other.previewBackground,
-      iconColor: iconColor ?? other.iconColor,
+      actionForeground: actionForeground ?? other.actionForeground,
+      actionHoverForeground:
+          actionHoverForeground ??
+          actionForeground ??
+          other.actionHoverForeground,
+      actionHoverBackground:
+          actionHoverBackground ?? other.actionHoverBackground,
+      actionBorderRadius: actionBorderRadius ?? other.actionBorderRadius,
     );
   }
 }
 
-/// A headless-style inline editor component.
+/// The words of a [RefractionInlineEditor].
+class RefractionInlineEditorLabels {
+  /// What a press on the text does, for a screen reader.
+  final String edit;
+
+  /// The name of the toolbar.
+  final String toolbar;
+
+  /// The button that makes text bold, also as its tooltip.
+  final String bold;
+
+  /// The button that makes a heading, also as its tooltip.
+  final String heading;
+
+  /// The button that makes a list, also as its tooltip.
+  final String list;
+
+  /// The button that makes a link, also as its tooltip.
+  final String link;
+
+  /// The name of the field.
+  final String text;
+
+  /// The name of the preview.
+  final String preview;
+
+  /// The button that leaves the text as it was.
+  final String cancel;
+
+  /// The button that keeps the change.
+  final String save;
+
+  /// Creates the words of an editor, in English unless told otherwise.
+  const RefractionInlineEditorLabels({
+    this.edit = 'Click to edit',
+    this.toolbar = 'Formatting toolbar',
+    this.bold = 'Bold',
+    this.heading = 'Heading',
+    this.list = 'List',
+    this.link = 'Link',
+    this.text = 'Editor content',
+    this.preview = 'Preview',
+    this.cancel = 'Cancel',
+    this.save = 'Save',
+  });
+}
+
+/// Text that turns into an editor when somebody presses it, for notes and
+/// descriptions that are read far more often than they are changed.
 ///
-/// In its view mode, it displays the [value] as plain text and enters edit mode
-/// when tapped. In edit mode, it provides a toolbar with basic Markdown formatting
-/// actions, a text area, a preview pane, and buttons to save or cancel.
+/// While editing it has a toolbar with basic Markdown, the text, a preview of
+/// it, and buttons that save or cancel.
 class RefractionInlineEditor extends StatefulWidget {
   /// The initial value of the editor. A new one replaces the text that is
   /// shown.
@@ -122,14 +201,24 @@ class RefractionInlineEditor extends StatefulWidget {
   /// Called when the user cancels editing.
   final VoidCallback? onCancel;
 
+  /// Stands in for a text that is empty. Says what a press does unless told
+  /// otherwise.
+  final String? placeholder;
+
+  /// The words, in English unless told otherwise.
+  final RefractionInlineEditorLabels labels;
+
   /// The look of this one editor, before the theme's own inline editor style.
   final RefractionInlineEditorStyle? style;
 
+  /// Creates an editor that shows [value] until somebody presses it.
   const RefractionInlineEditor({
     super.key,
     required this.value,
     this.onSave,
     this.onCancel,
+    this.placeholder,
+    this.labels = const RefractionInlineEditorLabels(),
     this.style,
   });
 
@@ -138,15 +227,18 @@ class RefractionInlineEditor extends StatefulWidget {
 }
 
 class _RefractionInlineEditorState extends State<RefractionInlineEditor> {
-  static const List<(IconData, String, String)> _actions = [
-    (Icons.format_bold, 'Bold', '**'),
-    (Icons.title, 'Heading', '# '),
-    (Icons.format_list_bulleted, 'List', '- '),
-    (Icons.link, 'Link', '[text](url)'),
+  List<(IconData, String, String)> get _actions => [
+    (Icons.format_bold, widget.labels.bold, '**'),
+    (Icons.title, widget.labels.heading, '# '),
+    (Icons.format_list_bulleted, widget.labels.list, '- '),
+    (Icons.link, widget.labels.link, '[text](url)'),
   ];
 
   /// Under this width a pane goes below the other one.
   static const double _paneMinWidth = 224;
+
+  /// The least height of the text while editing.
+  static const double _height = 112;
 
   final _controller = TextEditingController();
   final _viewFocus = FocusNode();
@@ -226,7 +318,9 @@ class _RefractionInlineEditorState extends State<RefractionInlineEditor> {
   TextStyle _text(BuildContext context, RefractionInlineEditorStyle? style) {
     final data = RefractionTheme.of(context).data;
     return fieldText(
-      data.resolvedTypography.body.merge(style?.textStyle),
+      data.resolvedTypography.body
+          .copyWith(height: 1.625)
+          .merge(style?.textStyle),
     ).copyWith(color: style?.foreground ?? data.colors.foreground);
   }
 
@@ -236,10 +330,7 @@ class _RefractionInlineEditorState extends State<RefractionInlineEditor> {
   ) {
     final data = RefractionTheme.of(context).data;
     return style?.padding ??
-        EdgeInsets.symmetric(
-          horizontal: data.spacingMd,
-          vertical: data.spacingSm,
-        );
+        EdgeInsets.symmetric(horizontal: data.spacingMd, vertical: 10);
   }
 
   Widget _viewing(BuildContext context, RefractionInlineEditorStyle? style) {
@@ -260,13 +351,15 @@ class _RefractionInlineEditorState extends State<RefractionInlineEditor> {
         decoration: BoxDecoration(
           color: hovered
               ? style?.hoverBackground ?? colors.muted.withValues(alpha: 0.5)
-              : style?.background ?? colors.muted.withValues(alpha: 0),
+              : style?.background ?? colors.background,
           borderRadius: radius,
           border: Border.all(
             color: hovered
-                ? style?.hoverBorderColor ?? style?.borderColor ?? colors.input
-                : style?.borderColor ?? colors.input.withValues(alpha: 0),
-            width: style?.borderWidth ?? data.borderWidth,
+                ? style?.hoverBorderColor ??
+                      style?.borderColor ??
+                      colors.foreground.withValues(alpha: 0.25)
+                : style?.borderColor ?? colors.input,
+            width: style?.borderWidth ?? data.lineWidth,
           ),
         ),
         foregroundDecoration: focusRing(
@@ -277,11 +370,13 @@ class _RefractionInlineEditorState extends State<RefractionInlineEditor> {
           gap: -data.focusRingWidth,
         ),
         child: Semantics(
-          label: 'Click to edit',
+          label: widget.labels.edit,
           child: _shown.isEmpty
               ? ExcludeSemantics(
+                  // Without words of its own it says what the label does.
+                  excluding: widget.placeholder == null,
                   child: Text(
-                    'Click to edit...',
+                    widget.placeholder ?? '${widget.labels.edit}...',
                     style: text.copyWith(
                       color: style?.placeholderColor ?? colors.placeholder,
                     ),
@@ -296,11 +391,23 @@ class _RefractionInlineEditorState extends State<RefractionInlineEditor> {
   Widget _editing(BuildContext context, RefractionInlineEditorStyle? style) {
     final data = RefractionTheme.of(context).data;
     final colors = data.colors;
-    final width = style?.borderWidth ?? data.borderWidth;
+    final width = style?.borderWidth ?? data.lineWidth;
     final background = style?.background ?? colors.background;
     final divider = style?.dividerColor ?? colors.border;
     final text = _text(context, style);
     final padding = _padding(context, style);
+    final labels = widget.labels;
+    final action = style?.actionForeground ?? style?.foreground;
+    final actionStyle = RefractionButtonStyle(
+      foreground: action ?? colors.mutedForeground,
+      hoverForeground:
+          style?.actionHoverForeground ?? action ?? colors.accentForeground,
+      hoverBackground: style?.actionHoverBackground ?? colors.accent,
+      focusRingColor: style?.focusRingColor,
+      borderRadius:
+          style?.actionBorderRadius ??
+          BorderRadius.circular(math.max(0, data.radiusSm - 2)),
+    );
 
     return FieldFrame(
       focused: _textFocused,
@@ -312,7 +419,7 @@ class _RefractionInlineEditorState extends State<RefractionInlineEditor> {
       focusRingColor: style?.focusRingColor,
       borderWidth: width,
       borderRadius: style?.borderRadius,
-      shadow: style?.shadow,
+      shadow: style?.shadow ?? fieldShadow(data),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -320,7 +427,7 @@ class _RefractionInlineEditorState extends State<RefractionInlineEditor> {
           Semantics(
             container: true,
             explicitChildNodes: true,
-            label: 'Formatting toolbar',
+            label: labels.toolbar,
             child: Padding(
               padding: EdgeInsets.all(data.spacingXs),
               child: Wrap(
@@ -330,7 +437,8 @@ class _RefractionInlineEditorState extends State<RefractionInlineEditor> {
                     EditorToolButton(
                       icon: icon,
                       label: label,
-                      color: style?.iconColor ?? style?.foreground,
+                      small: true,
+                      style: actionStyle,
                       onPressed: () => _insertSyntax(syntax),
                     ),
                 ],
@@ -346,21 +454,25 @@ class _RefractionInlineEditorState extends State<RefractionInlineEditor> {
                 gap: width,
                 first: ColoredBox(
                   color: background,
-                  child: Padding(
-                    padding: padding,
-                    child: EditorTextTheme(
-                      child: Semantics(
-                        label: 'Editor content',
-                        child: TextField(
-                          controller: _controller,
-                          focusNode: _textFocus,
-                          maxLines: null,
-                          minLines: 4,
-                          style: text,
-                          cursorColor: colors.primary,
-                          decoration: const InputDecoration.collapsed(
-                            hintText: null,
-                          ).copyWith(isDense: true),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: style?.height ?? _height,
+                    ),
+                    child: Padding(
+                      padding: padding,
+                      child: EditorTextTheme(
+                        child: Semantics(
+                          label: labels.text,
+                          child: TextField(
+                            controller: _controller,
+                            focusNode: _textFocus,
+                            maxLines: null,
+                            style: text,
+                            cursorColor: colors.primary,
+                            decoration: const InputDecoration.collapsed(
+                              hintText: null,
+                            ).copyWith(isDense: true),
+                          ),
                         ),
                       ),
                     ),
@@ -372,7 +484,7 @@ class _RefractionInlineEditorState extends State<RefractionInlineEditor> {
                     padding: padding,
                     child: Semantics(
                       container: true,
-                      label: 'Preview',
+                      label: labels.preview,
                       child: ValueListenableBuilder<TextEditingValue>(
                         valueListenable: _controller,
                         builder: (context, value, _) =>
@@ -392,18 +504,18 @@ class _RefractionInlineEditorState extends State<RefractionInlineEditor> {
               runSpacing: data.spacingSm,
               children: [
                 RefractionButton(
-                  variant: RefractionButtonVariant.outline,
+                  variant: RefractionButtonVariant.ghost,
                   size: RefractionButtonSize.sm,
                   onPressed: _cancelEditing,
                   // It has no fill of its own, so its text lies on this one.
                   style: RefractionButtonStyle(foreground: style?.foreground),
-                  child: const Text('Cancel'),
+                  child: Text(labels.cancel),
                 ),
                 RefractionButton(
                   variant: RefractionButtonVariant.primary,
                   size: RefractionButtonSize.sm,
                   onPressed: _saveEditing,
-                  child: const Text('Save'),
+                  child: Text(labels.save),
                 ),
               ],
             ),

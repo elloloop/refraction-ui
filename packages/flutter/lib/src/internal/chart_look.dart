@@ -1,9 +1,9 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import '../theme/refraction_colors.dart';
 import '../theme/refraction_theme_data.dart';
+import 'funnel_math.dart';
+import 'theme_measures.dart';
 
 /// What every chart starts from, so that two on one screen look alike.
 const double chartLineWidth = 2;
@@ -17,6 +17,12 @@ const double chartPointRadius = 4;
 /// The ring that tells a point from what lies under it.
 const double chartPointBorderWidth = 2;
 
+/// Half the width of the point on the bar, point or slice that is looked at.
+const double chartActivePointRadius = 6;
+
+/// Numbers of one width each, so that those under one another line up.
+const List<FontFeature> chartFigures = [FontFeature.tabularFigures()];
+
 /// The colours of the series, in order.
 List<Color> chartPalette(RefractionColors colors) => [
   colors.chart1,
@@ -25,6 +31,18 @@ List<Color> chartPalette(RefractionColors colors) => [
   colors.chart4,
   colors.chart5,
 ];
+
+/// Further rounds through the colours are paler, so that no two of the first
+/// fifteen look the same.
+const _roundOpacity = [1.0, 0.55, 0.3];
+
+/// The colour of the slice at [index] without one of its own.
+Color chartSliceColor(RefractionColors colors, int index) {
+  final palette = chartPalette(colors);
+  final color = palette[index % palette.length];
+  final round = index ~/ palette.length % _roundOpacity.length;
+  return color.withValues(alpha: color.a * _roundOpacity[round]);
+}
 
 /// What a value says without a format of its own: two decimals at most, and
 /// never a small number as zero.
@@ -39,44 +57,146 @@ String chartValueText(double value) {
       : '$short';
 }
 
+/// The same with commas between the thousands.
+String groupedValueText(double value) => !value.isFinite || value.abs() < 1
+    ? chartValueText(value)
+    : groupThousands(value, decimals: 2);
+
+/// The text along the axes of a chart. A painter does not take the font around
+/// it over by itself, as a `Text` does, so [style] says all of it.
+class ChartAxisText {
+  final TextStyle style;
+  final TextScaler scaler;
+
+  const ChartAxisText(this.style, this.scaler);
+
+  TextPainter _laidOut(String text, TextDirection direction, double maxWidth) =>
+      TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: direction,
+        textScaler: scaler,
+        maxLines: 1,
+        ellipsis: '…',
+      )..layout(maxWidth: maxWidth);
+
+  /// The room that [text] takes.
+  Size measure(String text, {double maxWidth = double.infinity}) {
+    final painter = _laidOut(text, TextDirection.ltr, maxWidth);
+    final size = painter.size;
+    painter.dispose();
+    return size;
+  }
+
+  /// Draws [text] where [place] puts something of its size. A number is written
+  /// from left to right in every language, and a name in the [direction] of its
+  /// own.
+  void paint(
+    Canvas canvas,
+    String text,
+    Offset Function(Size size) place, {
+    TextDirection direction = TextDirection.ltr,
+    double maxWidth = double.infinity,
+  }) {
+    if (text.isEmpty) return;
+    final painter = _laidOut(text, direction, maxWidth);
+    painter.paint(canvas, place(painter.size));
+    painter.dispose();
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChartAxisText && style == other.style && scaler == other.scaler;
+
+  @override
+  int get hashCode => Object.hash(style, scaler);
+}
+
 /// The line at zero, a little stronger than the grid.
 Color chartBaselineColor(RefractionThemeData theme) =>
     theme.colors.mutedForeground.withValues(alpha: 0.35);
 
 /// The thickness of gridlines, which show in a theme without outlines too.
-double chartRuleWidth(RefractionThemeData theme) =>
-    math.max(1, theme.borderWidth);
+double chartRuleWidth(RefractionThemeData theme) => theme.lineWidth;
 
 /// A straight line of the grid. Not smoothed, or it would blur over two rows
-/// of pixels.
-Paint chartRule(Color color, double width) => Paint()
-  ..color = color
-  ..strokeWidth = width
-  ..style = PaintingStyle.stroke
-  ..isAntiAlias = false;
+/// of pixels. A [width] of 0 is no line, where a canvas would draw a thin one.
+void paintChartRule(
+  Canvas canvas,
+  Offset from,
+  Offset to, {
+  required Color color,
+  required double width,
+}) {
+  if (width <= 0) return;
+  canvas.drawLine(
+    from,
+    to,
+    Paint()
+      ..color = color
+      ..strokeWidth = width
+      ..style = PaintingStyle.stroke
+      ..isAntiAlias = false,
+  );
+}
 
-/// The line of a series.
-Paint chartStroke(Color color, double width) => Paint()
-  ..color = color
-  ..strokeWidth = width
-  ..style = PaintingStyle.stroke
-  ..strokeCap = StrokeCap.round
-  ..strokeJoin = StrokeJoin.round;
+/// The line of a series, broken between its [runs] of points.
+void paintChartLine(
+  Canvas canvas,
+  List<List<Offset>> runs, {
+  required Color color,
+  required double width,
+}) {
+  if (width <= 0 || runs.isEmpty) return;
+  final line = Path();
+  for (final run in runs) {
+    line.addPolygon(run, false);
+  }
+  canvas.drawPath(
+    line,
+    Paint()
+      ..color = color
+      ..strokeWidth = width
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round,
+  );
+}
 
-/// A wash of [color] that is [opacity] solid at the ends of [plot] and fades
-/// out towards [base], the height of the zero line.
-Paint chartArea(Color color, double opacity, Rect plot, double base) {
+/// A wash of [color] between the [runs] of a line and [base], the height of
+/// zero: [opacity] solid where the line is furthest from it, and clear there.
+void paintChartArea(
+  Canvas canvas,
+  List<List<Offset>> runs, {
+  required Color color,
+  required double opacity,
+  required double base,
+}) {
+  final area = Path();
+  for (final run in runs) {
+    area.addPolygon([
+      ...run,
+      Offset(run.last.dx, base),
+      Offset(run.first.dx, base),
+    ], true);
+  }
+  final bounds = area.getBounds();
+  if (bounds.height <= 0) return;
   final solid = color.withValues(alpha: color.a * opacity);
-  final middle = plot.height <= 0
-      ? 1.0
-      : ((base - plot.top) / plot.height).clamp(0.0, 1.0);
-  return Paint()
-    ..shader = LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: [solid, color.withValues(alpha: 0), solid],
-      stops: [0, middle, 1],
-    ).createShader(plot);
+  final zero = ((base - bounds.top) / bounds.height).clamp(0.0, 1.0);
+  canvas.drawPath(
+    area,
+    Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          if (zero > 0) solid,
+          color.withValues(alpha: 0),
+          if (zero < 1) solid,
+        ],
+        stops: [if (zero > 0) 0, zero, if (zero < 1) 1],
+      ).createShader(bounds),
+  );
 }
 
 /// A point of a series, with a ring in the colour of what is behind the chart.
@@ -88,6 +208,8 @@ void paintChartPoint(
   required Color borderColor,
   required double borderWidth,
 }) {
-  canvas.drawCircle(at, radius + borderWidth, Paint()..color = borderColor);
+  if (borderWidth > 0) {
+    canvas.drawCircle(at, radius + borderWidth, Paint()..color = borderColor);
+  }
   canvas.drawCircle(at, radius, Paint()..color = color);
 }

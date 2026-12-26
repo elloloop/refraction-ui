@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
 import 'theme_sweep.dart';
+import 'widget_test_helper.dart';
 
 void main() {
   Widget buildTestWidget({
     bool isLocked = true,
     double blurSigma = 4.0,
     bool absorbPointersWhenLocked = true,
-    bool preventSelection = true,
+    bool enabled = true,
+    bool disableCopy = true,
     String? watermarkText,
     Widget? overlay,
     Widget child = const Text('Sensitive Content'),
@@ -22,7 +25,8 @@ void main() {
             isLocked: isLocked,
             blurSigma: blurSigma,
             absorbPointersWhenLocked: absorbPointersWhenLocked,
-            preventSelection: preventSelection,
+            enabled: enabled,
+            disableCopy: disableCopy,
             watermarkText: watermarkText,
             overlay: overlay,
             child: child,
@@ -175,14 +179,149 @@ void main() {
     );
   });
 
+  group('Copying', () {
+    /// Selects all there is to select around the protection, and copies it.
+    Future<String?> copied(WidgetTester tester, Widget protection) async {
+      String? clipboard;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            clipboard = (call.arguments as Map)['text'] as String?;
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      final area = GlobalKey<SelectionAreaState>();
+      await tester.pumpWidget(
+        themed(
+          SelectionArea(
+            key: area,
+            child: Column(children: [const Text('Before'), protection]),
+          ),
+        ),
+      );
+      area.currentState!.selectableRegion.selectAll();
+      await tester.pump();
+      area.currentState!.selectableRegion.contextMenuButtonItems
+          .singleWhere((item) => item.type == ContextMenuButtonType.copy)
+          .onPressed!();
+      await tester.pump();
+      return clipboard;
+    }
+
+    testWidgets('leaves the text out of a selection around it', (tester) async {
+      const content = Text('Secret');
+      expect(
+        await copied(
+          tester,
+          const RefractionContentProtection(isLocked: false, child: content),
+        ),
+        'Before',
+      );
+      for (final open in const [
+        RefractionContentProtection(
+          isLocked: false,
+          disableCopy: false,
+          child: content,
+        ),
+        RefractionContentProtection(enabled: false, child: content),
+        RefractionContentProtection(
+          isLocked: false,
+          // ignore: deprecated_member_use_from_same_package
+          preventSelection: false,
+          child: content,
+        ),
+      ]) {
+        expect(await copied(tester, open), contains('Secret'));
+      }
+    });
+
+    testWidgets('keeps the keyboard from copying out of a field inside', (
+      tester,
+    ) async {
+      final sent = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          sent.add(call.method);
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      Future<bool> copies({required bool disableCopy}) async {
+        final controller = TextEditingController(text: 'Secret');
+        addTearDown(controller.dispose);
+        await tester.pumpWidget(
+          buildTestWidget(
+            isLocked: false,
+            disableCopy: disableCopy,
+            child: TextField(controller: controller, autofocus: true),
+          ),
+        );
+        await tester.pump();
+        controller.selection = const TextSelection(
+          baseOffset: 0,
+          extentOffset: 6,
+        );
+        await tester.pump();
+        sent.clear();
+        Actions.invoke(
+          FocusManager.instance.primaryFocus!.context!,
+          CopySelectionTextIntent.copy,
+        );
+        await tester.pump();
+        return sent.contains('Clipboard.setData');
+      }
+
+      expect(await copies(disableCopy: true), isFalse);
+      expect(await copies(disableCopy: false), isTrue);
+    });
+  });
+
+  testWidgets('is not locked while it is not enabled, and keeps its '
+      'watermark', (tester) async {
+    await tester.pumpWidget(
+      buildTestWidget(
+        enabled: false,
+        watermarkText: 'SAMPLE',
+        overlay: const Text('Unlock to view'),
+      ),
+    );
+    expect(findInside(ImageFiltered), findsNothing);
+    expect(findInside(AbsorbPointer), findsNothing);
+    expect(find.text('Unlock to view'), findsNothing);
+    expect(findInside(CustomPaint), findsOneWidget);
+  });
+
+  testWidgets('the content keeps its state as it is unlocked', (tester) async {
+    Widget content() => const Material(child: TextField());
+    await tester.pumpWidget(buildTestWidget(isLocked: false, child: content()));
+    await tester.enterText(find.byType(TextField), 'half a sentence');
+    await tester.pumpWidget(buildTestWidget(child: content()));
+    expect(findInside(ImageFiltered), findsOneWidget);
+    await tester.pumpWidget(buildTestWidget(isLocked: false, child: content()));
+    expect(find.text('half a sentence'), findsOneWidget);
+  });
+
   group('Look', () {
     testWidgets('is as large as its content inside a scroll view', (
       tester,
     ) async {
       await tester.pumpWidget(
-        buildTestWidget(
-          child: const SizedBox(width: 200, height: 120),
-        ).inColumn(),
+        buildTestWidget(child: const SizedBox(width: 200, height: 120))
+            .inColumn(),
       );
       expect(tester.takeException(), isNull);
       expect(
@@ -264,7 +403,7 @@ void main() {
       final tokens = RefractionThemeData.light();
       final plain = await painted();
       expect(plain.color, tokens.colors.foreground.withValues(alpha: 0.08));
-      expect(plain.fontSize, tokens.resolvedTypography.label.fontSize);
+      expect(plain.fontSize, tokens.resolvedTypography.body.fontSize);
 
       const themeStyle = RefractionContentProtectionStyle(
         watermarkColor: themed,

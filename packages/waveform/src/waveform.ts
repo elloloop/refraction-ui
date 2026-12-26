@@ -42,6 +42,8 @@ export interface WaveformAPI {
 export const DEFAULT_WAVEFORM_BAR_COUNT = 48
 export const DEFAULT_WAVEFORM_COLOR = 'var(--rfr-waveform-fg,var(--accent-2,hsl(var(--primary))))'
 export const DEFAULT_WAVEFORM_HEIGHT = 80
+/** The CSS height of a waveform that was given none, which a brand can set. */
+export const DEFAULT_WAVEFORM_CSS_HEIGHT = 'var(--rfr-waveform-height,80px)'
 export const DEFAULT_WAVEFORM_INTENSITY = 1
 export const DEFAULT_WAVEFORM_AMPLITUDE = 1
 export const DEFAULT_WAVEFORM_SMOOTHING = 0.8

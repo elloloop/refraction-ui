@@ -6,7 +6,7 @@ import { checkDartFile } from '../src/check/dart.js'
 import { generateFlutterCatalog } from '../src/generate/flutter.js'
 import { declaredSource, findPackageConfig, findPubInstalled, readPubspec } from '../src/project/pub.js'
 import { scanDart } from '../src/source/dart.js'
-import { ANALYTICS, APP, docs, FLUTTER, flutterApp, flutterCatalog, MAIN, PUBSPEC, resolved, sampleApi } from './flutter-support.js'
+import { ANALYTICS, APP, docs, FLUTTER, flutterApp, flutterCatalog, MAIN, param, PUBSPEC, resolved, sampleApi } from './flutter-support.js'
 import { assets, folder, git, installed, noNetwork, refraction, sampleCatalog, tar, type Ran } from './support.js'
 
 /** The command as the Flutter package has it. */
@@ -160,6 +160,24 @@ describe('generateFlutterCatalog', () => {
     expect(catalog.components.some(({ id }) => id === 'format')).toBe(false)
   })
 
+  it('makes a component of what gives back a handle that closes it', () => {
+    const show = { name: 'show', returns: 'RefractionToastHandle', params: [param('context', 'BuildContext', { required: true })] }
+    const toast = { name: 'RefractionToast', kind: 'class' as const, file: 'src/components/toast.dart', libraries: [MAIN], widget: false, statics: [show] }
+    const api = sampleApi()
+    const catalog = generateFlutterCatalog({ api: { ...api, declarations: [...api.declarations, toast] }, docsDir: docs() })
+    expect(catalog.components.find(({ id }) => id === 'toast')?.parts).toMatchObject([{ name: 'RefractionToast.show', returns: 'RefractionToastHandle' }])
+  })
+
+  it('does not take what looks something up for a component', () => {
+    const context = param('context', 'BuildContext', { required: true, named: false })
+    const statics = [{ name: 'resolve', returns: 'RefractionButtonStyle', params: [context] }]
+    const style = { name: 'RefractionButtonStyle', kind: 'class' as const, file: 'src/components/button.dart', libraries: [MAIN], widget: false, constructors: [{ name: '', params: [param('gap', 'double?')] }], statics }
+    const { components } = generateFlutterCatalog({ api: { ...sampleApi(), declarations: [...sampleApi().declarations, style] }, docsDir: docs() })
+    const { parts, types } = components.find(({ id }) => id === 'button')!
+    expect(parts.map(({ name }) => name)).toEqual(['RefractionButton'])
+    expect(types).toContainEqual({ name: 'RefractionButtonStyle', members: [{ name: 'gap', type: 'double?', required: false }] })
+  })
+
   it('says which library exports each name', () => {
     expect(catalog.exports).toMatchObject({ RefractionButton: [MAIN], showRefractionToast: [MAIN], Tracker: [ANALYTICS], Shared: [ANALYTICS, MAIN], Uint8List: [MAIN] })
   })
@@ -282,6 +300,7 @@ describe('the commands in a Flutter app', () => {
     const dialog = await flutter(['show', 'RefractionDialog'], app)
     expect(dialog.out).toContain('RefractionDialog.show(…) gives Future<T?>: Shows it, and gives what it was closed with.\n  context: BuildContext\n  title?: String')
     expect((await flutter(['show', 'refractiondialog.show'], app)).out).toBe(dialog.out)
+    expect(dialog.out).toContain('In React: Dialog\n')
   })
 
   it('reads the version the app resolved, whichever copy of the command was started', async () => {

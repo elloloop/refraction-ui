@@ -63,7 +63,7 @@ void main() {
     }
 
     testWidgets('keeps the buttons in it apart from its name', (tester) async {
-      await tester.pumpWidget(field(const RefractionPasswordField()));
+      await tester.pumpWidget(field(const RefractionPasswordInput()));
       expect(
         tester.getSemantics(node),
         isSemantics(label: 'Name', isTextField: true),
@@ -339,6 +339,38 @@ void main() {
     expect(own.color, Colors.pink);
     expect(own.fontSize, 20);
     expect((await labelIn(branded)).color, Colors.teal);
+  });
+
+  testWidgets('its style sets the room above the hint of a label beside its '
+      'control', (tester) async {
+    for (final layout in [
+      RefractionFieldLayout.inline,
+      RefractionFieldLayout.horizontal,
+    ]) {
+      Future<double> room([RefractionFieldStyle? style]) async {
+        await tester.pumpWidget(
+          themed(
+            RefractionField(
+              label: 'Name',
+              hint: 'As others see it.',
+              layout: layout,
+              style: style,
+              child: const RefractionSwitch(value: true),
+            ),
+            width: 600,
+          ),
+        );
+        return tester.getTopLeft(find.text('As others see it.')).dy -
+            tester.getBottomLeft(find.text('Name')).dy;
+      }
+
+      expect(await room(), 2, reason: '$layout');
+      expect(
+        await room(const RefractionFieldStyle(hintGap: 9)),
+        9,
+        reason: '$layout',
+      );
+    }
   });
 
   /// A field in an app whose platform says announcements, or does not.

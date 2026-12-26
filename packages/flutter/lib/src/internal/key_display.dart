@@ -67,6 +67,7 @@ const Map<String, String> _aliases = {
 
 /// The keys whose name is not how the key is written above.
 const Map<String, String> _names = {
+  'Ctrl': 'Control',
   'Meta': 'Windows',
   ' ': 'Space',
   'ArrowUp': 'Up Arrow',

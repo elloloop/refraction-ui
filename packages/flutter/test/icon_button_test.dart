@@ -359,7 +359,7 @@ void main() {
     );
     expect(
       tester.getSize(find.byType(RefractionIconButton)),
-      const Size(36, 36),
+      const Size(40, 40),
     );
     expect(tester.getSize(find.byType(Icon)), const Size(20, 20));
   });
@@ -508,6 +508,89 @@ void main() {
     expect(escapes, 1);
   });
 
+  group('its shortcut hint', () {
+    Widget search({
+      String? shortcutHint = 'Mod+K',
+      RefractionIconButtonStyle? style,
+      VoidCallback? onPressed,
+    }) => app(
+      RefractionIconButton(
+        icon: const Icon(Icons.search),
+        label: 'Search',
+        shortcutHint: shortcutHint,
+        style: style,
+        onPressed: onPressed ?? () {},
+      ),
+    );
+
+    testWidgets('stands after the label in the tooltip', (tester) async {
+      await tester.pumpWidget(search());
+      expect(find.text('Ctrl'), findsNothing);
+      await hover(tester, find.byType(RefractionIconButton));
+      final label = tester.getRect(find.textContaining('Search'));
+      final key = tester.getRect(find.text('Ctrl'));
+      expect(find.text('K'), findsOneWidget);
+      expect(key.left, greaterThan(label.left));
+      expect(key.center.dy, moreOrLessEquals(label.center.dy, epsilon: 2));
+    });
+
+    testWidgets('has the colours of the tooltip, or of its style', (
+      tester,
+    ) async {
+      const brand = Color(0xFF112233);
+      for (final (style, ink) in [
+        (null, colors.primaryForeground),
+        (
+          const RefractionIconButtonStyle(
+            shortcut: RefractionKeyboardShortcutStyle(foreground: brand),
+          ),
+          brand,
+        ),
+      ]) {
+        await tester.pumpWidget(search(style: style));
+        final mouse = await hover(tester, find.byType(RefractionIconButton));
+        expect(tester.widget<Text>(find.text('K')).style!.color, ink);
+        await mouse.removePointer();
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('is said after the name, and does not press the button', (
+      tester,
+    ) async {
+      var presses = 0;
+      await tester.pumpWidget(
+        search(shortcutHint: 'K', onPressed: () => presses++),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+      expect(presses, 0);
+      await tester.pumpWidget(search());
+      expect(
+        tester.getSemantics(button),
+        isSemantics(label: 'Search', hint: 'Control K'),
+      );
+      await tester.pumpWidget(search(shortcutHint: null));
+      expect(tester.getSemantics(button), isSemantics(hint: ''));
+    });
+  });
+
+  testWidgets('a small one is at least 24 high in a dense theme', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(
+        data: RefractionThemeData.minimalLight().copyWith(controlHeightSm: 26),
+        RefractionIconButton(
+          icon: const Icon(Icons.search),
+          label: 'Search',
+          size: RefractionIconButtonSize.xs,
+          onPressed: () {},
+        ),
+      ),
+    );
+    expect(tester.getSize(find.byType(Container)), const Size.square(24));
+  });
+
   testWidgets('no tooltip when disabled or turned off', (tester) async {
     for (final button in [
       const RefractionIconButton(
@@ -556,7 +639,7 @@ void main() {
       (square(tester).border! as Border).top.color,
       colors.input.withValues(alpha: colors.input.a * 0.5),
     );
-    expect(square(tester).color!.a, 0);
+    expect(square(tester).color!.a, closeTo(0.5, 0.01));
   });
 
   for (final (variant, rest, lit) in [
@@ -575,7 +658,7 @@ void main() {
       colors.secondary,
       colors.secondary.withValues(alpha: 0.8),
     ),
-    (RefractionButtonVariant.outline, Colors.transparent, colors.accent),
+    (RefractionButtonVariant.outline, colors.background, colors.accent),
     (RefractionButtonVariant.link, Colors.transparent, Colors.transparent),
   ]) {
     testWidgets('${variant.name} has the colours of its button', (

@@ -43,6 +43,7 @@ export {
   voiceNoteSpinnerClass,
   voiceNoteStatusIconClass,
   voiceNoteStatusVariants,
+  voiceNoteToggleClass,
   voiceNoteTokens,
   voiceNoteTrackVariants,
   voiceNoteUnplayedClass,

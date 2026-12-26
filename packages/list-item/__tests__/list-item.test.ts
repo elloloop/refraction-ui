@@ -7,6 +7,8 @@ import {
   getInitialListItemIndex,
   isListItemRovingKey,
   isListItemActivationKey,
+  getListItemKind,
+  LIST_ITEM_DEFAULT_KIND,
   LIST_ITEM_DEFAULT_CONTEXT,
   LIST_ITEM_CURRENT_TOKEN,
   listItemTokens,
@@ -19,6 +21,40 @@ import {
   listItemTrailingClass,
   listItemActionButtonClass,
 } from '../src/index.js'
+
+describe('the kind of a row', () => {
+  it('is a choice where the context was a listbox', () => {
+    expect(getListItemKind({ context: 'listbox' })).toBe('choice')
+    expect(getListItemKind({ context: 'navigation' })).toBe('navigation')
+    expect(getListItemKind({ kind: 'navigation', context: 'listbox' })).toBe('navigation')
+    expect(getListItemKind({})).toBeUndefined()
+    expect(LIST_ITEM_DEFAULT_KIND).toBe('navigation')
+  })
+
+  it('says the same as the context it replaces', () => {
+    expect(createListItem({ kind: 'choice', selected: true })).toEqual(
+      createListItem({ context: 'listbox', selected: true }),
+    )
+    expect(createListItemGroup({ kind: 'choice', multiselectable: true })).toEqual(
+      createListItemGroup({ context: 'listbox', multiselectable: true }),
+    )
+    expect(createListItemGroup({})).toEqual(createListItemGroup({ context: 'navigation' }))
+    expect(createListItem({ kind: 'choice' }).dataAttributes['data-kind']).toBe('choice')
+  })
+})
+
+describe('createListItem — a link', () => {
+  it('is the control of the row, and the current page when selected', () => {
+    const api = createListItem({ link: true, selected: true })
+    expect(api.rendersControl).toBe(true)
+    expect(api.ariaTarget).toBe('control')
+    expect(api.ariaProps).toEqual({ 'aria-current': 'page' })
+  })
+
+  it('is nothing to a choice', () => {
+    expect(createListItem({ kind: 'choice', link: true })).toEqual(createListItem({ kind: 'choice' }))
+  })
+})
 
 describe('createListItem — listbox context', () => {
   it('makes the row an option carrying aria-selected', () => {

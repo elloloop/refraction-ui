@@ -18,10 +18,18 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   options: LanguageOption[]
   multiple?: boolean
   placeholder?: string
+  /** The height and the text. Defaults to `default`, which is as high as an Input. */
+  size?: 'sm' | 'default' | 'lg'
+  /** Dims the field and keeps its list closed. */
+  disabled?: boolean
   /** Names the field and its list for assistive technology. Defaults to `Language`. */
   'aria-label'?: string
   /** The id of a visible label that names them instead. */
   'aria-labelledby'?: string
+  /** The id of a hint or an error message of the field. */
+  'aria-describedby'?: string
+  /** Shows that the choice is wrong or missing, and tells assistive technology. */
+  'aria-invalid'?: boolean | 'true' | 'false'
 }
 
 const {
@@ -29,9 +37,13 @@ const {
   options,
   multiple = false,
   placeholder = 'Select language...',
+  size = 'default',
+  disabled = false,
   class: className,
   'aria-label': ariaLabel = 'Language',
   'aria-labelledby': labelledBy,
+  'aria-describedby': describedBy,
+  'aria-invalid': invalid,
   ...props
 } = Astro.props
 
@@ -88,7 +100,10 @@ for (const opt of options) {
     data-state="closed"
     aria-controls={api.triggerProps['aria-controls']}
     aria-haspopup={api.triggerProps['aria-haspopup']}
-    class={selectorVariants()}
+    aria-describedby={describedBy}
+    aria-invalid={invalid}
+    disabled={disabled}
+    class={selectorVariants({ size })}
     data-rfr-lang-trigger
   >
     <span class={languageSelectorValueClass} data-placeholder={initialValues.length > 0 ? undefined : ''} data-rfr-lang-label>{displayLabel}</span>
@@ -181,13 +196,13 @@ for (const opt of options) {
       let detach: (() => void) | undefined
       let selectedValues: string[] = JSON.parse(root.getAttribute('data-rfr-lang-value') || '[]')
 
-      function setOpen(open: boolean) {
+      function setOpen(open: boolean, fromEnd = false) {
         isOpen = open
         dropdown.hidden = !isOpen
         trigger.setAttribute('aria-expanded', String(isOpen))
         trigger.dataset.state = isOpen ? 'open' : 'closed'
         detach?.()
-        detach = isOpen ? openList(dropdown, trigger, () => setOpen(false)) : undefined
+        detach = isOpen ? openList(dropdown, trigger, () => setOpen(false), { fromEnd }) : undefined
       }
 
       function updateLabel() {
@@ -245,7 +260,8 @@ for (const opt of options) {
         optEl.addEventListener('keydown', (e) => {
           if (e.key !== 'Enter' && e.key !== ' ') return
           e.preventDefault()
-          toggle(optEl.getAttribute('data-value') || '')
+          // The key that opened the list is often still down.
+          if (!e.repeat) toggle(optEl.getAttribute('data-value') || '')
         })
       })
 
@@ -254,11 +270,12 @@ for (const opt of options) {
           setOpen(false)
         } else if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault()
-          setOpen(!isOpen)
+          // Not again and again while the key is held.
+          if (!e.repeat) setOpen(!isOpen)
         } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
           if (!isOpen) {
             e.preventDefault()
-            setOpen(true)
+            setOpen(true, e.key === 'ArrowUp')
           }
         }
       })

@@ -18,7 +18,7 @@ const callControlsProps = [
   { name: 'children', type: 'ReactNode', description: 'Buttons of your own. In a dock they come after the panels. In Astro they are the only way to fill the bar, beside `controls`.' },
   { name: 'controls', type: 'CallControlItem[]', description: 'Astro only: plain buttons as data, each with `id`, `label` and, if you like, `icon` (a character), `tone` and `pressed`.' },
   { name: 'size', type: "'sm' | 'md'", default: "'md'", description: 'Size of the bar and of the buttons it draws.' },
-  { name: 'labels', type: 'Partial<CallControlsLabels>', default: 'English', description: 'Every name in the dock, for translation: `toolbar`, the groups `media`, `actions` and `panels`, each control by its prop, `leave`, `more`, and `withCount(label, count)`.' },
+  { name: 'labels', type: 'Partial<CallControlsLabels>', default: 'English', description: 'Every name, for translation: `toolbar`, which also names a bar that has only `children`, the groups `media`, `actions` and `panels`, each control by its prop, `leave`, `more`, and `withCount(label, count)`.' },
   { name: 'icons', type: 'CallControlsIcons', description: 'Icons of your own, by control. There are also `micOff`, `cameraOff`, `leave`, `more` and `check`.' },
   { name: 'className', type: 'string', description: 'Added to the classes of the bar. It is `class` in Astro.' },
   { name: 'containerClassName', type: 'string', description: 'Added to the element around a dock. It is as wide as its place, and that width decides when the dock gets short.' },

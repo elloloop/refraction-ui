@@ -276,6 +276,7 @@ describe('formatFileSize', () => {
 
   it('formats gigabytes', () => {
     expect(formatFileSize(1024 * 1024 * 1024)).toBe('1.0 GB')
+    expect(formatFileSize(1024 ** 4)).toBe('1024.0 GB')
   })
 })
 
@@ -424,6 +425,7 @@ describe('ARIA props', () => {
     expect(api.dropZoneProps.role).toBe('button')
     expect(api.dropZoneProps['aria-label']).toContain('upload')
     expect(api.dropZoneProps.tabIndex).toBe(0)
+    expect(createFileUpload({ labels: { title: 'Ablegen' } }).dropZoneProps['aria-label']).toBe('Ablegen')
   })
 
   it('provides input props', () => {
@@ -436,6 +438,16 @@ describe('ARIA props', () => {
   it('input props reflect accept', () => {
     const api = createFileUpload({ accept: 'image/*' })
     expect(api.inputProps.accept).toBe('image/*')
+  })
+
+  it('takes no files while disabled', () => {
+    const onFilesSelected = vi.fn()
+    const api = createFileUpload({ disabled: true, onFilesSelected })
+    expect(api.dropZoneProps).toMatchObject({ 'aria-disabled': true, tabIndex: -1 })
+    expect(api.inputProps.disabled).toBe(true)
+    api.addFiles([{ name: 'a.txt', size: 1, type: 'text/plain' }])
+    expect(api.state.files).toEqual([])
+    expect(onFilesSelected).not.toHaveBeenCalled()
   })
 
   it('input props reflect multiple', () => {
@@ -493,7 +505,7 @@ describe('styles', () => {
 
   it('shows focus on the drop zone, a file and its buttons', () => {
     for (const classes of [fileUploadDropZoneVariants(), fileUploadFileItemStyles]) {
-      expect(classes).toContain('focus-visible:[outline:2px_solid_var(--rfr-file-upload-ring,hsl(var(--ring)))]')
+      expect(classes).toContain('focus-visible:[outline:var(--rfr-file-upload-ring-width,2px)_solid_var(--rfr-file-upload-ring,hsl(var(--ring)))]')
     }
     for (const classes of [fileUploadRemoveButtonStyles, fileUploadRetryButtonStyles]) {
       expect(classes).toContain('focus-visible:[outline:2px_solid_var(--rfr-button-ring,')

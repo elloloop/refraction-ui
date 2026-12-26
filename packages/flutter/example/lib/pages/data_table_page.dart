@@ -101,6 +101,61 @@ class _DataTablePageState extends State<DataTablePage> {
             ),
             const SizedBox(height: 48),
             const Text(
+              'Rows to Select, in Pages',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 16),
+            Card(
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                side: BorderSide(color: Colors.grey.shade300),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: RefractionDataTable<Map<String, String>>(
+                  columns: _columns,
+                  data: _data,
+                  getRowKey: (row) => row['id']!,
+                  selectable: true,
+                  initialSelectedIds: const {'3u1reuv4'},
+                  selectRowLabel: (row) => 'Select ${row['email']}',
+                  pageSize: 3,
+                  caption: 'Payments of this week',
+                ),
+              ),
+            ),
+            const SizedBox(height: 48),
+            const Text(
+              'Small and Large',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 16),
+            Card(
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                side: BorderSide(color: Colors.grey.shade300),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Column(
+                  children: [
+                    for (final size in [
+                      RefractionDataTableSize.sm,
+                      RefractionDataTableSize.lg,
+                    ])
+                      RefractionDataTable<Map<String, String>>(
+                        columns: _columns,
+                        data: _data.take(2).toList(),
+                        size: size,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 48),
+            const Text(
               'Empty State Data Table',
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
             ),

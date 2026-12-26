@@ -4,6 +4,7 @@ import {
   EMOJI_DATA,
   EmojiPicker,
   EmojiText,
+  STARTER_STICKER_SET,
   nativeEmojiRenderer,
   type EmojiPickerProps,
 } from '@refraction-ui/react-emoji-picker'
@@ -14,10 +15,9 @@ const meta: Meta<typeof EmojiPicker> = {
   parameters: {
     layout: 'centered',
   },
-  args: {
-  },
   argTypes: {
     onSelect: { action: 'selected' },
+    onStickerSelect: { action: 'sticker selected' },
   },
 }
 
@@ -32,29 +32,25 @@ export const KeyboardUnicode: Story = {
   render: () => <EmojiText text="Keyboard 🔥 ❤️‍🔥 👨‍👩‍👧‍👦 🇬🇧 1️⃣ · fallback 👍🏽 ✈︎" />,
 }
 
-/** A picker as somebody leaves it after pressing a tab or typing in the field. */
-function Used({ press, search, ...props }: EmojiPickerProps & { press?: string; search?: string }) {
+/** A picker as somebody leaves it after pressing a tab. */
+function Used({ press, ...props }: EmojiPickerProps & { press: string }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (press) ref.current?.querySelector<HTMLElement>(`[aria-label="${press}"]`)?.click()
-    const field = ref.current?.querySelector('input')
-    if (!search || !field) return
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(field, search)
-    field.dispatchEvent(new Event('input', { bubbles: true }))
-  }, [press, search])
+    ref.current?.querySelector<HTMLElement>(`[aria-label="${press}"]`)?.click()
+  }, [press])
   return <EmojiPicker ref={ref} {...props} />
 }
 
 export const Everything: Story = {
   render: () => (
     <div className="flex flex-wrap items-start gap-6">
-      <EmojiPicker recentEmojis={EMOJI_DATA.people.slice(0, 10)} />
+      <EmojiPicker recentEmojis={EMOJI_DATA.people.slice(0, 10)} stickerSets={[STARTER_STICKER_SET]} />
       <Used press="Food & Drink" emojiRenderer={nativeEmojiRenderer} />
-      <Used press="Stickers" />
-      <Used search="heart" />
-      <Used search="no such emoji" />
+      <Used press="Stickers" stickerSets={[STARTER_STICKER_SET]} />
+      <EmojiPicker search="heart" />
+      <EmojiPicker search="no such emoji" />
       <Used press="Stickers" stickerSets={[{ id: 'none', label: 'A set nobody has drawn a sticker for so far', stickers: [] }]} />
-      <EmojiPicker className="h-64 w-56" stickerSets={[]} emojiRenderer={nativeEmojiRenderer} />
+      <EmojiPicker className="h-64 w-56" emojiRenderer={nativeEmojiRenderer} />
     </div>
   ),
 }

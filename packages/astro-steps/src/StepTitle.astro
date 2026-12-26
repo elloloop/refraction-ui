@@ -1,16 +1,19 @@
 ---
-import { createStepTitle, stepTitleVariants } from '@refraction-ui/steps'
+import { createStepTitle, stepTitleVariants, type StepTitleLevel } from '@refraction-ui/steps'
 import { cn } from '@refraction-ui/shared'
 
-interface Props extends astroHTML.JSX.HTMLAttributes {}
+interface Props extends astroHTML.JSX.HTMLAttributes {
+  /** The heading level that fits the page around the steps, or `div` for no heading. Defaults to `h4`. */
+  as?: StepTitleLevel
+}
 
-const { class: className, ...props } = Astro.props
+const { as: Heading = 'h4', class: className, ...props } = Astro.props
 const api = createStepTitle()
 ---
 
-<h4
+<Heading
   class={cn(stepTitleVariants(), className)}
   {...{ ...api.dataAttributes, ...props }}
 >
   <slot />
-</h4>
+</Heading>

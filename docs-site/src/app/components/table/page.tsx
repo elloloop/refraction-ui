@@ -34,6 +34,15 @@ const tableProps = [
   },
 ]
 
+const rowProps = [
+  {
+    name: 'selected',
+    type: 'boolean',
+    description:
+      'Fills the row and tells a screen reader whether it is chosen. What chooses it, such as a checkbox, is in a cell. Leave it out where rows cannot be chosen.',
+  },
+]
+
 const cellProps = [
   {
     name: 'align',
@@ -186,6 +195,15 @@ export default function TablePage() {
       </section>
 
       <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Selected rows</h2>
+        <p className="text-sm text-muted-foreground">
+          <code className="text-xs bg-muted px-1 rounded-sm">selected</code> on a row fills it and tells
+          a screen reader. The boxes are cells of your own; a Data Table brings them itself.
+        </p>
+        <TableExamples section="selected" />
+      </section>
+
+      <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
         <p className="text-sm text-muted-foreground">
           Header, lines, room and type are custom properties. Each one left out follows the theme;{' '}
@@ -199,6 +217,11 @@ export default function TablePage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Table props</h2>
         <PropsTable props={tableProps} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">TableRow props</h2>
+        <PropsTable props={rowProps} />
       </section>
 
       <section className="space-y-4">

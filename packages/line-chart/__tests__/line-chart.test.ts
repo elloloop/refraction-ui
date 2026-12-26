@@ -3,6 +3,8 @@ import {
   computeLineChart,
   describeLineChart,
   formatLineChartValue,
+  lineChartIndexAt,
+  lineChartMarkers,
   nextLineChartIndex,
   tooltipLeftPercent,
   tooltipRoom,
@@ -72,9 +74,30 @@ describe('automatic x label thinning', () => {
     expect(narrow.length).toBeLessThan(12)
     expect(narrow[narrow.length - 1].label).toBe('D')
   })
+
+  it('goes by the labels that would meet, not by the longest of all', () => {
+    const names = ['Jan', 'Feb', 'Mar', 'Apr', 'The last one']
+    const shown = (width: number) =>
+      computeLineChart({ series, labels: names, width, height: 200 }).xLabels.map((l) => l.label)
+    // Every 100 px: the last one, 84 px long, ends at the edge and starts 19.5 px after April.
+    expect(shown(454)).toEqual(names)
+    expect(shown(250)).toEqual(['Jan', 'Mar', 'The last one'])
+  })
+
+  it('counts characters that are as wide as they are high for more', () => {
+    const indexes = (name: string) =>
+      computeLineChart({ series, labels: Array(8).fill(name), width: 400, height: 200 }).xLabels.length
+    expect(indexes('Week')).toBe(8)
+    expect(indexes('第一四半')).toBeLessThan(8)
+  })
 })
 
 describe('nextLineChartIndex', () => {
+  it('leads nowhere with Escape, and stays there', () => {
+    expect(nextLineChartIndex(1, 'Escape', 3)).toBeNull()
+    expect(nextLineChartIndex(null, 'Escape', 3)).toBeNull()
+  })
+
   it('moves with arrows and clamps at the ends', () => {
     expect(nextLineChartIndex(null, 'ArrowRight', 3)).toBe(0)
     expect(nextLineChartIndex(null, 'ArrowLeft', 3)).toBe(2)
@@ -162,6 +185,69 @@ describe('text along the axes', () => {
   })
 })
 
+describe('missing values', () => {
+  const gap = { id: 'a', name: 'A', data: [10, 20, null, 15, NaN, 12, 18] }
+  const names = ['a', 'b', 'c', 'd', 'e', 'f', 'g']
+  const at = (data: (number | null)[]) =>
+    computeLineChart({ series: [{ ...gap, data }], labels: names, width: 400, height: 200 })
+
+  it('break the line, and a value alone between two of them is a dot', () => {
+    const g = at(gap.data)
+    const [path] = g.paths
+    expect(path.line.match(/M/g)).toHaveLength(2)
+    expect(path.area.match(/Z/g)).toHaveLength(2)
+    expect(path.line + path.area).not.toMatch(/NaN/)
+    expect(path.dots).toEqual([{ x: g.x(3), y: g.y(15) }])
+    expect(path.points[2]).toBeNull()
+  })
+
+  it('do not count for the scale', () => {
+    expect(at(gap.data).max).toBe(at([10, 20]).max)
+    expect(at([null, NaN]).ticks.every((t) => t.label === '')).toBe(true)
+  })
+
+  it('and those that no label belongs to are not drawn', () => {
+    const g = computeLineChart({ series: [{ ...gap, data: [1, 2, 900] }], labels: ['x', 'y'], width: 300, height: 200 })
+    expect(g.max).toBeLessThan(10)
+    expect(g.paths[0].points).toHaveLength(2)
+  })
+
+  it('have no marker, and a value alone has one at all times', () => {
+    const [path] = at(gap.data).paths
+    expect(lineChartMarkers(path, null)).toEqual(path.dots)
+    expect(lineChartMarkers(path, 2)).toEqual(path.dots)
+    expect(lineChartMarkers(path, 3)).toEqual(path.dots)
+    expect(lineChartMarkers(path, 0)).toEqual([...path.dots, path.points[0]])
+  })
+})
+
+describe('the wash under a line', () => {
+  const fade = (data: number[]) =>
+    computeLineChart({ series: [{ id: 'a', name: 'A', data }], labels: data.map(String), width: 300, height: 200 }).paths[0].fade
+
+  it('fades towards zero, from above and from below', () => {
+    expect(fade([10, 40])).toEqual([{ offset: '0%', solid: true }, { offset: '100%', solid: false }])
+    expect(fade([-10, -40])).toEqual([{ offset: '0%', solid: false }, { offset: '100%', solid: true }])
+    expect(fade([30, -10])).toEqual([
+      { offset: '0%', solid: true },
+      { offset: '75%', solid: false },
+      { offset: '100%', solid: true },
+    ])
+  })
+})
+
+describe('lineChartIndexAt', () => {
+  const at = (labels: string[], x: number) =>
+    lineChartIndexAt(computeLineChart({ series: [], labels, width: 354, height: 200 }), x)
+
+  it('finds the category nearest to a place in the chart', () => {
+    // The plot is 300 px, from 40 on.
+    expect([-20, 40, 114, 116, 340, 900].map((x) => at(['a', 'b', 'c'], x))).toEqual([0, 0, 0, 1, 2, 2])
+    expect(at(['a'], 340)).toBe(0)
+    expect(at([], 40)).toBeNull()
+  })
+})
+
 describe('a single value', () => {
   it('is a dot, since one point draws no line', () => {
     const g = computeLineChart({ series: [{ id: 'a', name: 'A', data: [5] }], labels: ['x'], width: 300, height: 200 })
@@ -183,6 +269,12 @@ describe('describeLineChart', () => {
     const revenue = { id: 'r', name: 'Revenue', data: [10, 0.5] }
     expect(describeLineChart([revenue], ['Jan', 'Feb'])).toBe('Jan: 10; Feb: 0.5')
     expect(describeLineChart([revenue, costs], ['Jan', 'Feb'], (v) => `$${v}`)).toBe('Jan: Revenue $10, Costs $5; Feb: Revenue $0.5, Costs —')
+  })
+
+  it('says a missing value in the words it is given', () => {
+    const rate = { id: 'r', name: 'Rate', data: [1, null, NaN] }
+    expect(describeLineChart([rate], ['Jan', 'Feb', 'Mar'])).toBe('Jan: 1; Feb: —; Mar: —')
+    expect(describeLineChart([rate], ['Jan', 'Feb'], undefined, 'not measured')).toBe('Jan: 1; Feb: not measured')
   })
 
   it('has an end', () => {

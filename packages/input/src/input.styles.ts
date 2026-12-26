@@ -19,7 +19,7 @@ export const inputTokens: TokenContract = {
     radius: { variable: '--rfr-input-radius', fallback: 'calc(var(--radius)-2px)', description: 'Corners' },
     shadow: { variable: '--rfr-input-shadow', fallback: 'var(--shadow-sm)', description: 'Shadow' },
     'padding-x': { variable: '--rfr-input-padding-x', fallback: '0.75rem', description: 'Room left and right' },
-    icon: { variable: '--rfr-input-icon-fg', fallback: 'hsl(var(--muted-foreground))', description: 'Leading icon' },
+    icon: { variable: '--rfr-input-icon-fg', fallback: 'hsl(var(--muted-foreground))', description: 'Leading and trailing icon' },
     'disabled-opacity': { variable: '--rfr-input-disabled-opacity', fallback: 'var(--disabled-opacity,0.5)', description: 'Opacity while disabled' },
     'height-sm': { variable: '--rfr-input-height-sm', fallback: 'calc(var(--input-height,2.5rem)-0.5rem)', description: 'Height, sm' },
     'font-size-sm': { variable: '--rfr-input-font-size-sm', fallback: 'var(--font-size-xs,0.75rem)', description: 'Text size, sm' },
@@ -55,14 +55,21 @@ export const inputVariants = cva({
 /** Room for a 16px icon and its gap on either side of the text. */
 export const inputLeadingIconPadding = 'pl-[calc(var(--rfr-input-padding-x,0.75rem)+1.5rem)]'
 export const inputTrailingIconPadding = 'pr-[calc(var(--rfr-input-padding-x,0.75rem)+1.5rem)]'
+/** Room for two icons after the text: the check of a valid input, and one of its own. */
+export const inputTrailingIconsPadding = 'pr-[calc(var(--rfr-input-padding-x,0.75rem)+3rem)]'
 
-/** An icon laid over the room an input keeps for it. */
+/**
+ * An icon laid over the room an input keeps for it. `trailing` is the check of a valid input, which
+ * goes `beforeTrailingIcon` when the input has a `trailingIcon` too.
+ */
 export const inputIconVariants = cva({
   base: 'pointer-events-none absolute top-1/2 flex size-4 -translate-y-1/2 items-center justify-center [&_svg]:max-h-full [&_svg]:max-w-full',
   variants: {
     side: {
       leading: 'left-[var(--rfr-input-padding-x,0.75rem)] text-[color:var(--rfr-input-icon-fg,hsl(var(--muted-foreground)))]',
       trailing: 'right-[var(--rfr-input-padding-x,0.75rem)] text-[color:var(--rfr-input-border-valid,hsl(var(--success-text,var(--success))))]',
+      beforeTrailingIcon: 'right-[calc(var(--rfr-input-padding-x,0.75rem)+1.5rem)] text-[color:var(--rfr-input-border-valid,hsl(var(--success-text,var(--success))))]',
+      trailingIcon: 'right-[var(--rfr-input-padding-x,0.75rem)] text-[color:var(--rfr-input-icon-fg,hsl(var(--muted-foreground)))]',
     },
     disabled: {
       true: 'opacity-[var(--rfr-input-disabled-opacity,var(--disabled-opacity,0.5))]',

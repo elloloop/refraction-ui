@@ -6,8 +6,14 @@ import { InstallCommand } from '@/components/install-command'
 const paginationProps = [
   { name: 'page', type: 'number', description: 'The current page, from 1. Use it together with `onPageChange`.' },
   { name: 'defaultPage', type: 'number', default: '1', description: 'The page to start on when the component keeps the page itself.' },
-  { name: 'totalPages', type: 'number', default: '1', description: 'How many pages there are.' },
+  { name: 'totalPages', type: 'number', default: '1', description: 'How many pages there are. With 0, nothing is drawn.' },
   { name: 'siblingCount', type: 'number', default: '1', description: 'Page numbers shown on each side of the current page.' },
+  { name: 'boundaryCount', type: 'number', default: '1', description: 'Page numbers always shown at the start and at the end.' },
+  { name: 'showControls', type: 'boolean', default: 'true', description: 'Whether previous and next are shown.' },
+  { name: 'previousLabel / nextLabel', type: 'React.ReactNode', default: "'Previous' / 'Next'", description: 'Text of the two controls, which also names them. `null` leaves the arrow alone, named "Previous page" or "Next page".' },
+  { name: 'previousIcon / nextIcon', type: 'React.ReactNode', default: 'arrows', description: 'Your own arrows. In Astro these are slots.' },
+  { name: 'ellipsisIcon', type: 'React.ReactNode', default: "'…'", description: 'What stands where pages are left out. In Astro this is a slot.' },
+  { name: 'pageLabel', type: '(page: number) => string', default: "'Page 3'", description: 'What a screen reader calls a page number. In Astro this is a text with `{page}` for the number.' },
   { name: 'onPageChange', type: '(page: number) => void', description: 'Called with the page a person goes to.' },
   { name: 'disabled', type: 'boolean', default: 'false', description: 'Turns every control off, for example while a page loads.' },
   { name: 'children', type: 'React.ReactNode', description: 'Your own controls in place of the drawn ones.' },
@@ -103,9 +109,18 @@ export default function PaginationPage() {
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Truncated range</h2>
         <p className="text-sm text-muted-foreground">
           With many pages the first, the last and the neighbours of the current one stay; dots stand for the rest.{' '}
-          <code className="text-xs bg-muted px-1 rounded">siblingCount</code> says how many neighbours.
+          <code className="text-xs bg-muted px-1 rounded">siblingCount</code> says how many neighbours, and{' '}
+          <code className="text-xs bg-muted px-1 rounded">boundaryCount</code> how many stay at each end.
         </p>
         <PaginationExamples section="range" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Previous and next</h2>
+        <p className="text-sm text-muted-foreground">
+          Give them other words, leave the arrow alone, or leave both out.
+        </p>
+        <PaginationExamples section="controls" />
       </section>
 
       <section className="space-y-4">

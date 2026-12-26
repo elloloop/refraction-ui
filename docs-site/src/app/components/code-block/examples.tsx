@@ -1,49 +1,44 @@
 'use client'
 
-import {
-  CodeBlock as RuiCodeBlock,
-  CodeBlockHeader,
-  CodeBlockContent,
-} from '@refraction-ui/react-code-block'
+import { CodeBlock as RuiCodeBlock, CodeBlockContent, CodeBlockHeader } from '@refraction-ui/react-code-block'
 
 interface CodeBlockExamplesProps {
-  section: 'syntax' | 'bare' | 'dark'
+  section: 'syntax' | 'name' | 'bare' | 'parts' | 'dark'
 }
 
 const command = 'npx tsc --noEmit --watch'
 
-/** What a highlighter makes of some code. */
-const highlighted = `<span class="token keyword">function</span> <span class="token function">greet</span><span class="token punctuation">(</span>name<span class="token punctuation">)</span> <span class="token punctuation">{</span>
-  <span class="token keyword">return</span> <span class="token string">\`Hello, \${name}!\`</span>
-<span class="token punctuation">}</span>
+const greet = `function greet(name) {
+  return \`Hello, \${name}!\`
+}
 
-<span class="token comment">// Try it</span>
-<span class="token function">greet</span><span class="token punctuation">(</span><span class="token string">'world'</span><span class="token punctuation">)</span>`
+// Try it
+greet('world')`
 
-function Header() {
-  return (
-    <CodeBlockHeader>
-      <span className="font-medium">greet.js</span>
-      <span>JavaScript</span>
-    </CodeBlockHeader>
-  )
+/** What a highlighter of your own makes of some code. */
+const highlighted = `<span class="hljs-comment">-- Orders of this year</span>
+<span class="hljs-keyword">SELECT</span> city, <span class="hljs-title">count</span>(*)
+<span class="hljs-keyword">FROM</span> orders
+<span class="hljs-keyword">LIMIT</span> <span class="hljs-number">10</span>`
+
+const examples = {
+  syntax: <RuiCodeBlock code={greet} language="JavaScript" />,
+  name: <RuiCodeBlock code={greet} language="JavaScript" header="greet.js" />,
+  bare: <RuiCodeBlock code={command} showCopyButton={false} />,
+  parts: (
+    <RuiCodeBlock>
+      <CodeBlockHeader>
+        <span className="font-medium">orders.sql</span>
+        <span>4 lines</span>
+      </CodeBlockHeader>
+      <CodeBlockContent>
+        <code dangerouslySetInnerHTML={{ __html: highlighted }} />
+      </CodeBlockContent>
+    </RuiCodeBlock>
+  ),
+  dark: <RuiCodeBlock className="dark" code={greet} language="JavaScript" />,
 }
 
 export function CodeBlockExamples({ section }: CodeBlockExamplesProps) {
-  return (
-    <div className="rounded-xl border border-border bg-card p-4 sm:p-8">
-      {section === 'bare' ? (
-        <RuiCodeBlock>
-          <CodeBlockContent>{command}</CodeBlockContent>
-        </RuiCodeBlock>
-      ) : (
-        <RuiCodeBlock className={section === 'dark' ? 'dark' : undefined}>
-          <Header />
-          <CodeBlockContent>
-            <code dangerouslySetInnerHTML={{ __html: highlighted }} />
-          </CodeBlockContent>
-        </RuiCodeBlock>
-      )}
-    </div>
-  )
+  return <div className="rounded-xl border border-border bg-card p-4 sm:p-8">{examples[section]}</div>
 }

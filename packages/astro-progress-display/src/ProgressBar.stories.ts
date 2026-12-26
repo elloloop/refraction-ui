@@ -7,6 +7,8 @@ const meta = {
     value: { control: 'number' },
     max: { control: 'number' },
     size: { control: 'select', options: ['sm', 'md', 'lg'] },
+    type: { control: 'select', options: ['linear', 'circular'] },
+    label: { control: 'text' },
   },
 }
 
@@ -18,5 +20,13 @@ export const Default = {
     max: 100,
     size: 'md',
     'aria-label': 'Upload',
+  },
+}
+
+export const Circle = {
+  args: {
+    value: 45,
+    type: 'circular',
+    label: 'Processing',
   },
 }

@@ -1,10 +1,11 @@
-/** The browser half of the Astro ThreadView: tells the page what was clicked. */
+/** The browser half of the Astro ThreadView: opens the answers, and tells the page what was clicked. */
 
 /** Marks a thread that already listens. */
 const INIT = 'data-rfr-thread-view-init'
 
 /**
- * Wire every thread under `root` that is not wired yet. It sends, each with
+ * Wire every thread under `root` that is not wired yet. It shows and hides the
+ * answers to a message, and sends, each with
  * its `detail` and bubbling:
  *
  * - `react` `{ messageId, emoji }`
@@ -26,6 +27,11 @@ function onClick(thread: HTMLElement, event: MouseEvent): void {
     thread.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, cancelable }))
   const read = (el: Element, attribute: string) => el.getAttribute(attribute) ?? ''
 
+  const replies = target.closest<HTMLElement>('[data-rfr-thread-replies]')
+  if (replies) {
+    toggleReplies(replies)
+    return
+  }
   const reaction = target.closest('[data-rfr-thread-reaction]')
   if (reaction) {
     send('react', { messageId: read(reaction, 'data-message-id'), emoji: read(reaction, 'data-emoji') })
@@ -49,4 +55,17 @@ function onClick(thread: HTMLElement, event: MouseEvent): void {
     )
     if (!open) event.preventDefault()
   }
+}
+
+function toggleReplies(button: HTMLElement): void {
+  const answers = document.getElementById(button.getAttribute('aria-controls') ?? '')
+  if (!answers) return
+  answers.hidden = !answers.hidden
+  button.setAttribute('aria-expanded', String(!answers.hidden))
+  const icon = button.querySelector('[data-rfr-thread-replies-icon]')
+  if (!icon) return
+  // The arrow has one set of classes for each state.
+  const other = icon.getAttribute('data-open-class') ?? ''
+  icon.setAttribute('data-open-class', icon.getAttribute('class') ?? '')
+  icon.setAttribute('class', other)
 }

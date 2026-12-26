@@ -1,8 +1,11 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 import '../internal/focus_ring.dart';
 import '../internal/pressable.dart';
 import '../internal/rise_in.dart';
+import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
@@ -23,6 +26,22 @@ class CookieCategory {
     this.description,
     this.required = false,
   });
+}
+
+/// Where an answer is kept between two visits: in the preferences of the
+/// device, a file, or a service of your own.
+///
+/// The package brings none. Read what you keep before you make the
+/// [CookieConsentController], so that [get] can answer at once.
+abstract interface class CookieStorage {
+  /// What is kept under [key], or null.
+  String? get(String key);
+
+  /// Keeps [value] under [key].
+  void set(String key, String value);
+
+  /// Forgets what is kept under [key].
+  void remove(String key);
 }
 
 /// The state model for the cookie consent UI.
@@ -80,28 +99,86 @@ class CookieConsentController extends ValueNotifier<CookieConsentState> {
     ),
   ];
 
+  /// Where the answer is kept between two visits. Without one it is forgotten
+  /// with the controller.
+  final CookieStorage? storage;
+
+  /// The name the answer is kept under in [storage].
+  final String storageKey;
+
+  /// The version of your policy. A new one asks everybody again.
+  final String? version;
+
+  /// Called with the choices each time they are saved.
+  final ValueChanged<Map<String, bool>>? onChanged;
+
+  /// Starts from the answer in [storage]. Where there is none for this
+  /// [version], it starts from the initial values.
   CookieConsentController({
     List<CookieCategory>? categories,
     Map<String, bool>? initialPreferences,
     bool initialConsented = false,
     bool initialOpen = true,
+    this.storage,
+    this.storageKey = 'rfr-cookie-consent',
+    this.version,
+    this.onChanged,
   }) : super(
-         CookieConsentState(
-           consented: initialConsented,
-           open: initialConsented ? false : initialOpen,
-           preferences:
-               initialPreferences ?? _baseline(categories ?? defaultCategories),
-           categories: categories ?? defaultCategories,
+         _start(
+           categories ?? defaultCategories,
+           _read(storage?.get(storageKey), version),
+           initialPreferences,
+           initialConsented,
+           initialOpen,
          ),
        );
 
-  static Map<String, bool> _baseline(List<CookieCategory> categories) {
-    final prefs = <String, bool>{};
-    for (final cat in categories) {
-      prefs[cat.id] = cat.required;
-    }
-    return prefs;
+  static CookieConsentState _start(
+    List<CookieCategory> categories,
+    Map<String, bool>? kept,
+    Map<String, bool>? initialPreferences,
+    bool initialConsented,
+    bool initialOpen,
+  ) {
+    final consented = kept != null || initialConsented;
+    return CookieConsentState(
+      consented: consented,
+      open: !consented && initialOpen,
+      preferences: _complete(categories, kept ?? initialPreferences),
+      categories: categories,
+    );
   }
+
+  /// The choices in [text], as the web's cookie consent writes them too. Null
+  /// without an answer to this [version].
+  static Map<String, bool>? _read(String? text, String? version) {
+    if (text == null) return null;
+    final Object? kept;
+    try {
+      kept = jsonDecode(text);
+    } on FormatException {
+      return null;
+    }
+    if (kept is! Map || kept['version'] != version) return null;
+    final preferences = kept['preferences'];
+    if (preferences is! Map) return null;
+    return {
+      for (final MapEntry(:key, :value) in preferences.entries)
+        '$key': value == true,
+    };
+  }
+
+  /// [chosen] with every category in it: what it leaves out is off, and what
+  /// is required is on.
+  static Map<String, bool> _complete(
+    List<CookieCategory> categories, [
+    Map<String, bool>? chosen,
+  ]) => {
+    for (final category in categories) category.id: false,
+    ...?chosen,
+    for (final category in categories)
+      if (category.required) category.id: true,
+  };
 
   void acceptAll() {
     final prefs = <String, bool>{};
@@ -112,18 +189,24 @@ class CookieConsentController extends ValueNotifier<CookieConsentState> {
   }
 
   void rejectAll() {
-    savePreferences(_baseline(value.categories));
+    savePreferences(const {});
   }
 
   void savePreferences(Map<String, bool> prefs) {
-    final merged = Map<String, bool>.from(_baseline(value.categories))
-      ..addAll(prefs);
-    for (final cat in value.categories) {
-      if (cat.required) {
-        merged[cat.id] = true;
-      }
-    }
-    value = value.copyWith(preferences: merged, consented: true, open: false);
+    final preferences = _complete(value.categories, prefs);
+    storage?.set(
+      storageKey,
+      jsonEncode({
+        if (version != null) 'version': version,
+        'preferences': preferences,
+      }),
+    );
+    value = value.copyWith(
+      preferences: preferences,
+      consented: true,
+      open: false,
+    );
+    onChanged?.call(Map.of(preferences));
   }
 
   void setPreference(String id, bool val) {
@@ -138,9 +221,11 @@ class CookieConsentController extends ValueNotifier<CookieConsentState> {
     value = value.copyWith(preferences: newPrefs);
   }
 
+  /// Forgets the answer, also in [storage], and asks again.
   void reset() {
+    storage?.remove(storageKey);
     value = value.copyWith(
-      preferences: _baseline(value.categories),
+      preferences: _complete(value.categories),
       consented: false,
       open: true,
     );
@@ -155,6 +240,49 @@ class CookieConsentController extends ValueNotifier<CookieConsentState> {
     if (!value.open) return;
     value = value.copyWith(open: false);
   }
+}
+
+/// The words of a [RefractionCookieConsent] beside its title and text.
+class RefractionCookieConsentLabels {
+  /// What a screen reader calls the banner.
+  final String banner;
+
+  /// The button that opens the settings.
+  final String customize;
+
+  /// The button that allows only what is required.
+  final String rejectAll;
+
+  /// The button that allows everything.
+  final String acceptAll;
+
+  /// The heading of the settings.
+  final String settingsTitle;
+
+  /// The line under that heading.
+  final String settingsDescription;
+
+  /// Beside a required category, in the place of a switch.
+  final String alwaysOn;
+
+  /// The button that leads back from the settings.
+  final String back;
+
+  /// The button that saves what the switches say.
+  final String save;
+
+  /// Creates a set of words, English unless said otherwise.
+  const RefractionCookieConsentLabels({
+    this.banner = 'Cookie consent',
+    this.customize = 'Customize',
+    this.rejectAll = 'Reject all',
+    this.acceptAll = 'Accept all',
+    this.settingsTitle = 'Cookie preferences',
+    this.settingsDescription = 'Toggle the categories you want to allow.',
+    this.alwaysOn = 'Always on',
+    this.back = '← Back',
+    this.save = 'Save preferences',
+  });
 }
 
 /// Where the cookie consent banner is anchored.
@@ -199,7 +327,8 @@ class RefractionCookieConsentStyle
   /// The most it is wide.
   final double? maxWidth;
 
-  /// The room between the banner and the edges of the screen.
+  /// The least room between the banner and the edges of the screen. Where the
+  /// device needs more, as for a home bar, it is that.
   final EdgeInsetsGeometry? margin;
 
   /// The titles, on top of the theme's body text. Their color is [foreground].
@@ -226,6 +355,9 @@ class RefractionCookieConsentStyle
   /// The corners of that chip. It is a circle by default.
   final BorderRadius? iconRadius;
 
+  /// How long the banner takes to come in. Defaults to 250 ms.
+  final Duration? duration;
+
   /// Creates a style. Everything is optional.
   const RefractionCookieConsentStyle({
     this.background,
@@ -247,6 +379,7 @@ class RefractionCookieConsentStyle
     this.iconBackground,
     this.iconSize,
     this.iconRadius,
+    this.duration,
   });
 
   @override
@@ -273,6 +406,7 @@ class RefractionCookieConsentStyle
       iconBackground: iconBackground ?? other.iconBackground,
       iconSize: iconSize ?? other.iconSize,
       iconRadius: iconRadius ?? other.iconRadius,
+      duration: duration ?? other.duration,
     );
   }
 }
@@ -282,14 +416,52 @@ class RefractionCookieConsentStyle
 /// Renders a responsive prompt to collect cookie consent preferences.
 /// Powered by [CookieConsentController]. Can be placed in a `Stack`,
 /// or will naturally size itself within a flex container.
+///
+/// ```dart
+/// final consent = CookieConsentController(
+///   version: '2026-01', // a new one asks everybody again
+///   storage: myStorage, // a CookieStorage over what your app keeps things in
+///   onChanged: (preferences) {
+///     if (preferences['analytics']!) loadAnalytics();
+///   },
+/// );
+///
+/// Stack(
+///   children: [
+///     page,
+///     RefractionCookieConsent(controller: consent, onPolicyTap: openPolicy),
+///   ],
+/// )
+/// ```
+///
+/// Let people change their mind: a button in your settings that calls
+/// [CookieConsentController.openSettings] shows the banner again with their
+/// choice.
 class RefractionCookieConsent extends StatefulWidget {
+  /// The choices, and what can be done with them.
   final CookieConsentController controller;
+
+  /// The edge of the screen the banner sits at.
   final RefractionCookieConsentPosition position;
+
+  /// The heading.
   final String title;
+
+  /// The text below it.
   final String description;
+
+  /// Address of the full policy. The package opens no addresses, so the link
+  /// needs an [onPolicyTap] as well.
   final String? policyUrl;
+
+  /// The text of the link to the policy.
   final String? policyLabel;
+
+  /// Opens the full policy. Without it and [policyUrl] there is no link.
   final VoidCallback? onPolicyTap;
+
+  /// The other words of the banner.
+  final RefractionCookieConsentLabels labels;
 
   /// The look of this one banner, before the theme's own cookie consent style.
   final RefractionCookieConsentStyle? style;
@@ -299,11 +471,11 @@ class RefractionCookieConsent extends StatefulWidget {
     required this.controller,
     this.position = RefractionCookieConsentPosition.bottom,
     this.title = 'We use cookies',
-    this.description =
-        'We use cookies to run the site, remember your preferences, and measure traffic. Choose which to allow.',
+    this.description = 'We use cookies to run the site, remember your preferences, and measure traffic. Choose which to allow.',
     this.policyUrl,
     this.policyLabel = 'Cookie policy',
     this.onPolicyTap,
+    this.labels = const RefractionCookieConsentLabels(),
     this.style,
   });
 
@@ -315,20 +487,40 @@ class RefractionCookieConsent extends StatefulWidget {
 class _RefractionCookieConsentState extends State<RefractionCookieConsent> {
   bool _settingsOpen = false;
 
-  /// Around both views. A person on the keyboard stays inside the banner when
-  /// one takes the place of the other.
-  final FocusNode _views = FocusNode(skipTraversal: true);
+  /// Around both views.
+  final FocusNode _views = FocusNode(
+    skipTraversal: true,
+    canRequestFocus: false,
+  );
+  final FocusNode _settingsTitle = FocusNode(skipTraversal: true);
+
+  /// Around the button that opens the settings.
+  final FocusNode _customize = FocusNode(
+    skipTraversal: true,
+    canRequestFocus: false,
+  );
 
   @override
   void dispose() {
     _views.dispose();
+    _settingsTitle.dispose();
+    _customize.dispose();
     super.dispose();
   }
 
+  /// The pressed button goes away with its view, so the focus of a keyboard or
+  /// a screen reader moves into the other one.
   void _showSettings(bool shown) {
-    final keyboardInside = _views.hasFocus;
+    final moves = _views.hasFocus || MediaQuery.accessibleNavigationOf(context);
     setState(() => _settingsOpen = shown);
-    if (keyboardInside) _views.requestFocus();
+    if (!moves) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final next = shown
+          ? _settingsTitle
+          : _customize.traversalDescendants.firstOrNull;
+      next?.requestFocus();
+    });
   }
 
   @override
@@ -344,54 +536,56 @@ class _RefractionCookieConsentState extends State<RefractionCookieConsent> {
           RefractionComponentStyle.resolve(context, widget.style),
         );
         final style = look.style;
-        final outline = style?.borderWidth ?? theme.borderWidth;
+        final outline = style?.borderWidth ?? theme.lineWidth;
         final atBottom =
             widget.position == RefractionCookieConsentPosition.bottom;
 
         return SafeArea(
+          minimum: (style?.margin ?? EdgeInsets.all(theme.spacingLg)).resolve(
+            Directionality.of(context),
+          ),
           child: Align(
             alignment: atBottom ? Alignment.bottomCenter : Alignment.topCenter,
-            child: Padding(
-              padding: style?.margin ?? EdgeInsets.all(theme.spacingLg),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: style?.maxWidth ?? 704),
-                child: RiseIn(
-                  from: atBottom ? 16 : -16,
-                  child: Material(
-                    type: MaterialType.transparency,
-                    child: Semantics(
-                      container: true,
-                      explicitChildNodes: true,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: style?.background ?? theme.colors.popover,
-                          borderRadius:
-                              style?.borderRadius ??
-                              BorderRadius.circular(theme.radiusLg),
-                          border: outline > 0
-                              ? Border.all(color: look.line, width: outline)
-                              : null,
-                          boxShadow: style?.shadow ?? theme.elevationLg,
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: SingleChildScrollView(
-                          child: Focus(
-                            focusNode: _views,
-                            child: LayoutBuilder(
-                              builder: (context, constraints) {
-                                final padding =
-                                    (style?.padding ?? const EdgeInsets.all(20))
-                                        .resolve(Directionality.of(context));
-                                // Large text needs more of the width.
-                                final width =
-                                    (constraints.maxWidth -
-                                        padding.horizontal) /
-                                    MediaQuery.textScalerOf(context).scale(1);
-                                return _settingsOpen
-                                    ? _settings(state, look, padding, width)
-                                    : _prompt(look, padding, width);
-                              },
-                            ),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: style?.maxWidth ?? 704),
+              child: RiseIn(
+                from: atBottom ? 8 : -8,
+                duration: style?.duration ?? const Duration(milliseconds: 250),
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: Semantics(
+                    container: true,
+                    explicitChildNodes: true,
+                    label: widget.labels.banner,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: style?.background ?? theme.colors.popover,
+                        borderRadius:
+                            style?.borderRadius ??
+                            BorderRadius.circular(theme.radiusLg),
+                        border: outline > 0
+                            ? Border.all(color: look.line, width: outline)
+                            : null,
+                        boxShadow: style?.shadow ?? theme.elevationLg,
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: SingleChildScrollView(
+                        child: Focus(
+                          focusNode: _views,
+                          includeSemantics: false,
+                          child: LayoutBuilder(
+                            builder: (context, constraints) {
+                              final padding =
+                                  (style?.padding ?? const EdgeInsets.all(20))
+                                      .resolve(Directionality.of(context));
+                              // Large text needs more of the width.
+                              final width =
+                                  (constraints.maxWidth - padding.horizontal) /
+                                  MediaQuery.textScalerOf(context).scale(1);
+                              return _settingsOpen
+                                  ? _settings(state, look, padding, width)
+                                  : _prompt(look, padding, width);
+                            },
                           ),
                         ),
                       ),
@@ -406,6 +600,10 @@ class _RefractionCookieConsentState extends State<RefractionCookieConsent> {
     );
   }
 
+  /// From this width of the content on, the buttons stand side by side at its
+  /// end instead of sharing its width.
+  static const double _wide = 568;
+
   /// [padding] around something that ends in a quiet button: that brings empty
   /// room of its own, below it or, [atStart] of a row, before it.
   EdgeInsets _aroundQuiet(EdgeInsets padding, {bool atStart = false}) {
@@ -413,31 +611,35 @@ class _RefractionCookieConsentState extends State<RefractionCookieConsent> {
         ? const EdgeInsetsDirectional.only(start: 16)
         : const EdgeInsetsDirectional.only(bottom: 8);
     return (padding - own.resolve(Directionality.of(context))).clamp(
-          EdgeInsets.zero,
-          EdgeInsetsGeometry.infinity,
-        )
-        as EdgeInsets;
+      EdgeInsets.zero,
+      EdgeInsetsGeometry.infinity,
+    ) as EdgeInsets;
   }
 
   /// The first view: the text, with the buttons beside it or, where that is
   /// too narrow, below.
   Widget _prompt(_Look look, EdgeInsets padding, double width) {
-    final customize = RefractionButton(
-      variant: RefractionButtonVariant.ghost,
-      onPressed: () => _showSettings(true),
-      child: const Text('Customize'),
+    final labels = widget.labels;
+    final customize = Focus(
+      focusNode: _customize,
+      includeSemantics: false,
+      child: RefractionButton(
+        variant: RefractionButtonVariant.ghost,
+        onPressed: () => _showSettings(true),
+        child: Text(labels.customize),
+      ),
     );
     final reject = RefractionButton(
       variant: RefractionButtonVariant.outline,
       onPressed: widget.controller.rejectAll,
-      child: const Text('Reject all'),
+      child: Text(labels.rejectAll),
     );
     final accept = RefractionButton(
       onPressed: widget.controller.acceptAll,
-      child: const Text('Accept all'),
+      child: Text(labels.acceptAll),
     );
     final gap = SizedBox.square(dimension: look.theme.spacingSm);
-    final wide = width >= 560;
+    final wide = width >= _wide;
 
     final text = Row(
       crossAxisAlignment: wide
@@ -535,9 +737,8 @@ class _RefractionCookieConsentState extends State<RefractionCookieConsent> {
                     color: color,
                     fontWeight: FontWeight.w500,
                     decoration: TextDecoration.underline,
-                    decorationColor: hovered
-                        ? color
-                        : color.withValues(alpha: 0.4),
+                    decorationColor: color,
+                    decorationThickness: hovered ? 2 : 1,
                   ),
                 ),
               ),
@@ -556,23 +757,24 @@ class _RefractionCookieConsentState extends State<RefractionCookieConsent> {
     EdgeInsets padding,
     double width,
   ) {
+    final labels = widget.labels;
     final back = RefractionButton(
       variant: RefractionButtonVariant.ghost,
       onPressed: () => _showSettings(false),
-      child: const Text('← Back'),
+      child: Text(labels.back),
     );
     final accept = RefractionButton(
       variant: RefractionButtonVariant.outline,
       onPressed: widget.controller.acceptAll,
-      child: const Text('Accept all'),
+      child: Text(labels.acceptAll),
     );
     final save = RefractionButton(
       onPressed: () => widget.controller.savePreferences(state.preferences),
-      child: const Text('Save preferences'),
+      child: Text(labels.save),
     );
     final gap = SizedBox.square(dimension: look.theme.spacingSm);
 
-    final wide = width >= 400;
+    final wide = width >= _wide;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -589,15 +791,19 @@ class _RefractionCookieConsentState extends State<RefractionCookieConsent> {
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 2,
                       children: [
-                        Semantics(
-                          header: true,
-                          child: Text('Cookie preferences', style: look.title),
+                        Focus(
+                          focusNode: _settingsTitle,
+                          child: Semantics(
+                            header: true,
+                            child: Text(
+                              labels.settingsTitle,
+                              style: look.title,
+                            ),
+                          ),
                         ),
-                        Text(
-                          'Toggle the categories you want to allow.',
-                          style: look.caption,
-                        ),
+                        Text(labels.settingsDescription, style: look.caption),
                       ],
                     ),
                   ),
@@ -655,6 +861,7 @@ class _RefractionCookieConsentState extends State<RefractionCookieConsent> {
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 2,
                 children: [
                   Text(category.label, style: look.label),
                   if (description != null)
@@ -664,10 +871,10 @@ class _RefractionCookieConsentState extends State<RefractionCookieConsent> {
             ),
             SizedBox(width: look.gap),
             category.required
-                // Its outline keeps it a badge on any fill.
-                ? const RefractionBadge(
-                    variant: RefractionBadgeVariant.outline,
-                    child: Text('Always on'),
+                // Its own fill keeps it readable on any other.
+                ? RefractionBadge(
+                    variant: RefractionBadgeVariant.secondary,
+                    child: Text(widget.labels.alwaysOn),
                   )
                 : RefractionSwitch(
                     value: preferences[category.id] ?? false,

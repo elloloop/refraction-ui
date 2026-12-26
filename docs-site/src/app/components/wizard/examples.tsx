@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react'
 import { Button } from '@refraction-ui/react-button'
 import { Field } from '@refraction-ui/react-field'
 import { Input } from '@refraction-ui/react-input'
@@ -8,7 +8,7 @@ import { RadioGroup, RadioItem } from '@refraction-ui/react-radio'
 import { Wizard, type WizardStep } from '@refraction-ui/react-wizard'
 
 interface WizardExamplesProps {
-  section: 'basic' | 'horizontal' | 'controlled' | 'branded'
+  section: 'basic' | 'horizontal' | 'controlled' | 'sending' | 'branded'
 }
 
 function Frame({ style, children }: { style?: CSSProperties; children: ReactNode }) {
@@ -23,7 +23,7 @@ function Frame({ style, children }: { style?: CSSProperties; children: ReactNode
 }
 
 /** One step: what it asks, why, and the fields. As high as the highest, so the buttons stay in place. */
-function Step({ title, note, children }: { title: string; note: string; children: ReactNode }) {
+function Step({ title, note, children }: { title: string; note: string; children?: ReactNode }) {
   return (
     <div className="min-h-56 max-w-md">
       <h3 className="text-base font-semibold text-foreground">{title}</h3>
@@ -282,6 +282,40 @@ function ChangeEmail() {
   )
 }
 
+/** Its finished steps open on a press, and the order takes a moment to be placed. */
+function Order() {
+  const [state, setState] = useState<'open' | 'sending' | 'done'>('open')
+
+  useEffect(() => {
+    if (state !== 'sending') return
+    const timer = setTimeout(() => setState('done'), 2000)
+    return () => clearTimeout(timer)
+  }, [state])
+
+  if (state === 'done')
+    return <Done title="Thank you for your order" note="We have sent you an email with the details." onAgain={() => setState('open')} />
+
+  return (
+    <Wizard
+      steps={CHECKOUT_STEPS}
+      defaultStep={2}
+      openFinishedSteps
+      loading={state === 'sending'}
+      loadingLabel="Placing your order…"
+      completeLabel="Place order"
+      onComplete={() => setState('sending')}
+    >
+      {(index) =>
+        [
+          <Step key="address" title="Where should it go?" note="12 St James’s Square, London." />,
+          <Step key="delivery" title="How fast do you need it?" note="Express, in 2 to 3 working days." />,
+          <Step key="payment" title="How do you want to pay?" note="With the card ending in 4242." />,
+        ][index]
+      }
+    </Wizard>
+  )
+}
+
 /** The properties of "Make it yours" on the page, on an element around the wizard. */
 const BRAND = {
   '--rfr-wizard-indicator-size': '1.75rem',
@@ -318,6 +352,12 @@ export function WizardExamples({ section }: WizardExamplesProps) {
       return (
         <Frame>
           <ChangeEmail />
+        </Frame>
+      )
+    case 'sending':
+      return (
+        <Frame>
+          <Order />
         </Frame>
       )
     case 'branded':

@@ -50,13 +50,62 @@ A class reads the component's own custom property and falls back to the theme's 
   parameter on the widget. The widget's `style` beats the theme's `componentStyles`, which beats the
   tokens. Widgets that share a file may share a style.
 - Colours from `theme.colors` (`successText`, `successForeground`, … as on the web), text from
-  `resolvedTypography` roles, corners from `radiusSm/Md/Lg/Pill/Sheet`, room from `spacing*`, heights from
-  `controlHeight*`, lines from `borderWidth`, focus from `focusRingWidth`, `motionDuration`, `motionCurve`,
-  `disabledOpacity`.
+  `resolvedTypography` roles, corners from `radiusSm/Md/Lg/Pill/Sheet` and `buttonRadius`, `badgeRadius`,
+  `avatarRadius`, room from `spacing*` and `cardPadding`, shadows from `cardShadow`, `dropdownShadow`,
+  `dialogShadow` and `buttonShadow`, heights from `controlHeight*`, focus from `focusRingWidth`,
+  `motionDuration`, `motionCurve`, `disabledOpacity`.
+- `lib/src/internal/theme_measures.dart` has two more. `lineWidth` is for a line that has to be there, of a
+  field or a panel on the page: at least 1, as `max(1px, var(--border-width))` is on the web. The edge of a card
+  or a dialog is `borderWidth`, which a theme may set to 0. `rowHeight` is for what stands in a row with others
+  of its kind, such as a place in a sidebar: 4 less than a field.
 - Existing constructor parameters keep working and win over the style.
 - `MediaQuery.disableAnimationsOf(context)` stops motion.
 - A test calls `expectReadableInEveryTheme` (`test/theme_sweep.dart`) with every variant and state, and
   one proves that style, theme style and tokens are used in that order.
+
+## The same on both sides
+
+React and Flutter have the same components, parts, options, values, defaults and style settings.
+`node scripts/sync-check.mjs [name]` compares the catalogues that the two builds leave in `cli/`, and CI fails
+on what differs.
+
+The themes have the same names and values too. Their source is `packages/tailwind-config/src/themes`.
+`pnpm tokens` writes it to `packages/tailwind-config/theme-tokens.json` and to the Dart themes in
+`packages/flutter/lib/src/theme/web_themes.g.dart`; `node scripts/theme-tokens.mjs --check` fails when those
+are not current. The tests `theme-tokens.test.ts` and `theme_tokens_test.dart` hold the presets, the
+stylesheet and the Flutter themes against that one list. So change a value in the source, run the script,
+and leave the generated files alone.
+
+To add an option:
+
+1. Give it one name on both sides, with the same values and the same default. Only what a platform has a habit
+   for is called what it is called there: `onValueChange` and `onChanged`, `defaultValue` and `initialValue`,
+   `disabled` and `enabled`, `children` and `child`. The habits are the tables in
+   `packages/cli/src/catalog/counterparts.ts`. A new line there is for a habit of the platform, never for two
+   words that came about by accident.
+2. Each `--rfr-<component>-*` property has its field in `Refraction<Name>Style`: `-bg` is `background`,
+   `-bg-hover` is `hoverBackground`, `-title-font-size` is in `titleStyle`.
+3. If one side already has the option under another word, add the better word to the other side and keep the
+   old one working, marked `@deprecated` or `@Deprecated` with what to use instead. The check leaves out
+   what is deprecated.
+4. Build both catalogues and run the check:
+
+   ```sh
+   pnpm turbo run build --filter=@refraction-ui/react
+   (cd packages/flutter && flutter pub get) && node packages/flutter/tool/embed_cli.mjs
+   node scripts/sync-check.mjs <name>
+   ```
+
+A difference is accepted when the other platform cannot have the thing or has no use for it: `ThemeScript`
+sets the theme before the first paint of a page that a server has drawn, and no server draws a Flutter app.
+That it is not built yet is no reason. Accepted ones are in
+`packages/cli/src/catalog/accepted-differences.json`, each with its component, the option as the check prints
+it (none for the whole component), and one sentence that says why. `refraction show` prints that sentence
+when the other side has no such component. An entry that no longer applies fails the check, so take it off when
+the gap closes.
+
+The check does not see the type of an option (text on one side and any content on the other), functions that
+are no component, how something looks or behaves, and Astro.
 
 ## Its page
 
@@ -74,6 +123,7 @@ node scripts/token-check.mjs <name>              # nothing that no token control
 node scripts/component-sheet.mjs <name> --out <folder>   # every story in every theme, measured and drawn
 cd packages/<name> && npx vitest run --config ../../vitest.sources.ts    # same for react-<name>
 cd packages/flutter && flutter test test/<name>_test.dart
+node scripts/sync-check.mjs <name>               # the same in React and Flutter, after both builds
 ```
 
 All report nothing wrong, and then somebody **looks at the pictures**, light and dark: a tool does not see
@@ -111,7 +161,7 @@ combobox, date and time. Each uses its own names (`--rfr-select-*`) with these f
 - Too long a value ends in `…` (`text-ellipsis`, or `truncate` on a button's text).
 - The words under a field are `--font-size-xs`, 6px below it: `--muted-foreground`, or `--destructive-text`
   for an error.
-- Flutter: `controlHeightMd` high (`Sm`, `Lg`), `radiusSm`, `borderWidth` in `colors.input`, fill
+- Flutter: `controlHeightMd` high (`Sm`, `Lg`), `radiusSm`, `lineWidth` in `colors.input`, fill
   `colors.background`, `spacingMd` left and right, `body` text. Focus is `focusRingWidth` in `colors.ring`,
   painted over the outline in a `foregroundDecoration` that is always there, if only empty: one that comes
   and goes builds the text field anew and it loses the keyboard. Invalid is `colors.destructiveText`. What
@@ -170,7 +220,7 @@ holds the classes: `navEntryClass`, `navEntryIdleClass` and `navEntryCurrentClas
 | Under the pointer | `hover:bg-[var(--rfr-nav-bg-hover,hsl(var(--muted)))] hover:text-[color:var(--rfr-nav-fg-hover,hsl(var(--foreground)))]` |
 | Pressed | `active:bg-[var(--rfr-nav-bg-active,color-mix(in_srgb,hsl(var(--muted)),hsl(var(--foreground))_6%))]` |
 | Current | `bg-[var(--rfr-nav-bg-current,hsl(var(--accent)))] text-[color:var(--rfr-nav-fg-current,hsl(var(--accent-foreground)))] [font-weight:var(--rfr-nav-font-weight-current,600)]` |
-| Focus | `focus-visible:[outline:2px_solid_var(--rfr-nav-ring,hsl(var(--ring)))] focus-visible:[outline-offset:-2px]` |
+| Focus | `focus-visible:[outline:var(--rfr-nav-ring-width,2px)_solid_var(--rfr-nav-ring,hsl(var(--ring)))] focus-visible:[outline-offset:calc(var(--rfr-nav-ring-width,2px)*-1)]` |
 | Motion | `transition-[color,background-color] duration-[var(--rfr-nav-duration,var(--transition-duration,150ms))] motion-reduce:transition-none` |
 
 - Rest, hover and pressed are one variant and current is the other: current does not answer the pointer, and
@@ -179,7 +229,8 @@ holds the classes: `navEntryClass`, `navEntryIdleClass` and `navEntryCurrentClas
   list may add a bar at its start.
 - Nothing moves. The ring lies inside, where no bar cuts it off, and an entry in a row reserves the width of
   its heavier text.
-- Icons are 20px and take the colour of the text. A count is our Badge, at the end.
+- Icons are 20px (`--rfr-nav-icon-size`) and take the colour of the text. A component's own size falls back to
+  that one: `var(--rfr-bottom-nav-icon-size,var(--rfr-nav-icon-size,1.25rem))`. A count is our Badge, at the end.
 - At least 44px high where a finger presses it, 36px in a bar for the pointer. The whole entry is the target.
 - On a surface with colours of its own the fallback is that surface's: a sidebar has
   `var(--rfr-nav-bg-current,hsl(var(--sidebar-accent,var(--accent))))`.
@@ -188,7 +239,9 @@ holds the classes: `navEntryClass`, `navEntryIdleClass` and `navEntryCurrentClas
 - A link in a footer or in running text is a text link, not an entry: `muted-foreground` at rest, `foreground`
   under the pointer and in focus, the ring 2px outside, never a fill.
 - Flutter: `RefractionNavStyle` (`components/nav_item.dart`) is the counterpart of `--rfr-nav-*` for all of
-  them, and `internal/nav_look.dart` resolves it and draws the entry.
+  them, and `internal/nav_look.dart` resolves it and draws the entry, with the same numbers: 14px text, small
+  corners, 20px icons, the ring inside. A name under an icon has 12px, which the text size for every entry does
+  not change.
 
 ## Charts
 
@@ -218,16 +271,22 @@ with these fallbacks. The worked example is `packages/line-chart/src/line-chart.
   at the width it has, one to one): labels are left out until none meet, and the last one stays. Ticks are round numbers, few of them. No line along the values axis, only the gridlines.
 - **Grid** runs across the values, never along them, and lies under the data.
 - **Bars** stand on the zero line, square there and rounded at the far end by at most 4px, no wider than 40px.
-  Negative ones hang from it. Two fills that touch, bars or slices, have 2px between them.
-- **Area** is a wash of the colour of its line that fades out towards zero.
+  Negative ones hang from it. Two fills that touch, bars or slices, have 2px between them. A gap that the caller
+  sets is never wider than a bar.
+- **Area** is a wash of the colour of its line, 0.16 strong, that fades out towards zero from both sides
+  (`areaFade` in `@refraction-ui/shared`). Under one point there is none.
+- **A colour of its own** for one bar, point or slice comes from the caller; a mark without one keeps that of the
+  chart. The swatch in the tooltip has the colour of the mark.
+- **Gaps**: a value that is missing breaks the line, and one with none beside it is a point.
 - **Legend** under the chart: a swatch, 6px, the name in `muted-foreground` at `--font-size-xs`. Two series and
   more always have one; one series that the title names can go without.
 - **Tooltip** sits beside the crosshair on the side with more room, never over the points and never past the
   edge of the chart. The label comes first, then a row for each series: swatch, name in
   `muted-foreground`, value at the end in `tabular-nums` and weight 500. The keyboard opens the same one.
+  Escape and a touch elsewhere close it, and an arrow key with Alt, Ctrl or Command is left to the browser.
 - **Big numbers** have proportional figures, numbers under one another have `tabular-nums`.
 - **Nothing to show** keeps the chart's size: the lines of the grid without numbers, or a disc in `muted` for a
-  pie. A value of zero is not nothing: it has its axis.
+  pie and a ring of it for a pie with a hole. A value of zero is not nothing: it has its axis.
 - The drawing has `role="img"` and a name. What only the pointer shows, a screen reader gets as text: the values
   are the `<desc>` of the drawing.
 - Flutter: `chart1` to `chart5`, `borderSubtle`, `mutedForeground`, `caption` text, `spacingSm` between label

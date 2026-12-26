@@ -56,7 +56,7 @@ const fieldSizes = {
 
 // The ring lies over the outline, so nothing moves and no gap shows. It stays while the list is open.
 export const comboboxTriggerVariants = cva({
-  base: `flex w-full min-w-0 items-center justify-between gap-2 rounded-[var(--rfr-combobox-radius,calc(var(--radius)-2px))] border-[length:var(--rfr-combobox-border-width,max(1px,var(--border-width,1px)))] border-solid border-[color:var(--rfr-combobox-border,hsl(var(--input)))] bg-[var(--rfr-combobox-bg,hsl(var(--background)))] text-[color:var(--rfr-combobox-fg,hsl(var(--foreground)))] px-[var(--rfr-combobox-padding-x,0.75rem)] py-1 text-left [box-shadow:var(--rfr-combobox-shadow,var(--shadow-sm))] transition-[color,background-color,border-color] motion-reduce:transition-none enabled:hover:border-[color:var(--rfr-combobox-border-hover,hsl(var(--foreground)/0.25))] focus-visible:[outline:2px_solid_var(--rfr-combobox-ring,hsl(var(--ring)))] focus-visible:[outline-offset:-1px] data-[state=open]:[outline:2px_solid_var(--rfr-combobox-ring,hsl(var(--ring)))] data-[state=open]:[outline-offset:-1px] aria-[invalid=true]:border-[color:var(--rfr-combobox-border-invalid,hsl(var(--destructive-text,var(--destructive))))] aria-[invalid=true]:focus-visible:[outline:2px_solid_var(--rfr-combobox-border-invalid,hsl(var(--destructive-text,var(--destructive))))] aria-[invalid=true]:data-[state=open]:[outline:2px_solid_var(--rfr-combobox-border-invalid,hsl(var(--destructive-text,var(--destructive))))] disabled:cursor-not-allowed disabled:opacity-[var(--rfr-combobox-disabled-opacity,var(--disabled-opacity,0.5))] ${touchTextClass}`,
+  base: `flex w-full min-w-0 items-center justify-between gap-2 rounded-[var(--rfr-combobox-radius,calc(var(--radius)-2px))] border-[length:var(--rfr-combobox-border-width,max(1px,var(--border-width,1px)))] border-solid border-[color:var(--rfr-combobox-border,hsl(var(--input)))] bg-[var(--rfr-combobox-bg,hsl(var(--background)))] text-[color:var(--rfr-combobox-fg,hsl(var(--foreground)))] px-[var(--rfr-combobox-padding-x,0.75rem)] py-1 text-start [box-shadow:var(--rfr-combobox-shadow,var(--shadow-sm))] transition-[color,background-color,border-color] motion-reduce:transition-none hover:[&:enabled:not([aria-invalid=true])]:border-[color:var(--rfr-combobox-border-hover,hsl(var(--foreground)/0.25))] focus-visible:[outline:2px_solid_var(--rfr-combobox-ring,hsl(var(--ring)))] focus-visible:[outline-offset:-1px] data-[state=open]:[outline:2px_solid_var(--rfr-combobox-ring,hsl(var(--ring)))] data-[state=open]:[outline-offset:-1px] aria-[invalid=true]:border-[color:var(--rfr-combobox-border-invalid,hsl(var(--destructive-text,var(--destructive))))] aria-[invalid=true]:focus-visible:[outline:2px_solid_var(--rfr-combobox-border-invalid,hsl(var(--destructive-text,var(--destructive))))] aria-[invalid=true]:data-[state=open]:[outline:2px_solid_var(--rfr-combobox-border-invalid,hsl(var(--destructive-text,var(--destructive))))] disabled:cursor-not-allowed disabled:opacity-[var(--rfr-combobox-disabled-opacity,var(--disabled-opacity,0.5))] ${touchTextClass}`,
   variants: {
     size: fieldSizes,
   },
@@ -80,7 +80,7 @@ export const comboboxFieldVariants = cva({
     size: fieldSizes,
     disabled: {
       true: 'cursor-not-allowed opacity-[var(--rfr-combobox-disabled-opacity,var(--disabled-opacity,0.5))]',
-      false: 'cursor-text hover:border-[color:var(--rfr-combobox-border-hover,hsl(var(--foreground)/0.25))]',
+      false: 'cursor-text hover:[&:not(:has([aria-invalid=true]))]:border-[color:var(--rfr-combobox-border-hover,hsl(var(--foreground)/0.25))]',
     },
   },
   defaultVariants: {
@@ -117,7 +117,7 @@ export const comboboxListVariants = cva({
  * of its own, which would look like a second highlight.
  */
 export const comboboxItemVariants = cva({
-  base: `relative ${menuCheckRowClass} cursor-default text-left outline-none ${menuIconClass} [:where(&:not([data-highlighted])_svg)]:text-[color:var(--rfr-menu-icon-fg,hsl(var(--muted-foreground)))] ${menuRowHighlightedClass} ${menuRowDisabledClass} ${menuMatchClass}`,
+  base: `relative ${menuCheckRowClass} cursor-default text-start outline-none ${menuIconClass} [:where(&:not([data-highlighted])_svg)]:text-[color:var(--rfr-menu-icon-fg,hsl(var(--muted-foreground)))] ${menuRowHighlightedClass} ${menuRowDisabledClass} ${menuMatchClass}`,
   variants: {
     selected: {
       true: 'font-medium',

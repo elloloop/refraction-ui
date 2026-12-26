@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { Meta, StoryObj } from '@storybook/react'
 import { Input } from '@refraction-ui/react-input'
 import { LanguageSelector, type LanguageOption } from '@refraction-ui/react-language-selector'
+import { LanguageSelectorExamples } from './examples'
 import { OpenList } from './open-list'
 
 const meta: Meta<typeof LanguageSelector> = {
@@ -90,6 +91,11 @@ export const Everything: Story = {
       </div>
     </div>
   ),
+}
+
+/** Every size, disabled, and with a choice missing. */
+export const States: Story = {
+  render: () => <LanguageSelectorExamples section="states" />,
 }
 
 /** A brand's own language selector, from custom properties alone. */

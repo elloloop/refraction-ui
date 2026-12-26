@@ -56,7 +56,7 @@ export interface IconButtonOptions {
   pressed?: boolean
   disabled?: boolean
   showTooltip?: boolean
-  /** Keys that do the same, such as `Ctrl+K`. The tooltip shows them after the label. */
+  /** Keys that do the same, such as `Mod+K`. The tooltip shows them after the label. */
   shortcutHint?: string
 }
 
@@ -110,8 +110,17 @@ export function iconButtonPxToRem(px: number): string {
   return `${px / ROOT_FONT_SIZE_PX}rem`
 }
 
-/** Names of keys in `aria-keyshortcuts`, where they are not the ones used here. */
-const ARIA_KEYS: Readonly<Record<string, string>> = { Ctrl: 'Control', Cmd: 'Meta', Command: 'Meta', ' ': 'Space' }
+/**
+ * Names of keys in `aria-keyshortcuts`, where they are not the ones used here.
+ * `Mod` is ⌘ on a Mac: an adapter that knows the reader's keyboard says so.
+ */
+const ARIA_KEYS: Readonly<Record<string, string>> = {
+  Ctrl: 'Control',
+  Mod: 'Control',
+  Cmd: 'Meta',
+  Command: 'Meta',
+  ' ': 'Space',
+}
 
 export function createIconButton(options: IconButtonOptions): IconButtonAPI {
   const {

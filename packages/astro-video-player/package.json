@@ -9,8 +9,11 @@
     "src"
   ],
   "dependencies": {
+    "@refraction-ui/astro-slider": "workspace:*",
+    "@refraction-ui/astro-spinner": "workspace:*",
     "@refraction-ui/video-player": "workspace:*",
-    "@refraction-ui/shared": "workspace:*"
+    "@refraction-ui/shared": "workspace:*",
+    "@refraction-ui/slider": "workspace:*"
   },
   "peerDependencies": {
     "astro": ">=4.0.0"

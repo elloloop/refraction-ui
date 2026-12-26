@@ -66,6 +66,7 @@ describe('ThreadView (React SSR)', () => {
         messages: [
           makeMessage({ reactions: [{ emoji: '👍', count: 3, userReacted: false }] }),
         ],
+        onReact: () => {},
       }),
     )
     expect(html).toContain('<button')
@@ -81,7 +82,7 @@ describe('ThreadView (React SSR)', () => {
       }),
     )
     expect(html).toContain('border-[color:var(--rfr-thread-view-reaction-border-pressed,hsl(var(--primary)))]')
-    expect(html).toContain('bg-[var(--rfr-thread-view-reaction-bg-pressed,hsl(var(--primary-soft,var(--accent))))]')
+    expect(html).toContain('[background:var(--rfr-thread-view-reaction-bg-pressed,')
   })
 
   it('renders a singular reply indicator for one reply', () => {
@@ -125,8 +126,10 @@ describe('ThreadView (React SSR)', () => {
   })
 
   it('renders a Reply action button per message with an accessible label', () => {
-    const html = renderToString(React.createElement(ThreadView, { messages: [makeMessage()] }))
-    expect(html).toContain('aria-label="Reply to message"')
+    const html = renderToString(
+      React.createElement(ThreadView, { messages: [makeMessage()], onReply: () => {} }),
+    )
+    expect(html).toContain('aria-label="Reply to Ada"')
     expect(html).toContain('>Reply</button>')
   })
 

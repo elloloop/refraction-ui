@@ -26,8 +26,10 @@ import {
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
-  files: DiffFile[]
+  files?: DiffFile[]
+  /** The text before the change; without it, the active file's own */
   original?: string
+  /** The text after the change; without it, the active file's own */
   modified?: string
   language?: string
   /** `dark` draws in the dark palette of the theme; `light` in the palette of the page */
@@ -43,9 +45,9 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
 }
 
 const {
-  files,
-  original = '',
-  modified = '',
+  files = [],
+  original,
+  modified,
   language,
   theme = 'dark',
   viewMode = 'side-by-side',
@@ -71,7 +73,7 @@ const api = createDiffViewer({
 
 const activeFile = files[activeFileIndex]
 
-const unified = computeDiffLines(original, modified)
+const unified = computeDiffLines(original ?? activeFile?.original ?? '', modified ?? activeFile?.modified ?? '')
 const rows = pairDiffLines(unified)
 // Every number column is as wide as the longest number in it.
 const gutter = `width: ${Math.max(3, String(unified.length).length + 1)}ch`
@@ -90,7 +92,7 @@ const signs = { same: ' ', add: '+', del: '-' } as const
   {/* Main area: sidebar + diff content */}
   <div class="flex min-h-0 flex-1">
     {/* File sidebar */}
-    {showSidebar && (
+    {showSidebar && files.length > 0 && (
       <div
         data-rfr-diff-viewer-sidebar
         class={sidebarVariants({ theme })}
@@ -151,7 +153,7 @@ const signs = { same: ' ', add: '+', del: '-' } as const
       )}
 
       {/* Diff display */}
-      <div class="min-h-0 flex-1 overflow-auto py-2" data-rfr-diff-viewer-content>
+      <div dir="ltr" class="min-h-0 flex-1 overflow-auto py-2" data-rfr-diff-viewer-content>
         {viewMode === 'side-by-side' ? (
           <div class="grid min-h-full min-w-full grid-cols-2">
             {(['original', 'modified'] as const).map((side) => (
@@ -202,11 +204,11 @@ const signs = { same: ' ', add: '+', del: '-' } as const
   </div>
 
   {/* Status bar */}
-  {showStatusBar && (
+  {showStatusBar && (files.length > 0 || statusBarTitle || statusBarStatus) && (
     <div class={statusBarVariants({ theme })}>
       {statusBarTitle && <span>{statusBarTitle}</span>}
       {activeFile && <span class="min-w-0 truncate">{activeFile.path}</span>}
-      <span class="ml-auto">
+      <span class="ms-auto">
         +{api.totalAdditions()} -{api.totalDeletions()}
       </span>
       {statusBarStatus && <span>{statusBarStatus}</span>}

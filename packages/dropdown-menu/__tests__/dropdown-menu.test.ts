@@ -8,7 +8,11 @@ import {
   menuSeparatorClass,
   menuShortcutClass,
   menuTokens,
+  dropdownMenuIndicatorClass,
   dropdownMenuItemVariants,
+  menuCheckClass,
+  menuCheckRowClass,
+  menuInsetClass,
   dropdownMenuTokens,
 } from '../src/dropdown-menu.styles.js'
 
@@ -306,11 +310,11 @@ describe('dropdown menu styles', () => {
 describe('a destructive item', () => {
   const classes = dropdownMenuItemVariants({ variant: 'destructive' })
 
-  it('reads what every menu reads, and two properties of its own with the fallbacks it declares', () => {
+  it('reads what every menu reads, and a few properties of its own with the fallbacks it declares', () => {
     expect(dropdownMenuTokens.tokens).toMatchObject(menuTokens.tokens)
     const own = Object.entries(dropdownMenuTokens.tokens).filter(([name]) => !(name in menuTokens.tokens))
-    expect(own.map(([name]) => name)).toEqual(['destructive-fg', 'destructive-bg-active'])
-    for (const [, token] of own) expect(classes).toContain(`var(${token.variable},${token.fallback})`)
+    expect(own.map(([name]) => name)).toEqual(['destructive-fg', 'destructive-bg-active', 'indicator-fg'])
+    for (const [, token] of own) expect(`${classes} ${dropdownMenuIndicatorClass}`).toContain(`var(${token.variable},${token.fallback})`)
   })
 
   it('keeps its tone while it is active, and leaves the other items as they were', () => {
@@ -318,6 +322,13 @@ describe('a destructive item', () => {
     expect(classes).toContain('data-[variant=destructive]:data-[highlighted]:text-[color:var(--rfr-dropdown-menu-destructive-fg,')
     expect(dropdownMenuItemVariants()).toBe(menuItemVariants())
   })
+})
+
+it('names sides by where the text starts, so a menu turns round with the page', () => {
+  const classes = [dropdownMenuItemVariants({ inset: 'true' }), menuCheckRowClass, menuCheckClass, dropdownMenuIndicatorClass, menuLabelClass, menuShortcutClass]
+  const names = classes.flatMap((list) => list.split(' '))
+  expect(names.filter((name) => /^(left|right|pl|pr|ml|mr|text-left|text-right)(-|$)/.test(name))).toEqual([])
+  expect(dropdownMenuItemVariants({ inset: 'true' })).toContain(menuInsetClass)
 })
 
 describe('menuTokens', () => {

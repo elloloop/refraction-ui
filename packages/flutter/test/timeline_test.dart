@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
@@ -196,6 +197,75 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('side by side, events share the width, or scroll', (
+    tester,
+  ) async {
+    Widget timeline(double width, {RefractionTimelineStyle? style}) => themed(
+      RefractionTimeline(
+        items: events,
+        orientation: RefractionTimelineOrientation.horizontal,
+        style: style,
+      ),
+      width: width,
+    );
+    double step() =>
+        tester.getCenter(find.text('Packed')).dx -
+        tester.getCenter(find.text('Ordered')).dx;
+
+    await tester.pumpWidget(timeline(700));
+    expect(step(), 175);
+    await tester.pumpWidget(timeline(300));
+    expect(step(), 120);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(
+      timeline(300, style: const RefractionTimelineStyle(itemWidth: 160)),
+    );
+    expect(step(), 160);
+  });
+
+  testWidgets('draws some events your way and the others as usual', (
+    tester,
+  ) async {
+    for (final orientation in RefractionTimelineOrientation.values) {
+      await tester.pumpWidget(
+        themed(
+          RefractionTimeline(
+            items: events,
+            orientation: orientation,
+            renderItem: (context, item, index, isLast) => index == 1
+                ? const Text('Mine')
+                : RefractionTimelineItem(
+                    item: item,
+                    previous: index == 0 ? null : events[index - 1],
+                    isLast: isLast,
+                    orientation: orientation,
+                  ),
+          ),
+          width: 700,
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.text('Mine'), findsOneWidget);
+      expect(find.text('Packed'), findsNothing);
+      expect(find.text('Delivered'), findsOneWidget);
+    }
+  });
+
+  testWidgets('tells a screen reader your name for the list', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      themed(
+        const RefractionTimeline(items: events, semanticLabel: 'Your order'),
+      ),
+    );
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Your order')).role,
+      SemanticsRole.list,
+    );
+    expect(find.bySemanticsLabel('Timeline'), findsNothing);
+    semantics.dispose();
+  });
+
   testWidgets('a style beats the theme style, which beats the tokens', (
     tester,
   ) async {
@@ -248,5 +318,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(ink(), plain.colors.foreground);
     expect(look(tester.widget(marker())).color, plain.colors.primary);
+  });
+
+  test('gap is the old name of markerGap', () {
+    // ignore: deprecated_member_use_from_same_package
+    const old = RefractionTimelineStyle(gap: 20);
+    expect(old.markerGap, 20);
+    expect(const RefractionTimelineStyle().merge(old).markerGap, 20);
   });
 }

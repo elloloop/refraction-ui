@@ -26,7 +26,7 @@ void main() {
           ThemeData.light(),
           RefractionThemeData.light(),
         ),
-        surfaceSize: const Size(400, 400),
+        surfaceSize: const Size(400, 560),
       );
 
       await screenMatchesGolden(
@@ -42,7 +42,7 @@ void main() {
           ThemeData.dark(),
           RefractionThemeData.dark(),
         ),
-        surfaceSize: const Size(400, 400),
+        surfaceSize: const Size(400, 560),
       );
 
       await screenMatchesGolden(

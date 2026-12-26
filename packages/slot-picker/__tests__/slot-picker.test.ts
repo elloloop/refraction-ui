@@ -55,6 +55,10 @@ describe('createSlotPicker', () => {
     expect(ariaProps['aria-label']).toBe('Pick a time')
   })
 
+  it('is named in the words of the page', () => {
+    expect(createSlotPicker({ time: 'Uhrzeit wählen' }).ariaProps['aria-label']).toBe('Uhrzeit wählen')
+  })
+
   it('returns a data-component attribute', () => {
     const { dataAttributes } = createSlotPicker()
     expect(dataAttributes['data-component']).toBe('slot-picker')

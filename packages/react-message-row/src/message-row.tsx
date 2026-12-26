@@ -40,6 +40,7 @@ import {
   messageRowDestructiveActionClass,
   messageRowMenuItemVariants,
   messageRowMenuIconClass,
+  messageRowHeldAnchorClass,
   type MessageRowActionDescriptor,
   type MessageRowHighlightPhase,
   type MessageRowPoint,
@@ -72,6 +73,8 @@ export interface MessageRowProps
   body?: React.ReactNode
   /** Same sender, close in time: hide avatar and name, show the time on hover / focus. */
   continuation?: boolean
+  /** The reader's own message: the row stands at the end of the line, and its toolbar at the start. */
+  outgoing?: boolean
   /** Reply preview shown above the body. */
   quote?: React.ReactNode
   /** Delivery / read status shown after the body. */
@@ -91,11 +94,12 @@ export interface MessageRowProps
   /** Plain click / tap on the row (not on a control, not after selecting text). Enter when the row is focused. */
   onTap?: () => void
   /**
-   * Press and hold with a finger or a pen, without moving. A held mouse button is
-   * a text selection, never a long-press. Not fired on tombstones.
+   * Press and hold with a finger or a pen, without moving. It takes the place of
+   * the menu with all the `actions`, which opens there otherwise. A held mouse
+   * button is a text selection, never a long-press. Not fired on tombstones.
    */
   onLongPress?: () => void
-  /** Hold time in ms before `onLongPress` fires. Defaults to 500. */
+  /** Hold time in ms before that. Defaults to 500. */
   longPressDelay?: number
   /** Jump target: highlight that fades out (static under reduced motion). */
   highlighted?: boolean
@@ -194,7 +198,7 @@ function isSelectionBlockingToolbar(body: HTMLElement | null, toolbar: HTMLEleme
 function useMessageRowPress(options: {
   rowRef: React.RefObject<HTMLDivElement | null>
   bodyRef: React.RefObject<HTMLDivElement | null>
-  onLongPress: (() => void) | undefined
+  onLongPress: ((point: MessageRowPoint) => void) | undefined
   delayMs: number
 }) {
   const { rowRef, bodyRef, onLongPress, delayMs } = options
@@ -244,7 +248,8 @@ function useMessageRowPress(options: {
     longPressFiredRef.current = false
     clearTimer()
     if (!row || event.button !== PRIMARY_BUTTON || !isInsideRowDom(row, event.target)) return
-    startRef.current = { x: event.clientX, y: event.clientY }
+    const point = { x: event.clientX, y: event.clientY }
+    startRef.current = point
     startedInBodyRef.current = isInsideRowDom(bodyRef.current, event.target)
     setPressing(true)
     if (!onLongPressRef.current || !isMessageRowLongPressPointer(event.pointerType)) return
@@ -252,7 +257,7 @@ function useMessageRowPress(options: {
     timerRef.current = setTimeout(() => {
       timerRef.current = null
       longPressFiredRef.current = true
-      onLongPressRef.current?.()
+      onLongPressRef.current?.(point)
     }, delayMs)
   }
 
@@ -332,7 +337,8 @@ function useRovingToolbar(toolbarRef: React.RefObject<HTMLDivElement | null>) {
     const list = items()
     const current = list.indexOf(event.target as HTMLElement)
     if (current === -1) return
-    const next = getNextMessageRowToolbarIndex(current, event.key, list.length)
+    const direction = getComputedStyle(event.currentTarget).direction === 'rtl' ? 'rtl' : 'ltr'
+    const next = getNextMessageRowToolbarIndex(current, event.key, list.length, direction)
     if (next === current) return
     event.preventDefault()
     activeIndexRef.current = next
@@ -353,9 +359,32 @@ function MoreGlyph() {
   )
 }
 
+/** Actions as the rows of a menu. */
+function MessageRowMenu({ actions, ...props }: React.ComponentProps<typeof DropdownMenuContent> & { actions: MessageRowAction[] }) {
+  return (
+    <DropdownMenuContent {...props}>
+      {actions.map((action, index) => (
+        <DropdownMenuItem
+          key={`${action.label}-${index}`}
+          data-destructive={action.destructive ? '' : undefined}
+          data-variant={action.destructive ? 'destructive' : undefined}
+          className={messageRowMenuItemVariants({ destructive: action.destructive ? 'true' : 'false' })}
+          onSelect={action.onSelected}
+        >
+          <span aria-hidden="true" className={messageRowMenuIconClass}>
+            {action.icon}
+          </span>
+          {action.label}
+        </DropdownMenuItem>
+      ))}
+    </DropdownMenuContent>
+  )
+}
+
 interface MessageRowToolbarProps {
   toolbarRef: React.RefObject<HTMLDivElement | null>
   visible: boolean
+  outgoing: boolean
   label: string
   leading: React.ReactNode
   inline: MessageRowAction[]
@@ -369,6 +398,7 @@ interface MessageRowToolbarProps {
 function MessageRowToolbar({
   toolbarRef,
   visible,
+  outgoing,
   label,
   leading,
   inline,
@@ -397,7 +427,7 @@ function MessageRowToolbar({
           key={`${action.label}-${index}`}
           icon={action.icon}
           label={action.label}
-          size="sm"
+          size="xs"
           data-destructive={action.destructive ? '' : undefined}
           className={action.destructive ? messageRowDestructiveActionClass : undefined}
           onClick={action.onSelected}
@@ -406,24 +436,9 @@ function MessageRowToolbar({
       {overflow.length > 0 && (
         <DropdownMenu open={menuOpen} onOpenChange={onMenuOpenChange}>
           <DropdownMenuTrigger asChild>
-            <IconButton icon={moreActionsIcon} label={moreActionsLabel} size="sm" />
+            <IconButton icon={moreActionsIcon} label={moreActionsLabel} size="xs" />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {overflow.map((action, index) => (
-              <DropdownMenuItem
-                key={`${action.label}-${index}`}
-                data-destructive={action.destructive ? '' : undefined}
-                data-variant={action.destructive ? 'destructive' : undefined}
-                className={messageRowMenuItemVariants({ destructive: action.destructive ? 'true' : 'false' })}
-                onSelect={action.onSelected}
-              >
-                <span aria-hidden="true" className={messageRowMenuIconClass}>
-                  {action.icon}
-                </span>
-                {action.label}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
+          <MessageRowMenu actions={overflow} align={outgoing ? 'start' : 'end'} />
         </DropdownMenu>
       )}
     </div>
@@ -438,7 +453,8 @@ function MessageRowToolbar({
  * stays selectable and readable in browse mode. The toolbar (quick-reaction
  * slot + actions, extras in a "More actions" menu) appears on hover and when
  * focus is inside the row, is one Tab stop with arrow-key roving, and steps
- * aside while text is being selected. `onTap`, `onLongPress` and the native
+ * aside while text is being selected. A finger that is held opens a menu with
+ * all the actions, or calls `onLongPress`. That, `onTap` and the native
  * `onContextMenu` are row-level gestures; controls inside the row keep their
  * own clicks. Logic and styles come from `@refraction-ui/message-row`.
  */
@@ -449,6 +465,7 @@ export const MessageRow = React.forwardRef<HTMLDivElement, MessageRowProps>(func
     timestamp,
     body,
     continuation = false,
+    outgoing = false,
     quote,
     status,
     footer,
@@ -504,13 +521,17 @@ export const MessageRow = React.forwardRef<HTMLDivElement, MessageRowProps>(func
   const [focusWithin, setFocusWithin] = React.useState(false)
   const [menuOpen, setMenuOpen] = React.useState(false)
 
-  const { inline, overflow } = partitionMessageRowActions(tombstone ? [] : actions, maxInlineActions)
+  /** Where a finger was held, while the menu that opened there is open. */
+  const [held, setHeld] = React.useState<MessageRowPoint | null>(null)
+
+  const available = tombstone ? [] : (actions ?? [])
+  const { inline, overflow } = partitionMessageRowActions(available, maxInlineActions)
   const hasToolbar = !tombstone && (inline.length > 0 || overflow.length > 0 || toolbarLeading != null)
 
   const press = useMessageRowPress({
     rowRef,
     bodyRef,
-    onLongPress: tombstone ? undefined : onLongPress,
+    onLongPress: tombstone ? undefined : (onLongPress ?? (available.length > 0 ? setHeld : undefined)),
     delayMs: resolveMessageRowLongPressDelay(longPressDelay),
   })
   const armed = hasToolbar && (hovered || focusWithin || menuOpen || press.pressing)
@@ -592,7 +613,7 @@ export const MessageRow = React.forwardRef<HTMLDivElement, MessageRowProps>(func
     if (!open) setHovered(rowRef.current?.matches(':hover') ?? false)
   }
 
-  const api = createMessageRow({ continuation, tombstone, highlightPhase, active, toolbarVisible })
+  const api = createMessageRow({ continuation, tombstone, outgoing, highlightPhase, active, toolbarVisible })
   const gutter = getMessageRowAvatarGutter(avatarSize)
   const hasEditedLabel = !tombstone && editedLabel != null
   const labelProps = semanticLabel
@@ -620,7 +641,7 @@ export const MessageRow = React.forwardRef<HTMLDivElement, MessageRowProps>(func
       {...labelProps}
       {...api.dataAttributes}
       tabIndex={tabIndex ?? (onTap ? 0 : undefined)}
-      className={cn(messageRowVariants({ active: active ? 'true' : 'false' }), className)}
+      className={cn(messageRowVariants({ active: active ? 'true' : 'false', outgoing: outgoing ? 'true' : 'false' }), className)}
       onClick={handleClick}
       onKeyDown={handleKeyDown}
       onContextMenu={handleContextMenu}
@@ -694,6 +715,7 @@ export const MessageRow = React.forwardRef<HTMLDivElement, MessageRowProps>(func
         <MessageRowToolbar
           toolbarRef={toolbarRef}
           visible={toolbarVisible}
+          outgoing={outgoing}
           label={toolbarLabel}
           leading={toolbarLeading}
           inline={inline}
@@ -703,6 +725,14 @@ export const MessageRow = React.forwardRef<HTMLDivElement, MessageRowProps>(func
           moreActionsLabel={moreActionsLabel}
           moreActionsIcon={moreActionsIcon ?? <MoreGlyph />}
         />
+      )}
+      {held && available.length > 0 && (
+        <DropdownMenu open onOpenChange={() => setHeld(null)}>
+          <DropdownMenuTrigger asChild>
+            <span aria-hidden="true" className={messageRowHeldAnchorClass} style={{ left: held.x, top: held.y }} />
+          </DropdownMenuTrigger>
+          <MessageRowMenu actions={available} aria-label={toolbarLabel} />
+        </DropdownMenu>
       )}
     </div>
   )

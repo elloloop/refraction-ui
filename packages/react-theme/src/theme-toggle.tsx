@@ -6,14 +6,16 @@ import {
   themeToggleCheckClass,
   themeToggleGroupClass,
   themeToggleItemVariants,
+  themeToggleLabels,
   themeToggleMenuClass,
   themeToggleMenuItemClass,
   themeToggleRootClass,
   themeToggleTriggerClass,
   type ThemeIcon,
   type ThemeMode,
+  type ThemeToggleLabels,
 } from '@refraction-ui/theme'
-import { cn } from '@refraction-ui/shared'
+import { cn, directionOf } from '@refraction-ui/shared'
 import { useTheme } from './theme-provider.js'
 
 function Icon({ className, children }: { className?: string; children: React.ReactNode }) {
@@ -63,19 +65,27 @@ export interface ThemeToggleProps {
   className?: string
   /** 'dropdown' shows a menu, 'segmented' shows inline buttons */
   variant?: 'dropdown' | 'segmented'
+  /** Translated strings. */
+  labels?: Partial<ThemeToggleLabels>
+}
+
+interface LookProps {
+  className?: string
+  labels: ThemeToggleLabels
 }
 
 /** Lets a visitor choose light, dark or what their system says. Needs a `ThemeProvider` above it. */
-export function ThemeToggle({ className, variant = 'segmented' }: ThemeToggleProps) {
-  return variant === 'segmented' ? <SegmentedToggle className={className} /> : <DropdownToggle className={className} />
+export function ThemeToggle({ className, variant = 'segmented', labels }: ThemeToggleProps) {
+  const Look = variant === 'segmented' ? SegmentedToggle : DropdownToggle
+  return <Look className={className} labels={{ ...themeToggleLabels, ...labels }} />
 }
 
-function SegmentedToggle({ className }: { className?: string }) {
+function SegmentedToggle({ className, labels }: LookProps) {
   const { mode, setMode } = useTheme()
 
   // One tab stop, the chosen segment; the arrow keys move the choice and the focus together.
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    const next = themeModeForKey(mode, event.key)
+    const next = themeModeForKey(mode, event.key, { rtl: directionOf(event.currentTarget) === 'rtl' })
     if (!next) return
     event.preventDefault()
     setMode(next)
@@ -83,14 +93,14 @@ function SegmentedToggle({ className }: { className?: string }) {
   }
 
   return (
-    <div role="radiogroup" aria-label="Theme" className={cn(themeToggleGroupClass, className)} onKeyDown={handleKeyDown}>
-      {themeModes.map(({ value, label, icon }) => (
+    <div role="radiogroup" aria-label={labels.theme} className={cn(themeToggleGroupClass, className)} onKeyDown={handleKeyDown}>
+      {themeModes.map(({ value, icon }) => (
         <button
           key={value}
           type="button"
           role="radio"
           aria-checked={mode === value}
-          aria-label={label}
+          aria-label={labels[value]}
           tabIndex={mode === value ? 0 : -1}
           data-mode={value}
           className={themeToggleItemVariants({ checked: mode === value ? 'true' : 'false' })}
@@ -103,7 +113,7 @@ function SegmentedToggle({ className }: { className?: string }) {
   )
 }
 
-function DropdownToggle({ className }: { className?: string }) {
+function DropdownToggle({ className, labels }: LookProps) {
   const { mode, setMode } = useTheme()
   const [open, setOpen] = React.useState(false)
   const triggerRef = React.useRef<HTMLButtonElement>(null)
@@ -120,7 +130,7 @@ function DropdownToggle({ className }: { className?: string }) {
       <button
         ref={triggerRef}
         type="button"
-        aria-label="Toggle theme"
+        aria-label={labels.toggle}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -130,8 +140,8 @@ function DropdownToggle({ className }: { className?: string }) {
         {icons[themeModes.find(({ value }) => value === mode)?.icon ?? 'monitor']}
       </button>
       {open && (
-        <div ref={menuRef} id={menuId} role="menu" aria-label="Theme" className={themeToggleMenuClass}>
-          {themeModes.map(({ value, label, icon }) => (
+        <div ref={menuRef} id={menuId} role="menu" aria-label={labels.theme} className={themeToggleMenuClass}>
+          {themeModes.map(({ value, icon }) => (
             <button
               key={value}
               type="button"
@@ -146,7 +156,7 @@ function DropdownToggle({ className }: { className?: string }) {
               }}
             >
               {icons[icon]}
-              {label}
+              {labels[value]}
               <Icon className={themeToggleCheckClass}>
                 <path d="M20 6 9 17l-5-5" />
               </Icon>

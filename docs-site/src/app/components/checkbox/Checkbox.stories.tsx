@@ -81,6 +81,20 @@ export const Everything: Story = {
   ),
 }
 
+/** Terms that nobody agreed to, ticked and not. */
+export const Invalid: Story = {
+  render: () => (
+    <div className="flex items-center gap-8 text-sm">
+      {states.map(([name, checked]) => (
+        <label key={name} className="flex items-center gap-2">
+          <Checkbox aria-invalid checked={checked} />
+          {name}
+        </label>
+      ))}
+    </div>
+  ),
+}
+
 /** A brand's own checkbox, from custom properties alone. */
 export const Branded: Story = {
   render: () => (

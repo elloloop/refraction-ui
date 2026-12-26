@@ -39,7 +39,20 @@ describe('CommandInput (React)', () => {
 
   it('gives the field its placeholder, which the empty field shows', () => {
     const html = renderToString(<CommandInput placeholder="Message the team" />)
-    expect(html).toMatch(/role="textbox"[^>]*empty:before:content-\[attr\(placeholder\)\][^>]*placeholder="Message the team"/)
+    expect(html).toMatch(/role="textbox"[^>]* placeholder="Message the team"[^>]*empty:before:content-\[attr\(placeholder\)\]/)
+  })
+
+  it('tells a screen reader its placeholder, and that it takes several lines', () => {
+    const html = renderToString(<CommandInput placeholder="Message the team" />)
+    expect(html).toContain('aria-placeholder="Message the team"')
+    expect(html).toContain('aria-multiline="true"')
+  })
+
+  it('cannot be typed in while disabled', () => {
+    const html = renderToString(<CommandInput disabled />)
+    expect(html).toContain('contentEditable="false"')
+    expect(html).toContain('aria-disabled="true"')
+    expect(renderToString(<CommandInput />)).not.toContain(' aria-disabled=')
   })
 
   it('does not render the controlled value during SSR (applied on mount)', () => {

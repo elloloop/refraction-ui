@@ -33,6 +33,7 @@ const items = connectItems((await Astro.slots.render('default')) ?? '', value, d
 
 <script>
   import { radioCircleVariants, radioDotClass } from '@refraction-ui/radio'
+  import { nextChoice } from '@refraction-ui/shared'
 
   /** Puts the look of the new state in place of that of the old one. */
   function swap(el: HTMLElement, before: string, after: string) {
@@ -100,26 +101,19 @@ const items = connectItems((await Astro.slots.render('default')) ?? '', value, d
 
     group.addEventListener('keydown', (e) => {
       const target = e.target as HTMLElement
-      if (!target.hasAttribute('data-rfr-radio-item')) return
+      if (!target.hasAttribute('data-rfr-radio-item') || e.ctrlKey || e.metaKey || e.altKey) return
 
       const allItems = items().filter((i) => !i.disabled)
       const currentIndex = allItems.indexOf(target as HTMLButtonElement)
       if (currentIndex === -1) return
 
-      let nextIndex = -1
-      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
-        e.preventDefault()
-        nextIndex = (currentIndex + 1) % allItems.length
-      } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
-        e.preventDefault()
-        nextIndex = (currentIndex - 1 + allItems.length) % allItems.length
-      }
-
-      if (nextIndex >= 0) {
-        const nextItem = allItems[nextIndex]
-        nextItem.focus()
-        selectItem(nextItem)
-      }
+      const rtl = getComputedStyle(group).direction === 'rtl'
+      const nextIndex = nextChoice(e.key, currentIndex, allItems.length, { rtl })
+      if (nextIndex === undefined) return
+      e.preventDefault()
+      if (nextIndex === currentIndex) return
+      allItems[nextIndex].focus()
+      selectItem(allItems[nextIndex])
     })
   })
 

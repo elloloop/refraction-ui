@@ -12,7 +12,7 @@ const mobileNavProps = [
   {
     name: 'onOpenChange',
     type: '(open: boolean) => void',
-    description: 'Called when the open state should change (trigger click, Escape key).',
+    description: 'Called when the open state should change: the button, a chosen link or the Escape key.',
   },
   {
     name: 'defaultOpen',
@@ -97,7 +97,8 @@ export default function MobileNavPage() {
           <code className="text-xs bg-muted px-1 rounded-sm">MobileNavContent</code>, and{' '}
           <code className="text-xs bg-muted px-1 rounded-sm">MobileNavLink</code> inside the root{' '}
           <code className="text-xs bg-muted px-1 rounded-sm">MobileNav</code>. Mark the link to the current page with{' '}
-          <code className="text-xs bg-muted px-1 rounded-sm">aria-current=&quot;page&quot;</code>.
+          <code className="text-xs bg-muted px-1 rounded-sm">aria-current=&quot;page&quot;</code>. A chosen link closes
+          the menu.
         </p>
         <MobileNavExamples section="basic" />
       </section>
@@ -119,8 +120,8 @@ export default function MobileNavPage() {
         <p className="text-sm text-muted-foreground">
           Drive the open state yourself with{' '}
           <code className="text-xs bg-muted px-1 rounded-sm">open</code> and{' '}
-          <code className="text-xs bg-muted px-1 rounded-sm">onOpenChange</code> for example to close the menu when a
-          link is clicked.
+          <code className="text-xs bg-muted px-1 rounded-sm">onOpenChange</code>, for example to dim the page while the
+          menu is open.
         </p>
         <MobileNavExamples section="controlled" />
       </section>

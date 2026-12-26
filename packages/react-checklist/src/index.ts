@@ -5,4 +5,9 @@ export {
   checklistBoxVariants,
   checklistItemVariants,
   checklistLabelVariants,
+  checklistContainerClass,
+  checklistListClass,
+  checklistLabelWrapClass,
+  checklistDescriptionClass,
+  checklistProgressClass,
 } from '@refraction-ui/checklist'

@@ -1,24 +1,33 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+
+import '../internal/chart_layout.dart';
 import '../internal/chart_look.dart';
+import '../internal/chart_tooltip.dart';
+import '../internal/funnel_math.dart';
+import '../internal/interactive_chart.dart';
 import '../internal/series_line_chart_math.dart';
+import '../theme/refraction_colors.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
-/// The look of [RefractionLineChart], [RefractionBarChart] and
-/// [RefractionPieChart]. What a field leaves out comes from the theme's tokens.
+/// The look of [RefractionLineChart], [RefractionBarChart],
+/// [RefractionHistogram], [RefractionScatterPlot] and [RefractionPieChart].
+/// What a field leaves out comes from the theme's tokens; a text style is laid
+/// over the one they give.
 ///
 /// The colour of the data is [RefractionColors.chart1], or the one the chart
-/// or its data give.
+/// or its data give. A pie takes its slices from all five chart colours.
 class RefractionChartsStyle
     extends RefractionComponentStyle<RefractionChartsStyle> {
   /// The gridlines. Defaults to [RefractionColors.borderSubtle].
   final Color? gridColor;
 
-  /// The line at zero.
+  /// The line at zero, and the marks along an axis.
   final Color? baselineColor;
 
-  /// The thickness of the gridlines and the line at zero.
+  /// The thickness of gridlines, zero line and the outline of the tooltip.
   final double? borderWidth;
 
   /// The thickness of a line that shows data. Defaults to 2.
@@ -37,13 +46,38 @@ class RefractionChartsStyle
   /// The corners of a bar. By default those at its free end are round.
   final BorderRadius? barBorderRadius;
 
-  /// The names under the bars. Defaults to `caption` in
-  /// [RefractionColors.mutedForeground].
+  /// The names under the bars and the numbers along the axes. Defaults to
+  /// `caption` in [RefractionColors.mutedForeground].
   final TextStyle? axisStyle;
 
   /// The disc of a pie with nothing to show. Defaults to
   /// [RefractionColors.muted].
   final Color? emptyColor;
+
+  /// Behind the tooltip. Defaults to [RefractionColors.popover].
+  final Color? tooltipColor;
+
+  /// The outline of the tooltip. Defaults to [RefractionColors.border].
+  final Color? tooltipBorderColor;
+
+  /// The corners of the tooltip.
+  final BorderRadius? tooltipBorderRadius;
+
+  /// The shadow of the tooltip.
+  final List<BoxShadow>? tooltipShadow;
+
+  /// The room around the content of the tooltip.
+  final EdgeInsetsGeometry? tooltipPadding;
+
+  /// The label and the value in the tooltip.
+  final TextStyle? tooltipStyle;
+
+  /// The name of the series in the tooltip.
+  final TextStyle? tooltipNameStyle;
+
+  /// The ring while the chart has the keyboard. Defaults to
+  /// [RefractionColors.ring].
+  final Color? focusRingColor;
 
   /// Creates a style. Everything is optional.
   const RefractionChartsStyle({
@@ -57,6 +91,14 @@ class RefractionChartsStyle
     this.barBorderRadius,
     this.axisStyle,
     this.emptyColor,
+    this.tooltipColor,
+    this.tooltipBorderColor,
+    this.tooltipBorderRadius,
+    this.tooltipShadow,
+    this.tooltipPadding,
+    this.tooltipStyle,
+    this.tooltipNameStyle,
+    this.focusRingColor,
   });
 
   @override
@@ -73,13 +115,22 @@ class RefractionChartsStyle
       barBorderRadius: barBorderRadius ?? other.barBorderRadius,
       axisStyle: other.axisStyle?.merge(axisStyle) ?? axisStyle,
       emptyColor: emptyColor ?? other.emptyColor,
+      tooltipColor: tooltipColor ?? other.tooltipColor,
+      tooltipBorderColor: tooltipBorderColor ?? other.tooltipBorderColor,
+      tooltipBorderRadius: tooltipBorderRadius ?? other.tooltipBorderRadius,
+      tooltipShadow: tooltipShadow ?? other.tooltipShadow,
+      tooltipPadding: tooltipPadding ?? other.tooltipPadding,
+      tooltipStyle: other.tooltipStyle?.merge(tooltipStyle) ?? tooltipStyle,
+      tooltipNameStyle:
+          other.tooltipNameStyle?.merge(tooltipNameStyle) ?? tooltipNameStyle,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
     );
   }
 }
 
 /// What a chart is drawn with, once style, theme style and tokens are joined.
 typedef _Look = ({
-  Color series,
+  RefractionColors colors,
   Color grid,
   Color baseline,
   double borderWidth,
@@ -88,8 +139,8 @@ typedef _Look = ({
   Color pointBorder,
   double pointBorderWidth,
   BorderRadius barRadius,
-  TextStyle axis,
-  double labelGap,
+  ChartAxisText text,
+  TextDirection textDirection,
   Color empty,
 });
 
@@ -98,7 +149,7 @@ _Look _lookOf(BuildContext context, RefractionChartsStyle? own) {
   final colors = theme.colors;
   final style = RefractionComponentStyle.resolve(context, own);
   return (
-    series: colors.chart1,
+    colors: colors,
     grid: style?.gridColor ?? colors.borderSubtle,
     baseline: style?.baselineColor ?? chartBaselineColor(theme),
     borderWidth: style?.borderWidth ?? chartRuleWidth(theme),
@@ -109,45 +160,66 @@ _Look _lookOf(BuildContext context, RefractionChartsStyle? own) {
     barRadius:
         style?.barBorderRadius ??
         BorderRadius.vertical(
-          top: Radius.circular(math.min(4, theme.radiusSm)),
+          top: Radius.circular(math.min(4, theme.radiusMd)),
         ),
-    // A painter does not take the font around it over by itself.
-    axis: DefaultTextStyle.of(context).style
-        .merge(
-          theme.resolvedTypography.caption.copyWith(
-            color: colors.mutedForeground,
-          ),
-        )
-        .merge(style?.axisStyle),
-    labelGap: theme.spacingSm,
+    text: ChartAxisText(
+      DefaultTextStyle.of(context).style
+          .merge(
+            theme.resolvedTypography.caption.copyWith(
+              color: colors.mutedForeground,
+              fontFeatures: chartFigures,
+            ),
+          )
+          .merge(style?.axisStyle),
+      MediaQuery.textScalerOf(context),
+    ),
+    textDirection: Directionality.maybeOf(context) ?? TextDirection.ltr,
     empty: style?.emptyColor ?? colors.muted,
   );
 }
 
-/// The drawing itself, with a name for a screen reader where it has one.
-Widget _drawing(
-  EdgeInsetsGeometry padding,
-  String? semanticLabel,
-  CustomPainter painter, {
-  String? semanticValue,
+/// The drawing itself, which shows a value under the pointer. A chart whose
+/// data have names, [named], is described to a screen reader without a
+/// [semanticLabel] too.
+Widget _interactive(
+  BuildContext context, {
+  required ChartPainter painter,
+  required EdgeInsetsGeometry padding,
+  required String? semanticLabel,
+  required RefractionChartsStyle? style,
+  bool named = false,
 }) {
-  final drawing = Padding(
+  final theme = context.refractionTheme;
+  final colors = theme.colors;
+  final resolved = RefractionComponentStyle.resolve(context, style);
+  return InteractiveChart(
+    painter: painter,
     padding: padding,
-    child: CustomPaint(size: Size.infinite, painter: painter),
+    semanticLabel: semanticLabel,
+    described: named || semanticLabel != null,
+    look: (
+      pointBorder: resolved?.pointBorderColor ?? colors.card,
+      pointBorderWidth: resolved?.pointBorderWidth ?? chartPointBorderWidth,
+      tooltip: ChartTooltipLook.of(
+        theme,
+        borderWidth: resolved?.borderWidth ?? chartRuleWidth(theme),
+        color: resolved?.tooltipColor,
+        borderColor: resolved?.tooltipBorderColor,
+        borderRadius: resolved?.tooltipBorderRadius,
+        shadow: resolved?.tooltipShadow,
+        padding: resolved?.tooltipPadding,
+        style: resolved?.tooltipStyle,
+        nameStyle: resolved?.tooltipNameStyle,
+      ),
+      focusRing: resolved?.focusRingColor ?? colors.ring,
+      focusRingWidth: theme.focusRingWidth,
+      focusRingRadius: BorderRadius.circular(theme.radiusSm),
+    ),
   );
-  return semanticLabel == null && semanticValue == null
-      ? drawing
-      : Semantics(
-          container: true,
-          image: true,
-          label: semanticLabel,
-          value: semanticValue,
-          child: drawing,
-        );
 }
 
-/// The values that have a gridline: a fifth of the range apart, or round
-/// numbers on both sides of zero where that lies within.
+/// The values that have a gridline in a chart without numbers: a fifth of the
+/// range apart, or round numbers on both sides of zero where that lies within.
 List<double> _gridValues(double min, double max) {
   if (min < 0 && max > 0) {
     return [
@@ -158,15 +230,274 @@ List<double> _gridValues(double min, double max) {
   return [for (var i = 0; i <= 5; i++) min + (max - min) * i / 5];
 }
 
-void _paintGrid(Canvas canvas, Size size, _Look look, double min, double max) {
-  for (final value in _gridValues(min, max)) {
-    final y = size.height * (max - value) / (max - min);
-    canvas.drawLine(
-      Offset(0, y),
-      Offset(size.width, y),
-      chartRule(value == 0 ? look.baseline : look.grid, look.borderWidth),
+/// The range of [values], unless its ends are given. One value alone sits in
+/// the middle of it.
+({double min, double max}) _rangeOf(
+  Iterable<double> values, [
+  double? from,
+  double? to,
+]) {
+  final min = from ?? (values.isEmpty ? 0.0 : values.reduce(math.min));
+  final max = to ?? (values.isEmpty ? 1.0 : values.reduce(math.max));
+  return min == max ? (min: min - 1, max: max + 1) : (min: min, max: max);
+}
+
+/// A number or a name along an axis, at its value.
+typedef _Tick = ({double value, String text});
+
+/// The ends of an axis, and what stands along it.
+typedef _Axis = ({double min, double max, List<_Tick> ticks});
+
+/// An axis in round numbers. Without data there is nothing they could be of.
+_Axis _roundAxis(ChartScale scale, {required bool empty}) => (
+  min: scale.min,
+  max: scale.max,
+  ticks: [
+    for (final tick in scale.ticks)
+      (
+        value: tick,
+        text: empty ? '' : groupThousands(tick, decimals: scale.decimals),
+      ),
+  ],
+);
+
+/// Where the plot of a chart is in its drawing, with the numbers around it.
+class _Frame {
+  /// The room between the plot and the numbers on its left.
+  static const double _besideGap = 8;
+
+  /// The room between the plot, or the marks under it, and the text there.
+  static const double _belowGap = 2;
+
+  /// The least room between two texts under the plot.
+  static const double _textGap = 12;
+
+  /// How long the marks under the plot are.
+  static const double _markLength = 4;
+
+  final Size size;
+  final Rect plot;
+  final _Axis x;
+  final _Axis y;
+
+  /// The ticks of both axes that have room for their text.
+  final List<_Tick> across;
+  final List<_Tick> up;
+
+  const _Frame._(this.size, this.plot, this.x, this.y, this.across, this.up);
+
+  /// Lays out a drawing of [size], where the height of the plot decides on [y],
+  /// and its width on [x]. The text under the plot has [marks] above it.
+  factory _Frame(
+    Size size,
+    ChartAxisText text, {
+    required _Axis Function(double height) y,
+    required _Axis Function(double width) x,
+    required bool hasTextBeside,
+    required bool hasTextBelow,
+    bool marks = true,
+  }) {
+    final line = text.measure('0').height;
+    final above = hasTextBeside ? line / 2 : 0.0;
+    final below = hasTextBelow
+        ? (marks ? _markLength : 0) + _belowGap + line
+        : above;
+    // In a very low chart the data matter more than the text around them.
+    if (above + below > size.height / 2) {
+      return _Frame._(
+        size,
+        Offset.zero & size,
+        x(size.width),
+        y(size.height),
+        const [],
+        const [],
+      );
+    }
+    final yAxis = y(size.height - above - below);
+    final widest = yAxis.ticks.fold(
+      0.0,
+      (width, tick) => math.max(width, text.measure(tick.text).width),
+    );
+    final left = widest == 0
+        ? 0.0
+        : math.min(widest + _besideGap, size.width / 2);
+    final plot = Rect.fromLTRB(left, above, size.width, size.height - below);
+    final xAxis = x(plot.width);
+    List<_Tick> fitting(
+      _Axis axis,
+      LabelSpan Function(double at, String text) span,
+      double gap,
+    ) {
+      // From the lower end of the axis, wherever the caller put a tick.
+      double at(_Tick tick) => (tick.value - axis.min) / (axis.max - axis.min);
+      final inside = [
+        for (final tick in axis.ticks)
+          if (at(tick) >= -1e-9 && at(tick) <= 1 + 1e-9) tick,
+      ]..sort((a, b) => at(a).compareTo(at(b)));
+      final shown = fittingLabels([
+        for (final tick in inside) span(at(tick), tick.text),
+      ], gap: gap);
+      return [for (final i in shown) inside[i]];
+    }
+
+    return _Frame._(
+      size,
+      plot,
+      xAxis,
+      yAxis,
+      fitting(xAxis, (at, name) {
+        final width = text.measure(name, maxWidth: size.width).width;
+        return labelSpan(plot.left + at * plot.width, width, size.width);
+      }, _textGap),
+      fitting(yAxis, (at, _) {
+        final middle = at * plot.height;
+        return (start: middle - line / 2, end: middle + line / 2);
+      }, 0),
     );
   }
+
+  double xOf(double value) =>
+      plot.left + plot.width * (value - x.min) / (x.max - x.min);
+
+  double yOf(double value) =>
+      plot.top + plot.height * (y.max - value) / (y.max - y.min);
+
+  /// A line across the plot at each of [values], a stronger one at [baseline].
+  void paintGrid(
+    Canvas canvas,
+    _Look look,
+    Iterable<double> values, {
+    double baseline = 0,
+  }) {
+    for (final value in values) {
+      paintChartRule(
+        canvas,
+        Offset(plot.left, yOf(value)),
+        Offset(plot.right, yOf(value)),
+        color: value == baseline ? look.baseline : look.grid,
+        width: look.borderWidth,
+      );
+    }
+  }
+
+  /// The text beside and under the plot, with [marks] at the latter.
+  void paintText(Canvas canvas, _Look look, {bool marks = true}) {
+    for (final tick in up) {
+      look.text.paint(
+        canvas,
+        tick.text,
+        (text) => Offset(
+          plot.left - _besideGap - text.width,
+          yOf(tick.value) - text.height / 2,
+        ),
+      );
+    }
+    for (final tick in across) {
+      final x = xOf(tick.value);
+      if (marks) {
+        paintChartRule(
+          canvas,
+          Offset(x, plot.bottom),
+          Offset(x, plot.bottom + _markLength),
+          color: look.baseline,
+          width: look.borderWidth,
+        );
+      }
+      look.text.paint(
+        canvas,
+        tick.text,
+        (text) => Offset(
+          labelSpan(x, text.width, size.width).start,
+          size.height - text.height,
+        ),
+        direction: look.textDirection,
+        maxWidth: size.width,
+      );
+    }
+  }
+}
+
+/// Draws a chart whose values stand in a [_Frame].
+abstract class _FramePainter extends ChartPainter {
+  final _Look look;
+
+  _FramePainter(this.look);
+
+  Size? _framed;
+  late _Frame _frame;
+
+  /// The frame for [size], worked out once for each.
+  _Frame frame(Size size) {
+    if (size != _framed) {
+      _frame = layout(size);
+      _framed = size;
+    }
+    return _frame;
+  }
+
+  _Frame layout(Size size);
+}
+
+/// A bar between zero and the value of its free end.
+typedef _Bar = ({double middle, double end});
+
+/// Bars that stand on the zero line of [frame], or hang from it with their
+/// rounded end down.
+void _paintBars(
+  Canvas canvas,
+  _Frame frame,
+  List<_Bar> bars, {
+  required double width,
+  required BorderRadius radius,
+  required Color Function(int index) color,
+}) {
+  final hanging = BorderRadius.only(
+    topLeft: radius.bottomLeft,
+    topRight: radius.bottomRight,
+    bottomLeft: radius.topLeft,
+    bottomRight: radius.topRight,
+  );
+  final zero = frame.yOf(0);
+  for (final (i, bar) in bars.indexed) {
+    final end = frame.yOf(bar.end);
+    if (end == zero) continue;
+    canvas.drawRRect(
+      (end < zero ? radius : hanging).toRRect(
+        Rect.fromLTRB(
+          frame.xOf(bar.middle) - width / 2,
+          math.min(end, zero),
+          frame.xOf(bar.middle) + width / 2,
+          math.max(end, zero),
+        ),
+      ),
+      Paint()..color = color(i),
+    );
+  }
+}
+
+/// The free ends of [bars]. Anywhere over or under a bar finds it, however low
+/// it is.
+List<ChartPlace> _barPlaces(_Frame frame, List<_Bar> bars, double width) => [
+  for (final bar in bars)
+    (
+      at: Offset(frame.xOf(bar.middle), frame.yOf(bar.end)),
+      reach: Size(width / 2, frame.plot.height),
+    ),
+];
+
+/// A number along an axis of a chart.
+@immutable
+class RefractionChartTick {
+  /// Where it stands.
+  final double value;
+
+  /// What it says. The [value], with commas between the thousands, by default.
+  final String? label;
+
+  /// Creates a tick.
+  const RefractionChartTick(this.value, [this.label]);
+
+  _Tick get _tick => (value: value, text: label ?? groupedValueText(value));
 }
 
 /// A single data point for Refraction charts.
@@ -177,10 +508,13 @@ class RefractionChartDataPoint {
   /// The value.
   final double y;
 
-  /// The colour of the bar. That of the chart by default.
+  /// The colour of the bar or the point. That of the chart by default. A
+  /// [RefractionLineChart] has one colour.
   final Color? color;
 
-  /// The name under the bar. A [RefractionLineChart] draws no text.
+  /// What this is the value of: the name under a bar, and what the tooltip and
+  /// a screen reader say before the value. A [RefractionLineChart] says [x]
+  /// without it.
   final String? label;
 
   /// Creates a point.
@@ -192,10 +526,17 @@ class RefractionChartDataPoint {
   });
 }
 
+bool _anyNamed(Iterable<String?> labels) =>
+    labels.any((label) => label != null && label.isNotEmpty);
+
 /// A line over numbers on both axes.
 ///
-/// It takes all the room it is given, so give it a height. It draws no text:
-/// see [RefractionSeriesLineChart] for lines with axes, a legend and a tooltip.
+/// It takes all the room it is given, so give it a height. It has no text of
+/// its own: [xTicks] and [yTicks] put numbers along the axes, and a pointer, a
+/// tap or the arrow keys show the value of a point. For several lines on one
+/// scale with a legend, see [RefractionSeriesLineChart].
+///
+/// Like every chart it runs from left to right, in a right-to-left page too.
 class RefractionLineChart extends StatelessWidget {
   /// The points, in the order the line runs through them.
   final List<RefractionChartDataPoint> data;
@@ -212,6 +553,12 @@ class RefractionLineChart extends StatelessWidget {
   /// The top. The largest [RefractionChartDataPoint.y] by default.
   final double? maxY;
 
+  /// The numbers under the plot, as many as fit. None by default.
+  final List<RefractionChartTick>? xTicks;
+
+  /// The numbers beside the plot, each with a gridline. None by default.
+  final List<RefractionChartTick>? yTicks;
+
   /// The line. Defaults to [RefractionColors.chart1].
   final Color? lineColor;
 
@@ -225,12 +572,24 @@ class RefractionLineChart extends StatelessWidget {
   final bool showDots;
 
   /// Whether the area between the line and zero is filled.
+  final bool area;
+
+  /// Whether the area between the line and zero is filled.
+  @Deprecated('Use area')
   final bool fillArea;
+
+  /// What the line is of. It is said with its values.
+  final String? name;
+
+  /// Writes a value in the tooltip and for a screen reader. At most two
+  /// decimals by default, and more for a number below one.
+  final String Function(double value)? formatValue;
 
   /// The room around the chart.
   final EdgeInsetsGeometry padding;
 
-  /// What the chart shows, for a screen reader.
+  /// What the chart shows, for a screen reader. With it, or with labels in
+  /// [data], the values are read too, and the keyboard gets to them.
   final String? semanticLabel;
 
   /// The look of this chart. What it leaves out comes from the
@@ -245,88 +604,137 @@ class RefractionLineChart extends StatelessWidget {
     this.maxX,
     this.minY,
     this.maxY,
+    this.xTicks,
+    this.yTicks,
     this.lineColor,
     this.lineWidth,
     this.showGrid = true,
     this.showDots = false,
-    this.fillArea = false,
+    this.area = false,
+    @Deprecated('Use area') this.fillArea = false,
+    this.name,
+    this.formatValue,
     this.padding = const EdgeInsets.all(16.0),
     this.semanticLabel,
     this.style,
   });
 
   @override
-  Widget build(BuildContext context) => _drawing(
-    padding,
-    semanticLabel,
-    _LineChartPainter(this, _lookOf(context, style)),
+  Widget build(BuildContext context) => _interactive(
+    context,
+    painter: _LineChartPainter(this, _lookOf(context, style)),
+    padding: padding,
+    semanticLabel: semanticLabel,
+    style: style,
+    named: _anyNamed(data.map((point) => point.label)),
   );
 }
 
-class _LineChartPainter extends CustomPainter {
+class _LineChartPainter extends _FramePainter {
   final RefractionLineChart chart;
-  final _Look look;
 
-  _LineChartPainter(this.chart, this.look);
+  _LineChartPainter(this.chart, super.look);
+
+  late final _x = _rangeOf(chart.data.map((e) => e.x), chart.minX, chart.maxX);
+  late final _y = _rangeOf(chart.data.map((e) => e.y), chart.minY, chart.maxY);
+  late final _color = chart.lineColor ?? look.colors.chart1;
+
+  /// The points that the bounds do not leave out.
+  late final _shown = [
+    for (final point in chart.data)
+      if (_holds(_x, point.x) && _holds(_y, point.y)) point,
+  ];
+
+  static bool _holds(({double min, double max}) range, double value) {
+    final at = (value - range.min) / (range.max - range.min);
+    return at >= -1e-9 && at <= 1 + 1e-9;
+  }
+
+  @override
+  late final List<ChartMark> marks = [
+    for (final point in _shown)
+      (
+        color: _color,
+        name: chart.name,
+        label: point.label ?? groupedValueText(point.x),
+        value: (chart.formatValue ?? groupedValueText)(point.y),
+      ),
+  ];
+
+  @override
+  List<ChartPlace> places(Size size) {
+    final frame = this.frame(size);
+    return [
+      for (final point in _shown)
+        (
+          at: Offset(frame.xOf(point.x), frame.yOf(point.y)),
+          reach: const Size.square(chartPointRadius),
+        ),
+    ];
+  }
+
+  static List<_Tick> _ticks(List<RefractionChartTick>? ticks) => [
+    for (final tick in ticks ?? const <RefractionChartTick>[]) tick._tick,
+  ];
+
+  @override
+  _Frame layout(Size size) => _Frame(
+    size,
+    look.text,
+    x: (_) => (min: _x.min, max: _x.max, ticks: _ticks(chart.xTicks)),
+    y: (_) => (min: _y.min, max: _y.max, ticks: _ticks(chart.yTicks)),
+    hasTextBelow: chart.xTicks?.isNotEmpty ?? false,
+    hasTextBeside: chart.yTicks?.isNotEmpty ?? false,
+  );
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
-    final data = chart.data;
-    if (data.isEmpty) {
-      if (chart.showGrid) _paintGrid(canvas, size, look, 0, 1);
-      return;
-    }
-
-    var minX = chart.minX ?? data.map((e) => e.x).reduce(math.min);
-    var maxX = chart.maxX ?? data.map((e) => e.x).reduce(math.max);
-    var minY = chart.minY ?? data.map((e) => e.y).reduce(math.min);
-    var maxY = chart.maxY ?? data.map((e) => e.y).reduce(math.max);
-    if (minX == maxX) {
-      minX -= 1;
-      maxX += 1;
-    }
-    if (minY == maxY) {
-      minY -= 1;
-      maxY += 1;
-    }
-    double up(double value) => size.height * (maxY - value) / (maxY - minY);
-    if (chart.showGrid) _paintGrid(canvas, size, look, minY, maxY);
-
-    final points = [
-      for (final point in data)
-        Offset(size.width * (point.x - minX) / (maxX - minX), up(point.y)),
-    ];
-    final color = chart.lineColor ?? look.series;
-    final width = chart.lineWidth ?? look.lineWidth;
-    final plot = Offset.zero & size;
-
-    // What the given bounds leave out does not run over the chart's neighbours.
-    canvas.save();
-    canvas.clipRect(plot.inflate(width / 2));
-    final line = Path()..addPolygon(points, false);
-    if (chart.fillArea) {
-      final base = up(0.0.clamp(math.min(minY, maxY), math.max(minY, maxY)));
-      canvas.drawPath(
-        Path.from(line)
-          ..lineTo(points.last.dx, base)
-          ..lineTo(points.first.dx, base)
-          ..close(),
-        chartArea(color, look.areaOpacity, plot, base),
+    final frame = this.frame(size);
+    if (chart.showGrid) {
+      frame.paintGrid(
+        canvas,
+        look,
+        chart.yTicks == null
+            ? _gridValues(_y.min, _y.max)
+            : frame.up.map((tick) => tick.value),
       );
     }
-    canvas.drawPath(line, chartStroke(color, width));
+    frame.paintText(canvas, look);
+    if (chart.data.isEmpty) return;
+
+    final width = chart.lineWidth ?? look.lineWidth;
+    final run = [
+      for (final point in chart.data)
+        Offset(frame.xOf(point.x), frame.yOf(point.y)),
+    ];
+    // What the given bounds leave out does not run over the chart's neighbours.
+    canvas.save();
+    canvas.clipRect(frame.plot.inflate(width / 2));
+    // ignore: deprecated_member_use_from_same_package
+    if (chart.area || chart.fillArea) {
+      final zero = 0.0
+          .clamp(math.min(_y.min, _y.max), math.max(_y.min, _y.max))
+          .toDouble();
+      paintChartArea(
+        canvas,
+        [run],
+        color: _color,
+        opacity: look.areaOpacity,
+        base: frame.yOf(zero),
+      );
+    }
+    paintChartLine(canvas, [run], color: _color, width: width);
     canvas.restore();
 
     // A line through one point would not show.
-    if (!chart.showDots && points.length > 1) return;
-    for (final point in points) {
-      if (!plot.inflate(0.5).contains(point)) continue;
+    if (!chart.showDots && run.length > 1) return;
+    for (final place in places(size)) {
       paintChartPoint(
         canvas,
-        point,
+        place.at,
         radius: math.max(chartPointRadius, width * 1.5),
-        color: color,
+        color: _color,
         borderColor: look.pointBorder,
         borderWidth: look.pointBorderWidth,
       );
@@ -342,24 +750,46 @@ class _LineChartPainter extends CustomPainter {
 ///
 /// It takes all the room it is given, so give it a height. The bars have their
 /// [RefractionChartDataPoint.label] under them, as many as fit: every second
-/// or third one where there are many.
+/// or third one where there are many. A pointer, a tap or the arrow keys show
+/// the value of a bar.
+///
+/// Like every chart it runs from left to right, in a right-to-left page too.
 class RefractionBarChart extends StatelessWidget {
   /// One point for each bar, from left to right.
   final List<RefractionChartDataPoint> data;
 
-  /// The top. The largest [RefractionChartDataPoint.y] by default.
+  /// The bottom, which is never above zero. The smallest
+  /// [RefractionChartDataPoint.y] by default.
+  final double? minY;
+
+  /// The top, which is never below zero. The largest
+  /// [RefractionChartDataPoint.y] by default.
   final double? maxY;
+
+  /// The numbers beside the plot, each with a gridline. None by default.
+  final List<RefractionChartTick>? yTicks;
 
   /// The bars without a colour of their own. Defaults to
   /// [RefractionColors.chart1].
   final Color? barColor;
 
   /// The least room between two bars. Many bars in little room have less, so
-  /// that a bar is never narrower than the gap beside it.
-  final double barSpacing;
+  /// that a bar is never narrower than the gap beside it. By default the bars
+  /// take a little less than two thirds of the room, at most 40 each.
+  final double? barSpacing;
 
   /// Whether there are lines across the values.
   final bool showGrid;
+
+  /// Whether the names of the bars show under them.
+  final bool showLabels;
+
+  /// What the bars are of. It is said with their values.
+  final String? name;
+
+  /// Writes a value in the tooltip and for a screen reader. At most two
+  /// decimals by default, and more for a number below one.
+  final String Function(double value)? formatValue;
 
   /// The corners of a bar. By default those of [style], and then the upper two
   /// are round.
@@ -368,7 +798,8 @@ class RefractionBarChart extends StatelessWidget {
   /// The room around the chart.
   final EdgeInsetsGeometry padding;
 
-  /// What the chart shows, for a screen reader.
+  /// What the chart shows, for a screen reader. With it, or with labels in
+  /// [data], the values are read too, and the keyboard gets to them.
   final String? semanticLabel;
 
   /// The look of this chart. What it leaves out comes from the
@@ -379,182 +810,459 @@ class RefractionBarChart extends StatelessWidget {
   const RefractionBarChart({
     super.key,
     required this.data,
+    this.minY,
     this.maxY,
+    this.yTicks,
     this.barColor,
-    this.barSpacing = 8.0,
+    this.barSpacing,
     this.showGrid = true,
+    this.showLabels = true,
+    this.name,
+    this.formatValue,
     this.borderRadius,
     this.padding = const EdgeInsets.all(16.0),
     this.semanticLabel,
     this.style,
   });
 
-  /// A screen reader reads all of it at once, so it has an end.
-  static const int _mostRead = 50;
-
-  /// The names with their values, as a screen reader cannot see the bars.
-  String? get _semanticValue {
-    final named = [
-      for (final point in data)
-        if (point.label case final label? when label.isNotEmpty)
-          '$label: ${chartValueText(point.y)}',
-    ];
-    if (named.isEmpty) return null;
-    return [
-      ...named.take(_mostRead),
-      if (named.length > _mostRead) '…',
-    ].join('; ');
-  }
-
   @override
-  Widget build(BuildContext context) => _drawing(
-    padding,
-    semanticLabel,
-    _BarChartPainter(
-      this,
-      _lookOf(context, style),
-      MediaQuery.textScalerOf(context),
-      Directionality.of(context),
-    ),
-    semanticValue: _semanticValue,
+  Widget build(BuildContext context) => _interactive(
+    context,
+    painter: _BarChartPainter(this, _lookOf(context, style)),
+    padding: padding,
+    semanticLabel: semanticLabel,
+    style: style,
+    named: _anyNamed(data.map((point) => point.label)),
   );
 }
 
-class _BarChartPainter extends CustomPainter {
-  /// A wider bar looks like a block, not like a value.
-  static const double maxBarWidth = 40;
-
-  /// The least room between two names.
-  static const double nameGap = 8;
-
+class _BarChartPainter extends _FramePainter {
   final RefractionBarChart chart;
-  final _Look look;
-  final TextScaler textScaler;
-  final TextDirection textDirection;
 
-  _BarChartPainter(this.chart, this.look, this.textScaler, this.textDirection);
+  _BarChartPainter(this.chart, super.look);
+
+  /// Bars stand on zero, so the plot always holds it.
+  late final ({double min, double max}) _y = () {
+    final values = chart.data.map((point) => point.y);
+    final min = math.min(0.0, chart.minY ?? values.fold<double>(0, math.min));
+    final max = math.max(0.0, chart.maxY ?? values.fold<double>(0, math.max));
+    return (min: min, max: min == max ? 1.0 : max);
+  }();
+
+  /// The middle of each bar and how wide they are, once the frame is laid out.
+  late List<double> _centers;
+  late double _barWidth;
+
+  Color _color(int index) =>
+      chart.data[index].color ?? chart.barColor ?? look.colors.chart1;
+
+  @override
+  late final List<ChartMark> marks = [
+    for (final (i, point) in chart.data.indexed)
+      (
+        color: _color(i),
+        name: chart.name,
+        label: point.label,
+        value: (chart.formatValue ?? groupedValueText)(point.y),
+      ),
+  ];
+
+  @override
+  _Frame layout(Size size) {
+    final names = [
+      if (chart.showLabels)
+        for (final (i, point) in chart.data.indexed)
+          if (point.label case final label? when label.isNotEmpty) (i, label),
+    ];
+    return _Frame(
+      size,
+      look.text,
+      y: (_) => (
+        min: _y.min,
+        max: _y.max,
+        ticks: [
+          for (final tick in chart.yTicks ?? const <RefractionChartTick>[])
+            tick._tick,
+        ],
+      ),
+      x: (width) {
+        final (:centers, :barWidth) = barBands(
+          chart.data.length,
+          width,
+          chart.barSpacing,
+        );
+        _barWidth = barWidth;
+        _centers = centers;
+        return (
+          min: 0,
+          max: width,
+          ticks: [
+            for (final (i, name) in names) (value: centers[i], text: name),
+          ],
+        );
+      },
+      hasTextBelow: names.isNotEmpty,
+      hasTextBeside: chart.yTicks?.isNotEmpty ?? false,
+      marks: false,
+    );
+  }
+
+  List<_Bar> get _bars => [
+    for (final (i, point) in chart.data.indexed)
+      (middle: _centers[i], end: point.y.clamp(_y.min, _y.max)),
+  ];
+
+  @override
+  List<ChartPlace> places(Size size) {
+    final frame = this.frame(size);
+    return _barPlaces(frame, _bars, _barWidth);
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
-    final names = [
-      for (final (i, point) in chart.data.indexed)
-        if (point.label case final label? when label.isNotEmpty)
-          (
-            bar: i,
-            text: TextPainter(
-              text: TextSpan(text: label, style: look.axis),
-              textDirection: textDirection,
-              textScaler: textScaler,
-              maxLines: 1,
-              ellipsis: '…',
-            )..layout(maxWidth: size.width),
-          ),
-    ];
-    final tallest = names.fold(0.0, (h, name) => math.max(h, name.text.height));
-    final room = names.isEmpty ? 0.0 : tallest + look.labelGap;
-    // In a very low chart the bars matter more than their names.
-    final fits = room <= size.height / 2;
-    final plot = Size(size.width, size.height - (fits ? room : 0));
-    _paintBars(canvas, plot);
-    if (fits) _paintNames(canvas, plot, names);
-    for (final name in names) {
-      name.text.dispose();
-    }
-  }
-
-  ({double gap, double band}) _bands(double width) {
-    final count = chart.data.length;
-    final gap = math.min(chart.barSpacing, width / (2 * count - 1));
-    return (gap: gap, band: (width - gap * (count - 1)) / count);
-  }
-
-  void _paintNames(
-    Canvas canvas,
-    Size plot,
-    List<({int bar, TextPainter text})> names,
-  ) {
-    if (names.isEmpty) return;
-    final (:gap, :band) = _bands(plot.width);
-    // Under the middle of its bar, and never past the edge of the chart.
-    final starts = [
-      for (final name in names)
-        (name.bar * (band + gap) + (band - name.text.width) / 2)
-            .clamp(0.0, math.max(0.0, plot.width - name.text.width))
-            .toDouble(),
-    ];
-    bool meet(List<int> drawn) {
-      for (var i = 1; i < drawn.length; i++) {
-        final before = drawn[i - 1];
-        final end = starts[before] + names[before].text.width;
-        if (starts[drawn[i]] < end + nameGap) return true;
-      }
-      return false;
-    }
-
-    var every = 1;
-    var drawn = thinnedIndices(names.length, every);
-    while (meet(drawn)) {
-      drawn = thinnedIndices(names.length, ++every);
-    }
-    for (final i in drawn) {
-      names[i].text.paint(
+    final frame = this.frame(size);
+    if (chart.showGrid) {
+      frame.paintGrid(
         canvas,
-        Offset(starts[i], plot.height + look.labelGap),
+        look,
+        chart.yTicks == null
+            ? _gridValues(_y.min, _y.max)
+            : frame.up.map((tick) => tick.value),
       );
     }
+    _paintBars(
+      canvas,
+      frame,
+      _bars,
+      width: _barWidth,
+      radius: chart.borderRadius ?? look.barRadius,
+      color: _color,
+    );
+    frame.paintText(canvas, look, marks: false);
   }
 
-  void _paintBars(Canvas canvas, Size size) {
-    final data = chart.data;
-    var top =
-        chart.maxY ??
-        data.fold<double>(0, (highest, point) => math.max(highest, point.y));
-    final bottom = data.fold<double>(
-      0,
-      (lowest, point) => math.min(lowest, point.y),
-    );
-    top = math.max(top, 0);
-    if (top == bottom) top = 1;
-    if (chart.showGrid) _paintGrid(canvas, size, look, bottom, top);
-    if (data.isEmpty) return;
+  @override
+  bool shouldRepaint(_BarChartPainter oldDelegate) =>
+      chart != oldDelegate.chart || look != oldDelegate.look;
+}
 
-    final (:gap, :band) = _bands(size.width);
-    final width = math.min(band, maxBarWidth);
-    final radius = chart.borderRadius ?? look.barRadius;
-    // A bar below zero hangs from the zero line, its rounded end down.
-    final hanging = BorderRadius.only(
-      topLeft: radius.bottomLeft,
-      topRight: radius.bottomRight,
-      bottomLeft: radius.topLeft,
-      bottomRight: radius.topRight,
-    );
-    double up(double value) => size.height * (top - value) / (top - bottom);
-    final zero = up(0);
-    for (final (i, point) in data.indexed) {
-      final end = up(math.min(point.y, top));
-      if (end == zero) continue;
-      final left = i * (band + gap) + (band - width) / 2;
-      canvas.drawRRect(
-        (end < zero ? radius : hanging).toRRect(
-          Rect.fromLTRB(
-            left,
-            math.min(end, zero),
-            left + width,
-            math.max(end, zero),
-          ),
+/// How often the values of [data] lie between one number and the next, in bars
+/// with the numbers along both axes.
+///
+/// It takes all the room it is given, so give it a height. A pointer, a tap or
+/// the arrow keys show what a bar counts.
+///
+/// ```dart
+/// SizedBox(
+///   height: 240,
+///   child: RefractionHistogram(
+///     semanticLabel: 'Response times in milliseconds',
+///     data: durations,
+///     bins: 12,
+///   ),
+/// )
+/// ```
+class RefractionHistogram extends StatelessWidget {
+  /// The values, in any order.
+  final List<double> data;
+
+  /// Into how many bars the range of the values is cut. Values that are all the
+  /// same are one bar.
+  final int bins;
+
+  /// The bars. Defaults to [RefractionColors.chart1].
+  final Color? barColor;
+
+  /// The room around the chart.
+  final EdgeInsetsGeometry padding;
+
+  /// What the chart shows, for a screen reader. With it the counts are read
+  /// too, and the keyboard gets to them.
+  final String? semanticLabel;
+
+  /// The look of this chart. What it leaves out comes from the
+  /// [RefractionChartsStyle] of the theme, and then from its tokens.
+  final RefractionChartsStyle? style;
+
+  /// Creates a histogram.
+  const RefractionHistogram({
+    super.key,
+    required this.data,
+    this.bins = 10,
+    this.barColor,
+    this.padding = const EdgeInsets.all(16.0),
+    this.semanticLabel,
+    this.style,
+  }) : assert(bins > 0, 'bins must be more than 0');
+
+  @override
+  Widget build(BuildContext context) => _interactive(
+    context,
+    painter: _HistogramPainter(this, _lookOf(context, style)),
+    padding: padding,
+    semanticLabel: semanticLabel,
+    style: style,
+  );
+}
+
+class _HistogramPainter extends _FramePainter {
+  final RefractionHistogram chart;
+
+  _HistogramPainter(this.chart, super.look);
+
+  late final _bins = histogramBins(chart.data, chart.bins);
+  late final _empty = chart.data.isEmpty;
+
+  /// Whether all values are the same: one bar in the middle.
+  late final _single = _bins.first.start == _bins.last.end;
+
+  late final Color _color = chart.barColor ?? look.colors.chart1;
+
+  /// The numbers between the bars.
+  late final List<String> _edges = () {
+    final decimals = edgeDecimals(_bins.first.end - _bins.first.start);
+    return [
+      for (final edge in [
+        for (final bin in _bins) bin.start,
+        if (!_single) _bins.last.end,
+      ])
+        groupThousands(edge, decimals: decimals),
+    ];
+  }();
+
+  @override
+  late final List<ChartMark> marks = [
+    if (!_empty)
+      for (final (i, bin) in _bins.indexed)
+        (
+          color: _color,
+          name: null,
+          label: _single ? _edges.single : '${_edges[i]} – ${_edges[i + 1]}',
+          value: groupThousands(bin.count),
         ),
-        Paint()..color = point.color ?? chart.barColor ?? look.series,
+  ];
+
+  late final List<_Bar> _bars = [
+    if (!_empty)
+      for (final (i, bin) in _bins.indexed)
+        (middle: i + 0.5, end: bin.count.toDouble()),
+  ];
+
+  /// Next to each other, with a little room between them.
+  double _barWidth(_Frame frame) {
+    final band = frame.plot.width / _bins.length;
+    return _single
+        ? math.min(maxBarWidth, band)
+        : math.max(band / 2, band - markGap);
+  }
+
+  @override
+  _Frame layout(Size size) => _Frame(
+    size,
+    look.text,
+    y: (height) => _roundAxis(
+      fittingScale(
+        0,
+        _bins.map((bin) => bin.count).reduce(math.max).toDouble(),
+        length: height,
+        room: (_) => look.text.measure('0').height,
+        integers: true,
+      ),
+      empty: _empty,
+    ),
+    x: (_) => (
+      min: 0,
+      max: _bins.length.toDouble(),
+      ticks: [
+        if (!_empty)
+          for (final (i, edge) in _edges.indexed)
+            (value: _single ? 0.5 : i.toDouble(), text: edge),
+      ],
+    ),
+    hasTextBelow: true,
+    hasTextBeside: true,
+  );
+
+  @override
+  List<ChartPlace> places(Size size) {
+    final frame = this.frame(size);
+    return _barPlaces(frame, _bars, _barWidth(frame));
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final frame = this.frame(size);
+    frame.paintGrid(canvas, look, frame.y.ticks.map((tick) => tick.value));
+    frame.paintText(canvas, look);
+    _paintBars(
+      canvas,
+      frame,
+      _bars,
+      width: _barWidth(frame),
+      radius: look.barRadius,
+      color: (_) => _color,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_HistogramPainter oldDelegate) =>
+      chart != oldDelegate.chart || look != oldDelegate.look;
+}
+
+/// Points over two numbers each, with round numbers along both axes.
+///
+/// It takes all the room it is given, so give it a height. A pointer, a tap or
+/// the arrow keys show the two numbers of a point.
+///
+/// ```dart
+/// SizedBox(
+///   height: 240,
+///   child: RefractionScatterPlot(
+///     semanticLabel: 'Price by floor area',
+///     data: const [
+///       RefractionChartDataPoint(x: 42, y: 310, label: 'Mill Lane 3'),
+///       RefractionChartDataPoint(x: 65, y: 450, label: 'High Street 12'),
+///     ],
+///   ),
+/// )
+/// ```
+class RefractionScatterPlot extends StatelessWidget {
+  /// The points. The arrow keys go through them in this order.
+  final List<RefractionChartDataPoint> data;
+
+  /// Half the width of a point.
+  final double pointRadius;
+
+  /// The points without a colour of their own. Defaults to
+  /// [RefractionColors.chart1].
+  final Color? pointColor;
+
+  /// The room around the chart.
+  final EdgeInsetsGeometry padding;
+
+  /// What the chart shows, for a screen reader. With it, or with labels in
+  /// [data], the values are read too, and the keyboard gets to them.
+  final String? semanticLabel;
+
+  /// The look of this chart. What it leaves out comes from the
+  /// [RefractionChartsStyle] of the theme, and then from its tokens.
+  final RefractionChartsStyle? style;
+
+  /// Creates a scatter plot.
+  const RefractionScatterPlot({
+    super.key,
+    required this.data,
+    this.pointRadius = chartPointRadius,
+    this.pointColor,
+    this.padding = const EdgeInsets.all(16.0),
+    this.semanticLabel,
+    this.style,
+  }) : assert(pointRadius > 0, 'pointRadius must be more than 0');
+
+  @override
+  Widget build(BuildContext context) => _interactive(
+    context,
+    painter: _ScatterPlotPainter(this, _lookOf(context, style)),
+    padding: padding,
+    semanticLabel: semanticLabel,
+    style: style,
+    named: _anyNamed(data.map((point) => point.label)),
+  );
+}
+
+class _ScatterPlotPainter extends _FramePainter {
+  /// The least room between two numbers under the plot.
+  static const double _numberGap = 12;
+
+  final RefractionScatterPlot chart;
+
+  _ScatterPlotPainter(this.chart, super.look);
+
+  Color _color(int index) =>
+      chart.data[index].color ?? chart.pointColor ?? look.colors.chart1;
+
+  @override
+  late final List<ChartMark> marks = [
+    for (final (i, point) in chart.data.indexed)
+      (
+        color: _color(i),
+        name: null,
+        label: point.label,
+        value: '${groupedValueText(point.x)}, ${groupedValueText(point.y)}',
+      ),
+  ];
+
+  @override
+  _Frame layout(Size size) {
+    final empty = chart.data.isEmpty;
+    final x = _rangeOf(chart.data.map((point) => point.x));
+    final y = _rangeOf(chart.data.map((point) => point.y));
+    double widest(ChartScale scale) =>
+        _roundAxis(scale, empty: false).ticks
+            .map((tick) => look.text.measure(tick.text).width)
+            .reduce(math.max) +
+        _numberGap;
+    return _Frame(
+      size,
+      look.text,
+      y: (height) => _roundAxis(
+        fittingScale(
+          y.min,
+          y.max,
+          length: height,
+          room: (_) => look.text.measure('0').height,
+        ),
+        empty: empty,
+      ),
+      x: (width) => _roundAxis(
+        fittingScale(x.min, x.max, length: width, room: widest),
+        empty: empty,
+      ),
+      hasTextBelow: true,
+      hasTextBeside: true,
+    );
+  }
+
+  @override
+  List<ChartPlace> places(Size size) {
+    final frame = this.frame(size);
+    return [
+      for (final point in chart.data)
+        (
+          at: Offset(frame.xOf(point.x), frame.yOf(point.y)),
+          reach: Size.square(chart.pointRadius),
+        ),
+    ];
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final frame = this.frame(size);
+    frame.paintGrid(
+      canvas,
+      look,
+      frame.y.ticks.map((tick) => tick.value),
+      baseline: frame.y.min,
+    );
+    frame.paintText(canvas, look);
+    for (final (i, place) in places(size).indexed) {
+      paintChartPoint(
+        canvas,
+        place.at,
+        radius: chart.pointRadius,
+        color: _color(i),
+        borderColor: look.pointBorder,
+        borderWidth: look.pointBorderWidth,
       );
     }
   }
 
   @override
-  bool shouldRepaint(_BarChartPainter oldDelegate) =>
-      chart != oldDelegate.chart ||
-      look != oldDelegate.look ||
-      textScaler != oldDelegate.textScaler ||
-      textDirection != oldDelegate.textDirection;
+  bool shouldRepaint(_ScatterPlotPainter oldDelegate) =>
+      chart != oldDelegate.chart || look != oldDelegate.look;
 }
 
 /// A single data point for pie charts.
@@ -562,23 +1270,25 @@ class RefractionPieChartDataPoint {
   /// The size of the slice, next to that of the others.
   final double value;
 
-  /// The colour of the slice.
-  final Color color;
+  /// The colour of the slice. By default the theme's chart colours in order,
+  /// and paler ones from the sixth slice on.
+  final Color? color;
 
-  /// The name of the slice.
+  /// The name of the slice, which is said with its value.
   final String? label;
 
   /// Creates a slice.
   const RefractionPieChartDataPoint({
     required this.value,
-    required this.color,
+    this.color,
     this.label,
   });
 }
 
 /// A pie, or a ring with a [holeRadius].
 ///
-/// It takes all the room it is given, so give it a height.
+/// It takes all the room it is given, so give it a height. A pointer, a tap or
+/// the arrow keys show the value of a slice.
 class RefractionPieChart extends StatelessWidget {
   /// The slices, clockwise from the top.
   final List<RefractionPieChartDataPoint> data;
@@ -586,10 +1296,15 @@ class RefractionPieChart extends StatelessWidget {
   /// The size of the hole in the middle.
   final double holeRadius;
 
+  /// Writes a value in the tooltip and for a screen reader. At most two
+  /// decimals by default, and more for a number below one.
+  final String Function(double value)? formatValue;
+
   /// The room around the chart.
   final EdgeInsetsGeometry padding;
 
-  /// What the chart shows, for a screen reader.
+  /// What the chart shows, for a screen reader. With it, or with labels in
+  /// [data], the values are read too, and the keyboard gets to them.
   final String? semanticLabel;
 
   /// The look of this chart. What it leaves out comes from the
@@ -601,38 +1316,91 @@ class RefractionPieChart extends StatelessWidget {
     super.key,
     required this.data,
     this.holeRadius = 0.0,
+    this.formatValue,
     this.padding = const EdgeInsets.all(16.0),
     this.semanticLabel,
     this.style,
   });
 
   @override
-  Widget build(BuildContext context) => _drawing(
-    padding,
-    semanticLabel,
-    _PieChartPainter(this, _lookOf(context, style)),
+  Widget build(BuildContext context) => _interactive(
+    context,
+    painter: _PieChartPainter(this, _lookOf(context, style)),
+    padding: padding,
+    semanticLabel: semanticLabel,
+    style: style,
+    named: _anyNamed(data.map((slice) => slice.label)),
   );
 }
 
-class _PieChartPainter extends CustomPainter {
-  /// What is between two slices.
-  static const double sliceGap = 2;
+class _PieChartPainter extends ChartPainter {
+  /// How far out the middle of a slice is, where there is no hole.
+  static const double _sliceMiddle = 0.65;
 
   final RefractionPieChart chart;
   final _Look look;
 
   _PieChartPainter(this.chart, this.look);
 
+  late final _slices = pieSlices([for (final slice in chart.data) slice.value]);
+
+  Color _color(int index) =>
+      chart.data[index].color ?? chartSliceColor(look.colors, index);
+
+  /// The pie in a drawing of [size], and the hole in it.
+  ({Offset center, double radius, double hole}) _pie(Size size) => (
+    center: size.center(Offset.zero),
+    radius: size.shortestSide / 2,
+    hole: math.max(0, chart.holeRadius),
+  );
+
+  @override
+  late final List<ChartMark> marks = [
+    for (final (i, slice) in chart.data.indexed)
+      (
+        color: _color(i),
+        name: null,
+        label: slice.label,
+        value: (chart.formatValue ?? groupedValueText)(slice.value),
+      ),
+  ];
+
+  @override
+  List<ChartPlace> places(Size size) {
+    final (:center, :radius, :hole) = _pie(size);
+    final middle = hole > 0 ? (radius + hole) / 2 : radius * _sliceMiddle;
+    return [
+      for (final (:start, :sweep) in _slices)
+        (
+          at: center + Offset.fromDirection(start + sweep / 2, middle),
+          reach: Size.zero,
+        ),
+    ];
+  }
+
+  @override
+  int? markAt(Size size, Offset at) {
+    final (:center, :radius, :hole) = _pie(size);
+    final from = at - center;
+    if (from.distance <= radius && from.distance >= hole) {
+      // From the top, as the slices go.
+      final angle =
+          (from.direction + math.pi / 2) % (2 * math.pi) - math.pi / 2;
+      for (final (i, (:start, :sweep)) in _slices.indexed) {
+        if (angle >= start && angle < start + sweep) return i;
+      }
+    }
+    return super.markAt(size, at);
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
-    final radius = size.shortestSide / 2;
-    final hole = math.max(0.0, chart.holeRadius);
+    final (:center, :radius, :hole) = _pie(size);
     if (radius <= 0 || hole >= radius) return;
 
-    final center = size.center(Offset.zero);
     final slices = [
-      for (final slice in chart.data)
-        if (slice.value > 0) slice,
+      for (final (i, slice) in _slices.indexed)
+        if (slice.sweep > 0) (color: _color(i), slice: slice),
     ];
     final paint = Paint();
     // A ring is a thick line through its middle.
@@ -648,26 +1416,20 @@ class _PieChartPainter extends CustomPainter {
       return;
     }
 
-    final total = slices.fold(0.0, (sum, slice) => sum + slice.value);
-    final sweeps = [
-      for (final slice in slices) slice.value / total * 2 * math.pi,
-    ];
     // The gaps are cut out of the slices, so that what is behind shows.
     canvas.saveLayer(Offset.zero & size, Paint());
-    var angle = -math.pi / 2;
-    for (final (i, slice) in slices.indexed) {
+    for (final (:color, :slice) in slices) {
       canvas.drawArc(
         Rect.fromCircle(center: center, radius: middle),
-        angle,
-        sweeps[i],
+        slice.start,
+        slice.sweep,
         hole == 0,
-        paint..color = slice.color,
+        paint..color = color,
       );
-      angle += sweeps[i];
     }
-    for (final (i, sweep) in sweeps.indexed) {
-      final before = sweeps[(i - 1) % sweeps.length];
-      final direction = Offset.fromDirection(angle);
+    for (final (i, (color: _, :slice)) in slices.indexed) {
+      final before = slices[(i - 1) % slices.length].slice.sweep;
+      final direction = Offset.fromDirection(slice.start);
       canvas.drawLine(
         center + direction * math.max(0, hole - 1),
         center + direction * (radius + 1),
@@ -675,11 +1437,10 @@ class _PieChartPainter extends CustomPainter {
           ..blendMode = BlendMode.clear
           // A sliver keeps half its width.
           ..strokeWidth = math.min(
-            sliceGap,
-            radius * math.min(before, sweep) / 2,
+            markGap,
+            radius * math.min(before, slice.sweep) / 2,
           ),
       );
-      angle += sweep;
     }
     canvas.restore();
   }

@@ -1,5 +1,6 @@
 export { useConversation, type UseConversationResult } from './use-conversation.js'
 export { Chat, type ChatProps } from './chat.js'
+export { MessageList, type MessageListItem, type MessageListProps } from './message-list.js'
 export { Composer, type ComposerProps, type SlashCommand, type Mention } from './composer.js'
 
 // Re-export core store, selectors, and types for convenience
@@ -35,6 +36,9 @@ export {
   conversationButtonVariants,
   conversationEntryButtonVariants,
   conversationIconButtonVariants,
+  conversationLineAvatarVariants,
+  conversationLinePartVariants,
+  conversationLineVariants,
   conversationMenuHintVariants,
   conversationMenuIconVariants,
   conversationMenuItemVariants,

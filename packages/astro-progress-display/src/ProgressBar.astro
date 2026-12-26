@@ -1,17 +1,61 @@
 ---
-import { createProgressBar, progressBarFillClass, progressBarVariants } from '@refraction-ui/progress-display'
+import {
+  createProgressBar,
+  progressBarFillClass,
+  progressBarVariants,
+  progressCircleFillClass,
+  progressCircleTrackClass,
+  progressCircleVariants,
+  progressLabelClass,
+  progressRootVariants,
+} from '@refraction-ui/progress-display'
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
   value: number
+  /** Defaults to 100. */
   max?: number
+  /** Defaults to `'md'`. */
   size?: 'sm' | 'md' | 'lg'
+  /** A bar or a circle. Defaults to `'linear'`. */
+  type?: 'linear' | 'circular'
+  /**
+   * What it is the progress of: above a bar, below a circle, and what a screen
+   * reader calls it. Without one, give it an `aria-label`.
+   */
+  label?: string
 }
 
-const { value, max, size, class: className, ...props } = Astro.props
-const { percent, ariaProps } = createProgressBar({ value, max })
+const { value, max, size, type = 'linear', label, class: className, ...props } = Astro.props
+const { percent, circle, ariaProps } = createProgressBar({ value, max })
+const bare = type === 'linear' && label == null
 ---
 
-<div class={cn(progressBarVariants({ size }), className)} {...{ ...ariaProps, ...props }}>
-  <div class={progressBarFillClass} style={`width: ${percent}%`}></div>
-</div>
+{bare ? (
+  <div class={cn(progressBarVariants({ size }), className)} {...{ ...ariaProps, ...props }}>
+    <div class={progressBarFillClass} style={`width: ${percent}%`}></div>
+  </div>
+) : (
+  <div class={cn(progressRootVariants({ type }), className)} {...{ 'aria-label': label, ...ariaProps, ...props }}>
+    {type === 'linear' && <span class={progressLabelClass}>{label}</span>}
+    {type === 'linear' && (
+      <div class={progressBarVariants({ size })}>
+        <div class={progressBarFillClass} style={`width: ${percent}%`}></div>
+      </div>
+    )}
+    {type === 'circular' && (
+      <svg class={progressCircleVariants({ size })} aria-hidden="true" focusable="false">
+        <circle cx="50%" cy="50%" class={progressCircleTrackClass}></circle>
+        <circle
+          cx="50%"
+          cy="50%"
+          pathLength="100"
+          stroke-dasharray={circle.strokeDasharray}
+          stroke-linecap={circle.strokeLinecap}
+          class={progressCircleFillClass}
+        ></circle>
+      </svg>
+    )}
+    {type === 'circular' && label != null && <span class={progressLabelClass}>{label}</span>}
+  </div>
+)}

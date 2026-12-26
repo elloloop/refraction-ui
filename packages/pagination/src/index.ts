@@ -11,5 +11,6 @@ export {
   paginationTokens,
   paginationVariants,
   paginationItemVariants,
+  paginationArrowClass,
   paginationEllipsisClass,
 } from './pagination.styles.js'

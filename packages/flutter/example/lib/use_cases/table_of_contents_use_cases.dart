@@ -4,8 +4,9 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
 @widgetbook.UseCase(name: 'Default', type: RefractionTableOfContents)
 Widget defaultTableOfContents(BuildContext context) {
-  return const RefractionTableOfContents(
-    items: [
+  return RefractionTableOfContents(
+    onActiveIdChange: (_) {},
+    items: const [
       RefractionTocItem(id: 'intro', text: 'Introduction'),
       RefractionTocItem(id: 'usage', text: 'Usage'),
       RefractionTocItem(id: 'api', text: 'API Reference', level: 3),
@@ -16,13 +17,17 @@ Widget defaultTableOfContents(BuildContext context) {
 
 @widgetbook.UseCase(name: 'With Active Item', type: RefractionTableOfContents)
 Widget activeTableOfContents(BuildContext context) {
-  return const RefractionTableOfContents(
-    activeId: 'api',
-    items: [
-      RefractionTocItem(id: 'intro', text: 'Introduction'),
-      RefractionTocItem(id: 'usage', text: 'Usage'),
-      RefractionTocItem(id: 'api', text: 'API Reference', level: 3),
-      RefractionTocItem(id: 'examples', text: 'Examples', level: 3),
-    ],
+  var active = 'api';
+  return StatefulBuilder(
+    builder: (context, setState) => RefractionTableOfContents(
+      activeId: active,
+      onActiveIdChange: (id) => setState(() => active = id),
+      items: const [
+        RefractionTocItem(id: 'intro', text: 'Introduction'),
+        RefractionTocItem(id: 'usage', text: 'Usage'),
+        RefractionTocItem(id: 'api', text: 'API Reference', level: 3),
+        RefractionTocItem(id: 'examples', text: 'Examples', level: 3),
+      ],
+    ),
   );
 }

@@ -61,35 +61,62 @@ const ICON = {
 /* ------------------------------------------------------------------ */
 
 export interface LanguageSelectorProps {
+  /** The language chosen, or a list of them with `multiple`. A new one replaces the choice made in the field. */
   value?: string | string[]
+  /** The one chosen at first, for a field that keeps the choice itself. */
+  defaultValue?: string | string[]
   onValueChange?: (value: string | string[]) => void
   options: LanguageOption[]
   multiple?: boolean
   placeholder?: string
+  /** The height and the text. Defaults to `default`, which is as high as an Input. */
+  size?: 'sm' | 'default' | 'lg'
+  /** Dims the field and keeps its list closed. */
+  disabled?: boolean
   className?: string
   /** Names the field and its list for assistive technology. Defaults to `Language`. */
   'aria-label'?: string
   /** The id of a visible label that names them instead. */
   'aria-labelledby'?: string
+  /** The id of a hint or an error message of the field. */
+  'aria-describedby'?: string
+  /** Shows that the choice is wrong or missing, and tells assistive technology. */
+  'aria-invalid'?: React.AriaAttributes['aria-invalid']
 }
 
-export const LanguageSelector = React.forwardRef<HTMLDivElement, LanguageSelectorProps>(
-  function LanguageSelector({ value: controlledValue, onValueChange, options, multiple = false, placeholder = 'Select language...', className, 'aria-label': ariaLabel = 'Language', 'aria-labelledby': labelledBy }: LanguageSelectorProps, ref) {
-  const initialValues = Array.isArray(controlledValue)
-    ? controlledValue
-    : controlledValue
-      ? [controlledValue]
-      : []
+const toList = (value: string | string[] = []): string[] => (Array.isArray(value) ? value : value ? [value] : [])
 
-  const [selectedValues, setSelectedValues] = React.useState<string[]>(initialValues)
+export const LanguageSelector = React.forwardRef<HTMLDivElement, LanguageSelectorProps>(
+  function LanguageSelector(
+    {
+      value: controlledValue,
+      defaultValue,
+      onValueChange,
+      options,
+      multiple = false,
+      placeholder = 'Select language...',
+      size = 'default',
+      disabled = false,
+      className,
+      'aria-label': ariaLabel = 'Language',
+      'aria-labelledby': labelledBy,
+      'aria-describedby': describedBy,
+      'aria-invalid': invalid,
+    }: LanguageSelectorProps,
+    ref,
+  ) {
+  const [selectedValues, setSelectedValues] = React.useState(() => toList(controlledValue ?? defaultValue))
   // A new `value` from outside replaces the choice made here.
-  const givenValue = JSON.stringify(initialValues)
+  const givenValues = toList(controlledValue)
+  const givenValue = JSON.stringify(givenValues)
   const [lastGivenValue, setLastGivenValue] = React.useState(givenValue)
   if (givenValue !== lastGivenValue) {
     setLastGivenValue(givenValue)
-    setSelectedValues(initialValues)
+    setSelectedValues(givenValues)
   }
   const [isOpen, setIsOpen] = React.useState(false)
+  if (disabled && isOpen) setIsOpen(false)
+  const fromEndRef = React.useRef(false)
   const containerRef = React.useRef<HTMLDivElement | null>(null)
   const triggerRef = React.useRef<HTMLButtonElement>(null)
   const listRef = React.useRef<HTMLUListElement>(null)
@@ -145,6 +172,7 @@ export const LanguageSelector = React.forwardRef<HTMLDivElement, LanguageSelecto
   )
 
   const handleTriggerClick = React.useCallback(() => {
+    fromEndRef.current = false
     setIsOpen((prev) => !prev)
   }, [])
 
@@ -154,10 +182,14 @@ export const LanguageSelector = React.forwardRef<HTMLDivElement, LanguageSelecto
         setIsOpen(false)
       } else if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault()
+        // Not again and again while the key is held.
+        if (e.repeat) return
+        fromEndRef.current = false
         setIsOpen((prev) => !prev)
       } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         if (!isOpen) {
           e.preventDefault()
+          fromEndRef.current = e.key === 'ArrowUp'
           setIsOpen(true)
         }
       }
@@ -167,7 +199,7 @@ export const LanguageSelector = React.forwardRef<HTMLDivElement, LanguageSelecto
 
   useIsomorphicLayoutEffect(() => {
     if (!isOpen || !listRef.current) return
-    return openList(listRef.current, triggerRef.current, () => setIsOpen(false))
+    return openList(listRef.current, triggerRef.current, () => setIsOpen(false), { fromEnd: fromEndRef.current })
   }, [isOpen])
 
   // Click outside to close
@@ -225,7 +257,8 @@ export const LanguageSelector = React.forwardRef<HTMLDivElement, LanguageSelecto
         onKeyDown: (e: React.KeyboardEvent) => {
           if (e.key !== 'Enter' && e.key !== ' ') return
           e.preventDefault()
-          handleToggle(opt.value)
+          // The key that opened the list is often still down.
+          if (!e.repeat) handleToggle(opt.value)
         },
       },
       React.createElement('span', { className: 'min-w-0 break-words' }, opt.label),
@@ -256,7 +289,10 @@ export const LanguageSelector = React.forwardRef<HTMLDivElement, LanguageSelecto
           'aria-expanded': isOpen,
           'aria-controls': listId,
           'aria-haspopup': api.triggerProps['aria-haspopup'],
-          className: selectorVariants(),
+          'aria-describedby': describedBy,
+          'aria-invalid': invalid,
+          disabled,
+          className: selectorVariants({ size }),
           onClick: handleTriggerClick,
           onKeyDown: handleKeyDown,
         },

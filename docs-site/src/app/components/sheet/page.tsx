@@ -24,7 +24,7 @@ const sheetProps = [
     name: 'side',
     type: "'top' | 'right' | 'bottom' | 'left'",
     default: "'right'",
-    description: 'The edge it slides in from.',
+    description: 'The edge it slides in from. In Astro, `SheetContent` takes it.',
   },
   {
     name: 'modal',
@@ -32,6 +32,18 @@ const sheetProps = [
     default: 'true',
     description:
       'The sheet is a dialog of its own: Tab stays inside until it closes, and the page behind does not scroll. With `false` the page around it stays in reach, which goes with `withOverlay={false}`.',
+  },
+  {
+    name: 'closeOnPressOutside',
+    type: 'boolean',
+    default: 'true',
+    description: 'Whether a press on the shade closes it. Set it to `false` where something typed could be lost.',
+  },
+  {
+    name: 'closeOnEscape',
+    type: 'boolean',
+    default: 'true',
+    description: 'Whether Escape closes it. With both off, give it a `SheetClose`: nothing else lets people out.',
   },
   {
     name: 'children',
@@ -58,6 +70,12 @@ const contentProps = [
     description: 'Shades the page behind it. A click there closes the sheet.',
   },
   {
+    name: 'showDragHandle',
+    type: 'boolean',
+    default: 'false',
+    description: 'A handle on the free edge, by which a finger or a mouse drags the sheet away.',
+  },
+  {
     name: 'className',
     type: 'string',
     description: 'Additional CSS classes for the panel. Other attributes of a `div` go to it too.',
@@ -73,6 +91,7 @@ const usageCode = `import {
   SheetDescription,
   SheetFooter,
   SheetClose,
+  Button,
   Input,
   buttonVariants,
 } from '@refraction-ui/react'
@@ -82,7 +101,9 @@ const field = 'flex flex-col gap-1.5 text-sm font-medium'
 export function EditTeam() {
   return (
     <Sheet>
-      <SheetTrigger className={buttonVariants({ variant: 'outline' })}>Edit team</SheetTrigger>
+      <SheetTrigger asChild>
+        <Button variant="outline">Edit team</Button>
+      </SheetTrigger>
       <SheetContent>
         <SheetHeader>
           <SheetTitle>Edit team</SheetTitle>
@@ -106,6 +127,50 @@ export function EditTeam() {
     </Sheet>
   )
 }`
+
+const astroUsageCode = `---
+import {
+  Sheet,
+  SheetTrigger,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+  SheetFooter,
+  SheetClose,
+  Button,
+  Input,
+  buttonVariants,
+} from '@refraction-ui/astro'
+
+const field = 'flex flex-col gap-1.5 text-sm font-medium'
+---
+
+<Sheet>
+  <SheetTrigger asChild>
+    <Button variant="outline">Edit team</Button>
+  </SheetTrigger>
+  <SheetContent side="right">
+    <SheetHeader>
+      <SheetTitle>Edit team</SheetTitle>
+      <SheetDescription>Everyone at Northwind can see this.</SheetDescription>
+    </SheetHeader>
+    <form id="team" class="flex flex-col gap-4">
+      <label class={field}>
+        Name
+        <Input name="name" value="Harbour office" />
+      </label>
+      <label class={field}>
+        Email
+        <Input name="email" type="email" value="harbour@example.com" />
+      </label>
+    </form>
+    <SheetFooter>
+      <SheetClose class={buttonVariants({ variant: 'outline' })}>Cancel</SheetClose>
+      <Button type="submit" form="team">Save changes</Button>
+    </SheetFooter>
+  </SheetContent>
+</Sheet>`
 
 const brandCode = `/* Once for the whole app, or on one sheet through its style or class. */
 :root {
@@ -147,12 +212,12 @@ export default function SheetPage() {
 
       <section className="space-y-3">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
-        <InstallCommand frameworkPackages={{ react: '@refraction-ui/react' }} />
+        <InstallCommand frameworkPackages={{ react: '@refraction-ui/react', astro: '@refraction-ui/astro' }} />
       </section>
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
-        <CodeBlock frameworks={{ react: usageCode }} />
+        <CodeBlock frameworks={{ react: usageCode, astro: astroUsageCode }} />
       </section>
 
       <div className="h-px bg-border" />
@@ -164,7 +229,9 @@ export default function SheetPage() {
           <code className="text-xs bg-muted px-1 rounded">top</code>,{' '}
           <code className="text-xs bg-muted px-1 rounded">right</code>,{' '}
           <code className="text-xs bg-muted px-1 rounded">bottom</code>, or{' '}
-          <code className="text-xs bg-muted px-1 rounded">left</code>.
+          <code className="text-xs bg-muted px-1 rounded">left</code>. One from the bottom stands on the on-screen
+          keyboard, and with <code className="text-xs bg-muted px-1 rounded">showDragHandle</code> a finger drags it
+          away.
         </p>
         <SheetExamples section="sides" />
       </section>

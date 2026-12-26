@@ -20,7 +20,7 @@ import Toaster from '../dist/astro-toast/Toaster.astro'
 import Toast from '../dist/astro-toast/Toast.astro'
 import Callout from '../dist/astro-callout/Callout.astro'
 import VideoTile from '../dist/astro-video-tile/VideoTile.astro'
-import { openTag, textIn } from './tags'
+import { closedTags, openTag, textIn } from './tags'
 
 /**
  * Deep render tests for the stateful / ARIA-heavy adapters. Multi-part
@@ -37,9 +37,8 @@ async function render(
   options?: { props?: Record<string, unknown>; slots?: Record<string, string> }
 ): Promise<string> {
   const container = await AstroContainer.create()
-  return container.renderToString(
-    component as Parameters<AstroContainer['renderToString']>[0],
-    options
+  return closedTags(
+    await container.renderToString(component as Parameters<AstroContainer['renderToString']>[0], options)
   )
 }
 
@@ -248,9 +247,9 @@ describe('astro-toast (Toaster + Toast composed)', () => {
     const html = await render(ToasterComposition)
     const toaster = html.match(/<div[^>]*data-rfr-toaster[^>]*>/)?.[0] ?? ''
 
-    expect(toaster).toMatch(/class="[^"]*\binset-x-4\b[^"]*"/)
-    expect(toaster).toMatch(/class="[^"]*\bml-auto\b[^"]*"/)
-    expect(toaster).toMatch(/class="[^"]*\bmax-w-sm\b[^"]*"/)
+    expect(toaster).toContain('inset-x-[var(--rfr-toast-margin,1rem)]')
+    expect(toaster).toMatch(/class="[^"]*\bms-auto\b[^"]*"/)
+    expect(toaster).toContain('max-w-[var(--rfr-toast-width,24rem)]')
     expect(toaster).not.toMatch(/\bw-full\b/)
   })
 
@@ -420,9 +419,9 @@ describe('astro-file-tree', () => {
     )
     expect(count(html, 'aria-selected="true"')).toBe(1)
 
-    // Roving-tabindex seed: only the first visible row is tabbable in SSR.
+    // Roving-tabindex seed: only one row is tabbable, the selected one.
     expect(count(html, 'tabindex="0"')).toBe(1)
-    expect(html).toMatch(/tabindex="0"[^>]*data-rfr-node-id="src"/)
+    expect(html).toMatch(/tabindex="0"[^>]*data-rfr-node-id="src-components-button"/)
 
     // Labels render.
     expect(html).toContain('Button.tsx')
@@ -475,7 +474,7 @@ describe('astro-skip-to-content', () => {
     // Off-screen until focused (the core's variant classes carry the behavior).
     expect(html).toContain('-translate-y-[calc(100%+2*var(--rfr-skip-to-content-offset,1rem))]')
     expect(html).toContain('focus:translate-y-0')
-    expect(html).toContain('Skip to content')
+    expect(html).toContain('Skip to main content')
   })
 })
 

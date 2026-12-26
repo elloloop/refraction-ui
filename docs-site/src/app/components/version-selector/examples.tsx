@@ -5,7 +5,7 @@ import { VersionSelector } from '@refraction-ui/react-version-selector'
 import { OpenList } from './open-list'
 
 interface VersionSelectorExamplesProps {
-  section: 'basic' | 'placeholder' | 'branded'
+  section: 'basic' | 'placeholder' | 'states' | 'branded'
 }
 
 const versions = [
@@ -64,8 +64,29 @@ function Manual() {
   )
 }
 
+/** Every size, disabled, and with a choice missing. */
+function States() {
+  const error = useId()
+  return (
+    <div className={`${frame} flex flex-wrap items-start gap-4`}>
+      {(['sm', 'default', 'lg'] as const).map((size) => (
+        <VersionSelector key={size} size={size} defaultValue="4.2" versions={versions} />
+      ))}
+      <VersionSelector disabled defaultValue="4.2" versions={versions} />
+      <div className="space-y-1.5">
+        <VersionSelector aria-invalid aria-describedby={error} versions={versions} />
+        <p id={error} className="text-xs text-destructive-text">
+          Choose the version you have installed.
+        </p>
+      </div>
+    </div>
+  )
+}
+
 export function VersionSelectorExamples({ section }: VersionSelectorExamplesProps) {
   if (section === 'basic') return <Manual />
+
+  if (section === 'states') return <States />
 
   if (section === 'placeholder') {
     return (

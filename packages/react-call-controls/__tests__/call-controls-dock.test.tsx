@@ -32,6 +32,13 @@ describe('CallControls composable mode (SSR)', () => {
     expect(toolbar.querySelectorAll('button')).toHaveLength(1)
     expect(doc.querySelector('[data-call-controls-dock]')).toBeNull()
   })
+
+  it('takes the name of the toolbar from its labels, and from aria-label before that', () => {
+    const name = (props: CallControlsProps) =>
+      dom(render(props)).querySelector('[role="toolbar"]')!.getAttribute('aria-label')
+    expect(name({ labels: { toolbar: 'Anrufsteuerung' } })).toBe('Anrufsteuerung')
+    expect(name({ labels: { toolbar: 'Anrufsteuerung' }, 'aria-label': 'Meeting' })).toBe('Meeting')
+  })
 })
 
 describe('CallControls dock mode (SSR)', () => {

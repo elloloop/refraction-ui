@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+
 import '../dev_tools/preview_canvas.dart';
 
 class ChartsPage extends StatelessWidget {
@@ -48,7 +49,7 @@ class ChartsPage extends StatelessWidget {
     return PreviewCanvas(
       title: "Charts",
       description:
-          "Headless rendering components for line, bar, and pie charts.",
+          "Lines, bars, points and slices, each with its value on demand.",
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 800),
@@ -58,10 +59,8 @@ class ChartsPage extends StatelessWidget {
               children: [
                 Text(
                   "Line Chart",
-                  style: RefractionTheme.of(context).data.textStyle.copyWith(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 18,
-                  ),
+                  style: RefractionTheme.of(context).data.textStyle
+                      .copyWith(fontWeight: FontWeight.bold, fontSize: 18),
                 ),
                 const SizedBox(height: 16),
                 SizedBox(
@@ -69,17 +68,15 @@ class ChartsPage extends StatelessWidget {
                   child: RefractionLineChart(
                     data: lineData,
                     showDots: true,
-                    fillArea: true,
+                    area: true,
                     lineColor: Colors.blue,
                   ),
                 ),
                 const SizedBox(height: 48),
                 Text(
                   "Bar Chart",
-                  style: RefractionTheme.of(context).data.textStyle.copyWith(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 18,
-                  ),
+                  style: RefractionTheme.of(context).data.textStyle
+                      .copyWith(fontWeight: FontWeight.bold, fontSize: 18),
                 ),
                 const SizedBox(height: 16),
                 SizedBox(
@@ -89,10 +86,8 @@ class ChartsPage extends StatelessWidget {
                 const SizedBox(height: 48),
                 Text(
                   "Pie & Donut Chart",
-                  style: RefractionTheme.of(context).data.textStyle.copyWith(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 18,
-                  ),
+                  style: RefractionTheme.of(context).data.textStyle
+                      .copyWith(fontWeight: FontWeight.bold, fontSize: 18),
                 ),
                 const SizedBox(height: 16),
                 Row(
@@ -113,6 +108,31 @@ class ChartsPage extends StatelessWidget {
                       ),
                     ),
                   ],
+                ),
+                const SizedBox(height: 48),
+                Text(
+                  "Histogram",
+                  style: RefractionTheme.of(context).data.textStyle
+                      .copyWith(fontWeight: FontWeight.bold, fontSize: 18),
+                ),
+                const SizedBox(height: 16),
+                const SizedBox(
+                  height: 250,
+                  child: RefractionHistogram(
+                    data: [2, 3, 3, 4, 4, 4, 5, 5, 5, 5, 6, 6, 6, 7, 7, 8, 9],
+                    bins: 7,
+                  ),
+                ),
+                const SizedBox(height: 48),
+                Text(
+                  "Scatter Plot",
+                  style: RefractionTheme.of(context).data.textStyle
+                      .copyWith(fontWeight: FontWeight.bold, fontSize: 18),
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  height: 250,
+                  child: RefractionScatterPlot(data: lineData),
                 ),
                 const SizedBox(height: 48),
               ],

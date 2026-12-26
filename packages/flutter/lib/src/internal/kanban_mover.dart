@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
+
 import '../components/button.dart';
 import '../components/dropdown_menu.dart';
 import '../components/icon_button.dart';
@@ -12,6 +13,7 @@ import 'announce.dart';
 import 'kanban_moves.dart';
 import 'menu_host.dart';
 import 'menu_look.dart';
+import 'said_region.dart';
 
 /// How far a press goes before it is a drag. Flutter's one pixel for a mouse
 /// would take the click from a hand that is not still.
@@ -381,9 +383,8 @@ class _KanbanMoverState extends State<KanbanMover>
   bool _scrollBy(ScrollController controller, Offset at, double frames) {
     if (!controller.hasClients) return false;
     final position = controller.position;
-    final seen = _rectOf(
-      position.context.storageContext,
-    )?.intersect(Offset.zero & MediaQuery.sizeOf(context));
+    final seen = _rectOf(position.context.storageContext)
+        ?.intersect(Offset.zero & MediaQuery.sizeOf(context));
     if (seen == null) return false;
     final by = position.axis == Axis.vertical
         ? kanbanEdgeScroll(at.dy, seen.top, seen.bottom)
@@ -434,23 +435,7 @@ class _KanbanMoverState extends State<KanbanMover>
     child: OverlayPortal(
       controller: _layer,
       overlayChildBuilder: _dragLayer,
-      child: Stack(
-        fit: StackFit.passthrough,
-        children: [
-          widget.child,
-          if (_said.isNotEmpty && needsLiveRegion(context))
-            PositionedDirectional(
-              top: 0,
-              start: 0,
-              child: Semantics(
-                container: true,
-                liveRegion: true,
-                label: _said,
-                child: const SizedBox.square(dimension: 1),
-              ),
-            ),
-        ],
-      ),
+      child: SaidRegion(said: _said, child: widget.child),
     ),
   );
 

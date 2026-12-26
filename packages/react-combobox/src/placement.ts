@@ -14,6 +14,9 @@ const VIEWPORT_PADDING = 8
 export const useIsomorphicLayoutEffect =
   typeof window !== 'undefined' ? React.useLayoutEffect : React.useEffect
 
+/** `computeMenuPosition` counts from the left. */
+const OTHER_EDGE = { start: 'end', center: 'center', end: 'start' } as const
+
 interface Edges {
   top: number
   bottom: number
@@ -31,6 +34,8 @@ export interface ComboboxPlacementInput {
   /** The box `position: fixed` counts from: the viewport, or a transformed ancestor. */
   frame: Edges
   align: ComboboxAlign
+  /** Whether the text runs from right to left: `start` is then the right edge. */
+  rtl?: boolean
   sideOffset: number
 }
 
@@ -56,10 +61,12 @@ export function computeComboboxPlacement({
   viewport,
   frame,
   align,
+  rtl = false,
   sideOffset,
 }: ComboboxPlacementInput): ComboboxPlacement {
   const width = Math.max(content.width, anchor.width)
-  const below = computeMenuPosition(anchor, width, align, sideOffset)
+  const edge = rtl ? OTHER_EDGE[align] : align
+  const below = computeMenuPosition(anchor, width, edge, sideOffset)
   const bottomEdge = anchor.top - sideOffset
   const roomBelow = viewport.bottom - VIEWPORT_PADDING - below.top
   const roomAbove = bottomEdge - VIEWPORT_PADDING - viewport.top
@@ -148,6 +155,7 @@ export function useComboboxPlacement({
       viewport: visibleViewport(),
       frame: frame.getBoundingClientRect(),
       align,
+      rtl: getComputedStyle(anchorRef.current).direction === 'rtl',
       sideOffset,
     })
     roomRef.current = next.room

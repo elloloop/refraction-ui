@@ -1,6 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
 import 'chart_ramps.dart';
 import 'hsl_color.dart';
+import 'web_themes.g.dart' as web;
 
 /// Semantic color tokens used by every Refraction UI widget.
 ///
@@ -14,10 +17,12 @@ import 'hsl_color.dart';
 /// Each "thing" token is paired with a `Foreground` token that is
 /// guaranteed to read accessibly on top of it — for example, draw text in
 /// [primaryForeground] when the surface beneath it is filled with
-/// [primary]. The status tokens ([success], [warning], [info]) stand
-/// alone: components paint them both as low-alpha tints and as the
-/// text/icon color on top of those tints, and they currently share one
-/// fixed hue across every curated palette.
+/// [primary]. The status tokens ([success], [warning], [info]) are fills and
+/// low-alpha tints; words in their color use [successText] and the like.
+///
+/// Every curated palette has the name and the values of the web theme of that
+/// name, in light and dark. The palettes that began on the web are written
+/// from its source, and a test holds all of them to one list.
 ///
 /// Implements [ThemeExtension] so it can also be plugged into a Material
 /// `ThemeData.extensions` list when interoperating with Material widgets.
@@ -150,6 +155,37 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
   final Color? _chart3;
   final Color? _chart4;
   final Color? _chart5;
+  final Color? _overlay;
+  final Color? _sidebarBackground;
+  final Color? _sidebarForeground;
+  final Color? _sidebarPrimary;
+  final Color? _sidebarPrimaryForeground;
+  final Color? _sidebarAccent;
+  final Color? _sidebarAccentForeground;
+  final Color? _sidebarBorder;
+  final Color? _sidebarRing;
+
+  /// The web theme this palette began as, for the palettes that have one.
+  final RefractionColors? _theme;
+
+  /// The web theme with the values it has for its roles, but only while the
+  /// colors those roles belong to are its own: the hover step of the theme's
+  /// [primary] says nothing about another [primary].
+  RefractionColors? _themeWith(
+    List<Color> Function(RefractionColors colors) sources,
+  ) {
+    final theme = _theme;
+    return theme != null && listEquals(sources(this), sources(theme))
+        ? theme
+        : null;
+  }
+
+  static List<Color> _surfaces(RefractionColors colors) => [
+    colors.background,
+    colors.card,
+    colors.popover,
+    colors.muted,
+  ];
 
   /// [color] as words or an icon on a surface of this palette, and on a light
   /// wash of the color itself.
@@ -163,51 +199,85 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
 
   /// [primary] as words or an icon on a surface. [primary] itself is a fill,
   /// and can be too close to the surface to read.
-  Color get primaryText => _primaryText ?? _asText(primary);
+  Color get primaryText =>
+      _primaryText ??
+      _themeWith((c) => [c.primary, ..._surfaces(c)])?._primaryText ??
+      _asText(primary);
 
   /// [destructive] as words or an icon on a surface; see [primaryText].
-  Color get destructiveText => _destructiveText ?? _asText(destructive);
+  Color get destructiveText =>
+      _destructiveText ??
+      _themeWith((c) => [c.destructive, ..._surfaces(c)])?._destructiveText ??
+      _asText(destructive);
 
   /// [success] as words or an icon on a surface; see [primaryText].
-  Color get successText => _successText ?? _asText(success);
+  Color get successText =>
+      _successText ??
+      _themeWith((c) => [c.success, ..._surfaces(c)])?._successText ??
+      _asText(success);
 
   /// [warning] as words or an icon on a surface; see [primaryText].
-  Color get warningText => _warningText ?? _asText(warning);
+  Color get warningText =>
+      _warningText ??
+      _themeWith((c) => [c.warning, ..._surfaces(c)])?._warningText ??
+      _asText(warning);
 
   /// [info] as words or an icon on a surface; see [primaryText].
-  Color get infoText => _infoText ?? _asText(info);
+  Color get infoText =>
+      _infoText ??
+      _themeWith((c) => [c.info, ..._surfaces(c)])?._infoText ??
+      _asText(info);
 
   /// [pending] as words or an icon on a surface; see [primaryText].
-  Color get pendingText => _pendingText ?? _asText(pending);
+  Color get pendingText =>
+      _pendingText ??
+      _themeWith((c) => [c.pending, ..._surfaces(c)])?._pendingText ??
+      _asText(pending);
 
   /// Foreground for content on [success]. Defaults to white or near-black,
   /// whichever can be read.
   Color get successForeground =>
-      _successForeground ?? ColorMath.onColor(success);
+      _successForeground ??
+      _themeWith((c) => [c.success])?._successForeground ??
+      ColorMath.onColor(success);
 
   /// Foreground for content on [warning]; see [successForeground].
   Color get warningForeground =>
-      _warningForeground ?? ColorMath.onColor(warning);
+      _warningForeground ??
+      _themeWith((c) => [c.warning])?._warningForeground ??
+      ColorMath.onColor(warning);
 
   /// Foreground for content on [info]; see [successForeground].
-  Color get infoForeground => _infoForeground ?? ColorMath.onColor(info);
+  Color get infoForeground =>
+      _infoForeground ??
+      _themeWith((c) => [c.info])?._infoForeground ??
+      ColorMath.onColor(info);
 
   /// Hover step for [primary] surfaces. Defaults to [primary] darkened ~6%.
-  Color get primaryHover => _primaryHover ?? ColorMath.darken(primary, 0.06);
+  Color get primaryHover =>
+      _primaryHover ??
+      _themeWith((c) => [c.primary])?._primaryHover ??
+      ColorMath.darken(primary, 0.06);
 
   /// Pressed/active step for [primary] surfaces. Defaults to [primary]
   /// darkened ~12%.
-  Color get primaryActive => _primaryActive ?? ColorMath.darken(primary, 0.12);
+  Color get primaryActive =>
+      _primaryActive ??
+      _themeWith((c) => [c.primary])?._primaryActive ??
+      ColorMath.darken(primary, 0.12);
 
   /// Soft, tinted brand fill (e.g. selected rows, highlighted chips).
   /// Defaults to [primary] blended ~12% over [background].
   Color get primarySoft =>
-      _primarySoft ?? ColorMath.mix(background, primary, 0.12);
+      _primarySoft ??
+      _themeWith((c) => [c.primary, c.background])?._primarySoft ??
+      ColorMath.mix(background, primary, 0.12);
 
   /// Foreground for text/icons drawn on [primarySoft]. Defaults to
   /// [primary], darker or lighter where that is needed to read it.
   Color get primarySoftForeground =>
       _primarySoftForeground ??
+      _themeWith((c) => [c.primary, c.primarySoft])?._primarySoftForeground ??
       ColorMath.readableOn(primary, <Color>[primarySoft]);
 
   /// Gradient stops for a brand-gradient fill. Defaults to a flat
@@ -217,35 +287,49 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
       _primaryGradient ?? <Color>[primary, primary];
 
   /// A second brand accent hue, distinct from [primary]. Defaults to
-  /// [secondary].
-  Color get tertiary => _tertiary ?? secondary;
+  /// [secondary] in a palette without one.
+  Color get tertiary => _tertiary ?? _theme?._tertiary ?? secondary;
 
   /// Foreground for content on [tertiary]. Defaults to [secondaryForeground].
-  Color get tertiaryForeground => _tertiaryForeground ?? secondaryForeground;
+  Color get tertiaryForeground =>
+      _tertiaryForeground ??
+      _themeWith((c) => [c.tertiary])?._tertiaryForeground ??
+      secondaryForeground;
 
   /// Soft, tinted second-accent fill. Defaults to [tertiary] blended ~12%
   /// over [background].
   Color get tertiarySoft =>
-      _tertiarySoft ?? ColorMath.mix(background, tertiary, 0.12);
+      _tertiarySoft ??
+      _themeWith((c) => [c.tertiary, c.background])?._tertiarySoft ??
+      ColorMath.mix(background, tertiary, 0.12);
 
   /// Foreground for content on [tertiarySoft]. Defaults to
   /// [tertiary], darker or lighter where that is needed to read it.
   Color get tertiarySoftForeground =>
       _tertiarySoftForeground ??
+      _themeWith((c) => [c.tertiary, c.tertiarySoft])
+          ?._tertiarySoftForeground ??
       ColorMath.readableOn(tertiary, <Color>[tertiarySoft]);
 
   /// Placeholder text color for empty inputs. Defaults to [mutedForeground].
-  Color get placeholder => _placeholder ?? mutedForeground;
+  Color get placeholder =>
+      _placeholder ??
+      _themeWith((c) => [c.mutedForeground])?._placeholder ??
+      mutedForeground;
 
   /// A quieter surface than [card]/[background] for subtle grouping.
   /// Defaults to [muted].
-  Color get surfaceSubtle => _surfaceSubtle ?? muted;
+  Color get surfaceSubtle =>
+      _surfaceSubtle ??
+      _themeWith((c) => [c.muted, c.background])?._surfaceSubtle ??
+      muted;
 
   /// A hairline border, lighter than [border]. Defaults to [border] pulled
   /// toward [background] or [card], whichever is more like it, so that the
   /// line can be seen on both.
   Color get borderSubtle =>
       _borderSubtle ??
+      _themeWith((c) => [c.border, c.background, c.card])?._borderSubtle ??
       ColorMath.mix(
         border,
         ColorMath.contrast(border, card) <
@@ -261,7 +345,9 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
   /// Foreground for content on [positive]. Defaults to white or
   /// near-black, whichever can be read.
   Color get positiveForeground =>
-      _positiveForeground ?? ColorMath.onColor(positive);
+      _positiveForeground ??
+      _themeWith((c) => [c.positive])?._positiveForeground ??
+      ColorMath.onColor(positive);
 
   /// Caution status color (softer than [destructive]). Defaults to [warning].
   Color get caution => _caution ?? warning;
@@ -269,27 +355,38 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
   /// Foreground for content on [caution]. Defaults to white or
   /// near-black, whichever can be read.
   Color get cautionForeground =>
-      _cautionForeground ?? ColorMath.onColor(caution);
+      _cautionForeground ??
+      _themeWith((c) => [c.caution])?._cautionForeground ??
+      ColorMath.onColor(caution);
 
-  /// "Completed"/done status color. Defaults to [success].
-  Color get done => _done ?? success;
+  /// "Completed"/done status color. Defaults to [success]; the palettes that
+  /// began on the web have [info].
+  Color get done => _done ?? _themeWith((c) => [c.info])?._done ?? success;
 
   /// Neutral status color (inactive/offline dots, muted chips). Defaults to
   /// [mutedForeground] — a mid gray independent of the brand hue.
-  Color get neutral => _neutral ?? mutedForeground;
+  Color get neutral =>
+      _neutral ??
+      _themeWith((c) => [c.mutedForeground])?._neutral ??
+      mutedForeground;
 
   /// Foreground for content on [neutral]. Defaults to white or
   /// near-black, whichever can be read.
   Color get neutralForeground =>
-      _neutralForeground ?? ColorMath.onColor(neutral);
+      _neutralForeground ??
+      _themeWith((c) => [c.neutral])?._neutralForeground ??
+      ColorMath.onColor(neutral);
 
   /// Pending/in-progress status color. Defaults to [warning].
-  Color get pending => _pending ?? warning;
+  Color get pending =>
+      _pending ?? _themeWith((c) => [c.warning])?._pending ?? warning;
 
   /// Foreground for content on [pending]. Defaults to white or
   /// near-black, whichever can be read.
   Color get pendingForeground =>
-      _pendingForeground ?? ColorMath.onColor(pending);
+      _pendingForeground ??
+      _themeWith((c) => [c.pending])?._pendingForeground ??
+      ColorMath.onColor(pending);
 
   /// First categorical chart color. Defaults to [primary], made as much darker
   /// or lighter as it takes to be 3:1 on [card].
@@ -323,6 +420,46 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
   }
 
   Color _onCard(Color color) => ColorMath.readableOn(color, [card], minimum: 3);
+
+  /// What a dialog, a sheet or a drawer lays over the page, at the opacity
+  /// `RefractionThemeData.overlayOpacity`. Defaults to the darker one of
+  /// [background] and [foreground].
+  Color get overlay =>
+      _overlay ??
+      (background.computeLuminance() < foreground.computeLuminance()
+          ? background
+          : foreground);
+
+  /// The surface of a sidebar. Defaults to [background].
+  Color get sidebarBackground =>
+      _sidebarBackground ??
+      _themeWith((c) => [c.background])?._sidebarBackground ??
+      background;
+
+  /// Words and icons on [sidebarBackground]. Defaults to [foreground].
+  Color get sidebarForeground => _sidebarForeground ?? foreground;
+
+  /// The mark of a place in a sidebar, such as its count. Defaults to
+  /// [primary].
+  Color get sidebarPrimary => _sidebarPrimary ?? primary;
+
+  /// Words and icons on [sidebarPrimary]. Defaults to [primaryForeground].
+  Color get sidebarPrimaryForeground =>
+      _sidebarPrimaryForeground ?? primaryForeground;
+
+  /// The place in a sidebar that is open or under the pointer. Defaults to
+  /// [accent].
+  Color get sidebarAccent => _sidebarAccent ?? accent;
+
+  /// Words and icons on [sidebarAccent]. Defaults to [accentForeground].
+  Color get sidebarAccentForeground =>
+      _sidebarAccentForeground ?? accentForeground;
+
+  /// The lines of a sidebar. Defaults to [border].
+  Color get sidebarBorder => _sidebarBorder ?? border;
+
+  /// The focus ring in a sidebar. Defaults to [ring].
+  Color get sidebarRing => _sidebarRing ?? ring;
 
   /// Creates a [RefractionColors] palette.
   ///
@@ -391,6 +528,15 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
     Color? chart3,
     Color? chart4,
     Color? chart5,
+    Color? overlay,
+    Color? sidebarBackground,
+    Color? sidebarForeground,
+    Color? sidebarPrimary,
+    Color? sidebarPrimaryForeground,
+    Color? sidebarAccent,
+    Color? sidebarAccentForeground,
+    Color? sidebarBorder,
+    Color? sidebarRing,
   }) : _primaryHover = primaryHover,
        _primaryActive = primaryActive,
        _primarySoft = primarySoft,
@@ -425,7 +571,116 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
        _chart2 = chart2,
        _chart3 = chart3,
        _chart4 = chart4,
-       _chart5 = chart5;
+       _chart5 = chart5,
+       _overlay = overlay,
+       _sidebarBackground = sidebarBackground,
+       _sidebarForeground = sidebarForeground,
+       _sidebarPrimary = sidebarPrimary,
+       _sidebarPrimaryForeground = sidebarPrimaryForeground,
+       _sidebarAccent = sidebarAccent,
+       _sidebarAccentForeground = sidebarAccentForeground,
+       _sidebarBorder = sidebarBorder,
+       _sidebarRing = sidebarRing,
+       _theme = null;
+
+  /// [colors] as a variation of [_theme].
+  RefractionColors._of(RefractionColors colors, this._theme)
+    : primary = colors.primary,
+      primaryForeground = colors.primaryForeground,
+      secondary = colors.secondary,
+      secondaryForeground = colors.secondaryForeground,
+      destructive = colors.destructive,
+      destructiveForeground = colors.destructiveForeground,
+      muted = colors.muted,
+      mutedForeground = colors.mutedForeground,
+      accent = colors.accent,
+      accentForeground = colors.accentForeground,
+      background = colors.background,
+      foreground = colors.foreground,
+      card = colors.card,
+      cardForeground = colors.cardForeground,
+      popover = colors.popover,
+      popoverForeground = colors.popoverForeground,
+      border = colors.border,
+      input = colors.input,
+      ring = colors.ring,
+      success = colors.success,
+      warning = colors.warning,
+      info = colors.info,
+      _primaryHover = colors._primaryHover,
+      _primaryActive = colors._primaryActive,
+      _primarySoft = colors._primarySoft,
+      _primarySoftForeground = colors._primarySoftForeground,
+      _primaryGradient = colors._primaryGradient,
+      _tertiary = colors._tertiary,
+      _tertiaryForeground = colors._tertiaryForeground,
+      _tertiarySoft = colors._tertiarySoft,
+      _tertiarySoftForeground = colors._tertiarySoftForeground,
+      _placeholder = colors._placeholder,
+      _surfaceSubtle = colors._surfaceSubtle,
+      _borderSubtle = colors._borderSubtle,
+      _positive = colors._positive,
+      _positiveForeground = colors._positiveForeground,
+      _caution = colors._caution,
+      _cautionForeground = colors._cautionForeground,
+      _done = colors._done,
+      _neutral = colors._neutral,
+      _neutralForeground = colors._neutralForeground,
+      _pending = colors._pending,
+      _pendingForeground = colors._pendingForeground,
+      _primaryText = colors._primaryText,
+      _destructiveText = colors._destructiveText,
+      _successText = colors._successText,
+      _warningText = colors._warningText,
+      _infoText = colors._infoText,
+      _pendingText = colors._pendingText,
+      _successForeground = colors._successForeground,
+      _warningForeground = colors._warningForeground,
+      _infoForeground = colors._infoForeground,
+      _chart1 = colors._chart1,
+      _chart2 = colors._chart2,
+      _chart3 = colors._chart3,
+      _chart4 = colors._chart4,
+      _chart5 = colors._chart5,
+      _overlay = colors._overlay,
+      _sidebarBackground = colors._sidebarBackground,
+      _sidebarForeground = colors._sidebarForeground,
+      _sidebarPrimary = colors._sidebarPrimary,
+      _sidebarPrimaryForeground = colors._sidebarPrimaryForeground,
+      _sidebarAccent = colors._sidebarAccent,
+      _sidebarAccentForeground = colors._sidebarAccentForeground,
+      _sidebarBorder = colors._sidebarBorder,
+      _sidebarRing = colors._sidebarRing;
+
+  /// The palette of [theme], with its roles read from it as long as the
+  /// colors they belong to are the theme's own.
+  static RefractionColors _web(RefractionColors theme) => RefractionColors._of(
+    RefractionColors(
+      primary: theme.primary,
+      primaryForeground: theme.primaryForeground,
+      secondary: theme.secondary,
+      secondaryForeground: theme.secondaryForeground,
+      destructive: theme.destructive,
+      destructiveForeground: theme.destructiveForeground,
+      muted: theme.muted,
+      mutedForeground: theme.mutedForeground,
+      accent: theme.accent,
+      accentForeground: theme.accentForeground,
+      background: theme.background,
+      foreground: theme.foreground,
+      card: theme.card,
+      cardForeground: theme.cardForeground,
+      popover: theme.popover,
+      popoverForeground: theme.popoverForeground,
+      border: theme.border,
+      input: theme.input,
+      ring: theme.ring,
+      success: theme.success,
+      warning: theme.warning,
+      info: theme.info,
+    ),
+    theme,
+  );
 
   /// Minimal palette, light mode. Pure monochrome — Apple/Nike aesthetic
   /// with deepest blacks, pure whites, and soft neutral grays.
@@ -697,305 +952,43 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
     info: Color(0xFF2196F3),
   );
 
-  static final RefractionColors refractionLight = RefractionColors(
-    primary: HslColor.parse('250 50% 50%'),
-    primaryForeground: HslColor.parse('0 0% 100%'),
-    secondary: HslColor.parse('240 5% 96%'),
-    secondaryForeground: HslColor.parse('240 4% 22%'),
-    destructive: HslColor.parse('0 84% 50%'),
-    destructiveForeground: HslColor.parse('0 0% 100%'),
-    muted: HslColor.parse('240 5% 96%'),
-    mutedForeground: HslColor.parse('240 4% 44%'),
-    accent: HslColor.parse('250 30% 95%'),
-    accentForeground: HslColor.parse('250 50% 40%'),
-    background: HslColor.parse('0 0% 99%'),
-    foreground: HslColor.parse('240 10% 10%'),
-    card: HslColor.parse('0 0% 99%'),
-    cardForeground: HslColor.parse('240 10% 10%'),
-    popover: HslColor.parse('0 0% 100%'),
-    popoverForeground: HslColor.parse('240 10% 10%'),
-    border: HslColor.parse('240 6% 92%'),
-    input: HslColor.parse('240 6% 92%'),
-    ring: HslColor.parse('250 50% 50%'),
-    success: Color(0xFF22C55E),
-    warning: Color(0xFFF59E0B),
-    info: Color(0xFF2196F3),
+  /// Refraction palette, light mode. Calm and professional, without visual noise.
+  static final RefractionColors refractionLight = _web(
+    web.refractionLightColors,
   );
 
-  static final RefractionColors refractionDark = RefractionColors(
-    primary: HslColor.parse('250 50% 65%'),
-    primaryForeground: HslColor.parse('240 10% 4%'),
-    secondary: HslColor.parse('240 5% 16%'),
-    secondaryForeground: HslColor.parse('240 5% 88%'),
-    destructive: HslColor.parse('0 63% 31%'),
-    destructiveForeground: HslColor.parse('0 0% 98%'),
-    muted: HslColor.parse('240 5% 16%'),
-    mutedForeground: HslColor.parse('240 5% 65%'),
-    accent: HslColor.parse('250 30% 20%'),
-    accentForeground: HslColor.parse('250 60% 80%'),
-    background: HslColor.parse('240 10% 4%'),
-    foreground: HslColor.parse('0 0% 98%'),
-    card: HslColor.parse('240 10% 8%'),
-    cardForeground: HslColor.parse('0 0% 98%'),
-    popover: HslColor.parse('240 10% 8%'),
-    popoverForeground: HslColor.parse('0 0% 98%'),
-    border: HslColor.parse('240 5% 16%'),
-    input: HslColor.parse('240 5% 16%'),
-    ring: HslColor.parse('250 50% 65%'),
-    success: Color(0xFF22C55E),
-    warning: Color(0xFFF59E0B),
-    info: Color(0xFF2196F3),
-  );
+  /// Refraction palette, dark mode.
+  static final RefractionColors refractionDark = _web(web.refractionDarkColors);
 
-  static final RefractionColors luxeLight = RefractionColors(
-    primary: HslColor.parse('220 90% 45%'),
-    primaryForeground: HslColor.parse('0 0% 100%'),
-    secondary: HslColor.parse('220 5% 96%'),
-    secondaryForeground: HslColor.parse('220 5% 22%'),
-    destructive: HslColor.parse('0 72% 45%'),
-    destructiveForeground: HslColor.parse('0 0% 100%'),
-    muted: HslColor.parse('220 5% 96%'),
-    mutedForeground: HslColor.parse('220 5% 40%'),
-    accent: HslColor.parse('220 30% 95%'),
-    accentForeground: HslColor.parse('220 60% 35%'),
-    background: HslColor.parse('0 0% 100%'),
-    foreground: HslColor.parse('0 0% 12%'),
-    card: HslColor.parse('0 0% 100%'),
-    cardForeground: HslColor.parse('0 0% 12%'),
-    popover: HslColor.parse('0 0% 100%'),
-    popoverForeground: HslColor.parse('0 0% 12%'),
-    border: HslColor.parse('220 6% 93%'),
-    input: HslColor.parse('220 6% 93%'),
-    ring: HslColor.parse('220 90% 45%'),
-    success: Color(0xFF22C55E),
-    warning: Color(0xFFF59E0B),
-    info: Color(0xFF2196F3),
-  );
+  /// Luxe palette, light mode. Premium and spacious.
+  static final RefractionColors luxeLight = _web(web.luxeLightColors);
 
-  static final RefractionColors luxeDark = RefractionColors(
-    primary: HslColor.parse('220 85% 60%'),
-    primaryForeground: HslColor.parse('0 0% 7%'),
-    secondary: HslColor.parse('220 5% 16%'),
-    secondaryForeground: HslColor.parse('220 5% 88%'),
-    destructive: HslColor.parse('0 63% 31%'),
-    destructiveForeground: HslColor.parse('0 0% 98%'),
-    muted: HslColor.parse('220 5% 16%'),
-    mutedForeground: HslColor.parse('220 5% 60%'),
-    accent: HslColor.parse('220 25% 18%'),
-    accentForeground: HslColor.parse('220 60% 75%'),
-    background: HslColor.parse('0 0% 7%'),
-    foreground: HslColor.parse('0 0% 98%'),
-    card: HslColor.parse('0 0% 10%'),
-    cardForeground: HslColor.parse('0 0% 98%'),
-    popover: HslColor.parse('0 0% 10%'),
-    popoverForeground: HslColor.parse('0 0% 98%'),
-    border: HslColor.parse('220 5% 16%'),
-    input: HslColor.parse('220 5% 16%'),
-    ring: HslColor.parse('220 85% 60%'),
-    success: Color(0xFF22C55E),
-    warning: Color(0xFFF59E0B),
-    info: Color(0xFF2196F3),
-  );
+  /// Luxe palette, dark mode.
+  static final RefractionColors luxeDark = _web(web.luxeDarkColors);
 
-  static final RefractionColors warmLight = RefractionColors(
-    primary: HslColor.parse('350 85% 46%'),
-    primaryForeground: HslColor.parse('0 0% 100%'),
-    secondary: HslColor.parse('30 15% 95%'),
-    secondaryForeground: HslColor.parse('25 10% 22%'),
-    destructive: HslColor.parse('0 72% 45%'),
-    destructiveForeground: HslColor.parse('0 0% 100%'),
-    muted: HslColor.parse('30 15% 95%'),
-    mutedForeground: HslColor.parse('25 10% 40%'),
-    accent: HslColor.parse('350 30% 94%'),
-    accentForeground: HslColor.parse('350 60% 38%'),
-    background: HslColor.parse('35 40% 99%'),
-    foreground: HslColor.parse('15 20% 12%'),
-    card: HslColor.parse('35 30% 99%'),
-    cardForeground: HslColor.parse('15 20% 12%'),
-    popover: HslColor.parse('35 30% 99%'),
-    popoverForeground: HslColor.parse('15 20% 12%'),
-    border: HslColor.parse('30 12% 90%'),
-    input: HslColor.parse('30 12% 90%'),
-    ring: HslColor.parse('350 85% 46%'),
-    success: Color(0xFF22C55E),
-    warning: Color(0xFFF59E0B),
-    info: Color(0xFF2196F3),
-  );
+  /// Warm palette, light mode. Inviting and cozy.
+  static final RefractionColors warmLight = _web(web.warmLightColors);
 
-  static final RefractionColors warmDark = RefractionColors(
-    primary: HslColor.parse('350 80% 65%'),
-    primaryForeground: HslColor.parse('15 15% 5%'),
-    secondary: HslColor.parse('20 10% 16%'),
-    secondaryForeground: HslColor.parse('25 10% 88%'),
-    destructive: HslColor.parse('0 63% 31%'),
-    destructiveForeground: HslColor.parse('0 0% 98%'),
-    muted: HslColor.parse('20 10% 16%'),
-    mutedForeground: HslColor.parse('30 10% 60%'),
-    accent: HslColor.parse('350 25% 18%'),
-    accentForeground: HslColor.parse('350 50% 70%'),
-    background: HslColor.parse('15 15% 5%'),
-    foreground: HslColor.parse('30 20% 95%'),
-    card: HslColor.parse('15 15% 9%'),
-    cardForeground: HslColor.parse('30 20% 95%'),
-    popover: HslColor.parse('15 15% 9%'),
-    popoverForeground: HslColor.parse('30 20% 95%'),
-    border: HslColor.parse('20 10% 16%'),
-    input: HslColor.parse('20 10% 16%'),
-    ring: HslColor.parse('350 80% 65%'),
-    success: Color(0xFF22C55E),
-    warning: Color(0xFFF59E0B),
-    info: Color(0xFF2196F3),
-  );
+  /// Warm palette, dark mode.
+  static final RefractionColors warmDark = _web(web.warmDarkColors);
 
-  static final RefractionColors signalLight = RefractionColors(
-    primary: HslColor.parse('190 80% 32%'),
-    primaryForeground: HslColor.parse('0 0% 100%'),
-    secondary: HslColor.parse('200 8% 95%'),
-    secondaryForeground: HslColor.parse('210 8% 22%'),
-    destructive: HslColor.parse('0 72% 45%'),
-    destructiveForeground: HslColor.parse('0 0% 100%'),
-    muted: HslColor.parse('200 8% 95%'),
-    mutedForeground: HslColor.parse('210 8% 40%'),
-    accent: HslColor.parse('190 25% 93%'),
-    accentForeground: HslColor.parse('190 60% 28%'),
-    background: HslColor.parse('0 0% 100%'),
-    foreground: HslColor.parse('210 15% 12%'),
-    card: HslColor.parse('0 0% 100%'),
-    cardForeground: HslColor.parse('210 15% 12%'),
-    popover: HslColor.parse('0 0% 100%'),
-    popoverForeground: HslColor.parse('210 15% 12%'),
-    border: HslColor.parse('210 10% 90%'),
-    input: HslColor.parse('210 10% 90%'),
-    ring: HslColor.parse('190 80% 32%'),
-    success: Color(0xFF22C55E),
-    warning: Color(0xFFF59E0B),
-    info: Color(0xFF2196F3),
-  );
+  /// Signal palette, light mode. Focused and dense, for work that is done all day.
+  static final RefractionColors signalLight = _web(web.signalLightColors);
 
-  static final RefractionColors signalDark = RefractionColors(
-    primary: HslColor.parse('190 70% 50%'),
-    primaryForeground: HslColor.parse('210 15% 5%'),
-    secondary: HslColor.parse('210 8% 16%'),
-    secondaryForeground: HslColor.parse('210 8% 88%'),
-    destructive: HslColor.parse('0 63% 31%'),
-    destructiveForeground: HslColor.parse('0 0% 98%'),
-    muted: HslColor.parse('210 8% 16%'),
-    mutedForeground: HslColor.parse('210 8% 60%'),
-    accent: HslColor.parse('190 20% 18%'),
-    accentForeground: HslColor.parse('190 50% 65%'),
-    background: HslColor.parse('210 15% 5%'),
-    foreground: HslColor.parse('190 10% 95%'),
-    card: HslColor.parse('210 13% 9%'),
-    cardForeground: HslColor.parse('190 10% 95%'),
-    popover: HslColor.parse('210 13% 9%'),
-    popoverForeground: HslColor.parse('190 10% 95%'),
-    border: HslColor.parse('210 10% 16%'),
-    input: HslColor.parse('210 10% 16%'),
-    ring: HslColor.parse('190 70% 50%'),
-    success: Color(0xFF22C55E),
-    warning: Color(0xFFF59E0B),
-    info: Color(0xFF2196F3),
-  );
+  /// Signal palette, dark mode.
+  static final RefractionColors signalDark = _web(web.signalDarkColors);
 
-  static final RefractionColors pulseLight = RefractionColors(
-    primary: HslColor.parse('265 80% 55%'),
-    primaryForeground: HslColor.parse('0 0% 100%'),
-    secondary: HslColor.parse('240 8% 93%'),
-    secondaryForeground: HslColor.parse('240 6% 22%'),
-    destructive: HslColor.parse('0 72% 45%'),
-    destructiveForeground: HslColor.parse('0 0% 100%'),
-    muted: HslColor.parse('240 8% 93%'),
-    mutedForeground: HslColor.parse('240 6% 40%'),
-    accent: HslColor.parse('265 30% 94%'),
-    accentForeground: HslColor.parse('265 60% 40%'),
-    background: HslColor.parse('240 10% 97%'),
-    foreground: HslColor.parse('240 10% 10%'),
-    card: HslColor.parse('240 8% 99%'),
-    cardForeground: HslColor.parse('240 10% 10%'),
-    popover: HslColor.parse('240 8% 99%'),
-    popoverForeground: HslColor.parse('240 10% 10%'),
-    border: HslColor.parse('240 8% 90%'),
-    input: HslColor.parse('240 8% 90%'),
-    ring: HslColor.parse('265 80% 55%'),
-    success: Color(0xFF22C55E),
-    warning: Color(0xFFF59E0B),
-    info: Color(0xFF2196F3),
-  );
+  /// Pulse palette, light mode. Energetic, bold and playful.
+  static final RefractionColors pulseLight = _web(web.pulseLightColors);
 
-  static final RefractionColors pulseDark = RefractionColors(
-    primary: HslColor.parse('265 75% 65%'),
-    primaryForeground: HslColor.parse('260 15% 5%'),
-    secondary: HslColor.parse('260 6% 16%'),
-    secondaryForeground: HslColor.parse('260 6% 88%'),
-    destructive: HslColor.parse('0 63% 31%'),
-    destructiveForeground: HslColor.parse('0 0% 98%'),
-    muted: HslColor.parse('260 6% 16%'),
-    mutedForeground: HslColor.parse('260 6% 60%'),
-    accent: HslColor.parse('265 25% 18%'),
-    accentForeground: HslColor.parse('265 55% 75%'),
-    background: HslColor.parse('260 15% 5%'),
-    foreground: HslColor.parse('260 10% 96%'),
-    card: HslColor.parse('260 12% 8%'),
-    cardForeground: HslColor.parse('260 10% 96%'),
-    popover: HslColor.parse('260 12% 8%'),
-    popoverForeground: HslColor.parse('260 10% 96%'),
-    border: HslColor.parse('260 6% 16%'),
-    input: HslColor.parse('260 6% 16%'),
-    ring: HslColor.parse('265 75% 65%'),
-    success: Color(0xFF22C55E),
-    warning: Color(0xFFF59E0B),
-    info: Color(0xFF2196F3),
-  );
+  /// Pulse palette, dark mode.
+  static final RefractionColors pulseDark = _web(web.pulseDarkColors);
 
-  static final RefractionColors monoLight = RefractionColors(
-    primary: HslColor.parse('210 10% 23%'),
-    primaryForeground: HslColor.parse('0 0% 100%'),
-    secondary: HslColor.parse('210 12% 94%'),
-    secondaryForeground: HslColor.parse('210 10% 22%'),
-    destructive: HslColor.parse('0 72% 45%'),
-    destructiveForeground: HslColor.parse('0 0% 100%'),
-    muted: HslColor.parse('210 12% 94%'),
-    mutedForeground: HslColor.parse('210 10% 40%'),
-    accent: HslColor.parse('210 15% 93%'),
-    accentForeground: HslColor.parse('210 10% 20%'),
-    background: HslColor.parse('210 20% 98%'),
-    foreground: HslColor.parse('210 15% 20%'),
-    card: HslColor.parse('210 20% 98%'),
-    cardForeground: HslColor.parse('210 15% 20%'),
-    popover: HslColor.parse('0 0% 100%'),
-    popoverForeground: HslColor.parse('210 15% 20%'),
-    border: HslColor.parse('210 14% 89%'),
-    input: HslColor.parse('210 14% 89%'),
-    ring: HslColor.parse('210 10% 23%'),
-    success: Color(0xFF22C55E),
-    warning: Color(0xFFF59E0B),
-    info: Color(0xFF2196F3),
-  );
+  /// Mono palette, light mode. Technical and precise, in grays.
+  static final RefractionColors monoLight = _web(web.monoLightColors);
 
-  static final RefractionColors monoDark = RefractionColors(
-    primary: HslColor.parse('210 10% 80%'),
-    primaryForeground: HslColor.parse('210 15% 5%'),
-    secondary: HslColor.parse('210 8% 14%'),
-    secondaryForeground: HslColor.parse('210 8% 88%'),
-    destructive: HslColor.parse('0 63% 31%'),
-    destructiveForeground: HslColor.parse('0 0% 98%'),
-    muted: HslColor.parse('210 8% 14%'),
-    mutedForeground: HslColor.parse('210 8% 60%'),
-    accent: HslColor.parse('210 10% 18%'),
-    accentForeground: HslColor.parse('210 10% 80%'),
-    background: HslColor.parse('210 15% 5%'),
-    foreground: HslColor.parse('210 15% 93%'),
-    card: HslColor.parse('210 13% 8%'),
-    cardForeground: HslColor.parse('210 15% 93%'),
-    popover: HslColor.parse('210 13% 8%'),
-    popoverForeground: HslColor.parse('210 15% 93%'),
-    border: HslColor.parse('210 8% 16%'),
-    input: HslColor.parse('210 8% 16%'),
-    ring: HslColor.parse('210 10% 80%'),
-    success: Color(0xFF22C55E),
-    warning: Color(0xFFF59E0B),
-    info: Color(0xFF2196F3),
-  );
+  /// Mono palette, dark mode.
+  static final RefractionColors monoDark = _web(web.monoDarkColors);
 
   /// Default light palette. Currently aliases [minimalLight].
   static const RefractionColors light = minimalLight;
@@ -1072,8 +1065,17 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
     Color? chart3,
     Color? chart4,
     Color? chart5,
+    Color? overlay,
+    Color? sidebarBackground,
+    Color? sidebarForeground,
+    Color? sidebarPrimary,
+    Color? sidebarPrimaryForeground,
+    Color? sidebarAccent,
+    Color? sidebarAccentForeground,
+    Color? sidebarBorder,
+    Color? sidebarRing,
   }) {
-    return RefractionColors(
+    final copy = RefractionColors(
       primary: primary ?? this.primary,
       primaryForeground: primaryForeground ?? this.primaryForeground,
       secondary: secondary ?? this.secondary,
@@ -1134,7 +1136,19 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
       chart3: chart3 ?? _chart3,
       chart4: chart4 ?? _chart4,
       chart5: chart5 ?? _chart5,
+      overlay: overlay ?? _overlay,
+      sidebarBackground: sidebarBackground ?? _sidebarBackground,
+      sidebarForeground: sidebarForeground ?? _sidebarForeground,
+      sidebarPrimary: sidebarPrimary ?? _sidebarPrimary,
+      sidebarPrimaryForeground:
+          sidebarPrimaryForeground ?? _sidebarPrimaryForeground,
+      sidebarAccent: sidebarAccent ?? _sidebarAccent,
+      sidebarAccentForeground:
+          sidebarAccentForeground ?? _sidebarAccentForeground,
+      sidebarBorder: sidebarBorder ?? _sidebarBorder,
+      sidebarRing: sidebarRing ?? _sidebarRing,
     );
+    return _theme == null ? copy : RefractionColors._of(copy, _theme);
   }
 
   /// Linearly interpolates every token between this palette and [other] by
@@ -1256,14 +1270,47 @@ class RefractionColors extends ThemeExtension<RefractionColors> {
       warningText: Color.lerp(warningText, other.warningText, t),
       infoText: Color.lerp(infoText, other.infoText, t),
       pendingText: Color.lerp(pendingText, other.pendingText, t),
-      successForeground: Color.lerp(successForeground, other.successForeground, t),
-      warningForeground: Color.lerp(warningForeground, other.warningForeground, t),
+      successForeground: Color.lerp(
+        successForeground,
+        other.successForeground,
+        t,
+      ),
+      warningForeground: Color.lerp(
+        warningForeground,
+        other.warningForeground,
+        t,
+      ),
       infoForeground: Color.lerp(infoForeground, other.infoForeground, t),
       chart1: Color.lerp(chart1, other.chart1, t),
       chart2: Color.lerp(chart2, other.chart2, t),
       chart3: Color.lerp(chart3, other.chart3, t),
       chart4: Color.lerp(chart4, other.chart4, t),
       chart5: Color.lerp(chart5, other.chart5, t),
+      overlay: Color.lerp(overlay, other.overlay, t),
+      sidebarBackground: Color.lerp(
+        sidebarBackground,
+        other.sidebarBackground,
+        t,
+      ),
+      sidebarForeground: Color.lerp(
+        sidebarForeground,
+        other.sidebarForeground,
+        t,
+      ),
+      sidebarPrimary: Color.lerp(sidebarPrimary, other.sidebarPrimary, t),
+      sidebarPrimaryForeground: Color.lerp(
+        sidebarPrimaryForeground,
+        other.sidebarPrimaryForeground,
+        t,
+      ),
+      sidebarAccent: Color.lerp(sidebarAccent, other.sidebarAccent, t),
+      sidebarAccentForeground: Color.lerp(
+        sidebarAccentForeground,
+        other.sidebarAccentForeground,
+        t,
+      ),
+      sidebarBorder: Color.lerp(sidebarBorder, other.sidebarBorder, t),
+      sidebarRing: Color.lerp(sidebarRing, other.sidebarRing, t),
     );
   }
 

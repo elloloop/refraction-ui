@@ -6,7 +6,7 @@ export interface CaptionCue {
   speaker?: string
   /** The caption text. */
   text: string
-  /** Whether this cue is finalised (true) or still being transcribed (false/absent). */
+  /** `false` while the words are still being heard and may change. */
   final?: boolean
 }
 
@@ -40,11 +40,12 @@ export interface LiveCaptionsAPI {
  *
  * Returns `role="log"` with `aria-live="polite"` and `aria-atomic=false` so
  * screen readers announce individual cues as they arrive without re-reading the
- * whole log. Adapters spread these onto the container element.
+ * whole log. Its name tells it from other logs on the page. Adapters spread these onto the container element.
  */
 export function createLiveCaptions(): LiveCaptionsAPI {
   const ariaProps: Record<string, string | number | boolean> = {
     role: 'log',
+    'aria-label': 'Live captions',
     'aria-live': 'polite',
     'aria-atomic': false,
   }

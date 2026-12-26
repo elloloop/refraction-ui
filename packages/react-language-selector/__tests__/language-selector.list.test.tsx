@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import * as React from 'react'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { selectorVariants } from '@refraction-ui/language-selector'
 import { LanguageSelector } from '../src/language-selector.js'
 
 // React 19 expects this flag when running outside a browser bundler.
@@ -165,5 +166,68 @@ describe('its name and its value', () => {
     expect(trigger().textContent).toBe('French')
     render(ui('es'))
     expect(trigger().textContent).toBe('Spanish')
+  })
+})
+
+describe('the field', () => {
+  const chosen = () => trigger().textContent
+
+  it('keeps the choice itself, from the one it starts at', () => {
+    render(<LanguageSelector options={languages} defaultValue="es" />)
+    expect(chosen()).toBe('Spanish')
+    click(trigger())
+    click(option('French'))
+    expect(chosen()).toBe('French')
+    render(<LanguageSelector options={languages} defaultValue="en" />)
+    expect(chosen()).toBe('French')
+  })
+
+  it('starts at several', () => {
+    render(<LanguageSelector multiple options={languages} defaultValue={['en', 'fr']} />)
+    expect(chosen()).toBe('English, French')
+  })
+
+  it('has a small and a large size', () => {
+    render(<LanguageSelector options={languages} size="sm" />)
+    expect(trigger().className).toBe(selectorVariants({ size: 'sm' }))
+    render(<LanguageSelector options={languages} />)
+    expect(trigger().className).toBe(selectorVariants({ size: 'default' }))
+  })
+
+  it('stays closed while disabled, also when it was open', () => {
+    render(<LanguageSelector options={languages} />)
+    click(trigger())
+    render(<LanguageSelector options={languages} disabled />)
+    expect(listbox()).toBeNull()
+    expect(trigger().disabled).toBe(true)
+    render(<LanguageSelector options={languages} />)
+    expect(listbox()).toBeNull()
+  })
+
+  it('says that the choice is wrong, and why', () => {
+    render(<LanguageSelector options={languages} aria-invalid aria-describedby="why" />)
+    expect(trigger().getAttribute('aria-invalid')).toBe('true')
+    expect(trigger().getAttribute('aria-describedby')).toBe('why')
+  })
+
+  it('opens and chooses nothing while Enter is held', () => {
+    const told = vi.fn()
+    render(<LanguageSelector options={languages} onValueChange={told} />)
+    key(trigger(), 'Enter')
+    const held = () => new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true })
+    send(trigger(), held())
+    expect(listbox()).not.toBeNull()
+    send(focused(), held())
+    expect(listbox()).not.toBeNull()
+    expect(told).not.toHaveBeenCalled()
+    key(focused(), 'Enter')
+    expect(told).toHaveBeenCalledTimes(1)
+    expect(listbox()).toBeNull()
+  })
+
+  it('opens at its last option with the up arrow', () => {
+    render(<LanguageSelector options={languages} />)
+    key(trigger(), 'ArrowUp')
+    expect(focused()).toBe(option('French'))
   })
 })

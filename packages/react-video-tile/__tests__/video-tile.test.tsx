@@ -129,6 +129,9 @@ describe('VideoTile (SSR) — call states', () => {
   it('renders the menu slot', () => {
     const menu = React.createElement('button', { type: 'button', 'aria-label': 'Options for Kim' })
     expect(render({ name: 'Kim', menu })).toContain('aria-label="Options for Kim"')
+    // Around it, what makes a ghost button visible on a picture.
+    expect(render({ name: 'Kim', menu })).toContain('--rfr-button-ghost-bg')
+    expect(render({ name: 'Kim', pinned: true })).not.toContain('--rfr-button-ghost-bg')
   })
 
   it('accepts localised labels', () => {

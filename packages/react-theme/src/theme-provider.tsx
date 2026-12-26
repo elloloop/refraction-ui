@@ -20,6 +20,8 @@ export interface ThemeContextValue {
 const ThemeContext = React.createContext<ThemeContextValue | null>(null)
 
 export interface ThemeProviderProps extends ThemeConfig {
+  /** Called with each new choice, for example to keep it with a visitor's account. The provider keeps it in this browser itself. */
+  onModeChange?: (mode: ThemeMode) => void
   children: React.ReactNode
 }
 
@@ -28,8 +30,11 @@ export function ThemeProvider({
   defaultMode = 'system',
   storageKey = 'rfr-theme',
   attribute = 'class',
+  onModeChange,
 }: ThemeProviderProps) {
   const themeRef = React.useRef<ThemeAPI | null>(null)
+  const onModeChangeRef = React.useRef(onModeChange)
+  onModeChangeRef.current = onModeChange
 
   // Initialize theme machine once (client-side only for adapters)
   if (!themeRef.current) {
@@ -64,7 +69,12 @@ export function ThemeProvider({
     () => ({
       mode: state.mode,
       resolved: state.resolved,
-      setMode: (mode: ThemeMode) => themeRef.current?.setMode(mode),
+      setMode: (mode: ThemeMode) => {
+        const theme = themeRef.current
+        if (!theme || theme.getState().mode === mode) return
+        theme.setMode(mode)
+        onModeChangeRef.current?.(mode)
+      },
     }),
     [state.mode, state.resolved],
   )

@@ -31,6 +31,18 @@ const dialogProps = [
 
 const parts = [
   {
+    name: 'closeOnPressOutside',
+    type: 'boolean',
+    default: 'true',
+    description: 'Whether a press on the shade closes it. Set it to `false` where something typed could be lost.',
+  },
+  {
+    name: 'closeOnEscape',
+    type: 'boolean',
+    default: 'true',
+    description: 'Whether Escape closes it. With both off, give it a `DialogClose`: nothing else lets people out.',
+  },
+  {
     name: 'DialogTrigger',
     type: 'button',
     description: 'Opens the dialog. With `asChild` your own button is the trigger, instead of one inside another.',
@@ -259,7 +271,7 @@ export default function DialogPage() {
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Accessibility</h2>
         <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
           <li>Opening moves the focus to the first control in the panel. Tab stays inside until it closes.</li>
-          <li>Escape or a click on the shade closes it, and the focus returns to the button that opened it.</li>
+          <li>Escape or a click on the shade closes it, unless you turn that off, and the focus returns to the button that opened it.</li>
           <li>
             <Code>DialogTitle</Code> names the dialog for a screen reader. Without one, give <Code>DialogContent</Code> an{' '}
             <Code>aria-label</Code>.

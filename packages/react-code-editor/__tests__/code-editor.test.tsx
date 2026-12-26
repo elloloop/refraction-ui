@@ -72,6 +72,19 @@ describe('CodeEditor (React)', () => {
     expect(html).toContain('role="textbox"')
   })
 
+  it('is called after its language, or as it is told', () => {
+    expect(renderToString(<CodeEditor language="python" />)).toContain('aria-label="Code editor - Python"')
+    const named = renderToString(<CodeEditor aria-label="Query" />)
+    expect(named).toContain('aria-label="Query"')
+    expect(named).not.toContain('Code editor')
+  })
+
+  it('has three sizes, and runs from left to right', () => {
+    expect(renderToString(<CodeEditor size="sm" />)).toContain('--rfr-code-editor-font-size-sm')
+    expect(renderToString(<CodeEditor size="lg" />)).toContain('--rfr-code-editor-font-size-lg')
+    expect(renderToString(<CodeEditor />)).toContain('[direction:ltr]')
+  })
+
   it('sets spellcheck to false', () => {
     const html = renderToString(React.createElement(CodeEditor))
     expect(html).toContain('spellCheck="false"')

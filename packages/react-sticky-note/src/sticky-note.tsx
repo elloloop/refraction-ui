@@ -65,10 +65,8 @@ export const StickyNote = React.forwardRef<HTMLDivElement, StickyNoteProps>(
     // Drag state — kept in refs to avoid re-renders during drag.
     const dragOrigin = React.useRef<{ pointerX: number; pointerY: number; noteX: number; noteY: number } | null>(null)
 
-    const positionStyle: React.CSSProperties =
-      x !== undefined && y !== undefined
-        ? { position: 'absolute', left: x, top: y }
-        : {}
+    const placed = x !== undefined && y !== undefined
+    const positionStyle: React.CSSProperties = placed ? { position: 'absolute', left: x, top: y } : {}
 
     const handlePointerDown = React.useCallback(
       (e: React.PointerEvent<HTMLDivElement>) => {
@@ -105,7 +103,7 @@ export const StickyNote = React.forwardRef<HTMLDivElement, StickyNoteProps>(
     return (
       <div
         ref={ref}
-        className={cn(stickyNoteVariants({ color, draggable: canDrag ? 'true' : 'false' }), className)}
+        className={cn(stickyNoteVariants({ color, draggable: canDrag ? 'true' : 'false', placed: placed ? 'true' : 'false' }), className)}
         style={{ ...positionStyle, ...style }}
         {...ariaProps}
         {...dataAttributes}

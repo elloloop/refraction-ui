@@ -9,7 +9,7 @@ export const pinnedBarTokens: TokenContract = {
   name: 'pinned-bar',
   tokens: {
     bg: { variable: '--rfr-pinned-bar-bg', fallback: 'hsl(var(--background))', description: 'Fill' },
-    fg: { variable: '--rfr-pinned-bar-fg', fallback: 'hsl(var(--foreground))', description: 'Name of the author and the controls' },
+    fg: { variable: '--rfr-pinned-bar-fg', fallback: 'hsl(var(--foreground))', description: 'Name of the author' },
     border: { variable: '--rfr-pinned-bar-border', fallback: 'hsl(var(--border))', description: 'Line under the strip' },
     'border-width': { variable: '--rfr-pinned-bar-border-width', fallback: 'max(1px,var(--border-width,1px))', description: 'Width of that line' },
     'accent-border': { variable: '--rfr-pinned-bar-accent-border', fallback: 'hsl(var(--primary))', description: 'Bar at the start edge' },
@@ -19,10 +19,11 @@ export const pinnedBarTokens: TokenContract = {
     'padding-y': { variable: '--rfr-pinned-bar-padding-y', fallback: '0.25rem', description: 'Room above and below' },
     'icon-fg': { variable: '--rfr-pinned-bar-icon-fg', fallback: 'hsl(var(--muted-foreground))', description: 'The pin' },
     'icon-size': { variable: '--rfr-pinned-bar-icon-size', fallback: '1rem', description: 'Size of the pin' },
-    height: { variable: '--rfr-pinned-bar-height', fallback: '2.75rem', description: 'Least height of the message, which can be pressed' },
+    height: { variable: '--rfr-pinned-bar-height', fallback: '2.75rem', description: 'Least height of the message, which can be pressed; the pin and the toggle stand in the middle of it' },
     radius: { variable: '--rfr-pinned-bar-radius', fallback: 'calc(var(--radius) - 2px)', description: 'Corners of the message under the pointer' },
-    'bg-hover': { variable: '--rfr-pinned-bar-bg-hover', fallback: 'hsl(var(--muted))', description: 'Fill of the message under the pointer' },
-    'bg-active': { variable: '--rfr-pinned-bar-bg-active', fallback: 'color-mix(in srgb,hsl(var(--muted)),hsl(var(--foreground)) 6%)', description: 'Fill of the message while pressed' },
+    'bg-hover': { variable: '--rfr-pinned-bar-bg-hover', fallback: 'hsl(var(--accent))', description: 'Fill of the message under the pointer' },
+    'fg-hover': { variable: '--rfr-pinned-bar-fg-hover', fallback: 'hsl(var(--accent-foreground))', description: 'The author and the message under the pointer' },
+    'bg-active': { variable: '--rfr-pinned-bar-bg-active', fallback: 'color-mix(in srgb,hsl(var(--accent)),hsl(var(--foreground)) 6%)', description: 'Fill of the message while pressed' },
     'author-font-size': { variable: '--rfr-pinned-bar-author-font-size', fallback: 'var(--font-size-xs,0.75rem)', description: 'Text size of the author' },
     'author-font-weight': { variable: '--rfr-pinned-bar-author-font-weight', fallback: '600', description: 'Weight of the author' },
     'text-fg': { variable: '--rfr-pinned-bar-text-fg', fallback: 'hsl(var(--muted-foreground))', description: 'The message, the position and the summary' },
@@ -46,6 +47,23 @@ export const pinnedBarRootClass = [
   'bg-[var(--rfr-pinned-bar-bg,hsl(var(--background)))] ps-[var(--rfr-pinned-bar-padding-start,0.875rem)] pe-[var(--rfr-pinned-bar-padding-end,0.5rem)] py-[var(--rfr-pinned-bar-padding-y,0.25rem)]',
   'text-[color:var(--rfr-pinned-bar-fg,hsl(var(--foreground)))]',
 ].join(' ')
+
+/**
+ * Around the pin and around the toggle. Where the controls are on a line of
+ * their own, the two stay beside the message.
+ */
+export const pinnedBarBesideVariants = cva({
+  base: 'flex shrink-0 items-center',
+  variants: {
+    collapsed: {
+      true: '',
+      false: 'self-start h-[var(--rfr-pinned-bar-height,2.75rem)]',
+    },
+  },
+  defaultVariants: {
+    collapsed: 'false',
+  },
+})
 
 /** Decorative pin glyph at the start of the strip. */
 export const pinnedBarPinIconClass =
@@ -83,7 +101,7 @@ export const pinnedBarSnippetVariants = cva({
   variants: {
     interactive: {
       true: [
-        'cursor-pointer hover:bg-[var(--rfr-pinned-bar-bg-hover,hsl(var(--muted)))] active:bg-[var(--rfr-pinned-bar-bg-active,color-mix(in_srgb,hsl(var(--muted)),hsl(var(--foreground))_6%))]',
+        'group/pinned-message cursor-pointer hover:bg-[var(--rfr-pinned-bar-bg-hover,hsl(var(--accent)))] active:bg-[var(--rfr-pinned-bar-bg-active,color-mix(in_srgb,hsl(var(--accent)),hsl(var(--foreground))_6%))]',
         'focus-visible:[outline:2px_solid_var(--rfr-pinned-bar-ring,hsl(var(--ring)))] focus-visible:[outline-offset:-2px]',
         'transition-[background-color] duration-[var(--rfr-pinned-bar-duration,var(--transition-duration,150ms))] motion-reduce:transition-none',
       ].join(' '),
@@ -95,12 +113,15 @@ export const pinnedBarSnippetVariants = cva({
   },
 })
 
+const hoverTextClass =
+  'group-hover/pinned-message:text-[color:var(--rfr-pinned-bar-fg-hover,hsl(var(--accent-foreground)))]'
+
 /** Author line: bold weight, not colour, sets it apart from the snippet. */
 export const pinnedBarAuthorClass =
-  'block w-full truncate text-[length:var(--rfr-pinned-bar-author-font-size,var(--font-size-xs,0.75rem))] leading-4 [font-weight:var(--rfr-pinned-bar-author-font-weight,600)]'
+  `${hoverTextClass} block w-full truncate text-[length:var(--rfr-pinned-bar-author-font-size,var(--font-size-xs,0.75rem))] leading-4 [font-weight:var(--rfr-pinned-bar-author-font-weight,600)]`
 
 /** Single-line snippet; the full text stays in the DOM for assistive tech. */
-export const pinnedBarSnippetTextClass = `block w-full truncate ${textClass}`
+export const pinnedBarSnippetTextClass = `block w-full truncate ${textClass} ${hoverTextClass}`
 
 /** "2 of 5". Tabular digits keep the controls from shifting as it changes. */
 export const pinnedBarPositionClass =
@@ -112,7 +133,7 @@ export const pinnedBarOnlyPositionClass = 'sr-only'
 /** Collapsed replacement for the content ("5 pinned messages"). */
 export const pinnedBarSummaryClass = `min-w-0 flex-1 truncate px-2 ${textClass}`
 
-/** Row of icon controls. */
+/** The position and the icon controls. */
 export const pinnedBarControlsClass = 'ms-auto flex shrink-0 items-center gap-0.5'
 
 /** Visually hidden polite live region. */

@@ -101,6 +101,7 @@
       {"slug": "skeleton", "name": "Skeleton", "about": "The shape of what is still loading", "also": ["placeholder", "loading", "shimmer"], "sketch": "text"},
       {"slug": "spinner", "name": "Spinner", "about": "Turns while something of unknown length goes on", "also": ["loader", "loading", "busy", "progress"], "sketch": "badge"},
       {"slug": "empty-state", "name": "Empty State", "about": "What to say when there is nothing yet", "also": ["zero state", "no results", "blank"], "sketch": "badge"},
+      {"slug": "mascot", "name": "Mascot", "about": "A drawn turtle that greets, thinks and waves", "also": ["character", "illustration", "empty state"], "sketch": "media"},
       {"slug": "cookie-consent", "name": "Cookie Consent", "about": "Ask once, by category, and remember", "also": ["gdpr", "privacy", "banner"], "sketch": "toast"},
       {"slug": "install-prompt", "name": "Install Prompt", "about": "Offers to install the web app", "also": ["pwa", "banner", "app"], "sketch": "toast"}
     ]
@@ -141,7 +142,7 @@
       {"slug": "card-grid", "name": "Card Grid", "about": "Cards in as many columns as fit", "also": ["columns", "tiles", "responsive"], "sketch": "card"},
       {"slug": "accordion", "name": "Accordion", "about": "Headings that open one after the other", "also": ["faq", "expand", "disclosure"], "sketch": "list"},
       {"slug": "collapsible", "name": "Collapsible", "about": "Show more, show less", "also": ["expand", "disclosure", "toggle"], "sketch": "card"},
-      {"slug": "carousel", "name": "Carousel", "about": "Questions that open their answers, one at a time", "also": ["accordion", "faq", "expand"], "sketch": "list"},
+      {"slug": "carousel", "name": "Carousel", "about": "Pages that slide from side to side, one at a time", "also": ["slider", "slideshow", "gallery", "swipe"], "sketch": "media"},
       {"slug": "resizable-layout", "name": "Resizable Layout", "about": "Panes with a divider you can drag", "also": ["split view", "splitter", "panels"], "size": "wide", "sketch": "shell"},
       {"slug": "separator", "name": "Separator", "about": "A thin line, with a label if you like", "also": ["divider", "rule", "hr"], "sketch": "text"},
       {"slug": "page-header", "name": "Page Header", "about": "The title of a screen and its actions", "also": ["heading", "title bar"], "sketch": "text"},
@@ -180,6 +181,7 @@
     "components": [
       {"slug": "conversation", "name": "Conversation", "about": "A whole chat, and you bring the backend", "also": ["chat", "messages", "assistant", "inbox"], "size": "lead", "sketch": "message"},
       {"slug": "composer", "name": "Composer", "about": "Write, mention, attach, send", "also": ["chat input", "message box", "prompt"], "size": "wide", "sketch": "field"},
+      {"slug": "chat-bubble", "name": "Chat Bubble", "about": "One message in a bubble, with its files and ticks", "also": ["message", "attachment", "sticker"], "sketch": "message"},
       {"slug": "message-row", "name": "Message Row", "about": "One message, and all you can do with it", "also": ["chat bubble", "reply"], "size": "wide", "sketch": "message"},
       {"slug": "thread-view", "name": "Thread View", "about": "Replies in order, with who and when", "also": ["comments", "discussion"], "sketch": "message"},
       {"slug": "thread-summary", "name": "Thread Summary", "about": "Who replied, how many and when", "also": ["replies", "comments"], "sketch": "message"},
@@ -234,9 +236,10 @@
       {"slug": "editor-tabs", "name": "Editor Tabs", "about": "Open files, and which ones are not saved", "also": ["ide", "tab bar"], "sketch": "nav"},
       {"slug": "editor-status-bar", "name": "Editor Status Bar", "about": "Line, column and language", "also": ["ide", "footer"], "sketch": "nav"},
       {"slug": "terminal", "name": "Terminal", "about": "What the program printed", "also": ["console", "output", "shell", "log"], "size": "wide", "sketch": "code"},
+      {"slug": "log-viewer", "name": "Log Viewer", "about": "What an app wrote down, by level", "also": ["console", "debug", "entries"], "sketch": "code"},
       {"slug": "test-results", "name": "Test Results", "about": "What passed, what failed and why", "also": ["unit tests", "ci", "assertions"], "sketch": "list"},
       {"slug": "markdown-renderer", "name": "Markdown Renderer", "about": "Markdown as finished text", "also": ["md", "prose", "article"], "sketch": "text"},
-      {"slug": "rich-editor", "name": "Rich Editor", "about": "The engine of a text editor: you draw the toolbar", "also": ["wysiwyg", "contenteditable", "headless"], "sketch": "text"},
+      {"slug": "rich-editor", "name": "Rich Editor", "about": "Text with headings, lists and links, from a toolbar", "also": ["wysiwyg", "contenteditable", "toolbar"], "sketch": "text"},
       {"slug": "highlight-text", "name": "Highlight Text", "about": "Marks the words that match", "also": ["search", "mark", "find"], "sketch": "text"},
       {"slug": "slide-viewer", "name": "Slide Viewer", "about": "Slides, one after the other", "also": ["presentation", "deck", "powerpoint"], "sketch": "media"},
       {"slug": "sandbox-frame", "name": "Sandbox Frame", "about": "Other people's HTML, safely behind glass", "also": ["iframe", "email", "untrusted"], "sketch": "media"},

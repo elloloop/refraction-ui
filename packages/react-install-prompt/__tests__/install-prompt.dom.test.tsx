@@ -85,6 +85,20 @@ describe('InstallPrompt in a browser', () => {
     expect(banner()).toBeNull()
   })
 
+  it('says that it was installed or dismissed', () => {
+    const onInstall = vi.fn()
+    const onDismiss = vi.fn()
+    draw({ delay: 0, onInstall, onDismiss })
+    offer()
+    act(() => button('Install').click())
+    expect(onInstall).toHaveBeenCalledOnce()
+    expect(onDismiss).not.toHaveBeenCalled()
+    offer()
+    act(() => button('Dismiss').click())
+    expect(onDismiss).toHaveBeenCalledOnce()
+    expect(onInstall).toHaveBeenCalledOnce()
+  })
+
   it('leaves when dismissed, and stays away the next time', () => {
     draw({ delay: 0, storageKey: 'my-key', dismissLabel: 'Not now' })
     offer()

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../internal/focus_ring.dart';
+import '../internal/modifier_keys.dart';
+import '../internal/name_text.dart';
+import '../internal/touch_area.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
@@ -14,24 +17,30 @@ class RefractionFileTreeNode {
   /// The text displayed for this node.
   final String label;
 
-  /// Whether this node acts as a folder (can be expanded/collapsed).
+  /// Whether this node is a folder, which opens and closes. A node with
+  /// [children] always is one, also when the list is empty.
   final bool isFolder;
 
-  /// The child nodes if [isFolder] is true.
+  /// What is in the folder.
   final List<RefractionFileTreeNode>? children;
 
   /// Optional icon to display next to the label. If null, a default folder
   /// or file icon is used based on [isFolder] and expanded state.
   final Widget? icon;
 
+  /// Greys the node out. It stays in sight, but is not selected, opened or
+  /// closed.
+  final bool disabled;
+
   /// Creates a file tree node.
   const RefractionFileTreeNode({
     required this.id,
     required this.label,
-    this.isFolder = false,
+    bool isFolder = false,
     this.children,
     this.icon,
-  });
+    this.disabled = false,
+  }) : isFolder = isFolder || children != null;
 }
 
 /// The look of a [RefractionFileTree].
@@ -39,7 +48,7 @@ class RefractionFileTreeNode {
 /// What a field leaves out comes from the theme's tokens.
 class RefractionFileTreeStyle
     extends RefractionComponentStyle<RefractionFileTreeStyle> {
-  /// The least height of a row.
+  /// The least height of a row. 28 by default, and 44 on a phone or a tablet.
   final double? rowHeight;
 
   /// The room around the content of a row, before its indent.
@@ -87,6 +96,12 @@ class RefractionFileTreeStyle
   /// The width of the focus ring.
   final double? focusRingWidth;
 
+  /// How much of a disabled row is left to see.
+  final double? disabledOpacity;
+
+  /// How long hover, press and the turn of a chevron take.
+  final Duration? duration;
+
   /// Creates a style. Everything is optional.
   const RefractionFileTreeStyle({
     this.rowHeight,
@@ -105,6 +120,8 @@ class RefractionFileTreeStyle
     this.iconSize,
     this.focusRingColor,
     this.focusRingWidth,
+    this.disabledOpacity,
+    this.duration,
   });
 
   @override
@@ -129,15 +146,22 @@ class RefractionFileTreeStyle
       iconSize: iconSize ?? other.iconSize,
       focusRingColor: focusRingColor ?? other.focusRingColor,
       focusRingWidth: focusRingWidth ?? other.focusRingWidth,
+      disabledOpacity: disabledOpacity ?? other.disabledOpacity,
+      duration: duration ?? other.duration,
     );
   }
 }
 
-/// A highly customizable, deeply nestable file tree component themed with
-/// [RefractionTheme].
+/// Files in their folders, as in the side bar of an editor.
 ///
-/// This component is the Flutter equivalent of a headless file tree, handling
-/// keyboard navigation, selection, and expansion state natively.
+/// Folders open and close, and one row is selected. The tree keeps track of
+/// both itself, from [initialExpandedIds] and [initialSelectedId] on, unless
+/// [expandedIds] and [selectedId] say what is open and selected.
+///
+/// Tab goes to the tree once. The arrow keys, Home and End move between the
+/// rows; the arrow key a chevron points to opens a folder and the other one
+/// closes it. Enter and Space do what a press does: they select a row, and
+/// open or close a folder.
 class RefractionFileTree extends StatefulWidget {
   /// The root-level nodes of the tree.
   final List<RefractionFileTreeNode> nodes;
@@ -146,14 +170,31 @@ class RefractionFileTree extends StatefulWidget {
   /// expansion state is completely controlled by the parent.
   final Set<String>? expandedIds;
 
-  /// The ID of the currently selected node, if any.
+  /// The folders that are open at first, when [expandedIds] is null.
+  final Set<String> initialExpandedIds;
+
+  /// The ID of the selected node. When null, the tree keeps track itself.
   final String? selectedId;
 
+  /// The node that is selected at first, when [selectedId] is null.
+  final String? initialSelectedId;
+
+  /// Called with the ids of all open folders when one opens or closes.
+  final ValueChanged<Set<String>>? onExpandedChange;
+
+  /// Called with the id of the file or folder that was chosen.
+  final ValueChanged<String>? onSelectionChange;
+
   /// Callback fired when a node is tapped (whether it's a file or folder).
+  @Deprecated('Use onSelectionChange')
   final ValueChanged<String>? onNodeSelect;
 
   /// Callback fired when a folder's expansion state is toggled.
+  @Deprecated('Use onExpandedChange, which is given all open folders')
   final ValueChanged<String>? onNodeToggle;
+
+  /// What a screen reader calls the tree.
+  final String semanticLabel;
 
   /// The indent in pixels for each level of nesting. Wins over
   /// [RefractionFileTreeStyle.indent]; 16.0 when neither says anything.
@@ -168,9 +209,15 @@ class RefractionFileTree extends StatefulWidget {
     super.key,
     required this.nodes,
     this.expandedIds,
+    this.initialExpandedIds = const {},
     this.selectedId,
-    this.onNodeSelect,
+    this.initialSelectedId,
+    this.onExpandedChange,
+    this.onSelectionChange,
+    @Deprecated('Use onSelectionChange') this.onNodeSelect,
+    @Deprecated('Use onExpandedChange, which is given all open folders')
     this.onNodeToggle,
+    this.semanticLabel = 'File tree',
     this.indent,
     this.style,
   });
@@ -180,12 +227,21 @@ class RefractionFileTree extends StatefulWidget {
 }
 
 class _RefractionFileTreeState extends State<RefractionFileTree> {
-  late Set<String> _internalExpandedIds = {...?widget.expandedIds};
+  late Set<String> _internalExpandedIds = {
+    ...widget.expandedIds ?? widget.initialExpandedIds,
+  };
 
   Set<String> get _expandedIds => widget.expandedIds ?? _internalExpandedIds;
 
+  late String? _internalSelectedId = widget.initialSelectedId;
+
+  String? get _selectedId => widget.selectedId ?? _internalSelectedId;
+
   /// The row the keys act on while the tree has the focus.
   String? _focusedId;
+
+  /// Whether the tree has the focus.
+  bool _hasFocus = false;
 
   /// Whether the keyboard's focus is shown.
   bool _showFocus = false;
@@ -201,6 +257,9 @@ class _RefractionFileTreeState extends State<RefractionFileTree> {
     // Left to itself, the tree goes on from what its owner showed last.
     final expandedIds = widget.expandedIds;
     if (expandedIds != null) _internalExpandedIds = {...expandedIds};
+    if (widget.selectedId != oldWidget.selectedId) {
+      _internalSelectedId = widget.selectedId;
+    }
   }
 
   @override
@@ -212,28 +271,45 @@ class _RefractionFileTreeState extends State<RefractionFileTree> {
   bool _isExpanded(String id) => _expandedIds.contains(id);
 
   void _toggleNode(String id) {
+    final expandedIds = {..._expandedIds};
+    if (!expandedIds.remove(id)) expandedIds.add(id);
     if (widget.expandedIds == null) {
-      setState(() {
-        if (!_internalExpandedIds.remove(id)) _internalExpandedIds.add(id);
-      });
+      setState(() => _internalExpandedIds = expandedIds);
     }
+    widget.onExpandedChange?.call(expandedIds);
+    // ignore: deprecated_member_use_from_same_package
     widget.onNodeToggle?.call(id);
   }
 
   void _selectNode(String id) {
-    setState(() => _focusedId = id);
-    if (!_focusNode.hasFocus) _focusNode.requestFocus();
+    if (widget.selectedId == null) setState(() => _internalSelectedId = id);
+    widget.onSelectionChange?.call(id);
+    // ignore: deprecated_member_use_from_same_package
     widget.onNodeSelect?.call(id);
   }
 
+  /// What a press on [node] does, and Enter and Space on it.
+  void _choose(RefractionFileTreeNode node) {
+    if (node.disabled) return;
+    if (node.isFolder) _toggleNode(node.id);
+    _selectNode(node.id);
+  }
+
+  void _press(RefractionFileTreeNode node) {
+    setState(() => _focusedId = node.id);
+    if (!_focusNode.hasFocus) _focusNode.requestFocus();
+    _choose(node);
+  }
+
   void _onFocusChange(bool focused) {
+    setState(() => _hasFocus = focused);
     if (!focused) return;
     // Tab enters at the row left last, else at the selected one, else the first.
     final visible = {for (final node in _flattenTree(widget.nodes)) node.id};
     if (visible.isEmpty || visible.contains(_focusedId)) return;
     setState(
-      () => _focusedId = visible.contains(widget.selectedId)
-          ? widget.selectedId
+      () => _focusedId = visible.contains(_selectedId)
+          ? _selectedId
           : visible.first,
     );
   }
@@ -256,10 +332,7 @@ class _RefractionFileTreeState extends State<RefractionFileTree> {
   }
 
   KeyEventResult _onKeyEvent(FocusNode _, KeyEvent event) {
-    if (event is KeyUpEvent ||
-        HardwareKeyboard.instance.isControlPressed ||
-        HardwareKeyboard.instance.isMetaPressed ||
-        HardwareKeyboard.instance.isAltPressed) {
+    if (event is KeyUpEvent || shortcutModifierHeld()) {
       return KeyEventResult.ignored;
     }
     final rows = _flattenTree(widget.nodes);
@@ -272,6 +345,7 @@ class _RefractionFileTreeState extends State<RefractionFileTree> {
       if (id != null) setState(() => _focusedId = id);
     }
 
+    final rtl = Directionality.of(context) == TextDirection.rtl;
     switch (event.logicalKey) {
       case LogicalKeyboardKey.arrowDown:
         focus(rows[(index + 1).clamp(0, rows.length - 1)].id);
@@ -284,18 +358,22 @@ class _RefractionFileTreeState extends State<RefractionFileTree> {
       case LogicalKeyboardKey.end:
         focus(rows.last.id);
       case LogicalKeyboardKey.enter || LogicalKeyboardKey.space:
+        if (row != null) _choose(row);
+      case LogicalKeyboardKey.arrowRight || LogicalKeyboardKey.arrowLeft:
         if (row == null) break;
-        row.isFolder ? _toggleNode(row.id) : _selectNode(row.id);
-      case LogicalKeyboardKey.arrowRight:
-        if (row == null || !row.isFolder) break;
-        if (!open) {
+        // The arrow key the chevron of a closed folder points to goes in.
+        if ((event.logicalKey == LogicalKeyboardKey.arrowRight) != rtl) {
+          if (!row.isFolder) break;
+          if (!open) {
+            if (!row.disabled) _toggleNode(row.id);
+          } else if (row.children?.isNotEmpty ?? false) {
+            focus(rows[index + 1].id);
+          }
+        } else if (open && !row.disabled) {
           _toggleNode(row.id);
-        } else if (row.children?.isNotEmpty ?? false) {
-          focus(rows[index + 1].id);
+        } else {
+          focus(_findParentId(widget.nodes, row.id));
         }
-      case LogicalKeyboardKey.arrowLeft:
-        if (row == null) break;
-        open ? _toggleNode(row.id) : focus(_findParentId(widget.nodes, row.id));
       default:
         return KeyEventResult.ignored;
     }
@@ -329,12 +407,10 @@ class _RefractionFileTreeState extends State<RefractionFileTree> {
             style: style,
             inset: (widget.indent ?? style?.indent ?? 16) * depth,
             expanded: expanded,
-            selected: widget.selectedId == node.id,
-            focused: _showFocus && _focusedId == node.id,
-            onTap: () {
-              if (node.isFolder) _toggleNode(node.id);
-              _selectNode(node.id);
-            },
+            selected: _selectedId == node.id,
+            focused: _hasFocus && _focusedId == node.id,
+            showFocus: _showFocus,
+            onTap: () => _press(node),
           ),
         );
         if (expanded) add(node.children ?? const [], depth + 1);
@@ -342,14 +418,21 @@ class _RefractionFileTreeState extends State<RefractionFileTree> {
     }
 
     add(widget.nodes, 0);
-    return FocusableActionDetector(
-      focusNode: _focusNode,
-      onFocusChange: _onFocusChange,
-      onShowFocusHighlight: (shown) => setState(() => _showFocus = shown),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: rows,
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      label: widget.semanticLabel,
+      child: FocusableActionDetector(
+        focusNode: _focusNode,
+        // The row the keys act on says that it has the focus.
+        includeFocusSemantics: false,
+        onFocusChange: _onFocusChange,
+        onShowFocusHighlight: (shown) => setState(() => _showFocus = shown),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: rows,
+        ),
       ),
     );
   }
@@ -361,7 +444,12 @@ class _FileTreeRow extends StatefulWidget {
   final double inset;
   final bool expanded;
   final bool selected;
+
+  /// Whether the keys act on this row.
   final bool focused;
+
+  /// Whether the focus is drawn: it came by the keyboard.
+  final bool showFocus;
   final VoidCallback onTap;
 
   const _FileTreeRow({
@@ -372,6 +460,7 @@ class _FileTreeRow extends StatefulWidget {
     required this.expanded,
     required this.selected,
     required this.focused,
+    required this.showFocus,
     required this.onTap,
   });
 
@@ -384,6 +473,21 @@ class _FileTreeRowState extends State<_FileTreeRow> {
   bool _pressed = false;
 
   void _press(bool pressed) => setState(() => _pressed = pressed);
+
+  @override
+  void didUpdateWidget(_FileTreeRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.focused || oldWidget.focused || !widget.showFocus) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      for (final policy in [
+        ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      ]) {
+        Scrollable.ensureVisible(context, alignmentPolicy: policy);
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -403,99 +507,114 @@ class _FileTreeRowState extends State<_FileTreeRow> {
     final hover = style?.hoverBackground ?? colors.muted;
     final fill = selected
         ? style?.selectedBackground ?? colors.accent
-        : _pressed
+        : _pressed && !node.disabled
         ? style?.pressedBackground ??
               Color.lerp(colors.muted, colors.foreground, 0.06)!
-        : _hovered
+        : _hovered && !node.disabled
         ? hover
         : hover.withValues(alpha: 0);
-    var text = theme.resolvedTypography.body.merge(style?.textStyle);
+    final duration = motionOf(context, style?.duration);
+    final enabled = !node.disabled;
+    var text = theme.resolvedTypography.body
+        .copyWith(height: 1.375)
+        .merge(style?.textStyle);
     if (selected) {
       text = text
           .copyWith(fontWeight: FontWeight.w500)
           .merge(style?.selectedTextStyle);
     }
 
+    Widget row = AnimatedContainer(
+      duration: duration,
+      curve: theme.motionCurve,
+      constraints: BoxConstraints(
+        minHeight:
+            style?.rowHeight ??
+            (TouchArea.byFinger(context) ? theme.controlHeightLg : 28),
+      ),
+      padding:
+          (style?.padding ??
+                  EdgeInsets.symmetric(
+                    horizontal: theme.spacingSm,
+                    vertical: theme.spacingXs,
+                  ))
+              .add(EdgeInsetsDirectional.only(start: widget.inset)),
+      decoration: BoxDecoration(color: fill, borderRadius: radius),
+      // Inside the row: a scrolling sidebar would cut an outer ring off.
+      foregroundDecoration: focusRing(
+        shown: widget.focused && widget.showFocus,
+        color: style?.focusRingColor ?? colors.ring,
+        width: ringWidth,
+        borderRadius: radius,
+        gap: -ringWidth,
+      ),
+      child: IconTheme.merge(
+        data: IconThemeData(
+          size: iconSize,
+          color: selected
+              ? foreground
+              : style?.iconColor ?? colors.mutedForeground,
+        ),
+        child: Row(
+          spacing: gap,
+          children: [
+            if (node.isFolder)
+              AnimatedRotation(
+                duration: duration,
+                curve: theme.motionCurve,
+                turns: !widget.expanded
+                    ? 0
+                    : Directionality.of(context) == TextDirection.rtl
+                    ? -0.25
+                    : 0.25,
+                child: const Icon(Icons.keyboard_arrow_right),
+              )
+            else
+              SizedBox(width: iconSize),
+            node.icon ??
+                Icon(
+                  !node.isFolder
+                      ? Icons.insert_drive_file_outlined
+                      : widget.expanded
+                      ? Icons.folder_open
+                      : Icons.folder_outlined,
+                ),
+            Expanded(
+              child: NameText(
+                node.label,
+                style: text.copyWith(color: foreground),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!enabled) {
+      row = Opacity(
+        opacity: style?.disabledOpacity ?? theme.disabledOpacity,
+        child: row,
+      );
+    }
+
     return MergeSemantics(
       child: Semantics(
         button: true,
+        enabled: enabled,
         selected: selected,
         expanded: node.isFolder ? widget.expanded : null,
+        focusable: true,
+        focused: widget.focused,
         child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          onEnter: (_) => setState(() => _hovered = true),
+          cursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
+          onEnter: enabled ? (_) => setState(() => _hovered = true) : null,
           onExit: (_) => setState(() => _hovered = false),
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: widget.onTap,
-            onTapDown: (_) => _press(true),
-            onTapUp: (_) => _press(false),
-            onTapCancel: () => _press(false),
-            child: AnimatedContainer(
-              duration: motionOf(context),
-              curve: theme.motionCurve,
-              constraints: BoxConstraints(
-                minHeight: style?.rowHeight ?? theme.controlHeightSm,
-              ),
-              padding:
-                  (style?.padding ??
-                          EdgeInsets.symmetric(
-                            horizontal: theme.spacingSm,
-                            vertical: theme.spacingXs,
-                          ))
-                      .add(EdgeInsetsDirectional.only(start: widget.inset)),
-              decoration: BoxDecoration(color: fill, borderRadius: radius),
-              // Inside the row: a scrolling sidebar would cut an outer ring off.
-              foregroundDecoration: focusRing(
-                shown: widget.focused,
-                color: style?.focusRingColor ?? colors.ring,
-                width: ringWidth,
-                borderRadius: radius,
-                gap: -ringWidth,
-              ),
-              child: IconTheme.merge(
-                data: IconThemeData(
-                  size: iconSize,
-                  color: selected
-                      ? foreground
-                      : style?.iconColor ?? colors.mutedForeground,
-                ),
-                child: Row(
-                  spacing: gap,
-                  children: [
-                    if (node.isFolder)
-                      AnimatedRotation(
-                        duration: motionOf(context),
-                        curve: theme.motionCurve,
-                        turns: !widget.expanded
-                            ? 0
-                            : Directionality.of(context) == TextDirection.rtl
-                            ? -0.25
-                            : 0.25,
-                        child: const Icon(Icons.keyboard_arrow_right),
-                      )
-                    else
-                      SizedBox(width: iconSize),
-                    node.icon ??
-                        Icon(
-                          !node.isFolder
-                              ? Icons.insert_drive_file_outlined
-                              : widget.expanded
-                              ? Icons.folder_open
-                              : Icons.folder_outlined,
-                        ),
-                    Expanded(
-                      child: Text(
-                        node.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.copyWith(color: foreground),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+            onTap: enabled ? widget.onTap : null,
+            onTapDown: enabled ? (_) => _press(true) : null,
+            onTapUp: enabled ? (_) => _press(false) : null,
+            onTapCancel: enabled ? () => _press(false) : null,
+            child: row,
           ),
         ),
       ),

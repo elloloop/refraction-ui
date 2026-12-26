@@ -145,6 +145,10 @@ describe('cardContentVariants', () => {
 })
 
 describe('cardFooterVariants', () => {
+  it('lets buttons that do not fit go on to the next line', () => {
+    expect(cardFooterVariants()).toContain('flex-wrap')
+  })
+
   it('returns footer classes', () => {
     const classes = cardFooterVariants()
     expect(classes).toContain('flex')

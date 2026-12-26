@@ -9,8 +9,8 @@ const brandNetworkCellProps = [
   { name: 'glyphColor', type: 'string', description: 'Colour of the letters. Set it together with `glyphBg`, so that they stay readable.' },
   { name: 'domain', type: 'string', description: 'The name of the product, or its address. It also names the cell for a screen reader.' },
   { name: 'body', type: 'string', description: 'What the product is for, in a sentence.' },
-  { name: 'href', type: 'string', description: 'Where the product is. Without it there is no link.' },
-  { name: 'linkLabel', type: 'string', default: "'Visit →'", description: 'Text of the link.' },
+  { name: 'href', type: 'string', description: 'Where the product is. The whole cell leads there. Without it there is no link.' },
+  { name: 'linkLabel', type: 'string', default: "'Visit →'", description: 'Text of the link at the bottom of the cell.' },
   { name: 'current', type: 'boolean', default: 'false', description: 'Marks the product the reader is on, with an outline and “You are here”.' },
   { name: 'className', type: 'string', description: 'Added to the classes of the cell. It is `class` in Astro.' },
 ]
@@ -90,7 +90,8 @@ export default function BrandNetworkCellPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">A row of products</h2>
         <p className="text-sm text-muted-foreground">
-          Each glyph has the colours of its own product. The product you are on is outlined, and says so.
+          Each glyph has the colours of its own product. The product you are on is outlined, and says so. A cell with a
+          link leads there from anywhere in it.
         </p>
         <BrandNetworkCellExamples section="row" />
       </section>

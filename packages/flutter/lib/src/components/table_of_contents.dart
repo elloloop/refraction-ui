@@ -1,7 +1,9 @@
+import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 
 import '../internal/focus_ring.dart';
 import '../internal/pressable.dart';
+import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
@@ -62,8 +64,14 @@ class RefractionTableOfContentsStyle
   /// How far each deeper level moves in.
   final double? indent;
 
+  /// The corners of the ring in an entry with the keyboard's focus.
+  final BorderRadiusGeometry? borderRadius;
+
   /// The ring in an entry with the keyboard's focus.
   final Color? focusRingColor;
+
+  /// The time an entry takes to change.
+  final Duration? duration;
 
   /// Creates a style. Everything is optional.
   const RefractionTableOfContentsStyle({
@@ -78,7 +86,9 @@ class RefractionTableOfContentsStyle
     this.currentLineWidth,
     this.padding,
     this.indent,
+    this.borderRadius,
     this.focusRingColor,
+    this.duration,
   });
 
   @override
@@ -97,7 +107,9 @@ class RefractionTableOfContentsStyle
       currentLineWidth: currentLineWidth ?? other.currentLineWidth,
       padding: padding ?? other.padding,
       indent: indent ?? other.indent,
+      borderRadius: borderRadius ?? other.borderRadius,
       focusRingColor: focusRingColor ?? other.focusRingColor,
+      duration: duration ?? other.duration,
     );
   }
 }
@@ -108,15 +120,33 @@ class RefractionTableOfContentsStyle
 /// list of links. Indentation is based on heading level. The piece of the line
 /// beside the section being read takes another colour, so that the section is
 /// told by more than the colour of its text.
+///
+/// ```dart
+/// RefractionTableOfContents(
+///   items: const [
+///     RefractionTocItem(id: 'intro', text: 'Introduction'),
+///     RefractionTocItem(id: 'setup', text: 'Setup', level: 3),
+///   ],
+///   activeId: _section,
+///   onActiveIdChange: (id) {
+///     setState(() => _section = id);
+///     Scrollable.ensureVisible(_headings[id]!.currentContext!);
+///   },
+/// )
+/// ```
 class RefractionTableOfContents extends StatelessWidget {
   /// The list of heading items to display.
   final List<RefractionTocItem> items;
 
-  /// The currently active heading ID, if any.
+  /// The id of the entry to mark: the section being read.
   final String? activeId;
 
-  /// Callback fired when an item is tapped.
+  /// Called with the id of an entry that is pressed: show its section, and make
+  /// it the [activeId]. Without it the entries are disabled.
   final ValueChanged<String>? onActiveIdChange;
+
+  /// What a screen reader calls the entries.
+  final String semanticLabel;
 
   /// The look of this one table, before the theme's own table of contents
   /// style.
@@ -128,6 +158,7 @@ class RefractionTableOfContents extends StatelessWidget {
     required this.items,
     this.activeId,
     this.onActiveIdChange,
+    this.semanticLabel = 'Table of contents',
     this.style,
   });
 
@@ -139,12 +170,13 @@ class RefractionTableOfContents extends StatelessWidget {
 
     final theme = context.refractionTheme;
     final style = RefractionComponentStyle.resolve(context, this.style);
-    return DecoratedBox(
+    final onActiveIdChange = this.onActiveIdChange;
+    final entries = DecoratedBox(
       decoration: BoxDecoration(
         border: BorderDirectional(
           start: BorderSide(
             color: style?.lineColor ?? theme.colors.border,
-            width: style?.lineWidth ?? theme.borderWidth,
+            width: style?.lineWidth ?? theme.lineWidth,
           ),
         ),
       ),
@@ -160,11 +192,20 @@ class RefractionTableOfContents extends StatelessWidget {
                 item: item,
                 isActive: activeId == item.id,
                 style: style,
-                onPressed: () => onActiveIdChange?.call(item.id),
+                onPressed: onActiveIdChange == null
+                    ? null
+                    : () => onActiveIdChange(item.id),
               ),
           ],
         ),
       ),
+    );
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      role: SemanticsRole.navigation,
+      label: semanticLabel,
+      child: entries,
     );
   }
 }
@@ -173,7 +214,7 @@ class _TocEntry extends StatelessWidget {
   final RefractionTocItem item;
   final bool isActive;
   final RefractionTableOfContentsStyle? style;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   const _TocEntry({
     required this.item,
@@ -191,13 +232,17 @@ class _TocEntry extends StatelessWidget {
     final theme = context.refractionTheme;
     final colors = theme.colors;
     final direction = Directionality.of(context);
-    final motion = motionOf(context);
+    final motion = motionOf(context, style?.duration);
     final bar = style?.currentLineColor ?? colors.primary;
     final indent = _depth * (style?.indent ?? theme.spacingLg);
 
     var text = DefaultTextStyle.of(context).style
         .merge(theme.resolvedTypography.body)
-        .copyWith(color: style?.foreground ?? colors.mutedForeground)
+        .copyWith(
+          color: style?.foreground ?? colors.mutedForeground,
+          // Closer than running text, for a name that takes two lines.
+          height: 1.375,
+        )
         .merge(style?.textStyle);
     if (isActive) {
       text = text
@@ -231,23 +276,27 @@ class _TocEntry extends StatelessWidget {
                   shown: focused,
                   color: style?.focusRingColor ?? colors.ring,
                   width: theme.focusRingWidth,
-                  borderRadius: BorderRadiusDirectional.horizontal(
-                    end: Radius.circular(theme.radiusSm / 2),
-                  ).resolve(direction),
+                  borderRadius:
+                      (style?.borderRadius ??
+                              BorderRadiusDirectional.horizontal(
+                                end: Radius.circular(theme.radiusSm),
+                              ))
+                          .resolve(direction),
                   gap: -theme.focusRingWidth,
                 ) ??
                 const BoxDecoration(),
             child: Padding(
               padding:
                   style?.padding ??
-                  EdgeInsets.symmetric(
-                    horizontal: theme.spacingMd,
-                    vertical: theme.spacingXs,
+                  EdgeInsetsDirectional.fromSTEB(
+                    theme.spacingMd,
+                    theme.spacingXs,
+                    theme.spacingXs,
+                    theme.spacingXs,
                   ),
               child: Padding(
-                padding: EdgeInsetsDirectional.only(
-                  start: indent,
-                ).resolve(direction),
+                padding: EdgeInsetsDirectional.only(start: indent)
+                    .resolve(direction),
                 child: AnimatedDefaultTextStyle(
                   duration: motion,
                   curve: theme.motionCurve,

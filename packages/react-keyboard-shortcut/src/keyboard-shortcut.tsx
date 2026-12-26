@@ -2,6 +2,8 @@ import * as React from 'react'
 import {
   createKeyboardShortcut,
   formatShortcut,
+  getAriaKeyShortcuts,
+  getShortcutKeys,
   isMacPlatform,
   shortcutBadgeStyles,
   shortcutComboStyles,
@@ -9,8 +11,9 @@ import {
   shortcutSeparatorStyles,
   altHintState,
   globalShortcutRegistry,
-  SANE_DEFAULTS,
   SANE_DEFAULT_SHORTCUT_INFO,
+  type ShortcutPlatform,
+  type ShortcutRegistrationInfo,
 } from '@refraction-ui/keyboard-shortcut'
 import { cn } from '@refraction-ui/shared'
 
@@ -31,11 +34,72 @@ export function ShortcutProvider({ children }: { children: React.ReactNode }) {
   )
 }
 
+interface PageShortcut {
+  keys: string[]
+  onTrigger: () => void
+  enabled: boolean
+  isReady?: () => boolean
+  preventDefault: boolean
+}
+
+/** Calls `onTrigger` whenever the keys are pressed together, anywhere on the page. */
+function usePageShortcut({ keys, onTrigger, enabled, isReady, preventDefault }: PageShortcut) {
+  const apiRef = React.useRef(createKeyboardShortcut({ keys, onTrigger, enabled, isReady, preventDefault }))
+
+  // Keep the handler in sync with the latest props
+  React.useEffect(() => {
+    apiRef.current = createKeyboardShortcut({ keys, onTrigger, enabled, isReady, preventDefault })
+  }, [keys, onTrigger, enabled, isReady, preventDefault])
+
+  const listens = enabled && keys.length > 0
+  React.useEffect(() => {
+    if (!listens) return
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      apiRef.current.handler(e)
+    }
+
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [listens])
+}
+
+/**
+ * Lists a shortcut in the registry while it is listened for. Apart from the
+ * listener, so that a new description lists it again and leaves the listener alone.
+ */
+function useListedShortcut(
+  { keys, onTrigger, enabled }: Pick<PageShortcut, 'keys' | 'onTrigger' | 'enabled'>,
+  { description, group }: ShortcutRegistrationInfo,
+) {
+  const onTriggerRef = React.useRef(onTrigger)
+  React.useEffect(() => {
+    onTriggerRef.current = onTrigger
+  }, [onTrigger])
+
+  const listed = enabled && keys.length > 0
+  // The keys by their content: an array written in the markup is a new one on every render.
+  const written = JSON.stringify(keys)
+  React.useEffect(() => {
+    if (!listed) return
+
+    const listedKeys: string[] = JSON.parse(written)
+    // What is asked for by name was not typed, so there are no keys to compare.
+    const handler = () => onTriggerRef.current()
+    globalShortcutRegistry.register(listedKeys, handler, { description, group })
+    return () => globalShortcutRegistry.unregister(listedKeys, handler)
+  }, [listed, written, description, group])
+}
+
 export interface UseShortcutOptions {
+  /** The keys in one string, as in `Alt+N`. `Mod` is ⌘ on a Mac and Ctrl elsewhere. */
   shortcut?: string;
+  /** In place of `shortcut`: a common action, such as `save`, with its usual keys. */
   action?: string;
   onTrigger: () => void;
   enabled?: boolean;
+  /** Asked when the keys are pressed: with `false` they are left to whoever else listens. */
+  isReady?: () => boolean;
   preventDefault?: boolean;
   /**
    * What the shortcut does, listed by help screens such as ShortcutsDialog.
@@ -51,100 +115,49 @@ export function useShortcut({
   action,
   onTrigger,
   enabled = true,
+  isReady,
   preventDefault = true,
   description,
   group,
 }: UseShortcutOptions) {
   const showHints = React.useContext(ShortcutContext);
-
-  const keys = React.useMemo(() => {
-    if (shortcut) {
-      return shortcut.split('+').map((s) => s.trim());
-    }
-    if (action && SANE_DEFAULTS[action]) {
-      return SANE_DEFAULTS[action];
-    }
-    return [];
-  }, [shortcut, action]);
-
+  const keys = React.useMemo(() => getShortcutKeys({ shortcut, action }), [shortcut, action]);
   const actionInfo = action ? SANE_DEFAULT_SHORTCUT_INFO[action] : undefined;
-  const listedDescription = description ?? actionInfo?.description;
-  const listedGroup = group ?? actionInfo?.group;
 
-  const apiRef = React.useRef(
-    createKeyboardShortcut({ keys, onTrigger, enabled, preventDefault })
+  usePageShortcut({ keys, onTrigger, enabled, isReady, preventDefault });
+  useListedShortcut(
+    { keys, onTrigger, enabled },
+    { description: description ?? actionInfo?.description, group: group ?? actionInfo?.group },
   );
-
-  const onTriggerRef = React.useRef(onTrigger);
-
-  React.useEffect(() => {
-    onTriggerRef.current = onTrigger;
-    apiRef.current = createKeyboardShortcut({ keys, onTrigger, enabled, preventDefault });
-  }, [keys, onTrigger, enabled, preventDefault]);
-
-  React.useEffect(() => {
-    if (!enabled || keys.length === 0) return;
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      apiRef.current.handler(e);
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [enabled, keys]);
-
-  // Registered separately so a new description re-lists the shortcut without
-  // re-attaching its keydown listener.
-  React.useEffect(() => {
-    if (!enabled || keys.length === 0) return;
-
-    // What is asked for by name was not typed, so there are no keys to compare.
-    const handler = () => onTriggerRef.current();
-    globalShortcutRegistry.register(keys, handler, {
-      description: listedDescription,
-      group: listedGroup,
-    });
-    return () => {
-      globalShortcutRegistry.unregister(keys, handler);
-    };
-  }, [enabled, keys, listedDescription, listedGroup]);
 
   return { keys, showHints };
 }
 
 export interface ShortcutHintProps extends Omit<ShortcutBadgeProps, 'keys'> {
+  /** The keys in one string, as in `Alt+N`. */
   shortcut?: string;
+  /** In place of `shortcut`: a common action, such as `save`, with its usual keys. */
   action?: string;
 }
 
+/** The keys at the end of the nearest positioned element, shown inside a `ShortcutProvider` while Alt is held. */
 export const ShortcutHint = React.forwardRef<HTMLDivElement, ShortcutHintProps>(
   function ShortcutHint({ shortcut, action, className, platform = true, ...props }, ref) {
   const showHints = React.useContext(ShortcutContext);
-
-  const keys = React.useMemo(() => {
-    if (shortcut) {
-      return shortcut.split('+').map((s) => s.trim());
-    }
-    if (action && SANE_DEFAULTS[action]) {
-      return SANE_DEFAULTS[action];
-    }
-    return [];
-  }, [shortcut, action]);
+  const keys = getShortcutKeys({ shortcut, action });
 
   if (!showHints || keys.length === 0) return null;
 
   return (
-    <div ref={ref} className={cn("absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none z-10", className)}>
+    <div ref={ref} className={cn("absolute end-2 top-1/2 -translate-y-1/2 pointer-events-none z-10", className)}>
       <ShortcutBadge keys={keys} platform={platform} {...props} />
     </div>
   );
   },
 )
 
-export interface KeyboardShortcutProps {
-  /** Key combination */
+export interface ShortcutListenerProps extends ShortcutRegistrationInfo {
+  /** Key combination, as in `['Mod', 'K']`. `Mod` is ⌘ on a Mac and Ctrl elsewhere. */
   keys: string[]
   /** Callback when triggered */
   onTrigger: () => void
@@ -155,47 +168,43 @@ export interface KeyboardShortcutProps {
 }
 
 /**
- * Invisible keyboard shortcut listener component.
- * Attaches a global keydown listener and calls onTrigger when the combo matches.
+ * Listens for the keys on the whole page and calls `onTrigger` when they are
+ * pressed together. It draws nothing. With a `description`, help screens such as
+ * ShortcutsDialog list it.
  */
-export function KeyboardShortcut({
+export function ShortcutListener({
   keys,
   onTrigger,
   enabled = true,
   preventDefault = true,
-}: KeyboardShortcutProps) {
-  const apiRef = React.useRef(
-    createKeyboardShortcut({ keys, onTrigger, enabled, preventDefault }),
-  )
-
-  // Keep handler in sync with latest props
-  React.useEffect(() => {
-    apiRef.current = createKeyboardShortcut({ keys, onTrigger, enabled, preventDefault })
-  }, [keys, onTrigger, enabled, preventDefault])
-
-  React.useEffect(() => {
-    if (!enabled) return
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      apiRef.current.handler(e)
-    }
-
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [enabled])
-
+  description,
+  group,
+}: ShortcutListenerProps) {
+  usePageShortcut({ keys, onTrigger, enabled, preventDefault })
+  useListedShortcut({ keys, onTrigger, enabled: enabled && !!description }, { description, group })
   return null
 }
+
+/** @deprecated Use `ShortcutListenerProps`. */
+export type KeyboardShortcutProps = ShortcutListenerProps
+
+/** @deprecated Use `ShortcutListener`, the same component by the name of what it does. */
+export const KeyboardShortcut = ShortcutListener
 
 // ---------------------------------------------------------------------------
 // ShortcutBadge — visual display of a keyboard shortcut (e.g., Ctrl+K)
 // ---------------------------------------------------------------------------
 
 export interface ShortcutBadgeProps {
-  /** Key combination to display */
+  /** Key combination to display, as in `['Mod', 'K']` */
   keys: string[]
-  /** Use platform-aware display (Mac symbols) */
-  platform?: boolean
+  /** Whose keyboard: `apple` writes ⌘K, `other` Ctrl+K. The reader's own by default; `false` is `other`. */
+  platform?: boolean | ShortcutPlatform
+  /**
+   * What a screen reader says, such as `Command K`. Without it the badge is a
+   * picture beside words that already say it, and a screen reader passes it by.
+   */
+  semanticLabel?: string
   className?: string
 }
 
@@ -203,20 +212,33 @@ export interface ShortcutBadgeProps {
 const subscribeToNothing = () => () => {}
 
 /**
- * Written for no Mac on the server and while React takes over its markup, so the
- * two agree; a Mac gets its own signs right after.
+ * Whether the reader is at a Mac. No on the server and while React takes over its
+ * markup, so the two agree; a Mac gets its own signs right after.
  */
-export function ShortcutBadge({ keys, platform = true, className }: ShortcutBadgeProps) {
-  const mac = React.useSyncExternalStore(subscribeToNothing, isMacPlatform, () => false)
+const useIsMac = () => React.useSyncExternalStore(subscribeToNothing, isMacPlatform, () => false)
+
+/** The value of `aria-keyshortcuts` for the control that these keys act on; nothing without keys. */
+export function useAriaKeyShortcuts(keys: string[]): string | undefined {
+  const mac = useIsMac()
+  return keys.length > 0 ? getAriaKeyShortcuts(keys, mac) : undefined
+}
+
+/** The keys of a shortcut, as the reader's own keyboard writes them. */
+export function ShortcutBadge({ keys, platform = true, semanticLabel, className }: ShortcutBadgeProps) {
+  const mac = useIsMac()
   const { badgeAriaProps } = createKeyboardShortcut({ keys, onTrigger: () => {}, enabled: false })
 
   // A Mac writes a shortcut as one word; elsewhere each key has its own badge.
   const macDisplay = formatShortcut(keys, true)
-  const isMacDisplay = platform && mac && macDisplay !== formatShortcut(keys, false)
+  const isApple = platform === 'apple' || (platform === true && mac)
+  const isMacDisplay = isApple && macDisplay !== formatShortcut(keys, false)
 
   return React.createElement(
     'kbd',
-    { ...badgeAriaProps, className: cn(isMacDisplay ? shortcutBadgeStyles : shortcutComboStyles, className) },
+    {
+      ...(semanticLabel ? { role: 'img', 'aria-label': semanticLabel } : badgeAriaProps),
+      className: cn(isMacDisplay ? shortcutBadgeStyles : shortcutComboStyles, className),
+    },
     isMacDisplay
       ? React.createElement('span', null, macDisplay)
       : keys.map((key, i) =>

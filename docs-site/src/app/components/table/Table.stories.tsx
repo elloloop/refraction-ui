@@ -15,6 +15,7 @@ export default meta
 
 export const Basic = { render: () => <TableExamples section="basic" /> }
 export const Compact = { render: () => <TableExamples section="compact" /> }
+export const Selected = { render: () => <TableExamples section="selected" /> }
 
 const card = 'overflow-hidden rounded-[var(--card-radius,var(--radius))] border border-border bg-card'
 
@@ -97,6 +98,7 @@ export const Branded = {
         '--rfr-table-padding-x': '0',
         '--rfr-table-padding-y': '1rem',
         '--rfr-table-font-size': '1rem',
+        '--rfr-table-caption-align': 'start',
       } as React.CSSProperties}
     >
       <Plans />

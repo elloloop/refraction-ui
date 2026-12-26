@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import 'refraction_colors.dart';
 import 'refraction_theme_data.dart';
 
@@ -9,10 +10,9 @@ import 'refraction_theme_data.dart';
 /// UI component below it can resolve colors, radii, shadows, and typography
 /// through the [RefractionThemeExtension] getters on [BuildContext].
 ///
-/// This is the Flutter sibling of the React `<RefractionThemeProvider>` —
-/// same semantic tokens, same palettes, just plumbed through Flutter's
-/// [InheritedTheme] mechanism so it also works correctly across `Navigator`
-/// route boundaries.
+/// It holds the tokens and themes of the web packages, which are custom
+/// properties there. As an [InheritedTheme] it also works correctly across
+/// `Navigator` route boundaries.
 ///
 /// ```dart
 /// RefractionTheme(
@@ -20,6 +20,10 @@ import 'refraction_theme_data.dart';
 ///   child: const MyApp(),
 /// )
 /// ```
+///
+/// See also:
+///
+///  * `RefractionThemeProvider`, which switches between a light and a dark one.
 class RefractionTheme extends InheritedTheme {
   /// The active theme configuration — palette, radius, shadows, typography.
   final RefractionThemeData data;

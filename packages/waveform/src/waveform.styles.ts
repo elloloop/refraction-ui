@@ -6,6 +6,7 @@ export const waveformTokens: TokenContract = {
   name: 'waveform',
   tokens: {
     fg: { variable: '--rfr-waveform-fg', fallback: 'var(--accent-2,hsl(var(--primary)))', description: 'Bars, line or rings, unless `color` sets them' },
+    height: { variable: '--rfr-waveform-height', fallback: '80px', description: 'Height, unless `height` sets it' },
     'bar-radius': { variable: '--rfr-waveform-bar-radius', fallback: '9999px', description: 'Ends of the bars' },
   },
 }

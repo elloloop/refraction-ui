@@ -17,7 +17,8 @@ is longer: use it in scripts, not to read.
 1. Find the widget by what it is for: `refraction search "pick a date"`.
 2. Read it: `refraction show date-picker`. It prints the import line, every parameter with its
    type and default, the enums and classes those parameters need, and an example. Use no
-   parameter that is not listed. A parameter marked `?` may be left out.
+   parameter that is not listed. A parameter marked `?` may be left out. For the same screen in
+   React, the line `In React:` names the component.
 
 ## While you write
 

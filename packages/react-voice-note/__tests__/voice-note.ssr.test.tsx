@@ -64,6 +64,32 @@ describe('VoiceNote (SSR)', () => {
     expect(slider).toContain('aria-valuetext="0 seconds of 45"')
   })
 
+  it('says the place in the words of labels.position', () => {
+    const slider = sliderTag(
+      render(
+        <VoiceNote
+          src="/a.ogg"
+          samples={PEAKS}
+          duration={45}
+          labels={{ position: (elapsed, total) => `${elapsed} von ${total}` }}
+        />,
+      ),
+    )
+    expect(slider).toContain('aria-valuetext="0:00 von 0:45"')
+  })
+
+  it('writes the clock from left to right in every language', () => {
+    expect(render(<VoiceNote src="/a.ogg" samples={PEAKS} duration={45} />)).toMatch(
+      /<span dir="ltr"[^>]*data-voice-note-clock[^>]*>0:00 \/ 0:45/,
+    )
+  })
+
+  it('draws the same waveform from samples and from the former peaks', () => {
+    const html = render(<VoiceNote src="/a.ogg" samples={PEAKS} />)
+    expect(html).toBe(render(<VoiceNote src="/a.ogg" peaks={PEAKS} />))
+    expect(render(<VoiceNote src="/a.ogg" />)).toContain('data-waveform-canvas')
+  })
+
   it('shows the elapsed / total clock', () => {
     expect(render(<VoiceNote src="/a.ogg" peaks={PEAKS} duration={45} />)).toContain('0:00 / 0:45')
     expect(render(<VoiceNote src="/a.ogg" peaks={PEAKS} duration={3725} />)).toContain('0:00 / 1:02:05')
@@ -72,7 +98,7 @@ describe('VoiceNote (SSR)', () => {
   it('renders the waveform twice (unplayed + played layers), hidden from assistive tech', () => {
     const html = render(<VoiceNote src="/a.ogg" peaks={PEAKS} />)
     expect(html.match(/data-waveform-canvas/g)).toHaveLength(2)
-    expect(html).toMatch(/<div aria-hidden="true" class="pointer-events-none relative w-full"/)
+    expect(html).toMatch(/<div aria-hidden="true" class="pointer-events-none relative w-full /)
     expect(html).toContain('var(--rfr-voice-note-unplayed-fg,')
     expect(html).toContain('var(--rfr-voice-note-played-fg,hsl(var(--primary)))')
     expect(html).toContain('clip-path:inset(0 100% 0 0)')
@@ -81,14 +107,14 @@ describe('VoiceNote (SSR)', () => {
 
   it('renders the speed control with a spoken prefix and visible rate', () => {
     const html = render(<VoiceNote src="/a.ogg" peaks={PEAKS} />)
-    expect(html).toContain('<span class="sr-only">Playback speed </span>1×')
+    expect(html).toContain('<span class="sr-only">Playback speed </span><span dir="ltr">1×</span>')
     const speed = html.match(/<button[^>]*data-voice-note-speed[^>]*>/)?.[0] ?? ''
     expect(speed).toContain('min-h-11 min-w-11')
   })
 
   it('honours defaultPlaybackRate and a controlled playbackRate', () => {
-    expect(render(<VoiceNote src="/a.ogg" peaks={PEAKS} defaultPlaybackRate={1.5} />)).toContain('</span>1.5×')
-    expect(render(<VoiceNote src="/a.ogg" peaks={PEAKS} playbackRate={2} />)).toContain('</span>2×')
+    expect(render(<VoiceNote src="/a.ogg" peaks={PEAKS} defaultPlaybackRate={1.5} />)).toContain('>1.5×</span>')
+    expect(render(<VoiceNote src="/a.ogg" peaks={PEAKS} playbackRate={2} />)).toContain('>2×</span>')
   })
 
   it('always renders an empty polite status region for loading / error announcements', () => {

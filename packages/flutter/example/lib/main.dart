@@ -1,8 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+
 import 'pages/app_shell_page.dart';
 import 'pages/sheet_page.dart';
+
 import 'package:refraction_ui/refraction_ui.dart';
 
 // Import our layouts and pages
@@ -11,6 +13,7 @@ import 'pages/docs_layout.dart';
 import 'pages/carousel_page.dart';
 import 'pages/accordion_page.dart';
 import 'pages/chat_input_page.dart';
+import 'pages/chat_page.dart';
 import 'pages/composer_page.dart';
 import 'pages/command_menu_page.dart';
 import 'pages/command_input_page.dart';
@@ -56,7 +59,7 @@ import 'pages/conversation_page.dart';
 import 'pages/presence_indicator_page.dart';
 import 'pages/status_indicator_page.dart';
 import 'pages/keyboard_shortcut_page.dart';
-import 'pages/logger_page.dart';
+import 'pages/log_viewer_page.dart';
 import 'pages/version_selector_page.dart';
 import 'pages/skip_to_content_page.dart';
 import 'pages/mascot_page.dart';
@@ -81,13 +84,14 @@ class _RouteNotifier extends Notifier<String> {
     } else {
       initial = WidgetsBinding.instance.platformDispatcher.defaultRouteName;
     }
-    
+
     if (initial.isNotEmpty && initial != '/') {
       // Ensure leading slash
       return initial.startsWith('/') ? initial : '/$initial';
     }
     return '/';
   }
+
   void update(String val) => state = val;
 }
 
@@ -170,10 +174,11 @@ class RefractionDemoApp extends ConsumerWidget {
     'Calendar',
     'Thread View',
     'Conversation',
+    'Chat',
     'Presence Indicator',
     'Status Indicator',
     'Keyboard Shortcut',
-    'Logger',
+    'Log Viewer',
     'Version Selector',
     'Skip To Content',
     'Mascot',
@@ -498,14 +503,16 @@ class _AppShell extends ConsumerWidget {
         return const ThreadViewPage();
       case '/docs/conversation':
         return const ConversationPage();
+      case '/docs/chat':
+        return const ChatPage();
       case '/docs/presence-indicator':
         return const PresenceIndicatorPage();
       case '/docs/status-indicator':
         return const StatusIndicatorPage();
       case '/docs/keyboard-shortcut':
         return const KeyboardShortcutPage();
-      case '/docs/logger':
-        return const LoggerPage();
+      case '/docs/log-viewer':
+        return const LogViewerPage();
       case '/docs/version-selector':
         return const VersionSelectorPage();
       case '/docs/skip-to-content':
@@ -513,8 +520,7 @@ class _AppShell extends ConsumerWidget {
       case '/docs/pregnancy-tracker':
         return const PreviewCanvas(
           title: "Pregnancy Tracker Layout",
-          description:
-              "A full stateful demonstration of medical health/wellness tracking using the Refraction architecture.",
+          description: "A full stateful demonstration of medical health/wellness tracking using the Refraction architecture.",
           fill: true,
           child: PregnancyTrackerApp(),
         );
@@ -746,10 +752,7 @@ class _AppShell extends ConsumerWidget {
                   ),
                 ),
                 RefractionPopover(
-                  content: const Padding(
-                    padding: EdgeInsets.all(16.0),
-                    child: Text("Popover content goes here."),
-                  ),
+                  content: const Text("Popover content goes here."),
                   trigger: RefractionButton(
                     onPressed: () {},
                     child: const Text("Click for Popover"),

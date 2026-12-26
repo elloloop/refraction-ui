@@ -59,19 +59,23 @@ export function createEditorTabs(props: EditorTabsProps = {}): EditorTabsAPI {
  * - ArrowLeft  → previous (wraps to last before first)
  * - Home       → first
  * - End        → last
+ *
+ * Where the text runs from right to left the next tab stands to the left, so
+ * the two arrows change places.
  */
 export function getNextTabIndex(
   currentIndex: number,
   key: string,
   count: number,
+  direction: 'ltr' | 'rtl' = 'ltr',
 ): number {
   if (count <= 0) return currentIndex
 
+  const forward = direction === 'rtl' ? 'ArrowLeft' : 'ArrowRight'
   switch (key) {
     case 'ArrowRight':
-      return (currentIndex + 1) % count
     case 'ArrowLeft':
-      return (currentIndex - 1 + count) % count
+      return (currentIndex + (key === forward ? 1 : -1) + count) % count
     case 'Home':
       return 0
     case 'End':

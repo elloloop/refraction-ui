@@ -2,9 +2,9 @@ export type DeviceType = 'iphone' | 'ipad' | 'android-phone' | 'android-tablet'
 export type DeviceOrientation = 'portrait' | 'landscape'
 
 export interface DeviceFrameProps {
-  /** The type of device to display */
-  device: DeviceType
-  /** The orientation of the device */
+  /** The type of device to display. Defaults to `iphone`. */
+  device?: DeviceType
+  /** The orientation of the device. Defaults to `portrait`. */
   orientation?: DeviceOrientation
 }
 
@@ -76,8 +76,8 @@ const DEVICE_LABELS: Record<DeviceType, string> = {
   'android-tablet': 'Android Tablet',
 }
 
-export function createDeviceFrame(props: DeviceFrameProps): DeviceFrameAPI {
-  const { device, orientation = 'portrait' } = props
+export function createDeviceFrame(props: DeviceFrameProps = {}): DeviceFrameAPI {
+  const { device = 'iphone', orientation = 'portrait' } = props
   const spec = DEVICE_SPECS[device]
 
   const isLandscape = orientation === 'landscape'

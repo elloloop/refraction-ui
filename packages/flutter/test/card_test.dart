@@ -1,4 +1,6 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
@@ -84,6 +86,306 @@ void main() {
       ),
     ),
   );
+
+  expectReadableInEveryTheme(
+    'cards of every tone, that can be pressed',
+    () => Column(
+      children: [
+        for (final variant in RefractionCardVariant.values)
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: RefractionCard(
+              variant: variant,
+              width: 320,
+              onTap: () {},
+              child: _parts,
+            ),
+          ),
+      ],
+    ),
+  );
+
+  testWidgets('a tone colors the surface, the line, the shadow and the text', (
+    tester,
+  ) async {
+    final light = RefractionThemeData.light();
+    final colors = light.colors;
+    Future<void> show(
+      RefractionCardVariant variant, [
+      RefractionCardStyle? style,
+    ]) => _pump(
+      tester,
+      RefractionCard(variant: variant, style: style, child: _parts),
+      light,
+    );
+
+    await show(RefractionCardVariant.standard);
+    expect(_box(tester).color, colors.card);
+    expect(_box(tester).boxShadow, light.elevationSm);
+
+    await show(RefractionCardVariant.subtle);
+    expect(_box(tester).color, colors.surfaceSubtle);
+    expect(_box(tester).border!.top.color, colors.border);
+    expect(_box(tester).boxShadow, isEmpty);
+
+    await show(RefractionCardVariant.tertiary);
+    expect(_box(tester).color, colors.tertiarySoft);
+    expect(_box(tester).border!.top.color.a, 0);
+    expect(_box(tester).boxShadow, isEmpty);
+    for (final text in ['Invite your team', 'Three of ten seats are left.']) {
+      expect(_text(tester, text).color, colors.tertiarySoftForeground);
+    }
+
+    const style = RefractionCardStyle(
+      background: _themed,
+      variants: {
+        RefractionCardVariant.subtle: RefractionCardStyle(background: _own),
+      },
+    );
+    await show(RefractionCardVariant.subtle, style);
+    expect(_box(tester).color, _own);
+    await show(RefractionCardVariant.tertiary, style);
+    expect(_box(tester).color, _themed);
+  });
+
+  testWidgets('its own room is that of the parts, or a tighter one', (
+    tester,
+  ) async {
+    final light = RefractionThemeData.light();
+    Future<EdgeInsetsGeometry?> room(
+      RefractionCardPadding size, [
+      RefractionCardStyle? style,
+    ]) async {
+      await _pump(
+        tester,
+        RefractionCard(paddingSize: size, style: style, child: const Text('x')),
+        light,
+      );
+      return tester.widget<Container>(find.byType(Container)).padding;
+    }
+
+    expect(await room(RefractionCardPadding.none), isNull);
+    expect(
+      await room(RefractionCardPadding.standard),
+      EdgeInsets.all(light.spacingXl),
+    );
+    expect(
+      await room(RefractionCardPadding.compact),
+      EdgeInsets.all(light.spacingLg),
+    );
+    const style = RefractionCardStyle(padding: 9, compactPadding: 3);
+    expect(
+      await room(RefractionCardPadding.standard, style),
+      const EdgeInsets.all(9),
+    );
+    expect(
+      await room(RefractionCardPadding.compact, style),
+      const EdgeInsets.all(3),
+    );
+  });
+
+  testWidgets('the title has three sizes', (tester) async {
+    final light = RefractionThemeData.light();
+    final title = light.resolvedTypography.title.fontSize!;
+    Future<double?> size(
+      RefractionCardTitleSize size, [
+      RefractionCardStyle? style,
+    ]) async {
+      await _pump(
+        tester,
+        RefractionCard(
+          style: style,
+          child: RefractionCardTitle('Seats', size: size),
+        ),
+        light,
+      );
+      return _text(tester, 'Seats').fontSize;
+    }
+
+    expect(await size(RefractionCardTitleSize.sm), closeTo(title * 0.8, 0.01));
+    expect(await size(RefractionCardTitleSize.standard), title);
+    expect(await size(RefractionCardTitleSize.lg), closeTo(title * 1.2, 0.01));
+
+    // The size of the title in the middle is no size for the other two.
+    const style = RefractionCardStyle(
+      titleStyle: TextStyle(fontSize: 21),
+      titleStyleLg: TextStyle(fontSize: 40),
+    );
+    expect(await size(RefractionCardTitleSize.standard, style), 21);
+    expect(
+      await size(RefractionCardTitleSize.sm, style),
+      closeTo(title * 0.8, 0.01),
+    );
+    expect(await size(RefractionCardTitleSize.lg, style), 40);
+  });
+
+  testWidgets('its parts stand below each other, and the first has its room', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const RefractionCard(
+        style: RefractionCardStyle(padding: 10, headerGap: 7, footerGap: 5),
+        children: [
+          RefractionCardHeader(
+            children: [
+              SizedBox(key: Key('one'), width: 40, height: 20),
+              SizedBox(key: Key('two'), width: 40, height: 20),
+            ],
+          ),
+          RefractionCardContent(child: Text('Body')),
+          RefractionCardFooter(
+            children: [
+              SizedBox(key: Key('a'), width: 40, height: 20),
+              SizedBox(key: Key('b'), width: 40, height: 20),
+            ],
+          ),
+        ],
+      ),
+      RefractionThemeData.light(),
+    );
+    Offset at(String key) => tester.getTopLeft(find.byKey(Key(key)));
+    expect(at('two').dy - at('one').dy, 20 + 7);
+    expect(at('b') - at('a'), const Offset(40 + 5, 0));
+    expect(
+      _room(tester, RefractionCardContent),
+      const EdgeInsets.fromLTRB(10, 0, 10, 10),
+    );
+
+    // Without a header nothing else leaves the room at the top.
+    for (final card in const [
+      RefractionCard(
+        style: RefractionCardStyle(padding: 10),
+        child: RefractionCardContent(child: Text('Body')),
+      ),
+      RefractionCard(
+        style: RefractionCardStyle(padding: 10),
+        children: [RefractionCardContent(child: Text('Body'))],
+      ),
+    ]) {
+      await _pump(tester, card, RefractionThemeData.light());
+      expect(_room(tester, RefractionCardContent), const EdgeInsets.all(10));
+    }
+  });
+
+  group('a card with onTap', () {
+    testWidgets('is one button for the pointer, the keyboard and a reader', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      var presses = 0;
+      Widget card({bool isLink = false}) => RefractionCard(
+        isLink: isLink,
+        onTap: () => presses++,
+        child: const Text('Billing'),
+      );
+      await _pump(tester, card(), RefractionThemeData.light());
+      await tester.tap(find.text('Billing'));
+      expect(presses, 1);
+      expect(
+        tester.getSemantics(find.text('Billing')),
+        isSemantics(label: 'Billing', isButton: true, isLink: false),
+      );
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect(presses, 2);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<AnimatedContainer>(find.byType(AnimatedContainer))
+            .foregroundDecoration,
+        isNotNull,
+      );
+
+      await _pump(tester, card(isLink: true), RefractionThemeData.light());
+      expect(
+        tester.getSemantics(find.text('Billing')),
+        isSemantics(label: 'Billing', isButton: false, isLink: true),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('answers to the pointer', (tester) async {
+      final light = RefractionThemeData.light();
+      BoxDecoration box() =>
+          tester
+                  .widget<AnimatedContainer>(find.byType(AnimatedContainer))
+                  .decoration!
+              as BoxDecoration;
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: const Offset(700, 500));
+      addTearDown(mouse.removePointer);
+
+      Future<BoxDecoration> under(
+        RefractionCardVariant variant, [
+        RefractionCardStyle? style,
+      ]) async {
+        await mouse.moveTo(const Offset(700, 500));
+        await _pump(
+          tester,
+          Align(
+            alignment: Alignment.topLeft,
+            child: RefractionCard(
+              variant: variant,
+              style: style,
+              onTap: () {},
+              child: const Text('Billing'),
+            ),
+          ),
+          light,
+        );
+        await tester.pumpAndSettle();
+        final still = box();
+        await mouse.moveTo(tester.getCenter(find.text('Billing')));
+        await tester.pumpAndSettle();
+        expect(box().border!.top.color, isNot(still.border!.top.color));
+        return box();
+      }
+
+      final standard = await under(RefractionCardVariant.standard);
+      expect(standard.color, isNot(light.colors.card));
+      expect(standard.boxShadow, light.elevationMd);
+      final subtle = await under(RefractionCardVariant.subtle);
+      expect(subtle.color, light.colors.surfaceSubtle);
+
+      final own = await under(
+        RefractionCardVariant.standard,
+        const RefractionCardStyle(
+          hoverBackground: _own,
+          hoverBorderColor: _themed,
+          hoverShadow: [],
+        ),
+      );
+      expect(own.color, _own);
+      expect(own.border!.top.color, _themed);
+      expect(own.boxShadow, isEmpty);
+    });
+
+    testWidgets('changes at once for a person who wants less motion', (
+      tester,
+    ) async {
+      Duration duration() => tester
+          .widget<AnimatedContainer>(find.byType(AnimatedContainer))
+          .duration;
+      final card = RefractionCard(
+        style: const RefractionCardStyle(duration: Duration(seconds: 1)),
+        onTap: () {},
+        child: const Text('x'),
+      );
+      await _pump(tester, card, RefractionThemeData.light());
+      expect(duration(), const Duration(seconds: 1));
+      await _pump(
+        tester,
+        MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: card,
+        ),
+        RefractionThemeData.light(),
+      );
+      expect(duration(), Duration.zero);
+    });
+  });
 
   testWidgets('own style beats the theme style, which beats the tokens', (
     tester,
@@ -261,6 +563,16 @@ void main() {
       tester.getSemantics(find.text('Invite your team')),
       matchesSemantics(label: 'Invite your team', isHeader: true),
     );
+    expect(tester.getSemantics(find.text('Invite your team')).headingLevel, 3);
+
+    await _pump(
+      tester,
+      const RefractionCard(
+        child: RefractionCardTitle('Seats', headingLevel: 2),
+      ),
+      RefractionThemeData.light(),
+    );
+    expect(tester.getSemantics(find.text('Seats')).headingLevel, 2);
     handle.dispose();
   });
 }

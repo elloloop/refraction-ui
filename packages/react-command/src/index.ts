@@ -6,6 +6,7 @@ export {
   CommandGroup,
   CommandItem,
   CommandSeparator,
+  CommandShortcut,
   type CommandProps,
   type CommandInputProps,
   type CommandListProps,
@@ -13,6 +14,7 @@ export {
   type CommandGroupProps,
   type CommandItemProps,
   type CommandSeparatorProps,
+  type CommandShortcutProps,
 } from './command.js'
 
 // Re-export headless types for convenience
@@ -23,7 +25,14 @@ export {
   type CommandState,
   commandTokens,
   commandVariants,
+  commandInputRowClass,
+  commandInputIconClass,
   commandInputVariants,
+  commandListClass,
+  commandEmptyClass,
   commandItemVariants,
   commandGroupVariants,
+  commandHeadingClass,
+  commandSeparatorClass,
+  commandShortcutClass,
 } from '@refraction-ui/command'

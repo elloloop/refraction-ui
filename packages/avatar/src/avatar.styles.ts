@@ -1,7 +1,7 @@
 import { cva } from '@refraction-ui/shared'
 import type { TokenContract } from '@refraction-ui/shared'
 import { presenceDotColorClasses } from '@refraction-ui/presence-indicator'
-import type { AvatarSize } from './avatar.js'
+import type { AvatarShape, AvatarSize } from './avatar.js'
 
 /**
  * Every custom property an avatar reads. A brand sets any of them; each falls
@@ -40,23 +40,32 @@ export const avatarTokens: TokenContract = {
   },
 }
 
+/** The corners of an avatar of each shape. Shared with the avatars of a stack. */
+export const avatarShapeClasses: Record<AvatarShape, string> = {
+  circle: 'rounded-[var(--rfr-avatar-radius,var(--avatar-radius,9999px))]',
+  square: 'rounded-[var(--rfr-avatar-square-radius,calc(var(--radius)-2px))]',
+}
+
+/** The width and height of an avatar of each size. Shared with the avatars of a stack. */
+export const avatarSizeClasses: Record<AvatarSize, string> = {
+  xs: 'size-[var(--rfr-avatar-size-xs,1.5rem)]',
+  sm: 'size-[var(--rfr-avatar-size-sm,2rem)]',
+  md: 'size-[var(--rfr-avatar-size,2.5rem)]',
+  lg: 'size-[var(--rfr-avatar-size-lg,3rem)]',
+  xl: 'size-[var(--rfr-avatar-size-xl,4rem)]',
+}
+
+/** An icon in place of the initials is half as large as its avatar, unless it has a width of its own. */
+export const avatarIconClass = '[:where(&>svg:not([width]))]:size-1/2'
+
 // The root does not clip: the presence dot sits over its edge. The image and
 // the fallback round and clip themselves instead, and the image is layered
 // over the fallback, so the initials show while it loads.
 export const avatarVariants = cva({
   base: 'relative flex shrink-0',
   variants: {
-    shape: {
-      circle: 'rounded-[var(--rfr-avatar-radius,var(--avatar-radius,9999px))]',
-      square: 'rounded-[var(--rfr-avatar-square-radius,calc(var(--radius)-2px))]',
-    },
-    size: {
-      xs: 'size-[var(--rfr-avatar-size-xs,1.5rem)]',
-      sm: 'size-[var(--rfr-avatar-size-sm,2rem)]',
-      md: 'size-[var(--rfr-avatar-size,2.5rem)]',
-      lg: 'size-[var(--rfr-avatar-size-lg,3rem)]',
-      xl: 'size-[var(--rfr-avatar-size-xl,4rem)]',
-    },
+    shape: avatarShapeClasses,
+    size: avatarSizeClasses,
   },
   defaultVariants: {
     shape: 'circle',
@@ -82,7 +91,7 @@ export const avatarTextSizeClasses: Record<AvatarSize, string> = {
 }
 
 export const avatarFallbackVariants = cva({
-  base: `flex h-full w-full select-none items-center justify-center overflow-hidden rounded-[inherit] bg-[var(--rfr-avatar-bg,hsl(var(--muted)))] leading-none text-[color:var(--rfr-avatar-fg,hsl(var(--muted-foreground)))] [font-weight:var(--rfr-avatar-font-weight,500)] ${avatarHairline}`,
+  base: `flex h-full w-full select-none items-center justify-center overflow-hidden rounded-[inherit] bg-[var(--rfr-avatar-bg,hsl(var(--muted)))] leading-none text-[color:var(--rfr-avatar-fg,hsl(var(--muted-foreground)))] [font-weight:var(--rfr-avatar-font-weight,500)] ${avatarIconClass} ${avatarHairline}`,
   variants: {
     size: avatarTextSizeClasses,
   },

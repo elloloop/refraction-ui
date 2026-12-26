@@ -14,18 +14,28 @@ mixin FieldTextState<T extends StatefulWidget> on State<T> {
 
   void _changed() => setState(() {});
 
+  /// Called when the text, the caret or what is marked changed.
+  @protected
+  @mustCallSuper
+  void textChanged() => _changed();
+
   void _takeFocusNode() =>
       focusNode = (givenFocusNode(widget) ?? FocusNode())
         ..addListener(_changed);
 
   void _takeController() =>
       controller = (givenController(widget) ?? TextEditingController())
-        ..addListener(_changed);
+        ..addListener(textChanged);
 
-  /// Lets go of [used], which is the field's own when none was [given].
-  void _release(ChangeNotifier used, {required ChangeNotifier? given}) {
-    used.removeListener(_changed);
-    if (given == null) used.dispose();
+  void _releaseFocusNode({required FocusNode? given}) {
+    focusNode.removeListener(_changed);
+    // Only its own.
+    if (given == null) focusNode.dispose();
+  }
+
+  void _releaseController({required TextEditingController? given}) {
+    controller.removeListener(textChanged);
+    if (given == null) controller.dispose();
   }
 
   @override
@@ -40,20 +50,20 @@ mixin FieldTextState<T extends StatefulWidget> on State<T> {
     super.didUpdateWidget(oldWidget);
     final oldFocusNode = givenFocusNode(oldWidget);
     if (givenFocusNode(widget) != oldFocusNode) {
-      _release(focusNode, given: oldFocusNode);
+      _releaseFocusNode(given: oldFocusNode);
       _takeFocusNode();
     }
     final oldController = givenController(oldWidget);
     if (givenController(widget) != oldController) {
-      _release(controller, given: oldController);
+      _releaseController(given: oldController);
       _takeController();
     }
   }
 
   @override
   void dispose() {
-    _release(focusNode, given: givenFocusNode(widget));
-    _release(controller, given: givenController(widget));
+    _releaseFocusNode(given: givenFocusNode(widget));
+    _releaseController(given: givenController(widget));
     super.dispose();
   }
 }

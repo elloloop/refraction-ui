@@ -23,7 +23,7 @@ const editorTabsProps = [
     name: 'onClose',
     type: '(id: string) => void',
     description:
-      'Called when someone closes a tab, with its button or the Delete key. In Astro the event is `rfr-editor-tabs-close`.',
+      'Called when someone closes a tab, with its button or the Delete key. Without it no tab can be closed. In Astro the event is `rfr-editor-tabs-close`.',
   },
   {
     name: 'className',
@@ -46,7 +46,7 @@ const tabProps = [
   {
     name: 'icon',
     type: 'ReactNode',
-    description: 'Before the name, in a box of 1rem.',
+    description: 'Before the name, in a box of 1rem; `--rfr-editor-tabs-icon-size` changes it.',
   },
   {
     name: 'dirty',
@@ -182,7 +182,8 @@ export default function EditorTabsPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">With the keyboard</h2>
         <p className="text-sm text-muted-foreground">
-          The Tab key stops at the tab that is open. From there:
+          The Tab key stops at the tab that is open. From there, on a page from right to left with the two
+          arrows the other way round:
         </p>
         <EditorTabsKeys />
       </section>

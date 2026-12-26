@@ -30,14 +30,13 @@ export const threadSummaryTokens: TokenContract = {
 }
 
 /**
- * The whole replies line — one button. `flex-wrap` lets the detail drop onto a
- * second line on a narrow row instead of overflowing it; `max-w-full` keeps
- * the button inside its parent so wrapping actually kicks in.
+ * The whole replies line, one button. `max-w-full` keeps it inside its parent,
+ * so that its words wrap in a narrow one.
  */
 export const threadSummaryClass = [
-  'group inline-flex max-w-full min-h-[var(--rfr-thread-summary-height,2rem)] flex-wrap items-center gap-x-[var(--rfr-thread-summary-gap,0.5rem)] gap-y-0.5',
+  'group inline-flex max-w-full min-h-[var(--rfr-thread-summary-height,2rem)] items-center gap-[var(--rfr-thread-summary-gap,0.5rem)]',
   'rounded-[var(--rfr-thread-summary-radius,var(--button-radius,calc(var(--radius)_-_2px)))] px-[var(--rfr-thread-summary-padding-x,0.375rem)] py-[var(--rfr-thread-summary-padding-y,0.25rem)]',
-  'text-left text-[length:var(--rfr-thread-summary-font-size,var(--font-size-xs,0.75rem))] leading-4 tabular-nums',
+  'text-start text-[length:var(--rfr-thread-summary-font-size,var(--font-size-xs,0.75rem))] leading-4 tabular-nums',
   'bg-[var(--rfr-thread-summary-bg,transparent)] hover:bg-[var(--rfr-thread-summary-bg-hover,hsl(var(--muted)))] active:bg-[var(--rfr-thread-summary-bg-active,color-mix(in_srgb,hsl(var(--muted)),hsl(var(--foreground))_6%))]',
   'transition-[background-color] duration-[var(--rfr-thread-summary-duration,var(--transition-duration,150ms))] motion-reduce:transition-none',
   'focus-visible:[outline:2px_solid_var(--rfr-thread-summary-ring,hsl(var(--ring)))] focus-visible:[outline-offset:2px]',
@@ -57,6 +56,13 @@ export const threadSummaryAvatarsClass = threadSummaryAvatarsVariants()
 /** One avatar in the stack; the gap separates overlapping faces and takes the fill behind them. */
 export const threadSummaryAvatarClass =
   '[box-shadow:0_0_0_var(--rfr-avatar-group-border-width,2px)_var(--rfr-avatar-group-border,hsl(var(--background)))] group-hover:[box-shadow:0_0_0_var(--rfr-avatar-group-border-width,2px)_var(--rfr-thread-summary-bg-hover,hsl(var(--muted)))]'
+
+/**
+ * The words beside the faces. In a narrow row the detail goes to a second line,
+ * under the count.
+ */
+export const threadSummaryTextClass =
+  'flex min-w-0 flex-wrap items-center gap-x-[var(--rfr-thread-summary-gap,0.5rem)] gap-y-0.5'
 
 /**
  * Reply count. Medium weight and an underline under the pointer, so the line

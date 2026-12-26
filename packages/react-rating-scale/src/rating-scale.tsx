@@ -2,7 +2,7 @@ import * as React from 'react'
 import {
   createRatingScale,
   resolveRatingPoints,
-  getNextRatingIndex,
+  moveRating,
   ratingScaleVariants,
   ratingScaleTrackClass,
   ratingScaleItemVariants,
@@ -92,12 +92,15 @@ export const RatingScale = React.forwardRef<HTMLDivElement, RatingScaleProps>(
       event: React.KeyboardEvent<HTMLButtonElement>,
       index: number,
     ) => {
-      const target = getNextRatingIndex(index, event.key, resolved.length)
-      if (target !== index) {
-        event.preventDefault()
-        select(resolved[target].value)
-        btnRefs.current[target]?.focus()
-      }
+      // A shortcut of the browser, such as Alt and an arrow to go back.
+      if (event.ctrlKey || event.metaKey || event.altKey) return
+      const rtl = getComputedStyle(event.currentTarget).direction === 'rtl'
+      const target = moveRating(event.key, index, resolved.length, { rtl })
+      if (target === undefined) return
+      event.preventDefault()
+      if (target === index) return
+      select(resolved[target].value)
+      btnRefs.current[target]?.focus()
     }
 
     const api = createRatingScale({ value, size })

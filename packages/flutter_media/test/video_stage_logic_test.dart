@@ -88,4 +88,13 @@ void main() {
     ));
     expect(stageScrollThumb(0, 100, 10000)!.size, stageThumbMin);
   });
+
+  test('goes on by the lines that are whole in view', () {
+    // Two halves with the gap between them fill the view.
+    expect(stagePage(760, 384, 8), 2);
+    expect(stagePage(332.8, 113.6, 8), 3);
+    // Two and two thirds: the third comes to the start.
+    expect(stagePage(400, 150, 8), 2);
+    expect(stagePage(100, 150, 8), 1);
+  });
 }

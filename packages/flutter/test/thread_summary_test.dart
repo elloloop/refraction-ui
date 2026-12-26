@@ -62,6 +62,7 @@ void main() {
 
     expect(await name(' ', null), '2 replies');
     expect(await name('now', 'Open the thread'), 'Open the thread');
+    expect(await name('now', '  '), '2 replies, now');
   });
 
   testWidgets('draws the first people, from the start of the line', (
@@ -84,7 +85,7 @@ void main() {
         tester.getCenter(find.text('AT')).dx,
       );
       expect(find.text('G'), findsOneWidget);
-      expect(alan - ada, direction == TextDirection.ltr ? 18 : -18);
+      expect(alan - ada, direction == TextDirection.ltr ? 22 : -22);
     }
   });
 
@@ -216,5 +217,31 @@ void main() {
     expect(color('2 replies'), own);
     expect(color('now'), brand);
     expect(height(), 50);
+  });
+
+  testWidgets('its style says how fast it changes and how it is dimmed', (
+    tester,
+  ) async {
+    const duration = Duration(milliseconds: 40);
+    await tester.pumpWidget(
+      themed(
+        const RefractionThreadSummary(
+          label: '1 reply',
+          onPressed: null,
+          style: RefractionThreadSummaryStyle(
+            duration: duration,
+            disabledOpacity: 0.3,
+          ),
+        ),
+      ),
+    );
+    final line = find.byType(RefractionThreadSummary);
+    Finder part(Type type) =>
+        find.descendant(of: line, matching: find.byType(type));
+    expect(
+      tester.widget<AnimatedContainer>(part(AnimatedContainer)).duration,
+      duration,
+    );
+    expect(tester.widget<Opacity>(part(Opacity)).opacity, 0.3);
   });
 }

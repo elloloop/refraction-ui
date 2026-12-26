@@ -164,6 +164,13 @@ describe('getCommandDialogFilterKeyTarget', () => {
     expect(getCommandDialogFilterKeyTarget('ArrowUp', 2, 3)).toBe(1)
   })
 
+  it('moves the way an arrow points in right-to-left text', () => {
+    expect(getCommandDialogFilterKeyTarget('ArrowLeft', 0, 3, 'rtl')).toBe(1)
+    expect(getCommandDialogFilterKeyTarget('ArrowRight', 0, 3, 'rtl')).toBe(2)
+    expect(getCommandDialogFilterKeyTarget('ArrowDown', 0, 3, 'rtl')).toBe(1)
+    expect(getCommandDialogFilterKeyTarget('ArrowUp', 0, 3, 'rtl')).toBe(2)
+  })
+
   it('jumps with Home and End', () => {
     expect(getCommandDialogFilterKeyTarget('Home', 2, 3)).toBe(0)
     expect(getCommandDialogFilterKeyTarget('End', 0, 3)).toBe(2)
@@ -251,6 +258,7 @@ describe('shortcuts', () => {
   it('expands Mod to Meta on mac, case-insensitively', () => {
     expect(expandCommandDialogShortcut(undefined, 'mac')).toEqual(['Meta', 'K'])
     expect(expandCommandDialogShortcut('mod + shift + p', 'mac')).toEqual(['Meta', 'shift', 'p'])
+    expect(expandCommandDialogShortcut(undefined, 'apple')).toEqual(['Meta', 'K'])
   })
 
   it('expands Mod to Ctrl on other platforms, which is also the default', () => {

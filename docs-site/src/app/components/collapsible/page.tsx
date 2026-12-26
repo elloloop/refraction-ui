@@ -19,12 +19,12 @@ const partProps = [
   {
     name: 'CollapsibleTrigger',
     type: 'ButtonHTMLAttributes<HTMLButtonElement>',
-    description: 'The button. It brings its focus ring and nothing else, so that it can be a header, a link or a row.',
+    description: 'The button. It brings its focus ring and nothing else, so that it can be a header, a link or a row. With `disabled` it is disabled on its own.',
   },
   {
     name: 'CollapsibleContent',
     type: 'HTMLAttributes<HTMLDivElement>',
-    description: 'What opens and closes. Put your padding on an element inside it, so that it can close to nothing.',
+    description: 'What opens and closes. Put your padding on an element inside it, so that it can close to nothing. In React it leaves the page once it has closed.',
   },
 ]
 
@@ -85,6 +85,7 @@ const brandCode = `/* On :root for every collapsible, or on any element around o
   --rfr-collapsible-ring: hsl(var(--info));
   --rfr-collapsible-duration: 250ms;
   --rfr-collapsible-trigger-radius: 1rem;
+  --rfr-collapsible-trigger-bg-hover: hsl(var(--accent));
 }`
 
 export default function CollapsiblePage() {
@@ -127,7 +128,7 @@ export default function CollapsiblePage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
         <p className="text-sm text-muted-foreground">
-          The focus ring, the time it takes and the fade of a disabled trigger are custom properties; everything else is
+          The focus ring, the fill under the pointer, the time it takes and the fade of a disabled trigger are custom properties; everything else is
           the look of what you put in it. Each one left out follows the theme;{' '}
           <code className="text-xs bg-muted px-1 rounded-sm">collapsibleTokens</code> lists them all.
         </p>

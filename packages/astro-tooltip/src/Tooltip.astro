@@ -70,6 +70,7 @@ const parts = connectParts((await Astro.slots.render('default')) ?? '', defaultO
           content: { width: content.offsetWidth, height: content.offsetHeight },
           viewport: { width: window.innerWidth, height: window.innerHeight },
           side: (content.dataset.side ?? 'top') as Side,
+          offset: Number(content.dataset.rfrTooltipOffset ?? 6),
         })
         content.style.left = `${position.left - at.left}px`
         content.style.top = `${position.top - at.top}px`

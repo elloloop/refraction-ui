@@ -9,7 +9,7 @@ Widget defaultDialog(BuildContext context) {
       RefractionDialog.show<void>(
         context: context,
         title: const Text('Delete file?'),
-        content: const Text(
+        description: const Text(
           'This action cannot be undone. The file will be permanently removed from your project.',
         ),
         actions: [
@@ -27,6 +27,47 @@ Widget defaultDialog(BuildContext context) {
       );
     },
     child: const Text('Open dialog'),
+  );
+}
+
+@widgetbook.UseCase(name: 'Form', type: RefractionDialog)
+Widget formDialog(BuildContext context) {
+  return RefractionButton(
+    variant: RefractionButtonVariant.outline,
+    onPressed: () {
+      RefractionDialog.show<void>(
+        context: context,
+        title: const Text('Edit profile'),
+        description: const Text('Everyone in the workspace can see this.'),
+        // A press beside it would lose what was typed.
+        barrierDismissible: false,
+        closeOnEscape: true,
+        scrollable: true,
+        content: const Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 16,
+          children: [
+            RefractionField(label: 'Name', child: RefractionInput()),
+            RefractionField(
+              label: 'Email',
+              child: RefractionInput(placeholder: 'ada@example.com'),
+            ),
+          ],
+        ),
+        actions: [
+          RefractionButton(
+            variant: RefractionButtonVariant.outline,
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          RefractionButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Save changes'),
+          ),
+        ],
+      );
+    },
+    child: const Text('Edit profile'),
   );
 }
 

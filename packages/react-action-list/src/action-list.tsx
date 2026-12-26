@@ -36,30 +36,53 @@ export interface ActionListItemProps
   trailing?: React.ReactNode
   /** Row padding. Defaults to `default`. */
   density?: ActionListDensity
+  /**
+   * The place the row leads to. It is then an `<a>`, which opens in a new tab
+   * like any link. A `disabled` row stays a button that nobody can press.
+   */
+  href?: string
+  /** Where the link opens, as on an `<a>`. */
+  target?: React.HTMLAttributeAnchorTarget
+  /** The `rel` of the link, as on an `<a>`. */
+  rel?: string
+  /**
+   * Draws the link in place of `<a>`, such as the one of a router. It gets all
+   * the props of the link, its content among them.
+   */
+  renderLink?: (props: React.ComponentPropsWithRef<'a'> & { href: string }) => React.ReactElement
 }
 
 /**
- * ActionListItem — one row: an `<li>` holding a full-width native button with
- * a title, optional supporting lines and a trailing column. The ref and all
- * button props go to the button.
+ * ActionListItem — one row: an `<li>` holding a full-width native button, or
+ * a link with `href`, with a title, optional supporting lines and a trailing
+ * column. The ref and all other props go to the button or link.
  */
 export const ActionListItem = React.forwardRef<HTMLButtonElement, ActionListItemProps>(
   function ActionListItem(
-    { title, description, meta, trailing, density = 'default', disabled, className, ...props },
+    {
+      title,
+      description,
+      meta,
+      trailing,
+      density = 'default',
+      disabled,
+      href,
+      target,
+      rel,
+      renderLink,
+      className,
+      ...props
+    },
     ref,
   ) {
     const api = createActionListItem({ disabled, density })
-    return (
-      <li>
-        <button
-          ref={ref}
-          type="button"
-          disabled={disabled}
-          className={cn(actionListItemVariants({ density }), className)}
-          {...api.ariaProps}
-          {...api.dataAttributes}
-          {...props}
-        >
+    const row = {
+      className: cn(actionListItemVariants({ density }), className),
+      ...api.ariaProps,
+      ...api.dataAttributes,
+      ...props,
+      children: (
+        <>
           <span className={actionListItemBodyClass}>
             <span className={actionListItemTitleClass}>{title}</span>
             {description != null && (
@@ -68,8 +91,24 @@ export const ActionListItem = React.forwardRef<HTMLButtonElement, ActionListItem
             {meta != null && <span className={actionListItemMetaClass}>{meta}</span>}
           </span>
           {trailing != null && <span className={actionListItemTrailingClass}>{trailing}</span>}
-        </button>
-      </li>
-    )
+        </>
+      ),
+    }
+
+    if (href === undefined || disabled) {
+      return (
+        <li>
+          <button ref={ref} type="button" disabled={disabled} {...row} />
+        </li>
+      )
+    }
+    const link = {
+      ...(row as React.ComponentPropsWithoutRef<'a'>),
+      ref: ref as unknown as React.Ref<HTMLAnchorElement>,
+      href,
+      target,
+      rel,
+    }
+    return <li>{renderLink ? renderLink(link) : <a {...link} />}</li>
   },
 )

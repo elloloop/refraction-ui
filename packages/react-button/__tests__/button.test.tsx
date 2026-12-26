@@ -146,6 +146,54 @@ describe('Button (React) - loading behavior', () => {
     expect(html).toContain('aria-disabled="true"')
   })
 
+  it('loading keeps the words as its name, unseen', () => {
+    const html = renderToString(<Button loading>Save</Button>)
+    expect(html).toContain('[-webkit-text-fill-color:transparent]')
+    expect(html).toMatch(/Save<span data-button-spinner=""/)
+    expect(html).not.toContain('aria-label')
+    expect(renderToString(<Button>Save</Button>)).not.toContain('[-webkit-text-fill-color:transparent]')
+  })
+
+  it('loading shows its own words, which are its name', () => {
+    const html = renderToString(
+      <Button loading loadingLabel="Saving…" aria-label="Save the plan">
+        Save
+      </Button>,
+    )
+    expect(html).toContain('aria-label="Saving…"')
+    expect(html).not.toContain('Save the plan')
+    expect(html).not.toContain('[-webkit-text-fill-color:transparent]')
+    expect(html).toMatch(/class="[^"]*invisible"[^>]*>Save<\/span>/)
+    expect(html).toMatch(/<\/svg>Saving…/)
+  })
+
+  it('its loading words are not there before', () => {
+    const html = renderToString(<Button loadingLabel="Saving…">Save</Button>)
+    expect(html).toContain('Save')
+    expect(html).not.toContain('Saving…')
+  })
+
+  it('a square takes the words as its name only', () => {
+    const html = renderToString(
+      <Button size="icon" loading loadingLabel="Sending…" aria-label="Send">
+        <svg />
+      </Button>,
+    )
+    expect(html).toContain('aria-label="Sending…"')
+    expect(html).not.toMatch(/>Sending…/)
+  })
+
+  it('shows the spinner in a link too', () => {
+    const html = renderToString(
+      <Button asChild loading loadingLabel="Opening…">
+        <a href="/plans">Plans</a>
+      </Button>,
+    )
+    expect(html).toMatch(/^<a /)
+    expect(html).toContain('animate-spin')
+    expect(html).toContain('Opening…')
+  })
+
   it('loading sets data-loading attribute', () => {
     const html = renderToString(React.createElement(Button, { loading: true }, 'Wait'))
     expect(html).toContain('data-loading')

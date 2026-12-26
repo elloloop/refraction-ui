@@ -2,8 +2,8 @@
 import {
   computeLineChart,
   describeLineChart,
-  formatLineChartValue,
   lineChartClasses as c,
+  lineChartValueText,
   DEFAULT_LINE_CHART_WIDTH,
   DEFAULT_LINE_CHART_HEIGHT,
   type LineChartSeries,
@@ -28,6 +28,8 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   /** Fill the area under each line. Defaults to on for a single series only. */
   area?: boolean
   showLegend?: boolean
+  /** Stands for a value that is missing, in the tooltip and for a screen reader. Defaults to a dash. */
+  noValueLabel?: string
 }
 
 const {
@@ -40,6 +42,7 @@ const {
   formatTick = formatValue,
   area = series.length === 1,
   showLegend = true,
+  noValueLabel,
   class: className,
   ...rest
 } = Astro.props
@@ -53,7 +56,7 @@ const data: LineChartData = {
   height,
   area,
   ticks: Object.fromEntries(geo.ticks.map((tick) => [tick.value, tick.label])),
-  values: series.map((s) => s.data.map((value) => (formatValue ?? formatLineChartValue)(value))),
+  values: series.map((s) => labels.map((_, i) => lineChartValueText(s, i, formatValue, noValueLabel))),
 }
 ---
 
@@ -71,7 +74,7 @@ const data: LineChartData = {
     aria-describedby={descriptionId}
     tabindex="0"
   >
-    <desc id={descriptionId}>{describeLineChart(series, labels, formatValue)}</desc>
+    <desc id={descriptionId}>{describeLineChart(series, labels, formatValue, noValueLabel)}</desc>
     <Fragment set:html={drawLineChart(geo, data)} />
   </svg>
   <div data-rfr-line-chart-tooltip class={c.tooltipRoom} hidden>

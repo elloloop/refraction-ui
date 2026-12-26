@@ -1,20 +1,22 @@
 ---
 import { accordionVariants, createAccordion, type AccordionType, type AccordionValue } from '@refraction-ui/accordion'
-import { cn } from '@refraction-ui/shared'
+import { cn, headingTag } from '@refraction-ui/shared'
 import { connectParts } from './accordion-parts.js'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
   /** One item open at a time (`single`, the default) or any number. */
   type?: AccordionType
-  /** With one item at a time: whether the open one can be closed again. */
+  /** With one item at a time: whether the open one can be closed again. Defaults to `true`. */
   collapsible?: boolean
   /** The item, or items, open from the start. */
   defaultValue?: AccordionValue
+  /** The level of the headings that hold the triggers, from 1 to 6. Defaults to 3. */
+  headingLevel?: number
 }
 
-const { type = 'single', collapsible = false, defaultValue, class: className, ...props } = Astro.props
+const { type = 'single', collapsible = true, defaultValue, headingLevel = 3, class: className, ...props } = Astro.props
 const { isOpen } = createAccordion({ type, collapsible, defaultValue })
-const parts = connectParts((await Astro.slots.render('default')) ?? '', isOpen)
+const parts = connectParts((await Astro.slots.render('default')) ?? '', isOpen, headingTag(headingLevel))
 ---
 
 <div

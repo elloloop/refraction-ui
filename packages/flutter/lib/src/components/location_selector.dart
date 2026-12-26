@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../internal/locations.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'field.dart';
@@ -45,19 +46,49 @@ class RefractionLocationSelectorStyle
   }
 }
 
-/// Two fields to choose a country and a language, beside each other where there
-/// is room.
+/// Two fields to choose a country and a language, beside each other where each
+/// has room for a name, else one above the other.
+///
+/// ```dart
+/// RefractionLocationSelector(
+///   defaultCountry: 'JP',
+///   defaultLanguage: 'ja',
+///   onCountryChange: setCountry,
+///   onLanguageChange: setLanguage,
+/// );
+/// ```
 class RefractionLocationSelector extends StatefulWidget {
+  /// The code of the country chosen at first.
   final String defaultCountry;
+
+  /// The code of the language chosen at first.
   final String defaultLanguage;
+
+  /// Called with the code of a country when it is chosen.
   final ValueChanged<String>? onCountryChange;
+
+  /// Called with the code of a language when it is chosen.
   final ValueChanged<String>? onLanguageChange;
+
+  /// The countries to choose from. Defaults to a list of 56.
   final List<RefractionLocationOption>? countries;
+
+  /// The languages to choose from. Defaults to a list of 48.
   final List<RefractionLocationOption>? languages;
+
+  /// The words over the first field.
+  final String countryLabel;
+
+  /// The words over the second field.
+  final String languageLabel;
+
+  /// Dims both fields, which cannot be used then.
+  final bool disabled;
 
   /// The look of this one selector, before the theme's own style.
   final RefractionLocationSelectorStyle? style;
 
+  /// Creates a location selector.
   const RefractionLocationSelector({
     super.key,
     this.defaultCountry = 'US',
@@ -66,6 +97,9 @@ class RefractionLocationSelector extends StatefulWidget {
     this.onLanguageChange,
     this.countries,
     this.languages,
+    this.countryLabel = 'Country',
+    this.languageLabel = 'Language',
+    this.disabled = false,
     this.style,
   });
 
@@ -99,21 +133,11 @@ class _RefractionLocationSelectorState
     }
   }
 
-  static const _defaultCountries = [
-    RefractionLocationOption(code: 'US', name: 'United States'),
-    RefractionLocationOption(code: 'CA', name: 'Canada'),
-  ];
-
-  static const _defaultLanguages = [
-    RefractionLocationOption(code: 'en', name: 'English'),
-    RefractionLocationOption(code: 'es', name: 'Spanish'),
-  ];
-
   List<RefractionLocationOption> get _countryOptions =>
-      widget.countries ?? _defaultCountries;
+      widget.countries ?? allCountries;
 
   List<RefractionLocationOption> get _languageOptions =>
-      widget.languages ?? _defaultLanguages;
+      widget.languages ?? allLanguages;
 
   @override
   Widget build(BuildContext context) {
@@ -121,7 +145,7 @@ class _RefractionLocationSelectorState
     final gap = style?.gap ?? context.refractionTheme.spacingLg;
     final country = _field(
       style,
-      label: 'Country',
+      label: widget.countryLabel,
       value: _country,
       options: _countryOptions,
       onChanged: (code) {
@@ -131,7 +155,7 @@ class _RefractionLocationSelectorState
     );
     final language = _field(
       style,
-      label: 'Language',
+      label: widget.languageLabel,
       value: _language,
       options: _languageOptions,
       onChanged: (code) {
@@ -140,7 +164,8 @@ class _RefractionLocationSelectorState
       },
     );
     return LayoutBuilder(
-      builder: (context, constraints) => constraints.maxWidth < 400
+      builder: (context, constraints) =>
+          constraints.maxWidth < 2 * _leastWidth + gap
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
@@ -158,7 +183,10 @@ class _RefractionLocationSelectorState
     );
   }
 
-  static Widget _field(
+  /// What a field needs for a name: with less for each they are stacked.
+  static const double _leastWidth = 192;
+
+  Widget _field(
     RefractionLocationSelectorStyle? style, {
     required String label,
     required String value,
@@ -169,6 +197,7 @@ class _RefractionLocationSelectorState
     style: style?.field,
     child: RefractionSelect<String>(
       style: style?.select,
+      disabled: widget.disabled,
       value: options.any((option) => option.code == value)
           ? value
           : options.firstOrNull?.code,

@@ -18,9 +18,12 @@ export const hierarchyCanvasClass = [
   'outline-none focus-visible:[outline:2px_solid_var(--rfr-hierarchy-canvas-ring,hsl(var(--ring)))] focus-visible:[outline-offset:-2px]',
 ].join(' ');
 
-/** The layer of lines behind the cards. */
+/** The tree in the view. Magnified, it keeps the corner where a line of text starts. */
+export const hierarchyTreeClass = 'absolute origin-top-left rtl:origin-top-right';
+
+/** The layer of lines behind the cards, turned around with them on a page read from the right. */
 export const hierarchyLinesClass =
-  'pointer-events-none absolute inset-0 opacity-[var(--rfr-hierarchy-canvas-line-opacity,0.5)]';
+  'pointer-events-none absolute inset-0 opacity-[var(--rfr-hierarchy-canvas-line-opacity,0.5)] rtl:-scale-x-100';
 
 /** One line. */
 export const hierarchyLineClass =

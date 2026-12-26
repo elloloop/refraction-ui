@@ -18,7 +18,7 @@ const sortableListProps = [
     name: 'renderItem',
     type: '(item: T, meta: { index: number; dragHandleProps: DragHandleProps }) => ReactNode',
     description:
-      'Renders the content of a row, next to its grip. To let a second element move the row too, spread `dragHandleProps` on a `<button draggable>`.',
+      'Renders the content of a row, next to its grip. To let a second element move the row too, spread `dragHandleProps` on a `<button draggable>` with `touch-action: none`.',
   },
   {
     name: 'onReorder',
@@ -31,6 +31,19 @@ const sortableListProps = [
     type: 'boolean',
     default: 'false',
     description: 'Keeps the order as it is: no row can be dragged or moved with the keyboard, and the list is dimmed.',
+  },
+  {
+    name: 'gripLabel',
+    type: 'string',
+    default: "'Reorder item'",
+    description: 'The name of each grip for a screen reader. The content of its row follows it.',
+  },
+  {
+    name: 'movedLabel',
+    type: '(position: number, count: number) => string',
+    default: "'Moved to 2 of 3'",
+    description:
+      'What a screen reader says once a row stands in its new place. In Astro it is a text with `{position}` and `{count}`.',
   },
   {
     name: 'className',
@@ -118,7 +131,8 @@ export default function SortableListPage() {
           Pass <code className="text-xs bg-muted px-1 rounded-sm">items</code>,{' '}
           <code className="text-xs bg-muted px-1 rounded-sm">getKey</code>, and{' '}
           <code className="text-xs bg-muted px-1 rounded-sm">renderItem</code>.
-          Drag a row by the grip at its start to move it.
+          Drag a row by the grip at its start to move it, with the mouse or with
+          a finger.
         </p>
         <SortableListExamples section="basic" />
       </section>
@@ -151,7 +165,8 @@ export default function SortableListPage() {
           Move the focus to a grip.{' '}
           <Key>↑</Key> and <Key>↓</Key> move its row by one place, <Key>Home</Key>{' '}
           and <Key>End</Key> to the top or the bottom. A row at either end stays
-          there; it never jumps round to the other end.
+          there; it never jumps round to the other end. A screen reader says each
+          new place.
         </p>
         <SortableListExamples section="keyboard-note" />
       </section>

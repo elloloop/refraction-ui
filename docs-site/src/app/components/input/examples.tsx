@@ -73,7 +73,7 @@ export function InputExamples({ section }: InputExamplesProps) {
           <Input id="input-default" leadingIcon={<Glyph name="search" />} placeholder="Search" />
         </Labelled>
         <Labelled id="input-large" label="Large">
-          <Input id="input-large" size="lg" leadingIcon={<Glyph name="search" />} placeholder="Search" />
+          <Input id="input-large" size="lg" trailingIcon={<Glyph name="search" />} placeholder="Search" />
         </Labelled>
       </div>
     )

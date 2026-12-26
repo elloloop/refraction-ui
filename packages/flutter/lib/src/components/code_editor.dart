@@ -1,7 +1,13 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
 import '../internal/code_text.dart';
+import '../internal/editor_parts.dart';
 import '../internal/field_frame.dart';
 import '../internal/field_text.dart';
+import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
@@ -96,10 +102,14 @@ class RefractionCodeEditorStyle
   /// The placeholder.
   final Color? placeholderColor;
 
+  /// The placeholder of a read-only editor. It is [placeholderColor] by default,
+  /// or the theme's muted text.
+  final Color? readOnlyPlaceholderColor;
+
   /// The outline.
   final Color? borderColor;
 
-  /// The outline under the pointer.
+  /// The outline under the pointer. A read-only editor keeps [borderColor].
   final Color? hoverBorderColor;
 
   /// The width of the outline and of the line under the header.
@@ -111,7 +121,7 @@ class RefractionCodeEditorStyle
   /// The focus ring of the code and of an action.
   final Color? focusRingColor;
 
-  /// The shadow. There is none by default.
+  /// The shadow. A read-only editor has none.
   final List<BoxShadow>? shadow;
 
   /// The least height of the code, its [padding] included.
@@ -120,7 +130,7 @@ class RefractionCodeEditorStyle
   /// The room around the code.
   final EdgeInsetsGeometry? padding;
 
-  /// The code, on top of the theme's body in its font for code.
+  /// The code, on top of the editor's size in the theme's font for code.
   final TextStyle? codeStyle;
 
   /// The fill of the header.
@@ -150,11 +160,15 @@ class RefractionCodeEditorStyle
   /// The corners of an action.
   final BorderRadius? actionBorderRadius;
 
+  /// Corrections for single sizes. They win over the fields beside them.
+  final Map<RefractionCodeEditorSize, RefractionCodeEditorStyle> sizes;
+
   /// Creates a style. Everything is optional.
   const RefractionCodeEditorStyle({
     this.background,
     this.readOnlyBackground,
     this.placeholderColor,
+    this.readOnlyPlaceholderColor,
     this.borderColor,
     this.hoverBorderColor,
     this.borderWidth,
@@ -173,6 +187,7 @@ class RefractionCodeEditorStyle
     this.actionHoverForeground,
     this.actionHoverBackground,
     this.actionBorderRadius,
+    this.sizes = const {},
   });
 
   @override
@@ -182,6 +197,8 @@ class RefractionCodeEditorStyle
       background: background ?? other.background,
       readOnlyBackground: readOnlyBackground ?? other.readOnlyBackground,
       placeholderColor: placeholderColor ?? other.placeholderColor,
+      readOnlyPlaceholderColor:
+          readOnlyPlaceholderColor ?? other.readOnlyPlaceholderColor,
       borderColor: borderColor ?? other.borderColor,
       hoverBorderColor: hoverBorderColor ?? other.hoverBorderColor,
       borderWidth: borderWidth ?? other.borderWidth,
@@ -202,17 +219,63 @@ class RefractionCodeEditorStyle
       actionHoverBackground:
           actionHoverBackground ?? other.actionHoverBackground,
       actionBorderRadius: actionBorderRadius ?? other.actionBorderRadius,
+      sizes: sizes.isEmpty ? other.sizes : sizes,
     );
   }
+
+  /// The style of an editor in one size: the corrections for it, then the fields
+  /// that hold for every size.
+  RefractionCodeEditorStyle of(RefractionCodeEditorSize size) =>
+      sizes[size]?.merge(this) ?? this;
+
+  /// The style of an editor in [context], with [own] before the theme's.
+  static RefractionCodeEditorStyle? resolve(
+    BuildContext context,
+    RefractionCodeEditorStyle? own,
+    RefractionCodeEditorSize size,
+  ) {
+    final themed = RefractionTheme.of(context).data
+        .componentStyle<RefractionCodeEditorStyle>()
+        ?.of(size);
+    return own?.of(size).merge(themed) ?? themed;
+  }
+}
+
+/// The size of the code in a [RefractionCodeEditor].
+enum RefractionCodeEditorSize {
+  /// As small as the theme's caption.
+  sm,
+
+  /// As large as the theme's body text.
+  defaultSize,
+
+  /// One step larger.
+  lg,
 }
 
 /// A field for code: plain text in the theme's font for code, under a header
 /// with the language and your actions (e.g. for copying).
 ///
+/// Tab indents by two spaces. Shift and Tab goes back to what is before the
+/// editor, and Escape and then Tab goes on to what is after it, so nobody is
+/// caught in the code. The code runs from left to right on every page.
+///
+/// ```dart
+/// RefractionCodeEditor(
+///   language: 'sql',
+///   initialValue: 'SELECT name FROM customers;',
+///   onChanged: (code) => query = code,
+///   actions: [RefractionCodeEditorAction(label: 'Run', onClick: _run)],
+/// )
+/// ```
+///
 /// Mirrors the core `@refraction-ui/code-editor` component from the web.
 class RefractionCodeEditor extends StatefulWidget {
   /// Optional externally-managed controller.
   final TextEditingController? controller;
+
+  /// The code at the start, for an editor without a [controller].
+  final String? initialValue;
 
   /// Hint text shown when the field is empty.
   final String? placeholder;
@@ -220,8 +283,18 @@ class RefractionCodeEditor extends StatefulWidget {
   /// The programming language identifier (e.g., 'ts', 'python', 'dart').
   final String language;
 
-  /// When true, the field is read-only.
+  /// When true, the code can be read and copied, not changed.
   final bool readOnly;
+
+  /// The theme it is drawn in, which is the one around it by default. Give it
+  /// the dark theme of your app for an editor that is dark on every page.
+  final RefractionThemeData? theme;
+
+  /// The size of the code.
+  final RefractionCodeEditorSize size;
+
+  /// What a screen reader calls the code. By default it says the language.
+  final String? semanticLabel;
 
   /// Optional list of actions rendered in the top-right header area.
   final List<RefractionCodeEditorAction>? actions;
@@ -237,13 +310,20 @@ class RefractionCodeEditor extends StatefulWidget {
   const RefractionCodeEditor({
     super.key,
     this.controller,
+    this.initialValue,
     this.placeholder,
     this.language = 'plaintext',
     this.readOnly = false,
+    this.theme,
+    this.size = RefractionCodeEditorSize.defaultSize,
+    this.semanticLabel,
     this.actions,
     this.onChanged,
     this.style,
-  });
+  }) : assert(
+         controller == null || initialValue == null,
+         'A controller holds its own text: give it the first one.',
+       );
 
   @override
   State<RefractionCodeEditor> createState() => _RefractionCodeEditorState();
@@ -253,14 +333,46 @@ class _RefractionCodeEditorState extends State<RefractionCodeEditor> {
   late TextEditingController _controller;
   final FocusNode _focusNode = FocusNode();
 
+  /// Whether the last key was Escape, after which Tab leaves the code.
+  bool _leaving = false;
+
   @override
   void initState() {
     super.initState();
-    _controller = widget.controller ?? TextEditingController();
+    _controller =
+        widget.controller ?? TextEditingController(text: widget.initialValue);
     _focusNode.addListener(_onFocus);
   }
 
-  void _onFocus() => setState(() {});
+  void _onFocus() => setState(() {
+    if (!_focusNode.hasFocus) _leaving = false;
+  });
+
+  KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    final leaving = _leaving;
+    _leaving = event.logicalKey == LogicalKeyboardKey.escape;
+    final keys = HardwareKeyboard.instance;
+    if (event.logicalKey != LogicalKeyboardKey.tab ||
+        leaving ||
+        widget.readOnly ||
+        keys.isShiftPressed ||
+        keys.isControlPressed ||
+        keys.isAltPressed ||
+        keys.isMetaPressed) {
+      return KeyEventResult.ignored;
+    }
+    const indent = '  ';
+    final TextEditingValue(:text, :selection) = _controller.value;
+    final start = selection.isValid ? selection.start : text.length;
+    final end = selection.isValid ? selection.end : text.length;
+    _controller.value = TextEditingValue(
+      text: text.replaceRange(start, end, indent),
+      selection: TextSelection.collapsed(offset: start + indent.length),
+    );
+    widget.onChanged?.call(_controller.text);
+    return KeyEventResult.handled;
+  }
 
   @override
   void didUpdateWidget(RefractionCodeEditor oldWidget) {
@@ -279,23 +391,41 @@ class _RefractionCodeEditorState extends State<RefractionCodeEditor> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => RefractionTheme(
+    data: widget.theme ?? RefractionTheme.of(context).data,
+    child: Builder(builder: _editor),
+  );
+
+  Widget _editor(BuildContext context) {
     final data = RefractionTheme.of(context).data;
     final colors = data.colors;
     final type = data.resolvedTypography;
-    final style = RefractionComponentStyle.resolve(context, widget.style);
+    final style = RefractionCodeEditorStyle.resolve(
+      context,
+      widget.style,
+      widget.size,
+    );
 
     final radius = style?.borderRadius ?? BorderRadius.circular(data.radiusSm);
-    final borderWidth = style?.borderWidth ?? data.borderWidth;
+    final borderWidth = style?.borderWidth ?? data.lineWidth;
+    final role = switch (widget.size) {
+      RefractionCodeEditorSize.sm => type.caption,
+      RefractionCodeEditorSize.defaultSize => type.body,
+      RefractionCodeEditorSize.lg => type.body.copyWith(
+        fontSize: type.body.fontSize! * 8 / 7,
+      ),
+    };
     final code = codeText(
       data,
-      type.body,
-    ).copyWith(color: colors.foreground).merge(style?.codeStyle);
+      role,
+    ).copyWith(color: colors.foreground, height: 1.6).merge(style?.codeStyle);
     final actions = widget.actions ?? const [];
+    final language = _getLanguageLabel(widget.language);
 
     return FieldFrame(
       focused: _focusNode.hasFocus,
       disabled: false,
+      readOnly: widget.readOnly,
       onTap: _focusNode.requestFocus,
       background: widget.readOnly
           ? style?.readOnlyBackground ?? colors.surfaceSubtle
@@ -305,7 +435,7 @@ class _RefractionCodeEditorState extends State<RefractionCodeEditor> {
       focusRingColor: style?.focusRingColor,
       borderWidth: borderWidth,
       borderRadius: radius,
-      shadow: style?.shadow,
+      shadow: widget.readOnly ? null : style?.shadow ?? fieldShadow(data),
       child: ClipRRect(
         // Inside the outline, so that the header follows its inner edge.
         borderRadius: radius - BorderRadius.circular(borderWidth),
@@ -317,7 +447,7 @@ class _RefractionCodeEditorState extends State<RefractionCodeEditor> {
               cursor: SystemMouseCursors.basic,
               child: Container(
                 constraints: BoxConstraints(
-                  minHeight: style?.headerHeight ?? data.controlHeightSm,
+                  minHeight: style?.headerHeight ?? data.rowHeight,
                 ),
                 padding:
                     style?.headerPadding ??
@@ -337,10 +467,11 @@ class _RefractionCodeEditorState extends State<RefractionCodeEditor> {
                   ),
                 ),
                 child: Row(
+                  spacing: 2,
                   children: [
                     Expanded(
                       child: Text(
-                        _getLanguageLabel(widget.language),
+                        language,
                         style: type.caption
                             .copyWith(color: colors.mutedForeground)
                             .merge(style?.headerStyle),
@@ -354,37 +485,44 @@ class _RefractionCodeEditorState extends State<RefractionCodeEditor> {
               ),
             ),
             Container(
-              constraints: BoxConstraints(
-                minHeight: style?.minHeight ?? data.controlHeightMd * 5,
-              ),
+              constraints: BoxConstraints(minHeight: style?.minHeight ?? 200),
               padding: style?.padding ?? EdgeInsets.all(data.spacingMd),
-              child: TextSelectionTheme(
-                data: TextSelectionThemeData(
-                  cursorColor: colors.primary,
-                  selectionColor: colors.primary.withValues(alpha: 0.2),
-                  selectionHandleColor: colors.primary,
-                ),
-                child: TextField(
-                  controller: _controller,
-                  focusNode: _focusNode,
-                  style: fieldText(code),
-                  cursorColor: colors.primary,
-                  readOnly: widget.readOnly,
-                  onChanged: widget.onChanged,
-                  maxLines: null,
-                  keyboardType: TextInputType.multiline,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  smartDashesType: SmartDashesType.disabled,
-                  smartQuotesType: SmartQuotesType.disabled,
-                  decoration: InputDecoration.collapsed(
-                    hintText: widget.placeholder,
-                    hintStyle: fieldText(code).copyWith(
-                      color:
-                          style?.placeholderColor ??
-                          (widget.readOnly
-                              ? colors.mutedForeground
-                              : colors.placeholder),
+              child: Focus(
+                canRequestFocus: false,
+                skipTraversal: true,
+                includeSemantics: false,
+                onKeyEvent: _onKeyEvent,
+                child: EditorTextTheme(
+                  child: MergeSemantics(
+                    child: Semantics(
+                      label: widget.semanticLabel ?? 'Code editor - $language',
+                      child: TextField(
+                        controller: _controller,
+                        focusNode: _focusNode,
+                        style: fieldText(code),
+                        cursorColor: colors.primary,
+                        readOnly: widget.readOnly,
+                        onChanged: widget.onChanged,
+                        maxLines: null,
+                        textAlign: TextAlign.left,
+                        textDirection: TextDirection.ltr,
+                        keyboardType: TextInputType.multiline,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        smartDashesType: SmartDashesType.disabled,
+                        smartQuotesType: SmartQuotesType.disabled,
+                        decoration: InputDecoration.collapsed(
+                          hintText: widget.placeholder,
+                          hintTextDirection: TextDirection.ltr,
+                          hintStyle: fieldText(code).copyWith(
+                            color: widget.readOnly
+                                ? style?.readOnlyPlaceholderColor ??
+                                      style?.placeholderColor ??
+                                      colors.mutedForeground
+                                : style?.placeholderColor ?? colors.placeholder,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -405,7 +543,7 @@ class _RefractionCodeEditorState extends State<RefractionCodeEditor> {
     final own = style?.actionStyle?.color;
     return RefractionButton(
       variant: RefractionButtonVariant.ghost,
-      size: RefractionButtonSize.sm,
+      size: RefractionButtonSize.xs,
       onPressed: action.onClick,
       style: RefractionButtonStyle(
         hoverBackground:
@@ -415,13 +553,8 @@ class _RefractionCodeEditorState extends State<RefractionCodeEditor> {
         hoverForeground: style?.actionHoverForeground ?? colors.foreground,
         focusRingColor: style?.focusRingColor,
         borderRadius:
-            style?.actionBorderRadius ?? BorderRadius.circular(data.radiusSm),
-        // Low, to stay within the bar: as high as its text and this room.
-        height: 0,
-        padding: EdgeInsets.symmetric(
-          horizontal: data.spacingSm,
-          vertical: data.spacingXs,
-        ),
+            style?.actionBorderRadius ??
+            BorderRadius.circular(math.max(0, data.buttonRadius - 2)),
         textStyle: style?.actionStyle,
       ),
       child: Text(action.label),

@@ -30,6 +30,16 @@ export const Everything = {
   ),
 }
 
+/** One item that waits for another, and a list that nobody can change. */
+export const Disabled = {
+  render: () => (
+    <div className="grid w-96 gap-6">
+      <Checklist defaultItems={items.map((item) => ({ ...item, disabled: item.id === 'badges' }))} aria-label="One off" />
+      <Checklist defaultItems={items} aria-label="All off" disabled />
+    </div>
+  ),
+}
+
 /** A brand's own checklist, from custom properties alone. */
 export const Branded = {
   render: () => (

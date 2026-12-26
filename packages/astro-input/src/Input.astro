@@ -4,6 +4,7 @@ import {
   inputIconVariants,
   inputLeadingIconPadding,
   inputTrailingIconPadding,
+  inputTrailingIconsPadding,
   inputVariants,
   type InputType,
   type InputValidationState,
@@ -17,7 +18,7 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   readonly?: boolean
   required?: boolean
   'aria-invalid'?: boolean | 'true' | 'false'
-  /** `valid` shows a check in the field, `invalid` a red border. The slot `leadingIcon` puts an icon in front. */
+  /** `valid` shows a check in the field, `invalid` a red border. The slots `leadingIcon` and `trailingIcon` put an icon on either side. */
   validationState?: InputValidationState
 }
 
@@ -42,8 +43,13 @@ const api = createInput({
   validationState,
 })
 
-const hasLeadingIcon = Astro.slots.has('leadingIcon')
-const Wrapper = hasLeadingIcon || validationState ? 'div' : Fragment
+// A component around this one hands its slot on also while it is empty.
+const iconIn = async (slot: string) => (Astro.slots.has(slot) ? ((await Astro.slots.render(slot)) ?? '').trim() : '')
+const leadingIcon = await iconIn('leadingIcon')
+const trailingIcon = await iconIn('trailingIcon')
+const hasLeadingIcon = leadingIcon !== ''
+const hasTrailingIcon = trailingIcon !== ''
+const Wrapper = hasLeadingIcon || hasTrailingIcon || validationState ? 'div' : Fragment
 // An explicit `aria-invalid` wins over `validationState`, so no check on an invalid input.
 const showsCheck = validationState === 'valid' && api.ariaProps['aria-invalid'] !== true
 const iconDisabled = disabled ? 'true' : 'false'
@@ -51,7 +57,9 @@ const iconDisabled = disabled ? 'true' : 'false'
 const classes = cn(
   inputVariants({ size, validationState }),
   hasLeadingIcon && inputLeadingIconPadding,
-  showsCheck && inputTrailingIconPadding,
+  hasTrailingIcon
+    ? showsCheck ? inputTrailingIconsPadding : inputTrailingIconPadding
+    : showsCheck && inputTrailingIconPadding,
   className,
 )
 ---
@@ -63,7 +71,7 @@ const classes = cn(
       data-slot="input-leading-icon"
       class={inputIconVariants({ side: 'leading', disabled: iconDisabled })}
     >
-      <slot name="leadingIcon" />
+      <Fragment set:html={leadingIcon} />
     </span>
   )}
   <input
@@ -78,7 +86,7 @@ const classes = cn(
     <span
       aria-hidden="true"
       data-slot="input-valid-icon"
-      class={inputIconVariants({ side: 'trailing', disabled: iconDisabled })}
+      class={inputIconVariants({ side: hasTrailingIcon ? 'beforeTrailingIcon' : 'trailing', disabled: iconDisabled })}
     >
       <svg
         viewBox="0 0 24 24"
@@ -91,6 +99,15 @@ const classes = cn(
       >
         <polyline points="20 6 9 17 4 12"></polyline>
       </svg>
+    </span>
+  )}
+  {hasTrailingIcon && (
+    <span
+      aria-hidden="true"
+      data-slot="input-trailing-icon"
+      class={inputIconVariants({ side: 'trailingIcon', disabled: iconDisabled })}
+    >
+      <Fragment set:html={trailingIcon} />
     </span>
   )}
 </Wrapper>

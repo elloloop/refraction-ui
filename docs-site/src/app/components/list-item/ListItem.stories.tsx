@@ -8,6 +8,7 @@ const meta = { title: 'Data Display/ListItem' }
 export default meta
 
 export const Conversations = { render: () => <ListItemExamples section="conversations" /> }
+export const Links = { render: () => <ListItemExamples section="links" /> }
 export const Picker = { render: () => <ListItemExamples section="picker" /> }
 export const Multiselect = { render: () => <ListItemExamples section="multiselect" /> }
 export const Density = { render: () => <ListItemExamples section="density" /> }
@@ -39,7 +40,7 @@ export const Everything = {
     <div className="grid items-start gap-4 md:grid-cols-2">
       {(['comfortable', 'compact'] as const).map((density) => (
         <div key={density} className={card}>
-          <ListItemGroup context="navigation" aria-label={`Rows, ${density}`}>
+          <ListItemGroup kind="navigation" aria-label={`Rows, ${density}`}>
             <ListItem density={density} title="Only a title" onTap={nothing} />
             <ListItem density={density} title="With a second line" subtitle="And what it says" onTap={nothing} />
             <ListItem
@@ -99,7 +100,7 @@ export const Everything = {
           </ListItemGroup>
         </div>
       ))}
-      <ListItemGroup context="listbox" aria-label="Without a card">
+      <ListItemGroup kind="choice" aria-label="Without a card">
         <ListItem title="An option without a card" onTap={nothing} />
         <ListItem title="The chosen option" selected onTap={nothing} />
       </ListItemGroup>
@@ -128,7 +129,7 @@ export const Branded = {
         '--rfr-list-item-font-weight': '600',
       } as React.CSSProperties}
     >
-      <ListItemGroup context="navigation" aria-label="Rooms">
+      <ListItemGroup kind="navigation" aria-label="Rooms">
         <ListItem title="General" subtitle="The notes are ready" meta="09:41" selected onTap={nothing} />
         <ListItem title="Design" subtitle="New icons to look at" meta="Mon" onTap={nothing} />
         <ListItem title="Support" subtitle="All quiet" meta="Sun" onTap={nothing} />

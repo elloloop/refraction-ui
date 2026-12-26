@@ -23,7 +23,10 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
    * @default 'md'
    */
   maxHeight?: TerminalMaxHeight
-  /** Accessible label for the live region. */
+  /**
+   * What a screen reader calls it, such as `'Run output'`.
+   * @default 'Terminal output'
+   */
   'aria-label'?: string
 }
 
@@ -31,7 +34,7 @@ const {
   lines,
   promptSymbol = '$',
   maxHeight = 'md',
-  'aria-label': ariaLabel,
+  'aria-label': ariaLabel = 'Terminal output',
   class: className,
   ...rest
 } = Astro.props

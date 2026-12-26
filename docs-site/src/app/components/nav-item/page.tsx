@@ -55,7 +55,7 @@ const navItemProps = [
     description: 'Replaces the composed accessible name verbatim.',
   },
   {
-    name: 'formatCountLabel',
+    name: 'countLabel',
     type: '(count: number, display: string) => string',
     default: '(_, display) => `${display} unread`',
     description: 'Wording for the count in the accessible name. Receives the raw count and the capped text, such as `99+`.',
@@ -162,7 +162,7 @@ export default function NavItemPage() {
         <p className="text-sm text-muted-foreground">
           Counts above <code className={code}>maxCount</code> (99 by default) show as
           &ldquo;99+&rdquo;; Drafts stops at 9. A screen reader hears &ldquo;Inbox, 99+
-          unread&rdquo;. <code className={code}>formatCountLabel</code> changes the words
+          unread&rdquo;. <code className={code}>countLabel</code> changes the words
           or the language, here to &ldquo;Reviews, 3 open&rdquo;.
         </p>
         <NavItemExamples section="counts" />

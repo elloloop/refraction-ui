@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+
 import '../internal/focus_ring.dart';
 import '../internal/press_look.dart';
 import '../theme/hsl_color.dart';
@@ -50,7 +51,7 @@ class RefractionThreadSummaryStyle
   /// The room between the faces, the label and the detail.
   final double? gap;
 
-  /// The width and height of a face.
+  /// The width and height of a face. 24 by default.
   final double? avatarSize;
 
   /// The label.
@@ -64,6 +65,13 @@ class RefractionThreadSummaryStyle
 
   /// The focus ring.
   final Color? focusRingColor;
+
+  /// How long a change of color takes. By default the theme's motion duration;
+  /// none at all for a person who asked for less motion.
+  final Duration? duration;
+
+  /// How much of it shows while it is disabled.
+  final double? disabledOpacity;
 
   /// Creates a style. Everything is optional.
   const RefractionThreadSummaryStyle({
@@ -79,6 +87,8 @@ class RefractionThreadSummaryStyle
     this.labelStyle,
     this.detailStyle,
     this.focusRingColor,
+    this.duration,
+    this.disabledOpacity,
   });
 
   @override
@@ -97,6 +107,8 @@ class RefractionThreadSummaryStyle
       labelStyle: other.labelStyle?.merge(labelStyle) ?? labelStyle,
       detailStyle: other.detailStyle?.merge(detailStyle) ?? detailStyle,
       focusRingColor: focusRingColor ?? other.focusRingColor,
+      duration: duration ?? other.duration,
+      disabledOpacity: disabledOpacity ?? other.disabledOpacity,
     );
   }
 }
@@ -121,8 +133,7 @@ class RefractionThreadSummary extends StatelessWidget {
   /// The main words, such as "12 replies".
   final String label;
 
-  /// More words after the label. They move to a second line where the first is
-  /// full.
+  /// More words after the label. In a narrow row they stand under it.
   final String? detail;
 
   /// Who wrote in the thread, the most important first.
@@ -135,6 +146,9 @@ class RefractionThreadSummary extends StatelessWidget {
   final VoidCallback? onPressed;
 
   /// What a screen reader says in place of [label] and [detail].
+  ///
+  /// Keep the words that are seen in it, for a person who presses the line by
+  /// saying them.
   final String? semanticLabel;
 
   /// The look of this one line. What it leaves out comes from the
@@ -153,11 +167,16 @@ class RefractionThreadSummary extends StatelessWidget {
     this.style,
   }) : assert(maxAvatars >= 0, 'maxAvatars must not be negative');
 
+  static String? _given(String? text) =>
+      text == null || text.trim().isEmpty ? null : text.trim();
+
   @override
   Widget build(BuildContext context) {
     final theme = context.refractionTheme;
     final RefractionThemeData(:colors) = theme;
-    final caption = theme.resolvedTypography.caption;
+    final caption = theme.resolvedTypography.caption.copyWith(
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
     final style = RefractionComponentStyle.resolve(context, this.style);
     final faces = theme.componentStyle<RefractionAvatarGroupStyle>();
 
@@ -170,12 +189,13 @@ class RefractionThreadSummary extends StatelessWidget {
     final ink =
         style?.foreground ?? ColorMath.readableOn(colors.primaryText, surfaces);
     final quiet = ColorMath.readableOn(colors.mutedForeground, surfaces);
-    final radius = style?.borderRadius ?? BorderRadius.circular(theme.radiusSm);
+    final radius =
+        style?.borderRadius ?? BorderRadius.circular(theme.buttonRadius);
     final gap = style?.gap ?? theme.spacingSm;
 
     final detail = this.detail?.trim() ?? '';
     final name =
-        semanticLabel ??
+        _given(semanticLabel) ??
         [
           for (final part in [label.trim(), detail])
             if (part.isNotEmpty) part,
@@ -187,9 +207,11 @@ class RefractionThreadSummary extends StatelessWidget {
         label: name,
         child: ExcludeSemantics(
           child: Opacity(
-            opacity: onPressed == null ? theme.disabledOpacity : 1,
+            opacity: onPressed == null
+                ? style?.disabledOpacity ?? theme.disabledOpacity
+                : 1,
             child: AnimatedContainer(
-              duration: motionOf(context),
+              duration: motionOf(context, style?.duration),
               curve: theme.motionCurve,
               constraints: BoxConstraints(minHeight: style?.minHeight ?? 32),
               padding:
@@ -226,7 +248,7 @@ class RefractionThreadSummary extends StatelessWidget {
                           ),
                       ],
                       max: maxAvatars,
-                      size: style?.avatarSize ?? 20,
+                      size: style?.avatarSize ?? 24,
                       style: RefractionAvatarGroupStyle(
                         overlap: faces?.overlap ?? 2,
                         gapColor: pressed
@@ -239,17 +261,13 @@ class RefractionThreadSummary extends StatelessWidget {
                   Flexible(
                     child: Wrap(
                       spacing: gap,
+                      runSpacing: 2,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
                           label,
                           style: caption
-                              .copyWith(
-                                fontWeight: FontWeight.w500,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              )
+                              .copyWith(fontWeight: FontWeight.w500)
                               .merge(style?.labelStyle)
                               .copyWith(
                                 color: ink,

@@ -57,7 +57,7 @@ void main() {
       reactions: const [
         RefractionReaction(id: 'yes', icon: Text('Yes'), count: 2),
       ],
-      onReactionTapped: (_) {},
+      onToggle: (_) {},
     ),
     actions: five(),
     onTap: () {},
@@ -179,9 +179,8 @@ void main() {
                 themed(
                   Builder(
                     builder: (context) => MediaQuery(
-                      data: MediaQuery.of(
-                        context,
-                      ).copyWith(textScaler: TextScaler.linear(scale)),
+                      data: MediaQuery.of(context)
+                          .copyWith(textScaler: TextScaler.linear(scale)),
                       child: SingleChildScrollView(
                         child: Column(
                           children: [
@@ -295,6 +294,79 @@ void main() {
       expect(clock().color, own);
       expect(clock().fontSize, 17);
     });
+
+    testWidgets('its picture, toolbar and menu take their own look', (
+      tester,
+    ) async {
+      const brand = Color(0xFF112233);
+      const danger = Color(0xFF445566);
+      const corners = BorderRadius.all(Radius.circular(4));
+      await tester.pumpWidget(
+        themed(
+          RefractionMessageRow(
+            authorName: 'Ana',
+            avatar: _picture,
+            body: const Text('Hi'),
+            highlighted: true,
+            maxInlineActions: 3,
+            moreActionsIcon: const Icon(Icons.more_vert),
+            actions: [
+              action(Icons.reply, 'Reply'),
+              action(Icons.block, 'Report', destructive: true),
+              action(Icons.copy, 'Copy'),
+              action(Icons.delete_outline, 'Delete', destructive: true),
+            ],
+            style: const RefractionMessageRowStyle(
+              avatarBorderRadius: corners,
+              toolbarForeground: brand,
+              toolbarBorderWidth: 3,
+              destructiveForeground: danger,
+              highlightBorderWidth: 5,
+              duration: Duration(milliseconds: 40),
+            ),
+          ),
+        ),
+      );
+      expect(
+        tester
+            .widget<ClipRRect>(
+              find.ancestor(
+                of: find.byKey(_picture.key!),
+                matching: find.byType(ClipRRect),
+              ),
+            )
+            .borderRadius,
+        corners,
+      );
+
+      Color icon(IconData of) =>
+          IconTheme.of(tester.element(find.byIcon(of))).color!;
+      expect(icon(Icons.reply), brand);
+      expect(icon(Icons.more_vert), brand);
+      expect(icon(Icons.block), danger);
+
+      final borders = tester
+          .widgetList<DecoratedBox>(
+            find.descendant(of: row(), matching: find.byType(DecoratedBox)),
+          )
+          .map((box) => box.decoration)
+          .whereType<BoxDecoration>()
+          .map((box) => box.border)
+          .whereType<Border>();
+      expect(borders.map((border) => border.top.width), contains(3));
+      final animated = find.descendant(
+        of: row(),
+        matching: find.byType(AnimatedContainer),
+      );
+      expect(
+        tester.widgetList<AnimatedContainer>(animated).map((w) => w.duration),
+        contains(const Duration(milliseconds: 40)),
+      );
+
+      await tester.longPress(find.text('Hi'));
+      await tester.pumpAndSettle();
+      expect(ink(tester, 'Delete'), danger);
+    });
   });
 
   testWidgets('a message that goes on from the one before has no name', (
@@ -391,6 +463,7 @@ void main() {
       bool tombstone = false,
       VoidCallback? onTap,
       VoidCallback? onLongPress,
+      Duration longPressDelay = kLongPressTimeout,
       TextDirection direction = TextDirection.ltr,
     }) => themed(
       Column(
@@ -404,6 +477,7 @@ void main() {
             actions: five(),
             onTap: onTap,
             onLongPress: onLongPress,
+            longPressDelay: longPressDelay,
           ),
           RefractionButton(onPressed: () {}, child: const Text('After')),
         ],
@@ -528,6 +602,33 @@ void main() {
       expect(find.text('Pin'), findsNothing);
     });
 
+    testWidgets('longPressDelay is how long a finger rests', (tester) async {
+      Future<void> hold(int milliseconds) async {
+        final finger = await tester.startGesture(
+          tester.getCenter(find.text('Good morning')),
+        );
+        await tester.pump(Duration(milliseconds: milliseconds));
+        await finger.up();
+        await tester.pumpAndSettle();
+      }
+
+      const delay = Duration(milliseconds: 900);
+      var held = 0;
+      await tester.pumpWidget(
+        message(onLongPress: () => held++, longPressDelay: delay),
+      );
+      await hold(800);
+      expect(held, 0);
+      await hold(950);
+      expect(held, 1);
+
+      await tester.pumpWidget(message(longPressDelay: delay));
+      await hold(800);
+      expect(find.text('Pin'), findsNothing);
+      await hold(950);
+      expect(find.text('Pin'), findsOneWidget);
+    });
+
     testWidgets('the keyboard has them in one stop', (tester) async {
       bool on(IconData icon) =>
           Focus.of(tester.element(find.byIcon(icon))).hasFocus;
@@ -542,6 +643,10 @@ void main() {
       expect(done, ['React']);
 
       await press(tester, LogicalKeyboardKey.end);
+      expect(on(Icons.more_horiz), isTrue);
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      expect(on(Icons.reply), isTrue, reason: 'the arrow keys go round');
+      await press(tester, LogicalKeyboardKey.arrowLeft);
       expect(on(Icons.more_horiz), isTrue);
       await press(tester, LogicalKeyboardKey.enter);
       expect(find.text('Pin'), findsOneWidget);

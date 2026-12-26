@@ -24,7 +24,7 @@ export function SectionHeadExamples({ section }: SectionHeadExamplesProps) {
           lede="Guests read and comment for free, on every plan."
         />
       )}
-      {section === 'title' && <SectionHead as="h3" title="Questions people ask us" />}
+      {section === 'title' && <SectionHead headingLevel={3} title="Questions people ask us" />}
     </div>
   )
 }

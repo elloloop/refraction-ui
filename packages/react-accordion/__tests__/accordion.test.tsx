@@ -56,6 +56,13 @@ describe('Accordion (SSR)', () => {
     expect(html).toContain('my-accordion')
   })
 
+  it('draws the headings at the level it is given', () => {
+    expect((renderAccordion().match(/<h3 /g) ?? []).length).toBe(2)
+    const html = renderAccordion({ headingLevel: 2 })
+    expect((html.match(/<h2 /g) ?? []).length).toBe(2)
+    expect(html).not.toContain('headingLevel')
+  })
+
   it('ties each heading to its content', () => {
     const html = renderAccordion({ defaultValue: 'a' })
     const controls = [...html.matchAll(/aria-controls="([^"]+)"/g)].map((m) => m[1])

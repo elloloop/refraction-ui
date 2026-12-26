@@ -61,6 +61,17 @@ export interface CommandAPI {
   }
 }
 
+/**
+ * Whether a key belongs to the text of the search field and not to the list: one
+ * pressed with a modifier, which selects or jumps in the text, or one an input
+ * method takes to compose a word.
+ */
+export function isCommandFieldKey(
+  event: Pick<KeyboardEvent, 'isComposing' | 'shiftKey' | 'ctrlKey' | 'metaKey' | 'altKey'>,
+): boolean {
+  return Boolean(event.isComposing || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey)
+}
+
 /** Default filter: case-insensitive includes */
 function defaultFilter(value: string, search: string): boolean {
   return value.toLowerCase().includes(search.toLowerCase())
@@ -105,24 +116,29 @@ export function createCommand(
 
   const keyboardHandlers: KeyboardHandlerMap = {
     [Keys.ArrowDown]: (e) => {
+      if (isCommandFieldKey(e)) return
       e.preventDefault()
       if (filteredItems.length > 0) {
         selectedIndex = (selectedIndex + 1) % filteredItems.length
       }
     },
     [Keys.ArrowUp]: (e) => {
+      if (isCommandFieldKey(e)) return
       e.preventDefault()
       if (filteredItems.length > 0) {
         selectedIndex = (selectedIndex - 1 + filteredItems.length) % filteredItems.length
       }
     },
     [Keys.Enter]: (e) => {
+      if (isCommandFieldKey(e)) return
       e.preventDefault()
       doSelect()
     },
     [Keys.Escape]: (e) => {
+      // Without anybody to tell, the key is for what the palette stands in.
+      if (e.isComposing || !onOpenChange) return
       e.preventDefault()
-      onOpenChange?.(false)
+      onOpenChange(false)
     },
   }
 

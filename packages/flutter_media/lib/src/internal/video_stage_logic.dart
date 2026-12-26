@@ -105,3 +105,12 @@ String? stageFocus(
     forward: at < max - 1,
   );
 }
+
+/// How many lines of tiles one press of a scroll button goes on: those that are
+/// whole in view, so that nobody is passed over.
+///
+/// [step] is from the start of one line to the start of the next, of which [gap]
+/// is empty.
+int stagePage(double viewport, double step, double gap) =>
+    // A little more than is there, for sums that end just below a whole.
+    math.max(1, (viewport + gap + 0.01) ~/ step);

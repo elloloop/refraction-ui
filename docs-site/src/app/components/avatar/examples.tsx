@@ -8,6 +8,7 @@ import {
   type PresenceStatus,
 } from '@refraction-ui/react-avatar'
 import { portraits } from './portraits'
+import { TeamIcon } from './team-icon'
 
 /** The gap around a dot is in the colour behind the avatar, here that of a card. */
 const card = 'rounded-[var(--card-radius,var(--radius))] border border-border bg-card p-4 [--rfr-avatar-presence-border:hsl(var(--card))] sm:p-8'
@@ -117,6 +118,14 @@ export function AvatarExamples({ section }: AvatarExamplesProps) {
               <AvatarFallback>DT</AvatarFallback>
             </Avatar>
             <span className="text-xs text-muted-foreground font-medium">A team, square</span>
+          </div>
+          <div className="flex flex-col items-center gap-2.5">
+            <Avatar size="lg" shape="square" aria-label="Support team">
+              <AvatarFallback>
+                <TeamIcon />
+              </AvatarFallback>
+            </Avatar>
+            <span className="text-xs text-muted-foreground font-medium">Icon</span>
           </div>
         </div>
       </div>

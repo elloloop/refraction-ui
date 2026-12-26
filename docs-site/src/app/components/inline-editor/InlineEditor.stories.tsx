@@ -25,6 +25,7 @@ export const Everything = {
         <InlineEditor value={summary} />
         <InlineEditor value={unbroken} />
         <InlineEditor value="" />
+        <InlineEditor value="" placeholder="Add notes" />
       </div>
       <div className="grid grid-cols-[2fr_1fr] items-start gap-4">
         <Editing value={summary} />
@@ -44,6 +45,7 @@ export const Branded = {
         '--rfr-inline-editor-bg-hover': 'hsl(var(--accent))',
         '--rfr-inline-editor-border': 'transparent',
         '--rfr-inline-editor-border-hover': 'hsl(var(--foreground))',
+        '--rfr-inline-editor-placeholder': 'hsl(var(--foreground))',
         '--rfr-inline-editor-divider-bg': 'hsl(var(--background))',
         '--rfr-inline-editor-border-width': '2px',
         '--rfr-inline-editor-radius': '1.25rem',
@@ -57,6 +59,7 @@ export const Branded = {
       } as React.CSSProperties}
     >
       <InlineEditor value="Tell us about your project" />
+      <InlineEditor value="" placeholder="Tell us about yourself" />
       <Editing value="Tell us about your project" />
     </div>
   ),

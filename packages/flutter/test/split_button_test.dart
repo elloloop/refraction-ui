@@ -118,7 +118,11 @@ void main() {
       children: [
         for (final variant in RefractionButtonVariant.values)
           for (final size in RefractionButtonSize.values)
-            if (size != RefractionButtonSize.icon)
+            if (!const {
+              RefractionButtonSize.icon,
+              RefractionButtonSize.iconSm,
+              RefractionButtonSize.iconXs,
+            }.contains(size))
               RefractionSplitButton(
                 variant: variant,
                 size: size,
@@ -159,7 +163,7 @@ void main() {
             const <RefractionComponentStyle<dynamic>>[],
             null,
             tokens.colors.primary,
-            const Size(36, 36),
+            const Size(40, 40),
             16.0,
           ),
           (const [everyButton], null, every, const Size(50, 50), 16.0),
@@ -490,6 +494,247 @@ void main() {
     expect(openings, [true, false]);
   });
 
+  group('an app that keeps the menu open or shut itself', () {
+    Widget kept(bool? isOpen, {bool enabled = true, bool defaultOpen = false}) {
+      return app(
+        RefractionSplitButton(
+          onPressed: () {},
+          enabled: enabled,
+          items: items,
+          isOpen: isOpen,
+          defaultOpen: defaultOpen,
+          onOpenChanged: openings.add,
+          child: const Text('Save'),
+        ),
+      );
+    }
+
+    testWidgets('is asked, and decides', (tester) async {
+      await tester.pumpWidget(kept(false));
+      await tester.tap(caret);
+      await tester.pumpAndSettle();
+      expect(openings, [true]);
+      expect(find.text('Publish'), findsNothing);
+
+      await tester.pumpWidget(kept(true));
+      await tester.pumpAndSettle();
+      expect(find.text('Publish'), findsOneWidget);
+      // It knows this already.
+      expect(openings, [true]);
+
+      await key(tester, LogicalKeyboardKey.escape);
+      expect(openings, [true, false]);
+      // It did not agree.
+      expect(find.text('Publish'), findsOneWidget);
+
+      await tester.pumpWidget(kept(false));
+      await tester.pumpAndSettle();
+      expect(find.text('Publish'), findsNothing);
+      expect(openings, [true, false]);
+    });
+
+    testWidgets('hears that a disabled button shut it', (tester) async {
+      await tester.pumpWidget(kept(true));
+      await tester.pumpAndSettle();
+      expect(find.text('Publish'), findsOneWidget);
+      await tester.pumpWidget(kept(true, enabled: false));
+      await tester.pumpAndSettle();
+      expect(find.text('Publish'), findsNothing);
+      expect(openings, [false]);
+    });
+
+    testWidgets('can also only say how it begins', (tester) async {
+      await tester.pumpWidget(kept(null, defaultOpen: true));
+      await tester.pumpAndSettle();
+      expect(find.text('Publish'), findsOneWidget);
+      expect(openings, isEmpty);
+      await key(tester, LogicalKeyboardKey.escape);
+      expect(find.text('Publish'), findsNothing);
+      expect(openings, [false]);
+    });
+
+    testWidgets('gives the first row the focus after a key', (tester) async {
+      bool? open = false;
+      late StateSetter rebuild;
+      await tester.pumpWidget(
+        app(
+          StatefulBuilder(
+            builder: (context, setState) {
+              rebuild = setState;
+              return RefractionSplitButton(
+                onPressed: () {},
+                items: items,
+                isOpen: open,
+                onOpenChanged: (next) => rebuild(() => open = next),
+                child: const Text('Save'),
+              );
+            },
+          ),
+        ),
+      );
+      await tabToCaret(tester);
+      await key(tester, LogicalKeyboardKey.arrowDown);
+      expect(focused(tester, 'Save a copy'), isTrue);
+      await key(tester, LogicalKeyboardKey.escape);
+      expect(open, isFalse);
+      expect(find.text('Publish'), findsNothing);
+    });
+  });
+
+  testWidgets('while the action loads it keeps its width and the focus', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    Widget save({bool isLoading = false, String? loadingLabel}) => app(
+      RefractionSplitButton(
+        onPressed: () => saved.add('save'),
+        isLoading: isLoading,
+        loadingLabel: loadingLabel,
+        items: items,
+        child: const Text('Save the document'),
+      ),
+    );
+    await tester.pumpWidget(save());
+    final width = tester.getSize(painted.first).width;
+    await key(tester, LogicalKeyboardKey.tab);
+    final focus = FocusManager.instance.primaryFocus;
+
+    await tester.pumpWidget(save(isLoading: true));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(
+      tester.getSize(find.byType(RefractionSplitButton)).width,
+      width + 44,
+    );
+    expect(FocusManager.instance.primaryFocus, focus);
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Save the document')),
+      isSemantics(isButton: true, isEnabled: false),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.tapAt(
+      tester.getTopLeft(find.byType(RefractionSplitButton)) +
+          const Offset(20, 22),
+    );
+    await tester.pump();
+    expect(saved, isEmpty);
+
+    await tester.pumpWidget(save(isLoading: true, loadingLabel: 'Saving…'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Saving…'), findsOneWidget);
+    expect(find.bySemanticsLabel('Saving…'), findsOneWidget);
+    expect(find.bySemanticsLabel('Save the document'), findsNothing);
+
+    // The menu is still there.
+    await tester.tap(caret);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Publish'), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('keys press the action, not while it loads', (tester) async {
+    final handle = tester.ensureSemantics();
+    Widget save({bool isLoading = false}) => app(
+      RefractionSplitButton(
+        onPressed: () => saved.add('save'),
+        isLoading: isLoading,
+        shortcut: 'Alt+S',
+        items: items,
+        child: const Text('Save'),
+      ),
+    );
+    Future<void> press() async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await tester.pump();
+    }
+
+    await tester.pumpWidget(save());
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Save')),
+      isSemantics(hint: 'Alt S'),
+    );
+    await press();
+    expect(saved, ['save']);
+    await tester.pumpWidget(save(isLoading: true));
+    await press();
+    expect(saved, ['save']);
+    handle.dispose();
+  });
+
+  testWidgets('another drawing can stand in the place of the arrow', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      app(
+        RefractionSplitButton(
+          onPressed: () {},
+          items: items,
+          caret: const Icon(Icons.more_horiz, semanticLabel: 'dots'),
+          child: const Text('Save'),
+        ),
+      ),
+    );
+    expect(caret, findsNothing);
+    expect(find.bySemanticsLabel('More options'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.more_horiz));
+    await tester.pumpAndSettle();
+    expect(find.text('Publish'), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('the focus ring is whole, with a gap in the page’s colour', (
+    tester,
+  ) async {
+    const gap = Color(0xFF123456);
+    for (final (styles, expected) in [
+      (
+        const <RefractionComponentStyle<dynamic>>[],
+        RefractionThemeData.minimalLight().colors.background,
+      ),
+      (const [RefractionSplitButtonStyle(ringGapColor: gap)], gap),
+    ]) {
+      await tester.pumpWidget(
+        app(
+          button(),
+          data: RefractionThemeData.minimalLight().copyWith(
+            componentStyles: styles,
+          ),
+          key: UniqueKey(),
+        ),
+      );
+      final parts = find.descendant(
+        of: find.byType(RefractionSplitButton),
+        matching: find.byType(MergeSemantics),
+      );
+      final row = find.descendant(
+        of: find.byType(RefractionSplitButton),
+        matching: find.byType(Stack),
+      );
+      for (final label in ['action', 'caret']) {
+        await key(tester, LogicalKeyboardKey.tab);
+        // In front of the other one, which would cover a side of the ring.
+        expect(
+          tester.widget<Stack>(row.first).children.last.key,
+          ValueKey(label),
+        );
+        final colors = tester
+            .widgetList<DecoratedBox>(
+              find.descendant(
+                of: parts.last,
+                matching: find.byType(DecoratedBox),
+              ),
+            )
+            .map((box) => box.decoration)
+            .whereType<BoxDecoration>()
+            .map((box) => box.border?.top.color);
+        expect(colors, contains(expected), reason: label);
+      }
+    }
+  });
+
   testWidgets('a screen reader hears two buttons and whether it is open', (
     tester,
   ) async {
@@ -622,8 +867,66 @@ void main() {
           moreOrLessEquals(4, epsilon: 0.1),
           reason: '$size $alignment',
         );
-        expect(menu.width, 220);
       }
+    }
+  });
+
+  testWidgets('its menu is as wide as its rows need, and at least 160', (
+    tester,
+  ) async {
+    Future<(Rect, Rect)> open({
+      String label = 'PDF',
+      double? menuWidth,
+      List<RefractionMenuStyle> styles = const [],
+      RefractionSplitButtonMenuAlign align = RefractionSplitButtonMenuAlign.end,
+    }) async {
+      await tester.pumpWidget(
+        app(
+          RefractionSplitButton(
+            onPressed: () {},
+            menuWidth: menuWidth,
+            menuAlign: align,
+            items: [RefractionDropdownItem(label: label, onSelected: () {})],
+            child: const Text('Save'),
+          ),
+          data: RefractionThemeData.minimalLight().copyWith(
+            componentStyles: styles,
+          ),
+          key: UniqueKey(),
+        ),
+      );
+      await tester.tap(caret);
+      await tester.pumpAndSettle();
+      return (
+        tester.getRect(find.byType(RefractionSplitButton)),
+        tester.getRect(
+          find
+              .ancestor(of: find.text(label), matching: find.byType(Material))
+              .at(1),
+        ),
+      );
+    }
+
+    expect((await open()).$2.width, 160);
+    expect((await open(menuWidth: 240)).$2.width, 240);
+    const themed = [RefractionMenuStyle(width: 200)];
+    expect((await open(styles: themed)).$2.width, 200);
+    expect((await open(menuWidth: 240, styles: themed)).$2.width, 240);
+
+    // As wide as it turned out to be, it is still in line with the button.
+    const long = 'Export it as plain text';
+    for (final align in RefractionSplitButtonMenuAlign.values) {
+      final (control, menu) = await open(label: long, align: align);
+      expect(menu.width, greaterThan(300), reason: '$align');
+      final (on, at) = switch (align) {
+        RefractionSplitButtonMenuAlign.start => (control.left, menu.left),
+        RefractionSplitButtonMenuAlign.center => (
+          control.center.dx,
+          menu.center.dx,
+        ),
+        RefractionSplitButtonMenuAlign.end => (control.right, menu.right),
+      };
+      expect(at, moreOrLessEquals(on, epsilon: 1), reason: '$align');
     }
   });
 

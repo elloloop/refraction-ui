@@ -36,6 +36,36 @@ Widget socialAuthButtons(BuildContext context) {
   );
 }
 
+@widgetbook.UseCase(name: 'Sizes', type: RefractionSocialAuthButton)
+Widget socialAuthButtonSizes(BuildContext context) => SizedBox(
+  width: 360,
+  child: Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 20,
+    children: [
+      for (final size in const [
+        RefractionButtonSize.xs,
+        RefractionButtonSize.sm,
+        RefractionButtonSize.defaultSize,
+        RefractionButtonSize.lg,
+      ])
+        RefractionSocialAuthButton(
+          provider: RefractionSocialProvider.google,
+          size: size,
+          lastUsed: true,
+          onPressed: () {},
+        ),
+      RefractionSocialAuthButton(
+        provider: RefractionSocialProvider.microsoft,
+        loading: true,
+        loadingLabel: 'Opening Microsoft…',
+        onPressed: () {},
+      ),
+    ],
+  ),
+);
+
 @widgetbook.UseCase(name: 'Row', type: RefractionSocialAuthRow)
 Widget socialAuthRow(BuildContext context) {
   return SizedBox(

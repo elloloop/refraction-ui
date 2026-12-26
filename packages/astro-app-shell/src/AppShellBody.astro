@@ -1,0 +1,21 @@
+---
+/**
+ * AppShellBody — what stands side by side below a header. In AppShell it holds
+ * the sidebar and AppShellMain, so that the header reaches over both; in
+ * AppShellMain it holds the content and AppShellRightSidebar.
+ */
+import { appShellBodyStyles } from '@refraction-ui/app-shell'
+import { cn } from '@refraction-ui/shared'
+
+interface Props extends astroHTML.JSX.HTMLAttributes {}
+
+const { class: className, ...props } = Astro.props
+---
+
+<div
+  class={cn(appShellBodyStyles, className)}
+  data-rfr-shell-body
+  {...props}
+>
+  <slot />
+</div>

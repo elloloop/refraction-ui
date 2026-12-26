@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'markup_text.dart';
@@ -148,11 +149,11 @@ class RefractionInstructionList extends StatelessWidget {
       decoration: BoxDecoration(
         color: style?.background ?? data.colors.muted,
         borderRadius:
-            style?.borderRadius ?? BorderRadius.circular(data.radiusLg),
+            style?.borderRadius ?? BorderRadius.circular(data.radiusMd),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: gap,
+        spacing: data.spacingSm,
         children: [
           if (title.isNotEmpty)
             ExcludeSemantics(

@@ -30,6 +30,17 @@ const checklistProps = [
     default: 'false',
     description: 'Shows how many items are done below the list, such as `2/4 completed`.',
   },
+  {
+    name: 'disabled',
+    type: 'boolean',
+    default: 'false',
+    description: 'Turns every item off. They take no press and look faded, and still show what is done.',
+  },
+  {
+    name: 'aria-label',
+    type: 'string',
+    description: 'Names the list for screen readers, or `aria-labelledby` with the `id` of a title on the page.',
+  },
 ]
 
 const itemProps = [
@@ -53,6 +64,12 @@ const itemProps = [
     name: 'description',
     type: 'string',
     description: 'A line of detail below the label.',
+  },
+  {
+    name: 'disabled',
+    type: 'boolean',
+    default: 'false',
+    description: 'Turns this item off, such as one that waits for another.',
   },
 ]
 

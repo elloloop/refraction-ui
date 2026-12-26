@@ -8,7 +8,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
 } from '@refraction-ui/react-dropdown-menu'
-import { Button } from '@refraction-ui/react-button'
+import { IconButton } from '@refraction-ui/react-icon-button'
 import { DemoScreen, LiveDemoVideo } from '../../../components/demo-call-media'
 import { cast, portraits } from '../cast'
 import { CameraPicture } from './pictures'
@@ -27,7 +27,7 @@ interface VideoTileExamplesProps {
 
 function MoreIcon() {
   return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
       <circle cx="5" cy="12" r="2" />
       <circle cx="12" cy="12" r="2" />
       <circle cx="19" cy="12" r="2" />
@@ -59,14 +59,7 @@ function TileOptionsExample() {
           menu={
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="icon-xs"
-                  className="size-7 rounded-full"
-                  aria-label={`Options for ${name}`}
-                >
-                  <MoreIcon />
-                </Button>
+                <IconButton variant="ghost" icon={<MoreIcon />} label={`Options for ${name}`} />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onSelect={() => setPinned((p) => !p)}>

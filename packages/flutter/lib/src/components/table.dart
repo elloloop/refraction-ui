@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+
 import '../internal/at_least_wide.dart';
 import '../internal/keyboard_scroll_region.dart';
+import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
@@ -67,6 +69,10 @@ class RefractionTableStyle
   /// The fill of a row that is [RefractionTableRow.selected].
   final Color? selectedBackground;
 
+  /// The outline while the table scrolls sideways and has the keyboard's
+  /// focus.
+  final Color? focusRingColor;
+
   /// The fill of the header.
   final Color? headBackground;
 
@@ -98,6 +104,7 @@ class RefractionTableStyle
     this.borderColor,
     this.borderWidth,
     this.selectedBackground,
+    this.focusRingColor,
     this.headBackground,
     this.headTextStyle,
     this.headHeight,
@@ -117,6 +124,7 @@ class RefractionTableStyle
       borderColor: borderColor ?? other.borderColor,
       borderWidth: borderWidth ?? other.borderWidth,
       selectedBackground: selectedBackground ?? other.selectedBackground,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
       headBackground: headBackground ?? other.headBackground,
       headTextStyle: other.headTextStyle?.merge(headTextStyle) ?? headTextStyle,
       headHeight: headHeight ?? other.headHeight,
@@ -309,7 +317,7 @@ class _RefractionTableState extends State<RefractionTable> {
         style?.headHeight ??
         switch (widget.density) {
           RefractionTableDensity.compact => theme.controlHeightSm,
-          RefractionTableDensity.standard => theme.controlHeightMd,
+          RefractionTableDensity.standard => theme.rowHeight,
         };
     return Semantics(
       role: SemanticsRole.columnHeader,
@@ -382,7 +390,7 @@ class _RefractionTableState extends State<RefractionTable> {
   Widget _table(RefractionThemeData theme, RefractionTableStyle? style) {
     final line = BorderSide(
       color: style?.borderColor ?? theme.colors.borderSubtle,
-      width: style?.borderWidth ?? theme.borderWidth,
+      width: style?.borderWidth ?? theme.lineWidth,
     );
     return Table(
       defaultVerticalAlignment: TableCellVerticalAlignment.middle,
@@ -424,8 +432,9 @@ class _RefractionTableState extends State<RefractionTable> {
     );
   }
 
-  Widget _scrolling(Widget table) => KeyboardScrollRegion(
+  Widget _scrolling(Widget table, Color? ring) => KeyboardScrollRegion(
     horizontal: _scroll,
+    ringColor: ring,
     semanticLabel: widget.semanticLabel ?? widget.caption ?? 'Table',
     child: LayoutBuilder(
       builder: (context, constraints) => Scrollbar(
@@ -457,7 +466,7 @@ class _RefractionTableState extends State<RefractionTable> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          widget.fixed ? table : _scrolling(table),
+          widget.fixed ? table : _scrolling(table, style?.focusRingColor),
           if (widget.caption case final caption?)
             Padding(
               padding:

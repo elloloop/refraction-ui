@@ -25,6 +25,7 @@ import {
   dataTableSelectBoxClass,
   dataTableSelectCellClass,
   dataTableSelectHeadClass,
+  dataTableSizeClass,
   dataTableSkeletonClass,
   dataTableSkeletonRowClass,
   dataTableStatusClass,
@@ -34,6 +35,7 @@ import {
   dataTableSortIconPath,
   type ColumnDef,
   type DataTableRowId,
+  type DataTableSize,
   type SortDirection,
 } from '@refraction-ui/data-table'
 import { cn } from '@refraction-ui/shared'
@@ -47,10 +49,16 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
    */
   columns: ColumnDef[]
   data: Record<string, unknown>[]
+  /** Text size and room in the cells: `sm` for many rows at once, `lg` for few */
+  size?: DataTableSize
   /** Attributes for one row, such as `aria-selected` or a `class` */
   getRowProps?: (row: Record<string, unknown>, index: number) => astroHTML.JSX.HTMLAttributes
   sortBy?: string
   sortDir?: SortDirection
+  /** Name of a filter. Defaults to "Filter" and the header */
+  filterLabel?: (column: ColumnDef) => string
+  /** Text in a filter that is empty */
+  filterPlaceholder?: string
   emptyMessage?: string
   /**
    * Rows are on their way. The header and the filters stay. Rows that are
@@ -92,9 +100,12 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
 const {
   columns,
   data,
+  size = 'md',
   getRowProps,
   sortBy,
   sortDir = 'asc',
+  filterLabel = ({ header }) => `Filter ${header}`,
+  filterPlaceholder = 'Filter...',
   emptyMessage = 'No data available',
   loading = false,
   loadingRows = 5,
@@ -147,7 +158,7 @@ const hasFilterable = columns.some((c: ColumnDef) => c.filterable)
 <Frame>
 <div class={cn(dataTableContainerClass, wrapperClass)} data-rfr-data-table data-rfr-data-table-ids={selectable ? JSON.stringify(ids) : undefined} data-rfr-data-table-selected={selectable ? JSON.stringify(selectedIds) : undefined} data-rfr-data-table-page-size={pageSize} data-rfr-data-table-columns={JSON.stringify(sortable)} data-rfr-data-table-data={JSON.stringify(values)} data-rfr-data-table-ranks={JSON.stringify(ranks)}>
   <span aria-live="polite" class={dataTableStatusClass}>{loading ? loadingLabel : null}</span>
-  <table class={cn(tableVariants(), className)} {...{ role: 'table', 'aria-busy': loading ? 'true' : undefined, ...props }}>
+  <table class={cn(tableVariants({ size }), className)} {...{ role: 'table', 'aria-busy': loading ? 'true' : undefined, ...props }}>
     {caption && <caption class={dataTableCaptionClass}>{caption}</caption>}
     <thead>
       <tr role="row">
@@ -198,8 +209,8 @@ const hasFilterable = columns.some((c: ColumnDef) => c.filterable)
               {col.filterable ? (
                 <input
                   type="text"
-                  aria-label={`Filter ${col.header}`}
-                  placeholder="Filter..."
+                  aria-label={filterLabel(col)}
+                  placeholder={filterPlaceholder}
                   data-rfr-data-table-filter={col.id}
                   class={cn(dataTableFilterClass, dataTableAlignClass[resolveColumnAlign(col)])}
                 />
@@ -213,9 +224,9 @@ const hasFilterable = columns.some((c: ColumnDef) => c.filterable)
       {loading && rows.length === 0 ? (
         Array.from({ length: loadingRows }, () => (
           <tr aria-hidden="true" class={cn(rowVariants(), dataTableSkeletonRowClass)}>
-            {selectable && <td class={cn(cellVariants(), dataTableSelectCellClass)} />}
+            {selectable && <td class={cn(cellVariants({ size }), dataTableSelectCellClass)} />}
             {columns.map((col: ColumnDef) => (
-              <td class={cn(cellVariants(), dataTableAlignClass[resolveColumnAlign(col)], col.className)}>
+              <td class={cn(cellVariants({ size }), dataTableAlignClass[resolveColumnAlign(col)], col.className)}>
                 <span class={dataTableSkeletonClass} />
               </td>
             ))}
@@ -232,12 +243,12 @@ const hasFilterable = columns.some((c: ColumnDef) => c.filterable)
           </td>
         </tr>
       ) : (
-        <Rows columns={columns} rows={shownRows} />
+        <Rows columns={columns} size={size} rows={shownRows} />
       )}
     </tbody>
     {otherRows.length > 0 && (
       <tbody hidden data-rfr-data-table-rest>
-        <Rows columns={columns} rows={otherRows} />
+        <Rows columns={columns} size={size} rows={otherRows} />
       </tbody>
     )}
   </table>
@@ -249,7 +260,7 @@ const hasFilterable = columns.some((c: ColumnDef) => c.filterable)
   </template>
 </div>
 {totalPages > 1 && (
-  <div class={dataTablePagerClass} data-rfr-data-table-pager>
+  <div class={cn(dataTableSizeClass[size], dataTablePagerClass)} data-rfr-data-table-pager>
     <Pagination defaultPage={shownPage} totalPages={totalPages} />
   </div>
 )}

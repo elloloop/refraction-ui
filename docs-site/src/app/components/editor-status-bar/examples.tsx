@@ -75,7 +75,6 @@ function LiveEditor() {
         />
       </div>
       <EditorStatusBar
-        aria-live="off"
         line={position.line}
         col={position.col}
         indentation="Spaces: 4"

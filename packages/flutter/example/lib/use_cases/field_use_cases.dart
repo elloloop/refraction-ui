@@ -13,7 +13,7 @@ Widget defaultField(BuildContext context) => const SizedBox(
         hint: 'We only use it to sign you in.',
         child: RefractionInput(placeholder: 'ada@example.com'),
       ),
-      RefractionField(label: 'Password', child: RefractionPasswordField()),
+      RefractionField(label: 'Password', child: RefractionPasswordInput()),
       RefractionField(
         label: 'Notes',
         labelTone: RefractionFieldLabelTone.eyebrow,

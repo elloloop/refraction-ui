@@ -153,23 +153,61 @@ export const CollapsibleTrigger = React.forwardRef<
 export interface CollapsibleContentProps
   extends React.HTMLAttributes<HTMLDivElement> {}
 
+/**
+ * Whether the content is on the page: while it is open, and after that until it
+ * has closed in front of the reader's eyes.
+ */
+function usePresence(open: boolean, element: React.RefObject<HTMLElement | null>): boolean {
+  const [present, setPresent] = React.useState(open)
+  if (open && !present) setPresent(true)
+
+  React.useEffect(() => {
+    if (open || !present) return
+    const motions = element.current?.getAnimations?.() ?? []
+    if (motions.length === 0) {
+      setPresent(false)
+      return
+    }
+    let reopened = false
+    void Promise.allSettled(motions.map((motion) => motion.finished)).then(() => {
+      if (!reopened) setPresent(false)
+    })
+    return () => {
+      reopened = true
+    }
+  }, [open, present, element])
+
+  return open || present
+}
+
 export const CollapsibleContent = React.forwardRef<
   HTMLDivElement,
   CollapsibleContentProps
 >(function CollapsibleContent({ className, children, ...props }, ref) {
   const { open, contentId, moved } = useCollapsibleContext()
   const dataState = open ? 'open' : 'closed'
+  const elementRef = React.useRef<HTMLDivElement | null>(null)
+  const mergedRef = React.useCallback(
+    (element: HTMLDivElement | null) => {
+      elementRef.current = element
+      if (typeof ref === 'function') ref(element)
+      else if (ref) ref.current = element
+    },
+    [ref],
+  )
+  const present = usePresence(open, elementRef)
 
-  if (!open) return null
+  if (!present) return null
 
   return React.createElement(
     'div',
     {
-      ref,
+      ref: mergedRef,
       id: contentId,
       role: 'region',
       'data-state': dataState,
       'data-moved': moved,
+      hidden: !open,
       className: cn(collapsibleContentVariants({ state: dataState }), className),
       ...props,
     },

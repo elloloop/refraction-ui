@@ -1,3 +1,3 @@
 export * from './carousel'
 
-export { carouselTokens } from '@refraction-ui/carousel'
+export { carouselTokens, type CarouselIndicatorAlignment } from '@refraction-ui/carousel'

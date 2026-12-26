@@ -1,4 +1,5 @@
 import { join } from 'node:path'
+import { markDeprecated } from '../catalog/deprecated.js'
 import { CATALOG_SCHEMA, type Catalog, type Component, type Part, type Prop, type Token, type TypeShape } from '../catalog/types.js'
 import { API_SCHEMA, type DartApi, type DartDeclaration, type DartParam } from './dart-api.js'
 import { categoryOf, pageFolder } from './index.js'
@@ -15,13 +16,21 @@ const DOCS = 'https://pub.dev/documentation'
 const COMPONENT_FILE = /(?:^|\/)(?:refraction_)?([a-z0-9_]+)\.dart$/
 /** The type whose extension gives app code the palette, as `context.<getter>`. */
 const CONTEXT = 'BuildContext'
+/** The method that puts something on the screen, by the convention of Flutter's own `showDialog`. */
+const SHOWS = 'show'
 const LIGHT = 'light'
 const DARK = 'dark'
 
 /** A widget is built: `RefractionButton(…)`. */
 const isBuilt = (declaration: DartDeclaration) => Boolean(declaration.widget && declaration.constructors?.length)
-/** A dialog, a sheet and a toast are called with the place to show them: `RefractionDialog.show(context: …)`. */
-const isCalled = (declaration: DartDeclaration) => !declaration.widget && Boolean(declaration.statics?.some(({ params }) => params.some(({ type }) => type === CONTEXT)))
+/**
+ * A dialog, a sheet and a toast are called with the place to show them: `RefractionDialog.show(context: …)`.
+ * They give back nothing, or what the person chose later, and a `show` may give back what closes
+ * the thing again. What is looked up from that place, as `RefractionButtonStyle.resolve(context, …)`
+ * does, is given back at once and shows nothing.
+ */
+const isCalled = ({ widget, statics }: DartDeclaration) =>
+  !widget && Boolean(statics?.some(({ name, params, returns }) => (name === SHOWS || /^(void$|Future\b)/.test(returns ?? '')) && params.some(({ type }) => type === CONTEXT)))
 
 /** The catalogue of a Flutter package: a component is a file that exports something to build or to call. */
 export function generateFlutterCatalog({ api, docsDir }: FlutterOptions): Catalog {
@@ -72,7 +81,7 @@ function toComponent(api: DartApi, id: string, entries: DartDeclaration[], decla
 function toParts(entry: DartDeclaration): Part[] {
   const from = entry.libraries[0]
   const describe = (deprecated: boolean | undefined, doc: string | undefined) => {
-    const description = deprecation(entry.deprecated || deprecated, firstParagraph(doc))
+    const description = markDeprecated(entry.deprecated || deprecated, firstParagraph(doc))
     return description ? { description } : {}
   }
   const made = (isBuilt(entry) ? entry.constructors! : []).map((constructor): Part => {
@@ -91,7 +100,7 @@ function toProps({ params }: { params: DartParam[] }): Prop[] {
 }
 
 function toProp(param: DartParam): Prop {
-  const description = deprecation(param.deprecated, plain(param.doc))
+  const description = markDeprecated(param.deprecated, plain(param.doc))
   return {
     name: param.name,
     type: param.type,
@@ -100,11 +109,6 @@ function toProp(param: DartParam): Prop {
     ...(description ? { description } : {}),
     ...(param.named ? {} : { positional: true }),
   }
-}
-
-/** The mark stays in the first sentence, which is all that a list of parts shows. */
-function deprecation(deprecated: boolean | undefined, text: string): string {
-  return deprecated ? (text ? `Deprecated: ${text}` : 'Deprecated.') : text
 }
 
 /** What a prop of the component may be given: its enums, its plain classes and its typedefs. */

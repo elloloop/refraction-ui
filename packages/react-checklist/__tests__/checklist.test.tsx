@@ -63,4 +63,16 @@ describe('Checklist (SSR)', () => {
     const html = render({ items: ITEMS })
     expect(html).toContain('data-component="checklist"')
   })
+
+  it('turns single items off, or all of them', () => {
+    const one = render({ items: [ITEMS[0], { ...ITEMS[1], disabled: true }] })
+    expect(one.match(/<button[^>]* disabled=""/g)).toHaveLength(1)
+    expect(render({ items: ITEMS, disabled: true }).match(/<button[^>]* disabled=""/g)).toHaveLength(3)
+  })
+
+  it('names the list, not the box around it', () => {
+    const html = render({ items: ITEMS, 'aria-label': 'Before the trip' })
+    expect(html).toMatch(/<ul[^>]* aria-label="Before the trip"/)
+    expect(html).toMatch(/^<div(?![^>]*aria-label)/)
+  })
 })

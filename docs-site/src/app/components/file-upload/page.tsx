@@ -13,6 +13,8 @@ const fileUploadProps = [
   { name: 'multiple', type: 'boolean', default: 'false', description: 'Take more than one file.' },
   { name: 'maxFiles', type: 'number', description: 'The most files on the list.' },
   { name: 'maxSize', type: 'number', description: 'The largest file to take, in bytes.' },
+  { name: 'disabled', type: 'boolean', default: 'false', description: 'Take no files. Those on the list can still be removed.' },
+  { name: 'labels', type: 'Partial<FileUploadLabels>', description: 'The words it says, for another language or wording: title, accepted, maxSize, uploaded, failed, uploading, retry and remove.' },
   { name: 'children', type: 'ReactNode', description: 'What the drop zone shows, in place of the icon and text.' },
   { name: 'className', type: 'string', description: 'Classes for the whole component.' },
 ]

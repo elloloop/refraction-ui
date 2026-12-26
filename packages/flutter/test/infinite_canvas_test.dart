@@ -58,8 +58,11 @@ void main() {
   Widget canvas({
     double? zoom,
     double maxZoom = 4,
+    bool pan = true,
     CanvasBounds? bounds,
     ValueChanged<CanvasTransform>? onChange,
+    RefractionInfiniteCanvasLabels labels =
+        const RefractionInfiniteCanvasLabels(),
     RefractionInfiniteCanvasStyle? style,
   }) => Align(
     alignment: Alignment.topLeft,
@@ -69,8 +72,10 @@ void main() {
       child: RefractionInfiniteCanvas(
         zoom: zoom,
         maxZoom: maxZoom,
+        pan: pan,
         contentBounds: bounds,
         onTransformChange: onChange,
+        labels: labels,
         showGrid: true,
         showControls: true,
         style: style,
@@ -150,6 +155,153 @@ void main() {
     await tester.pump();
     expect(place(tester).center, const Offset(200, 150));
     expect(place(tester).width, 200);
+  });
+
+  testWidgets('without bounds the fit button shows all of the child', (
+    tester,
+  ) async {
+    await tester.pumpWidget(buildTestApp(canvas(maxZoom: 2)));
+    await tester.dragFrom(const Offset(200, 200), const Offset(60, 30));
+    await tester.tap(find.byIcon(Icons.fit_screen));
+    await tester.pump();
+    expect(place(tester).center, const Offset(200, 150));
+    expect(place(tester).width, 200);
+  });
+
+  testWidgets('a pinch on a trackpad zooms around the pointer', (tester) async {
+    await tester.pumpWidget(buildTestApp(canvas()));
+    final mouse = TestPointer(1, PointerDeviceKind.mouse);
+    mouse.hover(const Offset(100, 100));
+    await tester.sendEventToBinding(mouse.scale(1.5));
+    await tester.pump();
+    expect(place(tester).bottomRight, const Offset(100, 100));
+    expect(place(tester).width, 150);
+  });
+
+  testWidgets('the wheel zooms a canvas that a drag does not move, and leaves '
+      'a still one to the page', (tester) async {
+    Future<double> widthAfterWheel(Widget child) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(buildTestApp(child));
+      final mouse = TestPointer(1, PointerDeviceKind.mouse);
+      mouse.hover(const Offset(100, 100));
+      await tester.sendEventToBinding(mouse.scroll(const Offset(0, -200)));
+      await tester.pump();
+      return place(tester).width;
+    }
+
+    expect(await widthAfterWheel(canvas(pan: false)), greaterThan(100));
+    expect(await widthAfterWheel(canvas(zoom: 1)), 100);
+  });
+
+  testWidgets('the canvas and its buttons have names, in your words', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(buildTestApp(canvas()));
+    expect(find.bySemanticsLabel('Canvas'), findsOneWidget);
+    for (final name in [
+      'Zoom controls',
+      'Zoom out',
+      'Zoom in',
+      'Fit to content',
+    ]) {
+      expect(find.bySemanticsLabel(name), findsOneWidget, reason: name);
+    }
+
+    await tester.pumpWidget(
+      buildTestApp(
+        canvas(
+          labels: const RefractionInfiniteCanvasLabels(
+            zoomControls: 'Zoom',
+            zoomOut: 'Verkleinern',
+            zoomIn: 'Vergrößern',
+            fit: 'Alles zeigen',
+          ),
+        ),
+      ),
+    );
+    for (final name in ['Zoom', 'Verkleinern', 'Vergrößern', 'Alles zeigen']) {
+      expect(find.bySemanticsLabel(name), findsOneWidget, reason: name);
+    }
+    expect(find.bySemanticsLabel('Zoom in'), findsNothing);
+    semantics.dispose();
+  });
+
+  testWidgets('an arrow key of a shortcut does not move the canvas', (
+    tester,
+  ) async {
+    await tester.pumpWidget(buildTestApp(canvas()));
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    for (final modifier in [
+      LogicalKeyboardKey.controlLeft,
+      LogicalKeyboardKey.metaLeft,
+      LogicalKeyboardKey.altLeft,
+    ]) {
+      await tester.sendKeyDownEvent(modifier);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.sendKeyUpEvent(modifier);
+    }
+    await tester.pump();
+    expect(place(tester).topLeft, Offset.zero);
+  });
+
+  testWidgets('the zoom buttons are at the end of the reading direction', (
+    tester,
+  ) async {
+    Future<double> middle(TextDirection direction) async {
+      await tester.pumpWidget(
+        buildTestApp(Directionality(textDirection: direction, child: canvas())),
+      );
+      return tester.getCenter(find.byIcon(Icons.add)).dx;
+    }
+
+    expect(await middle(TextDirection.ltr), greaterThan(200));
+    expect(await middle(TextDirection.rtl), lessThan(200));
+  });
+
+  testWidgets('the zoom buttons are 28 pixels, and 44 for a finger', (
+    tester,
+  ) async {
+    Future<double> step(TargetPlatform platform) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(platform: platform),
+          home: RefractionTheme(
+            data: RefractionThemeData.minimalLight(),
+            child: Scaffold(body: canvas()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return tester.getCenter(find.byIcon(Icons.add)).dx -
+          tester.getCenter(find.byIcon(Icons.remove)).dx;
+    }
+
+    expect(await step(TargetPlatform.macOS), 30);
+    expect(await step(TargetPlatform.iOS), 44);
+  });
+
+  testWidgets('a style can say how long a zoom button takes to change', (
+    tester,
+  ) async {
+    Duration motion() =>
+        RefractionTheme.of(tester.element(find.byIcon(Icons.add)))
+            .data
+            .motionDuration;
+    await tester.pumpWidget(buildTestApp(canvas()));
+    expect(motion(), RefractionThemeData.minimalLight().motionDuration);
+    await tester.pumpWidget(
+      buildTestApp(
+        canvas(
+          style: const RefractionInfiniteCanvasStyle(
+            duration: Duration(milliseconds: 40),
+          ),
+        ),
+      ),
+    );
+    expect(motion(), const Duration(milliseconds: 40));
   });
 
   testWidgets('the arrow keys move the canvas once it has the focus', (

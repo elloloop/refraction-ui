@@ -62,18 +62,33 @@ export function resolveReactionTrayInlineCount(
 }
 
 /**
+ * How many cells fit in a row that is `width` wide. Unknown sizes, as on the
+ * server, set no limit.
+ */
+export function countReactionTrayFit(width: number, cellSize: number, gap: number): number {
+  if (!(width > 0) || !(cellSize > 0)) return Number.POSITIVE_INFINITY
+  return Math.max(1, Math.floor((width + gap) / (cellSize + gap)))
+}
+
+/**
  * Lay the tray out as a grid. The first row is the inline options followed by
  * the More/Fewer toggle, and the expanded options flow into rows of the same
  * width underneath. Keeping the toggle at a fixed position in the first row
  * means expanding or collapsing never moves it, so keyboard focus stays put.
+ *
+ * `fit` is how many cells a row has room for: a narrow place shows fewer
+ * reactions in the first row, and the toggle still has its place there.
  */
 export function buildReactionTrayLayout(
   optionCount: number,
   inlineCount: number | undefined,
   expanded: boolean,
+  fit: number = Number.POSITIVE_INFINITY,
 ): ReactionTrayLayout {
   const total = Math.max(0, optionCount)
-  const inline = resolveReactionTrayInlineCount(total, inlineCount)
+  const wanted = resolveReactionTrayInlineCount(total, inlineCount)
+  const room = Math.max(1, fit)
+  const inline = wanted < total || wanted > room ? Math.min(wanted, room - 1) : wanted
   const hasOverflow = inline < total
   const cells: ReactionTrayCell[] = []
 
@@ -106,13 +121,16 @@ export interface ReactionTrayNavigation {
   columns: number
   /** Ctrl (or Cmd) held: Home/End then reach the whole grid's ends. */
   ctrlKey?: boolean
+  /** Which way the reactions run: from right to left the left arrow goes to the next one. */
+  direction?: 'ltr' | 'rtl'
 }
 
 /**
  * Pure 2-D grid keyboard rule (WAI-ARIA grid pattern), shared by adapters.
  * Arrows never wrap past the grid's ends; unhandled keys return `current`.
  *
- * - ArrowRight / ArrowLeft → next / previous cell in reading order
+ * - ArrowRight / ArrowLeft → next / previous cell in reading order, the other
+ *                            way round where that runs from right to left
  * - ArrowDown / ArrowUp    → same column in the next / previous row; Down onto a
  *                            shorter last row lands on its final cell
  * - Home / End             → first / last cell of the current row
@@ -121,19 +139,21 @@ export interface ReactionTrayNavigation {
 export function getNextReactionTrayIndex(
   current: number,
   key: string,
-  { count, columns, ctrlKey = false }: ReactionTrayNavigation,
+  { count, columns, ctrlKey = false, direction = 'ltr' }: ReactionTrayNavigation,
 ): number {
   if (count <= 0) return current
   const cols = Math.max(1, Math.floor(columns))
   const last = count - 1
   const from = Math.min(Math.max(0, current), last)
   const rowStart = from - (from % cols)
+  const forward = direction === 'rtl' ? -1 : 1
+  const clamp = (index: number) => Math.min(Math.max(0, index), last)
 
   switch (key) {
     case 'ArrowRight':
-      return Math.min(from + 1, last)
+      return clamp(from + forward)
     case 'ArrowLeft':
-      return Math.max(from - 1, 0)
+      return clamp(from - forward)
     case 'ArrowDown':
       return moveDown(from, cols, last)
     case 'ArrowUp':

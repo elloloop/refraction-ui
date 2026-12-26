@@ -39,10 +39,10 @@ export const actionListTokens: TokenContract = {
 export const actionListClass =
   'm-0 flex list-none flex-col divide-y-[length:var(--rfr-action-list-border-width,max(1px,var(--border-width,1px)))] divide-[color:var(--rfr-action-list-border,hsl(var(--border-subtle,var(--border))))] p-0 first:rounded-t-[var(--rfr-action-list-radius,inherit)] last:rounded-b-[var(--rfr-action-list-radius,inherit)] [&>li:first-child]:rounded-t-[inherit] [&>li:last-child]:rounded-b-[inherit]'
 
-/** A row button: full width, whole row is the hit target. */
+/** The button or link of a row: full width, whole row is the hit target. */
 export const actionListItemVariants = cva({
   base: [
-    'flex w-full cursor-pointer items-center gap-[var(--rfr-action-list-gap,1rem)] rounded-[inherit] bg-[var(--rfr-action-list-bg,transparent)] text-start text-[color:var(--rfr-action-list-fg,hsl(var(--foreground)))]',
+    'flex w-full cursor-pointer items-center no-underline [@media(pointer:coarse)]:min-h-11 gap-[var(--rfr-action-list-gap,1rem)] rounded-[inherit] bg-[var(--rfr-action-list-bg,transparent)] text-start text-[color:var(--rfr-action-list-fg,hsl(var(--foreground)))]',
     'transition-colors motion-reduce:transition-none hover:bg-[var(--rfr-action-list-bg-hover,hsl(var(--muted)))] active:bg-[var(--rfr-action-list-bg-active,color-mix(in_srgb,hsl(var(--muted)),hsl(var(--foreground))_6%))]',
     'focus-visible:[outline:2px_solid_var(--rfr-action-list-ring,hsl(var(--ring)))] focus-visible:[outline-offset:-2px]',
     'disabled:pointer-events-none disabled:opacity-[var(--disabled-opacity,0.5)]',

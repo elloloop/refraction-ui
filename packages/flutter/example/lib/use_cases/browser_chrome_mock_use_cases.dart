@@ -26,6 +26,7 @@ Widget browserChromeMockLiveUseCase(BuildContext context) {
   return RefractionBrowserChromeMock(
     url: 'app.example.com/live-demo',
     status: RefractionBrowserChromeStatus.live,
+    semanticLabel: 'A live demo',
     child: _video(context, 'Planning the spring release'),
   );
 }

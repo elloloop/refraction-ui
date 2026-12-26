@@ -6,7 +6,7 @@ import { InstallCommand } from '@/components/install-command'
 const skeletonProps = [
   { name: 'shape', type: "'text' | 'circular' | 'rectangular' | 'rounded'", default: "'text'", description: 'A line, a circle, or a block with or without corners.' },
   { name: 'width', type: 'string | number', description: 'A number is pixels. Left out, it is as wide as its container.' },
-  { name: 'height', type: 'string | number', description: 'A number is pixels. A line of text has a height of its own, the other shapes need one.' },
+  { name: 'height', type: 'string | number', description: 'A number is pixels. A line of text has a height of its own, a circle is as high as it is wide, and the other shapes need one.' },
   { name: 'animate', type: 'boolean', default: 'true', description: 'Whether it pulses. It never does for somebody who asked for less motion. `SkeletonText` takes it too.' },
   { name: 'lines', type: 'number', default: '3', description: 'For `SkeletonText`: how many lines.' },
   { name: 'className', type: 'string', description: 'Additional CSS classes.' },

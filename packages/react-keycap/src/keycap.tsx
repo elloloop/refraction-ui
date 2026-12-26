@@ -7,7 +7,9 @@ import {
   keyLegendClass,
   keyLegendSideClass,
   keyLegendIconClass,
+  resolveKeycapPlatform,
   DEFAULT_KEYCAP_PLATFORM,
+  type KeyboardPlatform,
   type KeycapPlatform,
   type KeycapSize,
   type KeyLegendSide,
@@ -15,7 +17,7 @@ import {
 } from '@refraction-ui/keycap'
 import { cn } from '@refraction-ui/shared'
 
-export type { KeycapPlatform, KeycapSize, KeyLegendSide, KeyLegendShow }
+export type { KeyboardPlatform, KeycapPlatform, KeycapSize, KeyLegendSide, KeyLegendShow }
 
 const SR_ONLY_CLASS = 'sr-only'
 
@@ -33,13 +35,13 @@ function serverPlatform(): KeycapPlatform {
  * default platform is used so server and client markup match; the detected
  * platform takes over right after hydration. Inject `platform` to skip that.
  */
-function useKeycapPlatform(platform?: KeycapPlatform): KeycapPlatform {
+function useKeycapPlatform(platform?: KeyboardPlatform): KeycapPlatform {
   const detected = React.useSyncExternalStore(
     subscribeToNothing,
     detectKeycapPlatform,
     serverPlatform,
   )
-  return platform ?? detected
+  return platform ? resolveKeycapPlatform(platform) : detected
 }
 
 // ---------------------------------------------------------------------------
@@ -60,8 +62,8 @@ export interface KeyLegendProps
   side?: KeyLegendSide
   /** Print the glyph (⌥), the word (Option) or both (⌥ Option). */
   show?: KeyLegendShow
-  /** Legend set; detected from the browser when omitted. Inject for SSR / tests. */
-  platform?: KeycapPlatform
+  /** Whose keyboard: `apple` or `other`. Detected from the browser when omitted. Inject for SSR / tests. */
+  platform?: KeyboardPlatform
 }
 
 /**
@@ -117,8 +119,8 @@ export interface KeycapProps
   minWidth?: number | string
   /** Overrides what a screen reader hears; the printed legend is then hidden from it. */
   semanticLabel?: string
-  /** Legend set for a string `legend`; detected when omitted. */
-  platform?: KeycapPlatform
+  /** Whose keyboard a string `legend` is printed for: `apple` or `other`. Detected when omitted. */
+  platform?: KeyboardPlatform
 }
 
 /**

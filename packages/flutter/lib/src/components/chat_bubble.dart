@@ -6,9 +6,11 @@ import 'package:lottie/lottie.dart';
 
 import '../data/animated_emoji_manifest.dart';
 import '../data/emoji_data.dart';
+import '../internal/file_info.dart' show fileSizeText;
 import '../internal/focus_ring.dart';
 import '../internal/message_bubble.dart';
 import '../internal/pressable.dart';
+import '../internal/theme_measures.dart';
 import '../internal/time_text.dart';
 import '../theme/hsl_color.dart';
 import '../theme/refraction_component_style.dart';
@@ -61,13 +63,16 @@ class RefractionChatAttachment {
 /// media through their own stack (cached_network_image, auth headers,
 /// placeholders). The default loads `url` via [Image.network] for http(s)
 /// and [Image.file] for local paths.
-typedef RefractionChatImageBuilder =
-    Widget Function(BuildContext context, RefractionChatAttachment attachment);
+typedef RefractionChatImageBuilder = Widget Function(
+  BuildContext context,
+  RefractionChatAttachment attachment,
+);
 
 /// Fired when an attachment tile/card is tapped (host opens the
 /// viewer/player/share sheet).
-typedef RefractionChatAttachmentTap =
-    void Function(RefractionChatAttachment attachment);
+typedef RefractionChatAttachmentTap = void Function(
+  RefractionChatAttachment attachment,
+);
 
 /// The look of a [RefractionChatBubble], and of the bubbles in a
 /// `RefractionConversation`.
@@ -455,7 +460,7 @@ class _AttachmentLook {
       foreground: foreground,
       quiet: quiet,
       borderColor: style?.borderColor ?? (filled ? null : colors.border),
-      borderWidth: style?.borderWidth ?? theme.borderWidth,
+      borderWidth: style?.borderWidth ?? theme.lineWidth,
       borderRadius:
           style?.borderRadius ??
           BorderRadius.circular(math.max(0, bubbleRadius(theme) - bubbleInset)),
@@ -1071,7 +1076,7 @@ class _MediaTile extends StatelessWidget {
             child: _OverlayChip(
               icon: Icons.videocam_outlined,
               label: attachment.size != null
-                  ? _formatChatBytes(attachment.size!)
+                  ? fileSizeText(attachment.size!)
                   : 'Video',
               look: look,
             ),
@@ -1261,15 +1266,18 @@ class _FileCard extends StatelessWidget {
                   ),
                   if (attachment.size != null)
                     Text(
-                      _formatChatBytes(attachment.size!),
+                      fileSizeText(attachment.size!),
                       style: look.detailStyle,
                     ),
                 ],
               ),
             ),
-            SizedBox(width: theme.spacingMd),
-            Icon(Icons.download_outlined, color: look.quiet, size: 18),
-            SizedBox(width: theme.spacingXs),
+            // Nothing to fetch where nothing opens it.
+            if (onTap != null) ...[
+              SizedBox(width: theme.spacingMd),
+              Icon(Icons.download_outlined, color: look.quiet, size: 18),
+              SizedBox(width: theme.spacingXs),
+            ],
           ],
         ),
       ),
@@ -1344,8 +1352,12 @@ class _AudioRow extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     attachment.size != null
-                        ? _formatChatBytes(attachment.size!)
+                        ? fileSizeText(attachment.size!)
                         : attachment.name,
+                    // The size alone does not say what the sound is.
+                    semanticsLabel: attachment.size != null
+                        ? '${attachment.name}, ${fileSizeText(attachment.size!)}'
+                        : null,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: look.detailStyle,
@@ -1360,17 +1372,4 @@ class _AudioRow extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Byte formatting shared by the file card / audio row / video chip.
-String _formatChatBytes(int bytes) {
-  const units = ['B', 'KB', 'MB', 'GB'];
-  var value = bytes.toDouble();
-  var unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit++;
-  }
-  return '${value.toStringAsFixed(value >= 10 || unit == 0 ? 0 : 1)} '
-      '${units[unit]}';
 }

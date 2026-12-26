@@ -60,21 +60,59 @@ const ICON = {
 /* ------------------------------------------------------------------ */
 
 export interface VersionSelectorProps {
+  /** The version chosen. A new one replaces the choice made in the field. */
   value?: string
+  /** The one chosen at first, for a field that keeps the choice itself. */
+  defaultValue?: string
   onValueChange?: (value: string) => void
   versions: VersionOption[]
   placeholder?: string
+  /** What the badge of the newest version says. Defaults to `Latest`. */
+  latestLabel?: string
+  /** The height and the text. Defaults to `default`, which is as high as an Input. */
+  size?: 'sm' | 'default' | 'lg'
+  /** Dims the field and keeps its list closed. */
+  disabled?: boolean
   className?: string
   /** Names the field and its list for assistive technology. Defaults to `Version`. */
   'aria-label'?: string
   /** The id of a visible label that names them instead. */
   'aria-labelledby'?: string
+  /** The id of a hint or an error message of the field. */
+  'aria-describedby'?: string
+  /** Shows that the choice is wrong or missing, and tells assistive technology. */
+  'aria-invalid'?: React.AriaAttributes['aria-invalid']
 }
 
 export const VersionSelector = React.forwardRef<HTMLDivElement, VersionSelectorProps>(
-  function VersionSelector({ value: controlledValue, onValueChange, versions, placeholder = 'Select version...', className, 'aria-label': ariaLabel = 'Version', 'aria-labelledby': labelledBy }: VersionSelectorProps, ref) {
-  const [selectedVersion, setSelectedVersion] = React.useState(controlledValue ?? '')
+  function VersionSelector(
+    {
+      value: controlledValue,
+      defaultValue,
+      onValueChange,
+      versions,
+      placeholder = 'Select version...',
+      latestLabel = 'Latest',
+      size = 'default',
+      disabled = false,
+      className,
+      'aria-label': ariaLabel = 'Version',
+      'aria-labelledby': labelledBy,
+      'aria-describedby': describedBy,
+      'aria-invalid': invalid,
+    }: VersionSelectorProps,
+    ref,
+  ) {
+  const [selectedVersion, setSelectedVersion] = React.useState(controlledValue ?? defaultValue ?? '')
+  // A new `value` from outside replaces the choice made here.
+  const [lastGivenValue, setLastGivenValue] = React.useState(controlledValue)
+  if (controlledValue !== lastGivenValue) {
+    setLastGivenValue(controlledValue)
+    setSelectedVersion(controlledValue ?? '')
+  }
   const [isOpen, setIsOpen] = React.useState(false)
+  if (disabled && isOpen) setIsOpen(false)
+  const fromEndRef = React.useRef(false)
   const containerRef = React.useRef<HTMLDivElement | null>(null)
   const triggerRef = React.useRef<HTMLButtonElement>(null)
   const listRef = React.useRef<HTMLUListElement>(null)
@@ -119,6 +157,7 @@ export const VersionSelector = React.forwardRef<HTMLDivElement, VersionSelectorP
   )
 
   const handleTriggerClick = React.useCallback(() => {
+    fromEndRef.current = false
     setIsOpen((prev) => !prev)
   }, [])
 
@@ -128,10 +167,14 @@ export const VersionSelector = React.forwardRef<HTMLDivElement, VersionSelectorP
         setIsOpen(false)
       } else if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault()
+        // Not again and again while the key is held.
+        if (e.repeat) return
+        fromEndRef.current = false
         setIsOpen((prev) => !prev)
       } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         if (!isOpen) {
           e.preventDefault()
+          fromEndRef.current = e.key === 'ArrowUp'
           setIsOpen(true)
         }
       }
@@ -141,7 +184,7 @@ export const VersionSelector = React.forwardRef<HTMLDivElement, VersionSelectorP
 
   useIsomorphicLayoutEffect(() => {
     if (!isOpen || !listRef.current) return
-    return openList(listRef.current, triggerRef.current, () => setIsOpen(false))
+    return openList(listRef.current, triggerRef.current, () => setIsOpen(false), { fromEnd: fromEndRef.current })
   }, [isOpen])
 
   // Click outside to close
@@ -188,7 +231,10 @@ export const VersionSelector = React.forwardRef<HTMLDivElement, VersionSelectorP
           'aria-expanded': isOpen,
           'aria-controls': listId,
           'aria-haspopup': api.triggerProps['aria-haspopup'],
-          className: versionSelectorVariants(),
+          'aria-describedby': describedBy,
+          'aria-invalid': invalid,
+          disabled,
+          className: versionSelectorVariants({ size }),
           onClick: handleTriggerClick,
           onKeyDown: handleKeyDown,
         },
@@ -201,7 +247,7 @@ export const VersionSelector = React.forwardRef<HTMLDivElement, VersionSelectorP
           React.createElement(
             'span',
             { className: latestBadgeVariants() },
-            'Latest',
+            latestLabel,
           ),
         React.createElement(
           'svg',
@@ -233,11 +279,12 @@ export const VersionSelector = React.forwardRef<HTMLDivElement, VersionSelectorP
                 onKeyDown: (e: React.KeyboardEvent) => {
                   if (e.key !== 'Enter' && e.key !== ' ') return
                   e.preventDefault()
-                  handleSelect(ver.value)
+                  // The key that opened the list is often still down.
+                  if (!e.repeat) handleSelect(ver.value)
                 },
               },
               React.createElement('span', { className: 'min-w-0 break-words' }, ver.label),
-              ver.isLatest && React.createElement('span', { className: latestBadgeVariants() }, 'Latest'),
+              ver.isLatest && React.createElement('span', { className: latestBadgeVariants() }, latestLabel),
               isSelected &&
                 React.createElement(
                   'svg',

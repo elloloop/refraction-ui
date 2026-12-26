@@ -119,8 +119,87 @@ void main() {
     await tester.pumpWidget(overlay());
     expect(
       tester.getSemantics(find.text('👋')),
-      isSemantics(label: 'Reactions status\n👋', isLiveRegion: true),
+      isSemantics(label: 'Reactions\n👋', isLiveRegion: true),
     );
+    await tester.pumpWidget(
+      buildTestApp(
+        const RefractionFloatingReactions(
+          reactions: [],
+          semanticLabel: 'Réactions',
+        ),
+      ),
+    );
+    expect(find.bySemanticsLabel('Réactions'), findsOneWidget);
+  });
+
+  testWidgets('a burst holds still in its lane, and is not read', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        const RefractionReactionBurst(
+          emoji: '👋',
+          lane: 1,
+          lanes: 4,
+          style: RefractionFloatingReactionsStyle(size: 40, offset: 20),
+        ),
+      ),
+    );
+    final place = tester.getRect(find.text('👋'));
+    expect(place.center.dx, closeTo(187.5, 0.5));
+    expect(place.bottom, 480);
+    await tester.pump(const Duration(seconds: 3));
+    expect(tester.getRect(find.text('👋')), place);
+    expect(
+      find.descendant(
+        of: find.byType(RefractionReactionBurst),
+        matching: find.byType(FadeTransition),
+      ),
+      findsNothing,
+    );
+    expect(find.bySemanticsLabel('👋'), findsNothing);
+  });
+
+  testWidgets('a controller takes a reaction off when it has faded', (
+    tester,
+  ) async {
+    final controller = RefractionFloatingReactionsController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      buildTestApp(
+        ListenableBuilder(
+          listenable: controller,
+          builder: (context, _) =>
+              RefractionFloatingReactions(reactions: controller.reactions),
+        ),
+      ),
+    );
+    controller.emit('👋', lane: 2);
+    await tester.pump(const Duration(seconds: 1));
+    controller
+      ..emit('❤️')
+      ..emit('🎉', id: 'party');
+    await tester.pump();
+    expect(controller.reactions.map((one) => one.lane), [2, 0, 0]);
+    expect({for (final one in controller.reactions) one.id}, hasLength(3));
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('👋'), findsNothing);
+    expect(find.text('❤️'), findsOneWidget);
+
+    controller.emit('🎉', id: 'party');
+    expect(controller.reactions, hasLength(2), reason: 'it came twice');
+    controller.clear();
+    await tester.pump();
+    expect(find.text('🎉'), findsNothing);
+  });
+
+  testWidgets('a controller that is thrown away leaves nothing running', (
+    tester,
+  ) async {
+    // The test fails with a timer that is still pending.
+    RefractionFloatingReactionsController()
+      ..emit('👋')
+      ..dispose();
   });
 
   testWidgets('its style beats the theme style, which beats the default', (

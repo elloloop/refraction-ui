@@ -178,6 +178,48 @@ void main() {
     }
   });
 
+  testWidgets('its ring is the theme\'s, or the colour of a style', (
+    tester,
+  ) async {
+    Future<Border?> ring([RefractionTableStyle? style]) async {
+      await tester.pumpWidget(
+        app(
+          RefractionTable(columns: columns, rows: rows, style: style),
+          width: 120,
+          textScale: 2,
+        ),
+      );
+      await tester.pumpAndSettle();
+      if (FocusManager.instance.primaryFocus?.debugLabel !=
+          'KeyboardScrollRegion') {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+      }
+      final box = tester.widget<DecoratedBox>(
+        find
+            .descendant(
+              of: table,
+              matching: find.byWidgetPredicate(
+                (widget) =>
+                    widget is DecoratedBox &&
+                    widget.position == DecorationPosition.foreground,
+              ),
+            )
+            .first,
+      );
+      return (box.decoration as BoxDecoration).border as Border?;
+    }
+
+    final theme = RefractionThemeData.minimalLight();
+    expect((await ring())!.top.color, theme.colors.ring);
+    expect((await ring())!.top.width, theme.focusRingWidth);
+    const own = Color(0xFF112233);
+    expect(
+      (await ring(const RefractionTableStyle(focusRingColor: own)))!.top.color,
+      own,
+    );
+  });
+
   testWidgets('does not take focus when everything fits', (tester) async {
     await tester.pumpWidget(
       app(const RefractionTable(columns: columns, rows: rows)),

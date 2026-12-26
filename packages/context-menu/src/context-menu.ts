@@ -1,4 +1,5 @@
 import type { MenuItemProps } from '@refraction-ui/dropdown-menu'
+import { Keys, type Direction } from '@refraction-ui/shared'
 
 // ---------------------------------------------------------------------------
 // Named constants
@@ -161,7 +162,7 @@ export interface ContextMenuPlacement {
   x: number
   /** Top edge in viewport (fixed) coordinates. */
   y: number
-  /** True when the menu opens leftwards of its anchor because the right side had no room. */
+  /** True when the menu opens towards the start of its anchor because the other side had no room. */
   flippedX: boolean
   /** True when the menu opens upwards of its anchor because there was no room below. */
   flippedY: boolean
@@ -172,6 +173,8 @@ export interface ContextMenuPlacement {
 export interface ContextMenuPositionOptions {
   /** Minimum gap kept from every viewport edge. */
   padding?: number
+  /** Where the text starts. In `rtl` a menu opens leftwards of its anchor when it can. Defaults to `ltr`. */
+  direction?: Direction
 }
 
 interface AxisPlacement {
@@ -197,15 +200,32 @@ function resolveAxis(
   return { position: Math.max(padding, max), flipped: false }
 }
 
+/**
+ * The horizontal axis, where the menu starts at `start` and flips to end at
+ * `end`. From right to left it is the same in a mirror.
+ */
+function resolveInline(
+  start: number,
+  end: number,
+  size: number,
+  viewport: number,
+  padding: number,
+  direction: Direction,
+): AxisPlacement {
+  if (direction === 'ltr') return resolveAxis(start, end - size, size, viewport, padding)
+  const mirrored = resolveAxis(viewport - start, viewport - end - size, size, viewport, padding)
+  return { position: viewport - mirrored.position - size, flipped: mirrored.flipped }
+}
+
 function availableHeight(viewport: ContextMenuSize, padding: number): number {
   return Math.max(0, viewport.height - padding * 2)
 }
 
 /**
  * Place a context menu opened at `point` (the pointer, or an element anchor
- * for keyboard opening). The menu's top-left corner sits on the point; it
- * flips left/up when it would overflow, and shifts back inside the viewport
- * when neither side fits.
+ * for keyboard opening). The menu's top-start corner sits on the point; it
+ * flips towards the start/up when it would overflow, and shifts back inside the
+ * viewport when neither side fits.
  */
 export function computeContextMenuPosition(
   point: ContextMenuPoint,
@@ -214,7 +234,7 @@ export function computeContextMenuPosition(
   options: ContextMenuPositionOptions = {},
 ): ContextMenuPlacement {
   const padding = options.padding ?? CONTEXT_MENU_COLLISION_PADDING_PX
-  const x = resolveAxis(point.x, point.x - menu.width, menu.width, viewport.width, padding)
+  const x = resolveInline(point.x, point.x, menu.width, viewport.width, padding, options.direction ?? 'ltr')
   const y = resolveAxis(point.y, point.y - menu.height, menu.height, viewport.height, padding)
   return {
     x: x.position,
@@ -231,8 +251,8 @@ export interface ContextSubmenuPositionOptions extends ContextMenuPositionOption
 }
 
 /**
- * Place a submenu beside its sub-trigger: to the right, top-aligned, flipping
- * to the left of the parent menu and/or bottom-aligned when it would overflow.
+ * Place a submenu beside its sub-trigger: at its end, top-aligned, flipping
+ * to the start of the parent menu and/or bottom-aligned when it would overflow.
  */
 export function computeContextSubmenuPosition(
   anchor: ContextMenuRect,
@@ -242,7 +262,9 @@ export function computeContextSubmenuPosition(
 ): ContextMenuPlacement {
   const padding = options.padding ?? CONTEXT_MENU_COLLISION_PADDING_PX
   const alignOffset = options.alignOffset ?? CONTEXT_SUBMENU_ALIGN_OFFSET_PX
-  const x = resolveAxis(anchor.right, anchor.left - menu.width, menu.width, viewport.width, padding)
+  const direction = options.direction ?? 'ltr'
+  const [start, end] = direction === 'ltr' ? [anchor.right, anchor.left] : [anchor.left, anchor.right]
+  const x = resolveInline(start, end, menu.width, viewport.width, padding, direction)
   const y = resolveAxis(
     anchor.top - alignOffset,
     anchor.bottom + alignOffset - menu.height,
@@ -263,8 +285,8 @@ export function computeContextSubmenuPosition(
  * Where a keyboard-opened menu anchors: the focused element's bottom-start
  * corner, so the menu appears under the row it acts on.
  */
-export function getContextMenuElementAnchor(rect: ContextMenuRect): ContextMenuPoint {
-  return { x: rect.left, y: rect.bottom }
+export function getContextMenuElementAnchor(rect: ContextMenuRect, direction: Direction = 'ltr'): ContextMenuPoint {
+  return { x: direction === 'ltr' ? rect.left : rect.right, y: rect.bottom }
 }
 
 // ---------------------------------------------------------------------------
@@ -340,14 +362,21 @@ export function getNextContextMenuIndex(disabled: readonly boolean[], current: n
   }
 }
 
-/** Keys that open a submenu from its focused sub-trigger. */
-export function isContextSubmenuOpenKey(key: string): boolean {
-  return SUBMENU_OPEN_KEYS.includes(key)
+/** Left and right change places where the text runs from right to left. */
+function mirrorArrow(key: string, direction: Direction): string {
+  if (direction === 'ltr') return key
+  if (key === Keys.ArrowLeft) return Keys.ArrowRight
+  return key === Keys.ArrowRight ? Keys.ArrowLeft : key
+}
+
+/** Keys that open a submenu from its focused sub-trigger: Enter, Space and the arrow towards it. */
+export function isContextSubmenuOpenKey(key: string, direction: Direction = 'ltr'): boolean {
+  return SUBMENU_OPEN_KEYS.includes(mirrorArrow(key, direction))
 }
 
 /** Key that closes a submenu and returns focus to its sub-trigger. */
-export function isContextSubmenuCloseKey(key: string): boolean {
-  return key === SUBMENU_CLOSE_KEY
+export function isContextSubmenuCloseKey(key: string, direction: Direction = 'ltr'): boolean {
+  return mirrorArrow(key, direction) === SUBMENU_CLOSE_KEY
 }
 
 // ---------------------------------------------------------------------------

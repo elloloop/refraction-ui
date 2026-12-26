@@ -20,6 +20,7 @@ export {
 export {
   pinnedBarTokens,
   pinnedBarRootClass,
+  pinnedBarBesideVariants,
   pinnedBarPinIconClass,
   pinnedBarContentVariants,
   pinnedBarSnippetVariants,

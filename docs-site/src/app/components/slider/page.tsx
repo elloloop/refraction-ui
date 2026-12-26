@@ -106,7 +106,8 @@ export default function SliderPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Example</h2>
         <p className="text-sm text-muted-foreground">
-          Drag the thumb, press anywhere on the track, or use the arrow keys.
+          Drag the thumb, press anywhere on the track, or use the arrow keys, Page Up, Page Down, Home and End. On a touch
+          screen it is 2.5rem tall, so that a finger finds it.
         </p>
         <SliderExamples section="default" />
       </section>

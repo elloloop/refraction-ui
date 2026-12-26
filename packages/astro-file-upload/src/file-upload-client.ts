@@ -6,6 +6,7 @@
 
 import {
   createFileUpload,
+  FILE_UPLOAD_DEFAULT_LABELS,
   formatFileSize,
   type FileEntry,
   type FileUploadError,
@@ -27,6 +28,12 @@ const RETRY = '[data-rfr-file-upload-retry]'
 const entriesOf = (files: FileList | null | undefined) =>
   Array.from(files ?? []).map((file) => ({ name: file.name, size: file.size, type: file.type, file }))
 
+/** The label the page wrote, with the name of the file in it. */
+function label(element: Element | null, name: string, plain: (name: string) => string): void {
+  const written = element?.getAttribute('data-rfr-file-upload-label')
+  element?.setAttribute('aria-label', written ? written.replaceAll('{name}', () => name) : plain(name))
+}
+
 /** Write what is known of a file into its row. */
 function fill(row: HTMLElement, file: FileEntry): void {
   const find = <T extends HTMLElement>(selector: string) => row.querySelector<T>(selector)
@@ -35,20 +42,21 @@ function fill(row: HTMLElement, file: FileEntry): void {
   name.textContent = file.name
   name.parentElement!.title = file.name
   find('[data-rfr-file-upload-size]')!.textContent = formatFileSize(file.size)
-  find(REMOVE)!.setAttribute('aria-label', `Remove ${file.name}`)
-  find(RETRY)?.setAttribute('aria-label', `Retry ${file.name}`)
+  label(find(REMOVE), file.name, FILE_UPLOAD_DEFAULT_LABELS.remove)
+  label(find(RETRY), file.name, FILE_UPLOAD_DEFAULT_LABELS.retry)
 
   const bar = find('[role="progressbar"]')
   if (bar) {
     const percent = Math.round(file.progress)
-    bar.setAttribute('aria-label', `Uploading ${file.name}`)
+    label(bar, file.name, FILE_UPLOAD_DEFAULT_LABELS.uploading)
     bar.setAttribute('aria-valuenow', String(percent))
     ;(bar.firstElementChild as HTMLElement).style.width = `${file.progress}%`
     find('[data-rfr-file-upload-percent]')!.textContent = `${percent}%`
   }
   const reason = find('[data-rfr-file-upload-reason]')
-  if (reason && reason.textContent !== (file.error ?? '')) reason.textContent = file.error ?? ''
-  if (reason) reason.hidden = !file.error
+  const why = file.error || reason?.getAttribute('data-rfr-file-upload-reason') || FILE_UPLOAD_DEFAULT_LABELS.failed
+  // Written once: a screen reader reads it out each time.
+  if (reason && reason.textContent !== why) reason.textContent = why
 }
 
 /** Wire one upload. Safe to call again: it is wired once. */
@@ -71,7 +79,9 @@ export function initFileUpload(root: HTMLElement): void {
         ? `File too large (max ${formatFileSize(maxSize!)})`
         : error.message
 
+  const disabled = root.getAttribute('data-rfr-file-upload-disabled') === 'true'
   const api = createFileUpload({
+    disabled,
     accept: root.getAttribute('data-rfr-file-upload-accept') || undefined,
     maxSize,
     maxFiles: limit('max-files'),
@@ -136,11 +146,13 @@ export function initFileUpload(root: HTMLElement): void {
     }
   })
 
-  zone.addEventListener('click', () => input.click())
+  zone.addEventListener('click', () => {
+    if (!disabled) input.click()
+  })
   zone.addEventListener('keydown', (event) => {
     if (event.key !== 'Enter' && event.key !== ' ') return
     event.preventDefault()
-    input.click()
+    if (!disabled) input.click()
   })
 
   const setDragging = (dragging: boolean) => {
@@ -148,11 +160,13 @@ export function initFileUpload(root: HTMLElement): void {
   }
   const onDrag = (type: 'dragenter' | 'dragover' | 'dragleave' | 'drop', handle?: (event: DragEvent) => void) =>
     zone.addEventListener(type, (event) => {
+      // Also where it takes no files: the browser would open the dropped one.
       event.preventDefault()
       event.stopPropagation()
+      if (disabled && event.dataTransfer) event.dataTransfer.dropEffect = 'none'
       handle?.(event)
     })
-  onDrag('dragenter', () => setDragging(true))
+  onDrag('dragenter', () => setDragging(!disabled))
   onDrag('dragover')
   onDrag('dragleave', (event) => {
     // Moving onto the text or the icon inside is not leaving.

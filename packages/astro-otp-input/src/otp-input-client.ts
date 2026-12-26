@@ -53,6 +53,13 @@ function setUpOtpInput(root: HTMLElement) {
   /** Puts a whole code into the boxes, and the focus on the next empty one or the last. */
   function spread(code: string) {
     const values = parsePaste(code)
+    // A text that holds nothing for the boxes leaves them as they are.
+    if (values.every((char) => char === '')) {
+      slots.forEach((slot, i) => {
+        slot.value = held[i]
+      })
+      return
+    }
     slots.forEach((slot, i) => {
       slot.value = values[i]
       updateSlotClasses(slot)
@@ -87,6 +94,12 @@ function setUpOtpInput(root: HTMLElement) {
           slots[index - 1].focus()
           setCharacter(index - 1, '')
         }
+      }
+
+      // The same character typed over itself changes nothing, but moves on too.
+      if (e.key === slot.value && index < length - 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault()
+        slots[index + 1].focus()
       }
 
       if (e.key === 'ArrowLeft' && index > 0) {

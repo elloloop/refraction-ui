@@ -1,10 +1,13 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 import 'package:refraction_ui/src/internal/field_frame.dart';
 import 'package:refraction_ui/src/internal/multi_combobox_logic.dart';
+
+import 'choice_helper.dart' show outline, drawnBox, ring;
 import 'open_sweep.dart';
 import 'theme_sweep.dart';
 import 'widget_test_helper.dart' show themed;
@@ -42,9 +45,8 @@ void main() {
     Alignment alignment = Alignment.topCenter,
   }) => MaterialApp(
     builder: (context, app) => MediaQuery(
-      data: MediaQuery.of(
-        context,
-      ).copyWith(textScaler: TextScaler.linear(scale)),
+      data: MediaQuery.of(context)
+          .copyWith(textScaler: TextScaler.linear(scale)),
       child: Directionality(
         textDirection: direction,
         child: RefractionTheme(
@@ -75,6 +77,7 @@ void main() {
     bool filtersOptions = true,
     bool loading = false,
     bool enabled = true,
+    bool invalid = false,
     int? max,
     FocusNode? focusNode,
     RefractionMultiComboboxOption? Function(String)? onCreate,
@@ -83,11 +86,12 @@ void main() {
     placeholder: 'Add people',
     options: options,
     value: value,
-    defaultValue: initial,
+    initialValue: initial,
     query: query,
     filtersOptions: filtersOptions,
     loading: loading,
     enabled: enabled,
+    invalid: invalid,
     max: max,
     focusNode: focusNode,
     onCreate: onCreate,
@@ -434,7 +438,7 @@ void main() {
     expect(isActive(tester, 'Item 499'), isTrue);
     await key(tester, LogicalKeyboardKey.home);
     expect(isActive(tester, 'Item 0'), isTrue);
-    expect(tester.getSize(find.byType(ListView)).height, 288);
+    expect(tester.getSize(find.byType(ListView)).height, 384);
   });
 
   for (final direction in TextDirection.values) {
@@ -475,7 +479,17 @@ void main() {
       tester.getSemantics(find.bySemanticsLabel('Remove Ada Lovelace')),
       isSemantics(isButton: true, isEnabled: true, hasTapAction: true),
     );
-    expect(find.bySemanticsLabel(RegExp('Selected')), findsOneWidget);
+    // The chips are one group, and the text beside them is not in it.
+    final group = find.semantics.byLabel('Selected');
+    expect(group, findsOne);
+    final inGroup = find.semantics.descendant(
+      of: group,
+      matching: find.semantics.byPredicate((node) => node.label != ''),
+    );
+    expect(inGroup.evaluate().map((node) => node.label), [
+      'Ada Lovelace',
+      'Remove Ada Lovelace',
+    ]);
     await open(tester);
     expect(
       tester.getSemantics(find.bySemanticsLabel(RegExp('Reviewers'))),
@@ -573,7 +587,7 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await tester.pumpWidget(
         themed(
-          RefractionMultiCombobox(options: people, defaultValue: initial),
+          RefractionMultiCombobox(options: people, initialValue: initial),
           width: 640,
           theme: RefractionThemeData.minimalLight(),
         ),
@@ -585,6 +599,175 @@ void main() {
       );
     }
   }, variant: TargetPlatformVariant.desktop());
+
+  testWidgets('the text goes on beside the last chip while there is room', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(
+        const RefractionMultiCombobox(
+          options: people,
+          initialValue: [ada, alan, grace],
+        ),
+      ),
+    );
+    double middle(Finder finder) => tester.getCenter(finder).dy;
+    final last = middle(find.text('Grace Hopper'));
+    expect(last, greaterThan(middle(find.text('Ada Lovelace')) + 20));
+    expect(middle(find.byType(TextField)), moreOrLessEquals(last, epsilon: 1));
+  }, variant: TargetPlatformVariant.desktop());
+
+  testWidgets('starts with the initial value under either name', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(box(initial: [ada])));
+    expect(find.text('Ada Lovelace'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      app(
+        const RefractionMultiCombobox(
+          options: people,
+          // ignore: deprecated_member_use_from_same_package
+          defaultValue: [alan],
+        ),
+      ),
+    );
+    expect(find.text('Alan Turing'), findsOneWidget);
+  });
+
+  testWidgets('a held Enter chooses once', (tester) async {
+    await tester.pumpWidget(app(box()));
+    await open(tester);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(changes, [
+      ['ada'],
+    ]);
+  });
+
+  testWidgets('invalid, its outline and ring say so, and so does a reader', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final colors = RefractionThemeData.minimalLight().colors;
+    await tester.pumpWidget(app(box()));
+    expect(outline(drawnBox(tester)).color, isNot(colors.destructiveText));
+    await tester.pumpWidget(app(box(invalid: true)));
+    await tester.pumpAndSettle();
+    expect(outline(drawnBox(tester)).color, colors.destructiveText);
+    expect(
+      tester
+          .getSemantics(find.bySemanticsLabel(RegExp('Reviewers')))
+          .getSemanticsData()
+          .validationResult,
+      SemanticsValidationResult.invalid,
+    );
+    await open(tester);
+    expect(
+      ring(
+        tester.widget(
+          find
+              .descendant(
+                of: find.byType(FieldFrame),
+                matching: find.byType(AnimatedContainer),
+              )
+              .first,
+        ),
+      )?.color,
+      colors.destructiveText,
+    );
+    handle.dispose();
+  });
+
+  testWidgets('a field with an error makes it invalid', (tester) async {
+    await tester.pumpWidget(
+      app(RefractionField(label: 'Reviewers', error: 'Add one', child: box())),
+    );
+    expect(
+      outline(drawnBox(tester, find.byType(TextField))).color,
+      RefractionThemeData.minimalLight().colors.destructiveText,
+    );
+  });
+
+  testWidgets('disabled, its chips keep their fill', (tester) async {
+    BoxDecoration chip() =>
+        tester
+                .widget<DecoratedBox>(
+                  find
+                      .descendant(
+                        of: find
+                            .ancestor(
+                              of: find.text('Ada Lovelace'),
+                              matching: find.byType(Stack),
+                            )
+                            .first,
+                        matching: find.byType(DecoratedBox),
+                      )
+                      .first,
+                )
+                .decoration
+            as BoxDecoration;
+    await tester.pumpWidget(app(box(initial: [ada], enabled: false)));
+    expect(chip().color, RefractionThemeData.minimalLight().colors.muted);
+  });
+
+  testWidgets('its panel is never narrower than 160', (tester) async {
+    await tester.pumpWidget(
+      app(Align(child: SizedBox(width: 90, child: box()))),
+    );
+    await open(tester);
+    expect(tester.getSize(find.byType(ListView)).width, 160);
+  });
+
+  testWidgets('a line about the list stands close to its rows', (tester) async {
+    await tester.pumpWidget(app(box(max: 1, initial: [alan], loading: true)));
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    // The spinner goes on, so it never settles.
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(Divider), findsNothing);
+    final list = tester.getRect(find.byType(ListView));
+    final full = tester.getRect(find.text('Maximum of 1 selected'));
+    final loading = tester.getRect(find.text('Loading…'));
+    expect(list.top - full.bottom, moreOrLessEquals(4));
+    expect(loading.top - list.bottom, moreOrLessEquals(4));
+  });
+
+  testWidgets('its style colors the invalid outline and the lines', (
+    tester,
+  ) async {
+    const wrong = Color(0xFF112233);
+    const line = Color(0xFF445566);
+    const style = RefractionMultiComboboxStyle(
+      invalidColor: wrong,
+      emptyColor: line,
+      disabledOpacity: 0.3,
+    );
+    await tester.pumpWidget(
+      app(
+        const RefractionMultiCombobox(options: [], invalid: true, style: style),
+      ),
+    );
+    expect(outline(drawnBox(tester)).color, wrong);
+    await open(tester);
+    expect(tester.widget<Text>(find.text('No results')).style?.color, line);
+    await tester.pumpWidget(
+      app(
+        const RefractionMultiCombobox(
+          options: [],
+          enabled: false,
+          style: style,
+        ),
+      ),
+    );
+    expect(
+      tester.widget<FieldFrame>(find.byType(FieldFrame)).disabledOpacity,
+      0.3,
+    );
+  });
 
   testWidgets("its style goes before the theme's, which goes before tokens", (
     tester,
@@ -636,7 +819,7 @@ void main() {
         RefractionMultiCombobox(options: people, placeholder: 'Add people'),
         RefractionMultiCombobox(
           options: people,
-          defaultValue: [ada, alan, grace],
+          initialValue: [ada, alan, grace],
           placeholder: 'Add people',
         ),
       ],
@@ -648,14 +831,14 @@ void main() {
       'its rows',
       RefractionMultiCombobox(
         options: [ada, alan, grace],
-        defaultValue: [alan],
+        initialValue: [alan],
       ),
     ),
     ('nothing found', RefractionMultiCombobox(options: [])),
     ('loading', RefractionMultiCombobox(options: [], loading: true)),
     (
       'no more to choose',
-      RefractionMultiCombobox(options: [ada], defaultValue: [ada], max: 1),
+      RefractionMultiCombobox(options: [ada], initialValue: [ada], max: 1),
     ),
   ]) {
     expectReadableWhenOpen('a multi combobox that shows $name', () => child, (

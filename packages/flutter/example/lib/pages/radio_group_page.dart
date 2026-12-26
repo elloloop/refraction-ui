@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+
 import '../dev_tools/preview_canvas.dart';
 
 class RadioGroupPage extends StatefulWidget {
@@ -25,13 +26,12 @@ class _RadioGroupPageState extends State<RadioGroupPage> {
             children: [
               Text(
                 "Notify me about...",
-                style: RefractionTheme.of(context).data.textStyle.copyWith(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                ),
+                style: RefractionTheme.of(context).data.textStyle
+                    .copyWith(fontWeight: FontWeight.bold, fontSize: 16),
               ),
               const SizedBox(height: 16),
               RefractionRadioGroup<String>(
+                semanticLabel: 'Notify me about',
                 groupValue: _selectedValue,
                 onChanged: (val) {
                   setState(() {

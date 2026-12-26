@@ -5,31 +5,41 @@ import {
   shortcutComboStyles,
   shortcutKeyStyles,
   shortcutSeparatorStyles,
+  type ShortcutPlatform,
 } from '@refraction-ui/keyboard-shortcut'
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
-  /** Key combination to display */
+  /** Key combination to display, as in `['Mod', 'K']` */
   keys: string[]
-  /** Use platform-aware display (Mac symbols). Default: true */
-  platform?: boolean
+  /** Whose keyboard: `apple` writes ⌘K, `other` Ctrl+K. The reader's own by default; `false` is `other`. */
+  platform?: boolean | ShortcutPlatform
+  /**
+   * What a screen reader says, such as `Command K`. Without it the badge is a
+   * picture beside words that already say it, and a screen reader passes it by.
+   */
+  semanticLabel?: string
 }
 
-const { keys, platform = true, class: className, ...props } = Astro.props
+const { keys, platform = true, semanticLabel, class: className, ...props } = Astro.props
+const spoken = semanticLabel
+  ? { role: 'img' as const, 'aria-label': semanticLabel }
+  : { role: 'presentation' as const, 'aria-hidden': 'true' as const }
 
+const macDisplay = formatShortcut(keys, true)
+const isMacDisplay = platform === 'apple' && macDisplay !== formatShortcut(keys, false)
 // The page is written before anyone knows who reads it, so it holds the keys as
 // words; the script below puts a Mac's own signs in their place on a Mac.
-const macDisplay = formatShortcut(keys, true)
-const mac = platform && macDisplay !== formatShortcut(keys, false)
+const mac = platform === true && macDisplay !== formatShortcut(keys, false)
   ? { 'data-rfr-shortcut-mac': macDisplay, 'data-rfr-shortcut-mac-class': cn(shortcutBadgeStyles, className) }
   : {}
 ---
 
 <kbd
-  class={cn(shortcutComboStyles, className)}
-  {...{ 'aria-hidden': 'true', role: 'presentation', ...mac, ...props }}
+  class={cn(isMacDisplay ? shortcutBadgeStyles : shortcutComboStyles, className)}
+  {...{ ...spoken, ...mac, ...props }}
 >
-  {keys.map((key, i) => (
+  {isMacDisplay ? <span>{macDisplay}</span> : keys.map((key, i) => (
     <>
       {i > 0 && <span class={shortcutSeparatorStyles}>+</span>}
       <span class={shortcutKeyStyles}>{formatShortcut([key], false)}</span>

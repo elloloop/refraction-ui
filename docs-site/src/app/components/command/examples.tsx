@@ -9,8 +9,8 @@ import {
   CommandGroup,
   CommandItem,
   CommandSeparator,
+  CommandShortcut,
 } from '@refraction-ui/react-command'
-import { menuShortcutClass } from '@refraction-ui/react-dropdown-menu'
 import { ArchiveIcon, CopyIcon, LinkIcon, PencilIcon, SettingsIcon, UserIcon } from '../dropdown-menu/icons'
 import { paletteClass } from './palette'
 
@@ -33,12 +33,12 @@ export function CommandExamples({ section }: CommandExamplesProps) {
                 <CommandItem value="Rename" onSelect={() => setChosen('Rename')}>
                   <PencilIcon />
                   Rename
-                  <span className={menuShortcutClass}>⌘R</span>
+                  <CommandShortcut>⌘R</CommandShortcut>
                 </CommandItem>
                 <CommandItem value="Duplicate" onSelect={() => setChosen('Duplicate')}>
                   <CopyIcon />
                   Duplicate
-                  <span className={menuShortcutClass}>⌘D</span>
+                  <CommandShortcut>⌘D</CommandShortcut>
                 </CommandItem>
                 <CommandItem value="Copy link" onSelect={() => setChosen('Copy link')}>
                   <LinkIcon />

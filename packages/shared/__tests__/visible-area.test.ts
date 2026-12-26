@@ -81,6 +81,27 @@ describe('keepInVisibleArea', () => {
     expect(edges(sheet)).toEqual([600, 800])
   })
 
+  it('measures a panel that slides in again once it has arrived', () => {
+    const sheet = panel(200, 'bottom')
+    const resting = sheet.getBoundingClientRect
+    // It starts below the window.
+    sheet.getBoundingClientRect = () => {
+      const { top, bottom, height } = resting()
+      return { top: top + 200, bottom: bottom + 200, height } as DOMRect
+    }
+    keyboard(350)
+    const release = keepInVisibleArea(sheet)
+    sheet.getBoundingClientRect = resting
+    expect(edges(sheet)).not.toEqual([250, 450])
+    const field = sheet.appendChild(document.createElement('input'))
+    field.dispatchEvent(new Event('transitionend', { bubbles: true }))
+    expect(edges(sheet)).not.toEqual([250, 450])
+    sheet.dispatchEvent(new Event('transitionend', { bubbles: true }))
+    expect(edges(sheet)).toEqual([250, 450])
+    release()
+    expect(sheet.style.length).toBe(0)
+  })
+
   it('does nothing when somebody zooms in, or where the browser cannot tell', () => {
     const dialog = panel(300, 'middle')
     const release = keepInVisibleArea(dialog)

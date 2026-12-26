@@ -149,11 +149,12 @@ void main() {
     expect(DefaultTextStyle.of(cancel).style.color, pink);
   });
 
-  testWidgets('a text that is only shown has an outline under the pointer', (
-    tester,
-  ) async {
+  testWidgets('a text that is only shown has an outline, a darker one under '
+      'the pointer', (tester) async {
     await tester.pumpWidget(_app(const RefractionInlineEditor(value: 'Text')));
-    expect((_frame(tester).border! as Border).top.color.a, 0);
+    final colors = RefractionThemeData.light().colors;
+    expect((_frame(tester).border! as Border).top.color, colors.input);
+    expect(_frame(tester).color, colors.background);
 
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: Offset.zero);
@@ -161,8 +162,99 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       (_frame(tester).border! as Border).top.color,
-      RefractionThemeData.light().colors.input,
+      colors.foreground.withValues(alpha: 0.25),
     );
+  });
+
+  testWidgets('its style sets the least height of the text and the buttons of '
+      'the toolbar', (tester) async {
+    Future<void> edit([RefractionInlineEditorStyle? style]) async {
+      await tester.pumpWidget(
+        _app(
+          RefractionInlineEditor(key: UniqueKey(), value: 'Text', style: style),
+        ),
+      );
+      await tester.tap(find.byType(RefractionInlineEditor));
+      await tester.pumpAndSettle();
+    }
+
+    double height() => tester.getSize(find.byType(TextField)).height + 20;
+    Color? icon() =>
+        IconTheme.of(tester.element(find.byIcon(Icons.format_bold))).color;
+
+    await edit();
+    expect(height(), 112);
+    expect(icon(), RefractionThemeData.light().colors.mutedForeground);
+    expect(
+      tester.getSize(
+        find.ancestor(
+          of: find.byIcon(Icons.format_bold),
+          matching: find.byType(RefractionButton),
+        ),
+      ),
+      const Size(32, 32),
+    );
+
+    await edit(
+      const RefractionInlineEditorStyle(
+        height: 200,
+        actionForeground: Colors.teal,
+      ),
+    );
+    expect(height(), 200);
+    expect(icon(), Colors.teal);
+
+    // ignore: deprecated_member_use_from_same_package
+    await edit(const RefractionInlineEditorStyle(iconColor: Colors.pink));
+    expect(icon(), Colors.pink);
+  });
+
+  testWidgets(
+    'says what a press on an empty text does, or what it is told to',
+    (tester) async {
+      await tester.pumpWidget(_app(const RefractionInlineEditor(value: '')));
+      expect(find.text('Click to edit...'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.byType(RefractionInlineEditor)),
+        isSemantics(label: 'Click to edit', isButton: true),
+      );
+
+      await tester.pumpWidget(
+        _app(const RefractionInlineEditor(value: '', placeholder: 'Add notes')),
+      );
+      expect(find.text('Add notes'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.byType(RefractionInlineEditor)),
+        isSemantics(label: 'Click to edit\nAdd notes', isButton: true),
+      );
+    },
+  );
+
+  testWidgets('speaks another language', (tester) async {
+    await tester.pumpWidget(
+      _app(
+        const RefractionInlineEditor(
+          value: 'Hallo',
+          labels: RefractionInlineEditorLabels(
+            edit: 'Bearbeiten',
+            bold: 'Fett',
+            text: 'Text',
+            preview: 'Vorschau',
+            cancel: 'Abbrechen',
+            save: 'Sichern',
+          ),
+        ),
+      ),
+    );
+    expect(find.bySemanticsLabel('Bearbeiten\nHallo'), findsOneWidget);
+    await tester.tap(find.text('Hallo'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Fett'), findsOneWidget);
+    // What is left out stays in English.
+    expect(find.byTooltip('List'), findsOneWidget);
+    expect(find.bySemanticsLabel('Vorschau\nHallo'), findsOneWidget);
+    expect(find.text('Abbrechen'), findsOneWidget);
+    expect(find.text('Sichern'), findsOneWidget);
   });
 
   testWidgets('the keyboard starts editing at the end of the text, and has the '

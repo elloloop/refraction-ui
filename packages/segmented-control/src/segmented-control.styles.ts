@@ -24,9 +24,11 @@ export const segmentedControlTokens: TokenContract = {
     'item-height-sm': { variable: '--rfr-segmented-control-item-height-sm', fallback: '1.5rem', description: 'Height of a segment, sm' },
     'item-padding-x-sm': { variable: '--rfr-segmented-control-item-padding-x-sm', fallback: '0.625rem', description: 'Room left and right in a segment, sm' },
     'item-font-size-sm': { variable: '--rfr-segmented-control-item-font-size-sm', fallback: 'var(--font-size-xs,0.75rem)', description: 'Text size, sm' },
+    'item-icon-size-sm': { variable: '--rfr-segmented-control-item-icon-size-sm', fallback: '0.875rem', description: 'Size of an icon that has none of its own, sm' },
     'item-height': { variable: '--rfr-segmented-control-item-height', fallback: '2rem', description: 'Height of a segment, md' },
     'item-padding-x': { variable: '--rfr-segmented-control-item-padding-x', fallback: '0.75rem', description: 'Room left and right in a segment, md' },
     'item-font-size': { variable: '--rfr-segmented-control-item-font-size', fallback: 'var(--font-size-sm,0.875rem)', description: 'Text size, md' },
+    'item-icon-size': { variable: '--rfr-segmented-control-item-icon-size', fallback: '1rem', description: 'Size of an icon that has none of its own, md' },
     ring: { variable: '--rfr-segmented-control-ring', fallback: 'hsl(var(--ring))', description: 'Focus ring' },
     duration: { variable: '--rfr-segmented-control-duration', fallback: 'var(--transition-duration,150ms)', description: 'Time a change of colour takes' },
     'disabled-opacity': { variable: '--rfr-segmented-control-disabled-opacity', fallback: 'var(--disabled-opacity,0.5)', description: 'Opacity of a disabled segment' },
@@ -62,8 +64,8 @@ export const segmentedControlItemVariants = cva({
   base: `${raisedInDark} inline-flex shrink-0 grow items-center justify-center gap-[var(--rfr-segmented-control-item-gap,0.375rem)] whitespace-nowrap rounded-[var(--rfr-segmented-control-item-radius,max(calc(var(--rfr-segmented-control-radius,var(--radius))_-_0.25rem),calc(var(--rfr-segmented-control-radius,var(--radius))_/_2)))] border-[length:var(--rfr-segmented-control-item-border-width,var(--border-width,1px))] border-solid [font-weight:var(--rfr-segmented-control-item-font-weight,500)] transition-colors duration-[var(--rfr-segmented-control-duration,var(--transition-duration,150ms))] motion-reduce:transition-none focus-visible:[outline:2px_solid_var(--rfr-segmented-control-ring,hsl(var(--ring)))] focus-visible:[outline-offset:0px] disabled:cursor-not-allowed disabled:opacity-[var(--rfr-segmented-control-disabled-opacity,var(--disabled-opacity,0.5))] [&_svg]:pointer-events-none [&_svg]:shrink-0`,
   variants: {
     size: {
-      sm: 'h-[var(--rfr-segmented-control-item-height-sm,1.5rem)] px-[var(--rfr-segmented-control-item-padding-x-sm,0.625rem)] text-[length:var(--rfr-segmented-control-item-font-size-sm,var(--font-size-xs,0.75rem))]',
-      md: 'h-[var(--rfr-segmented-control-item-height,2rem)] px-[var(--rfr-segmented-control-item-padding-x,0.75rem)] text-[length:var(--rfr-segmented-control-item-font-size,var(--font-size-sm,0.875rem))]',
+      sm: 'h-[var(--rfr-segmented-control-item-height-sm,1.5rem)] px-[var(--rfr-segmented-control-item-padding-x-sm,0.625rem)] text-[length:var(--rfr-segmented-control-item-font-size-sm,var(--font-size-xs,0.75rem))] [:where(&_svg:not([width]))]:size-[var(--rfr-segmented-control-item-icon-size-sm,0.875rem)]',
+      md: 'h-[var(--rfr-segmented-control-item-height,2rem)] px-[var(--rfr-segmented-control-item-padding-x,0.75rem)] text-[length:var(--rfr-segmented-control-item-font-size,var(--font-size-sm,0.875rem))] [:where(&_svg:not([width]))]:size-[var(--rfr-segmented-control-item-icon-size,1rem)]',
     },
     state: {
       checked: 'border-[color:var(--rfr-segmented-control-item-border-checked,hsl(var(--border)))] bg-[var(--rfr-segmented-control-item-bg-checked,var(--segmented-control-raised,hsl(var(--background))))] text-[color:var(--rfr-segmented-control-item-fg-checked,hsl(var(--foreground)))] [box-shadow:var(--rfr-segmented-control-item-shadow-checked,var(--shadow-sm))]',

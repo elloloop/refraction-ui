@@ -31,6 +31,10 @@ describe('micLevelToBars', () => {
     expect(micLevelToBars(-0.3, 8)).toBe(0)
   })
 
+  it('returns 0 for a level that is not a number', () => {
+    expect(micLevelToBars(Number.NaN, 8)).toBe(0)
+  })
+
   it('returns 0 when barCount is 0', () => {
     expect(micLevelToBars(0.8, 0)).toBe(0)
   })

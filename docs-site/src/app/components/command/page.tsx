@@ -18,7 +18,7 @@ const commandProps = [
     name: 'onOpenChange',
     type: '(open: boolean) => void',
     description:
-      'Called with `false` when Escape is pressed, so that you can put the palette away. In Astro, listen for `rfr-command-close`.',
+      'Called with `false` when Escape is pressed, so that you can put the palette away. Without it, Escape is for what the palette stands in, such as a dialog. In Astro, listen for `rfr-command-close`, and call `preventDefault()` on it to keep that open.',
   },
   {
     name: 'open',
@@ -30,7 +30,12 @@ const commandProps = [
 ]
 
 const inputProps = [
-  { name: 'placeholder', type: 'string', description: 'Shown while the field is empty.' },
+  {
+    name: 'placeholder',
+    type: 'string',
+    default: "'Type a command or search...'",
+    description: 'Shown while the field is empty.',
+  },
   {
     name: 'aria-label',
     type: 'string',
@@ -74,7 +79,7 @@ const usageCode = `import {
   CommandItem,
   CommandList,
   CommandSeparator,
-  menuShortcutClass,
+  CommandShortcut,
 } from '@refraction-ui/react'
 import { Copy, Pencil, Settings } from 'lucide-react'
 
@@ -94,12 +99,12 @@ export function DocumentCommands({ onRename, onDuplicate, onOpenSettings }: Docu
           <CommandItem value="Rename" onSelect={onRename}>
             <Pencil />
             Rename
-            <span className={menuShortcutClass}>⌘R</span>
+            <CommandShortcut>⌘R</CommandShortcut>
           </CommandItem>
           <CommandItem value="Duplicate" onSelect={onDuplicate}>
             <Copy />
             Duplicate
-            <span className={menuShortcutClass}>⌘D</span>
+            <CommandShortcut>⌘D</CommandShortcut>
           </CommandItem>
         </CommandGroup>
         <CommandSeparator />
@@ -123,6 +128,7 @@ import {
   CommandItem,
   CommandList,
   CommandSeparator,
+  CommandShortcut,
 } from '@refraction-ui/astro'
 ---
 
@@ -131,7 +137,10 @@ import {
   <CommandList>
     <CommandEmpty>No results found.</CommandEmpty>
     <CommandGroup heading="Document">
-      <CommandItem value="rename">Rename</CommandItem>
+      <CommandItem value="rename">
+        Rename
+        <CommandShortcut>⌘R</CommandShortcut>
+      </CommandItem>
       <CommandItem value="duplicate">Duplicate</CommandItem>
     </CommandGroup>
     <CommandSeparator />
@@ -210,7 +219,12 @@ export default function CommandPage() {
             <kbd className="font-sans font-medium text-foreground">↑</kbd> and{' '}
             <kbd className="font-sans font-medium text-foreground">↓</kbd> move through the rows, pass over disabled ones
             and go round at the ends. <kbd className="font-sans font-medium text-foreground">Enter</kbd> chooses and{' '}
-            <kbd className="font-sans font-medium text-foreground">Esc</kbd> asks to close.
+            <kbd className="font-sans font-medium text-foreground">Esc</kbd> asks to close. With a modifier held, or
+            while a word is being composed in Japanese or Chinese, these keys are the field&apos;s.
+          </li>
+          <li>
+            When a search finds nothing, the text of <code className={code}>CommandEmpty</code> is read out. With{' '}
+            <code className={code}>aria-live=&quot;off&quot;</code> it is not, for a page that says so itself.
           </li>
         </ul>
       </section>
@@ -239,8 +253,9 @@ export default function CommandPage() {
         <PropsTable props={itemProps} />
         <p className="text-sm text-muted-foreground">
           <code className={code}>CommandList</code>, <code className={code}>CommandEmpty</code> and{' '}
-          <code className={code}>CommandSeparator</code> take the props of a <code className={code}>div</code>. The line
-          between groups goes away while somebody searches.
+          <code className={code}>CommandSeparator</code> take the props of a <code className={code}>div</code>, and{' '}
+          <code className={code}>CommandShortcut</code>, the keys at the end of a row, those of a{' '}
+          <code className={code}>span</code>. The line between groups goes away while somebody searches.
         </p>
       </section>
     </div>

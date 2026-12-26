@@ -132,11 +132,20 @@ the real IME, not an integration test that merely injects Dart editing values.
 `RefractionComposer.onImagesPasted` enables image paste. Its host stages the
 images in its existing upload workflow; this component never submits, uploads,
 or retains clipboard bytes. `onPasteError` reports causes and the localized
-`strings.pasteFailedNotice` displays a failure. `clipboardReader` is an injectable
-native reader for tests. With no callback, existing text paste is unchanged.
+`strings.pasteFailedNotice` displays a failure. With no callback, existing text
+paste is unchanged. What reads the clipboard depends on where the app runs:
 
-Desktop Cmd+V/Ctrl+V uses Flutter's overridable `PasteTextIntent`. Flutter's
-context toolbar adds Paste even when an image-only clipboard has no text. Web
+- **Browser**: the `paste` event of the page, in `composer_clipboard_browser_web.dart`.
+  It needs no package.
+- **Elsewhere**: the composer's `clipboardReader`, else `RefractionRichClipboard.instance`,
+  which an app sets once. `RefractionSuperClipboard` in the package
+  `refraction_ui_clipboard` (`../flutter_clipboard`) is one, with `super_clipboard`.
+- **Elsewhere with neither**: Flutter's own `Clipboard`, which has plain text only.
+  Paste is in the context menu when there is text. Pasting an image does nothing,
+  and a debug build prints once per composer how to add the package.
+
+Desktop Cmd+V/Ctrl+V uses Flutter's overridable `PasteTextIntent`. With a reader
+for images, the context toolbar has Paste even when an image-only clipboard has no text. Web
 uses the user-triggered ClipboardEvent reader rather than polling or requesting
 asynchronous browser clipboard permission. Text goes through the existing
 EditableText input formatter/selection/undo path, including mixed text+images.
@@ -148,44 +157,37 @@ Unsupported formats do not stage. A read or size failure rejects the whole paste
 transaction, retains the draft, and displays the error; retry is a new gesture.
 Individual images are bounded at 100 MiB while streaming, before host validation.
 
-Flutter's first-party Clipboard API only exposes text. `super_clipboard` (above 0.9.1, below 0.11.0)
-is a necessary documented third-party dependency from Superlist, isolated in
-`composer_clipboard.dart`. It supplies OS format conversion and browser paste
-readers across macOS, Windows, Linux, iOS, Android and web. It uses native Rust
-through `super_native_extensions` and may download precompiled binaries or build
-with installed rustup; native build prerequisites must be provisioned by the
-consumer's standard pipeline. API availability and OS source formats vary;
-Windows/Linux multiple items have platform restrictions. This is not a promise
-that every software keyboard exposes image paste, or that arbitrary HTML image
-URLs/files/HEIC formats are read. Android keyboard content insertion is separate
-from a clipboard gesture and is not implemented here.
+Flutter's first-party Clipboard API only exposes text, up to Flutter 3.47.
+`TextField.contentInsertionConfiguration` takes images that an Android keyboard
+inserts, which is not a paste, and is not used here. This is not a promise that
+every software keyboard exposes image paste, or that arbitrary HTML image
+URLs/files/HEIC formats are read. OS source formats vary, and Windows/Linux
+multiple items have platform restrictions.
 
-Tests: `composer_clipboard_reader_test.dart` exercises format precedence,
-multiple/mixed payloads, unsupported formats, bounded reads and errors;
-`composer_clipboard_test.dart` checks staging without submit, selection/input
-retention and late-read cleanup. Browser tests exercise actual Chromium keyboard
-paste of a generated PNG and browser ClipboardEvent mixed payloads at 390, 768,
-1280px, including real editor undo. The isolated harness stages fixture chips
-with no transport. `example/integration_test/clipboard_image_test.dart` also exercises native macOS
-PNG reading through the real plugin and keyboard paste action, retaining draft
-and focus. Run it with `flutter test integration_test/clipboard_image_test.dart
--d macos` from example (it writes a generated PNG to the OS clipboard). The iOS 26.5 simulator fixture uses the actual plugin and an image-only context
-Paste button, retaining draft and keyboard focus. The context toolbar belongs
-to the composer tap region so tapping Paste is never an outside dismissal. The
-local Xcode 27 macOS run used a temporary unsigned arm64/macOS12 compiler config and disabled
-experimental Swift Package Manager; no application deployment floor changed.
-The host GitHub SSH rewrite initially blocked the plugin's public `mime_guess`
-Rust patch; process-local `GIT_CONFIG_GLOBAL=/dev/null`, `GIT_CONFIG_NOSYSTEM=1`,
-`CARGO_NET_GIT_FETCH_WITH_CLI=true` allowed its existing HTTPS URL. No user Git
-setting or dependency source was changed. The iOS run used a temporary unsigned
-arm64/iOS15 compiler config; the example's older deployment targets are refused
-by Xcode 27, and no app support floor was changed in this feature. Windows, Linux,
-Android and mobile Safari clipboard behavior remain unverified; desktop responsive tests do not establish mobile OS support.
+`refraction_ui` has no plugin and no native code, so that an app builds without a
+Rust toolchain: `test/no_native_code_test.dart` fails when a dependency brings one.
 
-`test-matrix-flutter-native` builds a generated consuming app for Android, Linux
-and Windows. It imports the public composer and clipboard API and uses the actual
-native dependency graph, including Cargokit. These are build gates, not clipboard
-interaction claims; require all three jobs green before tagging this feature.
+Tests in this package: `composer_clipboard_test.dart` checks staging without submit,
+selection/input retention and late-read cleanup, and the composer with and without a
+`RefractionRichClipboard`. Browser tests exercise actual Chromium keyboard paste of a
+generated PNG and browser ClipboardEvent mixed payloads at 390, 768, 1280px, including
+real editor undo, several files and the size limit. The isolated harness stages fixture
+chips with no transport.
+
+Tests in `../flutter_clipboard`: `test/super_clipboard_test.dart` exercises format
+precedence, multiple/mixed payloads, unsupported formats, bounded reads and errors.
+`example/integration_test/clipboard_image_test.dart` reads a real PNG through the plugin,
+with the keyboard on a desktop and an image-only context Paste button on a phone,
+retaining draft and focus. Its example's README says how to run it; it writes a generated
+PNG to the OS clipboard. It has been run on macOS and the iOS 26.5 simulator, when it was
+part of this package. Windows, Linux, Android and mobile Safari clipboard behavior remain
+unverified; desktop responsive tests do not establish mobile OS support.
+
+`test-matrix-flutter-native` builds that example for Android, Linux and Windows with
+the actual native dependency graph. On Android and Linux it then takes Rust off the
+machine and builds an app that has `refraction_ui` alone. These are build gates, not
+clipboard interaction claims; require all three jobs green before tagging a release of
+either package.
 
 ## Stacked composer surface and icon menus
 
@@ -201,17 +203,6 @@ not invoke editor shortcuts. A narrow toolbar test forces actions onto multiple
 rows while its primary action remains separate. Fixed default and stacked cases
 verify editor continuity within each layout, not dynamic switching between them.
 The multiline docs use case consumes the same shared stacked-layout widgets.
-
-### Android build toolchain compatibility
-
-Refraction 0.52 requires Flutter 3.44+ and allows Superlist releases above 0.9.1 and below 0.11.0, which includes the 0.10.0 prereleases.
-Its native hooks replace Cargokit, whose Project.exec call was removed in Gradle 9.
-The native Android smoke gate pins Flutter 3.47.5; Linux and Windows use stable
-Flutter. Consumers on Flutter 3.38.3 must stay on Refraction 0.50 until upgraded.
-The upstream prerelease also widens device_info_plus compatibility so clipboard
-images and current official LiveKit SDKs can coexist. Because this is a prerelease,
-the widget, browser clipboard and native build gates must pass before publishing.
-No dependency override, package-cache patch or error suppression is used.
 
 ### Browser selection synchronization
 

@@ -107,15 +107,18 @@ void main() {
     await tester.tap(find.text('Online'));
     expect(presses, 1);
 
-    Container block() => tester.widget(
-      find
-          .ancestor(of: find.text('Online'), matching: find.byType(Container))
-          .first,
-    );
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
+    final ring = tester
+        .widgetList<DecoratedBox>(
+          find.ancestor(
+            of: find.text('Online'),
+            matching: find.byType(DecoratedBox),
+          ),
+        )
+        .firstWhere((box) => box.position == DecorationPosition.foreground);
     expect(
-      (block().foregroundDecoration! as BoxDecoration).border!.top.color,
+      (ring.decoration as BoxDecoration).border!.top.color,
       theme.colors.ring,
     );
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -125,8 +128,13 @@ void main() {
     await mouse.addPointer(location: Offset.zero);
     addTearDown(mouse.removePointer);
     await mouse.moveTo(tester.getCenter(find.text('Online')));
-    await tester.pump();
-    expect((block().decoration! as BoxDecoration).color, theme.colors.accent);
+    await tester.pumpAndSettle();
+    final block = tester.widget<Container>(
+      find
+          .ancestor(of: find.text('Online'), matching: find.byType(Container))
+          .first,
+    );
+    expect((block.decoration! as BoxDecoration).color, theme.colors.muted);
     semantics.dispose();
   });
 
@@ -197,6 +205,43 @@ void main() {
     );
     expect(bar(tester).color, blue);
     expect(bar(tester).border!.bottom.color, red);
+  });
+
+  testWidgets('a theme sets the height that panes share, and one bar its own', (
+    tester,
+  ) async {
+    const themed = RefractionPaneHeaderStyle(height: 60);
+    await tester.pumpWidget(
+      styled(const RefractionPaneHeader(title: Text('A')), themed),
+    );
+    expect(height(tester), 60);
+    await tester.pumpWidget(
+      styled(const RefractionPaneHeader(title: Text('A'), height: 48), themed),
+    );
+    expect(height(tester), 48);
+  });
+
+  testWidgets('has the lines of the web, and a style sets the time of a fill', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(
+        RefractionPaneHeader(
+          title: const Text('A'),
+          subtitle: const Text('b'),
+          onTitlePressed: () {},
+          style: const RefractionPaneHeaderStyle(
+            duration: Duration(milliseconds: 40),
+          ),
+        ),
+      ),
+    );
+    expect(tester.getSize(find.text('A')).height, 20);
+    expect(tester.getSize(find.text('b')).height, 16);
+    expect(
+      tester.widget<AnimatedContainer>(find.byType(AnimatedContainer)).duration,
+      const Duration(milliseconds: 40),
+    );
   });
 
   testWidgets('a title stands on one line whether it is a button or not', (

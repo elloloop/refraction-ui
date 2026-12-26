@@ -19,6 +19,7 @@ export const footerTokens: TokenContract = {
     'padding-y': { variable: '--rfr-footer-padding-y', fallback: '2rem', description: 'Room above and below' },
     gap: { variable: '--rfr-footer-gap', fallback: '2rem', description: 'Room between columns, and between them and the last row' },
     'column-width': { variable: '--rfr-footer-column-width', fallback: '10rem', description: 'Least width of a column; two always fit side by side' },
+    'icon-size': { variable: '--rfr-footer-icon-size', fallback: '1.25rem', description: 'Size of an icon among the social links' },
     duration: { variable: '--rfr-footer-duration', fallback: 'var(--transition-duration,150ms)', description: 'Time a change of colour takes' },
   },
 }
@@ -55,4 +56,4 @@ export const footerBottomVariants = cva({
   defaultVariants: { divided: 'false' },
 })
 
-export const footerSocialClass = 'flex flex-wrap items-center gap-x-5 gap-y-3 [&_svg]:size-5'
+export const footerSocialClass = 'flex flex-wrap items-center gap-x-5 gap-y-3 [&_svg]:size-[var(--rfr-footer-icon-size,1.25rem)]'

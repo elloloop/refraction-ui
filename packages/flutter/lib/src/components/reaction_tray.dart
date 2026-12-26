@@ -55,6 +55,15 @@ class RefractionReactionTrayStyle
   /// The room between the reactions.
   final double? gap;
 
+  /// The width and height of a reaction, at least 44.
+  final double? cellSize;
+
+  /// How large a glyph is drawn.
+  final double? glyphSize;
+
+  /// The size of the arrow that shows the rest.
+  final double? iconSize;
+
   /// The fill of a reaction that is the reader's.
   final Color? selectedBackground;
 
@@ -71,6 +80,9 @@ class RefractionReactionTrayStyle
   const RefractionReactionTrayStyle({
     this.menu,
     this.gap,
+    this.cellSize,
+    this.glyphSize,
+    this.iconSize,
     this.selectedBackground,
     this.selectedHoverBackground,
     this.selectedBorderColor,
@@ -83,6 +95,9 @@ class RefractionReactionTrayStyle
     return RefractionReactionTrayStyle(
       menu: menu?.merge(other.menu) ?? other.menu,
       gap: gap ?? other.gap,
+      cellSize: cellSize ?? other.cellSize,
+      glyphSize: glyphSize ?? other.glyphSize,
+      iconSize: iconSize ?? other.iconSize,
       selectedBackground: selectedBackground ?? other.selectedBackground,
       selectedHoverBackground:
           selectedHoverBackground ?? other.selectedHoverBackground,
@@ -130,11 +145,13 @@ class RefractionReactionTray extends StatefulWidget {
   /// The name of that button while the rest are shown.
   final String fewerLabel;
 
-  /// The width and height of a reaction, at least 44.
-  final double cellSize;
+  /// The width and height of a reaction, at least 44. Defaults to that of the
+  /// [style], and then to 44.
+  final double? cellSize;
 
-  /// How large a glyph is drawn.
-  final double glyphSize;
+  /// How large a glyph is drawn, never larger than its cell. Defaults to that
+  /// of the [style], and then to 24.
+  final double? glyphSize;
 
   /// Whether the first reaction takes the focus.
   final bool autofocus;
@@ -155,14 +172,19 @@ class RefractionReactionTray extends StatefulWidget {
     this.initiallyExpanded = false,
     this.moreLabel = 'More reactions',
     this.fewerLabel = 'Fewer reactions',
-    this.cellSize = 44,
-    this.glyphSize = 24,
+    this.cellSize,
+    this.glyphSize,
     this.autofocus = false,
     this.semanticLabel = 'Reactions',
     this.style,
   }) : assert(inlineCount >= 0, 'inlineCount must not be negative'),
-       assert(cellSize >= 44, 'a finger needs 44 pixels'),
-       assert(glyphSize > 0 && glyphSize <= cellSize, 'glyphs fit in a cell');
+       assert(
+         cellSize == null || cellSize >= _leastCell,
+         'a finger needs 44 pixels',
+       ),
+       assert(glyphSize == null || glyphSize > 0, 'a glyph has a size');
+
+  static const _leastCell = 44.0;
 
   @override
   State<RefractionReactionTray> createState() => _RefractionReactionTrayState();
@@ -206,11 +228,15 @@ class _RefractionReactionTrayState extends State<RefractionReactionTray> {
     final style = RefractionComponentStyle.resolve(context, widget.style);
     final look = MenuLook.of(context, style?.menu);
     final gap = style?.gap ?? look.theme.spacingXs;
+    final cellSize = math.max(
+      RefractionReactionTray._leastCell,
+      widget.cellSize ?? style?.cellSize ?? 0,
+    );
     final edges = look.padding.horizontal + 2 * look.borderWidth;
     return LayoutBuilder(
       builder: (context, constraints) {
         final total = widget.options.length;
-        final step = widget.cellSize + gap;
+        final step = cellSize + gap;
         final fit = constraints.hasBoundedWidth
             ? math.max(1, (constraints.maxWidth - edges + gap) ~/ step)
             : total + 1;
@@ -222,12 +248,12 @@ class _RefractionReactionTrayState extends State<RefractionReactionTray> {
         final overflow = inline < total;
         final columns = math.max(1, overflow ? inline + 1 : inline);
         Widget option(RefractionReactionOption option, FocusNode node) =>
-            _option(option, node, look, style);
+            _option(option, node, look, style, cellSize);
         final cells = <Widget Function(FocusNode)>[
           for (final each in widget.options.take(inline))
             (node) => option(each, node),
           if (overflow) ...[
-            (node) => _toggle(inline, node, look),
+            (node) => _toggle(inline, node, look, style, cellSize),
             if (_expanded)
               for (final each in widget.options.skip(inline))
                 (node) => option(each, node),
@@ -285,6 +311,7 @@ class _RefractionReactionTrayState extends State<RefractionReactionTray> {
   }
 
   Widget _cell({
+    required double size,
     required String label,
     required FocusNode focusNode,
     required VoidCallback onPressed,
@@ -309,8 +336,8 @@ class _RefractionReactionTrayState extends State<RefractionReactionTray> {
           child: AnimatedContainer(
             duration: motionOf(context),
             curve: look.theme.motionCurve,
-            width: widget.cellSize,
-            height: widget.cellSize,
+            width: size,
+            height: size,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: hovered
@@ -340,14 +367,20 @@ class _RefractionReactionTrayState extends State<RefractionReactionTray> {
     FocusNode node,
     MenuLook look,
     RefractionReactionTrayStyle? style,
+    double cellSize,
   ) {
     final theme = look.theme;
+    final glyphSize = math.min(
+      cellSize,
+      widget.glyphSize ?? style?.glyphSize ?? 24,
+    );
     final selected = option.isActive;
     Color tint(double alpha) => Color.alphaBlend(
       theme.colors.primary.withValues(alpha: alpha),
       look.background,
     );
     return _cell(
+      size: cellSize,
       label: option.label,
       focusNode: node,
       onPressed: () => _select(option),
@@ -376,11 +409,11 @@ class _RefractionReactionTrayState extends State<RefractionReactionTray> {
           // The cell has one size, so the glyph has one as well.
           child: MediaQuery.withNoTextScaling(
             child: IconTheme.merge(
-              data: IconThemeData(size: widget.glyphSize, color: ink),
+              data: IconThemeData(size: glyphSize, color: ink),
               child: DefaultTextStyle(
                 style: theme.textStyle.copyWith(
                   color: ink,
-                  fontSize: widget.glyphSize,
+                  fontSize: glyphSize,
                   height: 1,
                 ),
                 child: option.glyph,
@@ -392,7 +425,14 @@ class _RefractionReactionTrayState extends State<RefractionReactionTray> {
     );
   }
 
-  Widget _toggle(int index, FocusNode node, MenuLook look) => _cell(
+  Widget _toggle(
+    int index,
+    FocusNode node,
+    MenuLook look,
+    RefractionReactionTrayStyle? style,
+    double cellSize,
+  ) => _cell(
+    size: cellSize,
     label: _expanded ? widget.fewerLabel : widget.moreLabel,
     focusNode: node,
     onPressed: () => setState(() {
@@ -407,7 +447,7 @@ class _RefractionReactionTrayState extends State<RefractionReactionTray> {
       curve: look.theme.motionCurve,
       child: Icon(
         Icons.keyboard_arrow_down,
-        size: 20,
+        size: style?.iconSize ?? 20,
         color: hovered ? look.activeForeground : look.iconColor,
       ),
     ),

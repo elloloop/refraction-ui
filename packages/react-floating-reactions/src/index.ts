@@ -8,4 +8,4 @@ export {
   type FloatingReaction,
 } from './floating-reactions.js'
 
-export { floatingReactionsTokens, floatingReactionsVariants } from '@refraction-ui/floating-reactions'
+export { REACTION_LIFETIME_MS, floatingReactionsTokens, floatingReactionsVariants } from '@refraction-ui/floating-reactions'

@@ -21,7 +21,7 @@ afterEach(() => {
 describe('MediaFrame (SSR)', () => {
   it('renders its media, a caption and its orientation', () => {
     const html = render({
-      ratio: '9:16',
+      aspectRatio: '9:16',
       label: '1080×1920',
       children: <img alt="poster" src="poster.png" />,
     })
@@ -48,10 +48,15 @@ describe('MediaFrame (SSR)', () => {
   })
 
   it('puts the caption in the requested logical corner', () => {
-    const html = render({ label: '00:09', labelPosition: 'bottom-end' })
+    const html = render({ label: '00:09', labelAlignment: 'bottom-end' })
     const caption = tag(html, 'media-frame-label')
-    expect(caption).toContain('bottom-1.5')
-    expect(caption).toContain('end-1.5')
+    expect(caption).toContain(' bottom-[var(--rfr-media-frame-label-inset,')
+    expect(caption).toContain(' end-[var(--rfr-media-frame-label-inset,')
+  })
+
+  it('still takes ratio and labelPosition', () => {
+    const html = render({ ratio: '16:9', label: '00:09', labelPosition: 'bottom-end' })
+    expect(html).toBe(render({ aspectRatio: '16:9', label: '00:09', labelAlignment: 'bottom-end' }))
   })
 
   it('applies the tertiary tone to the frame and the caption', () => {
@@ -62,7 +67,7 @@ describe('MediaFrame (SSR)', () => {
 
   it('merges className and style and passes other attributes through', () => {
     const html = render({
-      ratio: 2,
+      aspectRatio: 2,
       className: 'w-60 rounded-lg',
       style: { maxHeight: 200 },
       'aria-label': 'Preview',
@@ -76,15 +81,15 @@ describe('MediaFrame (SSR)', () => {
   })
 
   it('lets a style override the computed aspect ratio', () => {
-    const root = tag(render({ ratio: 2, style: { aspectRatio: 'auto' } }), 'media-frame')
+    const root = tag(render({ aspectRatio: 2, style: { aspectRatio: 'auto' } }), 'media-frame')
     expect(root).toContain('aspect-ratio:auto')
     expect(root).not.toContain('aspect-ratio:2')
   })
 
   it('warns once and falls back to a square for an unusable ratio', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const html = render({ ratio: '16:0' as MediaFrameProps['ratio'] })
-    render({ ratio: '0:0' as MediaFrameProps['ratio'] })
+    const html = render({ aspectRatio: '16:0' as MediaFrameProps['aspectRatio'] })
+    render({ aspectRatio: '0:0' as MediaFrameProps['aspectRatio'] })
     expect(tag(html, 'media-frame')).toContain('aspect-ratio:1')
     expect(warn).toHaveBeenCalledTimes(1)
     expect(String(warn.mock.calls[0][0])).toContain('react-media-frame/invalid-ratio')
@@ -92,7 +97,7 @@ describe('MediaFrame (SSR)', () => {
 
   it('does not warn for a usable ratio', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    render({ ratio: '4 / 3' })
+    render({ aspectRatio: '4 / 3' })
     expect(warn).not.toHaveBeenCalled()
   })
 })

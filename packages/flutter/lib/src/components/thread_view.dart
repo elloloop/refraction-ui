@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 
 import '../internal/focus_ring.dart';
 import '../internal/pressable.dart';
+import '../internal/shown_on_hover.dart';
 import '../internal/time_text.dart';
 import '../theme/hsl_color.dart';
 import '../theme/refraction_component_style.dart';
@@ -13,6 +13,7 @@ import 'button.dart';
 import 'chat_bubble.dart';
 import 'reaction_bar.dart';
 
+/// Who wrote a message of a [RefractionThreadView].
 class RefractionThreadMessageAuthor {
   final String id;
   final String name;
@@ -25,9 +26,12 @@ class RefractionThreadMessageAuthor {
   });
 }
 
+/// A reaction to a message of a [RefractionThreadView].
 class RefractionThreadMessageReaction {
   final String emoji;
   final int count;
+
+  /// Whether the reader is among the people who reacted.
   final bool userReacted;
 
   const RefractionThreadMessageReaction({
@@ -37,11 +41,16 @@ class RefractionThreadMessageReaction {
   });
 }
 
+/// A file of a message of a [RefractionThreadView].
 class RefractionThreadMessageAttachment {
   final String id;
   final String name;
   final String url;
+
+  /// Its MIME type. An `image/…` is shown as a picture.
   final String type;
+
+  /// In bytes; shown beside the name.
   final int? size;
 
   const RefractionThreadMessageAttachment({
@@ -53,6 +62,7 @@ class RefractionThreadMessageAttachment {
   });
 }
 
+/// A message of a [RefractionThreadView].
 class RefractionThreadMessageData {
   final String id;
   final RefractionThreadMessageAuthor author;
@@ -77,6 +87,9 @@ class RefractionThreadMessageData {
 
 typedef ThreadReplyCallback = void Function(String messageId);
 typedef ThreadReactionCallback = void Function(String messageId, String emoji);
+typedef ThreadAttachmentCallback = void Function(
+  RefractionThreadMessageAttachment attachment,
+);
 
 /// The look of a [RefractionThreadView].
 ///
@@ -86,6 +99,9 @@ typedef ThreadReactionCallback = void Function(String messageId, String emoji);
 /// theme's tokens.
 class RefractionThreadViewStyle
     extends RefractionComponentStyle<RefractionThreadViewStyle> {
+  /// The room between messages.
+  final double? messageGap;
+
   /// The fill of a message under the pointer.
   final Color? hoverBackground;
 
@@ -129,8 +145,12 @@ class RefractionThreadViewStyle
   /// The focus ring of the number of answers.
   final Color? focusRingColor;
 
+  /// How long a change of colour takes.
+  final Duration? duration;
+
   /// Creates a style. Everything is optional.
   const RefractionThreadViewStyle({
+    this.messageGap,
     this.hoverBackground,
     this.borderRadius,
     this.padding,
@@ -145,12 +165,14 @@ class RefractionThreadViewStyle
     this.repliesStyle,
     this.replyButton,
     this.focusRingColor,
+    this.duration,
   });
 
   @override
   RefractionThreadViewStyle merge(RefractionThreadViewStyle? other) {
     if (other == null) return this;
     return RefractionThreadViewStyle(
+      messageGap: messageGap ?? other.messageGap,
       hoverBackground: hoverBackground ?? other.hoverBackground,
       borderRadius: borderRadius ?? other.borderRadius,
       padding: padding ?? other.padding,
@@ -165,16 +187,40 @@ class RefractionThreadViewStyle
       repliesStyle: other.repliesStyle?.merge(repliesStyle) ?? repliesStyle,
       replyButton: replyButton?.merge(other.replyButton) ?? other.replyButton,
       focusRingColor: focusRingColor ?? other.focusRingColor,
+      duration: duration ?? other.duration,
     );
   }
 }
 
 /// A list of messages with their reactions, files and answers. The answers to a
 /// message are folded away until its count is pressed.
+///
+/// ```dart
+/// RefractionThreadView(
+///   messages: messages,
+///   currentUserId: me.id,
+///   onReact: toggleReaction,
+///   onReply: openComposer,
+/// )
+/// ```
 class RefractionThreadView extends StatelessWidget {
+  /// The messages, the oldest first.
   final List<RefractionThreadMessageData> messages;
+
+  /// Called when Reply is pressed on a message. Without it there is no Reply
+  /// button.
   final ThreadReplyCallback? onReply;
+
+  /// Called when a reaction is pressed, to add or take back the reader's own.
+  /// Without it the reactions are shown only.
   final ThreadReactionCallback? onReact;
+
+  /// Called when an attachment is pressed, to open it. Without it attachments
+  /// are shown only.
+  final ThreadAttachmentCallback? onAttachmentTap;
+
+  /// Who is reading. A screen reader hears "(you)" after the name on their own
+  /// messages.
   final String? currentUserId;
 
   /// The look of this one thread. What it leaves out comes from the
@@ -186,6 +232,7 @@ class RefractionThreadView extends StatelessWidget {
     required this.messages,
     this.onReply,
     this.onReact,
+    this.onAttachmentTap,
     this.currentUserId,
     this.style,
   });
@@ -197,35 +244,39 @@ class RefractionThreadView extends StatelessWidget {
     }
 
     final style = RefractionComponentStyle.resolve(context, this.style);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (final message in messages)
-          _ThreadMessageNode(
-            key: ValueKey(message.id),
-            message: message,
-            onReply: onReply,
-            onReact: onReact,
-            style: style,
-          ),
-      ],
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      label: 'Message thread',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        spacing:
+            style?.messageGap ?? RefractionTheme.of(context).data.spacingXs,
+        children: [
+          for (final message in messages)
+            _ThreadMessageNode(
+              key: ValueKey(message.id),
+              message: message,
+              thread: this,
+              style: style,
+            ),
+        ],
+      ),
     );
   }
 }
 
 class _ThreadMessageNode extends StatefulWidget {
   final RefractionThreadMessageData message;
-  final ThreadReplyCallback? onReply;
-  final ThreadReactionCallback? onReact;
+  final RefractionThreadView thread;
   final RefractionThreadViewStyle? style;
   final int depth;
 
   const _ThreadMessageNode({
     super.key,
     required this.message,
-    required this.onReply,
-    required this.onReact,
+    required this.thread,
     required this.style,
     this.depth = 0,
   });
@@ -244,8 +295,7 @@ class _ThreadMessageNodeState extends State<_ThreadMessageNode> {
   Widget build(BuildContext context) {
     final theme = RefractionTheme.of(context).data;
     final RefractionThemeData(:colors, resolvedTypography: type) = theme;
-    final style = widget.style;
-    final message = widget.message;
+    final _ThreadMessageNode(:style, :message, :thread) = widget;
     final replies = message.replies ?? const [];
     final attachments = message.attachments ?? const [];
     final reactions = message.reactions ?? const [];
@@ -264,6 +314,11 @@ class _ThreadMessageNodeState extends State<_ThreadMessageNode> {
         .copyWith(color: colors.foreground)
         .merge(style?.textStyle);
 
+    final time = formatTime(
+      message.timestamp.hour * 60 + message.timestamp.minute,
+      use24Hour: false,
+    );
+
     final avatarSize = style?.avatar?.size ?? _avatarSize;
     final gap = style?.gap ?? theme.spacingMd;
     // An answer's face stands under the words it answers.
@@ -276,140 +331,145 @@ class _ThreadMessageNodeState extends State<_ThreadMessageNode> {
           1 => indent,
           _ => indent / 2,
         },
-        top: 2,
-        bottom: 2,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
+        spacing: style?.messageGap ?? theme.spacingXs,
         children: [
           MouseRegion(
             onEnter: (_) => setState(() => _hovered = true),
             onExit: (_) => setState(() => _hovered = false),
-            child: AnimatedContainer(
-              duration: motionOf(context),
-              curve: theme.motionCurve,
-              padding:
-                  style?.padding ??
-                  EdgeInsets.symmetric(
-                    horizontal: theme.spacingLg,
-                    vertical: theme.spacingSm,
-                  ),
-              decoration: BoxDecoration(
-                color: _hovered ? hoverFill : hoverFill.withValues(alpha: 0),
-                borderRadius:
-                    style?.borderRadius ??
-                    BorderRadius.circular(theme.radiusMd),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: gap,
-                children: [
-                  // The name beside it says the same.
-                  ExcludeSemantics(
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: RefractionAvatar(
-                        imageUrl: message.author.avatarUrl,
-                        fallbackText: message.author.name.characters
-                            .take(1)
-                            .toString(),
-                        size: avatarSize,
-                        style: style?.avatar,
+            child: Semantics(
+              container: true,
+              explicitChildNodes: true,
+              label:
+                  'Message from ${message.author.name}'
+                  '${message.author.id == thread.currentUserId ? ' (you)' : ''}'
+                  ' at $time',
+              child: AnimatedContainer(
+                duration: motionOf(context, style?.duration),
+                curve: theme.motionCurve,
+                padding:
+                    style?.padding ??
+                    EdgeInsets.symmetric(
+                      horizontal: theme.spacingLg,
+                      vertical: theme.spacingSm,
+                    ),
+                decoration: BoxDecoration(
+                  color: _hovered ? hoverFill : hoverFill.withValues(alpha: 0),
+                  borderRadius:
+                      style?.borderRadius ??
+                      BorderRadius.circular(theme.radiusMd),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: gap,
+                  children: [
+                    // The name beside it says the same.
+                    ExcludeSemantics(
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: RefractionAvatar(
+                          imageUrl: message.author.avatarUrl,
+                          fallbackText: message.author.name.characters
+                              .take(1)
+                              .toString(),
+                          size: avatarSize,
+                          style: style?.avatar,
+                        ),
                       ),
                     ),
-                  ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: theme.spacingSm,
-                          children: [
-                            Expanded(
-                              child: Wrap(
-                                spacing: theme.spacingSm,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  Text(
-                                    message.author.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: text
-                                        .copyWith(fontWeight: FontWeight.w600)
-                                        .merge(style?.nameStyle),
-                                  ),
-                                  Text(
-                                    formatTime(
-                                      message.timestamp.hour * 60 +
-                                          message.timestamp.minute,
-                                      use24Hour: false,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: theme.spacingSm,
+                            children: [
+                              Expanded(
+                                child: Wrap(
+                                  spacing: theme.spacingSm,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    Text(
+                                      message.author.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: text
+                                          .copyWith(fontWeight: FontWeight.w600)
+                                          .merge(style?.nameStyle),
                                     ),
-                                    style: quiet,
-                                  ),
-                                  if (message.edited)
-                                    Text('(edited)', style: quiet),
-                                ],
+                                    Text(time, style: quiet),
+                                    if (message.edited)
+                                      Text('(edited)', style: quiet),
+                                  ],
+                                ),
+                              ),
+                              if (thread.onReply case final onReply?)
+                                _ReplyButton(
+                                  author: message.author.name,
+                                  shown: _hovered,
+                                  onPressed: () => onReply(message.id),
+                                  style: style?.replyButton,
+                                  duration: style?.duration,
+                                ),
+                            ],
+                          ),
+                          Text(message.content, style: text),
+                          for (final attachment in attachments)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: RefractionChatAttachmentView(
+                                attachment: RefractionChatAttachment(
+                                  id: attachment.id,
+                                  name: attachment.name,
+                                  url: attachment.url,
+                                  type: attachment.type,
+                                  size: attachment.size,
+                                ),
+                                onTap: thread.onAttachmentTap == null
+                                    ? null
+                                    : (_) =>
+                                          thread.onAttachmentTap!(attachment),
+                                style: style?.attachment,
                               ),
                             ),
-                            if (widget.onReply != null)
-                              _ReplyButton(
-                                author: message.author.name,
-                                shown: _hovered,
-                                onPressed: () => widget.onReply!(message.id),
-                                style: style?.replyButton,
-                              ),
-                          ],
-                        ),
-                        Text(message.content, style: text),
-                        for (final attachment in attachments)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 6),
-                            child: RefractionChatAttachmentView(
-                              attachment: RefractionChatAttachment(
-                                id: attachment.id,
-                                name: attachment.name,
-                                url: attachment.url,
-                                type: attachment.type,
-                                size: attachment.size,
-                              ),
-                              style: style?.attachment,
+                          if (reactions.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: _reactions(context, reactions),
                             ),
-                          ),
-                        if (reactions.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 6),
-                            child: _reactions(context, reactions),
-                          ),
-                        if (replies.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: _RepliesToggle(
-                              count: replies.length,
-                              expanded: _expanded,
-                              onPressed: () =>
-                                  setState(() => _expanded = !_expanded),
-                              textStyle: type.caption
-                                  .copyWith(
-                                    color: ColorMath.readableOn(
-                                      colors.primaryText,
-                                      surfaces,
-                                    ),
-                                    fontWeight: FontWeight.w500,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  )
-                                  .merge(style?.repliesStyle),
-                              ringColor: style?.focusRingColor ?? colors.ring,
+                          if (replies.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: _RepliesToggle(
+                                count: replies.length,
+                                expanded: _expanded,
+                                onPressed: () =>
+                                    setState(() => _expanded = !_expanded),
+                                textStyle: type.caption
+                                    .copyWith(
+                                      color: ColorMath.readableOn(
+                                        colors.primaryText,
+                                        surfaces,
+                                      ),
+                                      fontWeight: FontWeight.w500,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    )
+                                    .merge(style?.repliesStyle),
+                                ringColor: style?.focusRingColor ?? colors.ring,
+                              ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -418,8 +478,7 @@ class _ThreadMessageNodeState extends State<_ThreadMessageNode> {
               _ThreadMessageNode(
                 key: ValueKey(reply.id),
                 message: reply,
-                onReply: widget.onReply,
-                onReact: widget.onReact,
+                thread: thread,
                 style: style,
                 depth: widget.depth + 1,
               ),
@@ -447,42 +506,34 @@ class _ThreadMessageNodeState extends State<_ThreadMessageNode> {
         for (final reaction in reactions)
           RefractionReaction(
             id: reaction.emoji,
-            icon: Text('${reaction.emoji} ${reaction.count}'),
-            isActive: reaction.userReacted,
+            icon: Text(reaction.emoji),
+            count: reaction.count,
+            userReacted: reaction.userReacted,
           ),
       ],
-      onReactionTapped: (emoji) =>
-          widget.onReact?.call(widget.message.id, emoji),
-      showCounts: false,
-      spacing: theme.spacingXs,
+      onToggle: widget.thread.onReact == null
+          ? null
+          : (emoji) => widget.thread.onReact!(widget.message.id, emoji),
       style: themed?.merge(small) ?? small,
     );
   }
 }
 
-/// The button that answers a message. It shows while the pointer is over the
-/// message and while it has the focus; without a mouse there is no pointer to
-/// wait for, so then it always shows.
-class _ReplyButton extends StatefulWidget {
+/// The button that answers a message.
+class _ReplyButton extends StatelessWidget {
   final String author;
   final bool shown;
   final VoidCallback onPressed;
   final RefractionButtonStyle? style;
+  final Duration? duration;
 
   const _ReplyButton({
     required this.author,
     required this.shown,
     required this.onPressed,
     required this.style,
+    required this.duration,
   });
-
-  @override
-  State<_ReplyButton> createState() => _ReplyButtonState();
-}
-
-class _ReplyButtonState extends State<_ReplyButton> {
-  final _mouse = RendererBinding.instance.mouseTracker;
-  bool _focused = false;
 
   @override
   Widget build(BuildContext context) {
@@ -492,27 +543,16 @@ class _ReplyButtonState extends State<_ReplyButton> {
       padding: EdgeInsets.symmetric(horizontal: theme.spacingSm),
       textStyle: TextStyle(fontSize: theme.resolvedTypography.caption.fontSize),
     );
-    return Focus(
-      canRequestFocus: false,
-      skipTraversal: true,
-      onFocusChange: (focused) => setState(() => _focused = focused),
-      child: ListenableBuilder(
-        listenable: _mouse,
-        builder: (context, child) => AnimatedOpacity(
-          opacity: widget.shown || _focused || !_mouse.mouseIsConnected ? 1 : 0,
-          duration: motionOf(context),
-          // Out of sight, but still there for a screen reader.
-          alwaysIncludeSemantics: true,
-          child: child,
-        ),
-        child: RefractionButton(
-          variant: RefractionButtonVariant.outline,
-          size: RefractionButtonSize.sm,
-          semanticLabel: 'Reply to ${widget.author}',
-          onPressed: widget.onPressed,
-          style: widget.style?.merge(small) ?? small,
-          child: const ExcludeSemantics(child: Text('Reply')),
-        ),
+    return ShownOnHover(
+      shown: shown,
+      duration: duration,
+      child: RefractionButton(
+        variant: RefractionButtonVariant.outline,
+        size: RefractionButtonSize.sm,
+        semanticLabel: 'Reply to $author',
+        onPressed: onPressed,
+        style: style?.merge(small) ?? small,
+        child: const ExcludeSemantics(child: Text('Reply')),
       ),
     );
   }

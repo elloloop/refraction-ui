@@ -27,13 +27,17 @@ export interface PaneHeaderProps extends Omit<React.HTMLAttributes<HTMLElement>,
   subtitle?: React.ReactNode
   /** Leading control, typically a back button. Never shrinks. */
   leading?: React.ReactNode
-  /** Avatar shown before the title; part of the title button when `onTitleTap` is set. */
+  /** Avatar shown before the title; part of the title button when `onTitleClick` is set. */
   avatar?: React.ReactNode
   /** Trailing actions (icon buttons, menus). Never shrink. */
   actions?: React.ReactNode
   /** Makes avatar + title + subtitle one button (e.g. "open details"). */
-  onTitleTap?: () => void
+  onTitleClick?: React.MouseEventHandler<HTMLButtonElement>
   /** Visually hidden description for the title button, e.g. "Show contact details". */
+  titleHint?: string
+  /** @deprecated Use `onTitleClick`. */
+  onTitleTap?: () => void
+  /** @deprecated Use `titleHint`. */
   titleTapHint?: string
   /**
    * Header height: a CSS length, or a number of pixels. Omit it to inherit the
@@ -91,7 +95,7 @@ function InteractiveTitleText({ ids, title, subtitle, hint }: TitleContentProps)
  * Renders a `<header>` with no explicit role: inside a pane's sectioning
  * element (`<section>`, `<aside>`, `<main>`…) it is a plain group, so several
  * panes never produce several `banner` landmarks. The title is a real heading
- * (`headingLevel`, default 2). With `onTitleTap` the avatar + title + subtitle
+ * (`headingLevel`, default 2). With `onTitleClick` the avatar + title + subtitle
  * become one `<button>` inside the heading — never a button nested in another
  * control — named by the title and described by the subtitle.
  */
@@ -103,7 +107,9 @@ export const PaneHeader = React.forwardRef<HTMLElement, PaneHeaderProps>(functio
     avatar,
     actions,
     onTitleTap,
+    onTitleClick = onTitleTap,
     titleTapHint,
+    titleHint = titleTapHint,
     height,
     headingLevel,
     id,
@@ -114,14 +120,14 @@ export const PaneHeader = React.forwardRef<HTMLElement, PaneHeaderProps>(functio
   ref,
 ) {
   const generatedId = React.useId()
-  const interactive = onTitleTap != null
+  const interactive = onTitleClick != null
   const api = createPaneHeader({
     baseId: id ?? generatedId,
     height,
     headingLevel,
     interactive,
     hasSubtitle: subtitle != null,
-    hasHint: Boolean(titleTapHint),
+    hasHint: Boolean(titleHint),
   })
   const Heading = api.headingTag
   const { ids } = api
@@ -144,11 +150,11 @@ export const PaneHeader = React.forwardRef<HTMLElement, PaneHeaderProps>(functio
           <button
             type="button"
             className={paneHeaderTitleBlockVariants({ interactive: 'true' })}
-            onClick={onTitleTap}
+            onClick={onTitleClick}
             {...api.titleButtonAriaProps}
           >
             {avatarSlot}
-            <InteractiveTitleText ids={ids} title={title} subtitle={subtitle} hint={titleTapHint} />
+            <InteractiveTitleText ids={ids} title={title} subtitle={subtitle} hint={titleHint} />
           </button>
         </Heading>
       ) : (

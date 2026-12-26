@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  countReactionTrayFit,
   createReactionTray,
   buildReactionTrayLayout,
   getNextReactionTrayIndex,
@@ -87,7 +88,37 @@ describe('buildReactionTrayLayout', () => {
   })
 })
 
+describe('a narrow place', () => {
+  it('counts the cells a row has room for', () => {
+    expect(countReactionTrayFit(140, 44, 4)).toBe(3)
+    expect(countReactionTrayFit(139, 44, 4)).toBe(2)
+    expect(countReactionTrayFit(10, 44, 4)).toBe(1)
+    expect(countReactionTrayFit(0, 44, 4)).toBe(Number.POSITIVE_INFINITY)
+    expect(countReactionTrayFit(140, 0, 4)).toBe(Number.POSITIVE_INFINITY)
+  })
+
+  it('has fewer reactions in a row, and keeps the toggle in the first', () => {
+    const layout = buildReactionTrayLayout(10, 6, true, 3)
+    expect(layout).toMatchObject({ columns: 3, inlineCount: 2, toggleIndex: 2 })
+    expect(layout.rows.map((row) => row.length)).toEqual([3, 3, 3, 2])
+  })
+
+  it('puts reactions that no longer fit behind the toggle', () => {
+    expect(buildReactionTrayLayout(4, 6, false, 4).hasOverflow).toBe(false)
+    expect(buildReactionTrayLayout(4, 6, false, 3)).toMatchObject({ hasOverflow: true, inlineCount: 2 })
+    expect(buildReactionTrayLayout(4, 6, false, 1)).toMatchObject({ columns: 1, inlineCount: 0, toggleIndex: 0 })
+  })
+})
+
 describe('getNextReactionTrayIndex', () => {
+  it('goes the other way where the row runs from right to left', () => {
+    const grid = { count: 8, columns: 4, direction: 'rtl' } as const
+    expect(getNextReactionTrayIndex(1, 'ArrowLeft', grid)).toBe(2)
+    expect(getNextReactionTrayIndex(1, 'ArrowRight', grid)).toBe(0)
+    expect(getNextReactionTrayIndex(0, 'ArrowRight', grid)).toBe(0)
+    expect(getNextReactionTrayIndex(1, 'Home', grid)).toBe(0)
+  })
+
   // 3 columns, 8 cells:
   //   0 1 2
   //   3 4 5

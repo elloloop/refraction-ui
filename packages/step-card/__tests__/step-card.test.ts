@@ -256,6 +256,10 @@ describe('styles', () => {
     }
   })
 
+  it('has room for the numbers of an instruction list with ten steps', () => {
+    expect(instructionListItemsClass.split(' ')).toEqual(expect.arrayContaining(['ps-4', 'has-[>:nth-child(10)]:ps-6']))
+  })
+
   it('keeps the troubleshooting button 44px tall to a finger', () => {
     expect(stepCardTroubleshootingTriggerClass).toContain('leading-5')
     expect(stepCardTroubleshootingTriggerClass).toContain('before:-inset-y-3')

@@ -28,6 +28,9 @@ export const calendarTokens: TokenContract = {
     'day-bg-selected-hover': { variable: '--rfr-calendar-day-bg-selected-hover', fallback: 'hsl(var(--primary)/0.9)', description: 'Fill of the selected day under the pointer' },
     'day-fg-selected': { variable: '--rfr-calendar-day-fg-selected', fallback: 'hsl(var(--primary-foreground))', description: 'Text of the selected day' },
     'day-font-weight-selected': { variable: '--rfr-calendar-day-font-weight-selected', fallback: '500', description: 'Weight of the selected day' },
+    'day-bg-range': { variable: '--rfr-calendar-day-bg-range', fallback: 'hsl(var(--accent))', description: 'Band behind the days of a range' },
+    'day-bg-range-hover': { variable: '--rfr-calendar-day-bg-range-hover', fallback: 'color-mix(in srgb,hsl(var(--foreground)) 8%,hsl(var(--accent)))', description: 'Fill of a day between both ends of a range under the pointer' },
+    'day-fg-range': { variable: '--rfr-calendar-day-fg-range', fallback: 'hsl(var(--accent-foreground))', description: 'Text of the days between both ends of a range' },
     'day-bg-today': { variable: '--rfr-calendar-day-bg-today', fallback: 'hsl(var(--accent))', description: 'Fill of today' },
     'day-fg-today': { variable: '--rfr-calendar-day-fg-today', fallback: 'hsl(var(--accent-foreground))', description: 'Text of today' },
     'day-font-weight-today': { variable: '--rfr-calendar-day-font-weight-today', fallback: '600', description: 'Weight of today' },
@@ -55,6 +58,9 @@ export const dayVariants = cva({
       default: hoverStyles,
       selected:
         'bg-[var(--rfr-calendar-day-bg-selected,hsl(var(--primary)))] text-[color:var(--rfr-calendar-day-fg-selected,hsl(var(--primary-foreground)))] [font-weight:var(--rfr-calendar-day-font-weight-selected,500)] enabled:hover:bg-[var(--rfr-calendar-day-bg-selected-hover,hsl(var(--primary)/0.9))]',
+      // Its fill is the band behind it.
+      range:
+        'text-[color:var(--rfr-calendar-day-fg-range,hsl(var(--accent-foreground)))] enabled:hover:bg-[var(--rfr-calendar-day-bg-range-hover,color-mix(in_srgb,hsl(var(--foreground))_8%,hsl(var(--accent))))]',
       today:
         'bg-[var(--rfr-calendar-day-bg-today,hsl(var(--accent)))] text-[color:var(--rfr-calendar-day-fg-today,hsl(var(--accent-foreground)))] [font-weight:var(--rfr-calendar-day-font-weight-today,600)]',
       disabled: 'cursor-not-allowed opacity-[var(--rfr-calendar-disabled-opacity,var(--disabled-opacity,0.5))]',
@@ -65,6 +71,37 @@ export const dayVariants = cva({
     state: 'default',
   },
 })
+
+/** What the parts of the band behind a range share. A week it goes on over has round ends at the edge. */
+const bandStyles =
+  'before:absolute before:inset-y-0 before:bg-[var(--rfr-calendar-day-bg-range,hsl(var(--accent)))]'
+const bandFromBefore =
+  'before:start-[calc(var(--rfr-calendar-gap,0.125rem)/-2)] first:before:start-0 first:before:rounded-s-[var(--rfr-calendar-day-radius,var(--button-radius,calc(var(--radius)-2px)))]'
+const bandToAfter =
+  'before:end-[calc(var(--rfr-calendar-gap,0.125rem)/-2)] last:before:end-0 last:before:rounded-e-[var(--rfr-calendar-day-radius,var(--button-radius,calc(var(--radius)-2px)))]'
+
+/** The place of a day in its week, as wide as its column, with the band of a range behind the day. */
+export const dayCellVariants = cva({
+  base: 'relative flex min-h-[var(--rfr-calendar-day-size,2.25rem)] w-full items-center justify-center',
+  variants: {
+    band: {
+      none: '',
+      start: `${bandStyles} before:start-1/2 ${bandToAfter}`,
+      middle: `${bandStyles} ${bandFromBefore} ${bandToAfter}`,
+      end: `${bandStyles} ${bandFromBefore} before:end-1/2`,
+    },
+  },
+  defaultVariants: {
+    band: 'none',
+  },
+})
+
+/** The place of a day that the app draws: a square as wide as its column, with corners and focus of a day. */
+export const calendarCustomDayStyles =
+  'relative block aspect-square w-full min-w-[var(--rfr-calendar-day-size,2.25rem)] rounded-[var(--rfr-calendar-day-radius,var(--button-radius,calc(var(--radius)-2px)))] text-[length:var(--rfr-calendar-day-font-size,var(--font-size-sm,0.875rem))] focus-visible:z-10 focus-visible:[outline:2px_solid_var(--rfr-calendar-ring,hsl(var(--ring)))] focus-visible:[outline-offset:2px]'
+
+/** The markers under the number of a day. */
+export const calendarMarkersStyles = 'pointer-events-none absolute inset-x-0 bottom-0.5 flex justify-center'
 
 /** The previous/next month buttons: as wide as a day, so each arrow sits over a column. */
 export const calendarNavButtonStyles = `${cellStyles} ${hoverStyles} [&_svg]:size-4 rtl:[&_svg]:rotate-180`

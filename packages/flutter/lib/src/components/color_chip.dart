@@ -1,19 +1,35 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+
+import '../internal/button_look.dart';
+import '../internal/focus_ring.dart';
 import '../internal/label_tooltip.dart';
 import '../internal/press_look.dart';
+import '../internal/theme_measures.dart';
+import '../internal/touch_area.dart';
 import '../theme/refraction_category_colors.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
-/// The look of a [RefractionColorChip]. Its colours are those of its category.
+/// The look of a [RefractionColorChip]. Its colours are those of its category,
+/// from [RefractionCategoryColors], unless [washColors], [foregroundColors] or
+/// [dotColors] has another one for it.
 ///
 /// What a field leaves out comes from the theme's tokens.
+///
+/// ```dart
+/// const RefractionColorChipStyle(
+///   dotBorderRadius: BorderRadius.all(Radius.circular(2)),
+///   dotColors: {1: Color(0xFF5B3DF5)},
+/// )
+/// ```
 class RefractionColorChipStyle
     extends RefractionComponentStyle<RefractionColorChipStyle> {
   /// The corners.
   final BorderRadius? borderRadius;
 
-  /// The room around the content.
+  /// The room around the content, inside the outline.
   final EdgeInsetsGeometry? padding;
 
   /// The room between dot, label, hint and pencil.
@@ -22,18 +38,35 @@ class RefractionColorChipStyle
   /// The width and height of the dot.
   final double? dotSize;
 
+  /// The corners of the dot, which is a circle without them.
+  final BorderRadius? dotBorderRadius;
+
   /// The width and height of the pencil.
   final double? iconSize;
 
-  /// The outline. There is none by default.
+  /// The outline. It is not seen by default.
   final Color? borderColor;
 
   /// The outline of a chip that can be edited, under the pointer. Defaults to
   /// a faint tone of the text; while it is held down, it is the text's.
   final Color? hoverBorderColor;
 
+  /// The width of the outline, which takes room also while it is not seen.
+  final double? borderWidth;
+
   /// The ring of a chip that has the keyboard's focus.
   final Color? focusRingColor;
+
+  /// The surface of a category, by its number from 1 to
+  /// [RefractionCategoryColors.count].
+  final Map<int, Color>? washColors;
+
+  /// The text of a category, by its number. It must be readable on the
+  /// category's surface.
+  final Map<int, Color>? foregroundColors;
+
+  /// The dot of a category, by its number.
+  final Map<int, Color>? dotColors;
 
   /// The label, on top of the theme's text.
   final TextStyle? textStyle;
@@ -47,10 +80,15 @@ class RefractionColorChipStyle
     this.padding,
     this.gap,
     this.dotSize,
+    this.dotBorderRadius,
     this.iconSize,
     this.borderColor,
     this.hoverBorderColor,
+    this.borderWidth,
     this.focusRingColor,
+    this.washColors,
+    this.foregroundColors,
+    this.dotColors,
     this.textStyle,
     this.hintStyle,
   });
@@ -63,10 +101,15 @@ class RefractionColorChipStyle
       padding: padding ?? other.padding,
       gap: gap ?? other.gap,
       dotSize: dotSize ?? other.dotSize,
+      dotBorderRadius: dotBorderRadius ?? other.dotBorderRadius,
       iconSize: iconSize ?? other.iconSize,
       borderColor: borderColor ?? other.borderColor,
       hoverBorderColor: hoverBorderColor ?? other.hoverBorderColor,
+      borderWidth: borderWidth ?? other.borderWidth,
       focusRingColor: focusRingColor ?? other.focusRingColor,
+      washColors: {...?other.washColors, ...?washColors},
+      foregroundColors: {...?other.foregroundColors, ...?foregroundColors},
+      dotColors: {...?other.dotColors, ...?dotColors},
       textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
       hintStyle: other.hintStyle?.merge(hintStyle) ?? hintStyle,
     );
@@ -77,7 +120,9 @@ class RefractionColorChipStyle
 /// the others: a dot on a pale surface.
 ///
 /// The label is always shown, so nothing depends on colour alone. With [onEdit]
-/// the whole chip is one button.
+/// the whole chip is one button with a pencil, which a finger can also press a
+/// little beside the chip. In too little room the hint is cut short before the
+/// label.
 ///
 /// ```dart
 /// RefractionColorChip(
@@ -129,8 +174,6 @@ class RefractionColorChip extends StatelessWidget {
     this.style,
   });
 
-  static const double _minTapTarget = 44;
-
   Widget _chip(
     BuildContext context, {
     bool hovered = false,
@@ -138,130 +181,154 @@ class RefractionColorChip extends StatelessWidget {
     bool pressed = false,
   }) {
     final theme = context.refractionTheme;
-    final dot = this.dot ?? RefractionCategoryColors.categoryFor(label);
-    final surface = RefractionCategoryColors.of(context, wash ?? dot);
-    final hint = _hint;
     final look = RefractionComponentStyle.resolve(context, style);
+    final dot = this.dot ?? RefractionCategoryColors.categoryFor(label);
+    final wash = this.wash ?? dot;
+    final colors = RefractionCategoryColors.of(context, wash);
+    final foreground = look?.foregroundColors?[wash] ?? colors.foreground;
     final radius =
         look?.borderRadius ?? BorderRadius.circular(theme.radiusPill);
     final dotSize = look?.dotSize ?? theme.spacingSm;
+    final gap = look?.gap ?? theme.spacingXs * 1.5;
     final text = theme.resolvedTypography.caption
-        .copyWith(
-          color: surface.foreground,
-          fontWeight: FontWeight.w500,
-          height: 4 / 3,
-        )
+        .copyWith(color: foreground, fontWeight: FontWeight.w500, height: 4 / 3)
         .merge(look?.textStyle);
-    final border = focused
-        ? look?.focusRingColor ?? theme.colors.ring
-        : pressed
-        ? surface.foreground
+    final border = pressed
+        ? text.color
         : hovered
-        ? look?.hoverBorderColor ?? surface.foreground.withValues(alpha: 0.4)
+        ? look?.hoverBorderColor ?? text.color?.withValues(alpha: 0.4)
         : look?.borderColor;
-    return Container(
-      padding:
-          look?.padding ??
-          EdgeInsets.symmetric(
-            horizontal: theme.spacingXs * 2.5,
-            vertical: theme.spacingXs * 0.75,
-          ),
-      decoration: BoxDecoration(color: surface.wash, borderRadius: radius),
-      foregroundDecoration: BoxDecoration(
-        borderRadius: radius,
-        border: border == null
-            ? null
-            : Border.all(
-                color: border,
-                width: focused ? theme.focusRingWidth : 1,
-              ),
+    final padding =
+        look?.padding ??
+        EdgeInsets.symmetric(
+          horizontal: theme.spacingXs * 2.5,
+          vertical: theme.spacingXs / 2,
+        );
+    final decoration = BoxDecoration(
+      color: look?.washColors?[wash] ?? colors.wash,
+      borderRadius: radius,
+      border: Border.all(
+        color: border ?? Colors.transparent,
+        width: look?.borderWidth ?? theme.lineWidth,
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: look?.gap ?? theme.spacingXs * 1.5,
-        children: [
-          Container(
-            width: dotSize,
-            height: dotSize,
-            decoration: BoxDecoration(
-              color: RefractionCategoryColors.of(context, dot).dot,
-              shape: BoxShape.circle,
-            ),
+    );
+    final content = Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: gap,
+      children: [
+        Container(
+          width: dotSize,
+          height: dotSize,
+          decoration: BoxDecoration(
+            color:
+                look?.dotColors?[dot] ??
+                RefractionCategoryColors.of(context, dot).dot,
+            shape: look?.dotBorderRadius == null
+                ? BoxShape.circle
+                : BoxShape.rectangle,
+            borderRadius: look?.dotBorderRadius,
           ),
-          Flexible(
-            child: Text(
-              label,
-              style: text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          if (hint != null) ...[
-            ExcludeSemantics(
-              child: Text(
-                '·',
-                style: text.copyWith(
-                  color: surface.foreground.withValues(alpha: 0.6),
-                ),
-              ),
-            ),
-            Flexible(
-              child: Text(
-                hint,
-                style: text
-                    .copyWith(fontWeight: FontWeight.w400)
-                    .merge(look?.hintStyle),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-          if (onEdit != null)
-            Icon(
+        ),
+        Flexible(child: _words(text, look?.hintStyle, gap)),
+        if (onEdit != null)
+          AnimatedOpacity(
+            // Quiet until the chip is pointed at.
+            opacity: hovered || focused || pressed ? 1 : 0.7,
+            duration: motionOf(context),
+            curve: theme.motionCurve,
+            child: Icon(
               Icons.edit_outlined,
               size: look?.iconSize ?? theme.spacingMd,
               color: text.color,
             ),
-        ],
-      ),
+          ),
+      ],
+    );
+    if (onEdit == null) {
+      return Container(
+        padding: padding,
+        decoration: decoration,
+        child: content,
+      );
+    }
+    return ButtonBox(
+      padding: padding,
+      decoration: decoration,
+      focusRing: focused ? look?.focusRingColor ?? theme.colors.ring : null,
+      child: content,
     );
   }
 
-  String? get _hint => hint == null || hint!.trim().isEmpty ? null : hint;
+  /// The label, and the hint after it, on one line: the end of it goes first.
+  Widget _words(TextStyle text, TextStyle? hintStyle, double gap) {
+    final hint = _hint;
+    if (hint == null) {
+      return Text(
+        label,
+        style: text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      );
+    }
+    // The dot has some room of its own on both sides.
+    final room = WidgetSpan(
+      alignment: PlaceholderAlignment.middle,
+      child: SizedBox(width: math.max(0, gap - 2)),
+    );
+    return Text.rich(
+      TextSpan(
+        style: text,
+        children: [
+          TextSpan(text: label),
+          room,
+          TextSpan(
+            text: '·',
+            style: TextStyle(color: text.color?.withValues(alpha: 0.6)),
+          ),
+          room,
+          TextSpan(
+            text: hint,
+            style: const TextStyle(fontWeight: FontWeight.w400)
+                .merge(hintStyle),
+          ),
+        ],
+      ),
+      semanticsLabel: '$label, $hint',
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+  }
+
+  static String? _orNull(String? text) =>
+      text == null || text.trim().isEmpty ? null : text;
+
+  String? get _hint => _orNull(hint);
 
   @override
   Widget build(BuildContext context) {
     if (onEdit == null) return MergeSemantics(child: _chip(context));
 
-    final name = editLabel ?? 'Edit $label';
-    final tooltip = editTooltip ?? name;
+    final name = _orNull(editLabel) ?? 'Edit $label';
+    final tooltip = editTooltip == null ? name : _orNull(editTooltip);
     final description = [
       ?_hint,
-      if (tooltip.isNotEmpty && tooltip != name) tooltip,
+      if (tooltip != null && tooltip != name) tooltip,
     ].join(', ');
-    return LabelTooltip(
-      label: tooltip,
-      enabled: tooltip.isNotEmpty,
-      child: PressLook(
-        onPressed: onEdit,
-        semanticHint: description.isEmpty ? null : description,
-        builder: (context, hovered, focused, pressed) => Semantics(
-          label: name,
-          child: ExcludeSemantics(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                minWidth: _minTapTarget,
-                minHeight: _minTapTarget,
-              ),
-              child: Center(
-                widthFactor: 1,
-                heightFactor: 1,
-                child: _chip(
-                  context,
-                  hovered: hovered,
-                  focused: focused,
-                  pressed: pressed,
-                ),
+    return TouchArea(
+      child: LabelTooltip(
+        label: tooltip ?? name,
+        enabled: tooltip != null,
+        child: PressLook(
+          onPressed: onEdit,
+          semanticHint: description.isEmpty ? null : description,
+          builder: (context, hovered, focused, pressed) => Semantics(
+            label: name,
+            child: ExcludeSemantics(
+              child: _chip(
+                context,
+                hovered: hovered,
+                focused: focused,
+                pressed: pressed,
               ),
             ),
           ),

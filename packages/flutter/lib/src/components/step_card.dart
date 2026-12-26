@@ -1,11 +1,13 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+
 import '../internal/announce.dart';
 import '../internal/card_surface.dart';
 import '../internal/first_line.dart';
 import '../internal/focus_ring.dart';
 import '../internal/pressable.dart';
+import '../internal/theme_measures.dart';
 import '../theme/refraction_colors.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
@@ -81,6 +83,9 @@ class RefractionStepCardStyle
   /// The room inside.
   final EdgeInsetsGeometry? padding;
 
+  /// The room inside a card that is not expanded. Defaults to [padding].
+  final EdgeInsetsGeometry? collapsedPadding;
+
   /// The room between the heading, the instructions and the button.
   final double? gap;
 
@@ -107,6 +112,13 @@ class RefractionStepCardStyle
   /// The reason and the tips, on top of the theme's body text. Their color is
   /// [reasonColor].
   final TextStyle? reasonStyle;
+
+  /// The line that opens the tips and the tips, on top of [reasonStyle].
+  final TextStyle? troubleshootingStyle;
+
+  /// The line that opens the tips, on top of [troubleshootingStyle]. Its color
+  /// is [foreground].
+  final TextStyle? troubleshootingTitleStyle;
 
   /// The fill of the hint shown while the app checks.
   final Color? hintBackground;
@@ -138,6 +150,7 @@ class RefractionStepCardStyle
     this.borderRadius,
     this.shadow,
     this.padding,
+    this.collapsedPadding,
     this.gap,
     this.iconSize,
     this.iconBackground,
@@ -146,6 +159,8 @@ class RefractionStepCardStyle
     this.titleStyle,
     this.reasonColor,
     this.reasonStyle,
+    this.troubleshootingStyle,
+    this.troubleshootingTitleStyle,
     this.hintBackground,
     this.hintForeground,
     this.hintRadius,
@@ -165,6 +180,7 @@ class RefractionStepCardStyle
       borderRadius: borderRadius ?? other.borderRadius,
       shadow: shadow ?? other.shadow,
       padding: padding ?? other.padding,
+      collapsedPadding: collapsedPadding ?? other.collapsedPadding,
       gap: gap ?? other.gap,
       iconSize: iconSize ?? other.iconSize,
       iconBackground: iconBackground ?? other.iconBackground,
@@ -173,6 +189,12 @@ class RefractionStepCardStyle
       titleStyle: other.titleStyle?.merge(titleStyle) ?? titleStyle,
       reasonColor: reasonColor ?? other.reasonColor,
       reasonStyle: other.reasonStyle?.merge(reasonStyle) ?? reasonStyle,
+      troubleshootingStyle:
+          other.troubleshootingStyle?.merge(troubleshootingStyle) ??
+          troubleshootingStyle,
+      troubleshootingTitleStyle:
+          other.troubleshootingTitleStyle?.merge(troubleshootingTitleStyle) ??
+          troubleshootingTitleStyle,
       hintBackground: hintBackground ?? other.hintBackground,
       hintForeground: hintForeground ?? other.hintForeground,
       hintRadius: hintRadius ?? other.hintRadius,
@@ -209,6 +231,9 @@ class RefractionStepCard extends StatefulWidget {
 
   /// The name of the step.
   final String title;
+
+  /// The level of the title as a heading, 1 to 6.
+  final int headingLevel;
 
   /// Why the app needs this step.
   final String? reason;
@@ -256,6 +281,7 @@ class RefractionStepCard extends StatefulWidget {
   const RefractionStepCard({
     super.key,
     required this.title,
+    this.headingLevel = 3,
     this.icon,
     this.reason,
     this.status = RefractionStepStatus.notDetermined,
@@ -270,7 +296,7 @@ class RefractionStepCard extends StatefulWidget {
     this.expanded = true,
     this.inline = const {},
     this.style,
-  });
+  }) : assert(headingLevel >= 1 && headingLevel <= 6);
 
   @override
   State<RefractionStepCard> createState() => _RefractionStepCardState();
@@ -313,12 +339,13 @@ class _RefractionStepCardState extends State<RefractionStepCard> {
     final style = RefractionComponentStyle.resolve(context, widget.style);
     final foreground = style?.foreground ?? colors.cardForeground;
     final gap = style?.gap ?? data.spacingLg;
-    final side = data.spacingLg * 1.25;
+    final side = data.cardPadding / 1.2;
     final padding =
+        (widget.expanded ? null : style?.collapsedPadding) ??
         style?.padding ??
         EdgeInsets.symmetric(
           horizontal: side,
-          vertical: widget.expanded ? side : data.spacingLg,
+          vertical: widget.expanded ? side : data.cardPadding / 1.5,
         );
     final reasonStyle = body
         .merge(style?.reasonStyle)
@@ -332,10 +359,13 @@ class _RefractionStepCardState extends State<RefractionStepCard> {
         if (_words(tip) != null) tip,
     ];
     final hasTips = widget.expanded && tips.isNotEmpty;
-    final triggerStyle = reasonStyle.copyWith(
-      color: foreground,
-      fontWeight: type.label.fontWeight,
-    );
+    final tipStyle = reasonStyle
+        .merge(style?.troubleshootingStyle)
+        .copyWith(color: reasonStyle.color);
+    final triggerStyle = tipStyle
+        .copyWith(fontWeight: type.label.fontWeight)
+        .merge(style?.troubleshootingTitleStyle)
+        .copyWith(color: foreground);
     // The line that opens the tips is easy to hit: the area around it takes
     // its room from the gap above and the padding below.
     final slack = hasTips
@@ -357,7 +387,7 @@ class _RefractionStepCardState extends State<RefractionStepCard> {
           data,
           background: style?.background,
           borderColor: style?.borderColor,
-          borderWidth: style?.borderWidth,
+          borderWidth: style?.borderWidth ?? data.lineWidth,
           borderRadius: style?.borderRadius,
           shadow: style?.shadow,
         ),
@@ -382,15 +412,19 @@ class _RefractionStepCardState extends State<RefractionStepCard> {
                         alignment: WrapAlignment.spaceBetween,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         spacing: data.spacingMd,
-                        runSpacing: data.spacingXs,
+                        runSpacing: data.spacingXs * 1.5,
                         children: [
                           Semantics(
                             header: true,
+                            headingLevel: widget.headingLevel,
                             child: Text(
                               widget.title,
                               style: body
                                   .apply(fontSizeFactor: 8 / 7)
-                                  .copyWith(fontWeight: FontWeight.w600)
+                                  .copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    height: 1.375,
+                                  )
                                   .merge(style?.titleStyle)
                                   .copyWith(color: foreground),
                             ),
@@ -420,7 +454,7 @@ class _RefractionStepCardState extends State<RefractionStepCard> {
                 decoration: BoxDecoration(
                   color: style?.hintBackground ?? colors.muted,
                   borderRadius:
-                      style?.hintRadius ?? BorderRadius.circular(data.radiusMd),
+                      style?.hintRadius ?? BorderRadius.circular(data.radiusSm),
                 ),
                 child: Text(
                   hint,
@@ -455,7 +489,7 @@ class _RefractionStepCardState extends State<RefractionStepCard> {
                     title: widget.troubleshootingTitle,
                     tips: tips,
                     inline: widget.inline,
-                    style: reasonStyle,
+                    style: tipStyle,
                     triggerStyle: triggerStyle,
                     ring: style?.focusRingColor ?? colors.ring,
                     roomBelow: below,
@@ -479,7 +513,7 @@ class _RefractionStepCardState extends State<RefractionStepCard> {
         decoration: BoxDecoration(
           color: style?.iconBackground ?? data.colors.muted,
           borderRadius:
-              style?.iconRadius ?? BorderRadius.circular(data.radiusLg),
+              style?.iconRadius ?? BorderRadius.circular(data.radiusMd),
         ),
         child: IconTheme.merge(
           data: IconThemeData(
@@ -507,21 +541,18 @@ class _RefractionStepCardState extends State<RefractionStepCard> {
     return Semantics(
       container: true,
       liveRegion: needsLiveRegion(context),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 160),
-        child: RefractionBadge(
-          style: style?.statuses[status]?.merge(meaning) ?? meaning,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: data.spacingXs,
-            children: [
-              if (status == RefractionStepStatus.checking)
-                _Spinning(child: icon)
-              else
-                icon,
-              Flexible(child: Text(_status)),
-            ],
-          ),
+      child: RefractionBadge(
+        style: style?.statuses[status]?.merge(meaning) ?? meaning,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: data.spacingXs,
+          children: [
+            if (status == RefractionStepStatus.checking)
+              _Spinning(child: icon)
+            else
+              icon,
+            Flexible(child: Text(_status)),
+          ],
         ),
       ),
     );
@@ -661,14 +692,16 @@ class _TipsState extends State<_Tips> {
         if (_open) ...[
           for (final (index, tip) in widget.tips.indexed)
             Padding(
-              padding: EdgeInsets.only(top: index == 0 ? 0 : data.spacingXs),
+              padding: EdgeInsets.only(
+                top: index == 0 ? 0 : data.spacingXs * 1.5,
+              ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (widget.tips.length > 1)
                     ExcludeSemantics(
                       child: SizedBox(
-                        width: data.spacingLg,
+                        width: data.spacingLg * 1.25,
                         child: Text('•', style: style),
                       ),
                     ),

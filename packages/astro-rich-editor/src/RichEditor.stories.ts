@@ -4,7 +4,7 @@ const meta = {
   title: 'Astro/RichEditor',
   component: Component,
   argTypes: {
-    content: { control: 'text' },
+    defaultValue: { control: 'text' },
     placeholder: { control: 'text' },
     readOnly: { control: 'boolean' },
     maxLength: { control: 'number' },
@@ -18,12 +18,7 @@ export default meta
 
 export const Default = {
   args: {
-    content: '',
-    placeholder: '',
-    readOnly: false,
-    maxLength: 0,
-    showToolbar: false,
-    showCount: false,
-    name: '',
+    defaultValue: '<p>Two loaves, <strong>sliced</strong>.</p>',
+    showCount: true,
   },
 }

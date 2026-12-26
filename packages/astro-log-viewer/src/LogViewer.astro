@@ -1,0 +1,135 @@
+---
+/**
+ * The entries of a log, for the people who look after an app. The buttons above
+ * them show or hide a level, and copy what is shown.
+ */
+import {
+  logDateTime,
+  logLine,
+  logViewerCopyButtonClass,
+  logViewerCopyIconClass,
+  logViewerCopyIconPaths,
+  logViewerDataClass,
+  logViewerDotClass,
+  logViewerEmptyClass,
+  logViewerEntryClass,
+  logViewerFilterClass,
+  logViewerFilterLabels,
+  logViewerFiltersClass,
+  logViewerLabels,
+  logViewerLevelClass,
+  logViewerLevels,
+  logViewerLevelVariants,
+  logViewerListClass,
+  logViewerMessageClass,
+  logViewerTimeClass,
+  logViewerToolbarClass,
+  logViewerVariants,
+  type LogEntry,
+} from '@refraction-ui/log-viewer'
+import { cn } from '@refraction-ui/shared'
+
+interface Props extends astroHTML.JSX.HTMLAttributes {
+  /** The entries, in the order they are shown. */
+  logs: LogEntry[]
+  /**
+   * Whether the reader can choose which levels are shown.
+   * @default true
+   */
+  showFilters?: boolean
+  /**
+   * Whether a button copies the entries that are shown.
+   * @default true
+   */
+  showCopy?: boolean
+  /** The height, in px or as a CSS length. Without it, 20rem or what a class says. */
+  height?: number | string
+  /**
+   * What a screen reader calls the entries when they take the focus, to be
+   * scrolled with the arrow keys.
+   * @default 'Log'
+   */
+  'aria-label'?: string
+}
+
+const {
+  logs,
+  showFilters = true,
+  showCopy = true,
+  height,
+  'aria-label': label = logViewerLabels.log,
+  class: className,
+  style,
+  ...props
+} = Astro.props
+const isEmpty = logs.length === 0
+const tall = typeof height === 'number' ? `${height}px` : height
+let viewerStyle = style
+if (tall !== undefined) viewerStyle = typeof style === 'string' ? `height:${tall};${style}` : { height: tall, ...style }
+---
+
+<div
+  data-rfr-log-viewer
+  class={cn(logViewerVariants(), className)}
+  style={viewerStyle}
+  {...props}
+>
+  {(showFilters || showCopy) && (
+    <div class={logViewerToolbarClass}>
+      <div class={logViewerFiltersClass}>
+        {showFilters && logViewerLevels.map((level) => (
+          <button type="button" class={logViewerFilterClass} aria-pressed="true" data-rfr-log-filter={level}>
+            <span aria-hidden="true" class={cn(logViewerDotClass, logViewerLevelVariants({ level }))}></span>
+            {logViewerFilterLabels[level]}
+          </button>
+        ))}
+      </div>
+      {showCopy && (
+        <Fragment>
+          <button
+            type="button"
+            class={logViewerCopyButtonClass}
+            aria-label={logViewerLabels.copy}
+            title={logViewerLabels.copy}
+            disabled={isEmpty}
+            data-rfr-log-copy
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+              class={logViewerCopyIconClass}
+            >
+              <path d={logViewerCopyIconPaths.copy}></path>
+            </svg>
+          </button>
+          <span role="status" class="sr-only"></span>
+        </Fragment>
+      )}
+    </div>
+  )}
+  <div role="log" aria-live="off" aria-label={label} tabindex="0" class={logViewerListClass} hidden={isEmpty}>
+    {logs.map((entry) => {
+      const { time, level, message, data } = logLine(entry)
+      return (
+        <div class={logViewerEntryClass} data-rfr-log-level={entry.level}>
+          <time datetime={logDateTime(entry.timestamp)} class={logViewerTimeClass}>{time}</time>
+          <span class={cn(logViewerLevelClass, logViewerLevelVariants({ level: entry.level }))}>{level}</span>
+          <span class={logViewerMessageClass}>{message}{data !== undefined && <span class={logViewerDataClass}>{data}</span>}</span>
+        </div>
+      )
+    })}
+  </div>
+  <div class={logViewerEmptyClass} hidden={!isEmpty}>{logViewerLabels.empty}</div>
+</div>
+
+<script>
+  import { initLogViewers } from './log-viewer-client.js'
+
+  initLogViewers()
+  document.addEventListener('astro:page-load', initLogViewers)
+</script>

@@ -1,8 +1,10 @@
 export {
   createFileUpload,
+  FILE_UPLOAD_DEFAULT_LABELS,
   formatAccept,
   formatFileSize,
   type FileUploadProps,
+  type FileUploadLabels,
   type FileUploadState,
   type FileUploadAPI,
   type FileUploadError,

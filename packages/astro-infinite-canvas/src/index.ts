@@ -4,4 +4,5 @@ export {
   canvasZoomButtonVariants,
   infiniteCanvasTokens,
   infiniteCanvasVariants,
+  type InfiniteCanvasLabels,
 } from '@refraction-ui/infinite-canvas'

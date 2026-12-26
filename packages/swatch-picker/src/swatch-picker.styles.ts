@@ -13,6 +13,8 @@ export const swatchPickerTokens: TokenContract = {
     'border-checked': { variable: '--rfr-swatch-picker-border-checked', fallback: 'hsl(var(--foreground))', description: 'Ring around the chosen swatch' },
     fg: { variable: '--rfr-swatch-picker-fg', fallback: 'hsl(var(--background))', description: 'Tick' },
     'fg-edge': { variable: '--rfr-swatch-picker-fg-edge', fallback: 'hsl(var(--foreground)/0.7)', description: 'Edge of the tick, which shows it on a swatch of its own colour' },
+    'ring-width': { variable: '--rfr-swatch-picker-ring-width', fallback: '2px', description: 'Width of the ring around the chosen swatch' },
+    'ring-gap': { variable: '--rfr-swatch-picker-ring-gap', fallback: '2px', description: 'Room between a swatch and its ring' },
     ring: { variable: '--rfr-swatch-picker-ring', fallback: 'hsl(var(--ring))', description: 'Focus ring' },
     duration: { variable: '--rfr-swatch-picker-duration', fallback: 'var(--transition-duration,150ms)', description: 'Time a ring takes to appear' },
     'disabled-opacity': { variable: '--rfr-swatch-picker-disabled-opacity', fallback: 'var(--disabled-opacity,0.5)', description: 'Opacity while disabled' },
@@ -25,15 +27,22 @@ export const swatchPickerVariants = cva({
 })
 
 /**
+ * A swatch with its radio. On a touch screen it takes the finger half way to the
+ * next swatch, so that no press between two is lost.
+ */
+export const swatchOptionClass =
+  'relative cursor-pointer has-disabled:cursor-not-allowed [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:-inset-[calc(var(--rfr-swatch-picker-gap,0.75rem)/2)]'
+
+/**
  * One round swatch. The radio before it is hidden, so the swatch shows its
  * choice, as a ring, and its focus, as a second ring around that one.
  */
 export const swatchVariants = cva({
-  base: 'relative flex size-[var(--rfr-swatch-picker-size,1.75rem)] items-center justify-center rounded-[var(--rfr-swatch-picker-radius,var(--radius-pill,9999px))] [box-shadow:inset_0_0_0_1px_var(--rfr-swatch-picker-border,hsl(var(--foreground)/0.12))] [outline-offset:2px] transition-[outline-color,box-shadow] duration-[var(--rfr-swatch-picker-duration,var(--transition-duration,150ms))] motion-reduce:transition-none peer-focus-visible:after:pointer-events-none peer-focus-visible:after:absolute peer-focus-visible:after:-inset-1.5 peer-focus-visible:after:rounded-[calc(var(--rfr-swatch-picker-radius,var(--radius-pill,9999px))_+_0.375rem)] peer-focus-visible:after:content-[\'\'] peer-focus-visible:after:[outline:2px_solid_var(--rfr-swatch-picker-ring,hsl(var(--ring)))] peer-disabled:opacity-[var(--rfr-swatch-picker-disabled-opacity,var(--disabled-opacity,0.5))]',
+  base: 'relative flex size-[var(--rfr-swatch-picker-size,1.75rem)] items-center justify-center rounded-[var(--rfr-swatch-picker-radius,var(--radius-pill,9999px))] [box-shadow:inset_0_0_0_1px_var(--rfr-swatch-picker-border,hsl(var(--foreground)/0.12))] [outline-offset:var(--rfr-swatch-picker-ring-gap,2px)] transition-[outline-color,box-shadow] duration-[var(--rfr-swatch-picker-duration,var(--transition-duration,150ms))] motion-reduce:transition-none peer-focus-visible:after:pointer-events-none peer-focus-visible:after:absolute peer-focus-visible:after:-inset-[calc(var(--rfr-swatch-picker-ring-gap,2px)_+_var(--rfr-swatch-picker-ring-width,2px)_+_2px)] peer-focus-visible:after:rounded-[calc(var(--rfr-swatch-picker-radius,var(--radius-pill,9999px))_+_0.375rem)] peer-focus-visible:after:content-[\'\'] peer-focus-visible:after:[outline:2px_solid_var(--rfr-swatch-picker-ring,hsl(var(--ring)))] peer-disabled:opacity-[var(--rfr-swatch-picker-disabled-opacity,var(--disabled-opacity,0.5))]',
   variants: {
     chosen: {
-      true: '[outline:2px_solid_var(--rfr-swatch-picker-border-checked,hsl(var(--foreground)))]',
-      false: '[outline:2px_solid_transparent] peer-enabled:hover:[outline-color:var(--rfr-swatch-picker-border-hover,hsl(var(--muted-foreground)/0.6))]',
+      true: '[outline:var(--rfr-swatch-picker-ring-width,2px)_solid_var(--rfr-swatch-picker-border-checked,hsl(var(--foreground)))]',
+      false: '[outline:var(--rfr-swatch-picker-ring-width,2px)_solid_transparent] peer-enabled:hover:[outline-color:var(--rfr-swatch-picker-border-hover,hsl(var(--muted-foreground)/0.6))]',
     },
   },
   defaultVariants: {

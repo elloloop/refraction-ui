@@ -20,11 +20,16 @@ describe('createCarousel', () => {
     expect(api.isOpen('shipping')).toBe(false)
   })
 
-  it('collapses the open item when collapsible', () => {
-    const api = createCarousel({ collapsible: true })
+  it('collapses the open item, unless it must not', () => {
+    const api = createCarousel()
     api.toggleItem('a')
     api.toggleItem('a')
     expect(api.getState().value).toBe('')
+
+    const stays = createCarousel({ collapsible: false })
+    stays.toggleItem('a')
+    stays.toggleItem('a')
+    expect(stays.getState().value).toBe('a')
   })
 
   it('tracks multiple open items independently', () => {
@@ -69,7 +74,7 @@ describe('isItemOpen (re-export)', () => {
 describe('carouselTokens', () => {
   it('lists exactly the custom properties the classes read', () => {
     const classes = Object.values(styles)
-      .filter((value) => typeof value === 'string')
+      .flatMap((value) => (value === carouselTokens ? [] : typeof value === 'string' ? value : Object.values(value)))
       .join(' ')
     const read = new Set(classes.match(/--rfr-carousel-[\w-]+/g))
     const listed = Object.values(carouselTokens.tokens).map((token) => token.variable)

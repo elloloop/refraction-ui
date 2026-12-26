@@ -44,6 +44,17 @@ jobs:
         run: pnpm turbo run lint typecheck test build --filter="!*astro*" --continue
       - name: Verify release helpers without publishing
         run: node --test scripts/release-helpers.test.mjs
+      - name: Test the check that React and Flutter are in sync
+        run: node --test scripts/sync-check.test.mjs
+      - name: Keep the React catalogue for the check against Flutter
+        uses: actions/upload-artifact@v4
+        with:
+          name: react-catalogue
+          path: |
+            packages/react-meta/cli/catalog.json
+            packages/cli/dist/
+          if-no-files-found: error
+          retention-days: 7
 
   test-matrix-astro:
     runs-on: ubuntu-latest
@@ -93,8 +104,6 @@ jobs:
         uses: subosito/flutter-action@v2.16.0
         with:
           channel: stable
-      - name: Install native clipboard build dependencies
-        run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libstdc++-12-dev
       - name: Install Dependencies
         working-directory: packages/flutter
         run: flutter pub get
@@ -130,6 +139,13 @@ jobs:
         run: |
           pnpm --filter @refraction-ui/cli build
           node packages/flutter/tool/embed_cli.mjs
+      - name: Keep the Flutter catalogue for the check against React
+        uses: actions/upload-artifact@v4
+        with:
+          name: flutter-catalogue
+          path: packages/flutter/cli/catalog.json
+          if-no-files-found: error
+          retention-days: 7
       - name: Run the command as an app runs it
         working-directory: packages/flutter/example
         run: |
@@ -168,7 +184,7 @@ jobs:
       - uses: subosito/flutter-action@v2.24.0
         with:
           channel: stable
-          # Clipboard native hooks require Flutter 3.44+; pin the Android lane.
+          # The build hook of super_clipboard requires Flutter 3.44+; pin the Android lane.
           flutter-version: ${{ matrix.flutter || 'any' }}
       - uses: actions/setup-java@v4
         if: matrix.platform == 'android'
@@ -178,30 +194,68 @@ jobs:
       - name: Install Linux build toolchain
         if: matrix.platform == 'linux'
         run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libstdc++-12-dev
-      - name: Create isolated native consumer
+      - name: Test refraction_ui_clipboard
+        # Its tests compile the native code for the machine they run on.
+        if: matrix.platform == 'linux'
+        working-directory: packages/flutter_clipboard
+        run: |
+          flutter pub get
+          (cd example && flutter pub get)
+          dart analyze
+          flutter test
+      - name: Build an app that pastes images
         shell: bash
+        working-directory: packages/flutter_clipboard/example
         env:
           SMOKE_PLATFORM: ${{ matrix.platform }}
+          SMOKE_BUILD: ${{ matrix.build }}
         run: |
-          flutter create --platforms="$SMOKE_PLATFORM" --project-name clipboard_build_smoke "$RUNNER_TEMP/clipboard_build_smoke"
-          echo "" >> "$RUNNER_TEMP/clipboard_build_smoke/pubspec.yaml"
-          echo "dependency_overrides:" >> "$RUNNER_TEMP/clipboard_build_smoke/pubspec.yaml"
-          echo "  refraction_ui:" >> "$RUNNER_TEMP/clipboard_build_smoke/pubspec.yaml"
-          echo "    path: '$GITHUB_WORKSPACE/packages/flutter'" >> "$RUNNER_TEMP/clipboard_build_smoke/pubspec.yaml"
-          cd "$RUNNER_TEMP/clipboard_build_smoke"
-          flutter pub add refraction_ui
+          flutter create --empty --platforms="$SMOKE_PLATFORM" .
+          flutter build $SMOKE_BUILD
+      - name: Build an app with refraction_ui alone, without Rust
+        # Last, as it takes Rust off the machine.
+        if: runner.os == 'Linux'
+        env:
+          SMOKE_PLATFORM: ${{ matrix.platform }}
+          SMOKE_BUILD: ${{ matrix.build }}
+        run: |
+          rm -rf "$HOME/.cargo" "$HOME/.rustup"
+          if command -v rustup || command -v cargo; then
+            echo "::error::Rust is still on this machine, so this build would prove nothing."
+            exit 1
+          fi
+          flutter create --empty --platforms="$SMOKE_PLATFORM" "$RUNNER_TEMP/components_build_smoke"
+          cd "$RUNNER_TEMP/components_build_smoke"
+          flutter pub add "refraction_ui:{\"path\":\"$GITHUB_WORKSPACE/packages/flutter\"}"
           cat > lib/main.dart <<'DART'
           import 'package:flutter/material.dart';
           import 'package:refraction_ui/refraction_ui.dart';
           void main() => runApp(MaterialApp(home: Scaffold(body: RefractionComposer(onImagesPasted: (_) {}))));
           DART
-      - name: Build native consumer with clipboard plugins
-        shell: bash
-        env:
-          SMOKE_BUILD: ${{ matrix.build }}
-        run: |
-          cd "$RUNNER_TEMP/clipboard_build_smoke"
           flutter build $SMOKE_BUILD
+
+  react-flutter-sync:
+    # Each catalogue needs a toolchain of its own, so the jobs that have them hand them over.
+    name: React and Flutter are in sync
+    runs-on: ubuntu-latest
+    needs: [test-matrix-react, test-matrix-flutter]
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+      - uses: actions/download-artifact@v4
+        with:
+          name: react-catalogue
+          path: packages
+      - uses: actions/download-artifact@v4
+        with:
+          name: flutter-catalogue
+          path: packages/flutter/cli
+      - name: Compare the components, options, defaults and style settings
+        run: node scripts/sync-check.mjs
 
   browser-tests:
     # Playwright cannot install Chromium on ubuntu-latest (26.04); the visual references are made on 24.04.

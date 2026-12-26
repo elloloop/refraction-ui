@@ -74,7 +74,7 @@ const everything: MessageData[] = [
   },
   {
     id: 'e4',
-    content: 'Two files.',
+    content: 'Two files and a picture.',
     timestamp: at(8),
     author: ada,
     replies: [reply('e4a'), reply('e4b'), reply('e4c')],
@@ -85,7 +85,9 @@ const everything: MessageData[] = [
         name: 'a-file-name-that-is-much-longer-than-the-line-it-is-shown-on-and-so-ends-in-an-ellipsis-final-v2.key',
         url: '#',
         type: 'application/octet-stream',
+        size: 2_516_582,
       },
+      { id: 'a3', name: 'A view', url: '/assets/scenes/scene-cafe.jpg', type: 'image/jpg' },
     ],
   },
 ];
@@ -94,10 +96,12 @@ const everything: MessageData[] = [
 export const Everything: Story = {
   render: () => (
     <div className="flex w-[640px] flex-col gap-6">
-      <ThreadView messages={everything} currentUserId="u1" />
+      <ThreadView messages={everything} currentUserId="u1" onReact={() => {}} onReply={() => {}} />
       <div className="[&_.group>:last-child>:last-child]:opacity-100">
-        <ThreadView messages={everything.slice(0, 1).concat(everything[2])} />
+        <ThreadView messages={everything.slice(0, 1).concat(everything[2])} onReact={() => {}} onReply={() => {}} />
       </div>
+      {/* Shown only: nobody listens. */}
+      <ThreadView messages={[everything[2]]} />
     </div>
   ),
 };
@@ -134,7 +138,7 @@ export const Branded: Story = {
         } as React.CSSProperties
       }
     >
-      <ThreadView messages={[everything[2], everything[3]]} />
+      <ThreadView messages={[everything[2], everything[3]]} onReact={() => {}} onReply={() => {}} />
     </div>
   ),
 };

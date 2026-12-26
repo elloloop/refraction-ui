@@ -1,2 +1,7 @@
 export * from './location-selector.js'
-export { locationSelectorTokens } from '@refraction-ui/location-selector'
+export {
+  LOCATION_SELECTOR_DEFAULT_LABELS,
+  locationSelectorTokens,
+  type LocationOption,
+  type LocationSelectorLabels,
+} from '@refraction-ui/location-selector'

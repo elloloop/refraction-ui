@@ -34,7 +34,7 @@ helloWorld();
             ),
             const SizedBox(height: 16),
             const Text(
-              'A headless code editor that supports various languages and custom header actions.',
+              'A field for code with the language and your actions above it. Tab indents; Escape and then Tab goes on.',
             ),
             const SizedBox(height: 32),
             const Text(
@@ -64,7 +64,19 @@ helloWorld();
             const RefractionCodeEditor(
               language: 'python',
               readOnly: true,
-              controller: null, // use unmanaged for simple viewing
+              initialValue: 'def hello():\n    print("Hello, World!")',
+            ),
+            const SizedBox(height: 32),
+            const Text(
+              'Dark on any page, and small',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 16),
+            RefractionCodeEditor(
+              language: 'json',
+              theme: RefractionThemeData.dark(),
+              size: RefractionCodeEditorSize.sm,
+              initialValue: '{ "replicas": 2 }',
             ),
           ],
         ),

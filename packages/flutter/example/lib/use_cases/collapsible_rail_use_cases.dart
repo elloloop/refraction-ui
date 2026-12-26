@@ -14,11 +14,23 @@ Widget collapsedCollapsibleRail(BuildContext context) =>
 Widget overlayCollapsibleRail(BuildContext context) =>
     const _Page(collapsed: false, narrow: true);
 
+@widgetbook.UseCase(
+  name: 'On the tertiary surface',
+  type: RefractionCollapsibleRail,
+)
+Widget tertiaryCollapsibleRail(BuildContext context) =>
+    const _Page(collapsed: false, tone: RefractionRailTone.tertiary);
+
 class _Page extends StatefulWidget {
-  const _Page({required this.collapsed, this.narrow = false});
+  const _Page({
+    required this.collapsed,
+    this.narrow = false,
+    this.tone = RefractionRailTone.normal,
+  });
 
   final bool collapsed;
   final bool narrow;
+  final RefractionRailTone tone;
 
   @override
   State<_Page> createState() => _PageState();
@@ -40,7 +52,10 @@ class _PageState extends State<_Page> {
     return Container(
       padding: const EdgeInsets.fromLTRB(8, 44, 8, 8),
       decoration: BoxDecoration(
-        color: colors.card,
+        color: switch (widget.tone) {
+          RefractionRailTone.normal => colors.card,
+          RefractionRailTone.tertiary => colors.tertiary,
+        },
         border: BorderDirectional(end: BorderSide(color: colors.border)),
       ),
       child: Column(
@@ -69,6 +84,7 @@ class _PageState extends State<_Page> {
     height: 220,
     child: RefractionCollapsibleRail(
       controller: _rail,
+      tone: widget.tone,
       breakpoint: widget.narrow ? double.infinity : 0,
       railBuilder: _railContent,
       child: ColoredBox(

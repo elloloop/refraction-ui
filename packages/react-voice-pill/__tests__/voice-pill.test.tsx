@@ -50,7 +50,7 @@ describe('VoicePill (React)', () => {
 
     expect(withoutToggle).not.toContain('button')
     expect(withToggle).toContain('button')
-    expect(withToggle).toContain('aria-label="Unmute voice"')
+    expect(withToggle).toContain('aria-label="Mute voice"')
     expect(withToggle).toContain('aria-pressed="true"')
     expect(withToggle).toContain('aria-hidden="true"')
   })

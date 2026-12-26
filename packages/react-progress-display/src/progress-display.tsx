@@ -15,6 +15,11 @@ import {
   badgeStatusClass,
   progressBarVariants,
   progressBarFillClass,
+  progressRootVariants,
+  progressLabelClass,
+  progressCircleVariants,
+  progressCircleTrackClass,
+  progressCircleFillClass,
   type StatCardData,
   type BadgeData,
 } from '@refraction-ui/progress-display'
@@ -24,23 +29,31 @@ import { cn } from '@refraction-ui/shared'
 /*  StatsGrid                                                          */
 /* ------------------------------------------------------------------ */
 
+/** A figure. Its icon is text or an element. */
+export interface StatsGridItem extends Omit<StatCardData, 'icon'> {
+  icon?: React.ReactNode
+}
+
 export interface StatsGridProps extends React.HTMLAttributes<HTMLDivElement> {
-  stats: StatCardData[]
-  badges?: BadgeData[]
+  stats: StatsGridItem[]
+  /** @deprecated It is never drawn. Use `BadgeDisplay`. */
+  badges?: BadgeDisplayItem[]
+  /** The most that stand in a row; fewer do where a card would get too narrow. Defaults to 3. */
+  columns?: 2 | 3 | 4
 }
 
 export const StatsGrid = React.forwardRef<HTMLDivElement, StatsGridProps>(
-  function StatsGrid({ stats, badges = [], className, ...props }, ref) {
-    const api = createProgressDisplay({ stats, badges })
+  function StatsGrid({ stats, badges: _badges, columns = 3, className, ...props }, ref) {
+    const { ariaProps } = createProgressDisplay({ stats: [], badges: [] })
 
     return (
       <div
         ref={ref}
-        className={cn(statsGridVariants(), className)}
-        {...api.ariaProps}
+        className={cn(statsGridVariants({ columns: `${columns}` }), className)}
+        {...ariaProps}
         {...props}
       >
-        {api.stats.map((stat) => (
+        {stats.map((stat) => (
           <div
             key={stat.label}
             className={statCardVariants({ color: statCardColor(stat.color) })}
@@ -65,22 +78,63 @@ export const StatsGrid = React.forwardRef<HTMLDivElement, StatsGridProps>(
 
 export interface ProgressBarProps extends React.HTMLAttributes<HTMLDivElement> {
   value: number
+  /** Defaults to 100. */
   max?: number
+  /** Defaults to `'md'`. */
   size?: 'sm' | 'md' | 'lg'
+  /** A bar or a circle. Defaults to `'linear'`. */
+  type?: 'linear' | 'circular'
+  /**
+   * What it is the progress of: above a bar, below a circle, and what a screen
+   * reader calls it. Without one, give it an `aria-label`.
+   */
+  label?: React.ReactNode
 }
 
 export const ProgressBar = React.forwardRef<HTMLDivElement, ProgressBarProps>(
-  function ProgressBar({ value, max, size, className, ...props }, ref) {
-    const { percent, ariaProps } = createProgressBar({ value, max })
+  function ProgressBar({ value, max, size, type = 'linear', label, className, ...props }, ref) {
+    const labelId = React.useId()
+    const { percent, circle, ariaProps } = createProgressBar({ value, max })
+    const fill = <div className={progressBarFillClass} style={{ width: `${percent}%` }} />
+
+    if (type === 'linear' && label == null) {
+      return (
+        <div ref={ref} className={cn(progressBarVariants({ size }), className)} {...ariaProps} {...props}>
+          {fill}
+        </div>
+      )
+    }
+
+    const words = typeof label === 'string'
+    const text = label != null && (
+      <span id={words ? undefined : labelId} className={progressLabelClass}>
+        {label}
+      </span>
+    )
 
     return (
       <div
         ref={ref}
-        className={cn(progressBarVariants({ size }), className)}
+        className={cn(progressRootVariants({ type }), className)}
+        aria-label={words ? label : undefined}
+        aria-labelledby={text && !words && !props['aria-label'] ? labelId : undefined}
         {...ariaProps}
         {...props}
       >
-        <div className={progressBarFillClass} style={{ width: `${percent}%` }} />
+        {type === 'linear' ? (
+          <>
+            {text}
+            <div className={progressBarVariants({ size })}>{fill}</div>
+          </>
+        ) : (
+          <>
+            <svg className={progressCircleVariants({ size })} aria-hidden="true" focusable="false">
+              <circle cx="50%" cy="50%" className={progressCircleTrackClass} />
+              <circle cx="50%" cy="50%" pathLength={100} className={progressCircleFillClass} {...circle} />
+            </svg>
+            {text}
+          </>
+        )}
       </div>
     )
   },
@@ -90,35 +144,44 @@ export const ProgressBar = React.forwardRef<HTMLDivElement, ProgressBarProps>(
 /*  BadgeDisplay                                                       */
 /* ------------------------------------------------------------------ */
 
+/** A badge. Its icon is text or an element. */
+export interface BadgeDisplayItem extends Omit<BadgeData, 'icon'> {
+  icon: React.ReactNode
+}
+
 export interface BadgeDisplayProps extends React.HTMLAttributes<HTMLDivElement> {
-  badges: BadgeData[]
+  badges: BadgeDisplayItem[]
+  /** The most that stand in a row; fewer do where a badge would get too narrow. Defaults to 4. */
+  columns?: 3 | 4 | 5
+  /** The word under a badge still to be earned. Defaults to `'Locked'`. */
+  lockedLabel?: string
 }
 
 export const BadgeDisplay = React.forwardRef<HTMLDivElement, BadgeDisplayProps>(
-  function BadgeDisplay({ badges, className, ...props }, ref) {
-    const api = createProgressDisplay({ stats: [], badges })
+  function BadgeDisplay({ badges, columns = 4, lockedLabel = 'Locked', className, ...props }, ref) {
+    const { getBadgeAriaProps } = createProgressDisplay({ stats: [], badges: [], lockedLabel })
 
     return (
       <div
         ref={ref}
-        className={cn(badgeGridVariants(), className)}
+        className={cn(badgeGridVariants({ columns: `${columns}` }), className)}
         role="list"
         {...props}
       >
-        {api.badges.map((badge) => {
+        {badges.map((badge) => {
           const state = badge.isUnlocked ? 'unlocked' : 'locked'
           return (
             <div
               key={badge.name}
               className={badgeItemVariants({ state })}
               role="listitem"
-              {...api.getBadgeAriaProps(badge)}
+              {...getBadgeAriaProps(badge)}
             >
               <span className={badgeIconVariants({ state })} aria-hidden="true">
                 {badge.icon}
               </span>
               <span className={badgeNameClass}>{badge.name}</span>
-              {!badge.isUnlocked && <span className={badgeStatusClass}>Locked</span>}
+              {!badge.isUnlocked && <span className={badgeStatusClass}>{lockedLabel}</span>}
             </div>
           )
         })}

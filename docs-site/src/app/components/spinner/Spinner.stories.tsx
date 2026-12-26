@@ -32,7 +32,8 @@ export const Branded = {
       className="flex items-center gap-6"
       style={{
         '--rfr-spinner-fg': 'hsl(var(--primary))',
-        '--rfr-spinner-track-opacity': '0.12',
+        '--rfr-spinner-track': 'hsl(var(--accent))',
+        '--rfr-spinner-stroke-width': '3px',
         '--rfr-spinner-duration': '1.6s',
         '--rfr-spinner-size-sm': '1.25rem',
         '--rfr-spinner-size-md': '2rem',

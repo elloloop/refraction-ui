@@ -10,11 +10,12 @@ import {
   TableCell,
   TableCaption,
 } from '@refraction-ui/react-table'
+import { Checkbox } from '@refraction-ui/react-checkbox'
 import { StatusBadge } from '@refraction-ui/react-status-badge'
 import { Button } from '@refraction-ui/react-button'
 
 interface TableExamplesProps {
-  section: 'basic' | 'compact'
+  section: 'basic' | 'compact' | 'selected'
 }
 
 const orders = [
@@ -24,6 +25,7 @@ const orders = [
 ]
 
 export function TableExamples({ section }: TableExamplesProps) {
+  if (section === 'selected') return <SelectableOrders />
   const compact = section === 'compact'
   return (
     <div className="overflow-hidden rounded-[var(--card-radius,var(--radius))] border border-border bg-card">
@@ -54,6 +56,40 @@ export function TableExamples({ section }: TableExamplesProps) {
                   </Button>
                 </TableCell>
               )}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  )
+}
+
+function SelectableOrders() {
+  const [chosen, setChosen] = React.useState(['1002'])
+  return (
+    <div className="overflow-hidden rounded-[var(--card-radius,var(--radius))] border border-border bg-card">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="w-10"><span className="sr-only">Selected</span></TableHead>
+            <TableHead>Customer</TableHead>
+            <TableHead align="end">Total</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {orders.map((o) => (
+            <TableRow key={o.id} selected={chosen.includes(o.id)}>
+              <TableCell>
+                <Checkbox
+                  aria-label={`Select ${o.customer}`}
+                  checked={chosen.includes(o.id)}
+                  onCheckedChange={(on) =>
+                    setChosen(on ? [...chosen, o.id] : chosen.filter((id) => id !== o.id))
+                  }
+                />
+              </TableCell>
+              <TableCell>{o.customer}</TableCell>
+              <TableCell align="end" numeric>{o.total}</TableCell>
             </TableRow>
           ))}
         </TableBody>

@@ -6,7 +6,7 @@ import { Face } from '../cast'
 export default function Preview() {
   return (
     <div className="w-full rounded-[var(--card-radius,var(--radius))] border border-border bg-card p-1.5">
-      <ListItemGroup context="navigation" aria-label="Conversations">
+      <ListItemGroup kind="navigation" aria-label="Conversations">
         <ListItem leading={<Face who="barbara" size="md" />} title="Barbara" subtitle="The notes are ready" meta="09:41" selected />
         <ListItem
           leading={<Face who="edsger" size="md" />}

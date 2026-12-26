@@ -3,6 +3,7 @@ import {
   createVoicePill,
   voicePillAvatarStyles,
   voicePillAvatarWrapStyles,
+  voicePillDelayedPulseRingStyles,
   voicePillLabelStyles,
   voicePillMuteButtonStyles,
   voicePillPositionVariants,
@@ -54,13 +55,13 @@ export const VoicePill = React.forwardRef<HTMLDivElement, VoicePillProps>(
     } as React.CSSProperties
 
     const pulseStyle = {
-      animationDuration: 'var(--rfr-voice-pill-pulse-duration,1800ms)',
+      animationDuration: 'var(--rfr-voice-pill-pulse-duration,1400ms)',
       transform: 'scale(var(--rfr-voice-pill-ring-scale,1))',
     } as React.CSSProperties
 
     const delayedPulseStyle = {
       ...pulseStyle,
-      animationDelay: 'var(--rfr-voice-pill-pulse-delay,-900ms)',
+      animationDelay: 'var(--rfr-voice-pill-pulse-delay,-700ms)',
     } as React.CSSProperties
 
     return React.createElement(
@@ -91,7 +92,7 @@ export const VoicePill = React.forwardRef<HTMLDivElement, VoicePillProps>(
           }),
         api.visualIntensity > 0 &&
           React.createElement('span', {
-            className: voicePillPulseRingStyles,
+            className: voicePillDelayedPulseRingStyles,
             style: delayedPulseStyle,
           }),
         React.createElement(

@@ -158,7 +158,7 @@ describe('MarkupText (SSR) — message mode', () => {
         onMentionClick={() => undefined}
       />,
     )
-    expect(out).toMatch(/<button type="button" class="[^"]*focus-visible:\[outline:2px_solid_var\(--rfr-markup-text-ring,[^"]*"[^>]*>@ann<\/button>/)
+    expect(out).toMatch(/<button type="button" class="[^"]*focus-visible:\[outline:var\(--rfr-markup-text-ring-width,2px\)_solid_var\(--rfr-markup-text-ring,[^"]*"[^>]*>@ann<\/button>/)
   })
 
   it('does not interpret braces as tokens in message mode', () => {

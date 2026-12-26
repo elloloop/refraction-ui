@@ -2,7 +2,9 @@
 import {
   createEmojiPicker,
   DEFAULT_TWEMOJI_BASE_URL,
+  RECENT_EMOJI_LIMIT,
   STARTER_STICKER_SET,
+  hasEmojiQuery,
   emojiPickerContainerStyles,
   emojiPickerSearchRowStyles,
   emojiPickerSearchIconStyles,
@@ -28,8 +30,16 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   twemojiBaseUrl?: string
   /** Draws the emoji with Twemoji, the same on every system. */
   emojiArtwork?: boolean
-  /** Initial recents (most-recent-first). */
+  /** What it searches for to start with. */
+  search?: string
+  /**
+   * The ones used last (most-recent-first), to start with. What is picked is
+   * added, and shows on the next change of category or search, so that nothing
+   * moves under the pointer.
+   */
   recentEmojis?: EmojiEntry[]
+  /** How many of the ones used last are kept. */
+  maxRecent?: number
   /** Sticker sets for the sticker tab. `[]` hides the tab. */
   stickerSets?: StickerSet[]
 }
@@ -38,7 +48,9 @@ const {
   emojiArtwork = false,
   category = 'smileys',
   twemojiBaseUrl = DEFAULT_TWEMOJI_BASE_URL,
+  search = '',
   recentEmojis = [],
+  maxRecent = RECENT_EMOJI_LIMIT,
   stickerSets = [STARTER_STICKER_SET],
   class: className,
   ...props
@@ -49,8 +61,9 @@ const { autoComplete, ...searchProps } = api.searchInputProps
 const baseUrl = emojiArtwork ? twemojiBaseUrl : undefined
 const tabs = [
   ...api.categoryTabs.map((tab) => ({ ...tab, category: tab.category as string })),
-  ...(stickerSets.length > 0 ? [{ category: 'sticker', label: 'Stickers', emoji: '⭐' }] : []),
+  ...(stickerSets.length > 0 ? [{ category: 'sticker', label: 'Stickers', emoji: stickerSets[0].icon ?? '⭐' }] : []),
 ]
+const recent = recentEmojis.slice(0, maxRecent)
 ---
 
 <div
@@ -58,14 +71,21 @@ const tabs = [
   data-rfr-emoji-picker
   data-rfr-emoji-category={category}
   data-rfr-emoji-base-url={twemojiBaseUrl}
-  data-rfr-emoji-recent={recentEmojis.length > 0 ? JSON.stringify(recentEmojis) : undefined}
+  data-rfr-emoji-recent={recent.length > 0 ? JSON.stringify(recent) : undefined}
+  data-rfr-emoji-max-recent={maxRecent}
   class={cn(emojiPickerContainerStyles, className)}
-  {...{ ...api.ariaProps, ...props }}
+  {...{ ...api.ariaProps, 'aria-labelledby': props['aria-label'] ? undefined : api.ids.label, ...props }}
 >
   <span id={api.ids.label} class="sr-only">Emoji picker</span>
 
   <div class={emojiPickerSearchRowStyles}>
-    <input {...searchProps} autocomplete={autoComplete} data-rfr-emoji-search class={emojiPickerSearchStyles} />
+    <input
+      {...searchProps}
+      value={search || undefined}
+      autocomplete={autoComplete}
+      data-rfr-emoji-search
+      class={emojiPickerSearchStyles}
+    />
     <svg
       aria-hidden="true"
       viewBox="0 0 24 24"
@@ -81,7 +101,13 @@ const tabs = [
     </svg>
   </div>
 
-  <div class={emojiPickerCategoryBarStyles} role="tablist" aria-label="Emoji categories" data-rfr-emoji-categories>
+  <div
+    class={emojiPickerCategoryBarStyles}
+    role="tablist"
+    aria-label="Emoji categories"
+    hidden={hasEmojiQuery(search)}
+    data-rfr-emoji-categories
+  >
     {
       tabs.map((tab) => (
         <button
@@ -102,7 +128,7 @@ const tabs = [
   <div
     class={emojiPickerPanelStyles}
     data-rfr-emoji-panel
-    set:html={drawEmojiPanel({ category, search: '', recent: recentEmojis, baseUrl })}
+    set:html={drawEmojiPanel({ category, search, recent, baseUrl })}
   />
   {stickerSets.length > 0 && <template data-rfr-emoji-stickers set:html={drawStickerPanel(stickerSets)} />}
 </div>

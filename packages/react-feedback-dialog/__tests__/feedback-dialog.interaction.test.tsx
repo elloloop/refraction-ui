@@ -4,6 +4,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FeedbackDialog, FeedbackButton, type FeedbackDialogProps } from '../src/FeedbackDialog.js'
+import { feedbackDialogOverlayStyles } from '../src/index.js'
 
 ;(globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -69,6 +70,47 @@ describe('FeedbackDialog in a page', () => {
     act(() => button('Feedback').click())
     expect(host.querySelector('textarea')!.value).toBe('Search is')
     expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('leaves on a press beside it, and keeps what was written', async () => {
+    render({ onSubmit: () => Promise.reject(new Error('offline')) })
+    act(() => button('Feedback').click())
+    await send('Search is slow')
+    const shade = () => dialog()!.previousElementSibling as HTMLElement
+    expect(shade().className).toBe(feedbackDialogOverlayStyles)
+    expect(shade().getAttribute('aria-hidden')).toBe('true')
+    act(() => shade().click())
+    expect(dialog()).toBeNull()
+    act(() => button('Feedback').click())
+    expect(host.querySelector('textarea')!.value).toBe('Search is slow')
+  })
+
+  it('holds the page still while it is there', async () => {
+    render({ onSubmit: () => undefined })
+    act(() => button('Feedback').click())
+    expect(document.documentElement.style.overflow || document.body.style.overflow).toBe('hidden')
+    const panel = dialog()
+    await send('Search is slow')
+    // One panel in both views, so the focus and the page stay held.
+    expect(dialog()).toBe(panel)
+    act(() => (dialog()!.previousElementSibling as HTMLElement).click())
+    expect(dialog()).toBeNull()
+    expect(document.documentElement.style.overflow || document.body.style.overflow).toBe('')
+  })
+
+  it('leaves the page as it is where it stands in it', () => {
+    render({ defaultOpen: true, withOverlay: false })
+    expect(host.querySelector('[aria-hidden="true"]:not(input)')).toBeNull()
+    expect(document.documentElement.style.overflow || document.body.style.overflow).toBe('')
+    expect(dialog()).not.toBeNull()
+  })
+
+  it('says more under its title where there is more to say', () => {
+    render({ defaultOpen: true, labels: { description: 'What works, and what gets in the way?' } })
+    const description = document.getElementById(dialog()!.getAttribute('aria-describedby')!)!
+    expect(description.textContent).toBe('What works, and what gets in the way?')
+    act(() => root.render(<FeedbackDialog open key="plain" />))
+    expect(dialog()!.hasAttribute('aria-describedby')).toBe(false)
   })
 
   it('thanks the reader under the name of the dialog, then starts afresh', async () => {

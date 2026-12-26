@@ -6,10 +6,19 @@ import {
   CarouselTrigger,
   CarouselContent,
 } from '@refraction-ui/react-carousel'
+import { Scenery, type Scene } from '../scenery'
 
 interface CarouselExamplesProps {
-  section: 'single' | 'multiple'
+  section: 'slides' | 'autoplay' | 'single' | 'multiple'
 }
+
+const scenes: Scene[] = ['sea', 'dunes', 'forest', 'night']
+
+const quotes = [
+  { words: 'The first week felt like the third month.', name: 'Imani, bakery owner' },
+  { words: 'We stopped arguing about dates.', name: 'Tomás, stage manager' },
+  { words: 'I read one page a day, and that was enough.', name: 'Ines, student' },
+]
 
 const items = [
   {
@@ -30,6 +39,35 @@ const items = [
 ]
 
 export function CarouselExamples({ section }: CarouselExamplesProps) {
+  if (section === 'slides') {
+    return (
+      <div className="max-w-xl overflow-hidden rounded-xl border border-border">
+        <Carousel type="slides" aria-label="Places">
+          {scenes.map((scene) => (
+            <div key={scene} className="aspect-video">
+              <Scenery scene={scene} />
+            </div>
+          ))}
+        </Carousel>
+      </div>
+    )
+  }
+
+  if (section === 'autoplay') {
+    return (
+      <div className="max-w-xl rounded-xl border border-border bg-card">
+        <Carousel type="slides" autoPlay autoPlayInterval={6000} showArrows={false} aria-label="What people say">
+          {quotes.map(({ words, name }) => (
+            <figure key={name} className="m-0 px-8 pb-12 pt-8 text-center">
+              <blockquote className="m-0 text-base font-medium text-foreground">{words}</blockquote>
+              <figcaption className="mt-2 text-sm text-muted-foreground">{name}</figcaption>
+            </figure>
+          ))}
+        </Carousel>
+      </div>
+    )
+  }
+
   if (section === 'multiple') {
     return (
       <div className="max-w-lg rounded-xl border border-border bg-card px-5 py-1">

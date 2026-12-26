@@ -98,6 +98,25 @@ describe('Snackbar', () => {
     expect(onClose.mock.calls).toEqual([['dismiss']])
   })
 
+  it('is dismissed with Escape from inside it, and leaves the key to its caller first', () => {
+    const onClose = vi.fn()
+    const outside = vi.fn()
+    document.addEventListener('keydown', outside)
+    const press = () => act(() => void button('Dismiss').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })))
+
+    draw({ onClose, onKeyDown: (event) => event.preventDefault() })
+    press()
+    expect(onClose).not.toHaveBeenCalled()
+
+    draw({ onClose })
+    press()
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(onClose).toHaveBeenCalledWith('dismiss')
+    // A dialog behind the bar stays open.
+    expect(outside).toHaveBeenCalledTimes(1)
+    document.removeEventListener('keydown', outside)
+  })
+
   it('stays until it is acted on when its duration is 0', () => {
     const onClose = vi.fn()
     draw({ onClose, duration: 0 })

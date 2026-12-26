@@ -44,6 +44,14 @@ describe('PreCallLobby (SSR)', () => {
     expect(html).toContain('Built-in Mic')
   })
 
+  it('asks for a device where none is selected, and shows the one that is', () => {
+    const speakers = [{ id: 'spk1', label: 'Desk speaker' }]
+    expect(render({ speakers })).toMatch(/<option[^>]*selected[^>]*>Choose a speaker<\/option>/)
+    const chosen = render({ speakers, selectedSpeaker: 'spk1' })
+    expect(chosen).not.toContain('Choose a speaker')
+    expect(chosen).toMatch(/<option[^>]*selected[^>]*>Desk speaker<\/option>/)
+  })
+
   it('does not render device selects when lists are empty', () => {
     const html = render({ cameras: [], microphones: [], speakers: [] })
     expect(html).not.toContain('data-testid="camera-select"')

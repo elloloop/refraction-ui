@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
@@ -151,6 +152,134 @@ void main() {
     expect(
       tester.getBottomLeft(find.byKey(const Key('feedback-submit-button'))).dy,
       lessThan(480 - 220),
+    );
+  });
+
+  Future<void> open(
+    WidgetTester tester, {
+    FutureOr<void> Function(RefractionFeedbackData data)? onSubmit,
+    RefractionFeedbackDialogStyle? style,
+    Size window = const Size(800, 600),
+  }) async {
+    tester.view.physicalSize = window;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.light(),
+          child: Scaffold(
+            body: Opened(
+              (context) => RefractionFeedbackDialog.show(
+                context: context,
+                onSubmit: onSubmit,
+                style: style,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  final comment = find.byKey(const Key('feedback-comment-input'));
+  final submit = find.byKey(const Key('feedback-submit-button'));
+  final close = find.byKey(const Key('feedback-close-button'));
+
+  testWidgets('the focus goes to the comment, then along with the feedback', (
+    tester,
+  ) async {
+    var tries = 0;
+    await open(
+      tester,
+      onSubmit: (_) => tries++ == 0 ? throw StateError('offline') : null,
+    );
+    EditableText field() => tester.widget<EditableText>(
+      find.descendant(of: comment, matching: find.byType(EditableText)),
+    );
+    expect(field().focusNode.hasFocus, isTrue);
+
+    await tester.enterText(comment, 'Search is slow');
+    await tester.pump();
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    const message = 'Your feedback could not be sent. Please try again.';
+    expect(find.text(message), findsOneWidget);
+    expect(
+      tester.takeAnnouncements().map((said) => said.message),
+      contains(message),
+    );
+    expect(field().controller.text, 'Search is slow');
+    final around = tester
+        .widget<Focus>(
+          find.ancestor(of: submit, matching: find.byType(Focus)).first,
+        )
+        .focusNode!;
+    expect(around.hasFocus, isTrue);
+
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(find.text(message), findsNothing);
+    expect(
+      tester.takeAnnouncements().map((said) => said.message),
+      contains('Thank you for your feedback!'),
+    );
+    expect(
+      tester
+          .widget<Focus>(
+            find.ancestor(of: close, matching: find.byType(Focus)).first,
+          )
+          .focusNode!
+          .hasFocus,
+      isTrue,
+    );
+  });
+
+  testWidgets('its fields have names, and the keyboard for an address', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await open(tester);
+    expect(find.bySemanticsLabel(RegExp('Feedback comment')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^Email')), findsOneWidget);
+    expect(
+      tester
+          .widget<RefractionInput>(
+            find.byKey(const Key('feedback-email-input')),
+          )
+          .keyboardType,
+      TextInputType.emailAddress,
+    );
+    handle.dispose();
+  });
+
+  testWidgets('its measures are those of its style', (tester) async {
+    await open(tester);
+    expect(tester.getSize(comment).height, 112);
+    final title = tester.getBottomLeft(find.text('Send Feedback')).dy;
+    expect(tester.getTopLeft(comment).dy - title, closeTo(20, 1));
+
+    await tester.pumpWidget(const SizedBox());
+    await open(
+      tester,
+      onSubmit: (_) => throw StateError('offline'),
+      style: const RefractionFeedbackDialogStyle(
+        commentHeight: 160,
+        errorStyle: TextStyle(color: Color(0xFF112233)),
+      ),
+    );
+    expect(tester.getSize(comment).height, 160);
+    await tester.enterText(comment, 'Search is slow');
+    await tester.pump();
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<Text>(find.byKey(const Key('feedback-error-message')))
+          .style!
+          .color,
+      const Color(0xFF112233),
     );
   });
 

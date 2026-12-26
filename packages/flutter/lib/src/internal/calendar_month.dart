@@ -2,12 +2,16 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../components/button.dart';
 import '../components/calendar.dart';
 import '../theme/refraction_theme.dart';
+import '../theme/refraction_theme_data.dart';
+import 'clock.dart';
 import 'focus_ring.dart';
 import 'pressable.dart';
 import 'roving_grid.dart';
+import 'theme_measures.dart';
 
 /// The days that a month's grid shows: six weeks from the last [weekStartsOn],
 /// a weekday of [DateTime], on or before its first day.
@@ -33,6 +37,10 @@ bool isOutOfRange(DateTime date, DateTime? min, DateTime? max) {
       (max != null && day.isAfter(dayOf(max)));
 }
 
+/// The line of the names of the weekdays, and the room above and below them.
+const _weekdayLine = 16.0;
+const _weekdayPadding = 6.0;
+
 /// A month: its name between two arrows, the weekdays and the days.
 ///
 /// The days are one stop for the Tab key. The arrow keys move between them and
@@ -49,10 +57,12 @@ class CalendarMonth extends StatefulWidget {
 
   /// What a press on a day does. Without it the days are only shown.
   final ValueChanged<DateTime>? onDayPressed;
+
+  /// The single days that [stateOf] says are disabled, which the arrow keys
+  /// skip.
+  final List<DateTime> disabledDates;
   final bool showOutsideDays;
 
-  /// Whether the days get the keyboard's focus when they first show.
-  final bool autofocus;
   final Widget Function(BuildContext, DateTime, RefractionCalendarDayState)?
   dayBuilder;
   final List<Widget> Function(BuildContext, DateTime)? markersBuilder;
@@ -60,9 +70,12 @@ class CalendarMonth extends StatefulWidget {
   /// The first day of a week, [DateTime.monday] to [DateTime.sunday].
   final int weekStartsOn;
 
-  /// From Sunday to Saturday, whichever day a week starts on.
-  final List<String> weekdayLabels;
-  final List<String> monthLabels;
+  /// From Sunday to Saturday, whichever day a week starts on. By default those
+  /// of the app's language.
+  final List<String>? weekdayLabels;
+
+  /// By default the language's own way to write a month and its year.
+  final List<String>? monthLabels;
 
   /// A resolved style.
   final RefractionCalendarStyle? style;
@@ -73,15 +86,44 @@ class CalendarMonth extends StatefulWidget {
     required this.onMonthChanged,
     required this.stateOf,
     required this.onDayPressed,
+    this.disabledDates = const [],
     this.showOutsideDays = true,
-    this.autofocus = false,
     this.dayBuilder,
     this.markersBuilder,
     this.weekStartsOn = DateTime.sunday,
-    this.weekdayLabels = defaultWeekdayLabels,
-    this.monthLabels = defaultMonthLabels,
+    this.weekdayLabels,
+    this.monthLabels,
     this.style,
   });
+
+  /// The width of seven days and the room between them.
+  static double widthOf(
+    RefractionThemeData data,
+    RefractionCalendarStyle? style,
+  ) => 7 * daySizeOf(data, style) + 6 * dayGapOf(data, style);
+
+  /// The height of the names and of the six weeks below them.
+  static double heightOf(
+    RefractionThemeData data,
+    RefractionCalendarStyle? style,
+  ) =>
+      7 * daySizeOf(data, style) +
+      5 * dayGapOf(data, style) +
+      data.spacingXs +
+      _weekdayLine +
+      2 * _weekdayPadding;
+
+  /// The width and height of a day.
+  static double daySizeOf(
+    RefractionThemeData data,
+    RefractionCalendarStyle? style,
+  ) => style?.daySize ?? data.rowHeight;
+
+  /// The room between two days.
+  static double dayGapOf(
+    RefractionThemeData data,
+    RefractionCalendarStyle? style,
+  ) => style?.dayGap ?? data.spacingXs / 2;
 
   static const defaultWeekdayLabels = [
     'Su',
@@ -109,10 +151,10 @@ class CalendarMonth extends StatefulWidget {
   ];
 
   @override
-  State<CalendarMonth> createState() => _CalendarMonthState();
+  State<CalendarMonth> createState() => CalendarMonthState();
 }
 
-class _CalendarMonthState extends State<CalendarMonth> {
+class CalendarMonthState extends State<CalendarMonth> {
   RovingGridFocus _focus = RovingGridFocus();
   late List<DateTime> _days = _daysShown();
 
@@ -127,12 +169,10 @@ class _CalendarMonthState extends State<CalendarMonth> {
     super.initState();
     _focus.resize(_days.length);
     _aim();
-    if (widget.autofocus) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _focus.focus(_focus.current);
-      });
-    }
   }
+
+  /// Moves the keyboard's focus to the day that the Tab key goes to.
+  void focusDay() => _focus.focus(_focus.current);
 
   @override
   void didUpdateWidget(CalendarMonth oldWidget) {
@@ -169,12 +209,18 @@ class _CalendarMonthState extends State<CalendarMonth> {
     super.dispose();
   }
 
-  /// Lets the Tab key go to the selected day, to today, or to the first one.
+  /// Lets the Tab key go to the selected day, to today, or to the first one of
+  /// the month, and beside the month only where it has none to choose.
   void _aim() {
-    final open = [
+    final pressable = [
       for (var i = 0; i < _days.length; i++)
-        if (_canPress(i) && !widget.stateOf(_days[i]).isOutsideMonth) i,
+        if (_canPress(i)) i,
     ];
+    final inMonth = [
+      for (final i in pressable)
+        if (!widget.stateOf(_days[i]).isOutsideMonth) i,
+    ];
+    final open = inMonth.isEmpty ? pressable : inMonth;
     int? first(bool Function(RefractionCalendarDayState state) test) =>
         open.where((i) => test(widget.stateOf(_days[i]))).firstOrNull;
     _focus.current =
@@ -185,7 +231,7 @@ class _CalendarMonthState extends State<CalendarMonth> {
   }
 
   bool _canPress(int index) {
-    if (widget.onDayPressed == null || widget.dayBuilder != null) return false;
+    if (widget.onDayPressed == null) return false;
     final state = widget.stateOf(_days[index]);
     return !state.isDisabled &&
         (widget.showOutsideDays || !state.isOutsideMonth);
@@ -196,17 +242,24 @@ class _CalendarMonthState extends State<CalendarMonth> {
   DateTime? _dayFor(LogicalKeyboardKey key, DateTime from) {
     final keyboard = HardwareKeyboard.instance;
     final toEdge = keyboard.isControlPressed || keyboard.isMetaPressed;
+    final isEdge =
+        key == LogicalKeyboardKey.home || key == LogicalKeyboardKey.end;
+    if (keyboard.isAltPressed || (toEdge && !isEdge)) return null;
     final months = keyboard.isShiftPressed ? 12 : 1;
     final forward = Directionality.of(context) == TextDirection.ltr ? 1 : -1;
     final column = (from.weekday - widget.weekStartsOn) % 7;
     DateTime day(int step) => DateTime(from.year, from.month, from.day + step);
+    // As far as there may be disabled days in the way.
+    List<DateTime> days(int step) => [
+      for (var i = 1; i <= widget.disabledDates.length + 1; i++) day(step * i),
+    ];
 
     // The best one first.
     final wanted = switch (key) {
-      LogicalKeyboardKey.arrowLeft => [day(-forward)],
-      LogicalKeyboardKey.arrowRight => [day(forward)],
-      LogicalKeyboardKey.arrowUp => [day(-7)],
-      LogicalKeyboardKey.arrowDown => [day(7)],
+      LogicalKeyboardKey.arrowLeft => days(-forward),
+      LogicalKeyboardKey.arrowRight => days(forward),
+      LogicalKeyboardKey.arrowUp => days(-7),
+      LogicalKeyboardKey.arrowDown => days(7),
       LogicalKeyboardKey.home =>
         toEdge
             ? _daysNear(from, day: 1)
@@ -256,13 +309,22 @@ class _CalendarMonthState extends State<CalendarMonth> {
   Widget build(BuildContext context) {
     final data = RefractionTheme.of(context).data;
     final look = widget.style;
-    final size = look?.daySize ?? data.controlHeightMd;
-    final gap = look?.dayGap ?? data.spacingXs;
+    final size = CalendarMonth.daySizeOf(data, look);
+    final gap = CalendarMonth.dayGapOf(data, look);
     final type = data.resolvedTypography;
     final words = Localizations.of<MaterialLocalizations>(
       context,
       MaterialLocalizations,
     );
+    final other = otherLanguageOf(context);
+    // Flutter has one letter for a weekday, and two are easier to tell apart.
+    final weekdays =
+        widget.weekdayLabels ??
+        other?.narrowWeekdays ??
+        CalendarMonth.defaultWeekdayLabels;
+    final months =
+        widget.monthLabels ??
+        (other == null ? CalendarMonth.defaultMonthLabels : null);
     final foreground = look?.foreground ?? data.colors.foreground;
 
     Widget arrow(IconData icon, String label, int step) => Expanded(
@@ -293,6 +355,7 @@ class _CalendarMonthState extends State<CalendarMonth> {
       children: [
         // On the seven columns of the days, so each arrow sits over one.
         Row(
+          spacing: gap,
           children: [
             arrow(
               Icons.chevron_left,
@@ -304,7 +367,9 @@ class _CalendarMonthState extends State<CalendarMonth> {
               child: Semantics(
                 liveRegion: true,
                 child: Text(
-                  '${widget.monthLabels[widget.month.month - 1]} ${widget.month.year}',
+                  months == null
+                      ? other!.formatMonthYear(widget.month)
+                      : '${months[widget.month.month - 1]} ${widget.month.year}',
                   textAlign: TextAlign.center,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -322,19 +387,24 @@ class _CalendarMonthState extends State<CalendarMonth> {
           ],
         ),
         Padding(
-          padding: EdgeInsets.only(top: data.spacingSm, bottom: data.spacingXs),
+          padding: EdgeInsets.only(
+            top: data.spacingXs + _weekdayPadding,
+            bottom: _weekdayPadding,
+          ),
           child: Row(
+            spacing: gap,
             children: [
               for (var i = 0; i < 7; i++)
                 Expanded(
                   child: Text(
-                    widget.weekdayLabels[(widget.weekStartsOn + i) % 7],
+                    weekdays[(widget.weekStartsOn + i) % 7],
                     textAlign: TextAlign.center,
                     maxLines: 1,
                     style: type.caption
                         .copyWith(
                           color: data.colors.mutedForeground,
                           fontWeight: FontWeight.w500,
+                          height: _weekdayLine / (type.caption.fontSize ?? 12),
                         )
                         .merge(look?.weekdayStyle),
                   ),
@@ -353,9 +423,11 @@ class _CalendarMonthState extends State<CalendarMonth> {
               widget.month.month,
               widget.weekStartsOn,
             )),
+            spacing: gap,
             children: [
               for (var week = 0; week < _days.length; week += 7)
                 Row(
+                  spacing: gap,
                   children: [
                     for (var i = week; i < week + 7; i++)
                       Expanded(
@@ -374,11 +446,22 @@ class _CalendarMonthState extends State<CalendarMonth> {
     final date = _days[index];
     final state = widget.stateOf(date);
     if (state.isOutsideMonth && !widget.showOutsideDays) {
-      return SizedBox(height: size + gap);
+      return SizedBox(height: size);
     }
+    final press = _canPress(index) ? () => widget.onDayPressed!(date) : null;
     if (widget.dayBuilder case final build?) {
+      final drawn = build(context, date, state);
+      final day = widget.onDayPressed == null
+          ? drawn
+          : _DrawnDay(
+              date: date,
+              state: state,
+              focusNode: _focus[index],
+              onPressed: press,
+              style: widget.style,
+              child: drawn,
+            );
       // A day drawn by the app gets a square, as wide as its column.
-      final day = build(context, date, state);
       return widget.style?.daySize == null
           ? AspectRatio(aspectRatio: 1, child: day)
           : SizedBox(height: size, child: day);
@@ -392,7 +475,7 @@ class _CalendarMonthState extends State<CalendarMonth> {
 
     return Pressable(
       focusNode: _focus[index],
-      onPressed: _canPress(index) ? () => widget.onDayPressed!(date) : null,
+      onPressed: press,
       builder: (context, hovered, focused) => _Day(
         date: date,
         state: state,
@@ -410,6 +493,68 @@ class _CalendarMonthState extends State<CalendarMonth> {
         focused: focused,
         markers: widget.markersBuilder?.call(context, date) ?? const [],
         style: widget.style,
+      ),
+    );
+  }
+}
+
+/// What a screen reader says for [date]: its number alone does not say which
+/// month it is in.
+String? _nameOf(
+  BuildContext context,
+  DateTime date,
+  RefractionCalendarDayState state,
+) {
+  final words = Localizations.of<MaterialLocalizations>(
+    context,
+    MaterialLocalizations,
+  );
+  return words == null
+      ? null
+      : [
+          words.formatFullDate(date),
+          if (state.isToday) words.currentDateLabel,
+        ].join(', ');
+}
+
+/// A day that the app draws and that can be chosen.
+class _DrawnDay extends StatelessWidget {
+  final DateTime date;
+  final RefractionCalendarDayState state;
+  final FocusNode focusNode;
+  final VoidCallback? onPressed;
+  final RefractionCalendarStyle? style;
+  final Widget child;
+
+  const _DrawnDay({
+    required this.date,
+    required this.state,
+    required this.focusNode,
+    required this.onPressed,
+    required this.style,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final data = RefractionTheme.of(context).data;
+    return Semantics(
+      label: _nameOf(context, date, state),
+      selected: state.isSelected,
+      child: Pressable(
+        focusNode: focusNode,
+        onPressed: onPressed,
+        builder: (context, hovered, focused) => Container(
+          foregroundDecoration: focusRing(
+            shown: focused,
+            color: style?.focusRingColor ?? data.colors.ring,
+            width: data.focusRingWidth,
+            borderRadius:
+                style?.dayBorderRadius ??
+                BorderRadius.circular(data.buttonRadius),
+          ),
+          child: child,
+        ),
       ),
     );
   }
@@ -459,10 +604,11 @@ class _Day extends StatelessWidget {
     final hoverText = look?.hoverForeground ?? colors.accentForeground;
     final band = look?.rangeBackground ?? colors.accent;
 
-    final (Color? fill, Color ink) = switch (state) {
+    final (Color? fill, Color ink, FontWeight weight) = switch (state) {
       RefractionCalendarDayState(isDisabled: true) => (
         null,
         look?.foreground ?? colors.foreground,
+        FontWeight.w400,
       ),
       _ when chosen => (
         hovered
@@ -471,31 +617,35 @@ class _Day extends StatelessWidget {
                   colors.primary.withValues(alpha: 0.9)
             : look?.selectedBackground ?? colors.primary,
         look?.selectedForeground ?? colors.primaryForeground,
+        look?.selectedFontWeight ?? FontWeight.w500,
       ),
       _ when inRange => (
         hovered
-            ? Color.alphaBlend(colors.foreground.withValues(alpha: 0.08), band)
+            ? look?.hoverRangeBackground ??
+                  Color.alphaBlend(
+                    colors.foreground.withValues(alpha: 0.08),
+                    band,
+                  )
             : null,
         look?.rangeForeground ?? colors.accentForeground,
+        FontWeight.w400,
       ),
       RefractionCalendarDayState(isToday: true) => (
         look?.todayBackground ?? colors.accent,
         look?.todayForeground ?? colors.accentForeground,
+        look?.todayFontWeight ?? FontWeight.w600,
       ),
-      _ when hovered => (hoverFill, hoverText),
+      _ when hovered => (hoverFill, hoverText, FontWeight.w400),
       RefractionCalendarDayState(isOutsideMonth: true) => (
         null,
         look?.outsideForeground ?? colors.mutedForeground,
+        FontWeight.w400,
       ),
-      _ => (null, look?.foreground ?? colors.foreground),
+      _ => (null, look?.foreground ?? colors.foreground, FontWeight.w400),
     };
 
     final radius =
-        look?.dayBorderRadius ?? BorderRadius.circular(data.radiusMd);
-    final words = Localizations.of<MaterialLocalizations>(
-      context,
-      MaterialLocalizations,
-    );
+        look?.dayBorderRadius ?? BorderRadius.circular(data.buttonRadius);
 
     Widget day = AnimatedContainer(
       duration: motionOf(context),
@@ -518,19 +668,11 @@ class _Day extends StatelessWidget {
         children: [
           Text(
             '${date.day}',
-            // The number alone does not say which month it is in.
-            semanticsLabel: words == null
-                ? null
-                : [
-                    words.formatFullDate(date),
-                    if (state.isToday) words.currentDateLabel,
-                  ].join(', '),
+            semanticsLabel: _nameOf(context, date, state),
             style: data.resolvedTypography.body
                 .copyWith(
                   height: 1,
-                  fontWeight: chosen || state.isToday
-                      ? FontWeight.w600
-                      : FontWeight.w400,
+                  fontWeight: weight,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 )
                 .merge(look?.dayStyle)
@@ -545,20 +687,27 @@ class _Day extends StatelessWidget {
       ),
     );
     if (state.isDisabled) {
-      day = Opacity(opacity: data.disabledOpacity, child: day);
+      day = Opacity(
+        opacity: look?.disabledOpacity ?? data.disabledOpacity,
+        child: day,
+      );
     }
 
     return Semantics(
       selected: state.isSelected,
       child: SizedBox(
-        height: size + gap,
+        height: size,
         child: Stack(
           alignment: Alignment.center,
+          // The band goes on over the room between two days.
+          clipBehavior: Clip.none,
           children: [
             if (bandBefore || bandAfter)
-              Positioned.fill(
-                top: gap / 2,
-                bottom: gap / 2,
+              PositionedDirectional(
+                top: 0,
+                bottom: 0,
+                start: bandBefore && column == 0 ? 0 : -gap / 2,
+                end: bandAfter && column == 6 ? 0 : -gap / 2,
                 child: FractionallySizedBox(
                   alignment: bandBefore
                       ? AlignmentDirectional.centerStart

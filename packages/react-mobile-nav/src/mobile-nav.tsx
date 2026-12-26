@@ -102,6 +102,7 @@ export const MobileNav = React.forwardRef<HTMLElement, MobileNavProps>(
         <nav
           ref={ref}
           className={cn(mobileNavVariants(), className)}
+          aria-label="Main navigation"
           onKeyDown={handleKeyDown}
           {...props}
         >
@@ -204,15 +205,21 @@ export interface MobileNavLinkProps extends React.AnchorHTMLAttributes<HTMLAncho
 
 /**
  * MobileNavLink — a styled link inside the mobile nav dropdown. The one with
- * `aria-current` is drawn as the page the person is on.
+ * `aria-current` is drawn as the page the person is on. Choosing one closes the
+ * menu: a router stays on the page.
  */
 export const MobileNavLink = React.forwardRef<HTMLAnchorElement, MobileNavLinkProps>(
-  function MobileNavLink({ className, children, ...props }, ref) {
+  function MobileNavLink({ className, children, onClick, ...props }, ref) {
+    const nav = React.useContext(MobileNavContext)
     const current = props['aria-current']
     return (
       <a
         ref={ref}
         role="menuitem"
+        onClick={(event) => {
+          onClick?.(event)
+          if (nav?.open) nav.setOpen(false)
+        }}
         className={cn(
           mobileNavLinkVariants({ current: current && current !== 'false' ? 'true' : 'false' }),
           className,

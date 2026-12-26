@@ -19,57 +19,62 @@ export default meta
 
 type Story = StoryObj<typeof LinkCard>
 
-function Words({ title, body }: { title: string; body: string }) {
-  return (
-    <>
-      <span className="block font-semibold leading-snug">{title}</span>
-      <span className="mt-1 block text-sm leading-normal text-muted-foreground">{body}</span>
-    </>
-  )
-}
-
 const cards = [
-  { href: '/components/button', title: 'Button', body: 'Clickable button with variants and states.' },
-  { href: '/components/pagination', title: 'Pagination', body: 'Navigate across pages of content.' },
-  { href: '/components/mobile-nav', title: 'Mobile Nav', body: 'Collapsible navigation for small screens.' },
+  { href: '/components/button', title: 'Button', description: 'Clickable button with variants and states.' },
+  { href: '/components/pagination', title: 'Pagination', description: 'Navigate across pages of content.' },
+  { href: '/components/mobile-nav', title: 'Mobile Nav', description: 'Collapsible navigation for small screens.' },
 ]
 
+const book = (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M12 7v14M12 7a4 4 0 0 0-4-4H2v15h7a3 3 0 0 1 3 3 3 3 0 0 1 3-3h7V3h-6a4 4 0 0 0-4 4Z" />
+  </svg>
+)
+
 export const Default: Story = {
-  render: (args) => (
-    <LinkCard {...args}>
-      <Words title="Documentation" body="Guides, API references, and examples for getting started." />
-    </LinkCard>
-  ),
+  args: {
+    title: 'Documentation',
+    description: 'Guides, API references, and examples for getting started.',
+    url: 'docs.example.com',
+    icon: book,
+  },
 }
 
 export const List: Story = {
   render: () => (
     <CardGrid columns={3}>
-      {cards.map((c) => (
-        <LinkCard key={c.href} href={c.href}>
-          <Words title={c.title} body={c.body} />
-        </LinkCard>
+      {cards.map((card) => (
+        <LinkCard key={card.href} {...card} />
       ))}
     </CardGrid>
   ),
 }
 
-/** As an anchor, around a child, with an icon, with long text, and with a caller's own classes. */
+/** With every part, disabled, around a child, with content of its own, with long text, and with a caller's own classes. */
 export const Everything: Story = {
   render: () => (
     <CardGrid columns={2}>
-      <LinkCard href="#documentation">
-        <Words title="Documentation" body="Guides, API references, and examples for getting started." />
-      </LinkCard>
+      <LinkCard
+        href="#documentation"
+        title="Documentation"
+        description="Guides, API references, and examples for getting started."
+        url="docs.example.com"
+        icon={book}
+      />
+      <LinkCard href="#billing" title="Billing" description="Only the owner can open it." icon={book} disabled />
       <LinkCard asChild>
-        <a href="#child">
-          <Words title="Around a child" body="The same card on a router's own link." />
-        </a>
+        <a href="#child">Around the link of a router</a>
       </LinkCard>
-      <LinkCard href="#icon" className="flex items-center gap-4">
-        <span className="min-w-0 flex-1">
-          <Words title="Release notes" body="What changed this month." />
-        </span>
+      <LinkCard href="#content" className="flex items-center gap-4">
+        <span className="min-w-0 flex-1">Content of its own</span>
         <svg
           viewBox="0 0 16 16"
           className="size-4 shrink-0 text-muted-foreground"
@@ -83,12 +88,12 @@ export const Everything: Story = {
           <path d="M6 3.5 10.5 8 6 12.5" />
         </svg>
       </LinkCard>
-      <LinkCard href="#long">
-        <Words
-          title="Everything that changed in the shared workspace settings since your last visit"
-          body="quarterly-report-final-reviewed-and-approved-by-everybody-2026.pdf and 14 other files were moved."
-        />
-      </LinkCard>
+      <LinkCard
+        href="#long"
+        title="Everything that changed in the shared workspace settings since your last visit"
+        description="quarterly-report-final-reviewed-and-approved-by-everybody-2026.pdf and 14 other files were moved."
+        url="docs.example.com/a/very/long/address/that/does/not/fit/on/a/single/line/of/this/card"
+      />
       <LinkCard href="#own" className="border-0 bg-secondary p-4 text-secondary-foreground shadow-none">
         <span className="block text-sm font-medium">In a caller's own classes</span>
       </LinkCard>
@@ -113,13 +118,14 @@ export const Branded: Story = {
         '--rfr-link-card-shadow': 'none',
         '--rfr-link-card-shadow-hover': 'none',
         '--rfr-link-card-padding': '1rem 1.25rem',
+        '--rfr-link-card-icon-fg': 'hsl(var(--primary-text))',
+        '--rfr-link-card-title-font-weight': '800',
+        '--rfr-link-card-description-fg': 'hsl(var(--foreground))',
+        '--rfr-link-card-description-gap': '0.5rem',
       } as React.CSSProperties}
     >
-      {cards.map((c) => (
-        <LinkCard key={c.href} href={c.href}>
-          <span className="block font-semibold leading-snug">{c.title}</span>
-          <span className="mt-1 block text-sm leading-normal">{c.body}</span>
-        </LinkCard>
+      {cards.map((card) => (
+        <LinkCard key={card.href} icon={book} {...card} />
       ))}
     </CardGrid>
   ),

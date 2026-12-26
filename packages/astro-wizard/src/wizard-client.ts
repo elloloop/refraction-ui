@@ -3,10 +3,12 @@ import {
   getNextIndex,
   getPrevIndex,
   getStepState,
+  showStep,
   wizardConnectorVariants,
   wizardStepIndicatorVariants,
   wizardStepItemVariants,
   wizardStepLabelVariants,
+  wizardStepTriggerVariants,
   type WizardOrientation,
   type WizardStep,
 } from '@refraction-ui/wizard'
@@ -23,12 +25,32 @@ export function initWizards(): void {
     const steps: WizardStep[] = parts('item').map((item) => ({ id: '', label: '', optional: item.dataset.rfrWizardItem === 'optional' }))
     const orientation = root.dataset.orientation as WizardOrientation
     const check = root.querySelector<HTMLTemplateElement>('template[data-rfr-wizard-check]')
+    const [rail] = parts('rail')
+    const opensFinished = rail.dataset.rfrWizardRail === 'opens'
     const [back] = parts('back') as HTMLButtonElement[]
     const [skip] = parts('skip')
     const [next] = parts('next')
     let current = Number(root.dataset.step)
 
+    /** Puts a button around the label of a step that can be opened, and takes it away from one that cannot. */
+    function setTrigger(label: HTMLElement, opens: boolean): HTMLElement | undefined {
+      const trigger = label.querySelector<HTMLElement>('[data-slot=step-trigger]')
+      if (!opens) {
+        trigger?.replaceWith(...trigger.childNodes)
+        return undefined
+      }
+      if (trigger) return trigger
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.dataset.slot = 'step-trigger'
+      button.className = wizardStepTriggerVariants()
+      button.append(...label.childNodes)
+      label.append(button)
+      return button
+    }
+
     function show(index: number) {
+      if (index === current) return
       current = index
       root.dataset.step = String(index)
       const items = parts('item')
@@ -38,8 +60,9 @@ export function initWizards(): void {
       getStepState(steps, index).forEach(({ status }, i) => {
         items[i].className = wizardStepItemVariants({ orientation, status })
         indicators[i].className = wizardStepIndicatorVariants({ status })
-        if (status === 'current') indicators[i].setAttribute('aria-current', 'step')
-        else indicators[i].removeAttribute('aria-current')
+        const trigger = setTrigger(labels[i], opensFinished && status !== 'upcoming')
+        for (const el of [indicators[i], trigger]) el?.removeAttribute('aria-current')
+        if (status === 'current') (trigger ?? indicators[i]).setAttribute('aria-current', 'step')
         const number = document.createElement('span')
         number.textContent = String(i + 1)
         indicators[i].replaceChildren(status === 'complete' && check ? check.content.cloneNode(true) : number)
@@ -51,6 +74,7 @@ export function initWizards(): void {
       back.disabled = index === 0
       skip.hidden = !steps[index]?.optional
       next.textContent = next.dataset[canAdvance(index, steps.length) ? 'next' : 'complete'] ?? ''
+      showStep(rail, index)
       root.dispatchEvent(new CustomEvent('rfr-wizard-step', { bubbles: true, detail: { index } }))
     }
 
@@ -62,5 +86,10 @@ export function initWizards(): void {
     back.addEventListener('click', () => show(getPrevIndex(current)))
     skip.addEventListener('click', advance)
     next.addEventListener('click', advance)
+    rail.addEventListener('click', (event) => {
+      const trigger = (event.target as Element).closest('[data-slot=step-trigger]')
+      if (trigger) show(parts('label').findIndex((label) => label.contains(trigger)))
+    })
+    showStep(rail, current)
   })
 }

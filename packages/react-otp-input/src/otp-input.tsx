@@ -12,6 +12,8 @@ export interface OtpInputProps extends Omit<React.HTMLAttributes<HTMLDivElement>
   length?: number
   value?: string
   onChange?: (value: string) => void
+  /** Called with the code when every box is filled. */
+  onComplete?: (value: string) => void
   autoFocus?: boolean
   type?: OtpInputType
   disabled?: boolean
@@ -22,7 +24,8 @@ export interface OtpInputProps extends Omit<React.HTMLAttributes<HTMLDivElement>
  * OtpInput -- a row of individual input boxes for one-time password entry.
  *
  * Features: auto-advance on type, backspace navigation, numeric/text mode. A code that
- * is pasted, or that the browser fills in from a message, goes into every box.
+ * is pasted, or that the browser fills in from a message, goes into every box, and
+ * `onComplete` says when the last one is filled.
  * `aria-invalid` marks every box, for a code that was not accepted. `focus()` on its
  * ref goes to the box to type in next: the first empty one, or the last.
  */
@@ -31,6 +34,7 @@ export const OtpInput = React.forwardRef<HTMLDivElement, OtpInputProps>(
     length = 6,
     value = '',
     onChange,
+    onComplete,
     autoFocus = false,
     type = 'number',
     disabled = false,
@@ -92,23 +96,30 @@ export const OtpInput = React.forwardRef<HTMLDivElement, OtpInputProps>(
 
     const api = createOtpInput({ length, value, autoFocus, type, disabled })
 
+    /** Takes over what is in the boxes now, and tells the parent. */
+    const change = (next: string[]) => {
+      asked.current = false
+      setValues(next)
+      const code = next.join('')
+      onChange?.(code)
+      if (!next.includes('')) onComplete?.(code)
+    }
+
     const updateValue = (index: number, char: string) => {
       const filtered = type === 'number' ? char.replace(/[^0-9]/g, '') : char
       const newChar = filtered.charAt(0) || ''
       const newValues = [...values]
       newValues[index] = newChar
-      asked.current = false
-      setValues(newValues)
-      onChange?.(newValues.join(''))
+      change(newValues)
       return newChar
     }
 
     /** Puts a whole code into the boxes. */
     const spread = (code: string) => {
       const parsed = api.parsePaste(code)
-      asked.current = false
-      setValues(parsed)
-      onChange?.(parsed.join(''))
+      // A text that holds nothing for the boxes leaves them as they are.
+      if (parsed.every((char) => char === '')) return
+      change(parsed)
 
       // Focus the last filled input or the next empty one
       let lastFilledIndex = -1

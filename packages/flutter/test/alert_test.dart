@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
 import 'theme_sweep.dart';
+import 'widget_test_helper.dart';
 
 void main() {
   Widget buildApp(Widget child) {
@@ -88,6 +89,7 @@ void main() {
     for (final (variant, color) in [
       (RefractionAlertVariant.warning, colors.warningText),
       (RefractionAlertVariant.success, colors.successText),
+      (RefractionAlertVariant.info, colors.infoText),
     ]) {
       await tester.pumpWidget(
         buildApp(RefractionAlert(title: 'Title', variant: variant)),
@@ -119,6 +121,43 @@ void main() {
     expect(
       await iconOf(RefractionAlertVariant.success),
       Icons.check_circle_outline,
+    );
+    expect(await iconOf(RefractionAlertVariant.info), Icons.info_outline);
+  });
+
+  testWidgets('its action goes below the text where both do not fit', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        const RefractionAlert(
+          title: 'Could not save the changes',
+          action: SizedBox(key: Key('action'), width: 120, height: 32),
+        ),
+        width: 240,
+      ),
+    );
+    expect(
+      tester.getTopLeft(find.byKey(const Key('action'))).dy,
+      moreOrLessEquals(
+        tester.getBottomLeft(find.text('Could not save the changes')).dy + 12,
+      ),
+    );
+  });
+
+  testWidgets('holds a widget in the place of its description', (tester) async {
+    await tester.pumpWidget(
+      buildApp(
+        const RefractionAlert(title: 'Title', child: Text('With a link')),
+      ),
+    );
+    expect(
+      DefaultTextStyle.of(tester.element(find.text('With a link'))).style.color,
+      RefractionThemeData.light().colors.foreground.withValues(alpha: 0.8),
+    );
+    expect(
+      () => RefractionAlert(title: '', description: '', child: Text('')),
+      throwsAssertionError,
     );
   });
 

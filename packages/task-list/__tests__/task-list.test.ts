@@ -26,6 +26,7 @@ import {
   taskRowTitleVariants,
   taskRowDueChipVariants,
   taskGroupTitleVariants,
+  taskGroupChevronClass,
   type TaskSelectionState,
 } from '../src/index.js'
 
@@ -345,6 +346,10 @@ describe('styles', () => {
     expect(taskRowTitleVariants()).toContain('motion-reduce:transition-none')
     expect(taskRowDueChipVariants({ tone: 'overdue' })).toContain('hsl(var(--destructive-text))')
     expect(taskGroupTitleVariants({ bucket: 'overdue' })).toContain('hsl(var(--destructive-text))')
+  })
+
+  it('the chevron points to where the text goes on', () => {
+    expect(taskGroupChevronClass.split(' ')).toContain('rtl:rotate-180')
   })
 
   it('a finished task keeps the readable colour of a selected row', () => {

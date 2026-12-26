@@ -10,6 +10,7 @@ export {
   type SortDirection,
   type DataTableRowId,
   type DataTableAlign,
+  type DataTableSize,
   type DataTableProps as CoreDataTableProps,
   type DataTableAPI,
   type DataTableState,

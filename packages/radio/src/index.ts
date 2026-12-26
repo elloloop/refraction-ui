@@ -9,6 +9,8 @@ export {
   radioGroupVariants,
   radioItemVariants,
   radioCircleVariants,
+  radioAloneClass,
+  radioDescriptionClass,
   radioDotClass,
   radioTokens,
 } from './radio.styles.js'

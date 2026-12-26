@@ -29,7 +29,9 @@ const nodes = [
 const draw = (props: Partial<FlowEditorProps> = {}) =>
   act(() => root.render(<FlowEditor nodes={nodes} edges={[]} {...props} />))
 const named = (name: string) => container.querySelector<HTMLElement>(`[aria-label="${name}"]`)!
-const canvasTransform = () => named('First').parentElement!.style.transform
+/** The first node, which has no name of its own while it is only text. */
+const first = () => [...container.querySelectorAll<HTMLElement>('[style*=left]')].find((box) => box.textContent === 'First')!
+const canvasTransform = () => first().parentElement!.style.transform
 const pointer = (type: string, x: number, y: number) => {
   const event = new MouseEvent(type, {
     bubbles: true,
@@ -39,11 +41,11 @@ const pointer = (type: string, x: number, y: number) => {
     buttons: type === 'pointerup' ? 0 : 1,
   })
   Object.defineProperty(event, 'pointerId', { value: 1 })
-  act(() => void named('First').dispatchEvent(event))
+  act(() => void first().dispatchEvent(event))
 }
 const key = (name: string) => {
   const event = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })
-  act(() => void named('First').dispatchEvent(event))
+  act(() => void first().dispatchEvent(event))
   return event
 }
 const click = (name: string) => act(() => named(name).click())
@@ -120,9 +122,17 @@ describe('FlowEditor viewport', () => {
   it('is a still picture when nobody listens', () => {
     draw({ zoom: 0.5 })
     const event = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 100 })
-    act(() => void named('First').dispatchEvent(event))
+    act(() => void first().dispatchEvent(event))
     expect(event.defaultPrevented).toBe(false)
     expect(canvasTransform()).toBe('translate(0px, 0px) scale(0.5)')
+  })
+})
+
+describe('FlowEditor words', () => {
+  it('names the zoom buttons as the caller says', () => {
+    draw({ labels: { zoomIn: 'Vergrößern' } })
+    expect(named('Vergrößern').tagName).toBe('BUTTON')
+    expect(named('Zoom out').tagName).toBe('BUTTON')
   })
 })
 
@@ -140,7 +150,7 @@ describe('FlowEditor keys', () => {
   })
 
   it('leaves the arrows to the page when nodes cannot be moved', () => {
-    draw()
+    draw({ onNodeClick: vi.fn() })
     expect(key('ArrowRight').defaultPrevented).toBe(false)
   })
 })

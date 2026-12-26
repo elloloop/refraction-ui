@@ -5,7 +5,7 @@ import { InstallCommand } from '@/components/install-command'
 
 const mediaFrameProps = [
   {
-    name: 'ratio',
+    name: 'aspectRatio',
     type: "number | '<w>:<h>' | '<w>/<h>'",
     default: '1',
     description:
@@ -17,7 +17,7 @@ const mediaFrameProps = [
     description: 'Optional corner caption, such as a format, size or timestamp.',
   },
   {
-    name: 'labelPosition',
+    name: 'labelAlignment',
     type: "'top-start' | 'top-end' | 'bottom-start' | 'bottom-end'",
     default: "'top-start'",
     description: 'The corner the caption sits in. `start` and `end` follow the writing direction.',
@@ -51,14 +51,14 @@ const usageCode = `import { MediaFrame } from '@refraction-ui/react'
 
 export function Preview({ src, width, height }: { src: string; width: number; height: number }) {
   return (
-    <MediaFrame ratio={width / height} label={\`\${width}×\${height}\`} className="w-64">
+    <MediaFrame aspectRatio={width / height} label={\`\${width}×\${height}\`} className="w-64">
       <img src={src} alt="Rendered preview" className="absolute inset-0 h-full w-full object-cover" />
     </MediaFrame>
   )
 }`
 
 const astroUsageCode =
-  "---\nimport { MediaFrame } from '@refraction-ui/astro'\n---\n\n<MediaFrame ratio=\"16:9\" label=\"1920×1080 · MP4\" class=\"w-64\">\n  <img src=\"/poster.jpg\" alt=\"Rendered preview\" class=\"absolute inset-0 h-full w-full object-cover\" />\n</MediaFrame>"
+  "---\nimport { MediaFrame } from '@refraction-ui/astro'\n---\n\n<MediaFrame aspectRatio=\"16:9\" label=\"1920×1080 · MP4\" class=\"w-64\">\n  <img src=\"/poster.jpg\" alt=\"Rendered preview\" class=\"absolute inset-0 h-full w-full object-cover\" />\n</MediaFrame>"
 
 const brandCode = `/* Once for the whole app, or on any element around some of them. */
 :root {
@@ -141,7 +141,7 @@ export default function MediaFramePage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
         <p className="text-sm text-muted-foreground">
-          The surface, the edge, the corners and the caption are custom properties. Each one left out follows the
+          The surface, the edge, the corners, and the caption with its room are custom properties. Each one left out follows the
           theme; <code className="text-xs bg-muted px-1 rounded-sm">mediaFrameTokens</code> lists them all.
         </p>
         <CodeBlock code={brandCode} language="css" />

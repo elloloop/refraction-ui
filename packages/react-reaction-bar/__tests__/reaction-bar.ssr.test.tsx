@@ -4,6 +4,8 @@ import { renderToString } from 'react-dom/server'
 import { ReactionBar } from '../src/reaction-bar.js'
 import type { Reaction } from '../src/index.js'
 
+const onToggle = () => {}
+
 const REACTIONS: Reaction[] = [
   { emoji: '\u{1F44D}', count: 3, userReacted: true },
   { emoji: '\u{1F389}', count: 1, userReacted: false },
@@ -12,7 +14,7 @@ const REACTIONS: Reaction[] = [
 describe('ReactionBar (SSR)', () => {
   it('renders a group container labelled "Reactions"', () => {
     const html = renderToString(
-      React.createElement(ReactionBar, { reactions: REACTIONS }),
+      React.createElement(ReactionBar, { reactions: REACTIONS, onToggle }),
     )
     expect(html).toContain('role="group"')
     expect(html).toContain('aria-label="Reactions"')
@@ -20,7 +22,7 @@ describe('ReactionBar (SSR)', () => {
 
   it('container applies base layout classes', () => {
     const html = renderToString(
-      React.createElement(ReactionBar, { reactions: REACTIONS }),
+      React.createElement(ReactionBar, { reactions: REACTIONS, onToggle }),
     )
     expect(html).toContain('flex')
     expect(html).toContain('flex-wrap')
@@ -30,7 +32,7 @@ describe('ReactionBar (SSR)', () => {
 
   it('renders every reaction emoji and count', () => {
     const html = renderToString(
-      React.createElement(ReactionBar, { reactions: REACTIONS }),
+      React.createElement(ReactionBar, { reactions: REACTIONS, onToggle }),
     )
     expect(html).toContain('\u{1F44D}')
     expect(html).toContain('\u{1F389}')
@@ -40,7 +42,7 @@ describe('ReactionBar (SSR)', () => {
 
   it('renders each pill as a native button', () => {
     const html = renderToString(
-      React.createElement(ReactionBar, { reactions: REACTIONS }),
+      React.createElement(ReactionBar, { reactions: REACTIONS, onToggle }),
     )
     expect(html).toContain('<button')
     expect(html).toContain('type="button"')
@@ -48,7 +50,7 @@ describe('ReactionBar (SSR)', () => {
 
   it('aria-pressed reflects userReacted state', () => {
     const html = renderToString(
-      React.createElement(ReactionBar, { reactions: REACTIONS }),
+      React.createElement(ReactionBar, { reactions: REACTIONS, onToggle }),
     )
     expect(html).toContain('aria-pressed="true"')
     expect(html).toContain('aria-pressed="false"')
@@ -56,7 +58,7 @@ describe('ReactionBar (SSR)', () => {
 
   it('pill aria-label includes emoji, count and pluralized noun', () => {
     const html = renderToString(
-      React.createElement(ReactionBar, { reactions: REACTIONS }),
+      React.createElement(ReactionBar, { reactions: REACTIONS, onToggle }),
     )
     expect(html).toContain(`aria-label="\u{1F44D} 3 reactions, you reacted"`)
     expect(html).toContain(`aria-label="\u{1F389} 1 reaction"`)
@@ -109,7 +111,7 @@ describe('ReactionBar (SSR)', () => {
 
   it('pill base classes include the pill radius and cursor-pointer', () => {
     const html = renderToString(
-      React.createElement(ReactionBar, { reactions: REACTIONS }),
+      React.createElement(ReactionBar, { reactions: REACTIONS, onToggle }),
     )
     expect(html).toContain('rounded-[var(--rfr-reaction-bar-radius,var(--radius-pill,9999px))]')
     expect(html).toContain('cursor-pointer')
@@ -117,7 +119,7 @@ describe('ReactionBar (SSR)', () => {
 
   it('count span uses tabular-nums styling', () => {
     const html = renderToString(
-      React.createElement(ReactionBar, { reactions: REACTIONS }),
+      React.createElement(ReactionBar, { reactions: REACTIONS, onToggle }),
     )
     expect(html).toContain('tabular-nums')
   })
@@ -132,7 +134,7 @@ describe('ReactionBar (SSR)', () => {
 
   it('renders no add-reaction button without a handler for it', () => {
     const html = renderToString(
-      React.createElement(ReactionBar, { reactions: REACTIONS }),
+      React.createElement(ReactionBar, { reactions: REACTIONS, onToggle }),
     )
     expect(html).not.toContain('aria-label="Add reaction"')
   })
@@ -173,6 +175,7 @@ describe('ReactionBar (SSR)', () => {
       React.createElement(ReactionBar, {
         reactions: REACTIONS,
         maxVisible: 1,
+        onToggle,
         onAddReaction: () => {},
       }),
     )
@@ -206,7 +209,7 @@ describe('ReactionBar (SSR) - who reacted', () => {
   })
 
   it('renders no tooltip and no description without reactors', () => {
-    const html = renderToString(React.createElement(ReactionBar, { reactions: REACTIONS }))
+    const html = renderToString(React.createElement(ReactionBar, { reactions: REACTIONS, onToggle }))
     expect(html).not.toContain('role="tooltip"')
     expect(html).not.toContain('aria-describedby')
   })
@@ -237,7 +240,7 @@ describe('ReactionBar (SSR) - overflow', () => {
 
   it('shows maxVisible pills and a collapsed "+N" button', () => {
     const html = renderToString(
-      React.createElement(ReactionBar, { reactions: FOUR, maxVisible: 2 }),
+      React.createElement(ReactionBar, { reactions: FOUR, maxVisible: 2, onToggle }),
     )
     expect(html.split('aria-pressed=').length - 1).toBe(2)
     expect(html).not.toContain('\u{1F680}')
@@ -249,5 +252,53 @@ describe('ReactionBar (SSR) - overflow', () => {
       React.createElement(ReactionBar, { reactions: FOUR, maxVisible: 4 }),
     )
     expect(html).not.toContain('aria-expanded')
+  })
+})
+
+describe('ReactionBar (SSR) - without onToggle', () => {
+  it('shows a reaction as a named picture, not as a button that does nothing', () => {
+    const html = renderToString(React.createElement(ReactionBar, { reactions: REACTIONS }))
+    expect(html).not.toContain('<button')
+    expect(html).not.toContain('aria-pressed')
+    expect(html).not.toContain('tabindex')
+    expect(html).not.toContain('hover:bg-')
+    expect(html).toMatch(/<span class="[^"]*cursor-default[^"]*" role="img" aria-label="\u{1F44D} 3 reactions, you reacted">/u)
+  })
+
+  it('leaves who reacted within reach of the keyboard', () => {
+    const html = renderToString(
+      React.createElement(ReactionBar, {
+        reactions: [{ emoji: '\u{1F44D}', count: 1, userReacted: false, reactors: ['Ana'] }],
+      }),
+    )
+    expect(html).toContain('tabindex="0"')
+    expect(html).toContain('role="tooltip"')
+  })
+})
+
+describe('ReactionBar (SSR) - counts and glyphs', () => {
+  it('writes no count of 0, and none at all without showCounts', () => {
+    const none = renderToString(
+      React.createElement(ReactionBar, { reactions: [{ emoji: '\u{1F44D}', count: 0, userReacted: false }], onToggle }),
+    )
+    expect(none).not.toContain('>0<')
+    const hidden = renderToString(
+      React.createElement(ReactionBar, { reactions: REACTIONS, onToggle, showCounts: false }),
+    )
+    expect(hidden).not.toMatch(/>3</)
+    expect(hidden).toContain('aria-label="\u{1F44D} 3 reactions, you reacted"')
+  })
+
+  it('draws a reaction with artwork of your own and keeps its name', () => {
+    const html = renderToString(
+      React.createElement(ReactionBar, {
+        reactions: [{ emoji: ':ship-it:', label: 'Ship it', count: 1, userReacted: false }],
+        onToggle,
+        renderGlyph: (reaction: Reaction) => React.createElement('img', { src: '/ship-it.png', alt: '', 'data-id': reaction.emoji }),
+      }),
+    )
+    expect(html).toContain('data-id=":ship-it:"')
+    expect(html).toContain('aria-label="Ship it 1 reaction"')
+    expect(html).not.toContain('>:ship-it:<')
   })
 })

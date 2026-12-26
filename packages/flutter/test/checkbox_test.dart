@@ -229,4 +229,90 @@ void main() {
     expect(outline(drawnBox(tester)).color, own);
     handle.dispose();
   });
+
+  testWidgets('comes in three sizes, which a style corrects', (tester) async {
+    Future<Size> sizeOf(
+      RefractionCheckboxSize size, {
+      RefractionCheckboxStyle? style,
+      RefractionCheckboxStyle? brand,
+    }) async {
+      await tester.pumpWidget(
+        themed(
+          RefractionCheckbox(
+            value: true,
+            size: size,
+            style: style,
+            onChanged: (_) {},
+          ),
+          theme: RefractionThemeData.light().copyWith(
+            componentStyles: [?brand],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return tester.getSize(find.byType(RefractionCheckbox));
+    }
+
+    expect(await sizeOf(RefractionCheckboxSize.sm), const Size(14, 14));
+    expect(
+      await sizeOf(RefractionCheckboxSize.defaultSize),
+      const Size(16, 16),
+    );
+    expect(await sizeOf(RefractionCheckboxSize.lg), const Size(20, 20));
+
+    const brand = RefractionCheckboxStyle(
+      size: 18,
+      sizes: {RefractionCheckboxSize.sm: RefractionCheckboxStyle(size: 12)},
+    );
+    expect(
+      await sizeOf(RefractionCheckboxSize.sm, brand: brand),
+      const Size(12, 12),
+    );
+    expect(
+      await sizeOf(RefractionCheckboxSize.lg, brand: brand),
+      const Size(18, 18),
+    );
+    // What the box itself is given beats every correction of the theme.
+    expect(
+      await sizeOf(
+        RefractionCheckboxSize.sm,
+        style: const RefractionCheckboxStyle(size: 30),
+        brand: brand,
+      ),
+      const Size(30, 30),
+    );
+  });
+
+  testWidgets('a style sets the time a change takes and how dim it gets', (
+    tester,
+  ) async {
+    const style = RefractionCheckboxStyle(
+      duration: Duration(milliseconds: 10),
+      disabledOpacity: 0.3,
+    );
+    await tester.pumpWidget(
+      themed(
+        const RefractionCheckbox(value: true, disabled: true, style: style),
+      ),
+    );
+    expect(drawnBox(tester).duration, const Duration(milliseconds: 10));
+    expect(tester.widget<Opacity>(find.byType(Opacity)).opacity, 0.3);
+  });
+
+  testWidgets('the focus ring is seen around a ticked box in every theme', (
+    tester,
+  ) async {
+    for (final MapEntry(key: name, value: data) in themeSweep.entries) {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(
+        themed(RefractionCheckbox(value: true, onChanged: (_) {}), theme: data),
+      );
+      await press(tester, LogicalKeyboardKey.tab);
+      final line = ring(drawnBox(tester))!;
+      // In many themes it has the color of the ticked box. The page between
+      // the two tells them apart.
+      expect(line.strokeInset, lessThanOrEqualTo(-2), reason: name);
+      expect(line.width, greaterThanOrEqualTo(2), reason: name);
+    }
+  });
 }

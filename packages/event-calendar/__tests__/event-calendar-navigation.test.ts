@@ -13,6 +13,7 @@ import {
   getEventCalendarSlotStarts,
   getEventCalendarVisibleDays,
   isEventCalendarHour,
+  isInEventCalendarPeriod,
   resolveEventCalendarTimeGrid,
   stepEventCalendarDate,
   type EventCalendarKeyboardOptions,
@@ -188,6 +189,22 @@ describe('getEventCalendarNowPosition', () => {
   })
 })
 
+describe('isInEventCalendarPeriod', () => {
+  it('leaves out the days a month borrows from the months beside it', () => {
+    // September 2026 is drawn with 1 to 3 October.
+    expect(getEventCalendarVisibleDays('month', '2026-09-14', 0)).toContain('2026-10-01')
+    expect(isInEventCalendarPeriod('month', '2026-09-14', '2026-10-01', 0)).toBe(false)
+    expect(isInEventCalendarPeriod('month', '2026-09-14', '2026-09-30', 0)).toBe(true)
+  })
+
+  it('goes by the week and by the day in the other views', () => {
+    expect(isInEventCalendarPeriod('week', '2026-10-14', '2026-10-11', 0)).toBe(true)
+    expect(isInEventCalendarPeriod('week', '2026-10-14', '2026-10-11', 1)).toBe(false)
+    expect(isInEventCalendarPeriod('day', '2026-10-14', '2026-10-14', 0)).toBe(true)
+    expect(isInEventCalendarPeriod('day', '2026-10-14', '2026-10-15', 0)).toBe(false)
+  })
+})
+
 describe('getEventCalendarKeyboardTarget', () => {
   const grid = resolveEventCalendarTimeGrid({ dayStartHour: 8, dayEndHour: 10, slotMinutes: 30 })
   const month: EventCalendarKeyboardOptions = { view: 'month', weekStartsOn: 1, grid }
@@ -199,6 +216,13 @@ describe('getEventCalendarKeyboardTarget', () => {
     for (const options of [month, week, day]) {
       expect(getEventCalendarKeyboardTarget(cursor, 'ArrowLeft', options)?.date).toBe('2026-10-13')
       expect(getEventCalendarKeyboardTarget(cursor, 'ArrowRight', options)?.date).toBe('2026-10-15')
+    }
+  })
+
+  it('goes the other way where the text runs from right to left', () => {
+    for (const options of [month, week, day]) {
+      expect(getEventCalendarKeyboardTarget(cursor, 'ArrowLeft', { ...options, rtl: true })?.date).toBe('2026-10-15')
+      expect(getEventCalendarKeyboardTarget(cursor, 'ArrowRight', { ...options, rtl: true })?.date).toBe('2026-10-13')
     }
   })
 
@@ -247,6 +271,12 @@ describe('getEventCalendarEventFocusIndex', () => {
     expect(getEventCalendarEventFocusIndex(0, 'ArrowLeft', 3)).toBe(0)
     expect(getEventCalendarEventFocusIndex(1, 'Home', 3)).toBe(0)
     expect(getEventCalendarEventFocusIndex(0, 'End', 3)).toBe(2)
+  })
+
+  it('goes the other way where the text runs from right to left', () => {
+    expect(getEventCalendarEventFocusIndex(1, 'ArrowLeft', 3, { rtl: true })).toBe(2)
+    expect(getEventCalendarEventFocusIndex(1, 'ArrowRight', 3, { rtl: true })).toBe(0)
+    expect(getEventCalendarEventFocusIndex(1, 'ArrowDown', 3, { rtl: true })).toBe(2)
   })
 
   it('returns null for other keys or no events', () => {

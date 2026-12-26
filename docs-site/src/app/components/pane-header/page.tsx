@@ -22,7 +22,7 @@ const paneHeaderProps = [
   {
     name: 'avatar',
     type: 'React.ReactNode',
-    description: 'Avatar before the title. Part of the title button when `onTitleTap` is set.',
+    description: 'Avatar before the title. Part of the title button when `onTitleClick` is set.',
   },
   {
     name: 'actions',
@@ -30,15 +30,15 @@ const paneHeaderProps = [
     description: 'Trailing actions (icon buttons, menus). Never shrink or truncate.',
   },
   {
-    name: 'onTitleTap',
-    type: '() => void',
+    name: 'onTitleClick',
+    type: 'React.MouseEventHandler<HTMLButtonElement>',
     description: 'Makes avatar + title + subtitle one button, e.g. to open a details panel.',
   },
   {
-    name: 'titleTapHint',
+    name: 'titleHint',
     type: 'string',
     description:
-      'Visually hidden description of what the title button does, e.g. "Show contact details". Only used with `onTitleTap`.',
+      'Visually hidden description of what the title button does, e.g. "Show contact details". Only used with `onTitleClick`.',
   },
   {
     name: 'height',
@@ -172,9 +172,9 @@ export default function PaneHeaderPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Title as a button</h2>
         <p className="text-sm text-muted-foreground">
-          With <Code>onTitleTap</Code>, the avatar, title and subtitle become one button, for example
+          With <Code>onTitleClick</Code>, the avatar, title and subtitle become one button, for example
           to open a details panel. It is named by the title, and the subtitle and{' '}
-          <Code>titleTapHint</Code> describe it.
+          <Code>titleHint</Code> describe it.
         </p>
         <PaneHeaderExamples section="tappable" />
       </section>
@@ -225,7 +225,7 @@ export default function PaneHeaderPage() {
             page outline.
           </li>
           <li>
-            With <Code>onTitleTap</Code>, the heading wraps one native <Code>&lt;button&gt;</Code>{' '}
+            With <Code>onTitleClick</Code>, the heading wraps one native <Code>&lt;button&gt;</Code>{' '}
             (a heading cannot sit inside a button). Tab reaches it, and Enter or Space opens it. The
             back control and the actions stay outside it, so no control is nested inside another.
           </li>

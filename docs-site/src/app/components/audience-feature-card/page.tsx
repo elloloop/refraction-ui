@@ -10,6 +10,12 @@ const audienceFeatureCardProps = [
     description: 'Required. In Astro it is a string; for markup, leave it out and write the title between the tags.',
   },
   {
+    name: 'headingLevel',
+    type: 'number',
+    default: '3',
+    description: 'The level of the title as a heading, 1 to 6, to fit the headings around the card.',
+  },
+  {
     name: 'body',
     type: 'React.ReactNode',
     description: 'The text below the title. Required in React; a string in Astro.',

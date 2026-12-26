@@ -11,27 +11,55 @@ import { cn } from '@refraction-ui/shared'
 
 export type { ComponentDef }
 
-export interface MarkdownRendererProps {
+export interface MarkdownRendererProps
+  extends Omit<React.HTMLAttributes<HTMLDivElement>, 'content' | 'children' | 'dangerouslySetInnerHTML'> {
+  /** The Markdown. HTML in it is shown as it was written. */
   content: string
   components?: Record<string, ComponentDef>
+  /** Changes the address of each link, for example to a page of your own site. */
   linkResolver?: (url: string) => string
   /** Gives each heading an id made of its text, so that links and a `TableOfContents` can lead to it. */
   headingIds?: boolean
-  className?: string
+  /**
+   * Starts a new line for each one in the text, as in a chat message. Without
+   * it, lines that follow each other are one paragraph.
+   */
+  lineBreaks?: boolean
+  /** Whether pictures are shown. Else each is a link of its description. */
+  images?: boolean
+  /** The size of the text, and of everything that follows it. */
   size?: 'sm' | 'default' | 'lg'
+  /** Draws emoji as pictures, the same on every device. */
   emojiArtwork?: boolean
+  /** The folder the pictures of emoji come from. */
   twemojiBaseUrl?: string
 }
 
 /**
  * MarkdownRenderer component — renders markdown content as sanitized HTML.
  *
- * Uses the headless @refraction-ui/markdown-renderer core for parsing.
+ * Uses the headless @refraction-ui/markdown-renderer core for parsing, which
+ * also colours blocks of code in the common languages.
  * XSS sanitization is applied before rendering via dangerouslySetInnerHTML.
  */
 export const MarkdownRenderer = React.forwardRef<HTMLDivElement, MarkdownRendererProps>(
-  function MarkdownRenderer({ content, components, linkResolver, headingIds, className, size, emojiArtwork = false, twemojiBaseUrl }, ref) {
-    const coreProps: CoreProps = { content, components, linkResolver, headingIds }
+  function MarkdownRenderer(
+    {
+      content,
+      components,
+      linkResolver,
+      headingIds,
+      lineBreaks,
+      images = true,
+      className,
+      size,
+      emojiArtwork = false,
+      twemojiBaseUrl,
+      ...props
+    },
+    ref,
+  ) {
+    const coreProps: CoreProps = { content, components, linkResolver, headingIds, lineBreaks, images, highlight: true }
     const api = createMarkdownRenderer(coreProps)
     const classes = cn(proseVariants({ size }), className)
     // A block of code scrolls sideways, so the keyboard has to reach it.
@@ -59,6 +87,7 @@ export const MarkdownRenderer = React.forwardRef<HTMLDivElement, MarkdownRendere
         ref={setRef}
         className={classes}
         {...api.ariaProps}
+        {...props}
         dangerouslySetInnerHTML={html}
       />
     )

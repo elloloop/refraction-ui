@@ -19,8 +19,10 @@ export interface SocialAuthButtonProps
   provider: SocialProvider
   /** Marks this as the provider the user signed in with last. */
   lastUsed?: boolean
-  /** Shows a spinner and disables interaction. */
+  /** Shows a spinner in place of the mark; a press does nothing meanwhile. */
   loading?: boolean
+  /** The words beside that spinner, and its name meanwhile. Defaults to the label. */
+  loadingLabel?: string
 }
 
 /**
@@ -33,7 +35,7 @@ export interface SocialAuthButtonProps
 export const SocialAuthButton = React.forwardRef<
   HTMLButtonElement,
   SocialAuthButtonProps
->(function SocialAuthButton({ provider, lastUsed, loading, disabled, size, className, ...props }, ref) {
+>(function SocialAuthButton({ provider, lastUsed, loading, loadingLabel, disabled, size, className, ...props }, ref) {
   const { label, dataAttributes } = createSocialAuthButton({ provider })
   const small = size === 'xs' || size === 'sm' ? 'true' : 'false'
 
@@ -44,13 +46,18 @@ export const SocialAuthButton = React.forwardRef<
         variant="outline"
         size={size}
         loading={loading}
+        loadingLabel={loadingLabel ?? label}
         disabled={disabled}
         className={cn(socialAuthControlClass, className)}
         {...dataAttributes}
         {...props}
       >
-        {!loading && <BrandMark provider={provider} />}
-        {label}
+        {!loading && (
+          <>
+            <BrandMark provider={provider} />
+            {label}
+          </>
+        )}
       </Button>
       {lastUsed && <span className={lastUsedBadgeVariants({ small })}>Last used</span>}
     </div>

@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
+
+import '../internal/fill_or_scroll.dart';
 import '../internal/first_line.dart';
 import '../internal/focus_ring.dart';
+import '../internal/room_for_ring.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
@@ -109,13 +113,15 @@ class RefractionTimelineStyle
   /// [descriptionColor].
   final TextStyle? descriptionStyle;
 
-  /// The room between a marker and its text.
-  final double? gap;
+  /// The room between a marker and its text: 14 beside it and 10 below it,
+  /// unless you set it.
+  final double? markerGap;
 
   /// The room between two events, one below the other.
   final double? itemGap;
 
-  /// The width of an event, side by side with the others.
+  /// The narrowest that an event gets beside the others, 120 unless you set it.
+  /// They share the width; where it is not enough, the timeline scrolls.
   final double? itemWidth;
 
   /// Corrections for the events of one status.
@@ -139,11 +145,16 @@ class RefractionTimelineStyle
     this.titleStyle,
     this.descriptionColor,
     this.descriptionStyle,
-    this.gap,
+    double? markerGap,
+    @Deprecated('Use markerGap') double? gap,
     this.itemGap,
     this.itemWidth,
     this.statuses = const {},
-  });
+  }) : markerGap = markerGap ?? gap;
+
+  /// The old name of [markerGap].
+  @Deprecated('Use markerGap')
+  double? get gap => markerGap;
 
   @override
   RefractionTimelineStyle merge(RefractionTimelineStyle? other) {
@@ -166,7 +177,7 @@ class RefractionTimelineStyle
       descriptionColor: descriptionColor ?? other.descriptionColor,
       descriptionStyle:
           other.descriptionStyle?.merge(descriptionStyle) ?? descriptionStyle,
-      gap: gap ?? other.gap,
+      markerGap: markerGap ?? other.markerGap,
       itemGap: itemGap ?? other.itemGap,
       itemWidth: itemWidth ?? other.itemWidth,
       statuses: statuses.isEmpty ? other.statuses : statuses,
@@ -184,9 +195,9 @@ class RefractionTimelineStyle
     RefractionTimelineStyle? own,
     RefractionTimelineItemStatus status,
   ) {
-    final themed = RefractionTheme.of(
-      context,
-    ).data.componentStyle<RefractionTimelineStyle>()?.of(status);
+    final themed = RefractionTheme.of(context).data
+        .componentStyle<RefractionTimelineStyle>()
+        ?.of(status);
     return own?.of(status).merge(themed) ?? themed;
   }
 }
@@ -194,7 +205,8 @@ class RefractionTimelineStyle
 /// A time-ordered list of events with a marker rail.
 ///
 /// Mirrors the React/Astro `Timeline` component. Supports vertical (default)
-/// and horizontal orientations.
+/// and horizontal orientations. Side by side, the events share the width, and
+/// scroll where it is not enough for them.
 ///
 /// ```dart
 /// RefractionTimeline(
@@ -227,7 +239,8 @@ class RefractionTimeline extends StatelessWidget {
   /// Layout direction. Defaults to [RefractionTimelineOrientation.vertical].
   final RefractionTimelineOrientation orientation;
 
-  /// Optional render override for a single item.
+  /// Draws an event your way. Return a [RefractionTimelineItem] for one that
+  /// looks as usual. Side by side, yours are as wide as they are.
   final Widget Function(
     BuildContext context,
     RefractionTimelineItemData item,
@@ -235,6 +248,9 @@ class RefractionTimeline extends StatelessWidget {
     bool isLast,
   )?
   renderItem;
+
+  /// What a screen reader calls the list.
+  final String? semanticLabel;
 
   /// The look of this one timeline, before the theme's own timeline style.
   final RefractionTimelineStyle? style;
@@ -245,16 +261,21 @@ class RefractionTimeline extends StatelessWidget {
     required this.items,
     this.orientation = RefractionTimelineOrientation.vertical,
     this.renderItem,
+    this.semanticLabel = 'Timeline',
     this.style,
   });
 
   @override
   Widget build(BuildContext context) {
     final isVertical = orientation == RefractionTimelineOrientation.vertical;
+    final itemWidth =
+        RefractionComponentStyle.resolve(context, style)?.itemWidth ??
+        RefractionTimelineItem._leastWidth;
     final children = [
       for (final (index, item) in items.indexed)
         Semantics(
           container: true,
+          role: SemanticsRole.listItem,
           selected: item.status == RefractionTimelineItemStatus.current
               ? true
               : null,
@@ -265,66 +286,109 @@ class RefractionTimeline extends StatelessWidget {
                 index,
                 index == items.length - 1,
               ) ??
-              _TimelineItem(
+              RefractionTimelineItem(
                 item: item,
                 previous: index == 0 ? null : items[index - 1],
                 isLast: index == items.length - 1,
-                isVertical: isVertical,
+                orientation: orientation,
                 style: style,
               ),
         ),
     ];
 
-    return Semantics(
+    Widget list(Widget child) => Semantics(
       container: true,
       explicitChildNodes: true,
-      label: 'Timeline',
-      child: isVertical
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: children,
-            )
-          : SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
+      role: SemanticsRole.list,
+      label: semanticLabel,
+      child: child,
+    );
+
+    if (isVertical) {
+      return list(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: children,
+        ),
+      );
+    }
+    return SizedBox(
+      width: double.infinity,
+      child: ClipRect(
+        clipper: const RoomForRing(),
+        // The list is inside what scrolls, or its events would not be its
+        // children for a screen reader.
+        child: FillOrScroll(
+          child: list(
+            Padding(
               // The room that the ring around the current marker needs.
               padding: EdgeInsets.only(
                 top: RefractionTheme.of(context).data.spacingXs,
               ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: children,
-              ),
+              child: renderItem == null
+                  ? LimitedBox(
+                      maxWidth: itemWidth * items.length,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final child in children) Expanded(child: child),
+                        ],
+                      ),
+                    )
+                  : Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: children,
+                    ),
             ),
+          ),
+        ),
+      ),
     );
   }
 }
 
-class _TimelineItem extends StatelessWidget {
+/// One event of a [RefractionTimeline]: its marker, the line to the next event
+/// and its words. A timeline draws them itself; you need this one only in
+/// [RefractionTimeline.renderItem].
+class RefractionTimelineItem extends StatelessWidget {
+  /// The event.
   final RefractionTimelineItemData item;
 
-  /// The event before this one, whose line ends at this marker.
+  /// The event before this one, whose line ends at this marker. Only events
+  /// side by side draw it.
   final RefractionTimelineItemData? previous;
+
+  /// Whether this is the last event, which no line leaves.
   final bool isLast;
-  final bool isVertical;
+
+  /// The orientation of the timeline that it is in.
+  final RefractionTimelineOrientation orientation;
+
+  /// The look of this one event, before the theme's own timeline style.
   final RefractionTimelineStyle? style;
 
-  const _TimelineItem({
+  /// Creates an event.
+  const RefractionTimelineItem({
+    super.key,
     required this.item,
-    required this.previous,
-    required this.isLast,
-    required this.isVertical,
-    required this.style,
+    this.previous,
+    this.isLast = false,
+    this.orientation = RefractionTimelineOrientation.vertical,
+    this.style,
   });
+
+  bool get _isVertical => orientation == RefractionTimelineOrientation.vertical;
 
   @override
   Widget build(BuildContext context) =>
-      isVertical ? _buildVertical(context) : _buildHorizontal(context);
+      _isVertical ? _buildVertical(context) : _buildHorizontal(context);
 
   Widget _buildVertical(BuildContext context) {
     final data = RefractionTheme.of(context).data;
     final shared = RefractionComponentStyle.resolve(context, style);
+    final round = Radius.circular(data.radiusPill);
     final connectorGap = shared?.connectorGap ?? _connectorGap;
     final insets = firstLineInsets(
       context,
@@ -335,7 +399,7 @@ class _TimelineItem extends StatelessWidget {
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: shared?.gap ?? 14,
+        spacing: shared?.markerGap ?? 14,
         children: [
           Column(
             children: [
@@ -352,7 +416,11 @@ class _TimelineItem extends StatelessWidget {
                         double.infinity,
                       ),
                     ),
-                    child: _connector(context, item),
+                    child: _connector(
+                      context,
+                      item,
+                      ends: BorderRadiusDirectional.all(round),
+                    ),
                   ),
                 ),
             ],
@@ -374,9 +442,11 @@ class _TimelineItem extends StatelessWidget {
   Widget _buildHorizontal(BuildContext context) {
     final data = RefractionTheme.of(context).data;
     final shared = RefractionComponentStyle.resolve(context, style);
+    final round = Radius.circular(data.radiusPill);
 
-    return SizedBox(
-      width: shared?.itemWidth ?? 150,
+    // Only among events of your own does nothing else limit its width.
+    return LimitedBox(
+      maxWidth: shared?.itemWidth ?? _leastWidth,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -384,12 +454,24 @@ class _TimelineItem extends StatelessWidget {
           Row(
             spacing: shared?.connectorGap ?? _connectorGap,
             children: [
-              Expanded(child: _connector(context, previous)),
+              Expanded(
+                child: _connector(
+                  context,
+                  previous,
+                  ends: BorderRadiusDirectional.horizontal(end: round),
+                ),
+              ),
               _marker(context),
-              Expanded(child: _connector(context, isLast ? null : item)),
+              Expanded(
+                child: _connector(
+                  context,
+                  isLast ? null : item,
+                  ends: BorderRadiusDirectional.horizontal(start: round),
+                ),
+              ),
             ],
           ),
-          SizedBox(height: shared?.gap ?? data.spacingMd),
+          SizedBox(height: shared?.markerGap ?? 10),
           Padding(
             padding: EdgeInsets.symmetric(horizontal: data.spacingSm),
             child: _text(context),
@@ -399,6 +481,7 @@ class _TimelineItem extends StatelessWidget {
     );
   }
 
+  static const double _leastWidth = 120;
   static const double _markerSize = 12;
   static const double _connectorGap = 6;
 
@@ -466,7 +549,12 @@ class _TimelineItem extends StatelessWidget {
   }
 
   /// The line from [from] to the next event; only its room without one.
-  Widget _connector(BuildContext context, RefractionTimelineItemData? from) {
+  /// Its [ends] are round where a marker is, not where two halves meet.
+  Widget _connector(
+    BuildContext context,
+    RefractionTimelineItemData? from, {
+    required BorderRadiusDirectional ends,
+  }) {
     if (from == null) return const SizedBox.shrink();
     final data = RefractionTheme.of(context).data;
     final style = RefractionTimelineStyle.resolve(
@@ -478,13 +566,16 @@ class _TimelineItem extends StatelessWidget {
     return AnimatedContainer(
       duration: motionOf(context),
       curve: data.motionCurve,
-      width: isVertical ? width : null,
-      height: isVertical ? null : width,
-      color:
-          style?.connectorColor ??
-          (from.status == RefractionTimelineItemStatus.done
-              ? data.colors.primary
-              : data.colors.border),
+      width: _isVertical ? width : null,
+      height: _isVertical ? null : width,
+      decoration: BoxDecoration(
+        borderRadius: ends,
+        color:
+            style?.connectorColor ??
+            (from.status == RefractionTimelineItemStatus.done
+                ? data.colors.primary
+                : data.colors.border),
+      ),
     );
   }
 
@@ -496,6 +587,7 @@ class _TimelineItem extends StatelessWidget {
       item.status,
     );
     return data.resolvedTypography.caption
+        .copyWith(fontFeatures: const [FontFeature.tabularFigures()])
         .merge(style?.timeStyle)
         .copyWith(color: style?.timeColor ?? data.colors.mutedForeground);
   }
@@ -521,9 +613,9 @@ class _TimelineItem extends StatelessWidget {
       this.style,
       item.status,
     );
-    final align = isVertical ? TextAlign.start : TextAlign.center;
+    final align = _isVertical ? TextAlign.start : TextAlign.center;
     return Column(
-      crossAxisAlignment: isVertical
+      crossAxisAlignment: _isVertical
           ? CrossAxisAlignment.start
           : CrossAxisAlignment.center,
       mainAxisSize: MainAxisSize.min,
@@ -533,14 +625,18 @@ class _TimelineItem extends StatelessWidget {
         Text(item.title, style: _titleStyle(context), textAlign: align),
         if (item.description case final description?
             when description.isNotEmpty)
-          Text(
-            description,
-            style: data.resolvedTypography.caption
-                .merge(style?.descriptionStyle)
-                .copyWith(
-                  color: style?.descriptionColor ?? data.colors.mutedForeground,
-                ),
-            textAlign: align,
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Text(
+              description,
+              style: data.resolvedTypography.caption
+                  .merge(style?.descriptionStyle)
+                  .copyWith(
+                    color:
+                        style?.descriptionColor ?? data.colors.mutedForeground,
+                  ),
+              textAlign: align,
+            ),
           ),
       ],
     );

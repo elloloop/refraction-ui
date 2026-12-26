@@ -38,147 +38,70 @@ class _CalendarPageState extends State<CalendarPage> {
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [
-          _buildSectionTitle('Single Selection', theme),
-          const SizedBox(height: 16),
-          Center(
-            child: SizedBox(
-              width: 320,
-              child: Card(
-                color: theme.colors.popover,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  side: BorderSide(color: theme.colors.border),
-                  borderRadius: BorderRadius.circular(theme.borderRadius),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: RefractionCalendar(
-                    selectedDate: _selectedSingleDate,
-                    onDateSelected: (date) {
-                      setState(() {
-                        _selectedSingleDate = date;
-                      });
-                    },
-                  ),
-                ),
-              ),
+          _section(
+            theme,
+            title: 'Single Selection',
+            calendar: RefractionCalendar(
+              selectedDate: _selectedSingleDate,
+              onDateSelected: (date) =>
+                  setState(() => _selectedSingleDate = date),
+            ),
+            caption: 'Selected: ${_name(_selectedSingleDate)}',
+          ),
+          _section(
+            theme,
+            title: 'Multiple Selection',
+            calendar: RefractionCalendar(
+              selectionMode: RefractionCalendarSelectionMode.multiple,
+              selectedDates: _selectedMultipleDates,
+              onDatesSelected: (dates) =>
+                  setState(() => _selectedMultipleDates = dates),
+            ),
+            caption:
+                'Selected: ${_selectedMultipleDates.map(_name).join(', ')}',
+          ),
+          _section(
+            theme,
+            title: 'Range Selection',
+            calendar: RefractionCalendar(
+              selectionMode: RefractionCalendarSelectionMode.range,
+              selectedRange: _selectedRange,
+              onRangeSelected: (range) =>
+                  setState(() => _selectedRange = range),
+            ),
+            caption:
+                'Selected: ${_name(_selectedRange?.start)} - ${_name(_selectedRange?.end)}',
+          ),
+          _section(
+            theme,
+            title: 'Days that cannot be chosen',
+            calendar: RefractionCalendar(
+              initialSelectedDate: DateTime.now(),
+              minDate: DateTime.now().subtract(const Duration(days: 7)),
+              maxDate: DateTime.now().add(const Duration(days: 45)),
+              disabledDates: [
+                for (final days in [2, 3, 9])
+                  DateTime.now().add(Duration(days: days)),
+              ],
             ),
           ),
-          const SizedBox(height: 16),
-          Text(
-            'Selected: ${_selectedSingleDate?.toString().split(' ')[0] ?? "None"}',
-            style: theme.data.textStyle,
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 48),
-
-          _buildSectionTitle('Multiple Selection', theme),
-          const SizedBox(height: 16),
-          Center(
-            child: SizedBox(
-              width: 320,
-              child: Card(
-                color: theme.colors.popover,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  side: BorderSide(color: theme.colors.border),
-                  borderRadius: BorderRadius.circular(theme.borderRadius),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: RefractionCalendar(
-                    selectionMode: RefractionCalendarSelectionMode.multiple,
-                    selectedDates: _selectedMultipleDates,
-                    onDatesSelected: (dates) {
-                      setState(() {
-                        _selectedMultipleDates = dates;
-                      });
-                    },
+          _section(
+            theme,
+            title: 'Markers, only to look at',
+            calendar: RefractionCalendar(
+              selectionMode: RefractionCalendarSelectionMode.none,
+              showOutsideDays: false,
+              eventMarkersBuilder: (context, date) => [
+                if (date.day % 5 == 0)
+                  Container(
+                    width: 4,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: theme.colors.primary,
+                    ),
                   ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Selected: ${_selectedMultipleDates.map((d) => d.toString().split(' ')[0]).join(', ')}',
-            style: theme.data.textStyle,
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 48),
-
-          _buildSectionTitle('Range Selection', theme),
-          const SizedBox(height: 16),
-          Center(
-            child: SizedBox(
-              width: 320,
-              child: Card(
-                color: theme.colors.popover,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  side: BorderSide(color: theme.colors.border),
-                  borderRadius: BorderRadius.circular(theme.borderRadius),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: RefractionCalendar(
-                    selectionMode: RefractionCalendarSelectionMode.range,
-                    selectedRange: _selectedRange,
-                    onRangeSelected: (range) {
-                      setState(() {
-                        _selectedRange = range;
-                      });
-                    },
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Selected Range: ${_selectedRange?.start.toString().split(' ')[0] ?? "None"} - ${_selectedRange?.end.toString().split(' ')[0] ?? "None"}',
-            style: theme.data.textStyle,
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 48),
-
-          _buildSectionTitle('Custom Markers & Min/Max', theme),
-          const SizedBox(height: 16),
-          Center(
-            child: SizedBox(
-              width: 320,
-              child: Card(
-                color: theme.colors.popover,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  side: BorderSide(color: theme.colors.border),
-                  borderRadius: BorderRadius.circular(theme.borderRadius),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: RefractionCalendar(
-                    selectionMode: RefractionCalendarSelectionMode.none,
-                    minDate: DateTime.now().subtract(const Duration(days: 7)),
-                    maxDate: DateTime.now().add(const Duration(days: 14)),
-                    eventMarkersBuilder: (context, date) {
-                      if (date.day % 5 == 0) {
-                        return [
-                          Container(
-                            width: 4,
-                            height: 4,
-                            margin: const EdgeInsets.symmetric(horizontal: 1),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: theme.colors.primary,
-                            ),
-                          ),
-                        ];
-                      }
-                      return [];
-                    },
-                  ),
-                ),
-              ),
+              ],
             ),
           ),
         ],
@@ -186,12 +109,35 @@ class _CalendarPageState extends State<CalendarPage> {
     );
   }
 
-  Widget _buildSectionTitle(String title, RefractionTheme theme) {
-    return Text(
-      title,
-      style: theme.data.textStyle.copyWith(
-        fontSize: 18,
-        fontWeight: FontWeight.w600,
+  String _name(DateTime? date) =>
+      date == null ? 'None' : date.toString().split(' ')[0];
+
+  Widget _section(
+    RefractionTheme theme, {
+    required String title,
+    required Widget calendar,
+    String? caption,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 48),
+      child: Column(
+        spacing: 16,
+        children: [
+          Text(
+            title,
+            style: theme.data.textStyle.copyWith(
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          calendar,
+          if (caption != null)
+            Text(
+              caption,
+              style: theme.data.textStyle,
+              textAlign: TextAlign.center,
+            ),
+        ],
       ),
     );
   }

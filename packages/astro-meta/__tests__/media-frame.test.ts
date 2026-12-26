@@ -20,7 +20,7 @@ function tag(html: string, slot: string): string {
 
 describe('astro-media-frame', () => {
   it('renders the slotted media in a frame of the requested ratio', async () => {
-    const html = await render({ ratio: '9:16' }, '<img alt="poster" src="poster.png">')
+    const html = await render({ aspectRatio: '9:16' }, '<img alt="poster" src="poster.png">')
     const root = tag(html, 'media-frame')
     expect(root).toContain('data-orientation="portrait"')
     expect(root).toContain('aspect-ratio:0.5625')
@@ -37,17 +37,22 @@ describe('astro-media-frame', () => {
   })
 
   it('places a caption in the requested logical corner', async () => {
-    const html = await render({ label: '00:09', labelPosition: 'bottom-end' })
+    const html = await render({ label: '00:09', labelAlignment: 'bottom-end' })
     const caption = tag(html, 'media-frame-label')
-    expect(caption).toContain('bottom-1.5')
-    expect(caption).toContain('end-1.5')
+    expect(caption).toContain(' bottom-[var(--rfr-media-frame-label-inset,')
+    expect(caption).toContain(' end-[var(--rfr-media-frame-label-inset,')
     expect(html).toMatch(/media-frame-label[^>]*>00:09<\/span>/)
+  })
+
+  it('still takes ratio and labelPosition', async () => {
+    const before = await render({ ratio: '16:9', label: '00:09', labelPosition: 'bottom-end' })
+    expect(before).toBe(await render({ aspectRatio: '16:9', label: '00:09', labelAlignment: 'bottom-end' }))
   })
 
   it('applies the tertiary tone, a consumer class and a trailing style', async () => {
     const html = await render({
       tone: 'tertiary',
-      ratio: 2,
+      aspectRatio: 2,
       class: 'w-60',
       style: 'max-height:200px',
       id: 'preview',
@@ -59,7 +64,7 @@ describe('astro-media-frame', () => {
   })
 
   it('falls back to a square for an unusable ratio', async () => {
-    const root = tag(await render({ ratio: '16:0' }), 'media-frame')
+    const root = tag(await render({ aspectRatio: '16:0' }), 'media-frame')
     expect(root).toContain('aspect-ratio:1')
     expect(root).toContain('data-orientation="square"')
   })

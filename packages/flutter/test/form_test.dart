@@ -264,6 +264,40 @@ void main() {
     );
   });
 
+  testWidgets('the old names of its style still count', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RefractionTheme(
+          data: RefractionThemeData.light(),
+          child: Scaffold(
+            body: failed(
+              style: const RefractionFormStyle(
+                // ignore: deprecated_member_use_from_same_package
+                borderWidth: 3,
+                // ignore: deprecated_member_use_from_same_package
+                textStyle: TextStyle(fontSize: 20),
+                // ignore: deprecated_member_use_from_same_package
+                padding: EdgeInsets.all(20),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(message(tester).style!.fontSize, 20);
+    final box = tester.widget<Container>(
+      find
+          .ancestor(
+            of: find.textContaining('That did not work'),
+            matching: find.byType(Container),
+          )
+          .first,
+    );
+    expect(box.padding, const EdgeInsets.all(20));
+    expect((box.decoration! as BoxDecoration).border!.top.width, 3);
+  });
+
   testWidgets('a screen reader is told of an error as it comes', (
     tester,
   ) async {
@@ -409,6 +443,76 @@ void main() {
       expect(email.text, 'ada');
       expect(find.text('Hello.'), findsOneWidget);
       expect(find.text('Enter a whole address.'), findsNothing);
+    });
+
+    testWidgets('a failed submit moves the focus to the first wrong field', (
+      tester,
+    ) async {
+      final name = FocusNode();
+      final email = FocusNode();
+      addTearDown(name.dispose);
+      addTearDown(email.dispose);
+      Widget text(String label, FocusNode node, {String? value}) =>
+          RefractionTextFormField(
+            label: label,
+            initialValue: value,
+            validator: (text) => text!.isEmpty ? 'Enter it.' : null,
+            builder: (context, controller) =>
+                RefractionInput(controller: controller, focusNode: node),
+          );
+      await tester.pumpWidget(
+        page([text('Name', name, value: 'Ada'), text('Email', email), terms()]),
+      );
+
+      final state = tester.state<RefractionFormState>(
+        find.byType(RefractionForm),
+      );
+      await state.submit();
+      await tester.pump();
+      expect(name.hasFocus, isFalse);
+      expect(email.hasFocus, isTrue);
+
+      // A control that takes no text is as good.
+      await tester.enterText(find.byType(TextField).last, 'ada@example.com');
+      await state.submit();
+      await tester.pump();
+      expect(email.hasFocus, isFalse);
+      expect(
+        FocusManager.instance.primaryFocus!.context!
+            .findAncestorWidgetOfExactType<RefractionCheckbox>(),
+        isNotNull,
+      );
+    });
+
+    testWidgets('a failed submit scrolls to the first wrong field', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RefractionTheme(
+            data: RefractionThemeData.light(),
+            child: Scaffold(
+              body: SingleChildScrollView(
+                child: RefractionForm(
+                  child: Column(
+                    children: [terms(), const SizedBox(height: 2000)],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final scroll = tester.state<ScrollableState>(
+        find.byType(Scrollable).first,
+      );
+      scroll.position.jumpTo(1000);
+      await tester.pump();
+      await tester
+          .state<RefractionFormState>(find.byType(RefractionForm))
+          .submit();
+      await tester.pumpAndSettle();
+      expect(scroll.position.pixels, 0);
     });
 
     testWidgets('a screen reader hears the first error, once', (tester) async {

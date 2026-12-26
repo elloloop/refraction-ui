@@ -106,6 +106,28 @@ export function transformToCss(t: CanvasTransform): string {
   return `translate(${t.x}px, ${t.y}px) scale(${t.zoom})`
 }
 
+/** The words of the zoom buttons, which only a screen reader says. */
+export interface InfiniteCanvasLabels {
+  /** The name of the group of buttons. */
+  zoomControls: string
+  zoomOut: string
+  zoomIn: string
+  /** The button that shows everything. */
+  fit: string
+}
+
+export const INFINITE_CANVAS_DEFAULT_LABELS: Readonly<InfiniteCanvasLabels> = Object.freeze({
+  zoomControls: 'Zoom controls',
+  zoomOut: 'Zoom out',
+  zoomIn: 'Zoom in',
+  fit: 'Fit to content',
+})
+
+/** Merge partial label overrides over the defaults. */
+export function resolveInfiniteCanvasLabels(labels?: Partial<InfiniteCanvasLabels>): InfiniteCanvasLabels {
+  return { ...INFINITE_CANVAS_DEFAULT_LABELS, ...labels }
+}
+
 export interface CreateInfiniteCanvasOptions {
   zoom?: number
 }

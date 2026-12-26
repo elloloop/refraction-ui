@@ -6,4 +6,6 @@ export {
   headerVariants,
   rowVariants,
   tableVariants,
+  type ColumnDef,
+  type DataTableSize,
 } from '@refraction-ui/data-table'

@@ -672,6 +672,7 @@ describe('toast part styles', () => {
 
   it('reads every custom property it declares, with the fallback it declares', () => {
     const classes = [
+      toasterClass,
       ...(['default', 'success', 'error', 'warning'] as const).map((variant) => toastVariants({ variant })),
       toastIconClass,
       toastTitleClass,
@@ -749,15 +750,16 @@ describe('toast surfaces are opaque', () => {
 describe('toasterClass', () => {
   const classes = tokens(toasterClass)
 
-  it('keeps the same gutter on both sides, so a phone-width toaster never spills', () => {
-    expect(classes).toEqual(expect.arrayContaining(['fixed', 'bottom-4', 'inset-x-4']))
+  it('keeps the same margin on both sides, so a phone-width toaster never spills', () => {
+    expect(classes).toEqual(expect.arrayContaining(['fixed', '[:where(&)]:inset-x-[var(--rfr-toast-margin,1rem)]']))
+    expect(toasterClass).toContain('bottom-[calc(var(--rfr-toast-margin,1rem)+env(safe-area-inset-bottom,0px))]')
     // A full-width box pushed in from one side is what overflowed before.
     expect(classes).not.toContain('w-full')
     expect(classes).not.toContain('right-4')
   })
 
-  it('caps the width and keeps the toaster at the bottom right on wider screens', () => {
-    expect(classes).toEqual(expect.arrayContaining(['max-w-sm', 'ml-auto']))
+  it('caps the width and keeps the toaster at the bottom end corner on wider screens', () => {
+    expect(classes).toEqual(expect.arrayContaining(['[:where(&)]:max-w-[var(--rfr-toast-width,24rem)]', 'ms-auto']))
   })
 
   it('stacks the toasts and lets clicks through the gaps between them', () => {

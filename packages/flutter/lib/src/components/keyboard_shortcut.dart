@@ -1,13 +1,14 @@
-import 'dart:math' as math;
-
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../internal/key_display.dart';
+import '../internal/shortcut_keys.dart';
+import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import '../theme/refraction_theme_data.dart';
+import 'keycap.dart';
 
-/// The look of a [RefractionKeyboardShortcut], down to the pixel. What a field
+/// The look of a [RefractionShortcutBadge], down to the pixel. What a field
 /// leaves out comes from the theme's tokens.
 class RefractionKeyboardShortcutStyle
     extends RefractionComponentStyle<RefractionKeyboardShortcutStyle> {
@@ -75,101 +76,106 @@ class RefractionKeyboardShortcutStyle
   }
 }
 
-/// A widget that visualizes a keyboard shortcut (e.g., "⌘K" or "Ctrl + P").
+/// The keys of a shortcut, for a menu, a tooltip or a button: `⌘K` in one badge
+/// on an Apple keyboard, and a badge for each key on any other.
 ///
-/// Use [RefractionKeyboardShortcut] in menus, tooltips, or command palettes
-/// to provide visual hints for hotkeys. It automatically adjusts its appearance
-/// based on the platform if [platformAware] is true: one badge with the signs
-/// of all keys on Apple platforms, a badge for each key elsewhere.
-class RefractionKeyboardShortcut extends StatelessWidget {
-  /// The list of keys to display, e.g., `['Meta', 'K']` or `['Ctrl', 'Shift', 'P']`.
+/// It is a picture beside the control that the keys act on, so a screen reader
+/// does not say it unless it has a [semanticLabel].
+///
+/// ```dart
+/// RefractionShortcutBadge(keys: ['Mod', 'K'])
+/// ```
+///
+/// See also:
+///
+///  * [RefractionShortcutListener], which listens for the keys.
+///  * [RefractionKeycap], a single key as it is on a keyboard.
+class RefractionShortcutBadge extends StatelessWidget {
+  /// The keys, as in `['Mod', 'K']`. `Mod` is Command on an Apple keyboard and
+  /// Ctrl on any other.
   final List<String> keys;
 
-  /// Whether to use platform-aware symbols (e.g., Mac symbols like ⌘, ⇧ on Apple platforms).
-  /// Defaults to true.
-  final bool platformAware;
+  /// Whose keyboard, by default the one the app runs on.
+  final RefractionKeyPlatform? platform;
 
-  /// Whether to force the display as macOS style, useful for testing or previews.
-  final bool? forceMacDisplay;
+  /// What a screen reader says, where the keys are all there is to read.
+  final String? semanticLabel;
 
   /// The look of this one shortcut, before the theme's own shortcut style.
   final RefractionKeyboardShortcutStyle? style;
 
   /// Creates the picture of a shortcut.
-  const RefractionKeyboardShortcut({
+  const RefractionShortcutBadge({
     super.key,
     required this.keys,
-    this.platformAware = true,
-    this.forceMacDisplay,
+    this.platform,
+    this.semanticLabel,
     this.style,
   });
-
-  bool _isApplePlatform() {
-    if (forceMacDisplay != null) {
-      return forceMacDisplay!;
-    }
-    return defaultTargetPlatform == TargetPlatform.macOS ||
-        defaultTargetPlatform == TargetPlatform.iOS;
-  }
 
   @override
   Widget build(BuildContext context) {
     final data = RefractionTheme.of(context).data;
     final style = RefractionComponentStyle.resolve(context, this.style);
-    final useMacDisplay = platformAware && _isApplePlatform();
-    final display = useMacDisplay ? appleKeyDisplay : otherKeyDisplay;
+    final apple =
+        (platform ?? RefractionKeyPlatform.current) ==
+        RefractionKeyPlatform.apple;
+    final display = apple ? appleKeyDisplay : otherKeyDisplay;
     final printed = [
-      for (final key in keys)
-        switch (display[key] ?? key) {
-          final text when text.length == 1 => text.toUpperCase(),
-          final text => text,
-        },
+      for (final key in keys.map((word) => keyOf(word, apple: apple)))
+        display[key] ?? key,
     ];
-    final text = data.resolvedTypography.caption
+    final caption = data.resolvedTypography.caption;
+    final text = caption
         .copyWith(
           fontWeight: FontWeight.w500,
           height: 1,
           leadingDistribution: TextLeadingDistribution.even,
+          // Signs that touch are hard to tell apart.
+          letterSpacing: caption.fontSize! * 0.025,
         )
         .merge(style?.textStyle)
         .copyWith(color: style?.foreground ?? data.colors.mutedForeground);
 
-    if (useMacDisplay) return _badge(context, printed.join(), text, style);
-
-    return Container(
-      padding: EdgeInsets.zero,
-      child: Wrap(
-        spacing: style?.gap ?? data.spacingXs,
-        runSpacing: style?.gap ?? data.spacingXs,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        alignment: WrapAlignment.center,
-        children: [
-          for (final (index, key) in printed.indexed) ...[
-            if (index > 0)
-              Text(
-                '+',
-                style: text.copyWith(
-                  color: style?.separatorColor ?? data.colors.mutedForeground,
-                ),
-              ),
-            _badge(context, key, text, style),
-          ],
-        ],
-      ),
+    return Semantics(
+      label: semanticLabel,
+      excludeSemantics: true,
+      child: apple
+          ? _badge(data, printed.join(), text, style)
+          : Wrap(
+              spacing: style?.gap ?? data.spacingXs,
+              runSpacing: style?.gap ?? data.spacingXs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              alignment: WrapAlignment.center,
+              children: [
+                for (final (index, key) in printed.indexed) ...[
+                  if (index > 0)
+                    Text(
+                      '+',
+                      style: text.copyWith(
+                        color:
+                            style?.separatorColor ??
+                            data.colors.mutedForeground,
+                        letterSpacing: 0,
+                      ),
+                    ),
+                  _badge(data, key, text, style),
+                ],
+              ],
+            ),
     );
   }
 
   Widget _badge(
-    BuildContext context,
+    RefractionThemeData data,
     String keys,
     TextStyle text,
     RefractionKeyboardShortcutStyle? style,
   ) {
-    final data = RefractionTheme.of(context).data;
     final height = style?.height ?? 20;
     // Without an outline the badge vanishes on a muted surface, so also a
     // theme that draws none has one here.
-    final borderWidth = style?.borderWidth ?? math.max(1.0, data.borderWidth);
+    final borderWidth = style?.borderWidth ?? data.lineWidth;
     return Container(
       constraints: BoxConstraints(minWidth: height, minHeight: height),
       padding: style?.padding ?? const EdgeInsets.symmetric(horizontal: 5),
@@ -186,13 +192,55 @@ class RefractionKeyboardShortcut extends StatelessWidget {
         borderRadius:
             style?.borderRadius ??
             // A round theme would make so small a box a pill.
-            BorderRadius.circular(math.min(data.borderRadius / 2, 6)),
+            BorderRadius.circular((data.borderRadius - 2).clamp(0, 6)),
       ),
       child: Center(
         widthFactor: 1,
         heightFactor: 1,
         child: Text(keys, style: text),
       ),
+    );
+  }
+}
+
+/// The picture of a shortcut, by its older name. A screen reader says the names
+/// of its keys, as in "Command K".
+@Deprecated('Use RefractionShortcutBadge.')
+class RefractionKeyboardShortcut extends StatelessWidget {
+  /// The keys, as in `['Mod', 'K']`.
+  final List<String> keys;
+
+  /// Whether to use the signs of an Apple keyboard on Apple platforms.
+  final bool platformAware;
+
+  /// Whether to show an Apple keyboard, whatever the app runs on.
+  final bool? forceMacDisplay;
+
+  /// The look of this one shortcut, before the theme's own shortcut style.
+  final RefractionKeyboardShortcutStyle? style;
+
+  /// Creates the picture of a shortcut.
+  const RefractionKeyboardShortcut({
+    super.key,
+    required this.keys,
+    this.platformAware = true,
+    this.forceMacDisplay,
+    this.style,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final apple =
+        platformAware &&
+        (forceMacDisplay ??
+            RefractionKeyPlatform.current == RefractionKeyPlatform.apple);
+    return RefractionShortcutBadge(
+      keys: keys,
+      platform: apple
+          ? RefractionKeyPlatform.apple
+          : RefractionKeyPlatform.other,
+      semanticLabel: spokenShortcut(keys, apple: apple),
+      style: style,
     );
   }
 }

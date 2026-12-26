@@ -37,7 +37,7 @@ export interface GraphViewProps
   onNodeClick?: (node: GraphNode) => void
   /** Show a legend summarising mastery-state counts. */
   showLegend?: boolean
-  /** Your own words for the states and the legend, or another language. */
+  /** Your own words for the states, the legend and the zoom buttons, or another language. */
   labels?: Partial<GraphViewLabels>
 }
 
@@ -70,7 +70,7 @@ export const GraphView = React.forwardRef<HTMLDivElement, GraphViewProps>(
         {...api.dataAttributes}
         {...props}
       >
-        <InfiniteCanvas showGrid showControls className={graphCanvasClass}>
+        <InfiniteCanvas showGrid showControls labels={labels} className={graphCanvasClass}>
           {/* The lines lie behind the nodes, and reach as far as those do. */}
           <svg
             width={1}

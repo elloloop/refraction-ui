@@ -62,7 +62,7 @@ export const cookieConsentSettingsClass = 'p-[var(--rfr-cookie-consent-padding,1
 export const cookieConsentHeaderClass = 'flex items-center gap-[var(--rfr-cookie-consent-gap,1rem)]'
 
 export const cookieConsentIconClass =
-  'flex size-[var(--rfr-cookie-consent-icon-size,2.5rem)] shrink-0 items-center justify-center rounded-[var(--rfr-cookie-consent-icon-radius,var(--radius-pill,9999px))] bg-[var(--rfr-cookie-consent-icon-bg,hsl(var(--accent)))] text-xl leading-none'
+  'flex size-[var(--rfr-cookie-consent-icon-size,2.5rem)] shrink-0 items-center justify-center rounded-[var(--rfr-cookie-consent-icon-radius,var(--radius-pill,9999px))] bg-[var(--rfr-cookie-consent-icon-bg,hsl(var(--accent)))] text-[length:calc(var(--rfr-cookie-consent-icon-size,2.5rem)/2)] leading-none'
 
 export const cookieConsentTextClass = 'min-w-0 break-words'
 
@@ -81,7 +81,7 @@ export const cookieConsentLinkClass =
 export const cookieConsentListClass = 'mt-3'
 
 export const cookieConsentCategoryClass =
-  'flex items-center justify-between gap-4 border-0 border-t border-solid border-[color:var(--rfr-cookie-consent-border,hsl(var(--border)))] py-3 first:border-t-0'
+  'flex items-center justify-between gap-[var(--rfr-cookie-consent-gap,1rem)] border-0 border-t border-solid border-[color:var(--rfr-cookie-consent-border,hsl(var(--border)))] py-3 first:border-t-0'
 
 export const cookieConsentLabelClass = 'block font-medium'
 

@@ -124,6 +124,16 @@ export function getVideoStageRailPlacement(size?: VideoStageSize): VideoStageRai
 }
 
 /**
+ * The most a rail below the stage may take of its height (CSS px): a third, so
+ * that a short stage still belongs to the large tile. `undefined` for a rail
+ * beside the stage, and before the stage is measured.
+ */
+export function getVideoStageRailMaxHeight(size?: VideoStageSize): number | undefined {
+  if (!measured(size) || getVideoStageRailPlacement(size) === 'side') return undefined
+  return size.height / 3
+}
+
+/**
  * Grid arrangement for a participant count on a stage of this size.
  *
  * Up to four tiles fill the stage. From five, tiles keep a readable size and
@@ -262,8 +272,9 @@ export interface VideoStageScrollMetrics {
 /**
  * Scroll thumb geometry along one axis of a scroll container. Pass
  * `scrollLeft`/`clientWidth`/`scrollWidth` for a horizontal scroller, or the
- * `Top`/`Height` trio for a vertical one. Content that fits gives a full
- * thumb and no scrolling.
+ * `Top`/`Height` trio for a vertical one. In a right-to-left language
+ * `scrollLeft` counts down from zero: pass its negative there. Content that fits
+ * gives a full thumb and no scrolling.
  */
 export function getVideoStageScrollMetrics(
   scrollPosition: number,
@@ -282,6 +293,19 @@ export function getVideoStageScrollMetrics(
     canScrollBack: position > 1,
     canScrollForward: position < maxScroll - 1,
   }
+}
+
+/**
+ * How far one press of a scroll button goes (CSS px): the lines of tiles that
+ * are whole in view, so that nobody is passed over. `tileSize` is a tile's
+ * length along the axis and `gap` the room between two; before the tile is
+ * measured it is the visible part.
+ */
+export function getVideoStageScrollPage(clientSize: number, tileSize: number, gap: number): number {
+  if (tileSize <= 0) return clientSize
+  const step = tileSize + gap
+  // One more than is there: a browser rounds the visible size.
+  return Math.max(1, Math.floor((clientSize + gap + 1) / step)) * step
 }
 
 /** Visible and announced text. Functions receive the participant's name. */

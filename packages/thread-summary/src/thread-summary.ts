@@ -1,9 +1,9 @@
 /**
- * A person who replied in the thread. Avatars are passed as data (not
+ * A person who wrote in the thread. They are passed as data (not
  * elements) so every adapter renders them the same way: decorative, at one
  * size, stacked, and capped to {@link THREAD_SUMMARY_DEFAULT_MAX_AVATARS}.
  */
-export interface ThreadSummaryAvatar {
+export interface ThreadSummaryParticipant {
   /** Stable identifier, used as the render key. */
   id: string
   /** Display name. Drives the initials fallback when there is no image. */
@@ -11,6 +11,9 @@ export interface ThreadSummaryAvatar {
   /** Optional image URL. */
   src?: string
 }
+
+/** @deprecated Use {@link ThreadSummaryParticipant}. */
+export type ThreadSummaryAvatar = ThreadSummaryParticipant
 
 /**
  * Default number of replier avatars shown before the stack is capped. Three

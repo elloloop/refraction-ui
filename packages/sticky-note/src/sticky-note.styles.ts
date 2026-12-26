@@ -26,6 +26,7 @@ export const stickyNoteTokens: TokenContract = {
     gap: { variable: '--rfr-sticky-note-gap', fallback: '0.5rem', description: 'Room between text and author' },
     'min-width': { variable: '--rfr-sticky-note-min-width', fallback: '10rem', description: 'Narrowest a note gets' },
     'min-height': { variable: '--rfr-sticky-note-min-height', fallback: '7.5rem', description: 'Shortest a note gets' },
+    'max-width': { variable: '--rfr-sticky-note-max-width', fallback: 'none', description: 'Widest a note gets. One placed by its x and y stops at 15rem when this is not set' },
     'font-size': { variable: '--rfr-sticky-note-font-size', fallback: 'var(--font-size-sm,0.875rem)', description: 'Text size of the note' },
     'author-font-size': { variable: '--rfr-sticky-note-author-font-size', fallback: 'var(--font-size-xs,0.75rem)', description: 'Text size of the author' },
     'author-font-weight': { variable: '--rfr-sticky-note-author-font-weight', fallback: '500', description: 'Weight of the author' },
@@ -63,16 +64,22 @@ export const stickyNoteVariants = cva({
       true: 'cursor-grab touch-none select-none [&_textarea]:select-text active:cursor-grabbing active:[box-shadow:var(--rfr-sticky-note-shadow-active,var(--shadow-lg))]',
       false: '',
     },
+    /** A note placed by its x and y: on a board nothing else keeps a long line from running on. */
+    placed: {
+      true: '[:where(&)]:max-w-[var(--rfr-sticky-note-max-width,15rem)]',
+      false: '[:where(&)]:max-w-[var(--rfr-sticky-note-max-width,none)]',
+    },
   },
   defaultVariants: {
     color: 'yellow',
     draggable: 'false',
+    placed: 'false',
   },
 })
 
 /** Class for the editable/static text area inside the note. */
 export const stickyNoteTextClass =
-  `flex-1 w-full resize-none bg-transparent text-[length:var(--rfr-sticky-note-font-size,var(--font-size-sm,0.875rem))] [--typed-text-size:var(--rfr-sticky-note-font-size,var(--font-size-sm,0.875rem))] leading-relaxed outline-none [overflow-wrap:anywhere] placeholder:text-current placeholder:opacity-75 ${touchTextClass}`
+  `flex-1 w-full resize-none bg-transparent text-[length:var(--rfr-sticky-note-font-size,var(--font-size-sm,0.875rem))] [--typed-text-size:var(--rfr-sticky-note-font-size,var(--font-size-sm,0.875rem))] leading-[var(--line-height-normal,1.5)] outline-none [overflow-wrap:anywhere] placeholder:text-current placeholder:opacity-75 ${touchTextClass}`
 
 /** Class for the author rendered in the note footer: smaller, never fainter, so it stays readable on the paper. */
 export const stickyNoteAuthorClass =

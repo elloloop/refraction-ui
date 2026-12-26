@@ -22,6 +22,8 @@ const popoverTriggerProps = [
 const popoverContentProps = [
   { name: 'aria-label', type: 'string', description: 'What a screen reader calls the popover. Or name its heading with `aria-labelledby`.' },
   { name: 'side', type: "'top' | 'bottom' | 'left' | 'right'", description: 'The side it opens on, in place of `placement`. In Astro this is where the side is set.' },
+  { name: 'align', type: "'start' | 'center' | 'end'", default: "'center'", description: 'Which of its edges lines up with the trigger. `start` is the right edge where the text runs from right to left.' },
+  { name: 'sideOffset', type: 'number', default: '8', description: 'The gap between the two, in pixels.' },
   { name: 'sheetOnPhone', type: 'boolean', default: 'false', description: 'On a screen narrower than 40rem, shows it as a sheet at the bottom, which stays above the on-screen keyboard.' },
   { name: 'className', type: 'string', description: 'Additional CSS classes, for example another width.' },
 ]
@@ -156,7 +158,9 @@ export default function PopoverPage() {
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Sides</h2>
         <p className="text-sm text-muted-foreground">
           <code className="text-xs bg-muted px-1 rounded">placement</code> says on which side it opens. Where that
-          side has no room, it opens on the opposite one.
+          side has no room, it opens on the opposite one.{' '}
+          <code className="text-xs bg-muted px-1 rounded">align</code> on the content lines up one of its edges with
+          the trigger, and <code className="text-xs bg-muted px-1 rounded">sideOffset</code> sets the gap.
         </p>
         <PopoverExamples section="sides" />
       </section>

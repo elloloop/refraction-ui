@@ -27,13 +27,13 @@ export const Everything = {
   render: () => (
     <div className="flex flex-col items-start gap-3">
       {(['xs', 'sm', 'md', 'lg', 'xl'] as const).map((size) => (
-        <ThreadSummary key={size} avatars={people} avatarSize={size} maxAvatars={4} label="12 replies" detail={`Last reply 2 h ago · ${size}`} />
+        <ThreadSummary key={size} participants={people} avatarSize={size} maxAvatars={4} label="12 replies" detail={`Last reply 2 h ago · ${size}`} />
       ))}
       <ThreadSummary label="1 reply" />
-      <ThreadSummary avatars={people.slice(0, 1)} label="1 reply" detail="Just now" />
-      <ThreadSummary avatars={people} label="4 replies" detail="Thread locked" disabled />
+      <ThreadSummary participants={people.slice(0, 1)} label="1 reply" detail="Just now" />
+      <ThreadSummary participants={people} label="4 replies" detail="Thread locked" disabled />
       <div className="w-40">
-        <ThreadSummary avatars={people} label="1,204 replies" detail="Last reply from someone in another time zone, a while ago" />
+        <ThreadSummary participants={people} label="1,204 replies" detail="Last reply from someone in another time zone, a while ago" />
       </div>
     </div>
   ),
@@ -60,7 +60,7 @@ export const Branded = {
         '--rfr-avatar-group-border': 'hsl(var(--primary-soft))',
       } as React.CSSProperties}
     >
-      <ThreadSummary avatars={people} label="12 replies" detail="Last reply 2 h ago" />
+      <ThreadSummary participants={people} label="12 replies" detail="Last reply 2 h ago" />
     </div>
   ),
 }

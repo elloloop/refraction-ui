@@ -2,19 +2,23 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+
 import '../internal/choice_keys.dart';
 import '../internal/choice_mark.dart';
+import '../internal/field_status.dart';
 import '../internal/press_look.dart';
 import '../internal/touch_area.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import 'field.dart';
 import 'radio.dart';
 
 /// The look of a [RefractionRadioGroup], down to the pixel. What a field
 /// leaves out comes from the theme's tokens.
 class RefractionRadioGroupStyle
     extends RefractionComponentStyle<RefractionRadioGroupStyle> {
-  /// The circles, on top of the theme's own [RefractionRadioStyle].
+  /// The circles, on top of the theme's own [RefractionRadioStyle]. How long a
+  /// change of color takes and how faint a disabled option is come from it too.
   final RefractionRadioStyle? radio;
 
   /// The labels.
@@ -33,8 +37,11 @@ class RefractionRadioGroupStyle
   /// The room between a circle and its label.
   final double? gap;
 
-  /// The room between two options.
+  /// The room between two options, one below the other.
   final double? itemGap;
+
+  /// The room between two options, side by side.
+  final double? horizontalItemGap;
 
   /// Creates a style. Everything is optional.
   const RefractionRadioGroupStyle({
@@ -45,6 +52,7 @@ class RefractionRadioGroupStyle
     this.descriptionStyle,
     this.gap,
     this.itemGap,
+    this.horizontalItemGap,
   });
 
   @override
@@ -59,6 +67,7 @@ class RefractionRadioGroupStyle
           other.descriptionStyle?.merge(descriptionStyle) ?? descriptionStyle,
       gap: gap ?? other.gap,
       itemGap: itemGap ?? other.itemGap,
+      horizontalItemGap: horizontalItemGap ?? other.horizontalItemGap,
     );
   }
 }
@@ -104,17 +113,22 @@ class RefractionRadioItem<T> {
   });
 }
 
-/// A vertically stacked group of radio buttons that share a single value.
+/// A few options, all in sight, of which a person chooses one. A
+/// `RefractionSelect` fits a longer list.
 ///
 /// `RefractionRadioGroup` is the Flutter analogue of the
 /// `RefractionRadioGroup` component from the React and Astro
 /// Refraction UI packages (a shadcn-equivalent pattern). Selection is
 /// driven by [groupValue] — the item whose [RefractionRadioItem.value]
-/// equals this is rendered as selected.
+/// equals this is rendered as selected. With an [initialValue] the group keeps
+/// the choice by itself.
 ///
 /// Tab stops at the group once, at the selected option; the arrow keys, Home
 /// and End select another. A finger between two options presses the nearer one,
 /// and one just above the first or below the last presses that.
+///
+/// In a [RefractionField] the group has the label of that for its name, and its
+/// circles are outlined while the field has an error.
 ///
 /// The widget is generic in `T`, allowing strongly typed values such as
 /// enums or domain models to flow through unchanged.
@@ -149,10 +163,30 @@ class RefractionRadioGroup<T> extends StatefulWidget {
   /// May be `null` to indicate that no option is selected.
   final T? groupValue;
 
+  /// The option that is chosen at first, in a group that keeps the choice by
+  /// itself. Such a group has no [groupValue].
+  final T? initialValue;
+
   /// Called with the new value when the user picks a different option.
   ///
-  /// Set to `null` to render the entire group as read-only.
+  /// A group without it is disabled, unless it keeps the choice by itself.
   final ValueChanged<T?>? onChanged;
+
+  /// Turns every option off.
+  final bool disabled;
+
+  /// Whether the choice is wrong or missing: the circles are outlined, and a
+  /// screen reader says so. It is also while the [RefractionField] around the
+  /// group has an error.
+  final bool invalid;
+
+  /// Whether the options are one below the other, or side by side, for a few
+  /// short ones. Those go on in the next line where there is no room.
+  final Axis orientation;
+
+  /// What the group is, for a screen reader, such as the question above it. In
+  /// a [RefractionField] it is the label of the field.
+  final String? semanticLabel;
 
   /// The look of this one group, before the theme's own radio group style.
   final RefractionRadioGroupStyle? style;
@@ -161,10 +195,18 @@ class RefractionRadioGroup<T> extends StatefulWidget {
   const RefractionRadioGroup({
     super.key,
     required this.items,
-    required this.groupValue,
-    required this.onChanged,
+    this.groupValue,
+    this.initialValue,
+    this.onChanged,
+    this.disabled = false,
+    this.invalid = false,
+    this.orientation = Axis.vertical,
+    this.semanticLabel,
     this.style,
-  });
+  }) : assert(
+         groupValue == null || initialValue == null,
+         'A group that keeps the choice by itself has no groupValue.',
+       );
 
   @override
   State<RefractionRadioGroup<T>> createState() =>
@@ -173,6 +215,11 @@ class RefractionRadioGroup<T> extends StatefulWidget {
 
 class _RefractionRadioGroupState<T> extends State<RefractionRadioGroup<T>> {
   final _keys = ChoiceKeys();
+  late T? _own = widget.initialValue;
+
+  bool get _keepsChoice => widget.initialValue != null;
+
+  T? get _chosen => _keepsChoice ? _own : widget.groupValue;
 
   @override
   void dispose() {
@@ -181,9 +228,15 @@ class _RefractionRadioGroupState<T> extends State<RefractionRadioGroup<T>> {
   }
 
   bool _isEnabled(int index) =>
-      widget.onChanged != null && !widget.items[index].disabled;
+      !widget.disabled &&
+      !widget.items[index].disabled &&
+      (widget.onChanged != null || _keepsChoice);
 
-  void _choose(int index) => widget.onChanged?.call(widget.items[index].value);
+  void _choose(int index) {
+    final value = widget.items[index].value;
+    if (_keepsChoice) setState(() => _own = value);
+    widget.onChanged?.call(value);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -193,14 +246,16 @@ class _RefractionRadioGroupState<T> extends State<RefractionRadioGroup<T>> {
     final style = RefractionComponentStyle.resolve(context, widget.style);
     final radio = RefractionComponentStyle.resolve(context, style?.radio);
     final items = widget.items;
+    final vertical = widget.orientation == Axis.vertical;
+    final itemGap = style?.itemGap ?? data.spacingMd;
+    final invalid = widget.invalid || FieldStatus.invalidOf(context);
     _keys.update(
       count: items.length,
-      chosen: items.indexWhere((item) => item.value == widget.groupValue),
+      chosen: items.indexWhere((item) => item.value == _chosen),
       enabled: _isEnabled,
     );
 
     final labelStyle = type.body
-        .copyWith(fontWeight: type.label.fontWeight)
         .merge(style?.textStyle)
         .copyWith(color: style?.foreground ?? colors.foreground);
     final descriptionStyle = type.body
@@ -211,79 +266,89 @@ class _RefractionRadioGroupState<T> extends State<RefractionRadioGroup<T>> {
         MediaQuery.textScalerOf(context).scale(labelStyle.fontSize!) *
         (labelStyle.height ?? 1);
 
+    final options = [
+      for (final (index, item) in items.indexed)
+        TouchArea(
+          least: _touchHeight,
+          child: MergeSemantics(
+            child: Semantics(
+              inMutuallyExclusiveGroup: true,
+              checked: item.value == _chosen,
+              enabled: _isEnabled(index),
+              child: ChoiceLook(
+                disabled: !_isEnabled(index),
+                focusNode: _keys[index],
+                onPressed: () => _choose(index),
+                builder: (context, hovered, focused, pressed) => Opacity(
+                  opacity: _isEnabled(index)
+                      ? 1
+                      : radio?.disabledOpacity ?? data.disabledOpacity,
+                  child: Row(
+                    // One below the other, a press beside a short text chooses
+                    // the option too.
+                    mainAxisSize: vertical
+                        ? MainAxisSize.max
+                        : MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: style?.gap ?? data.spacingSm,
+                    children: [
+                      OnFirstLine(
+                        style: labelStyle,
+                        child: RadioMark(
+                          chosen: item.value == _chosen,
+                          stateColor: invalid
+                              ? radio?.invalidColor ?? colors.destructiveText
+                              : null,
+                          hovered: hovered,
+                          focused: focused,
+                          pressed: pressed,
+                          style: radio,
+                        ),
+                      ),
+                      Flexible(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(item.label, style: labelStyle),
+                            if (item.description case final description?)
+                              Text(description, style: descriptionStyle),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+    ];
+
     return TouchArea(
       least: 0,
       reach: math.max(0, (_touchHeight - line) / 2),
-      child: Semantics(
-        container: true,
-        explicitChildNodes: true,
+      child: RefractionFieldControl.group(
         role: SemanticsRole.radioGroup,
+        label: widget.semanticLabel,
+        invalid: widget.invalid,
         child: ChoiceKeyListener(
           onKeyEvent: (_, event) => _keys.onKey(
             event,
             direction: Directionality.of(context),
             onMove: _choose,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: style?.itemGap ?? data.spacingMd,
-            children: [
-              for (final (index, item) in items.indexed)
-                TouchArea(
-                  least: _touchHeight,
-                  child: MergeSemantics(
-                    child: Semantics(
-                      inMutuallyExclusiveGroup: true,
-                      checked: item.value == widget.groupValue,
-                      enabled: _isEnabled(index),
-                      child: ChoiceLook(
-                        disabled: !_isEnabled(index),
-                        focusNode: _keys[index],
-                        onPressed: () => _choose(index),
-                        builder: (context, hovered, focused, pressed) =>
-                            Opacity(
-                              opacity: _isEnabled(index)
-                                  ? 1
-                                  : data.disabledOpacity,
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                spacing: style?.gap ?? data.spacingMd,
-                                children: [
-                                  OnFirstLine(
-                                    style: labelStyle,
-                                    child: RadioMark(
-                                      chosen: item.value == widget.groupValue,
-                                      hovered: hovered,
-                                      focused: focused,
-                                      pressed: pressed,
-                                      style: radio,
-                                    ),
-                                  ),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(item.label, style: labelStyle),
-                                        if (item.description
-                                            case final description?)
-                                          Text(
-                                            description,
-                                            style: descriptionStyle,
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                      ),
-                    ),
-                  ),
+          child: vertical
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: itemGap,
+                  children: options,
+                )
+              : Wrap(
+                  spacing: style?.horizontalItemGap ?? _horizontalItemGap,
+                  runSpacing: itemGap,
+                  children: options,
                 ),
-            ],
-          ),
         ),
       ),
     );
@@ -292,3 +357,6 @@ class _RefractionRadioGroupState<T> extends State<RefractionRadioGroup<T>> {
 
 /// How high an option is to a finger, where another one is not nearer.
 const double _touchHeight = 44;
+
+/// The room between two options, side by side.
+const double _horizontalItemGap = 20;

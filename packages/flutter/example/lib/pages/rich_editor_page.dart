@@ -9,7 +9,9 @@ class RichEditorPage extends StatefulWidget {
 }
 
 class _RichEditorPageState extends State<RichEditorPage> {
-  final TextEditingController _controller = TextEditingController();
+  final TextEditingController _controller = TextEditingController(
+    text: '## Shopping\n- Two **loaves**\n- Milk',
+  );
 
   @override
   void dispose() {
@@ -47,7 +49,7 @@ class _RichEditorPageState extends State<RichEditorPage> {
             ),
             const SizedBox(height: 8),
             Text(
-              'A rich text editor with formatting toolbar and markdown shortcuts.',
+              'A text with formats, from a toolbar or the keys, written in Markdown.',
               style: theme.textStyle.copyWith(
                 color: theme.colors.mutedForeground,
                 fontSize: 16,
@@ -66,8 +68,8 @@ class _RichEditorPageState extends State<RichEditorPage> {
             RefractionRichEditor(
               controller: _controller,
               placeholder: 'Type your message here...',
-              minLines: 5,
-              maxLines: 15,
+              showCount: true,
+              maxLength: 280,
             ),
 
             const SizedBox(height: 32),
@@ -100,6 +102,21 @@ class _RichEditorPageState extends State<RichEditorPage> {
                   );
                 },
               ),
+            ),
+
+            const SizedBox(height: 32),
+            Text(
+              'Read only',
+              style: theme.textStyle.copyWith(
+                fontSize: 18,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            const SizedBox(height: 16),
+            const RefractionRichEditor(
+              initialValue: 'This text can be read and copied.',
+              readOnly: true,
+              style: RefractionRichEditorStyle(height: 64),
             ),
           ],
         ),

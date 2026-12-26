@@ -132,6 +132,17 @@ describe('what the states show', () => {
     expect(surface().className).toContain('--rfr-composer-border-invalid')
   })
 
+  it('can be tried again when the app says how', () => {
+    let api: ComposerAPI | null = null
+    const onRetry = vi.fn()
+    render(<RefractionComposer apiRef={(value) => (api = value)} defaultValue="Hello" onRetry={onRetry} />)
+    act(() => api!.setError('The message could not be sent.'))
+    const retry = container.querySelector<HTMLButtonElement>('[role="alert"] button')!
+    expect(retry.textContent).toBe('Retry')
+    act(() => retry.click())
+    expect(onRetry).toHaveBeenCalledTimes(1)
+  })
+
   it('marks a read-only surface', () => {
     render(<RefractionComposer readOnly defaultValue="Hello" />)
     expect(surface().hasAttribute('data-readonly')).toBe(true)

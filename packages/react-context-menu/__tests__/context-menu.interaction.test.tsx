@@ -505,6 +505,53 @@ describe('submenus', () => {
   })
 })
 
+it('left opens a submenu and right closes it where the text runs from right to left', () => {
+  const rtl = { style: { direction: 'rtl' } } as const
+  render(
+    <ContextMenu>
+      <ContextMenuTrigger data-testid="target">Row</ContextMenuTrigger>
+      <ContextMenuContent {...rtl}>
+        <ContextMenuSub>
+          <ContextMenuSubTrigger {...rtl}>Move to</ContextMenuSubTrigger>
+          <ContextMenuSubContent {...rtl}>
+            <ContextMenuItem>Archive</ContextMenuItem>
+          </ContextMenuSubContent>
+        </ContextMenuSub>
+      </ContextMenuContent>
+    </ContextMenu>,
+  )
+  rightClick($('[data-testid="target"]'))
+  press('ArrowDown')
+  press('ArrowRight')
+  expect(menus()).toHaveLength(1)
+  press('ArrowLeft')
+  expect(menus()).toHaveLength(2)
+  expect(focused()).toBe('Archive')
+  press('ArrowRight')
+  expect(menus()).toHaveLength(1)
+})
+
+it('brings the row the keyboard moves to into view in a menu that scrolls', () => {
+  const scrolled: Element[] = []
+  Element.prototype.scrollIntoView = function () {
+    scrolled.push(this)
+  }
+  render(
+    <ContextMenu>
+      <ContextMenuTrigger data-testid="target">Row</ContextMenuTrigger>
+      <ContextMenuContent>
+        <ContextMenuItem>First</ContextMenuItem>
+        <ContextMenuItem>Last</ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>,
+  )
+  rightClick($('[data-testid="target"]'))
+  press('End')
+  // jsdom has no such method, and the other tests go without it.
+  Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+  expect(scrolled).toEqual([item('Last')])
+})
+
 describe('closing and focus return', () => {
   it('Escape closes and returns focus to the target', () => {
     render(<Harness />)

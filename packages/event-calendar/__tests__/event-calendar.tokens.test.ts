@@ -13,6 +13,7 @@ const classes = [
   styles.eventCalendarDayNumberVariants({ today: 'true' }),
   styles.eventCalendarAllDayCellVariants({ preview: 'true' }),
   styles.eventCalendarSlotVariants(),
+  styles.eventCalendarSlotVariants({ creates: 'false' }),
   styles.eventCalendarSlotVariants({ hour: 'true' }),
   styles.eventCalendarMonthCellVariants(),
   styles.eventCalendarMonthCellVariants({ outside: 'true', preview: 'true' }),
@@ -34,6 +35,22 @@ describe('eventCalendarTokens', () => {
 
   it('draws the time it is now in the red a theme keeps for its page, not in that of its buttons', () => {
     expect(eventCalendarTokens.tokens['now-color']!.fallback).toBe('hsl(var(--destructive-text,var(--destructive)))')
+  })
+
+  it('lights up only what a press does something to', () => {
+    const quiet = [
+      styles.eventCalendarSlotVariants({ creates: 'false' }),
+      styles.eventCalendarAllDayCellVariants({ creates: 'false' }),
+      styles.eventCalendarMonthCellVariants({ creates: 'false' }),
+      styles.eventCalendarEventVariants({ opens: 'false' }),
+    ].join(' ')
+    expect(quiet).not.toMatch(/hover:|cursor-pointer/)
+    expect(styles.eventCalendarAllDayCellVariants()).toContain('hover:bg-[var(--rfr-event-calendar-slot-bg-hover')
+    expect(styles.eventCalendarMonthCellVariants({ preview: 'true' })).not.toContain('hover:')
+  })
+
+  it('has no side that is always the left one', () => {
+    expect(classes).not.toMatch(/(?:^|[\s:])-?(?:pl|pr|ml|mr|left|right|border-l|border-r|rounded-l|rounded-r|text-left|text-right)-?/)
   })
 
   it('leaves the time out of an event too narrow for it, and never shows it again when that event is tall', () => {

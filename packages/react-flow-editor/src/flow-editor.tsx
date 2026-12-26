@@ -1,5 +1,9 @@
 import * as React from 'react'
-import { InfiniteCanvas, type CanvasTransform } from '@refraction-ui/react-infinite-canvas'
+import {
+  InfiniteCanvas,
+  type CanvasTransform,
+  type InfiniteCanvasLabels,
+} from '@refraction-ui/react-infinite-canvas'
 import {
   createFlowEditor,
   edgeArrowPath,
@@ -30,7 +34,10 @@ export interface FlowEditorProps
   nodes: FlowNode[]
   /** The directed edges connecting nodes. */
   edges: FlowEdge[]
-  /** Called when a node is clicked; receives the node's id. */
+  /**
+   * Called when a node is clicked; receives the node's id. Without this and
+   * `onNodeMove` the nodes are plain boxes, and no buttons.
+   */
   onNodeClick?: (id: string) => void
   /**
    * Called when a node is dragged, or moved with the arrow keys.
@@ -53,6 +60,10 @@ export interface FlowEditorProps
   showGrid?: boolean
   /** Whether to show zoom/pan controls. */
   showControls?: boolean
+  /** How high the editor is, unless a class or style says so: 16, 24 or 32rem. */
+  size?: 'sm' | 'md' | 'lg'
+  /** Names of the zoom buttons, in English unless told otherwise. */
+  labels?: Partial<InfiniteCanvasLabels>
 }
 
 interface NodeDrag {
@@ -84,12 +95,15 @@ export const FlowEditor = React.forwardRef<HTMLDivElement, FlowEditorProps>(
       onTransformChange,
       showGrid = true,
       showControls = true,
+      size = 'md',
+      labels,
       className,
       ...props
     },
     ref,
   ) {
     const api = createFlowEditor()
+    const interactive = Boolean(onNodeClick || onNodeMove)
 
     // A pixel on the screen is less of the canvas the further it is zoomed in.
     const zoomRef = React.useRef(1)
@@ -153,7 +167,7 @@ export const FlowEditor = React.forwardRef<HTMLDivElement, FlowEditorProps>(
     return (
       <div
         ref={ref}
-        className={cn(flowEditorVariants(), className)}
+        className={cn(flowEditorVariants({ size }), className)}
         {...(api.ariaProps as React.HTMLAttributes<HTMLDivElement>)}
         {...api.dataAttributes}
         {...props}
@@ -161,6 +175,7 @@ export const FlowEditor = React.forwardRef<HTMLDivElement, FlowEditorProps>(
         <InfiniteCanvas
           showGrid={showGrid}
           showControls={showControls}
+          labels={labels}
           zoom={zoom}
           x={x}
           y={y}
@@ -203,12 +218,18 @@ export const FlowEditor = React.forwardRef<HTMLDivElement, FlowEditorProps>(
             return (
               <div
                 key={node.id}
-                role="button"
-                tabIndex={0}
-                aria-pressed={Boolean(isSelected)}
-                aria-label={node.label}
+                // A node that nobody listens to is no button, only text.
+                {...(interactive
+                  ? {
+                      role: 'button',
+                      tabIndex: 0,
+                      'aria-pressed': Boolean(isSelected),
+                      'aria-label': node.label,
+                    }
+                  : { 'aria-current': isSelected ? true : undefined })}
                 className={flowNodeVariants({
                   selected: isSelected ? 'true' : 'false',
+                  interactive: interactive ? 'true' : 'false',
                   draggable: onNodeMove ? 'true' : 'false',
                 })}
                 data-dragging={draggingId === node.id ? '' : undefined}

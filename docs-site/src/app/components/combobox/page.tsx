@@ -38,7 +38,7 @@ const comboboxProps = [
   {
     name: 'filter',
     type: '(option: ComboboxOption, query: string) => boolean',
-    description: 'Whether an option matches what is typed. By default its label has to contain it, in capitals or not.',
+    description: 'Whether an option matches what is typed. By default its label has to contain it, in capitals or not. Spaces before and after it do not count.',
   },
   {
     name: 'disabled',
@@ -94,7 +94,7 @@ const contentProps = [
     name: 'align',
     type: "'start' | 'center' | 'end'",
     default: "'start'",
-    description: 'Horizontal alignment to the trigger or field.',
+    description: 'Horizontal alignment to the trigger or field. Where the text runs from right to left, `start` is the right edge.',
   },
   {
     name: 'sideOffset',
@@ -249,8 +249,8 @@ export default function ComboboxPage() {
       <section className="space-y-4">
         <ComboboxExamples section="options" />
         <p className="text-sm text-muted-foreground">
-          The arrow keys move through the list, Enter chooses and Escape closes. An option that cannot be chosen is passed
-          over.
+          The arrow keys, Home and End move through the list, Enter chooses and Escape closes. An option that cannot be
+          chosen is passed over. With Shift, Ctrl or Command those keys select in what is typed, as in any field.
         </p>
       </section>
 

@@ -19,7 +19,7 @@ const avatarImageProps = [
 ]
 
 const avatarFallbackProps = [
-  { name: 'children', type: 'ReactNode', description: 'What shows while there is no photo: initials, or an icon.' },
+  { name: 'children', type: 'ReactNode', description: 'What shows while there is no photo: initials, or an icon, which is half as large as the avatar.' },
 ]
 
 const usageCode = `import { Avatar, AvatarFallback, AvatarImage } from '@refraction-ui/react'

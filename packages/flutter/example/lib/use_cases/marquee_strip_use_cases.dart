@@ -5,14 +5,12 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 @widgetbook.UseCase(name: 'Default Static', type: RefractionMarqueeStrip)
 Widget marqueeStripDefaultUseCase(BuildContext context) {
   return const RefractionMarqueeStrip(
-    label: 'TRUSTED BY LEADING BRANDS',
+    label: 'Poured at',
     items: [
-      'Acme Corp',
-      'Globex',
-      'Initech',
-      'Umbrella Corp',
-      'Hooli',
-      'Vehement',
+      'Harbour Kitchen',
+      'Café Lumen',
+      'The Long Table',
+      'Nine Elms Bakery',
     ],
   );
 }
@@ -21,12 +19,15 @@ Widget marqueeStripDefaultUseCase(BuildContext context) {
 Widget marqueeStripScrollUseCase(BuildContext context) {
   return const RefractionMarqueeStrip(
     scroll: true,
-    items: [
-      'Fast deployments',
-      'Zero downtime',
-      'Secure connections',
-      'Instant scaling',
-      'Open source adapters',
-    ],
+    items: ['Lisbon', 'Madrid', 'Barcelona', 'Lyon', 'Geneva', 'Milan'],
+  );
+}
+
+@widgetbook.UseCase(name: 'Once round in 20 s', type: RefractionMarqueeStrip)
+Widget marqueeStripPacedUseCase(BuildContext context) {
+  return const RefractionMarqueeStrip(
+    scroll: true,
+    items: ['Lisbon', 'Madrid', 'Barcelona', 'Lyon', 'Geneva', 'Milan'],
+    style: RefractionMarqueeStripStyle(duration: Duration(seconds: 20)),
   );
 }

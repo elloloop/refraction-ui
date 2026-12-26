@@ -39,6 +39,12 @@ describe('passwordToggleVariants', () => {
     expect(classes).toContain('right-[calc(var(--rfr-input-padding-x,0.75rem)-0.375rem)]')
   })
 
+  it('is dimmed with a disabled input, and does not answer the pointer', () => {
+    const classes = passwordToggleVariants()
+    expect(classes).toContain('disabled:opacity-[var(--rfr-input-disabled-opacity,var(--disabled-opacity,0.5))]')
+    expect(classes).toContain(' enabled:hover:text-')
+  })
+
   it('appends a custom className', () => {
     const classes = passwordToggleVariants({ className: 'my-toggle' })
     expect(classes).toContain('my-toggle')

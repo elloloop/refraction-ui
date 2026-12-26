@@ -74,6 +74,14 @@ describe('BottomNav – count, position and router links', () => {
     expect(html).toMatch(/<span aria-hidden="true"[^>]*>3<\/span>/)
   })
 
+  it('draws icons only, and still has the names for a screen reader', () => {
+    const html = renderToString(<BottomNav tabs={[...tabs, { label: 'More', href: '/more' }]} showLabels={false} />)
+    expect(html).toMatch(/<span class="sr-only">Home<\/span>/)
+    // A tab without an icon would be empty.
+    expect(html).not.toMatch(/<span class="sr-only">More<\/span>/)
+    expect(renderToString(<BottomNav tabs={tabs} />)).not.toContain('sr-only')
+  })
+
   it('stands in its place on the page', () => {
     const barClasses = (html: string) => /<nav[^>]*class="([^"]*)"/.exec(html)![1].split(' ')
     expect(barClasses(renderToString(<BottomNav />))).toContain('fixed')

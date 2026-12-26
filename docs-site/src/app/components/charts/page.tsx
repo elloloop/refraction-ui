@@ -54,6 +54,13 @@ const seriesProps = [
     description: 'For `Circles`: where a point stands, how high, and its radius.',
   },
   {
+    name: 'xDomain',
+    type: '[number, number]',
+    default: 'the least and greatest value of the data',
+    description:
+      'For `Line` and `Circles`: the values at the start and the end of the plot. Set it where the data covers only a part of the axis, and to the same for every series of a chart.',
+  },
+  {
     name: 'yDomain',
     type: '[number, number]',
     default: 'the least and greatest value of the data',
@@ -61,11 +68,31 @@ const seriesProps = [
       'The values at the bottom and the top of the plot. Set it to end the axis on a round number, and give every series of a chart the same one. For `Bars` it always holds zero.',
   },
   {
-    name: 'fill, stroke',
-    type: 'string',
+    name: 'fill',
+    type: 'string | ((d: T, index: number) => string | undefined)',
     default: "'hsl(var(--chart-1))'",
     description:
-      'Color of the marks: `fill` for `Bars` and `Circles`, `stroke` for `Line`. Any CSS color; `currentColor` takes the color of the text around the chart.',
+      'For `Bars` and `Circles`: color of the marks. Any CSS color; `currentColor` takes the color of the text around the chart. A function gives each mark its own, and one that gets none keeps the default. In Astro, a list with one for each mark.',
+  },
+  {
+    name: 'stroke',
+    type: 'string',
+    default: "'hsl(var(--chart-1))'",
+    description: 'For `Line`: its color, and that of its area.',
+  },
+  {
+    name: 'area',
+    type: 'boolean',
+    default: 'false',
+    description:
+      'For `Line`: a light wash between the line and zero, or the end of the plot that is nearest to zero. It needs two points or more.',
+  },
+  {
+    name: 'barSpacing',
+    type: 'number',
+    default: 'bars take a little less than two thirds of the plot',
+    description:
+      'For `Bars`: the room between two bars in pixels. A bar is at most 40 pixels wide, and the room is at most as wide as a bar where there are too many for it.',
   },
   {
     name: 'showLabels',
@@ -158,10 +185,24 @@ const readyMadeProps = [
     description: 'For `PieChart`: the colors of the slices, in the order of the data.',
   },
   {
-    name: 'fill, r',
-    type: 'string, number',
-    default: "'hsl(var(--chart-1))', 4",
-    description: 'Color of the marks of `ScatterPlot` and `Histogram`, and the radius of a point.',
+    name: 'holeRadius',
+    type: 'number',
+    default: '0',
+    description:
+      'For `PieChart`: radius of the hole that makes a ring of the pie, in pixels at its full width. The pie itself ends 10 pixels from the edge of the drawing. Where it is drawn narrower the hole shrinks with it.',
+  },
+  {
+    name: 'fill',
+    type: 'string | ((d: T, index: number) => string | undefined)',
+    default: "'hsl(var(--chart-1))'",
+    description:
+      'Color of the marks of `ScatterPlot` and `Histogram`. `ScatterPlot` also takes a function for a color of each point; in Astro, a list with one for each.',
+  },
+  {
+    name: 'r',
+    type: 'number',
+    default: '4',
+    description: 'For `ScatterPlot`: the radius of a point.',
   },
   {
     name: 'bins',
@@ -244,6 +285,7 @@ const brandCode = `/* The colors of the data are the theme's --chart-1 to --char
 .revenue {
   --chart-1: 262 60% 55%;
   --rfr-charts-bar-radius: 12px;
+  --rfr-charts-area-opacity: 0.3;
   --rfr-charts-axis-fg: hsl(262 40% 50%);
   --rfr-charts-grid-border: hsl(262 60% 55% / 0.15);
 }`
@@ -293,7 +335,8 @@ export default function ChartsPage() {
           One <code className="text-xs bg-muted px-1 rounded">Line</code> for each series, and{' '}
           <code className="text-xs bg-muted px-1 rounded">Circles</code> for its points, which show their values. The
           same{' '}
-          <code className="text-xs bg-muted px-1 rounded">yDomain</code> on all of them puts them on one scale.
+          <code className="text-xs bg-muted px-1 rounded">yDomain</code> on all of them puts them on one scale, and{' '}
+          <code className="text-xs bg-muted px-1 rounded">area</code> gives one a light wash down to zero.
         </p>
         <ChartsExamples section="line" />
       </section>
@@ -303,7 +346,9 @@ export default function ChartsPage() {
         <p className="text-sm text-muted-foreground">
           <code className="text-xs bg-muted px-1 rounded">PieChart</code> needs no{' '}
           <code className="text-xs bg-muted px-1 rounded">Chart</code> around it. It takes the chart colors of the theme,
-          or your own <code className="text-xs bg-muted px-1 rounded">colors</code>. Name the slices in a list beside it.
+          or your own <code className="text-xs bg-muted px-1 rounded">colors</code>, and a{' '}
+          <code className="text-xs bg-muted px-1 rounded">holeRadius</code> makes it a ring. Name the slices in a list
+          beside it.
         </p>
         <ChartsExamples section="pie" />
       </section>

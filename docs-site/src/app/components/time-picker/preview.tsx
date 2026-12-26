@@ -10,11 +10,11 @@ export default function Preview() {
     <div className="w-60 space-y-3">
       <div className="flex items-center gap-2">
         <label htmlFor="time-picker-preview-start" className={label}>Starts</label>
-        <TimePicker id="time-picker-preview-start" defaultValue={10 * 60} hourCycle={12} />
+        <TimePicker id="time-picker-preview-start" defaultValue={10 * 60} use24HourClock={false} />
       </div>
       <div className="flex items-center gap-2">
         <label htmlFor="time-picker-preview-end" className={label}>Ends</label>
-        <TimePicker id="time-picker-preview-end" defaultValue={11 * 60 + 30} start={10 * 60} hourCycle={12} />
+        <TimePicker id="time-picker-preview-end" defaultValue={11 * 60 + 30} start={10 * 60} use24HourClock={false} />
       </div>
     </div>
   )

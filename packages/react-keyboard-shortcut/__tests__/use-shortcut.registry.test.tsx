@@ -4,7 +4,7 @@ import * as React from 'react'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { globalShortcutRegistry } from '@refraction-ui/keyboard-shortcut'
-import { useShortcut, type UseShortcutOptions } from '../src/keyboard-shortcut.js'
+import { ShortcutListener, useShortcut, type UseShortcutOptions } from '../src/keyboard-shortcut.js'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
@@ -47,7 +47,7 @@ describe('useShortcut registry listing', () => {
   it('falls back to the SANE_DEFAULTS description and group for an action', async () => {
     await render(<Registered action="save" onTrigger={() => {}} />)
     expect(globalShortcutRegistry.getSnapshot()).toEqual([
-      { id: 'meta+s', keys: ['Meta', 's'], description: 'Save', group: 'General' },
+      { id: 'mod+s', keys: ['Mod', 's'], description: 'Save', group: 'General' },
     ])
   })
 
@@ -98,5 +98,45 @@ describe('useShortcut registry listing', () => {
       { id: 'ctrl+k', keys: ['Ctrl', 'K'], description: 'Search' },
     ])
     warn.mockRestore()
+  })
+})
+
+describe('ShortcutListener', () => {
+  const press = (init: KeyboardEventInit) =>
+    document.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }))
+
+  it('calls the latest onTrigger when its keys are pressed, while enabled', async () => {
+    const first = vi.fn()
+    const second = vi.fn()
+    await render(<ShortcutListener keys={['Mod', 'K']} onTrigger={first} />)
+    press({ key: 'k', ctrlKey: true })
+    expect(first).toHaveBeenCalledTimes(1)
+
+    await render(<ShortcutListener keys={['Mod', 'K']} onTrigger={second} />)
+    press({ key: 'k', ctrlKey: true })
+    expect(first).toHaveBeenCalledTimes(1)
+    expect(second).toHaveBeenCalledTimes(1)
+
+    await render(<ShortcutListener keys={['Mod', 'K']} onTrigger={second} enabled={false} />)
+    press({ key: 'k', ctrlKey: true })
+    expect(second).toHaveBeenCalledTimes(1)
+  })
+
+  it('is listed only with a description', async () => {
+    await render(<ShortcutListener keys={['Mod', 'K']} onTrigger={() => {}} />)
+    expect(globalShortcutRegistry.getSnapshot()).toEqual([])
+    await render(<ShortcutListener keys={['Mod', 'K']} onTrigger={() => {}} description="Search" group="General" />)
+    expect(globalShortcutRegistry.getSnapshot()).toEqual([
+      { id: 'k+mod', keys: ['Mod', 'K'], description: 'Search', group: 'General' },
+    ])
+  })
+
+  it('stays listed once while its keys are written anew on every render', async () => {
+    const changed = vi.fn()
+    await render(<ShortcutListener keys={['Mod', 'K']} onTrigger={() => {}} description="Search" />)
+    const stop = globalShortcutRegistry.subscribe(changed)
+    await render(<ShortcutListener keys={['Mod', 'K']} onTrigger={() => {}} description="Search" />)
+    expect(changed).not.toHaveBeenCalled()
+    stop()
   })
 })

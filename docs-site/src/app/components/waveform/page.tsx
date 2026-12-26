@@ -33,7 +33,7 @@ const waveformProps = [
     name: 'height',
     type: 'number | string',
     default: '80',
-    description: 'In pixels, or any CSS length.',
+    description: 'In pixels, or any CSS length. It wins over `--rfr-waveform-height`.',
   },
   {
     name: 'width',
@@ -134,6 +134,7 @@ const variantsCode = `<Waveform intensity={0.9} variant="bars" barCount={32} />
 const brandCode = `/* Once for the whole app, or on any element around some waveforms. */
 :root {
   --rfr-waveform-fg: hsl(var(--category-4));
+  --rfr-waveform-height: 3rem;
   --rfr-waveform-bar-radius: 0px;
 }`
 
@@ -197,7 +198,7 @@ export default function WaveformPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
         <p className="text-sm text-muted-foreground">
-          The color and the ends of the bars are custom properties. What you leave out follows the theme;{' '}
+          The color, the height and the ends of the bars are custom properties. What you leave out follows the theme;{' '}
           <code className={code}>waveformTokens</code> lists them all.
         </p>
         <WaveformExamples section="branded" />

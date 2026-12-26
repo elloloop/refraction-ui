@@ -1,7 +1,7 @@
 import * as React from 'react'
 import {
   createSpinner,
-  SPINNER_ARC,
+  SPINNER_DASH,
   spinnerArcClass,
   spinnerDrawingClass,
   spinnerLabelClass,
@@ -34,8 +34,18 @@ export const Spinner = React.forwardRef<HTMLSpanElement, SpinnerProps>(
         {...props}
       >
         <svg className={spinnerDrawingClass} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <circle className={spinnerTrackClass} cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-          <path className={spinnerArcClass} fill="currentColor" d={SPINNER_ARC} />
+          <circle className={spinnerTrackClass} cx="12" cy="12" r="10" strokeWidth="4" />
+          <circle
+            className={spinnerArcClass}
+            cx="12"
+            cy="12"
+            r="10"
+            stroke="currentColor"
+            strokeWidth="4"
+            pathLength={SPINNER_DASH.pathLength}
+            strokeDasharray={SPINNER_DASH.dash}
+            transform={SPINNER_DASH.rotate}
+          />
         </svg>
         {api.label && <span className={spinnerLabelClass}>{api.label}</span>}
       </span>

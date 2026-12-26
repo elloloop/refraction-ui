@@ -1,6 +1,7 @@
 export { chosenSwatch, type SwatchOption } from './swatch-picker.js'
 export {
   swatchPickerVariants,
+  swatchOptionClass,
   swatchVariants,
   swatchTickClass,
   swatchTickEdgeClass,

@@ -32,7 +32,7 @@ export const Everything = {
           autoFocus={false}
           kind="video"
           callerName="Anneliese von Hohenberg-Lichtenstein"
-          context="Quarterly planning with the northern and southern field teams"
+          detail="Quarterly planning with the northern and southern field teams"
           timeoutSeconds={30}
           remaining={11}
           onAccept={still}
@@ -66,7 +66,7 @@ export const Everything = {
         <IncomingCallCard
           autoFocus={false}
           callerName="Noor Haddad"
-          context="Weekly planning"
+          detail="Weekly planning"
           timeoutSeconds={30}
           remaining={24}
           onAccept={still}

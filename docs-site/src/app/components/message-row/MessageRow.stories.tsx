@@ -8,6 +8,7 @@ const meta = { title: 'Chat & AI/MessageRow' }
 export default meta
 
 export const Basic = { render: () => <MessageRowExamples section="basic" /> }
+export const Outgoing = { render: () => <MessageRowExamples section="outgoing" /> }
 export const Actions = { render: () => <MessageRowExamples section="actions" /> }
 export const Slots = { render: () => <MessageRowExamples section="slots" /> }
 export const Tombstone = { render: () => <MessageRowExamples section="tombstone" /> }
@@ -83,6 +84,22 @@ export const Everything = {
           actions={buildActions(nothing)}
           maxInlineActions={5}
           toolbarLeading={<QuickReactions onReact={nothing} />}
+        />
+      </div>
+      <div className="h-6" />
+      <div className="[&_[data-message-row-toolbar]]:opacity-100">
+        <MessageRow
+          outgoing
+          authorName="You"
+          avatar={<Person initials="YO" />}
+          avatarSize={32}
+          timestamp="11:02"
+          quote="Every action inline, and quick reactions."
+          body={long}
+          editedLabel="(edited)"
+          status="Read"
+          footer={<Badge variant="secondary">2 replies</Badge>}
+          actions={buildActions(nothing)}
         />
       </div>
       <div className="h-6" />

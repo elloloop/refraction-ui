@@ -48,6 +48,12 @@ export const Everything = {
       <p className="w-60">
         <TypewriterText text="A longer text takes its room from the start, so no word jumps to the next line half typed." />
       </p>
+      <p className="w-60">
+        <AnimatedText text="A text that slides up from half of its own height, over as many lines as it needs." type="slide-up" />
+      </p>
+      <p>
+        <AnimatedText text="And one that fades in, slowly." duration={2000} />
+      </p>
       <p className="text-muted-foreground">
         <TypewriterText text="It has not begun yet, and its cursor blinks." startDelay={2 ** 31 - 1} />
       </p>
@@ -65,12 +71,15 @@ export const Branded = {
         '--rfr-animated-text-cursor-fg': 'hsl(var(--primary))',
         '--rfr-animated-text-cursor-width': '0.5em',
         '--rfr-animated-text-cursor-duration': '600ms',
+        '--rfr-animated-text-slide-distance': '100%',
+        '--rfr-animated-text-curve': 'cubic-bezier(0.3, 1.4, 0.6, 1)',
       } as React.CSSProperties}
     >
       <p>
         Interfaces that are <AnimatedText words={words} />
       </p>
       <TypewriterText text="A block for a cursor." />
+      <AnimatedText text="A spring in its step." type="slide-up" duration={700} />
     </div>
   ),
 }

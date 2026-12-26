@@ -110,12 +110,38 @@ void main() {
           attachments: [
             attachment('application/pdf', name: 'spec.pdf', size: 122880),
           ],
+          onAttachmentTap: (_) {},
         ),
       ),
     );
     expect(find.text('spec.pdf'), findsOneWidget);
     expect(find.text('120 KB'), findsOneWidget);
     expect(find.byIcon(Icons.download_outlined), findsOneWidget);
+  });
+
+  testWidgets('a file that nothing opens offers no download', (tester) async {
+    await tester.pumpWidget(
+      buildApp(
+        RefractionChatBubble(
+          attachments: [attachment('application/pdf', name: 'spec.pdf')],
+        ),
+      ),
+    );
+    expect(find.text('spec.pdf'), findsOneWidget);
+    expect(find.byIcon(Icons.download_outlined), findsNothing);
+  });
+
+  testWidgets('a sound says its name beside its size', (tester) async {
+    await tester.pumpWidget(
+      buildApp(
+        RefractionChatBubble(
+          attachments: [
+            attachment('audio/m4a', name: 'note.m4a', size: 122880),
+          ],
+        ),
+      ),
+    );
+    expect(find.bySemanticsLabel(RegExp('note.m4a, 120 KB')), findsOneWidget);
   });
 
   testWidgets('audio attachment renders a play row, not a file card', (

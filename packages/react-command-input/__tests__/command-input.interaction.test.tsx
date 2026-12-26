@@ -33,8 +33,15 @@ function type(text: string, caret = text.length) {
   })
 }
 
-function key(name: string) {
-  const event = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })
+function moveCaret(caret: number) {
+  act(() => {
+    document.getSelection()!.collapse(field().firstChild, caret)
+    document.dispatchEvent(new Event('selectionchange'))
+  })
+}
+
+function key(name: string, init?: KeyboardEventInit) {
+  const event = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...init })
   act(() => {
     field().dispatchEvent(event)
   })
@@ -161,6 +168,61 @@ describe('CommandInput while typing', () => {
     expect(popover()).toBe('@al')
     act(() => outside.focus())
     expect(popover()).toBeNull()
+  })
+
+  it('follows the caret through the word, and closes when it leaves it', () => {
+    render()
+    type('ask @ada')
+    moveCaret(6)
+    expect(popover()).toBe('@a')
+    moveCaret(2)
+    expect(popover()).toBeNull()
+    expect(key('Enter').defaultPrevented).toBe(false)
+    // Moving the caret back is not typing.
+    moveCaret(8)
+    expect(popover()).toBeNull()
+  })
+
+  it('says which word Enter was pressed on, and nothing else', () => {
+    const onCommandCommit = vi.fn()
+    const onCommandCancel = vi.fn()
+    render({ onCommandCommit, onCommandCancel })
+    type('ask @ada')
+    key('Enter')
+    expect(onCommandCommit.mock.calls).toEqual([['@', 'ada']])
+    key('Enter')
+    expect(onCommandCommit).toHaveBeenCalledTimes(1)
+    expect(onCommandCancel).not.toHaveBeenCalled()
+  })
+
+  it('says that the word was given up, with Escape or by going elsewhere', () => {
+    const onCommandCancel = vi.fn()
+    render({ onCommandCancel })
+    type('@a')
+    key('Escape')
+    expect(onCommandCancel).toHaveBeenCalledTimes(1)
+    type('@ad')
+    act(() => void document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true })))
+    expect(onCommandCancel).toHaveBeenCalledTimes(2)
+    // A choice is not giving up.
+    type('@ada')
+    act(() => host.querySelector<HTMLElement>('[data-testid="popover"]')!.click())
+    expect(onCommandCancel).toHaveBeenCalledTimes(2)
+  })
+
+  it('leaves the keys to an input method that is composing', () => {
+    render()
+    type('@a')
+    expect(key('Enter', { isComposing: true }).defaultPrevented).toBe(false)
+    expect(popover()).toBe('@a')
+  })
+
+  it('closes when it is disabled', () => {
+    render()
+    type('@a')
+    render({ disabled: true })
+    expect(popover()).toBeNull()
+    expect(field().getAttribute('contenteditable')).toBe('false')
   })
 
   it('shows a value as text, never as markup', () => {

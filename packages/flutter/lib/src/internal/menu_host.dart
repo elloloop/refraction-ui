@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../components/dropdown_menu.dart';
 import 'typeahead.dart';
 
@@ -12,7 +13,8 @@ import 'typeahead.dart';
 /// For the package's own widgets. The owner holds one for as long as it lives
 /// and disposes it.
 class MenuHost {
-  final controller = MenuController();
+  /// Opens and closes the menu. The owner may put one of the page in its place.
+  MenuController controller;
 
   /// The focus the menu comes from. It must be inside the anchor's child so
   /// that Escape reaches the menu from it.
@@ -21,7 +23,8 @@ class MenuHost {
   /// How long a pause ends a typed word.
   static const typeaheadPause = Duration(milliseconds: 500);
 
-  MenuHost({required this.anchorFocus});
+  MenuHost({required this.anchorFocus, MenuController? controller})
+    : controller = controller ?? MenuController();
 
   final _levels = <String, _Level>{};
   FocusNode? _returnTo;
@@ -34,8 +37,19 @@ class MenuHost {
   /// keyboard expects; otherwise the focus waits at the anchor.
   void open({bool focusFirst = false}) {
     if (!controller.isOpen) _returnTo = FocusManager.instance.primaryFocus;
-    _typed = '';
     controller.open();
+    _enter(focusFirst: focusFirst);
+  }
+
+  /// The same for a menu that its [controller] has just opened: an owner whose
+  /// controller others have too calls it from `onOpen`, in place of [open].
+  void onOpen({bool focusFirst = false}) {
+    _returnTo = FocusManager.instance.primaryFocus;
+    _enter(focusFirst: focusFirst);
+  }
+
+  void _enter({required bool focusFirst}) {
+    _typed = '';
     anchorFocus.requestFocus();
     if (focusFirst) {
       WidgetsBinding.instance.addPostFrameCallback((_) => focusEnd());
@@ -64,7 +78,8 @@ class MenuHost {
     _returnTo = null;
   }
 
-  /// The arrows that enter the menu from its anchor.
+  /// The keys that enter the menu from its anchor: the arrows, Home, End and
+  /// the letters of a row. Tab closes it and goes on.
   KeyEventResult onAnchorKey(KeyEvent event) {
     if (!controller.isOpen || event is KeyUpEvent) {
       return KeyEventResult.ignored;
@@ -76,7 +91,8 @@ class MenuHost {
         key == LogicalKeyboardKey.end) {
       focusEnd(last: true);
     } else {
-      return KeyEventResult.ignored;
+      final rows = _levels[''];
+      return rows == null ? KeyEventResult.ignored : _onRowKey(rows, event);
     }
     return KeyEventResult.handled;
   }
@@ -92,16 +108,15 @@ class MenuHost {
     if (event.logicalKey == LogicalKeyboardKey.tab) {
       final from = _returnTo;
       controller.close();
-      if (from != null && from.context != null) {
-        from.requestFocus();
-        final back = keyboard.isShiftPressed;
-        // Once the rows are gone, or the focus would move to one of them.
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (from.context != null) {
-            back ? from.previousFocus() : from.nextFocus();
-          }
-        });
-      }
+      if (from?.context == null) return KeyEventResult.ignored;
+      from!.requestFocus();
+      final back = keyboard.isShiftPressed;
+      // Once the rows are gone, or the focus would move to one of them.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (from.context != null) {
+          back ? from.previousFocus() : from.nextFocus();
+        }
+      });
       return KeyEventResult.handled;
     }
     final rows = level.enabled();
@@ -158,6 +173,7 @@ class MenuHost {
         case RefractionDropdownGroup():
           final heading = RefractionDropdownGroup(
             label: entry.label,
+            inset: entry.inset,
             children: const [],
           );
           heading.build(context).forEach(add);
@@ -169,6 +185,7 @@ class MenuHost {
             icon: entry.icon,
             label: entry.label,
             disabled: entry.disabled,
+            inset: entry.inset,
             children: [_Built(_rows(context, entry.children, '$path/'))],
           );
           for (final child in submenu.build(context)) {

@@ -162,7 +162,8 @@ export function resolveFileCardKind(input: { mimeType?: string; name?: string })
  */
 export type FileCardNumberFormatter = (
   value: number,
-  options: { maximumFractionDigits: number },
+  /** `useGrouping` is false where `1080` must not read `1,080`: a size in pixels. */
+  options: { maximumFractionDigits: number; useGrouping?: boolean },
 ) => string
 
 /**
@@ -174,8 +175,7 @@ export const FILE_CARD_DEFAULT_LOCALE = 'en-US'
 export function createFileCardNumberFormatter(
   locale: string = FILE_CARD_DEFAULT_LOCALE,
 ): FileCardNumberFormatter {
-  return (value, { maximumFractionDigits }) =>
-    new Intl.NumberFormat(locale, { maximumFractionDigits }).format(value)
+  return (value, options) => new Intl.NumberFormat(locale, options).format(value)
 }
 
 /* ------------------------------------------------------------------ */
@@ -280,7 +280,7 @@ export function formatFileCardDimensions(
 ): string {
   const { width, height } = dimensions
   if (!isPositive(width) || !isPositive(height)) return ''
-  const whole = { maximumFractionDigits: 0 }
+  const whole = { maximumFractionDigits: 0, useGrouping: false }
   return `${formatNumber(width, whole)} ${FILE_CARD_DIMENSION_SEPARATOR} ${formatNumber(height, whole)}`
 }
 
@@ -484,7 +484,11 @@ export interface FileCardOptions {
   /** Full file name, extension included. */
   name: string
   mimeType?: string
+  /** The kind, when the type and the name would tell it wrongly. */
+  kind?: FileKind
   /** Size in bytes. */
+  sizeBytes?: number
+  /** @deprecated Use `sizeBytes`. */
   size?: number
   /** Media duration in seconds (audio/video). */
   duration?: number
@@ -499,6 +503,8 @@ export interface FileCardOptions {
   maxNameLength?: number
   locale?: string
   formatNumber?: FileCardNumberFormatter
+  /** Writes `sizeBytes` in place of `2.4 MB` in steps of 1024. */
+  formatSize?: (bytes: number) => string
   labels?: FileCardLabelOverrides
 }
 
@@ -526,7 +532,10 @@ export interface FileCardAPI {
 
 function metaParts(options: FileCardOptions, kindLabel: string, formatNumber: FileCardNumberFormatter): string[] {
   const parts = [kindLabel]
-  if (options.size !== undefined) parts.push(formatFileCardBytes(options.size, { formatNumber }))
+  const bytes = options.sizeBytes ?? options.size
+  if (bytes !== undefined && bytes >= 0) {
+    parts.push(options.formatSize?.(bytes) ?? formatFileCardBytes(bytes, { formatNumber }))
+  }
   if (options.duration !== undefined) parts.push(formatFileCardDuration(options.duration))
   if (options.dimensions) parts.push(formatFileCardDimensions(options.dimensions, formatNumber))
   return parts.filter(Boolean)
@@ -542,7 +551,7 @@ export function createFileCard(options: FileCardOptions): FileCardAPI {
   const status = options.status ?? FILE_CARD_DEFAULT_STATUS
   const labels = resolveFileCardLabels(options.labels)
   const formatNumber = options.formatNumber ?? createFileCardNumberFormatter(options.locale)
-  const kind = resolveFileCardKind({ mimeType: options.mimeType, name: options.name })
+  const kind = options.kind ?? resolveFileCardKind({ mimeType: options.mimeType, name: options.name })
   const kindLabel = labels.kinds[kind]
   const displayName = truncateFileCardName(options.name, options.maxNameLength)
 

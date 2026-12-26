@@ -30,9 +30,9 @@ BoxDecoration? focusRing({
   );
 }
 
-/// How long a control takes from one state to another; no time at all for a
-/// person who asked for less motion.
-Duration motionOf(BuildContext context) =>
+/// How long a control takes from one state to another, which is [own] where its
+/// style says so; no time at all for a person who asked for less motion.
+Duration motionOf(BuildContext context, [Duration? own]) =>
     MediaQuery.disableAnimationsOf(context)
     ? Duration.zero
-    : RefractionTheme.of(context).data.motionDuration;
+    : own ?? RefractionTheme.of(context).data.motionDuration;

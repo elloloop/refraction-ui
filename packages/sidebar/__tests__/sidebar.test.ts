@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { createSidebar } from '../src/sidebar.js'
 import { sidebarVariants, sidebarItemVariants } from '../src/sidebar.styles.js'
+import * as exported from '../src/sidebar.styles.js'
 
 const sections = [
   {
@@ -262,5 +263,22 @@ describe('sidebarVariants - where a narrow window shows it', () => {
     const classes = sidebarVariants().split(' ')
     for (const around of ['[data-shell-sidebar]', '[data-rfr-shell-sidebar]', '[role=dialog]'])
       expect(classes).toContain(`[${around}_&]:flex`)
+  })
+})
+
+describe('sidebarTokens', () => {
+  it('reads every custom property it declares, with the fallback it declares', () => {
+    const classes = [
+      ...Object.values(exported).filter((value) => typeof value === 'string'),
+      ...(['true', 'false'] as const).flatMap((flag) => [
+        sidebarVariants({ collapsed: flag }),
+        sidebarItemVariants({ active: flag, collapsed: flag }),
+        exported.sidebarToggleVariants({ active: flag }),
+      ]),
+    ].join(' ')
+    for (const { variable, fallback } of Object.values(exported.sidebarTokens.tokens)) {
+      // A class writes a space of the value as an underscore.
+      expect(classes).toContain(`var(${variable},${fallback.replaceAll(' ', '_')})`)
+    }
   })
 })

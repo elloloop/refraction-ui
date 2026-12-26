@@ -4,6 +4,7 @@ import {
   createPagination,
   paginationVariants,
   paginationItemVariants,
+  paginationArrowClass,
   paginationEllipsisClass,
 } from '@refraction-ui/pagination'
 
@@ -13,14 +14,72 @@ export interface PaginationProps
   page?: number
   /** Initial page for uncontrolled usage (default 1). */
   defaultPage?: number
-  /** Total number of pages (default 1). */
+  /** Total number of pages (default 1). Nothing is drawn while there are none. */
   totalPages?: number
   /** Pages shown on each side of the current page (default 1). */
   siblingCount?: number
+  /** Pages always shown at the start and at the end (default 1). */
+  boundaryCount?: number
+  /** Whether previous and next are shown (default true). */
+  showControls?: boolean
+  /** Text of the previous control (default 'Previous'), which also names it. `null` leaves the arrow alone. */
+  previousLabel?: React.ReactNode
+  /** Text of the next control (default 'Next'), which also names it. `null` leaves the arrow alone. */
+  nextLabel?: React.ReactNode
+  /** Your own arrow for the previous control. */
+  previousIcon?: React.ReactNode
+  /** Your own arrow for the next control. */
+  nextIcon?: React.ReactNode
+  /** What stands where pages are left out (default '…'). */
+  ellipsisIcon?: React.ReactNode
+  /** What a screen reader calls a page number (default 'Page 3'). */
+  pageLabel?: (page: number) => string
   /** Called with the target page when a control is activated. */
   onPageChange?: (page: number) => void
   /** Disables every control. */
   disabled?: boolean
+}
+
+interface ControlProps {
+  side: 'previous' | 'next'
+  label: React.ReactNode
+  icon: React.ReactNode
+  aria: Record<string, string | number | boolean>
+  disabled: boolean
+  onClick: () => void
+}
+
+/** The previous or the next control: an arrow, and a text on the inner side of it. */
+function Control({ side, label, icon, aria, disabled, onClick }: ControlProps) {
+  const iconOnly = label === null || label === ''
+  const arrow = icon ?? (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={paginationArrowClass}
+    >
+      <path d={side === 'previous' ? 'm15 18-6-6 6-6' : 'm9 18 6-6-6-6'} />
+    </svg>
+  )
+  return (
+    <button
+      type="button"
+      // A text of the app's own is the name: a screen reader says the words that are seen.
+      {...(iconOnly || label === undefined ? aria : undefined)}
+      disabled={disabled}
+      className={paginationItemVariants({ part: iconOnly ? 'icon' : side })}
+      onClick={onClick}
+    >
+      {side === 'previous' && arrow}
+      {!iconOnly && (label ?? (side === 'previous' ? 'Previous' : 'Next'))}
+      {side === 'next' && arrow}
+    </button>
+  )
 }
 
 /**
@@ -40,6 +99,14 @@ export const Pagination = React.forwardRef<HTMLDivElement, PaginationProps>(
       defaultPage,
       totalPages = 1,
       siblingCount = 1,
+      boundaryCount = 1,
+      showControls = true,
+      previousLabel,
+      nextLabel,
+      previousIcon,
+      nextIcon,
+      ellipsisIcon = '…',
+      pageLabel,
       onPageChange,
       disabled = false,
       children,
@@ -54,6 +121,8 @@ export const Pagination = React.forwardRef<HTMLDivElement, PaginationProps>(
       page: isControlled ? controlledPage : internalPage,
       totalPages,
       siblingCount,
+      boundaryCount,
+      pageLabel,
     })
 
     const goTo = (target: number) => {
@@ -61,6 +130,8 @@ export const Pagination = React.forwardRef<HTMLDivElement, PaginationProps>(
       if (!isControlled) setInternalPage(target)
       onPageChange?.(target)
     }
+
+    if (totalPages < 1 && !children) return null
 
     return (
       <div
@@ -72,15 +143,16 @@ export const Pagination = React.forwardRef<HTMLDivElement, PaginationProps>(
       >
         {children ?? (
           <>
-            <button
-              type="button"
-              {...api.getPreviousAria()}
-              disabled={disabled || !api.canGoPrevious}
-              className={paginationItemVariants()}
-              onClick={() => goTo(api.previousPage)}
-            >
-              Previous
-            </button>
+            {showControls && (
+              <Control
+                side="previous"
+                label={previousLabel}
+                icon={previousIcon}
+                aria={api.getPreviousAria()}
+                disabled={disabled || !api.canGoPrevious}
+                onClick={() => goTo(api.previousPage)}
+              />
+            )}
             {api.items.map((item) =>
               item.type === 'ellipsis' ? (
                 <span
@@ -88,7 +160,7 @@ export const Pagination = React.forwardRef<HTMLDivElement, PaginationProps>(
                   aria-hidden="true"
                   className={paginationEllipsisClass}
                 >
-                  …
+                  {ellipsisIcon}
                 </span>
               ) : (
                 <button
@@ -98,6 +170,7 @@ export const Pagination = React.forwardRef<HTMLDivElement, PaginationProps>(
                   disabled={disabled}
                   data-state={item.page === api.page ? 'current' : 'default'}
                   className={paginationItemVariants({
+                    part: 'page',
                     state: item.page === api.page ? 'current' : 'default',
                   })}
                   onClick={() => goTo(item.page)}
@@ -106,15 +179,16 @@ export const Pagination = React.forwardRef<HTMLDivElement, PaginationProps>(
                 </button>
               ),
             )}
-            <button
-              type="button"
-              {...api.getNextAria()}
-              disabled={disabled || !api.canGoNext}
-              className={paginationItemVariants()}
-              onClick={() => goTo(api.nextPage)}
-            >
-              Next
-            </button>
+            {showControls && (
+              <Control
+                side="next"
+                label={nextLabel}
+                icon={nextIcon}
+                aria={api.getNextAria()}
+                disabled={disabled || !api.canGoNext}
+                onClick={() => goTo(api.nextPage)}
+              />
+            )}
           </>
         )}
       </div>

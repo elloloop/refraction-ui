@@ -88,13 +88,19 @@ const SpinnerIcon = (
 /*  SearchBar (root provider + input)                                  */
 /* ------------------------------------------------------------------ */
 
-export interface SearchBarProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> {
+export interface SearchBarProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'size'> {
+  /** The height and the text size, as those of an `Input`. The results have its text size. */
+  size?: 'sm' | 'default' | 'lg'
   value?: string
   defaultValue?: string
   onValueChange?: (value: string) => void
   onSearch?: (value: string) => void
   debounceMs?: number
   loading?: boolean
+  /** What a screen reader says of the spinner. */
+  loadingLabel?: string
+  /** The name of the button that empties the bar. */
+  clearLabel?: string
   /**
    * What was searched for before, the newest first. They open below the bar
    * while the focus is in it and it is empty; choosing one searches for it.
@@ -106,7 +112,7 @@ export interface SearchBarProps extends Omit<React.InputHTMLAttributes<HTMLInput
 }
 
 export const SearchBar = React.forwardRef<HTMLInputElement, SearchBarProps>(
-  function SearchBar({ value: controlledValue, defaultValue = '', onValueChange, onSearch, debounceMs = 300, loading = false, recentSearches = [], recentLabel = 'Recent searches', placeholder, className, children, onKeyDown, onFocus, onBlur, onClick, ...inputProps }, ref) {
+  function SearchBar({ size, value: controlledValue, defaultValue = '', onValueChange, onSearch, debounceMs = 300, loading = false, loadingLabel = 'Loading', clearLabel = 'Clear search', recentSearches = [], recentLabel = 'Recent searches', placeholder, className, children, onKeyDown, onFocus, onBlur, onClick, ...inputProps }, ref) {
   const [internalValue, setInternalValue] = React.useState(controlledValue ?? defaultValue)
   const isControlled = controlledValue !== undefined
   const currentValue = isControlled ? controlledValue : internalValue
@@ -163,7 +169,8 @@ export const SearchBar = React.forwardRef<HTMLInputElement, SearchBarProps>(
 
   // Asked for by a press, the focus or an arrow key, until the focus goes or Escape.
   const [asksForRecent, setAsksForRecent] = React.useState(false)
-  const offersRecent = recentSearches.length > 0 && !inputProps.disabled && !inputProps.readOnly
+  const { disabled = false, readOnly = false } = inputProps
+  const offersRecent = recentSearches.length > 0 && !disabled && !readOnly
   const hasRecent = offersRecent && currentValue.length === 0
   const showsRecent = hasRecent && asksForRecent
 
@@ -214,7 +221,7 @@ export const SearchBar = React.forwardRef<HTMLInputElement, SearchBarProps>(
       } else if (e.key === 'Escape') {
         highlightSearchResult(e.currentTarget)
         setAsksForRecent(false)
-        clear()
+        if (!readOnly) clear()
       } else if (e.key === 'Enter') {
         if (debounceRef.current !== undefined) {
           clearTimeout(debounceRef.current)
@@ -223,7 +230,7 @@ export const SearchBar = React.forwardRef<HTMLInputElement, SearchBarProps>(
         setIsSearching(false)
       }
     },
-    [clear, onKeyDown, onSearch, currentValue, hasRecent],
+    [clear, onKeyDown, onSearch, currentValue, hasRecent, readOnly],
   )
 
   const searchAgain = (text: string) => {
@@ -255,13 +262,14 @@ export const SearchBar = React.forwardRef<HTMLInputElement, SearchBarProps>(
     { value: ctx },
     React.createElement(
       'div',
-      { className: cn(searchBarVariants(), className) },
+      { className: cn(searchBarVariants({ size }), className), 'data-readonly': readOnly ? '' : undefined },
       React.createElement('span', { className: cn('rfr-search-icon', searchBarIconVariants()), 'aria-hidden': 'true' }, SearchIcon),
       React.createElement('input', {
         ref,
         role: 'searchbox',
         ...inputProps,
         ...listProps,
+        'data-readonly': readOnly ? '' : undefined,
         value: currentValue,
         placeholder,
         onChange: handleChange,
@@ -282,11 +290,11 @@ export const SearchBar = React.forwardRef<HTMLInputElement, SearchBarProps>(
         className: cn('rfr-search-input', searchBarInputVariants()),
       }),
       isSearching &&
-        React.createElement('span', { className: cn('rfr-search-spinner', searchBarIconVariants()), role: 'status', 'aria-label': 'Loading' }, SpinnerIcon),
+        React.createElement('span', { className: cn('rfr-search-spinner', searchBarIconVariants()), role: 'status', 'aria-label': loadingLabel }, SpinnerIcon),
       currentValue.length > 0 &&
         !isSearching &&
-        !inputProps.disabled &&
-        !inputProps.readOnly &&
+        !disabled &&
+        !readOnly &&
         React.createElement(
           'button',
           {
@@ -301,7 +309,7 @@ export const SearchBar = React.forwardRef<HTMLInputElement, SearchBarProps>(
               }
               clear()
             },
-            'aria-label': 'Clear search',
+            'aria-label': clearLabel,
           },
           ClearIcon,
         ),

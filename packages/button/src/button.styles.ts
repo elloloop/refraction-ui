@@ -9,6 +9,7 @@ export const buttonTokens: TokenContract = {
     shadow: { variable: '--rfr-button-shadow', fallback: 'var(--button-shadow,none)', description: 'Shadow of a filled button' },
     'font-weight': { variable: '--rfr-button-font-weight', fallback: '500', description: 'Weight of the text' },
     gap: { variable: '--rfr-button-gap', fallback: '0.5rem', description: 'Room between icon and text' },
+    'icon-size': { variable: '--rfr-button-icon-size', fallback: '1rem', description: 'The spinner, and an icon without a width of its own' },
     ring: { variable: '--rfr-button-ring', fallback: 'hsl(var(--ring))', description: 'Focus ring' },
     'disabled-opacity': { variable: '--rfr-button-disabled-opacity', fallback: 'var(--disabled-opacity,0.5)', description: 'Opacity while disabled or loading' },
     'border-width': { variable: '--rfr-button-border-width', fallback: 'max(1px,var(--border-width,1px))', description: 'Outline width of the outline variant' },
@@ -48,7 +49,7 @@ export const buttonTokens: TokenContract = {
     'font-size': { variable: '--rfr-button-font-size', fallback: 'var(--font-size-sm,0.875rem)', description: 'Text size, default' },
     'height-lg': { variable: '--rfr-button-height-lg', fallback: 'calc(var(--input-height,2.5rem)+0.25rem)', description: 'Height, lg' },
     'padding-x-lg': { variable: '--rfr-button-padding-x-lg', fallback: '2rem', description: 'Room left and right, lg' },
-    'font-size-lg': { variable: '--rfr-button-font-size-lg', fallback: 'var(--font-size-sm,0.875rem)', description: 'Text size, lg' },
+    'font-size-lg': { variable: '--rfr-button-font-size-lg', fallback: 'var(--font-size-base,1rem)', description: 'Text size, lg' },
   },
 }
 
@@ -75,8 +76,54 @@ export const buttonTouchTargetStyles =
 export const buttonInLineClass =
   'my-[calc((1.25rem-var(--rfr-button-height-sm,max(1.5rem,calc(var(--input-height,2.5rem)-0.5rem))))/2)]'
 
+/**
+ * A button that loads without words beside its spinner. Its content is still
+ * there, unseen: it holds the width and is the name.
+ */
+export const buttonLoadingClass =
+  '[-webkit-text-fill-color:transparent] [text-decoration-color:transparent] [&>:not([data-button-spinner])]:opacity-0'
+
+/** The spinner's place over the content of such a button. */
+export const buttonSpinnerClass = 'absolute inset-0 flex items-center justify-center'
+
+/** The drawing of the spinner. */
+export const buttonSpinnerIconClass =
+  'size-[var(--rfr-button-icon-size,1rem)] shrink-0 animate-spin motion-reduce:animate-none'
+
+/**
+ * For a button with words for the time it loads. The content and those words
+ * have one place, as wide as the wider of the two. At rest there is no box.
+ */
+export const buttonStackVariants = cva({
+  base: '',
+  variants: {
+    loading: {
+      true: 'grid min-w-0 [gap:inherit]',
+      false: 'contents',
+    },
+  },
+  defaultVariants: { loading: 'false' },
+})
+
+/** One of the two in a `buttonStackVariants`: the `content`, unseen while it loads, or the `words` with their spinner. */
+export const buttonStackPartVariants = cva({
+  base: '[:where(&>svg:not([width]))]:size-[var(--rfr-button-icon-size,1rem)]',
+  variants: {
+    part: {
+      content: '',
+      words: '',
+    },
+    loading: {
+      true: 'col-start-1 row-start-1 inline-flex min-w-0 items-center justify-center [gap:inherit]',
+      false: 'contents',
+    },
+  },
+  compoundVariants: [{ part: 'content', loading: 'true', class: 'invisible' }],
+  defaultVariants: { part: 'content', loading: 'false' },
+})
+
 export const buttonVariants = cva({
-  base: 'inline-flex items-center justify-center [:where(&)]:gap-[var(--rfr-button-gap,0.5rem)] whitespace-nowrap rounded-[var(--rfr-button-radius,var(--button-radius,calc(var(--radius)-2px)))] [font-weight:var(--rfr-button-font-weight,500)] transition-colors motion-reduce:transition-none focus-visible:[outline:2px_solid_var(--rfr-button-ring,hsl(var(--ring)))] focus-visible:[outline-offset:2px] disabled:pointer-events-none disabled:opacity-[var(--rfr-button-disabled-opacity,var(--disabled-opacity,0.5))] data-[loading]:cursor-default data-[loading]:opacity-[var(--rfr-button-disabled-opacity,var(--disabled-opacity,0.5))] [&_svg]:pointer-events-none [&_svg]:shrink-0',
+  base: 'inline-flex items-center justify-center [:where(&)]:gap-[var(--rfr-button-gap,0.5rem)] whitespace-nowrap rounded-[var(--rfr-button-radius,var(--button-radius,calc(var(--radius)-2px)))] [font-weight:var(--rfr-button-font-weight,500)] transition-colors motion-reduce:transition-none focus-visible:[outline:2px_solid_var(--rfr-button-ring,hsl(var(--ring)))] focus-visible:[outline-offset:2px] disabled:pointer-events-none disabled:opacity-[var(--rfr-button-disabled-opacity,var(--disabled-opacity,0.5))] data-[loading]:cursor-default data-[loading]:opacity-[var(--rfr-button-disabled-opacity,var(--disabled-opacity,0.5))] [&_svg]:pointer-events-none [&_svg]:shrink-0 [:where(&>svg:not([width]))]:size-[var(--rfr-button-icon-size,1rem)]',
   variants: {
     variant: {
       default: 'bg-[var(--rfr-button-bg,hsl(var(--primary)))] text-[color:var(--rfr-button-fg,hsl(var(--primary-foreground)))] [box-shadow:var(--rfr-button-shadow,var(--button-shadow,none))] hover:bg-[var(--rfr-button-bg-hover,hsl(var(--primary)/0.9))]',
@@ -92,15 +139,14 @@ export const buttonVariants = cva({
       ghost: 'bg-[var(--rfr-button-ghost-bg,transparent)] text-[color:var(--rfr-button-ghost-fg,hsl(var(--foreground)))] hover:bg-[var(--rfr-button-ghost-bg-hover,hsl(var(--accent)))] hover:text-[color:var(--rfr-button-ghost-fg-hover,hsl(var(--accent-foreground)))]',
       link: 'text-[color:var(--rfr-button-link-fg,hsl(var(--primary-text,var(--primary))))] underline-offset-4 hover:underline',
     },
-    // A square has room for one icon: while it loads, that is the spinner.
     size: {
       xs: '[:where(&)]:h-[var(--rfr-button-height-xs,max(1.5rem,calc(var(--input-height,2.5rem)-0.75rem)))] [:where(&)]:px-[var(--rfr-button-padding-x-xs,0.5rem)] [:where(&)]:text-[length:var(--rfr-button-font-size-xs,var(--font-size-xs,0.75rem))]',
       sm: '[:where(&)]:h-[var(--rfr-button-height-sm,max(1.5rem,calc(var(--input-height,2.5rem)-0.5rem)))] [:where(&)]:px-[var(--rfr-button-padding-x-sm,0.75rem)] [:where(&)]:text-[length:var(--rfr-button-font-size-sm,var(--font-size-xs,0.75rem))]',
       default: '[:where(&)]:h-[var(--rfr-button-height,var(--input-height,2.5rem))] [:where(&)]:px-[var(--rfr-button-padding-x,1rem)] [:where(&)]:text-[length:var(--rfr-button-font-size,var(--font-size-sm,0.875rem))]',
-      lg: '[:where(&)]:h-[var(--rfr-button-height-lg,calc(var(--input-height,2.5rem)+0.25rem))] [:where(&)]:px-[var(--rfr-button-padding-x-lg,2rem)] [:where(&)]:text-[length:var(--rfr-button-font-size-lg,var(--font-size-sm,0.875rem))]',
-      icon: '[:where(&)]:h-[var(--rfr-button-height,var(--input-height,2.5rem))] [:where(&)]:w-[var(--rfr-button-height,var(--input-height,2.5rem))] [:where(&)]:text-[length:var(--rfr-button-font-size,var(--font-size-sm,0.875rem))] [&[data-loading]_svg~*]:hidden',
-      'icon-sm': '[:where(&)]:h-[var(--rfr-button-height-sm,max(1.5rem,calc(var(--input-height,2.5rem)-0.5rem)))] [:where(&)]:w-[var(--rfr-button-height-sm,max(1.5rem,calc(var(--input-height,2.5rem)-0.5rem)))] [:where(&)]:text-[length:var(--rfr-button-font-size-sm,var(--font-size-xs,0.75rem))] [&[data-loading]_svg~*]:hidden',
-      'icon-xs': '[:where(&)]:h-[var(--rfr-button-height-xs,max(1.5rem,calc(var(--input-height,2.5rem)-0.75rem)))] [:where(&)]:w-[var(--rfr-button-height-xs,max(1.5rem,calc(var(--input-height,2.5rem)-0.75rem)))] [:where(&)]:text-[length:var(--rfr-button-font-size-xs,var(--font-size-xs,0.75rem))] [&[data-loading]_svg~*]:hidden',
+      lg: '[:where(&)]:h-[var(--rfr-button-height-lg,calc(var(--input-height,2.5rem)+0.25rem))] [:where(&)]:px-[var(--rfr-button-padding-x-lg,2rem)] [:where(&)]:text-[length:var(--rfr-button-font-size-lg,var(--font-size-base,1rem))]',
+      icon: '[:where(&)]:h-[var(--rfr-button-height,var(--input-height,2.5rem))] [:where(&)]:w-[var(--rfr-button-height,var(--input-height,2.5rem))] [:where(&)]:text-[length:var(--rfr-button-font-size,var(--font-size-sm,0.875rem))]',
+      'icon-sm': '[:where(&)]:h-[var(--rfr-button-height-sm,max(1.5rem,calc(var(--input-height,2.5rem)-0.5rem)))] [:where(&)]:w-[var(--rfr-button-height-sm,max(1.5rem,calc(var(--input-height,2.5rem)-0.5rem)))] [:where(&)]:text-[length:var(--rfr-button-font-size-sm,var(--font-size-xs,0.75rem))]',
+      'icon-xs': '[:where(&)]:h-[var(--rfr-button-height-xs,max(1.5rem,calc(var(--input-height,2.5rem)-0.75rem)))] [:where(&)]:w-[var(--rfr-button-height-xs,max(1.5rem,calc(var(--input-height,2.5rem)-0.75rem)))] [:where(&)]:text-[length:var(--rfr-button-font-size-xs,var(--font-size-xs,0.75rem))]',
     },
     touchTarget: {
       true: buttonTouchTargetStyles,

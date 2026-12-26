@@ -1,8 +1,8 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
+
 import '../internal/docked_bar.dart';
 import '../internal/nav_look.dart';
+import '../internal/theme_measures.dart';
 import '../internal/within_path.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
@@ -80,6 +80,13 @@ class RefractionBottomNavStyle
   /// The least height of a tab.
   final double? tabHeight;
 
+  /// The size of an icon that has none of its own.
+  final double? iconSize;
+
+  /// The names, on top of the theme's small text. They stand under an icon, so
+  /// the size of [entry] in the theme, which is one for a row, is not theirs.
+  final TextStyle? textStyle;
+
   /// The count of a tab, on top of the look of every badge.
   final RefractionBadgeStyle? badge;
 
@@ -93,6 +100,8 @@ class RefractionBottomNavStyle
     this.padding,
     this.spacing,
     this.tabHeight,
+    this.iconSize,
+    this.textStyle,
     this.badge,
   });
 
@@ -108,6 +117,8 @@ class RefractionBottomNavStyle
       padding: padding ?? other.padding,
       spacing: spacing ?? other.spacing,
       tabHeight: tabHeight ?? other.tabHeight,
+      iconSize: iconSize ?? other.iconSize,
+      textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
       badge: badge?.merge(other.badge) ?? other.badge,
     );
   }
@@ -144,8 +155,16 @@ class RefractionBottomNav extends StatelessWidget {
 
   /// Called with the tapped tab's [NavTab.href] when the user selects a tab.
   ///
-  /// Apps typically wire this to their router.
+  /// Apps typically wire this to their router. Without it the tabs answer
+  /// nothing.
   final ValueChanged<String>? onNavigate;
+
+  /// Whether the names are drawn below the icons. A screen reader says them all
+  /// the same, and a tab without an icon keeps its name.
+  final bool showLabels;
+
+  /// What a screen reader calls the bar.
+  final String semanticLabel;
 
   /// The look of this one bar. What it leaves out comes from the
   /// [RefractionBottomNavStyle] of the theme, and then from its tokens.
@@ -157,6 +176,8 @@ class RefractionBottomNav extends StatelessWidget {
     this.tabs = const [],
     this.currentPath,
     this.onNavigate,
+    this.showLabels = true,
+    this.semanticLabel = 'Main navigation',
     this.style,
   });
 
@@ -164,8 +185,14 @@ class RefractionBottomNav extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.refractionTheme;
     final style = RefractionComponentStyle.resolve(context, this.style);
-    final look = NavLook.of(context, style?.entry);
-    final line = style?.borderWidth ?? math.max(1.0, theme.borderWidth);
+    final look = NavLook.of(
+      context,
+      own: style?.entry,
+      iconSize: style?.iconSize,
+      smallTextStyle: style?.textStyle,
+    );
+    final onNavigate = this.onNavigate;
+    final line = style?.borderWidth ?? theme.lineWidth;
     final background = style?.background ?? theme.colors.background;
 
     Widget entry(NavTab tab) {
@@ -180,7 +207,9 @@ class RefractionBottomNav extends StatelessWidget {
         surface: background,
         selected: selected,
         minHeight: style?.tabHeight ?? 52,
-        onPressed: () => onNavigate?.call(tab.href),
+        showLabel: showLabels || tab.icon == null,
+        link: true,
+        onPressed: onNavigate == null ? null : () => onNavigate(tab.href),
       );
     }
 
@@ -188,6 +217,7 @@ class RefractionBottomNav extends StatelessWidget {
       child: Semantics(
         container: true,
         explicitChildNodes: true,
+        label: semanticLabel,
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: background,

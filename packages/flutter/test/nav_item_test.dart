@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
@@ -261,6 +262,116 @@ void main() {
     await mouse.up();
     await tester.pump();
     expect(fill(), colors.muted);
+  });
+
+  testWidgets('a count is a round mark, smaller on the corner of the icon', (
+    tester,
+  ) async {
+    final badge = find.byType(RefractionBadge);
+    await tester.pumpWidget(app(chats(count: 2)));
+    // A figure of the test font is as wide as it is high; that of a real one
+    // leaves the mark round.
+    Size least() => tester
+        .widgetList<ConstrainedBox>(
+          find.ancestor(of: badge, matching: find.byType(ConstrainedBox)),
+        )
+        .first
+        .constraints
+        .smallest;
+    expect(tester.getSize(badge).height, 20);
+    expect(least(), const Size(20, 20));
+    await tester.pumpWidget(app(chats(count: 2, collapsed: true)));
+    expect(tester.getSize(badge).height, 16);
+    expect(least(), const Size(16, 16));
+    expect(
+      tester.renderObject<RenderParagraph>(find.text('2')).text.style!.fontSize,
+      11,
+    );
+  });
+
+  testWidgets('the edge of a count on the icon has the colour behind it, also '
+      'under the pointer', (tester) async {
+    await tester.pumpWidget(app(chats(count: 2, collapsed: true)));
+    Color edge() {
+      final box = tester.widget<AnimatedContainer>(
+        find
+            .ancestor(
+              of: find.byType(RefractionBadge),
+              matching: find.byType(AnimatedContainer),
+            )
+            .first,
+      );
+      return (box.decoration! as BoxDecoration).boxShadow!.single.color;
+    }
+
+    expect(edge(), colors.background);
+    await hover(tester, item);
+    expect(edge(), colors.muted);
+  });
+
+  testWidgets('its style sets the icon, the bar and the time of a change', (
+    tester,
+  ) async {
+    const blue = Color(0xFF0000FF);
+    for (final style in [
+      const RefractionNavItemStyle(
+        entry: RefractionNavStyle(iconSize: 30, duration: Duration(seconds: 1)),
+        iconSize: 18,
+        indicatorColor: blue,
+        indicatorWidth: 6,
+      ),
+      // The old names still work.
+      const RefractionNavItemStyle(
+        entry: RefractionNavStyle(iconSize: 18, duration: Duration(seconds: 1)),
+        // ignore: deprecated_member_use_from_same_package
+        barColor: blue,
+        // ignore: deprecated_member_use_from_same_package
+        barWidth: 6,
+      ),
+    ]) {
+      await tester.pumpWidget(
+        app(
+          RefractionNavItem(
+            label: 'Chats',
+            icon: const Icon(Icons.chat_bubble),
+            selected: true,
+            onTap: () {},
+            style: style,
+          ),
+        ),
+      );
+      expect(tester.getSize(find.byIcon(Icons.chat_bubble)).height, 18);
+      expect(
+        tester
+            .getSize(
+              find.byWidgetPredicate(
+                (widget) =>
+                    widget is DecoratedBox &&
+                    (widget.decoration as BoxDecoration).color == blue,
+              ),
+            )
+            .width,
+        6,
+      );
+      expect(
+        tester
+            .widget<AnimatedContainer>(
+              find.descendant(
+                of: item,
+                matching: find.byType(AnimatedContainer),
+              ),
+            )
+            .duration,
+        const Duration(seconds: 1),
+      );
+    }
+  });
+
+  testWidgets('its name is as large as the text of the page', (tester) async {
+    await tester.pumpWidget(app(chats()));
+    final text = tester.widget<Text>(find.text('Chats')).style!;
+    expect(text.fontSize, 14);
+    expect(text.fontWeight, FontWeight.w500);
   });
 
   expectReadableInEveryTheme(

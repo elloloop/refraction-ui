@@ -7,7 +7,7 @@ import {
   sectionHeadLedeClass,
   type SectionHeadAlign,
 } from '@refraction-ui/section-head'
-import { cn } from '@refraction-ui/shared'
+import { cn, headingTag } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
   /** Optional eyebrow / kicker rendered above the title. */
@@ -18,7 +18,12 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   lede?: string
   /** Horizontal alignment of the cluster. */
   align?: SectionHeadAlign
-  /** Override the heading element rendered for the title. Defaults to `h2`. */
+  /** Level of the title as a heading, 1 to 6. Defaults to `2`. */
+  headingLevel?: number
+  /**
+   * The heading element of the title. It wins over `headingLevel`.
+   * @deprecated Use `headingLevel`.
+   */
   as?: 'h1' | 'h2' | 'h3'
 }
 
@@ -27,11 +32,13 @@ const {
   title,
   lede,
   align = 'center',
-  as: Tag = 'h2',
+  headingLevel = 2,
+  as,
   class: className,
   ...rest
 } = Astro.props
 
+const Tag = as ?? headingTag(headingLevel)
 const { dataAttributes } = createSectionHead({ align })
 ---
 

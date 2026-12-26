@@ -39,7 +39,7 @@ const radioGroupProps = [
   {
     name: 'aria-labelledby',
     type: 'string',
-    description: 'The id of the question above the group, which names it for screen readers. Without words on the page, use `aria-label`.',
+    description: 'The id of the question above the group, which names it for screen readers. Without words on the page, use `aria-label`. A `Field` around the group does it by itself in React.',
   },
   {
     name: 'aria-describedby',
@@ -68,6 +68,11 @@ const radioItemProps = [
     name: 'children',
     type: 'React.ReactNode',
     description: 'The text beside the circle. In Astro, the content of the tag.',
+  },
+  {
+    name: 'description',
+    type: 'React.ReactNode',
+    description: 'Muted words below the text. In Astro a string, or a slot of this name.',
   },
   {
     name: 'disabled',
@@ -112,9 +117,8 @@ import { RadioGroup, RadioItem } from '@refraction-ui/astro'
   })
 </script>`
 
-const descriptionCode = `<RadioItem value="team">
-  <span className="block font-medium">Your team</span>
-  <span className="block text-muted-foreground">The 12 people in Design can edit it.</span>
+const descriptionCode = `<RadioItem value="team" description="The 12 people in Design can edit it.">
+  Your team
 </RadioItem>`
 
 const controlledCode = `const [often, setOften] = useState('weekly')
@@ -125,12 +129,32 @@ const controlledCode = `const [often, setOften] = useState('weekly')
   <RadioItem value="monthly">Every month</RadioItem>
 </RadioGroup>`
 
-const invalidCode = `<p id="delivery">Delivery</p>
-<RadioGroup aria-labelledby="delivery" aria-describedby="delivery-error" aria-invalid name="delivery">
-  <RadioItem value="standard">Standard</RadioItem>
-  <RadioItem value="express">Express</RadioItem>
-</RadioGroup>
-<p id="delivery-error" className="text-xs text-destructive-text">Choose how it should reach you.</p>`
+const invalidCode = `import { Field, RadioGroup, RadioItem } from '@refraction-ui/react'
+
+<Field label="Delivery" error="Choose how it should reach you." required>
+  <RadioGroup name="delivery">
+    <RadioItem value="standard">Standard, 5 to 7 working days</RadioItem>
+    <RadioItem value="express">Express, 2 to 3 working days</RadioItem>
+  </RadioGroup>
+</Field>`
+
+const invalidAstroCode = `---
+import { Field, RadioGroup, RadioItem } from '@refraction-ui/astro'
+---
+
+<Field label="Delivery" htmlFor="delivery" error="Choose how it should reach you." required>
+  <RadioGroup
+    id="delivery"
+    name="delivery"
+    aria-labelledby="delivery-label"
+    aria-describedby="delivery-error"
+    aria-invalid="true"
+    aria-required="true"
+  >
+    <RadioItem value="standard">Standard, 5 to 7 working days</RadioItem>
+    <RadioItem value="express">Express, 2 to 3 working days</RadioItem>
+  </RadioGroup>
+</Field>`
 
 const brandCode = `/* Once for the whole app, or on any element around some of them. */
 :root {
@@ -162,7 +186,7 @@ export default function RadioPage() {
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Basic</h2>
         <p className="text-sm text-muted-foreground">
           The text belongs to its circle, so a press on either chooses it. Tab goes to the chosen option, and the arrow
-          keys move the choice.
+          keys, Home and End move the choice.
         </p>
         <RadioExamples section="basic" />
       </section>
@@ -182,7 +206,8 @@ export default function RadioPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">With a description</h2>
         <p className="text-sm text-muted-foreground">
-          An option takes any content. The circle stays beside the first line.
+          Put it in <code className="text-xs bg-muted px-1 rounded">description</code>. The circle stays beside the
+          first line, and a press on the words chooses the option too.
         </p>
         <RadioExamples section="descriptions" />
         <CodeBlock code={descriptionCode} />
@@ -218,11 +243,12 @@ export default function RadioPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Invalid</h2>
         <p className="text-sm text-muted-foreground">
-          Set <code className="text-xs bg-muted px-1 rounded">aria-invalid</code> on the group and say below it what is
-          missing.
+          Put the group in a field and give that the error: it names the group, says below it what is missing, and
+          outlines the circles. Without a field, set{' '}
+          <code className="text-xs bg-muted px-1 rounded">aria-invalid</code> on the group.
         </p>
         <RadioExamples section="invalid" />
-        <CodeBlock code={invalidCode} />
+        <CodeBlock frameworks={{ react: invalidCode, astro: invalidAstroCode }} />
       </section>
 
       {/* Branding */}

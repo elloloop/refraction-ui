@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
@@ -135,5 +136,73 @@ void main() {
       look(drawnBox(tester)).color,
       RefractionThemeData.minimalLight().colors.primary,
     );
+  });
+
+  testWidgets('a wrong choice has the outline and the words of an error', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    const own = Color(0xFF123456);
+    Widget wrong({RefractionRadioStyle? style}) => themed(
+      RefractionRadio<int>(
+        value: 1,
+        groupValue: 0,
+        invalid: true,
+        onChanged: (_) {},
+        style: style,
+      ),
+    );
+    await tester.pumpWidget(wrong());
+    expect(
+      outline(drawnBox(tester)).color,
+      RefractionThemeData.minimalLight().colors.destructiveText,
+    );
+    expect(
+      tester
+          .getSemantics(find.byType(AnimatedContainer))
+          .getSemanticsData()
+          .validationResult,
+      SemanticsValidationResult.invalid,
+    );
+    await tester.pumpWidget(
+      wrong(style: const RefractionRadioStyle(invalidColor: own)),
+    );
+    expect(outline(drawnBox(tester)).color, own);
+    handle.dispose();
+  });
+
+  testWidgets('a style sets the time a change takes and how dim it gets', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        radio(
+          disabled: true,
+          style: const RefractionRadioStyle(
+            duration: Duration(milliseconds: 10),
+            disabledOpacity: 0.3,
+          ),
+        ),
+      ),
+    );
+    expect(drawnBox(tester).duration, const Duration(milliseconds: 10));
+    expect(tester.widget<Opacity>(find.byType(Opacity)).opacity, 0.3);
+  });
+
+  testWidgets('the focus ring is seen around a chosen one in every theme', (
+    tester,
+  ) async {
+    for (final MapEntry(key: name, value: data) in themeSweep.entries) {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(
+        themed(radio(group: 1, onChanged: (_) {}), theme: data),
+      );
+      await press(tester, LogicalKeyboardKey.tab);
+      final line = ring(drawnBox(tester))!;
+      // In many themes it has the color of the chosen circle. The page between
+      // the two tells them apart.
+      expect(line.strokeInset, lessThanOrEqualTo(-2), reason: name);
+      expect(line.width, greaterThanOrEqualTo(2), reason: name);
+    }
   });
 }

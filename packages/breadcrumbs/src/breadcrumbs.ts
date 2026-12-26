@@ -12,7 +12,10 @@ export interface BreadcrumbsProps {
   labels?: Record<string, string>
   /** Separator character */
   separator?: string
-  /** Max items to show before truncating */
+  /**
+   * The most steps to show. Of a longer trail the first and the last ones stay,
+   * with "..." between them; the first and the current page always do.
+   */
   maxItems?: number
 }
 
@@ -68,7 +71,7 @@ export function createBreadcrumbs(props: BreadcrumbsProps = {}): BreadcrumbsAPI 
 
   if (maxItems && items.length > maxItems) {
     const first = items[0]
-    const last = items.slice(-(maxItems - 1))
+    const last = items.slice(-Math.max(1, maxItems - 1))
     items = [first, { label: '...' }, ...last]
   }
 

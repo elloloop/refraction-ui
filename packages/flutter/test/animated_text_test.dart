@@ -1,8 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
 import 'theme_sweep.dart';
+
+/// The letters that can be seen of a text that types itself out.
+String typed(WidgetTester tester, [Type type = RefractionAnimatedText]) {
+  final drawn = tester.widget<RichText>(
+    find.descendant(of: find.byType(type), matching: find.byType(RichText)),
+  );
+  final text = drawn.text as TextSpan;
+  final parts = (text.children?.single as TextSpan?)?.children;
+  return (parts?.first as TextSpan?)?.text ?? text.text!;
+}
 
 void main() {
   Widget buildApp(Widget child) {
@@ -76,13 +87,12 @@ void main() {
         ),
       );
 
-      expect(find.text(''), findsOneWidget);
+      expect(typed(tester), '');
 
       await tester.pump(const Duration(milliseconds: 50));
       // Text might be partially typed
-      final textWidget = tester.widget<Text>(find.byType(Text).last);
-      expect(textWidget.data!.length, greaterThan(0));
-      expect(textWidget.data!.length, lessThan('Typewriter Test'.length));
+      expect(typed(tester).length, greaterThan(0));
+      expect(typed(tester).length, lessThan('Typewriter Test'.length));
 
       await tester.pumpAndSettle();
       expect(find.text('Typewriter Test'), findsOneWidget);
@@ -371,12 +381,11 @@ void main() {
         ),
       );
 
-      expect(find.text(''), findsOneWidget);
+      expect(typed(tester), '');
       await tester.pump(const Duration(milliseconds: 60));
       // Curve is easeOut, so it might not be exactly half
-      final textWidget = tester.widget<Text>(find.byType(Text).last);
-      expect(textWidget.data!.length, greaterThan(0));
-      expect(textWidget.data!.length, lessThan(12));
+      expect(typed(tester).length, greaterThan(0));
+      expect(typed(tester).length, lessThan(12));
 
       await tester.pumpAndSettle();
       expect(find.text('Hello World!'), findsOneWidget);
@@ -587,8 +596,7 @@ void main() {
       final size = tester.getSize(find.byType(RefractionAnimatedText));
       for (var i = 0; i < 40; i++) {
         await tester.pump(const Duration(milliseconds: 10));
-        final typed = tester.widget<Text>(find.byType(Text).last).data!;
-        expect(text.characters.startsWith(typed.characters), isTrue);
+        expect(text.characters.startsWith(typed(tester).characters), isTrue);
         expect(tester.getSize(find.byType(RefractionAnimatedText)), size);
       }
       await tester.pumpAndSettle();
@@ -665,6 +673,299 @@ void main() {
       await tester.pumpAndSettle();
     });
   });
+
+  group('RefractionAnimatedText.words', () {
+    const words = ['calm', 'fast', 'yours'];
+
+    double opacity(WidgetTester tester) => tester
+        .widget<FadeTransition>(
+          find.descendant(
+            of: find.byType(RefractionAnimatedText),
+            matching: find.byType(FadeTransition),
+          ),
+        )
+        .opacity
+        .value;
+
+    testWidgets('fades from one word to the next, over and over', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildApp(const RefractionAnimatedText.words(words: words)),
+      );
+      expect(find.text('calm'), findsOneWidget);
+      expect(opacity(tester), 1);
+
+      await tester.pump(const Duration(milliseconds: 2500));
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text('calm'), findsOneWidget);
+      expect(opacity(tester), inExclusiveRange(0, 1));
+
+      await tester.pump(const Duration(milliseconds: 250));
+      // An animation is over with the first frame after its last moment.
+      await tester.pump(const Duration(milliseconds: 1));
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text('fast'), findsOneWidget);
+      expect(opacity(tester), inExclusiveRange(0, 1));
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(opacity(tester), 1);
+
+      for (final next in ['yours', 'calm']) {
+        await tester.pump(const Duration(milliseconds: 1500));
+        for (var i = 0; i < 4; i++) {
+          await tester.pump(const Duration(milliseconds: 250));
+        }
+        expect(find.text(next), findsOneWidget);
+      }
+    });
+
+    testWidgets('changes without a fade for who asked for less motion', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildApp(
+          const MediaQuery(
+            data: MediaQueryData(disableAnimations: true),
+            child: RefractionAnimatedText.words(
+              words: words,
+              interval: Duration(milliseconds: 100),
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('fast'), findsOneWidget);
+      expect(opacity(tester), 1);
+    });
+
+    testWidgets('tells a screen reader each word, and stands still alone', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        buildApp(const RefractionAnimatedText.words(words: ['calm'])),
+      );
+      expect(
+        tester.getSemantics(find.text('calm')),
+        isSemantics(label: 'calm', isLiveRegion: true),
+      );
+      await tester.pump(const Duration(seconds: 5));
+      expect(find.text('calm'), findsOneWidget);
+
+      await tester.pumpWidget(
+        buildApp(const RefractionAnimatedText.words(words: [])),
+      );
+      expect(find.byType(Text), findsNothing);
+      handle.dispose();
+    });
+  });
+
+  group('RefractionTypewriterText', () {
+    const letter = Duration(milliseconds: 50);
+    String seen(WidgetTester tester) => typed(tester, RefractionTypewriterText);
+
+    /// What stands around the letters and draws the cursor.
+    void expectCursor(WidgetTester tester, Object matcher) => expect(
+      find
+          .descendant(
+            of: find.byType(RefractionTypewriterText),
+            matching: find.byType(RichText),
+          )
+          .evaluate()
+          .single
+          .renderObject!
+          .parent,
+      matcher,
+    );
+
+    testWidgets('waits, types a letter at a time and tells its end', (
+      tester,
+    ) async {
+      var finished = 0;
+      await tester.pumpWidget(
+        buildApp(
+          RefractionTypewriterText(
+            text: 'Hi 👩‍👩‍👧',
+            startDelay: const Duration(milliseconds: 200),
+            onFinished: () => finished++,
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 199));
+      expect(seen(tester), '');
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(seen(tester), 'H');
+      await tester.pump(letter);
+      await tester.pump(letter);
+      expect(seen(tester), 'Hi ');
+      expect(finished, 0);
+      await tester.pump(letter);
+      expect(seen(tester), 'Hi 👩‍👩‍👧');
+      expect(finished, 1);
+      await tester.pump(const Duration(seconds: 2));
+      expect(finished, 1);
+    });
+
+    testWidgets('holds the room of all of it, and no word changes its line', (
+      tester,
+    ) async {
+      const text = 'Good morning. Three people replied overnight.';
+      await tester.pumpWidget(
+        buildApp(
+          const Center(
+            child: SizedBox(
+              width: 160,
+              child: RefractionTypewriterText(text: text),
+            ),
+          ),
+        ),
+      );
+      final size = tester.getSize(find.byType(RefractionTypewriterText));
+      RenderParagraph drawn() => tester.renderObject(
+        find.descendant(
+          of: find.byType(RefractionTypewriterText),
+          matching: find.byType(RichText),
+        ),
+      );
+      List<Offset> places() => [
+        for (var i = 0; i < text.length; i++)
+          drawn().getOffsetForCaret(TextPosition(offset: i), Rect.zero),
+      ];
+      final first = places();
+      for (var i = 0; i < text.length; i++) {
+        await tester.pump(letter);
+        expect(tester.getSize(find.byType(RefractionTypewriterText)), size);
+        final now = places();
+        for (final (index, place) in now.indexed) {
+          expect(place, offsetMoreOrLessEquals(first[index], epsilon: 0.5));
+        }
+      }
+      expect(seen(tester), text);
+    });
+
+    testWidgets('has a cursor that blinks until all of it is there', (
+      tester,
+    ) async {
+      const red = Color(0xFFCC0000);
+      await tester.pumpWidget(
+        buildApp(
+          const RefractionTypewriterText(
+            text: 'Hi',
+            startDelay: Duration(milliseconds: 1200),
+            look: RefractionAnimatedTextStyle(
+              textStyle: TextStyle(color: red, fontSize: 40),
+            ),
+          ),
+        ),
+      );
+      expectCursor(tester, paints..rect(color: red));
+      await tester.pump(const Duration(milliseconds: 500));
+      expectCursor(tester, isNot(paints..rect(color: red)));
+      await tester.pump(const Duration(milliseconds: 500));
+      expectCursor(tester, paints..rect(color: red));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump(letter);
+      expect(seen(tester), 'Hi');
+      expect(tester.binding.transientCallbackCount, 0);
+    });
+
+    testWidgets('draws its cursor as its look, then the theme, says', (
+      tester,
+    ) async {
+      const own = Color(0xFF00AA00);
+      for (final (direction, text) in [
+        (TextDirection.ltr, 'Hello'),
+        (TextDirection.rtl, 'שלום'),
+      ]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: RefractionTheme(
+              data: RefractionThemeData.light().copyWith(
+                componentStyles: const [
+                  RefractionAnimatedTextStyle(
+                    cursorColor: Color(0xFF0000AA),
+                    cursorWidth: 9,
+                    cursorGap: 5,
+                  ),
+                ],
+              ),
+              child: Directionality(
+                textDirection: direction,
+                child: Center(
+                  child: RefractionTypewriterText(
+                    text: text,
+                    startDelay: const Duration(seconds: 9),
+                    style: const TextStyle(fontSize: 20, height: 1.2),
+                    look: const RefractionAnimatedTextStyle(cursorColor: own),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        final width = tester
+            .getSize(find.byType(RefractionTypewriterText))
+            .width;
+        expectCursor(
+          tester,
+          paints..rect(
+            rect: direction == TextDirection.ltr
+                ? const Rect.fromLTWH(5, 0, 9, 24)
+                : Rect.fromLTWH(width - 14, 0, 9, 24),
+            color: own,
+          ),
+        );
+      }
+    });
+
+    testWidgets('shows all of it at once to who asked for less motion', (
+      tester,
+    ) async {
+      var finished = 0;
+      await tester.pumpWidget(
+        buildApp(
+          MediaQuery(
+            data: const MediaQueryData(disableAnimations: true),
+            child: RefractionTypewriterText(
+              text: 'All of it',
+              startDelay: const Duration(seconds: 1),
+              onFinished: () => finished++,
+            ),
+          ),
+        ),
+      );
+      expect(seen(tester), 'All of it');
+      await tester.pump(Duration.zero);
+      expect(finished, 1);
+    });
+
+    testWidgets('is read whole, and starts over with another text', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      Widget app(String text) => buildApp(RefractionTypewriterText(text: text));
+      await tester.pumpWidget(app('One'));
+      expect(find.bySemanticsLabel('One'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpWidget(app('Two'));
+      expect(seen(tester), '');
+      expect(find.bySemanticsLabel('Two'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      handle.dispose();
+    });
+  });
+
+  expectReadableInEveryTheme(
+    'words and a typed text',
+    () => const Column(
+      children: [
+        RefractionAnimatedText.words(words: ['One word']),
+        RefractionTypewriterText(text: 'Typed out'),
+      ],
+    ),
+  );
 
   expectReadableInEveryTheme(
     'an animated text',

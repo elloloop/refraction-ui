@@ -3,8 +3,8 @@
  * Circles — circle markers for scatter/bubble chart overlays.
  * Accepts pre-computed x/y value arrays.
  */
-import { formatChartValue, DEFAULT_SERIES_COLOR } from '@refraction-ui/charts'
-import { drawPart, type ChartPart } from './charts-svg.js'
+import { formatChartValue } from '@refraction-ui/charts'
+import { drawPart, type ChartPart, type MarkFill } from './charts-svg.js'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
   /** X values for each data point */
@@ -16,14 +16,22 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   /** Bounded height of the chart area */
   boundedHeight: number
   /**
-   * The least and the greatest value of the plot; those of the data by default.
+   * The least and the greatest value across the plot; those of the data by
+   * default. Set it where the data covers only a part of the axis.
+   */
+  xDomain?: [number, number]
+  /**
+   * The least and the greatest value up the plot; those of the data by default.
    * Set it to end the axis on a round number, or for two series on one scale.
    */
   yDomain?: [number, number]
   /** Circle radius (default 4) */
   r?: number
-  /** Fill color (default: the theme's first chart color) */
-  fill?: string
+  /**
+   * Fill color, or a list with that of each point (default: the theme's first
+   * chart color, also for one the list has no color for)
+   */
+  fill?: MarkFill
   /** What the points are of, where a chart has more than one series. It is said with their values. */
   name?: string
   /** What each point is the value of; its x value by default. */
@@ -37,9 +45,10 @@ const {
   yValues,
   boundedWidth,
   boundedHeight,
+  xDomain,
   yDomain,
   r = 4,
-  fill = DEFAULT_SERIES_COLOR,
+  fill,
   name,
   labels = xValues.map((value) => formatChartValue(value)),
   formatValue = formatChartValue,
@@ -55,6 +64,7 @@ const part: ChartPart = {
   texts: yValues.map((value) => formatValue(value)),
   width: boundedWidth,
   height: boundedHeight,
+  xDomain,
   yDomain,
   r,
   fill,

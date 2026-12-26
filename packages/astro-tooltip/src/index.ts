@@ -1,4 +1,4 @@
 export { default as Tooltip } from './Tooltip.astro'
 export { default as TooltipContent } from './TooltipContent.astro'
 export { default as TooltipTrigger } from './TooltipTrigger.astro'
-export { tooltipTokens, tooltipContentVariants } from '@refraction-ui/tooltip'
+export { tooltipContentVariants, tooltipSurfaceClass, tooltipTokens } from '@refraction-ui/tooltip'

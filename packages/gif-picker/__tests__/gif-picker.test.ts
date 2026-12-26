@@ -423,10 +423,17 @@ describe('getNextGifIndex (3 columns, 8 items)', () => {
     expect(next(0, 'ArrowLeft')).toBe(0)
   })
 
-  it('moves vertically within a column and stays put when no cell exists', () => {
+  it('goes the other way in right-to-left text', () => {
+    expect(next(1, 'ArrowLeft', { rtl: true })).toBe(2)
+    expect(next(1, 'ArrowRight', { rtl: true })).toBe(0)
+  })
+
+  it('moves vertically within a column, and to the end of a short last row', () => {
     expect(next(1, 'ArrowDown')).toBe(4)
     expect(next(4, 'ArrowDown')).toBe(7)
-    expect(next(5, 'ArrowDown')).toBe(5)
+    expect(next(5, 'ArrowDown')).toBe(7)
+    expect(next(7, 'ArrowDown')).toBe(7)
+    expect(next(6, 'ArrowDown')).toBe(6)
     expect(next(7, 'ArrowUp')).toBe(4)
     expect(next(1, 'ArrowUp')).toBe(1)
   })

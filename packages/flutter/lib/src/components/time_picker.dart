@@ -2,11 +2,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../internal/anchored_panel.dart';
-import '../internal/field_frame.dart';
-import '../internal/field_status.dart';
-import '../internal/field_text.dart';
+import '../internal/clock.dart';
+import '../internal/field_text_state.dart';
 import '../internal/menu_look.dart';
+import '../internal/picker_field.dart';
 import '../internal/picker_surface.dart';
 import '../internal/time_text.dart';
 import '../theme/refraction_component_style.dart';
@@ -21,11 +22,18 @@ class RefractionTimePickerStyle
   /// The fill of the field.
   final Color? background;
 
+  /// The fill while the time can only be read. Defaults to [background], and
+  /// without one to a muted fill.
+  final Color? readOnlyBackground;
+
   /// The time.
   final Color? foreground;
 
   /// The hint while the field is empty.
   final Color? placeholderColor;
+
+  /// The hint while the time can only be read. Defaults to [placeholderColor].
+  final Color? readOnlyPlaceholderColor;
 
   /// The clock icon.
   final Color? iconColor;
@@ -61,8 +69,14 @@ class RefractionTimePickerStyle
   final List<BoxShadow>? shadow;
 
   /// The words under a field that refused an entry, on top of the theme's
-  /// caption. Their color is [invalidColor].
+  /// caption. Their color is [invalidColor] by default.
   final TextStyle? messageStyle;
+
+  /// How visible the field is while it is off.
+  final double? disabledOpacity;
+
+  /// How long after the start a suggestion is.
+  final Color? durationColor;
 
   /// How high the list may grow before it scrolls. Defaults to 240.
   final double? listHeight;
@@ -73,8 +87,10 @@ class RefractionTimePickerStyle
   /// Creates a style. Everything is optional.
   const RefractionTimePickerStyle({
     this.background,
+    this.readOnlyBackground,
     this.foreground,
     this.placeholderColor,
+    this.readOnlyPlaceholderColor,
     this.iconColor,
     this.borderColor,
     this.hoverBorderColor,
@@ -87,6 +103,8 @@ class RefractionTimePickerStyle
     this.textStyle,
     this.shadow,
     this.messageStyle,
+    this.disabledOpacity,
+    this.durationColor,
     this.listHeight,
     this.menu,
   });
@@ -96,8 +114,14 @@ class RefractionTimePickerStyle
     if (other == null) return this;
     return RefractionTimePickerStyle(
       background: background ?? other.background,
+      readOnlyBackground:
+          readOnlyBackground ?? background ?? other.readOnlyBackground,
       foreground: foreground ?? other.foreground,
       placeholderColor: placeholderColor ?? other.placeholderColor,
+      readOnlyPlaceholderColor:
+          readOnlyPlaceholderColor ??
+          placeholderColor ??
+          other.readOnlyPlaceholderColor,
       iconColor: iconColor ?? other.iconColor,
       borderColor: borderColor ?? other.borderColor,
       hoverBorderColor:
@@ -111,6 +135,8 @@ class RefractionTimePickerStyle
       textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
       shadow: shadow ?? other.shadow,
       messageStyle: other.messageStyle?.merge(messageStyle) ?? messageStyle,
+      disabledOpacity: disabledOpacity ?? other.disabledOpacity,
+      durationColor: durationColor ?? other.durationColor,
       listHeight: listHeight ?? other.listHeight,
       menu: menu?.merge(other.menu) ?? other.menu,
     );
@@ -147,12 +173,17 @@ enum RefractionTimeInvalidReason {
 ///
 /// Give [start] for an end time: the suggestions follow it, each with how long
 /// it lasts.
+///
+/// Leave [value] out and the field keeps the time itself, from [initialValue] on.
 class RefractionTimePicker extends StatefulWidget {
-  /// The chosen time; null is empty.
+  /// The chosen time. With null the field keeps the time itself.
   final TimeOfDay? value;
 
+  /// The time at first, of a field without a [value].
+  final TimeOfDay? initialValue;
+
   /// Called with each newly chosen time, and null when the field is cleared.
-  /// Without it the field cannot be edited.
+  /// Without it the time can only be read, as with [readOnly].
   final ValueChanged<TimeOfDay?>? onChanged;
 
   /// Called with the reason when an entry is refused, while [value] stays as it
@@ -181,8 +212,13 @@ class RefractionTimePicker extends StatefulWidget {
   /// The word for after noon.
   final String pmLabel;
 
+  /// How long after [start] a suggestion is, in words. By default such as
+  /// `1 h 30 min`.
+  final String Function(Duration duration) formatDuration;
+
   /// How long after [start] a suggestion is, in words.
-  final String Function(Duration duration) durationFormatter;
+  @Deprecated('Use formatDuration')
+  String Function(Duration duration) get durationFormatter => formatDuration;
 
   /// The message for a refused entry, in place of the English one.
   final String Function(RefractionTimeInvalidReason reason)? invalidMessage;
@@ -199,6 +235,13 @@ class RefractionTimePicker extends StatefulWidget {
   /// Turns the field off.
   final bool enabled;
 
+  /// Whether the time can be read and copied, but not changed.
+  final bool readOnly;
+
+  /// Marks the time as wrong, for a check of your own. An entry that the field
+  /// refuses marks itself.
+  final bool invalid;
+
   /// The focus of the text field.
   final FocusNode? focusNode;
 
@@ -208,8 +251,9 @@ class RefractionTimePicker extends StatefulWidget {
   /// Creates a time picker.
   const RefractionTimePicker({
     super.key,
-    required this.value,
-    required this.onChanged,
+    this.value,
+    this.initialValue,
+    this.onChanged,
     this.onInvalidChanged,
     this.step = 15,
     this.min = const TimeOfDay(hour: 0, minute: 0),
@@ -218,19 +262,29 @@ class RefractionTimePicker extends StatefulWidget {
     this.use24HourClock,
     this.amLabel = 'AM',
     this.pmLabel = 'PM',
-    this.durationFormatter = formatDuration,
+    String Function(Duration duration)? formatDuration,
+    @Deprecated('Use formatDuration')
+    String Function(Duration duration)? durationFormatter,
     this.invalidMessage,
     this.semanticLabel = 'Time',
     this.listLabel = 'Suggested times',
     this.placeholder,
     this.enabled = true,
+    this.readOnly = false,
+    this.invalid = false,
     this.focusNode,
     this.style,
-  }) : assert(step > 0, 'step must be more than 0');
+  }) : assert(step > 0, 'step must be more than 0'),
+       formatDuration = formatDuration ?? durationFormatter ?? _inWords;
 
   @override
   State<RefractionTimePicker> createState() => _RefractionTimePickerState();
 }
+
+const _inWords = formatDuration;
+
+/// The least width of the list, that of every menu.
+const _listWidth = 160.0;
 
 int? _minutes(TimeOfDay? time) =>
     time == null ? null : time.hour * 60 + time.minute;
@@ -238,25 +292,21 @@ int? _minutes(TimeOfDay? time) =>
 TimeOfDay _timeOfDay(int minutes) =>
     TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60);
 
-class _RefractionTimePickerState extends State<RefractionTimePicker> {
-  final _panel = OverlayPortalController();
+class _RefractionTimePickerState extends State<RefractionTimePicker>
+    with
+        FieldTextState<RefractionTimePicker>,
+        PickerFieldState<
+          RefractionTimePicker,
+          TimeOfDay,
+          RefractionTimeInvalidReason
+        > {
   final _scroll = ScrollController();
-  final _text = TextEditingController();
-  FocusNode? _ownFocus;
   bool _use24Hour = true;
 
-  /// What the field showed for the value, to tell when to write it again.
-  String? _shown;
+  /// The suggestion that Enter takes, or -1 for what is typed.
   int _active = -1;
-  RefractionTimeInvalidReason? _invalid;
   double _rowExtent = 0;
   EdgeInsets _room = EdgeInsets.zero;
-
-  FocusNode get _focus => widget.focusNode ?? (_ownFocus ??= FocusNode());
-
-  bool get _open => _panel.isShowing;
-
-  bool get _editable => widget.enabled && widget.onChanged != null;
 
   int get _min => _minutes(widget.min)!;
 
@@ -269,144 +319,122 @@ class _RefractionTimePickerState extends State<RefractionTimePicker> {
     start: _minutes(widget.start),
   );
 
-  String _format(int? minutes) => minutes == null
-      ? ''
-      : formatTime(
-          minutes,
-          use24Hour: _use24Hour,
-          am: widget.amLabel,
-          pm: widget.pmLabel,
-        );
+  String _format(int minutes) => formatTime(
+    minutes,
+    use24Hour: _use24Hour,
+    am: widget.amLabel,
+    pm: widget.pmLabel,
+  );
 
   int? _parse(String text) =>
       parseTime(text, am: widget.amLabel, pm: widget.pmLabel);
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _readClock();
-    _showValue();
-  }
+  FocusNode? givenFocusNode(RefractionTimePicker widget) => widget.focusNode;
 
   @override
-  void didUpdateWidget(RefractionTimePicker oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    _readClock();
-    _showValue(changed: oldWidget.value != widget.value);
-    // Hiding marks the overlay for a rebuild, which cannot be done here.
-    if (!_editable && _open) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _close();
-      });
-    }
-  }
+  TimeOfDay? givenValue(RefractionTimePicker widget) => widget.value;
+
+  @override
+  TimeOfDay? get initialValue => widget.initialValue;
+
+  bool get _readOnly => widget.readOnly || widget.onChanged == null;
+
+  @override
+  bool get canChange => widget.enabled && !_readOnly;
+
+  @override
+  void readForm() =>
+      _use24Hour = widget.use24HourClock ?? uses24HourClock(context);
+
+  @override
+  String write(TimeOfDay value) => _format(_minutes(value)!);
+
+  @override
+  void tellValue(TimeOfDay? value) => widget.onChanged?.call(value);
+
+  @override
+  void tellInvalid(RefractionTimeInvalidReason? reason) =>
+      widget.onInvalidChanged?.call(reason);
 
   @override
   void dispose() {
     _scroll.dispose();
-    _text.dispose();
-    _ownFocus?.dispose();
     super.dispose();
   }
 
-  void _readClock() {
-    _use24Hour =
-        widget.use24HourClock ??
-        (MediaQuery.alwaysUse24HourFormatOf(context) ||
-            hourFormat(
-                  of: MaterialLocalizations.of(context).timeOfDayFormat(),
-                ) !=
-                HourFormat.h);
-  }
+  // ─── The list ────────────────────────────────────────────────────────────
 
-  void _write(String text) {
-    _text.value = TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: text.length),
-    );
-  }
-
-  void _showValue({bool changed = false}) {
-    final shown = _format(_minutes(widget.value));
-    if (!changed && shown == _shown) return;
-    _shown = shown;
-    _write(shown);
-    if (_invalid == null) return;
-    _invalid = null;
-    // The app may be building right now.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _invalid == null) widget.onInvalidChanged?.call(null);
-    });
-  }
-
-  void _setInvalid(RefractionTimeInvalidReason? reason) {
-    if (reason == _invalid) return;
-    setState(() => _invalid = reason);
-    widget.onInvalidChanged?.call(reason);
-  }
-
-  void _reveal(int index) {
+  void _reveal(int index, {bool centered = false}) {
     // Once the list has been laid out.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) revealRow(_scroll, index, _rowExtent, padding: _room);
+      if (!mounted) return;
+      revealRow(_scroll, index, _rowExtent, padding: _room, centered: centered);
     });
   }
 
   void _show() {
     final times = _times;
-    if (!_editable || _open || times.isEmpty) return;
-    final value = _minutes(widget.value);
+    if (!canChange || panel.isShowing || times.isEmpty) return;
+    final value = _minutes(this.value);
     setState(() {
       _active = value == null ? -1 : times.indexOf(value);
-      _panel.show();
+      panel.show();
     });
-    _reveal(_active >= 0 ? _active : nearestTime(times, value));
+    // It opens around the time it starts from.
+    _reveal(_active >= 0 ? _active : nearestTime(times, value), centered: true);
   }
 
-  void _close() {
-    if (!_open) return;
-    setState(() {
-      _active = -1;
-      _panel.hide();
-    });
+  @override
+  void close() {
+    _active = -1;
+    super.close();
   }
 
-  void _choose(int? minutes) {
-    if (minutes != _minutes(widget.value)) {
-      widget.onChanged!(minutes == null ? null : _timeOfDay(minutes));
-    }
-    _write(_format(minutes));
-    _setInvalid(null);
-  }
+  // ─── The time ────────────────────────────────────────────────────────────
+
+  void _choose(int minutes) => choose(_timeOfDay(minutes));
 
   /// Takes what was typed, or says why it cannot.
   void _commitText() {
-    if (!_editable) return;
-    final text = _text.text.trim();
+    if (!canChange) return;
+    final text = controller.text.trim();
     // Untouched text is the value, whatever the range now says about it.
-    if (text == _shown && _invalid == null) return;
+    if (text == shown && invalid == null) return;
     final minutes = _parse(text);
-    final reason = text.isEmpty
-        ? null
-        : minutes == null
-        ? RefractionTimeInvalidReason.unparseable
-        : minutes < _min || minutes > _max
-        ? RefractionTimeInvalidReason.outOfRange
-        : null;
-    if (reason != null) {
-      _setInvalid(reason);
+    if (text.isEmpty) {
+      choose(null);
+    } else if (minutes == null) {
+      setInvalid(RefractionTimeInvalidReason.unparseable);
+    } else if (minutes < _min || minutes > _max) {
+      setInvalid(RefractionTimeInvalidReason.outOfRange);
     } else {
       _choose(minutes);
     }
   }
 
+  void _commitActive() {
+    final times = _times;
+    if (panel.isShowing && _active >= 0 && _active < times.length) {
+      _choose(times[_active]);
+    } else {
+      _commitText();
+    }
+    close();
+  }
+
+  void _commitAndClose() {
+    _commitText();
+    close();
+  }
+
   void _step(int direction) {
-    final typed = _parse(_text.text);
+    final typed = _parse(controller.text);
     _choose(
       stepTime(
         typed != null && typed >= _min && typed <= _max
             ? typed
-            : _minutes(widget.value),
+            : _minutes(value),
         direction,
         step: widget.step,
         origin: _minutes(widget.start) ?? 0,
@@ -416,34 +444,37 @@ class _RefractionTimePickerState extends State<RefractionTimePicker> {
     );
   }
 
-  void _commitActive() {
-    final times = _times;
-    if (_open && _active >= 0 && _active < times.length) {
-      _choose(times[_active]);
-    } else {
-      _commitText();
-    }
-    _close();
+  void _onTyped(String text) {
+    _show();
+    setInvalid(null);
+    setState(() {
+      // Only an exact match is marked, so that Enter after "10:07" takes 10:07
+      // and not the suggestion beside it.
+      final typed = _parse(text);
+      _active = typed == null ? -1 : _times.indexOf(typed);
+    });
+    _reveal(_active);
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
-    if (event is KeyUpEvent || !_editable || _text.value.composing.isValid) {
+    if (event is KeyUpEvent ||
+        !canChange ||
+        controller.value.composing.isValid) {
       return KeyEventResult.ignored;
     }
     final key = event.logicalKey;
-    final alt = HardwareKeyboard.instance.isAltPressed;
+    final keyboard = HardwareKeyboard.instance;
     final down = key == LogicalKeyboardKey.arrowDown;
     if (down || key == LogicalKeyboardKey.arrowUp) {
-      final keyboard = HardwareKeyboard.instance;
       // These move or select in the text.
       if (keyboard.isShiftPressed ||
           keyboard.isControlPressed ||
           keyboard.isMetaPressed) {
         return KeyEventResult.ignored;
       }
-      if (alt) {
-        down ? _show() : _close();
-      } else if (_open) {
+      if (keyboard.isAltPressed) {
+        down ? _show() : close();
+      } else if (panel.isShowing) {
         final last = _times.length - 1;
         final next = _active < 0
             ? (down ? 0 : last)
@@ -457,13 +488,14 @@ class _RefractionTimePickerState extends State<RefractionTimePicker> {
     } else if (key == LogicalKeyboardKey.enter ||
         key == LogicalKeyboardKey.numpadEnter) {
       // An Enter with nothing to take is for the form around the field.
-      if (!_open && _text.text == _shown) return KeyEventResult.ignored;
+      if (!panel.isShowing && controller.text == shown) {
+        return KeyEventResult.ignored;
+      }
       _commitActive();
     } else if (key == LogicalKeyboardKey.escape &&
-        (_open || _invalid != null || _text.text != _shown)) {
-      _write(_shown!);
-      _setInvalid(null);
-      _close();
+        (panel.isShowing || invalid != null || controller.text != shown)) {
+      revert();
+      close();
     } else {
       return KeyEventResult.ignored;
     }
@@ -471,8 +503,7 @@ class _RefractionTimePickerState extends State<RefractionTimePicker> {
   }
 
   String _message(RefractionTimeInvalidReason reason) {
-    final custom = widget.invalidMessage;
-    if (custom != null) return custom(reason);
+    if (widget.invalidMessage case final words?) return words(reason);
     return switch (reason) {
       RefractionTimeInvalidReason.unparseable =>
         'Enter a time like ${_format(9 * 60 + 30)}.',
@@ -481,14 +512,21 @@ class _RefractionTimePickerState extends State<RefractionTimePicker> {
     };
   }
 
-  Widget _row(BuildContext context, List<int> times, int index) {
+  // ─── The look ────────────────────────────────────────────────────────────
+
+  Widget _row(
+    BuildContext context,
+    List<int> times,
+    int index,
+    Color? durationColor,
+  ) {
     final time = times[index];
-    final selected = time == _minutes(widget.value);
+    final selected = time == _minutes(value);
     final active = index == _active;
     final start = _minutes(widget.start);
     final duration = start == null
         ? null
-        : widget.durationFormatter(Duration(minutes: time - start));
+        : widget.formatDuration(Duration(minutes: time - start));
 
     return MouseRegion(
       onHover: (_) {
@@ -502,8 +540,8 @@ class _RefractionTimePickerState extends State<RefractionTimePicker> {
             behavior: HitTestBehavior.opaque,
             onTap: () {
               _choose(time);
-              _close();
-              _focus.requestFocus();
+              close();
+              focusNode.requestFocus();
             },
             child: MenuRow(
               active: active,
@@ -525,7 +563,11 @@ class _RefractionTimePickerState extends State<RefractionTimePicker> {
                           fontWeight: FontWeight.w400,
                           color: active
                               ? null
-                              : context.refractionTheme.colors.mutedForeground,
+                              : durationColor ??
+                                    context
+                                        .refractionTheme
+                                        .colors
+                                        .mutedForeground,
                         ),
                       ),
                   ],
@@ -542,200 +584,90 @@ class _RefractionTimePickerState extends State<RefractionTimePicker> {
 
   Widget _buildPanel(BuildContext context, RefractionTimePickerStyle? style) {
     final times = _times;
-    return TextFieldTapRegion(
-      child: TapRegion(
-        groupId: this,
-        child: MenuStyleScope(
-          style: style?.menu,
-          child: Builder(
-            builder: (context) {
-              final look = MenuLook.of(context);
-              final text = look.itemTextStyle;
-              _room = look.padding;
-              _rowExtent = math.max(
-                look.itemHeight,
-                MediaQuery.textScalerOf(context).scale(text.fontSize ?? 14) *
-                        (text.height ?? 1.5) +
-                    look.itemPadding.vertical,
-              );
-              return Semantics(
-                container: true,
-                explicitChildNodes: true,
-                label: widget.listLabel,
-                child: PickerListSurface(
-                  child: ListView.builder(
-                    controller: _scroll,
-                    shrinkWrap: true,
-                    padding: _room,
-                    itemExtent: _rowExtent,
-                    itemCount: times.length,
-                    itemBuilder: (context, index) =>
-                        _row(context, times, index),
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _field(RefractionTimePickerStyle? style) {
-    final data = context.refractionTheme;
-    final colors = data.colors;
-    final text = fieldText(
-      data.resolvedTypography.body
-          .copyWith(fontFeatures: const [FontFeature.tabularFigures()])
-          .merge(style?.textStyle),
-    );
-    final invalid = _invalid != null || FieldStatus.invalidOf(context);
-    return ListenableBuilder(
-      listenable: _focus,
-      builder: (context, child) => FieldFrame(
-        focused: _focus.hasFocus,
-        disabled: !widget.enabled,
-        onTap: () {
-          _focus.requestFocus();
-          _show();
+    return MenuStyleScope(
+      style: style?.menu,
+      child: Builder(
+        builder: (context) {
+          final look = MenuLook.of(context);
+          final text = look.itemTextStyle;
+          _room = look.padding;
+          _rowExtent = math.max(
+            look.itemHeight,
+            MediaQuery.textScalerOf(context).scale(text.fontSize ?? 14) *
+                    (text.height ?? 1.5) +
+                look.itemPadding.vertical,
+          );
+          return Semantics(
+            container: true,
+            explicitChildNodes: true,
+            label: widget.listLabel,
+            child: PickerListSurface(
+              child: ListView.builder(
+                controller: _scroll,
+                shrinkWrap: true,
+                padding: _room,
+                itemExtent: _rowExtent,
+                itemCount: times.length,
+                itemBuilder: (context, index) =>
+                    _row(context, times, index, style?.durationColor),
+              ),
+            ),
+          );
         },
-        stateColor: invalid
-            ? style?.invalidColor ?? colors.destructiveText
-            : null,
-        // One that cannot be edited has the fill of the page behind it.
-        background:
-            style?.background ??
-            (widget.enabled && !_editable ? colors.muted : null),
-        borderColor: style?.borderColor,
-        hoverBorderColor: style?.hoverBorderColor,
-        focusRingColor: style?.focusRingColor,
-        borderWidth: style?.borderWidth,
-        borderRadius: style?.borderRadius,
-        minHeight: style?.height ?? data.controlHeightMd,
-        padding:
-            style?.padding ??
-            EdgeInsets.symmetric(
-              horizontal: data.spacingMd,
-              vertical: data.spacingXs,
-            ),
-        shadow: style?.shadow,
-        child: child!,
-      ),
-      child: Row(
-        spacing: data.spacingSm,
-        children: [
-          Expanded(
-            child: TextSelectionTheme(
-              data: TextSelectionThemeData(
-                cursorColor: colors.primary,
-                selectionColor: colors.primary.withValues(alpha: 0.2),
-                selectionHandleColor: colors.primary,
-              ),
-              child: RefractionFieldControl(
-                label: widget.semanticLabel,
-                invalid: _invalid != null,
-                child: Semantics(
-                  expanded: _open,
-                  child: TextField(
-                    controller: _text,
-                    focusNode: _focus,
-                    enabled: widget.enabled,
-                    readOnly: widget.onChanged == null,
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    style: text.copyWith(
-                      color: style?.foreground ?? colors.foreground,
-                    ),
-                    cursorColor: colors.primary,
-                    decoration: InputDecoration.collapsed(
-                      hintText: widget.placeholder,
-                      hintStyle: text.copyWith(
-                        color: style?.placeholderColor ?? colors.placeholder,
-                      ),
-                      // Or it says it is 48 high to who asks before the layout.
-                    ).copyWith(isDense: true),
-                    onTap: _show,
-                    onChanged: (text) {
-                      _show();
-                      _setInvalid(null);
-                      setState(() {
-                        // Only an exact match is marked, so that Enter after
-                        // "10:07" takes 10:07 and not the suggestion beside it.
-                        final typed = _parse(text);
-                        _active = typed == null ? -1 : _times.indexOf(typed);
-                      });
-                      _reveal(_active);
-                    },
-                    // A keyboard on screen has no Enter key to read.
-                    onEditingComplete: _commitActive,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Icon(
-            Icons.schedule,
-            size: 16,
-            color: style?.iconColor ?? colors.mutedForeground,
-          ),
-        ],
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final data = context.refractionTheme;
+    final colors = context.refractionTheme.colors;
     final style = RefractionComponentStyle.resolve(context, widget.style);
-    final invalid = _invalid;
-    return Focus(
-      canRequestFocus: false,
-      skipTraversal: true,
-      includeSemantics: false,
-      onKeyEvent: _onKey,
-      onFocusChange: (focused) {
-        if (focused) return;
-        _commitText();
-        _close();
+    final reason = invalid;
+    return PickerField(
+      panel: panel,
+      panelMinWidth: _listWidth,
+      panelHeight: style?.listHeight ?? 240,
+      panelBuilder: (context) => _buildPanel(context, style),
+      controller: controller,
+      focusNode: focusNode,
+      onKey: _onKey,
+      onTap: () {
+        focusNode.requestFocus();
+        _show();
       },
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextFieldTapRegion(
-            child: TapRegion(
-              groupId: this,
-              // Also with the list closed: a press on "Save" must not take the
-              // time from before an entry that nobody has read.
-              onTapOutside: (_) {
-                _commitText();
-                _close();
-              },
-              child: AnchoredPanel(
-                controller: _panel,
-                maxHeight: style?.listHeight ?? 240,
-                panelBuilder: (context) => _buildPanel(context, style),
-                child: _field(style),
-              ),
-            ),
-          ),
-          if (invalid != null)
-            Padding(
-              padding: EdgeInsets.only(top: data.spacingSm * 0.75),
-              child: Semantics(
-                liveRegion: true,
-                child: Text(
-                  _message(invalid),
-                  style: data.resolvedTypography.caption
-                      .merge(style?.messageStyle)
-                      .copyWith(
-                        color:
-                            style?.invalidColor ?? data.colors.destructiveText,
-                      ),
-                ),
-              ),
-            ),
-        ],
+      onChanged: _onTyped,
+      onSubmit: _commitActive,
+      onLeave: _commitAndClose,
+      onPressOutside: _commitAndClose,
+      enabled: widget.enabled,
+      readOnly: _readOnly,
+      invalid: widget.invalid || reason != null,
+      label: widget.semanticLabel,
+      placeholder: widget.placeholder,
+      message: reason == null ? '' : _message(reason),
+      trailing: Icon(
+        Icons.schedule,
+        size: 16,
+        color: style?.iconColor ?? colors.mutedForeground,
+      ),
+      look: PickerFieldLook(
+        background: style?.background,
+        readOnlyBackground: style?.readOnlyBackground,
+        foreground: style?.foreground,
+        placeholderColor: style?.placeholderColor,
+        readOnlyPlaceholderColor: style?.readOnlyPlaceholderColor,
+        borderColor: style?.borderColor,
+        hoverBorderColor: style?.hoverBorderColor,
+        invalidColor: style?.invalidColor,
+        focusRingColor: style?.focusRingColor,
+        borderWidth: style?.borderWidth,
+        borderRadius: style?.borderRadius,
+        height: style?.height,
+        padding: style?.padding,
+        textStyle: style?.textStyle,
+        shadow: style?.shadow,
+        messageStyle: style?.messageStyle,
+        disabledOpacity: style?.disabledOpacity,
       ),
     );
   }

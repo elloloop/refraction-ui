@@ -1,7 +1,10 @@
 import { CliError, type Result } from '../io.js'
 import type { Context } from '../context.js'
+import accepted from '../catalog/accepted-differences.json'
+import { partName } from '../catalog/counterparts.js'
 import { loadCatalog, type Loaded } from '../catalog/load.js'
 import { findComponent, searchCatalog } from '../catalog/search.js'
+import { mainPart, type AcceptedDifference } from '../catalog/sync.js'
 import type { Catalog, Component, Part, Prop, TypeShape } from '../catalog/types.js'
 import { columns, count, firstSentence, indent, oneLine } from '../text.js'
 
@@ -61,24 +64,57 @@ export function show(context: Context, names: string[]): Result {
   const loaded = loadCatalog(context)
   const components = names.map((name) => requireComponent(loaded.catalog, name))
   return {
-    data: { package: loaded.catalog.package, version: loaded.catalog.version, note: loaded.note, components },
+    data: {
+      package: loaded.catalog.package,
+      version: loaded.catalog.version,
+      note: loaded.note,
+      components: components.map((component) => ({ ...component, counterpart: counterpart(loaded.catalog, component) })),
+    },
     text: withNote(loaded, components.map((component) => describeComponent(loaded.catalog, component)).join('\n\n\n')),
   }
 }
 
+/** The same component in the package of the other framework, or why that has none. */
+interface Counterpart {
+  framework: 'react' | 'flutter'
+  name?: string
+  reason?: string
+}
+
+/** Nothing for Astro, which `scripts/sync-check.mjs` does not compare. */
+function counterpart({ framework }: Catalog, component: Component): Counterpart | undefined {
+  if (framework === 'astro') return undefined
+  const main = mainPart(component)
+  const other = framework === 'flutter' ? 'react' : 'flutter'
+  const only = (accepted as AcceptedDifference[]).find(({ component: id, option }) => id === component.id && (option === undefined || [option].flat().includes(main)))
+  return only ? { framework: other, reason: only.reason } : { framework: other, name: partName(framework === 'flutter' ? 'flutter' : 'web', main) }
+}
+
+function describeCounterpart({ framework, name, reason }: Counterpart): string {
+  const other = framework === 'flutter' ? 'Flutter' : 'React'
+  return name ? `In ${other}: ${name}` : `Not in ${other}: ${reason}`
+}
+
+function describeSettings(id: string, settings: string[]): string {
+  return `Style it with ${count(settings.length, 'custom property', 'custom properties')}, such as ${settings[0]}. \`refraction show ${id} --json\` lists them.`
+}
+
 function describeComponent(catalog: Catalog, component: Component): string {
-  const { title, category, summary, parts, types, usage, examples, docsUrl } = component
+  const { id, title, category, summary, parts, types, usage, examples, docsUrl, settings } = component
+  const other = counterpart(catalog, component)
   const blocks = [
     `${title} (${category}, ${catalog.package} ${catalog.version})`,
     oneLine(summary),
     catalog.framework === 'flutter' ? dartImports(parts) : importLines(parts),
     ...parts.map(describePart),
     ...types.map(describeType),
+    settings ? describeSettings(id, settings) : '',
   ]
   if (usage.length) blocks.push(`Example\n${indent(usage[0])}`)
   if (examples.length) {
-    blocks.push(`Pictures: refraction preview ${component.id} --example <name>\n${columns(examples.map(({ id, title: name }) => [id, name]), '  ')}`)
+    blocks.push(`Pictures: refraction preview ${id} --example <name>\n${columns(examples.map(({ id, title: name }) => [id, name]), '  ')}`)
   }
+  if (other) blocks.push(describeCounterpart(other))
   if (docsUrl) blocks.push(docsUrl)
   return blocks.filter(Boolean).join('\n\n')
 }

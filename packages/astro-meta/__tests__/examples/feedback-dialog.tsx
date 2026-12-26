@@ -20,7 +20,7 @@ export const closed = pair(false)
 const inFrench = (
   <FeedbackDialog
     open
-    labels={{ title: 'Écrivez-nous', comment: 'Votre avis', commentPlaceholder: 'Votre avis…', cancel: 'Annuler', submit: 'Envoyer' }}
+    labels={{ title: 'Écrivez-nous', description: 'Ce qui marche, et ce qui gêne.', comment: 'Votre avis', commentPlaceholder: 'Votre avis…', cancel: 'Annuler', submit: 'Envoyer' }}
   >
     <FeedbackButton>Votre avis</FeedbackButton>
   </FeedbackDialog>

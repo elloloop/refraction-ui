@@ -46,14 +46,41 @@ describe('LocationSelector (React SSR)', () => {
     expect(html).toContain('<option value="hi" selected="">')
   })
 
-  it('lays out the two selects in a responsive flex wrapper', () => {
+  it('puts the two side by side where each has room, whatever the window', () => {
     const html = renderToString(React.createElement(LocationSelector, {}))
-    expect(html).toContain('flex flex-col gap-4 sm:flex-row')
+    expect(html).toContain('flex flex-wrap')
+    expect(html.match(/min-w-\[min\(100%,12rem\)\]/g)).toHaveLength(2)
+    expect(html).not.toContain('sm:')
   })
 
   it('appends a custom className to the wrapper', () => {
     const html = renderToString(React.createElement(LocationSelector, { className: 'my-selector' }))
     expect(html).toContain('my-selector')
-    expect(html).toContain('flex flex-col gap-4 sm:flex-row')
+    expect(html).toContain('flex flex-wrap')
+  })
+
+  it('offers your own countries and languages', () => {
+    const html = renderToString(
+      React.createElement(LocationSelector, {
+        countries: [{ code: 'DE', name: 'Deutschland' }],
+        languages: [{ code: 'de', name: 'Deutsch' }],
+        defaultCountry: 'DE',
+        defaultLanguage: 'de',
+      }),
+    )
+    expect(html.match(/<option/g)).toHaveLength(2)
+    expect(html).toContain('<option value="DE" selected="">Deutschland</option>')
+    expect(html).toContain('<option value="de" selected="">Deutsch</option>')
+  })
+
+  it('takes its labels in your own words', () => {
+    const html = renderToString(React.createElement(LocationSelector, { labels: { country: 'Land' } }))
+    expect(html).toContain('>Land</label>')
+    expect(html).toContain('>Language</label>')
+  })
+
+  it('disables both fields', () => {
+    const html = renderToString(React.createElement(LocationSelector, { disabled: true }))
+    expect(html.match(/<select[^>]* disabled=""/g)).toHaveLength(2)
   })
 })

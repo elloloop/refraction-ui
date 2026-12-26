@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../theme/refraction_theme.dart';
 
 /// Lets the arrow keys move scroll views that may hold nothing that takes
@@ -16,6 +17,12 @@ class KeyboardScrollRegion extends StatefulWidget {
   /// the focus is told with what is around the region.
   final String? semanticLabel;
 
+  /// The outline while the region has the focus. The theme's ring by default.
+  final Color? ringColor;
+
+  /// The corners of that outline, where the region has some.
+  final BorderRadius? borderRadius;
+
   /// The region's focus, for an owner that moves focus to it and disposes it.
   final FocusNode? focusNode;
 
@@ -25,6 +32,8 @@ class KeyboardScrollRegion extends StatefulWidget {
     this.vertical,
     this.focusNode,
     this.semanticLabel,
+    this.ringColor,
+    this.borderRadius,
     required this.child,
   });
 
@@ -123,8 +132,12 @@ class _KeyboardScrollRegionState extends State<KeyboardScrollRegion> {
           child: DecoratedBox(
             position: DecorationPosition.foreground,
             decoration: BoxDecoration(
+              borderRadius: widget.borderRadius,
               border: _focusNode.hasPrimaryFocus
-                  ? Border.all(color: context.refractionColors.ring, width: 2)
+                  ? Border.all(
+                      color: widget.ringColor ?? context.refractionColors.ring,
+                      width: context.refractionTheme.focusRingWidth,
+                    )
                   : null,
             ),
             child: widget.child,

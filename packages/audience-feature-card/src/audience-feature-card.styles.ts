@@ -20,6 +20,7 @@ export const audienceFeatureCardTokens: TokenContract = {
     'body-fg': { variable: '--rfr-audience-feature-card-body-fg', fallback: 'hsl(var(--muted-foreground))', description: 'Text of the body' },
     'body-font-size': { variable: '--rfr-audience-feature-card-body-font-size', fallback: 'var(--font-size-sm,0.875rem)', description: 'Text size of the body' },
     'footer-font-size': { variable: '--rfr-audience-feature-card-footer-font-size', fallback: 'var(--font-size-xs,0.75rem)', description: 'Text size of the footer' },
+    'footer-fg': { variable: '--rfr-audience-feature-card-footer-fg', fallback: 'hsl(var(--muted-foreground))', description: 'Text of the footer' },
   },
 }
 
@@ -44,11 +45,11 @@ export const audienceFeatureCardKickerClass =
 
 /** Main title. */
 export const audienceFeatureCardTitleClass =
-  'text-[length:var(--rfr-audience-feature-card-title-font-size,var(--font-size-lg,1.125rem))] [font-weight:var(--rfr-audience-feature-card-title-font-weight,var(--heading-weight,600))] leading-[var(--heading-line-height,1.25)] tracking-[var(--heading-letter-spacing,-0.02em)]'
+  'm-0 text-[length:var(--rfr-audience-feature-card-title-font-size,var(--font-size-lg,1.125rem))] [font-weight:var(--rfr-audience-feature-card-title-font-weight,var(--heading-weight,600))] leading-[var(--heading-line-height,1.25)] tracking-[var(--heading-letter-spacing,-0.02em)]'
 
 /** Body copy. */
 export const audienceFeatureCardBodyClass =
   'mt-1.5 text-[length:var(--rfr-audience-feature-card-body-font-size,var(--font-size-sm,0.875rem))] leading-[var(--line-height-normal,1.5)] text-[color:var(--rfr-audience-feature-card-body-fg,hsl(var(--muted-foreground)))]'
 
 /** Footer area, pushed to the bottom via mt-auto. */
-export const audienceFeatureCardFooterClass = 'mt-auto pt-4 text-[length:var(--rfr-audience-feature-card-footer-font-size,var(--font-size-xs,0.75rem))]'
+export const audienceFeatureCardFooterClass = 'mt-auto pt-4 text-[length:var(--rfr-audience-feature-card-footer-font-size,var(--font-size-xs,0.75rem))] text-[color:var(--rfr-audience-feature-card-footer-fg,hsl(var(--muted-foreground)))]'

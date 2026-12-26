@@ -28,7 +28,11 @@ export const Everything: Story = {
       <Pagination page={5} totalPages={5} />
       <Pagination page={12} totalPages={24} />
       <Pagination page={12} totalPages={24} siblingCount={2} />
+      <Pagination page={12} totalPages={24} boundaryCount={2} />
       <Pagination page={1024} totalPages={2048} />
+      <Pagination page={2} totalPages={5} previousLabel="Newer" nextLabel="Older" />
+      <Pagination page={2} totalPages={5} previousLabel={null} nextLabel={null} />
+      <Pagination page={2} totalPages={5} showControls={false} />
       <Pagination page={3} totalPages={5} disabled />
       <div className="w-64 border-s border-border ps-4">
         <Pagination page={12} totalPages={24} />

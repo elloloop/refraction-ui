@@ -58,8 +58,8 @@ describe('IncomingCallCard (SSR)', () => {
     expect((html.match(/data-icon="video"/g) ?? []).length).toBe(2)
   })
 
-  it('renders context and a custom kind label inside the description', () => {
-    const html = render({ context: 'Design review', kindLabel: 'Appel entrant' })
+  it('says where the call is from and a kind of its own inside the description', () => {
+    const html = render({ detail: 'Design review', kindLabel: 'Appel entrant' })
     const describedBy = attr(html, 'aria-describedby')
     expect(html).toMatch(new RegExp(`id="${describedBy}".*Appel entrant.*Design review`))
     expect(html).not.toContain('Incoming audio call')
@@ -74,9 +74,16 @@ describe('IncomingCallCard (SSR)', () => {
   })
 
   it('renders the avatar image when a source is given', () => {
-    const html = render({ avatarSrc: '/ada.png' })
+    const html = render({ avatarUrl: '/ada.png' })
     expect(html).toContain('src="/ada.png"')
     expect(html).toContain('alt=""')
+  })
+
+  it('still takes the names from before', () => {
+    const html = render({ avatarSrc: '/ada.png', context: 'Design review' })
+    expect(html).toContain('src="/ada.png"')
+    expect(html).toContain('>Design review</span>')
+    expect(render({ avatarSrc: '/old.png', avatarUrl: '/new.png' })).toContain('src="/new.png"')
   })
 
   it('renders no countdown by default', () => {
@@ -94,6 +101,7 @@ describe('IncomingCallCard (SSR)', () => {
   it('accepts a custom countdown label', () => {
     const html = render({ timeoutSeconds: 20, countdownLabel: (s) => `${s}s left` })
     expect(html).toContain('20s left')
+    expect(render({ remaining: 75, countdownLabel: (_, time) => `noch ${time}` })).toContain('noch 1:15')
   })
 
   it('stops ringing once the countdown has expired', () => {

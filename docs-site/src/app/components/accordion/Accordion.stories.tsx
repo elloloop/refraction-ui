@@ -27,7 +27,7 @@ const questions = [
 
 function Questions(props: Omit<AccordionProps, 'children'>) {
   return (
-    <Accordion collapsible {...props}>
+    <Accordion {...props}>
       {questions.map(([value, question, answer]) => (
         <AccordionItem key={value} value={value}>
           <AccordionTrigger>{question}</AccordionTrigger>

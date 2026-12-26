@@ -1,6 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
+
 import '../internal/card_surface.dart';
 import '../internal/code_text.dart';
+import '../internal/even_grid.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
@@ -38,6 +43,9 @@ class RefractionNumberedStepsStyle
   /// The room inside a card.
   final EdgeInsetsGeometry? padding;
 
+  /// The room between two cards. Defaults to 20.
+  final double? gap;
+
   /// The least width of a card. With less there are fewer columns.
   final double? minCardWidth;
 
@@ -68,6 +76,7 @@ class RefractionNumberedStepsStyle
     this.borderRadius,
     this.shadow,
     this.padding,
+    this.gap,
     this.minCardWidth,
     this.ordinalColor,
     this.ordinalStyle,
@@ -87,6 +96,7 @@ class RefractionNumberedStepsStyle
       borderRadius: borderRadius ?? other.borderRadius,
       shadow: shadow ?? other.shadow,
       padding: padding ?? other.padding,
+      gap: gap ?? other.gap,
       minCardWidth: minCardWidth ?? other.minCardWidth,
       ordinalColor: ordinalColor ?? other.ordinalColor,
       ordinalStyle: other.ordinalStyle?.merge(ordinalStyle) ?? ordinalStyle,
@@ -109,11 +119,20 @@ class RefractionNumberedSteps extends StatelessWidget {
   final List<RefractionNumberedStepItem> items;
 
   /// Number of columns. Defaults to auto calculation clamped between 2 and 5.
-  /// There are fewer where the cards would get too narrow.
+  /// There are fewer where the cards would get too narrow, and then as many as
+  /// fill the rows best: four steps become two and two, not three and one.
   final int? columns;
 
-  /// Spacing between steps. Defaults to 24.0.
-  final double gap;
+  /// The room between two cards, before that of [style].
+  @Deprecated('Use RefractionNumberedStepsStyle.gap')
+  final double? gap;
+
+  /// The level the titles have as headings, from 1 to 6, so that a screen
+  /// reader can go from one to the next. Without one they are no headings.
+  final int? headingLevel;
+
+  /// What a screen reader calls the list of steps.
+  final String? semanticLabel;
 
   /// The look of these steps, before the theme's own numbered steps style.
   final RefractionNumberedStepsStyle? style;
@@ -123,45 +142,57 @@ class RefractionNumberedSteps extends StatelessWidget {
     super.key,
     required this.items,
     this.columns,
-    this.gap = 24.0,
+    @Deprecated('Use RefractionNumberedStepsStyle.gap') this.gap,
+    this.headingLevel,
+    this.semanticLabel,
     this.style,
-  });
+  }) : assert(
+         headingLevel == null || (headingLevel >= 1 && headingLevel <= 6),
+         'headingLevel must be from 1 to 6',
+       );
+
+  /// The number of columns to go down to where [columns] do not fit: the one
+  /// that leaves the fewest places empty, and of two such the larger.
+  static int _fewerColumns(int count, int columns) {
+    int empty(int cols) => (cols - count % cols) % cols;
+    var best = math.max(1, columns - 1);
+    for (var cols = best - 1; cols >= 2; cols--) {
+      if (empty(cols) < empty(best)) best = cols;
+    }
+    return best;
+  }
 
   @override
   Widget build(BuildContext context) {
     final style = RefractionComponentStyle.resolve(context, this.style);
     final wanted = columns ?? items.length.clamp(2, 5);
-    final least = (style?.minCardWidth ?? 192) + gap;
+    // ignore: deprecated_member_use_from_same_package
+    final gap = this.gap ?? style?.gap ?? 20;
+    final minWidth = style?.minCardWidth ?? 192;
 
     return Semantics(
       container: true,
       explicitChildNodes: true,
-      label: 'Numbered steps',
+      role: SemanticsRole.list,
+      label: semanticLabel,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final cols = ((constraints.maxWidth + gap) / least)
-              .clamp(1, wanted)
-              .floor();
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            spacing: gap,
+          final fit = columnsThatFit(
+            constraints.maxWidth,
+            columns: wanted,
+            minWidth: minWidth,
+            gap: gap,
+          );
+          return EvenGrid(
+            columns: fit == wanted
+                ? wanted
+                : math.min(fit, _fewerColumns(items.length, wanted)),
+            minWidth: minWidth,
+            columnGap: gap,
+            rowGap: gap,
             children: [
-              for (var row = 0; row < items.length; row += cols)
-                // The cards of a row are as high as the highest one.
-                IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: gap,
-                    children: [
-                      for (var index = row; index < row + cols; index++)
-                        Expanded(
-                          child: index < items.length
-                              ? _card(context, index, style)
-                              : const SizedBox.shrink(),
-                        ),
-                    ],
-                  ),
-                ),
+              for (var index = 0; index < items.length; index++)
+                _card(context, index, style),
             ],
           );
         },
@@ -186,9 +217,9 @@ class RefractionNumberedSteps extends StatelessWidget {
 
     return Semantics(
       container: true,
-      label: 'Step $ordinal',
+      role: SemanticsRole.listItem,
       child: Container(
-        padding: style?.padding ?? EdgeInsets.all(data.spacingLg * 1.25),
+        padding: style?.padding ?? EdgeInsets.all(data.cardPadding / 1.2),
         decoration: cardSurface(
           data,
           background: style?.background,
@@ -208,13 +239,19 @@ class RefractionNumberedSteps extends StatelessWidget {
                   .merge(style?.ordinalStyle)
                   .copyWith(color: style?.ordinalColor ?? colors.primaryText),
             ),
-            SizedBox(height: data.spacingSm),
+            SizedBox(height: data.spacingMd),
             DefaultTextStyle(
               style: body
                   .copyWith(fontWeight: FontWeight.w600)
                   .merge(style?.titleStyle)
                   .copyWith(color: style?.titleColor ?? colors.cardForeground),
-              child: item.title,
+              child: headingLevel == null
+                  ? item.title
+                  : Semantics(
+                      header: true,
+                      headingLevel: headingLevel,
+                      child: item.title,
+                    ),
             ),
             SizedBox(height: data.spacingXs),
             DefaultTextStyle(

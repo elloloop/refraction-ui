@@ -5,6 +5,7 @@ import {
   Form,
   FormControl,
   FormDescription,
+  FormError,
   FormField,
   FormItem,
   FormLabel,
@@ -125,9 +126,8 @@ function ContactExample() {
   )
 }
 
-/** One field that is wrong from the start, so that its error shows; correct it and the error goes. */
+/** One field that is wrong from the start, so that its error shows; correct it, and the server refuses the form. */
 function ValidationExample() {
-  const [saved, setSaved] = React.useState('')
   const form = useForm({ mode: 'onChange', defaultValues: { email: 'ada.example.com' } })
   const { trigger } = form
 
@@ -140,7 +140,9 @@ function ValidationExample() {
       <Form {...form}>
         <form
           noValidate
-          onSubmit={form.handleSubmit((values) => setSaved(values.email))}
+          onSubmit={form.handleSubmit(() =>
+            form.setError('root', { type: 'server', message: 'We could not save it. Try again in a minute.' }),
+          )}
           className="grid max-w-sm gap-5"
         >
           <FormField
@@ -148,7 +150,7 @@ function ValidationExample() {
             name="email"
             rules={emailRules}
             render={({ field }) => (
-              <FormItem>
+              <FormItem required>
                 <FormLabel>Email</FormLabel>
                 <FormControl>
                   <Input type="email" autoComplete="email" {...field} />
@@ -158,11 +160,9 @@ function ValidationExample() {
               </FormItem>
             )}
           />
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <FormError />
+          <div>
             <Button type="submit">Save</Button>
-            <p role="status" className="text-sm text-muted-foreground">
-              {saved ? `Saved ${saved}.` : ''}
-            </p>
           </div>
         </form>
       </Form>

@@ -27,6 +27,16 @@ const asSheet = (open: boolean) => (
   </Popover>
 )
 
+/** It lines up with the start of its trigger, stays at a press outside, and leaves the focus alone. */
+const staying = (
+  <Popover closeOnPressOutside={false} focusOnOpen={false} returnFocus={false}>
+    <PopoverTrigger className="rounded-md border px-3">Notes</PopoverTrigger>
+    <PopoverContent aria-label="Notes" align="start" sideOffset={20}>
+      <PopoverClose>Hide</PopoverClose>
+    </PopoverContent>
+  </Popover>
+)
+
 const pair = (example: typeof popover, open: boolean): Pair => ({
   react: example(open),
   astro: example(open),
@@ -41,3 +51,5 @@ export const closed = pair(popover, false)
 export const sheet = pair(asSheet, true)
 
 export const closedSheet = pair(asSheet, false)
+
+export const closedStaying = pair(() => staying, false)

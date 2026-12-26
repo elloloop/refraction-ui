@@ -1,5 +1,6 @@
 import { cva } from '@refraction-ui/shared'
 import type { TokenContract } from '@refraction-ui/shared'
+import { iconButtonTooltipClass, iconButtonTooltipTriggerClass } from '@refraction-ui/icon-button'
 
 /**
  * Every custom property a split button reads on top of Button's own
@@ -96,6 +97,12 @@ export const splitButtonHitAreaVariants = cva({
     },
   },
 })
+
+/** Around the caret, for the tooltip with its name. Takes no part in the layout. */
+export const splitButtonTooltipTriggerClass = iconButtonTooltipTriggerClass
+
+/** That tooltip, the one an icon button has. */
+export const splitButtonTooltipClass = iconButtonTooltipClass
 
 /** The default chevron glyph. */
 export const splitButtonCaretClass =

@@ -51,13 +51,13 @@ const parts = connectParts((await Astro.slots.render('default')) ?? '', {
         if (!root.contains(event.target as Node)) setOpen(false)
       }
 
-      function setOpen(open: boolean) {
+      function setOpen(open: boolean, fromEnd = false) {
         if (open === !list!.hidden || trigger!.disabled) return
         for (const part of [trigger!, list!]) part.setAttribute('data-state', open ? 'open' : 'closed')
         trigger!.setAttribute('aria-expanded', String(open))
         list!.hidden = !open
         detach?.()
-        detach = open ? openList(list!, trigger, () => setOpen(false)) : undefined
+        detach = open ? openList(list!, trigger, () => setOpen(false), { fromEnd }) : undefined
         if (open) document.addEventListener('pointerdown', onPointerDown)
         else document.removeEventListener('pointerdown', onPointerDown)
       }
@@ -98,7 +98,10 @@ const parts = connectParts((await Astro.slots.render('default')) ?? '', {
           setOpen(false)
         } else if (['ArrowDown', 'ArrowUp'].includes(event.key) && list.hidden) {
           event.preventDefault()
-          setOpen(true)
+          setOpen(true, event.key === 'ArrowUp')
+        } else if (event.key === 'Enter' && event.repeat) {
+          // The key that opened the list is often still down.
+          event.preventDefault()
         }
       })
 
@@ -111,7 +114,7 @@ const parts = connectParts((await Astro.slots.render('default')) ?? '', {
         const item = (event.target as Element).closest<HTMLElement>('[data-rfr-select-item]')
         if (!item || !['Enter', ' '].includes(event.key)) return
         event.preventDefault()
-        choose(item)
+        if (!event.repeat) choose(item)
       })
     })
   }

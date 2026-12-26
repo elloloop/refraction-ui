@@ -204,6 +204,165 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('an arrow key of a shortcut does not move the node', (
+    tester,
+  ) async {
+    Offset? moved;
+    await tester.pumpWidget(
+      buildTestApp(
+        RefractionFlowEditor(
+          nodes: const [FlowNode(id: 'a', x: 48, y: 48, label: 'Node')],
+          edges: const [],
+          showControls: false,
+          onNodeMove: (id, x, y) => moved = Offset(x, y),
+        ),
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    expect(moved, isNull);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    expect(moved, const Offset(40, 48));
+  });
+
+  testWidgets('in a page that scrolls its size says how high it is', (
+    tester,
+  ) async {
+    Future<double> height(
+      RefractionFlowEditorSize size, [
+      RefractionFlowEditorStyle? style,
+    ]) async {
+      await tester.pumpWidget(
+        buildTestApp(
+          SingleChildScrollView(
+            child: RefractionFlowEditor(
+              nodes: nodes,
+              edges: edges,
+              size: size,
+              style: style,
+            ),
+          ),
+        ),
+      );
+      return tester.getSize(find.byType(RefractionFlowEditor)).height;
+    }
+
+    expect(await height(RefractionFlowEditorSize.sm), 256);
+    expect(await height(RefractionFlowEditorSize.md), 384);
+    expect(await height(RefractionFlowEditorSize.lg), 512);
+    const style = RefractionFlowEditorStyle(heightMd: 300);
+    expect(await height(RefractionFlowEditorSize.md, style), 300);
+    expect(await height(RefractionFlowEditorSize.sm, style), 256);
+  });
+
+  testWidgets('the owner can hold the zoom and the place of the canvas', (
+    tester,
+  ) async {
+    CanvasTransform? wanted;
+    Future<void> show(double zoom) => tester.pumpWidget(
+      buildTestApp(
+        RefractionFlowEditor(
+          nodes: nodes,
+          edges: edges,
+          zoom: zoom,
+          x: 0,
+          y: 0,
+          onTransformChange: (next) => wanted = next,
+        ),
+      ),
+    );
+    double width() => tester
+        .getRect(
+          find
+              .ancestor(
+                of: find.text('Node A'),
+                matching: find.byType(AnimatedContainer),
+              )
+              .first,
+        )
+        .width;
+
+    await show(1);
+    final before = width();
+    await tester.tap(find.byIcon(Icons.add));
+    await tester.pump();
+    expect(wanted!.zoom, 1.25);
+    expect(width(), before);
+    await show(2);
+    expect(width(), before * 2);
+  });
+
+  testWidgets('the editor and its zoom buttons have names, in your words', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      buildTestApp(RefractionFlowEditor(nodes: nodes, edges: edges)),
+    );
+    expect(find.bySemanticsLabel('Flow editor'), findsOneWidget);
+    await tester.pumpWidget(
+      buildTestApp(
+        RefractionFlowEditor(
+          nodes: nodes,
+          edges: edges,
+          semanticLabel: 'Ablauf',
+          labels: const RefractionInfiniteCanvasLabels(zoomIn: 'Vergrößern'),
+        ),
+      ),
+    );
+    expect(find.bySemanticsLabel('Ablauf'), findsOneWidget);
+    expect(find.bySemanticsLabel('Vergrößern'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('the old shadow of a raised node still counts for both', (
+    tester,
+  ) async {
+    const old = [BoxShadow(color: Color(0xFF112233), blurRadius: 5)];
+    const own = [BoxShadow(color: Color(0xFF445566), blurRadius: 6)];
+    Future<List<BoxShadow>?> shadow(RefractionFlowEditorStyle style) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(
+        buildTestApp(
+          RefractionFlowEditor(
+            nodes: nodes,
+            edges: edges,
+            selectedId: '1',
+            style: style,
+          ),
+        ),
+      );
+      final box = tester.widget<AnimatedContainer>(
+        find
+            .ancestor(
+              of: find.text('Node A'),
+              matching: find.byType(AnimatedContainer),
+            )
+            .first,
+      );
+      return (box.decoration! as BoxDecoration).boxShadow;
+    }
+
+    expect(
+      // ignore: deprecated_member_use_from_same_package
+      await shadow(const RefractionFlowEditorStyle(nodeShadowRaised: old)),
+      containsAll(old),
+    );
+    expect(
+      await shadow(
+        const RefractionFlowEditorStyle(
+          // ignore: deprecated_member_use_from_same_package
+          nodeShadowRaised: old,
+          nodeShadowSelected: own,
+        ),
+      ),
+      allOf(containsAll(own), isNot(containsAll(old))),
+    );
+  });
+
   testWidgets('a style beats the theme style, which beats the tokens', (
     tester,
   ) async {

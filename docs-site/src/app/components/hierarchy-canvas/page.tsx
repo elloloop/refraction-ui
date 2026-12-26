@@ -13,7 +13,8 @@ const props = [
   {
     name: 'orientation',
     type: "'vertical' | 'horizontal'",
-    description: 'Whether the tree grows downwards or to the side.',
+    default: "'vertical'",
+    description: 'Whether the tree grows downwards or to the side, which is to the left on a page read from the right.',
   },
   {
     name: 'renderItem',
@@ -31,6 +32,12 @@ const props = [
     type: 'Partial<HierarchyGeometry>',
     description:
       'Sizes in pixels: `width` (248) and `height` (164) of a card, `siblingGap` (24), `levelGap` (64), `padding` (24), and `cornerRadius` (8) of the lines.',
+  },
+  {
+    name: 'levelLabel',
+    type: '(level: number) => string',
+    default: "Level 1, Level 2, …",
+    description: 'What a screen reader says after a card, from its level, for another language.',
   },
   {
     name: 'className',
@@ -120,7 +127,10 @@ export default function HierarchyCanvasPage() {
             <code className="text-xs bg-muted px-1 rounded-sm">{'tabIndex={-1}'}</code> when your own code moves the
             focus between the cards.
           </li>
-          <li>Screen readers and the Tab key meet the cards in the order of the items. The lines are not read out.</li>
+          <li>
+            Screen readers and the Tab key meet the cards in the order of the items, each with its level. The lines are
+            not read out.
+          </li>
           <li>When the tree changes, the card that has the focus stays in view. Without one, the first root does.</li>
           <li>Choose cards large enough for longer words and larger text.</li>
         </ul>

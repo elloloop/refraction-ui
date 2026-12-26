@@ -90,7 +90,8 @@ const brandCode = `/* Once for the whole app, or on any element around the bar. 
   --rfr-pinned-bar-bg: hsl(var(--primary-soft));
   --rfr-pinned-bar-accent-border-width: 4px;
   --rfr-pinned-bar-icon-fg: hsl(var(--primary-text));
-  --rfr-pinned-bar-bg-hover: hsl(var(--accent));
+  --rfr-pinned-bar-bg-hover: hsl(var(--primary) / 0.12);
+  --rfr-pinned-bar-fg-hover: hsl(var(--primary-soft-foreground));
   --rfr-pinned-bar-text-font-size: 0.8125rem;
 }`
 
@@ -136,7 +137,8 @@ export default function PinnedBarPage() {
         <p className="text-sm text-muted-foreground">
           Next on the last pin goes back to the first. Pressing the message calls{' '}
           <code className={code}>onOpen</code>, so you can jump to it, and the list button calls{' '}
-          <code className={code}>onOpenList</code>.
+          <code className={code}>onOpenList</code>. Where they would leave the message too little room, the
+          buttons go under it.
         </p>
         <PinnedBarExamples section="basic" />
       </section>

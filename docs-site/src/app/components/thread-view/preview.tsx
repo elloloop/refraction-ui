@@ -11,6 +11,8 @@ export default function Preview() {
     <div className="w-full rounded-[var(--card-radius,var(--radius))] border border-border bg-card p-3">
       <ThreadView
         currentUserId="u1"
+        onReact={() => {}}
+        onReply={() => {}}
         messages={[
           {
             id: 'm1',

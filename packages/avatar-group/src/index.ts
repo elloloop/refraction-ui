@@ -7,6 +7,7 @@ export {
   type AvatarGroupProps,
   type AvatarGroupAPI,
   type AvatarUser,
+  type AvatarShape,
   type AvatarSize,
   type PresenceStatus,
 } from './avatar-group.js'

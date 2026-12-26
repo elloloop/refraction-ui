@@ -105,7 +105,7 @@ void main() {
     await tester.pumpWidget(
       styled(const RefractionSectionHead(title: Text('Start here'))),
     );
-    expect(styleOf(tester, 'Start here').fontSize, 32);
+    expect(styleOf(tester, 'Start here').fontSize, 36);
 
     const themed = RefractionSectionHeadStyle(
       titleStyle: TextStyle(fontSize: 40, letterSpacing: 1),
@@ -128,6 +128,29 @@ void main() {
     );
     expect(styleOf(tester, 'Start here').fontSize, 48);
     expect(styleOf(tester, 'Start here').letterSpacing, 1);
+  });
+
+  testWidgets('its title is larger in a wide window', (tester) async {
+    const head = RefractionSectionHead(
+      title: Text('Start here'),
+      style: RefractionSectionHeadStyle(
+        wideTitleStyle: TextStyle(letterSpacing: 3),
+      ),
+    );
+    Future<TextStyle> at(double width) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = Size(width, 600);
+      await tester.pumpWidget(styled(head));
+      return styleOf(tester, 'Start here');
+    }
+
+    addTearDown(tester.view.reset);
+    final narrow = await at(639);
+    expect(narrow.fontSize, 30);
+    expect(narrow.letterSpacing, isNot(3));
+    final wide = await at(640);
+    expect((wide.fontSize, wide.letterSpacing), (36, 3));
   });
 
   testWidgets('its title is a heading', (tester) async {

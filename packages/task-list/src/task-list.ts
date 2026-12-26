@@ -47,7 +47,7 @@ const ISO_DAY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
 
 /**
  * Days ahead within which an upcoming date still reads relatively ("in 4d")
- * rather than as a calendar date. Matches the Flutter `RefractionDueDates`.
+ * rather than as a calendar date.
  */
 export const TASK_DUE_RELATIVE_HORIZON_DAYS = 6
 

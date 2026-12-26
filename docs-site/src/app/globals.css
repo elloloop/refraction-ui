@@ -100,6 +100,7 @@
   --placeholder: 240 4% 47%;
   --surface-subtle: 240 5% 97%;
   --border-subtle: 240 6% 95%;
+  --overlay: 240 10% 10%;
   --positive: 142 71% 31%;
   --positive-foreground: 0 0% 100%;
   --caution: 38 92% 50%;
@@ -107,9 +108,9 @@
   --done: 217 91% 53%;
 
   /* Typography */
-  --font-sans: 'Inter', system-ui, sans-serif;
-  --font-heading: 'Inter', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-heading: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-size-xs: 0.75rem;
   --font-size-sm: 0.875rem;
   --font-size-base: 1rem;
@@ -322,6 +323,8 @@
   --sidebar-accent-foreground: 250 60% 80%;
   --sidebar-border: 240 5% 16%;
   --sidebar-ring: 250 50% 65%;
+  --overlay-opacity: 0.65;
+  --glass-bg: rgba(20, 20, 24, 0.7);
 
   /* Extended semantic roles (issue #485) — dark mode */
   --primary-hover: 250 50% 71%;
@@ -336,6 +339,7 @@
   --placeholder: 240 5% 51%;
   --surface-subtle: 240 10% 6%;
   --border-subtle: 240 5% 13%;
+  --overlay: 240 10% 4%;
   --positive: 142 71% 45%;
   --positive-foreground: 240 10% 10%;
   --caution: 38 92% 50%;

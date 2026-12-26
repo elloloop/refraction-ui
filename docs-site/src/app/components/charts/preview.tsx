@@ -72,7 +72,7 @@ export default function Preview() {
       </Panel>
       <Panel title="Orders" figure="+18%" className="hidden @md:block">
         <Chart width={292} height={126} margin={{ top: 10, right: 8, bottom: 24, left: 8 }} aria-label="Orders by month">
-          <Line data={orders} x={(d) => d.month} y={(d) => d.value} stroke="hsl(var(--chart-4))" strokeWidth={2.5} />
+          <Line data={orders} x={(d) => d.month} y={(d) => d.value} stroke="hsl(var(--chart-4))" strokeWidth={2.5} area />
           <Circles
             data={orders}
             cx={(d) => d.month}

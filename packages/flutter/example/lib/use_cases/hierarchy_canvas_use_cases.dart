@@ -23,9 +23,13 @@ Widget _person(BuildContext context, String id) => DecoratedBox(
     border: Border.all(color: context.refractionColors.border),
   ),
   child: Center(
-    child: Text(
-      _names[id]!,
-      style: context.refractionTheme.textStyle.copyWith(fontSize: 14),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Text(
+        _names[id]!,
+        textAlign: TextAlign.center,
+        style: context.refractionTheme.textStyle.copyWith(fontSize: 14),
+      ),
     ),
   ),
 );

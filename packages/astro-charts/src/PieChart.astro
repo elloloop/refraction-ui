@@ -15,15 +15,38 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   height?: number
   /** Slice colors (default: the theme's chart colors) */
   colors?: string[]
+  /**
+   * Radius of a hole in the middle, in px, which makes a ring of the pie. In a
+   * narrower container it shrinks with the pie.
+   */
+  holeRadius?: number
   /** What each slice stands for. It is said with its value. */
   labels?: string[]
   /** What a value says beside its slice and to a screen reader. */
   formatValue?: (value: number) => string
 }
 
-const { values, width = 300, height = 300, colors, labels, formatValue = formatChartValue, ...props } = Astro.props
+const {
+  values,
+  width = 300,
+  height = 300,
+  colors,
+  holeRadius,
+  labels,
+  formatValue = formatChartValue,
+  ...props
+} = Astro.props
 
-const part: ChartPart = { kind: 'pie', values, labels, texts: values.map((value) => formatValue(value)), width, height, colors }
+const part: ChartPart = {
+  kind: 'pie',
+  values,
+  labels,
+  texts: values.map((value) => formatValue(value)),
+  width,
+  height,
+  colors,
+  holeRadius,
+}
 ---
 
 <ChartSvg

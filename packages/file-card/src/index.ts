@@ -48,6 +48,7 @@ export {
   fileCardBodyClass,
   fileCardOpenControlClass,
   fileCardNameClass,
+  fileCardNameTextClass,
   fileCardDetailsClass,
   fileCardMetaClass,
   fileCardStatusVariants,

@@ -34,7 +34,7 @@ const hookReturn = [
   {
     name: 'emit',
     type: '(emoji: string, options?: { id?: string; lane?: number }) => void',
-    description: 'Sends a reaction up its lane, the first one unless you say which, and removes it when it has faded.',
+    description: 'Sends a reaction up its lane, the first one unless you say which, and removes it when it has faded. Give it the `id` that your app has for it, and one that arrives twice is shown once.',
   },
   {
     name: 'clear',

@@ -9,6 +9,7 @@ export const tableTokens: TokenContract = {
     'font-size': { variable: '--rfr-table-font-size', fallback: 'var(--font-size-sm,0.875rem)', description: 'Text size of the cells' },
     border: { variable: '--rfr-table-border', fallback: 'hsl(var(--border-subtle,var(--border)))', description: 'Lines between the rows and under the header' },
     'border-width': { variable: '--rfr-table-border-width', fallback: 'max(1px,var(--border-width,1px))', description: 'Width of the lines' },
+    'row-bg-selected': { variable: '--rfr-table-row-bg-selected', fallback: 'hsl(var(--muted))', description: 'Fill of a selected row' },
     ring: { variable: '--rfr-table-ring', fallback: 'hsl(var(--ring))', description: 'Focus ring of a table that scrolls sideways' },
     'padding-x': { variable: '--rfr-table-padding-x', fallback: '0.75rem', description: 'Room left and right in a cell' },
     'padding-y': { variable: '--rfr-table-padding-y', fallback: '0.625rem', description: 'Room above and below in a cell' },
@@ -25,6 +26,7 @@ export const tableTokens: TokenContract = {
     'caption-fg': { variable: '--rfr-table-caption-fg', fallback: 'hsl(var(--muted-foreground))', description: 'Text of the caption' },
     'caption-font-size': { variable: '--rfr-table-caption-font-size', fallback: 'var(--font-size-xs,0.75rem)', description: 'Text size of the caption' },
     'caption-gap': { variable: '--rfr-table-caption-gap', fallback: '0.75rem', description: 'Room between the last row and the caption' },
+    'caption-align': { variable: '--rfr-table-caption-align', fallback: 'center', description: 'Where the caption stands: `start`, `center` or `end`' },
   },
 }
 
@@ -52,11 +54,25 @@ export const tableRootVariants = cva({
 
 /** Caption under the table. */
 export const tableCaptionClass =
-  'px-[var(--rfr-table-padding-x,0.75rem)] pt-[var(--rfr-table-caption-gap,0.75rem)] text-[color:var(--rfr-table-caption-fg,hsl(var(--muted-foreground)))] text-[length:var(--rfr-table-caption-font-size,var(--font-size-xs,0.75rem))] leading-[calc(1/0.75)]'
+  '[text-align:var(--rfr-table-caption-align,center)] px-[var(--rfr-table-padding-x,0.75rem)] pt-[var(--rfr-table-caption-gap,0.75rem)] text-[color:var(--rfr-table-caption-fg,hsl(var(--muted-foreground)))] text-[length:var(--rfr-table-caption-font-size,var(--font-size-xs,0.75rem))] leading-[calc(1/0.75)]'
 
 /** Body rows: a hairline between rows, none after the last. */
 export const tableRowClass =
   'border-b-[length:var(--rfr-table-border-width,max(1px,var(--border-width,1px)))] border-[color:var(--rfr-table-border,hsl(var(--border-subtle,var(--border))))] last:border-b-0'
+
+/** A body row. `selected` fills it. */
+export const tableRowVariants = cva({
+  base: tableRowClass,
+  variants: {
+    selected: {
+      true: 'bg-[var(--rfr-table-row-bg-selected,hsl(var(--muted)))]',
+      false: '',
+    },
+  },
+  defaultVariants: {
+    selected: 'false',
+  },
+})
 
 const align = {
   start: 'text-start',

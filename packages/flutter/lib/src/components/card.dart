@@ -1,12 +1,55 @@
 import 'package:flutter/material.dart';
+
 import '../internal/at_most_wide.dart';
 import '../internal/card_surface.dart';
+import '../internal/focus_ring.dart';
+import '../internal/pressable.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import '../theme/refraction_theme_data.dart';
+
+/// The tone of a [RefractionCard].
+enum RefractionCardVariant {
+  /// Raised from the page.
+  standard,
+
+  /// Lies flat on the page, for content that matters less.
+  subtle,
+
+  /// Tinted in the brand's second accent, [RefractionColors.tertiarySoft].
+  tertiary,
+}
+
+/// The room inside a [RefractionCard] that has no parts of its own.
+enum RefractionCardPadding {
+  /// None: the header, the content and the footer each bring theirs.
+  none,
+
+  /// The card style's `padding`, or the theme's
+  /// [RefractionThemeData.cardPadding].
+  standard,
+
+  /// The card style's `compactPadding`, or the theme's
+  /// [RefractionThemeData.spacingLg].
+  compact,
+}
+
+/// The text size of a [RefractionCardTitle], whatever its heading level.
+enum RefractionCardTitleSize {
+  /// Four fifths of the theme's title: 16 in the default theme.
+  sm,
+
+  /// The theme's title: 20 in the default theme.
+  standard,
+
+  /// Six fifths of the theme's title: 24 in the default theme.
+  lg,
+}
 
 /// The look of a [RefractionCard] and the parts inside it, down to the pixel.
 ///
-/// What a field leaves out comes from the theme's tokens.
+/// What a field leaves out comes from the theme's tokens. [variants] corrects
+/// single variants, and wins over the fields beside it.
 ///
 /// ```dart
 /// RefractionCard(
@@ -37,14 +80,49 @@ class RefractionCardStyle
   /// The shadows under the fill.
   final List<BoxShadow>? shadow;
 
-  /// The room inside the header, the content and the footer.
+  /// The fill under the pointer, of a card that can be pressed.
+  final Color? hoverBackground;
+
+  /// The outline under the pointer, of a card that can be pressed.
+  final Color? hoverBorderColor;
+
+  /// The shadows under the pointer, of a card that can be pressed.
+  final List<BoxShadow>? hoverShadow;
+
+  /// The ring around a card that can be pressed and has the keyboard's focus.
+  final Color? focusRingColor;
+
+  /// How long the change under the pointer takes.
+  final Duration? duration;
+
+  /// The room inside the header, the content and the footer, and inside a card
+  /// with [RefractionCardPadding.standard].
   final double? padding;
 
-  /// The title, on top of the theme's title.
+  /// The room inside a card with [RefractionCardPadding.compact].
+  final double? compactPadding;
+
+  /// The room between the children of a header.
+  final double? headerGap;
+
+  /// The room between the children of a footer.
+  final double? footerGap;
+
+  /// The title, on top of the theme's title. Its font size is that of
+  /// [RefractionCardTitleSize.standard].
   final TextStyle? titleStyle;
+
+  /// The title with [RefractionCardTitleSize.sm], on top of [titleStyle].
+  final TextStyle? titleStyleSm;
+
+  /// The title with [RefractionCardTitleSize.lg], on top of [titleStyle].
+  final TextStyle? titleStyleLg;
 
   /// The description, on top of the theme's body text.
   final TextStyle? descriptionStyle;
+
+  /// Corrections for single variants.
+  final Map<RefractionCardVariant, RefractionCardStyle> variants;
 
   /// Creates a style. Everything is optional.
   const RefractionCardStyle({
@@ -54,9 +132,20 @@ class RefractionCardStyle
     this.borderWidth,
     this.borderRadius,
     this.shadow,
+    this.hoverBackground,
+    this.hoverBorderColor,
+    this.hoverShadow,
+    this.focusRingColor,
+    this.duration,
     this.padding,
+    this.compactPadding,
+    this.headerGap,
+    this.footerGap,
     this.titleStyle,
+    this.titleStyleSm,
+    this.titleStyleLg,
     this.descriptionStyle,
+    this.variants = const {},
   });
 
   @override
@@ -69,71 +158,174 @@ class RefractionCardStyle
       borderWidth: borderWidth ?? other.borderWidth,
       borderRadius: borderRadius ?? other.borderRadius,
       shadow: shadow ?? other.shadow,
+      hoverBackground: hoverBackground ?? other.hoverBackground,
+      hoverBorderColor: hoverBorderColor ?? other.hoverBorderColor,
+      hoverShadow: hoverShadow ?? other.hoverShadow,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+      duration: duration ?? other.duration,
       padding: padding ?? other.padding,
+      compactPadding: compactPadding ?? other.compactPadding,
+      headerGap: headerGap ?? other.headerGap,
+      footerGap: footerGap ?? other.footerGap,
       titleStyle: other.titleStyle?.merge(titleStyle) ?? titleStyle,
+      titleStyleSm: other.titleStyleSm?.merge(titleStyleSm) ?? titleStyleSm,
+      titleStyleLg: other.titleStyleLg?.merge(titleStyleLg) ?? titleStyleLg,
       descriptionStyle:
           other.descriptionStyle?.merge(descriptionStyle) ?? descriptionStyle,
+      variants: variants.isEmpty ? other.variants : variants,
     );
   }
 
-  /// The style for a part of a card: the one of the card around it, before
-  /// the theme's.
-  static RefractionCardStyle? _of(BuildContext context) =>
-      RefractionComponentStyle.resolve<RefractionCardStyle>(
-        context,
-        context.dependOnInheritedWidgetOfExactType<_CardScope>()?.style,
-      );
+  /// The style of a card with [variant]: its corrections, then the fields that
+  /// hold for every card.
+  RefractionCardStyle of(RefractionCardVariant variant) =>
+      variants[variant]?.merge(this) ?? this;
+
+  /// The style of one card in [context], with [own] before the theme's.
+  static RefractionCardStyle? resolve(
+    BuildContext context,
+    RefractionCardStyle? own,
+    RefractionCardVariant variant,
+  ) {
+    final themed = RefractionTheme.of(context).data
+        .componentStyle<RefractionCardStyle>()
+        ?.of(variant);
+    return own?.of(variant).merge(themed) ?? themed;
+  }
 }
 
-/// Hands a card's own style to the parts inside it.
+/// Tells the parts inside a card about it.
 class _CardScope extends InheritedWidget {
+  /// The card's own style.
   final RefractionCardStyle? style;
 
-  const _CardScope({required this.style, required super.child});
+  final RefractionCardVariant variant;
+
+  /// Whether this is the first part of its card: nothing above it leaves room.
+  final bool first;
+
+  const _CardScope({
+    required this.style,
+    required this.variant,
+    this.first = false,
+    required super.child,
+  });
+
+  static _CardScope? _of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_CardScope>();
+
+  /// The tone of the card around [context].
+  static RefractionCardVariant variantOf(BuildContext context) =>
+      _of(context)?.variant ?? RefractionCardVariant.standard;
+
+  /// The style of the card around [context], before the theme's.
+  static RefractionCardStyle? styleOf(BuildContext context) =>
+      RefractionCardStyle.resolve(
+        context,
+        _of(context)?.style,
+        variantOf(context),
+      );
+
+  /// The room around a content or a footer. The header above leaves the room
+  /// at the top; one that comes first leaves its own.
+  static EdgeInsets roomOf(BuildContext context) {
+    final room =
+        styleOf(context)?.padding ?? context.refractionTheme.cardPadding;
+    final first = _of(context)?.first ?? false;
+    return EdgeInsets.fromLTRB(room, first ? room : 0, room, room);
+  }
 
   @override
-  bool updateShouldNotify(_CardScope old) => style != old.style;
+  bool updateShouldNotify(_CardScope old) =>
+      style != old.style || variant != old.variant || first != old.first;
+}
+
+/// The colors and shadows of a card without a style.
+({
+  Color background,
+  Color foreground,
+  Color description,
+  Color border,
+  List<BoxShadow>? shadow,
+})
+_tone(RefractionThemeData theme, RefractionCardVariant variant) {
+  final colors = theme.colors;
+  return switch (variant) {
+    RefractionCardVariant.standard => (
+      background: colors.card,
+      foreground: colors.cardForeground,
+      description: colors.mutedForeground,
+      border: colors.border,
+      shadow: theme.cardShadow,
+    ),
+    RefractionCardVariant.subtle => (
+      background: colors.surfaceSubtle,
+      foreground: colors.cardForeground,
+      description: colors.mutedForeground,
+      border: colors.border,
+      shadow: const [],
+    ),
+    // Grey text turns muddy on a tint, so the description takes the tint's
+    // own ink.
+    RefractionCardVariant.tertiary => (
+      background: colors.tertiarySoft,
+      foreground: colors.tertiarySoftForeground,
+      description: colors.tertiarySoftForeground,
+      border: Colors.transparent,
+      shadow: const [],
+    ),
+  };
 }
 
 /// A bordered surface that groups related content.
 ///
-/// A [RefractionCard] is a passive container: pair it with the dedicated
-/// section widgets — [RefractionCardHeader], [RefractionCardTitle],
-/// [RefractionCardDescription], [RefractionCardContent], and
-/// [RefractionCardFooter] — to compose a fully-styled card.
+/// Give it its parts as [children] — [RefractionCardHeader] with a
+/// [RefractionCardTitle] and a [RefractionCardDescription], then
+/// [RefractionCardContent] and [RefractionCardFooter] — or anything as [child].
 ///
-/// Mirrors the shadcn-ui `Card` family shipped in the React and
-/// Astro Refraction UI packages.
+/// With [onTap] the whole card is one button, or one link: it answers to the
+/// pointer, takes the keyboard's focus, and Enter or Space presses it.
 ///
 /// ```dart
 /// RefractionCard(
-///   child: Column(
-///     crossAxisAlignment: CrossAxisAlignment.start,
-///     children: [
-///       RefractionCardHeader(
-///         child: Column(
-///           crossAxisAlignment: CrossAxisAlignment.start,
-///           children: const [
-///             RefractionCardTitle('Account'),
-///             SizedBox(height: 4),
-///             RefractionCardDescription('Manage your account settings.'),
-///           ],
-///         ),
-///       ),
-///       RefractionCardContent(child: Text('Content goes here.')),
-///       RefractionCardFooter(child: RefractionButton(
-///         onPressed: () {}, child: const Text('Save'),
-///       )),
-///     ],
-///   ),
+///   children: [
+///     const RefractionCardHeader(
+///       children: [
+///         RefractionCardTitle('Account'),
+///         RefractionCardDescription('Manage your account settings.'),
+///       ],
+///     ),
+///     const RefractionCardContent(child: Text('Content goes here.')),
+///     RefractionCardFooter(
+///       children: [
+///         RefractionButton(onPressed: _save, child: const Text('Save')),
+///       ],
+///     ),
+///   ],
+/// )
+///
+/// RefractionCard(
+///   paddingSize: RefractionCardPadding.standard,
+///   isLink: true,
+///   onTap: _openBilling,
+///   child: const RefractionCardTitle('Billing'),
 /// )
 /// ```
 class RefractionCard extends StatelessWidget {
   /// The content of the card.
   final Widget child;
 
-  /// Inner padding. Defaults to no padding so callers can compose with
-  /// section widgets that own their own padding.
+  /// The parts of the card, one below the other, in place of [child].
+  final List<Widget>? children;
+
+  /// The tone. Defaults to [RefractionCardVariant.standard].
+  final RefractionCardVariant variant;
+
+  /// The room inside, from the theme. Leave it at [RefractionCardPadding.none]
+  /// around a header, a content and a footer, which bring their own.
+  final RefractionCardPadding paddingSize;
+
+  /// The room inside, in place of [paddingSize].
   final EdgeInsetsGeometry? padding;
 
   /// Optional explicit width. Null means hug content.
@@ -142,44 +334,119 @@ class RefractionCard extends StatelessWidget {
   /// Optional explicit height. Null means hug content.
   final double? height;
 
+  /// Called when the card is pressed. Without it the card is no control.
+  final VoidCallback? onTap;
+
+  /// Whether [onTap] opens another place: a screen reader then says "link",
+  /// not "button".
+  final bool isLink;
+
   /// The look of this card and its parts, before the theme's own card style.
   final RefractionCardStyle? style;
 
-  /// Creates a [RefractionCard] containing [child].
+  /// Creates a [RefractionCard] containing [child] or [children].
   const RefractionCard({
     super.key,
-    required this.child,
+    this.child = const SizedBox.shrink(),
+    this.children,
+    this.variant = RefractionCardVariant.standard,
+    this.paddingSize = RefractionCardPadding.none,
     this.padding,
     this.width,
     this.height,
+    this.onTap,
+    this.isLink = false,
     this.style,
   });
+
+  /// [part], which nothing in this card stands above.
+  Widget _first(Widget part) =>
+      part is RefractionCardContent || part is RefractionCardFooter
+      ? _CardScope(style: style, variant: variant, first: true, child: part)
+      : part;
 
   @override
   Widget build(BuildContext context) {
     final theme = RefractionTheme.of(context).data;
-    final look = RefractionComponentStyle.resolve<RefractionCardStyle>(
-      context,
-      style,
+    final look = RefractionCardStyle.resolve(context, style, variant);
+    final tone = _tone(theme, variant);
+    final background = look?.background ?? tone.background;
+    final room =
+        padding ??
+        switch (paddingSize) {
+          RefractionCardPadding.none => null,
+          RefractionCardPadding.standard => EdgeInsets.all(
+            look?.padding ?? theme.cardPadding,
+          ),
+          RefractionCardPadding.compact => EdgeInsets.all(
+            look?.compactPadding ?? theme.spacingLg,
+          ),
+        };
+    final parts = children;
+    final content = DefaultTextStyle(
+      style: theme.textStyle.copyWith(
+        color: look?.foreground ?? tone.foreground,
+      ),
+      child: _CardScope(
+        style: style,
+        variant: variant,
+        child: parts == null
+            ? (room == null ? _first(child) : child)
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final (index, part) in parts.indexed)
+                    index == 0 ? _first(part) : part,
+                ],
+              ),
+      ),
     );
 
-    return Container(
-      width: width,
-      height: height,
-      padding: padding,
-      decoration: cardSurface(
-        theme,
-        background: look?.background,
-        borderColor: look?.borderColor,
-        borderWidth: look?.borderWidth,
-        borderRadius: look?.borderRadius,
-        shadow: look?.shadow,
-      ),
-      child: DefaultTextStyle(
-        style: theme.textStyle.copyWith(
-          color: look?.foreground ?? theme.colors.cardForeground,
+    BoxDecoration surface({bool hovered = false}) => cardSurface(
+      theme,
+      background: !hovered
+          ? background
+          : look?.hoverBackground ??
+                (variant == RefractionCardVariant.standard
+                    ? cardHover(theme, background)
+                    : background),
+      borderColor: hovered
+          ? look?.hoverBorderColor ?? cardHoverBorder(theme)
+          : look?.borderColor ?? tone.border,
+      borderWidth: look?.borderWidth,
+      borderRadius: look?.borderRadius,
+      shadow: hovered
+          ? look?.hoverShadow ?? theme.elevationMd
+          : look?.shadow ?? tone.shadow,
+    );
+
+    if (onTap == null) {
+      return Container(
+        width: width,
+        height: height,
+        padding: room,
+        decoration: surface(),
+        child: content,
+      );
+    }
+    return Pressable(
+      link: isLink,
+      onPressed: onTap,
+      builder: (context, hovered, focused) => AnimatedContainer(
+        duration: motionOf(context, look?.duration),
+        curve: theme.motionCurve,
+        width: width,
+        height: height,
+        padding: room,
+        decoration: surface(hovered: hovered),
+        foregroundDecoration: cardFocusRing(
+          theme,
+          shown: focused,
+          color: look?.focusRingColor,
+          borderRadius: look?.borderRadius,
         ),
-        child: _CardScope(style: style, child: child),
+        child: content,
       ),
     );
   }
@@ -188,26 +455,47 @@ class RefractionCard extends StatelessWidget {
 /// The padded top region of a [RefractionCard].
 ///
 /// Typically wraps a [RefractionCardTitle] and an optional
-/// [RefractionCardDescription].
+/// [RefractionCardDescription], which stand below each other as [children].
 class RefractionCardHeader extends StatelessWidget {
-  /// Header content, usually a [Column] of [RefractionCardTitle] and
-  /// [RefractionCardDescription].
+  /// Header content of your own.
   final Widget child;
 
+  /// What stands in the header, one below the other with the card style's
+  /// `headerGap` between them, in place of [child].
+  final List<Widget>? children;
+
   /// Padding around the header. When null, it is the card style's `padding`,
-  /// or the theme's [RefractionThemeData.spacingXl] (24 logical pixels), on
+  /// or the theme's [RefractionThemeData.cardPadding] (24 logical pixels), on
   /// every side.
   final EdgeInsetsGeometry? padding;
 
   /// Creates a [RefractionCardHeader].
-  const RefractionCardHeader({super.key, required this.child, this.padding});
+  const RefractionCardHeader({
+    super.key,
+    this.child = const SizedBox.shrink(),
+    this.children,
+    this.padding,
+  });
+
+  static const double _gap = 6;
 
   @override
   Widget build(BuildContext context) {
-    final spacing =
-        RefractionCardStyle._of(context)?.padding ??
-        context.refractionTheme.spacingXl;
-    return Padding(padding: padding ?? EdgeInsets.all(spacing), child: child);
+    final look = _CardScope.styleOf(context);
+    final parts = children;
+    return Padding(
+      padding:
+          padding ??
+          EdgeInsets.all(look?.padding ?? context.refractionTheme.cardPadding),
+      child: parts == null
+          ? child
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: look?.headerGap ?? _gap,
+              children: parts,
+            ),
+    );
   }
 }
 
@@ -216,23 +504,57 @@ class RefractionCardTitle extends StatelessWidget {
   /// The title text.
   final String text;
 
+  /// The text size. Defaults to [RefractionCardTitleSize.standard].
+  final RefractionCardTitleSize size;
+
+  /// The level of the heading for a screen reader, from 1 to 6. Defaults to 3;
+  /// pick the one that fits the outline of the page.
+  final int headingLevel;
+
   /// Style overrides merged on top of the default title style.
   final TextStyle? style;
 
   /// Creates a [RefractionCardTitle].
-  const RefractionCardTitle(this.text, {super.key, this.style});
+  const RefractionCardTitle(
+    this.text, {
+    super.key,
+    this.size = RefractionCardTitleSize.standard,
+    this.headingLevel = 3,
+    this.style,
+  }) : assert(
+         headingLevel >= 1 && headingLevel <= 6,
+         'headingLevel must be from 1 to 6',
+       );
 
   @override
   Widget build(BuildContext context) {
     final theme = RefractionTheme.of(context).data;
-    final look = RefractionCardStyle._of(context);
+    final look = _CardScope.styleOf(context);
+    final title = theme.resolvedTypography.title;
+    final (factor, own) = switch (size) {
+      RefractionCardTitleSize.sm => (0.8, look?.titleStyleSm),
+      RefractionCardTitleSize.standard => (1.0, null),
+      RefractionCardTitleSize.lg => (1.2, look?.titleStyleLg),
+    };
+    final sized = title.apply(fontSizeFactor: factor);
     return Semantics(
       header: true,
+      headingLevel: headingLevel,
       child: Text(
         text,
-        style: theme.resolvedTypography.title
-            .copyWith(color: look?.foreground ?? theme.colors.cardForeground)
+        style: sized
+            .copyWith(
+              color:
+                  look?.foreground ??
+                  _tone(theme, _CardScope.variantOf(context)).foreground,
+            )
             .merge(look?.titleStyle)
+            .copyWith(
+              fontSize: size == RefractionCardTitleSize.standard
+                  ? null
+                  : sized.fontSize,
+            )
+            .merge(own)
             .merge(style),
       ),
     );
@@ -257,8 +579,10 @@ class RefractionCardDescription extends StatelessWidget {
     return Text(
       text,
       style: theme.resolvedTypography.body
-          .copyWith(color: theme.colors.mutedForeground)
-          .merge(RefractionCardStyle._of(context)?.descriptionStyle)
+          .copyWith(
+            color: _tone(theme, _CardScope.variantOf(context)).description,
+          )
+          .merge(_CardScope.styleOf(context)?.descriptionStyle)
           .merge(style),
     );
   }
@@ -270,39 +594,36 @@ class RefractionCardContent extends StatelessWidget {
   final Widget child;
 
   /// Padding around the body. When null, it is the card style's `padding`, or
-  /// the theme's [RefractionThemeData.spacingXl] (24 pixels), on the left,
+  /// the theme's [RefractionThemeData.cardPadding] (24 pixels), on the left,
   /// right, and bottom — leaving the top tight against [RefractionCardHeader].
+  /// One that comes first in its card has it at the top too.
   final EdgeInsetsGeometry? padding;
 
   /// Creates a [RefractionCardContent].
   const RefractionCardContent({super.key, required this.child, this.padding});
 
   @override
-  Widget build(BuildContext context) {
-    final spacing =
-        RefractionCardStyle._of(context)?.padding ??
-        context.refractionTheme.spacingXl;
-    return Padding(
-      padding:
-          padding ??
-          EdgeInsets.only(left: spacing, right: spacing, bottom: spacing),
-      child: child,
-    );
-  }
+  Widget build(BuildContext context) =>
+      Padding(padding: padding ?? _CardScope.roomOf(context), child: child);
 }
 
 /// Bottom region of a [RefractionCard], typically holding action buttons.
 ///
-/// Use [mainAxisAlignment] to say where [child] is. One that does not fit in a
-/// line gets the width of the card, so the buttons of a [Wrap] go on to the
-/// next line.
+/// Give it the buttons as [children]: they stand side by side with the card
+/// style's `footerGap` between them, and what does not fit goes on to the next
+/// line. [mainAxisAlignment] says where they are.
 class RefractionCardFooter extends StatelessWidget {
-  /// Footer content, typically a [RefractionButton] or a small group of them.
+  /// Footer content of your own. One that does not fit in a line gets the width
+  /// of the card.
   final Widget child;
 
+  /// What stands in the footer, side by side, in place of [child].
+  final List<Widget>? children;
+
   /// Padding around the footer. When null, it is the card style's `padding`,
-  /// or the theme's [RefractionThemeData.spacingXl] (24 pixels), on the left,
-  /// right, and bottom.
+  /// or the theme's [RefractionThemeData.cardPadding] (24 pixels), on the left,
+  /// right, and bottom. A footer that comes first in its card has it at the top
+  /// too.
   final EdgeInsetsGeometry? padding;
 
   /// Horizontal alignment of the footer row. Defaults to
@@ -312,20 +633,39 @@ class RefractionCardFooter extends StatelessWidget {
   /// Creates a [RefractionCardFooter].
   const RefractionCardFooter({
     super.key,
-    required this.child,
+    this.child = const SizedBox.shrink(),
+    this.children,
     this.padding,
     this.mainAxisAlignment = MainAxisAlignment.start,
   });
 
+  static const double _gap = 8;
+
+  Widget _row(BuildContext context, List<Widget> parts) {
+    final gap = _CardScope.styleOf(context)?.footerGap ?? _gap;
+    final (alignment, spread) = switch (mainAxisAlignment) {
+      MainAxisAlignment.start => (WrapAlignment.start, false),
+      MainAxisAlignment.end => (WrapAlignment.end, false),
+      MainAxisAlignment.center => (WrapAlignment.center, false),
+      MainAxisAlignment.spaceBetween => (WrapAlignment.spaceBetween, true),
+      MainAxisAlignment.spaceAround => (WrapAlignment.spaceAround, true),
+      MainAxisAlignment.spaceEvenly => (WrapAlignment.spaceEvenly, true),
+    };
+    final row = Wrap(
+      spacing: gap,
+      runSpacing: gap,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      alignment: alignment,
+      children: parts,
+    );
+    return spread ? SizedBox(width: double.infinity, child: row) : row;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final spacing =
-        RefractionCardStyle._of(context)?.padding ??
-        context.refractionTheme.spacingXl;
+    final parts = children;
     return Padding(
-      padding:
-          padding ??
-          EdgeInsets.only(left: spacing, right: spacing, bottom: spacing),
+      padding: padding ?? _CardScope.roomOf(context),
       child: Align(
         alignment: switch (mainAxisAlignment) {
           MainAxisAlignment.start ||
@@ -336,7 +676,7 @@ class RefractionCardFooter extends StatelessWidget {
           MainAxisAlignment.spaceEvenly => AlignmentDirectional.center,
         },
         heightFactor: 1,
-        child: AtMostWide(child: child),
+        child: parts == null ? AtMostWide(child: child) : _row(context, parts),
       ),
     );
   }

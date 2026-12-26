@@ -6,10 +6,12 @@ import {
   createStepContent,
   createStepTitle,
   createStepDescription,
+  createStepTrigger,
   stepContentVariants,
   stepDescriptionVariants,
   stepIndicatorVariants,
   stepTitleVariants,
+  stepTriggerVariants,
   stepVariants,
   stepsTokens,
 } from '../src/index.js'
@@ -23,6 +25,7 @@ describe('steps core — data-slot contract', () => {
       content: createStepContent().dataAttributes['data-slot'],
       title: createStepTitle().dataAttributes['data-slot'],
       description: createStepDescription().dataAttributes['data-slot'],
+      trigger: createStepTrigger().dataAttributes['data-slot'],
     }).toEqual({
       steps: 'steps',
       step: 'step',
@@ -30,6 +33,7 @@ describe('steps core — data-slot contract', () => {
       content: 'step-content',
       title: 'step-title',
       description: 'step-description',
+      trigger: 'step-trigger',
     })
   })
 
@@ -54,6 +58,7 @@ describe('steps core — the look', () => {
     ...statuses.flatMap((status) => [stepVariants({ status }), stepIndicatorVariants({ status })]),
     stepContentVariants(),
     stepTitleVariants(),
+    stepTriggerVariants(),
     stepDescriptionVariants(),
   ].join(' ')
 
@@ -66,6 +71,13 @@ describe('steps core — the look', () => {
   it('colours the line after a completed step', () => {
     expect(stepVariants({ status: 'completed' })).toContain('before:bg-[var(--rfr-steps-connector-bg-completed')
     expect(stepVariants({ status: 'active' })).toContain('before:bg-[var(--rfr-steps-connector-bg,')
+  })
+
+  it('makes the whole step the button, and shows its focus around the indicator', () => {
+    expect(stepTriggerVariants()).toContain('after:absolute after:inset-0')
+    expect(stepIndicatorVariants()).toContain(':has([data-slot=step-trigger]:focus-visible)>&]:[outline:2px_solid')
+    // Without an indicator the button is outlined itself.
+    expect(stepTriggerVariants()).toContain('focus-visible:[outline:2px_solid')
   })
 
   it('draws no line after the last step', () => {

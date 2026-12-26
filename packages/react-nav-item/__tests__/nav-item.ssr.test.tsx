@@ -42,7 +42,7 @@ describe('NavItem (SSR)', () => {
   })
 
   it('uses a custom count formatter for the accessible name', () => {
-    const html = render({ count: 3, formatCountLabel: (n) => `${n} nouveaux` })
+    const html = render({ count: 3, countLabel: (n) => `${n} nouveaux` })
     expect(html).toContain('aria-label="Chats, 3 nouveaux"')
   })
 

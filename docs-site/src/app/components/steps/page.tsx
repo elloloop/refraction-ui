@@ -32,6 +32,44 @@ const stepProps = [
   },
 ]
 
+const titleProps = [
+  {
+    name: 'as',
+    type: "'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'div'",
+    default: "'h4'",
+    description: 'The heading level that fits the page around the steps, or `div` for a title that is no heading. The look is the same.',
+  },
+  {
+    name: 'className',
+    type: 'string',
+    description: 'Additional CSS classes to apply.',
+  },
+]
+
+const triggerProps = [
+  {
+    name: 'onClick',
+    type: '() => void',
+    description: 'Goes to the step. It is called for a press anywhere on the step, and for Enter and Space.',
+  },
+  {
+    name: 'disabled',
+    type: 'boolean',
+    default: 'false',
+    description: 'A step nobody can go to yet. It looks as it does without a trigger.',
+  },
+]
+
+const triggerCode = `<Step status="completed">
+  <StepIndicator status="completed">✓</StepIndicator>
+  <StepContent>
+    <StepTitle as="h3">
+      <StepTrigger onClick={() => goTo(0)}>Account</StepTrigger>
+    </StepTitle>
+    <StepDescription>Sign in to get started.</StepDescription>
+  </StepContent>
+</Step>`
+
 const usageCode = `import {
   Steps,
   Step,
@@ -160,6 +198,16 @@ export default function StepsPage() {
       </section>
 
       <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Steps to press</h2>
+        <p className="text-sm text-muted-foreground">
+          Put a <code className="text-xs bg-muted px-1 rounded">StepTrigger</code> in the title of each step a person may
+          open. It is one button that reaches over the whole step; the steps without one stay as they are.
+        </p>
+        <StepsExamples section="pressable" />
+        <CodeBlock code={triggerCode} />
+      </section>
+
+      <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
         <p className="text-sm text-muted-foreground">
           The indicator, the line, the room between steps and the type are custom properties. Each one left out follows the theme;{' '}
@@ -181,11 +229,21 @@ export default function StepsPage() {
           <code className="text-xs bg-muted px-1 rounded">Step</code> and{' '}
           <code className="text-xs bg-muted px-1 rounded">StepIndicator</code> share the same{' '}
           <code className="text-xs bg-muted px-1 rounded">status</code> prop.{' '}
-          <code className="text-xs bg-muted px-1 rounded">StepContent</code>,{' '}
-          <code className="text-xs bg-muted px-1 rounded">StepTitle</code>, and{' '}
+          <code className="text-xs bg-muted px-1 rounded">StepContent</code> and{' '}
           <code className="text-xs bg-muted px-1 rounded">StepDescription</code> accept standard HTML attributes.
         </p>
         <PropsTable props={stepProps} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">StepTitle props</h2>
+        <PropsTable props={titleProps} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">StepTrigger props</h2>
+        <p className="text-sm text-muted-foreground">Every attribute of a button, among them:</p>
+        <PropsTable props={triggerProps} />
       </section>
     </div>
   )

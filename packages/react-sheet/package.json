@@ -27,7 +27,9 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@refraction-ui/shared": "workspace:*"
+    "@refraction-ui/react-slot": "workspace:*",
+    "@refraction-ui/shared": "workspace:*",
+    "@refraction-ui/sheet": "workspace:*"
   },
   "peerDependencies": {
     "react": ">=18",

@@ -141,6 +141,27 @@ describe('VideoGrid (SSR) — media and custom tiles', () => {
     expect(html).toContain('aria-label="Ben (Presenting)"')
   })
 
+  it('passes tileLabels to every tile, in the grid and in the speaker view', () => {
+    for (const layout of ['grid', 'speaker'] as const) {
+      const html = render({
+        participants: [
+          { id: 'a', name: 'Ada', handRaised: true },
+          { id: 'b', name: 'Ben', screenShare: true, micState: 'muted' },
+        ],
+        layout,
+        tileLabels: { handRaised: 'Hand gehoben', screenShare: 'Bildschirm' },
+      })
+      expect(html).toContain('aria-label="Hand gehoben"')
+      expect(html).toContain('aria-label="Ben (Bildschirm)"')
+      // What is left out keeps its default.
+      expect(html).toContain('aria-label="Microphone muted"')
+    }
+  })
+
+  it('scrolls the tiles that a parent with a height has no room for', () => {
+    expect(render({ participants: makeParticipants(4), layout: 'grid' })).toContain('overflow-y-auto')
+  })
+
   it('fills the spotlight and keeps grid and filmstrip tiles at 16:9', () => {
     const html = render({ participants: makeParticipants(2), layout: 'speaker', spotlightId: 'p1' })
     const tiles = (html.match(/<div[^>]*role="group"[^>]*>/g) ?? []).filter((tag) =>

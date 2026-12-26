@@ -200,6 +200,17 @@ describe('ListItemGroup listbox — activation and selection', () => {
     expect(third.getAttribute('aria-selected')).toBe('true')
   })
 
+  it('warns and drops a link passed to an option', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    render(
+      <ListItemGroup kind="choice" aria-label="People">
+        <ListItem title="Ada" href="/ada" />
+      </ListItemGroup>,
+    )
+    expect(container.querySelector('a')).toBeNull()
+    expect(warn.mock.calls[0][0]).toContain('`href` is not rendered in a listbox')
+  })
+
   it('warns and drops an action passed to a listbox option', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     render(
@@ -267,6 +278,20 @@ describe('ListItemGroup navigation', () => {
     focus(rowButtons()[0])
     expect(press('ArrowDown').defaultPrevented).toBe(false)
     expect(document.activeElement).toBe(rowButtons()[0])
+  })
+
+  it('a press on a link runs onTap too, and can be left to a router', () => {
+    const onTap = vi.fn()
+    const onClick = vi.fn((event: React.MouseEvent) => event.preventDefault())
+    render(<ListItem title="General" href="/general" onTap={onTap} onClick={onClick} />)
+    const link = container.querySelector('a')
+    if (!link) throw new Error('link not rendered')
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true })
+    act(() => {
+      link.dispatchEvent(event)
+    })
+    expect(onTap).toHaveBeenCalledTimes(1)
+    expect(event.defaultPrevented).toBe(true)
   })
 
   it('a native row button activates with Enter via its click', () => {

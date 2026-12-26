@@ -5,5 +5,8 @@ export {
   type InputType,
   inputVariants,
   inputIconVariants,
+  inputLeadingIconPadding,
+  inputTrailingIconPadding,
+  inputTrailingIconsPadding,
   inputTokens,
 } from '@refraction-ui/input'

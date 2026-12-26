@@ -30,12 +30,19 @@ export function resolveButtonVariant(variant: ButtonVariant | undefined): Button
 }
 export type ButtonSize = 'xs' | 'sm' | 'default' | 'lg' | 'icon' | 'icon-sm' | 'icon-xs'
 
+/** Whether a size is a square for one icon, without room for words. */
+export function isSquareButtonSize(size: ButtonSize | undefined): boolean {
+  return size === 'icon' || size === 'icon-sm' || size === 'icon-xs'
+}
+
 export interface ButtonProps {
   variant?: ButtonVariant
   size?: ButtonSize
   disabled?: boolean
   /** Work is under way: the button keeps the focus, and a press does nothing. */
   loading?: boolean
+  /** The words of a button that loads, such as `Saving…`, beside the spinner and as its name. */
+  loadingLabel?: string
   asChild?: boolean
   type?: 'button' | 'submit' | 'reset'
   /**
@@ -54,10 +61,15 @@ export interface ButtonAPI {
   isInteractive: boolean
   /** Data attributes for CSS styling hooks */
   dataAttributes: Record<string, string>
+  /**
+   * The words that go beside the spinner. Without them, and in a square size,
+   * the spinner is alone in the place of the content.
+   */
+  loadingWords: string | undefined
 }
 
 export function createButton(props: ButtonProps = {}): ButtonAPI {
-  const { disabled = false, loading = false, touchTarget = false } = props
+  const { disabled = false, loading = false, loadingLabel, size, touchTarget = false } = props
   const isInteractive = !disabled && !loading
 
   const ariaProps: Partial<AccessibilityProps> = {}
@@ -68,6 +80,7 @@ export function createButton(props: ButtonProps = {}): ButtonAPI {
     // Not `disabled`: that would take the focus away from whoever just pressed it.
     ariaProps['aria-disabled'] = true
     ariaProps['aria-busy'] = true
+    if (loadingLabel) ariaProps['aria-label'] = loadingLabel
   }
 
   const dataAttributes: Record<string, string> = {}
@@ -92,6 +105,7 @@ export function createButton(props: ButtonProps = {}): ButtonAPI {
     keyboardHandlers,
     isInteractive,
     dataAttributes,
+    loadingWords: isSquareButtonSize(size) ? undefined : loadingLabel || undefined,
   }
 }
 

@@ -1,13 +1,26 @@
 import 'package:flutter/material.dart';
+
+import '../internal/focus_ring.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
 /// Data for a single collaborator cursor.
 class CursorData {
+  /// Stays the same for a person, so that their cursor glides to its next place
+  /// and keeps its color.
   final String id;
+
+  /// Shown beside the arrow.
   final String name;
+
+  /// From the left edge of the surface to the tip of the arrow.
   final double x;
+
+  /// From the top edge of the surface to the tip of the arrow.
   final double y;
+
+  /// The color of the arrow and of the name's label. Without one the person gets
+  /// one of [cursorColors] that is free.
   final Color? color;
 
   const CursorData({
@@ -46,6 +59,43 @@ Color assignCursorColor(String id, [int? index]) {
   return cursorColors[hash % cursorColors.length];
 }
 
+/// The color of each cursor, in the order of the list.
+///
+/// A person's own [CursorData.color] wins. Everybody else gets the free one of
+/// [cursorColors] that is nearest to their place in the list, or the least used
+/// one once all are taken.
+///
+/// [remembered] holds the color of everybody seen so far, by id. Pass the same
+/// map each time, and people keep their color while others come and go, and get
+/// it back when they return.
+List<Color> assignCursorColors(
+  List<CursorData> cursors, [
+  Map<String, Color>? remembered,
+]) {
+  final uses = <int, int>{};
+  int usesOf(Color color) => uses[color.toARGB32()] ?? 0;
+  void take(Color color) => uses[color.toARGB32()] = usesOf(color) + 1;
+
+  // Who has a color comes first, so that nobody new is given it.
+  final kept = [
+    for (final cursor in cursors) cursor.color ?? remembered?[cursor.id],
+  ];
+  kept.nonNulls.forEach(take);
+
+  Color free(int index) {
+    var best = cursorColors[index % cursorColors.length];
+    for (var step = 1; step < cursorColors.length; step++) {
+      final next = cursorColors[(index + step) % cursorColors.length];
+      if (usesOf(next) < usesOf(best)) best = next;
+    }
+    take(best);
+    remembered?[cursors[index].id] = best;
+    return best;
+  }
+
+  return [for (final (index, color) in kept.indexed) color ?? free(index)];
+}
+
 /// The look of a [RefractionLiveCursors]. What a field leaves out comes from the theme's
 /// tokens.
 class RefractionLiveCursorsStyle
@@ -75,6 +125,10 @@ class RefractionLiveCursorsStyle
   /// The name, on top of the theme's caption. Its color is [foreground].
   final TextStyle? textStyle;
 
+  /// How long a cursor takes to its next position. Defaults to 100
+  /// milliseconds.
+  final Duration? duration;
+
   /// Creates a style. Everything is optional.
   const RefractionLiveCursorsStyle({
     this.foreground,
@@ -85,6 +139,7 @@ class RefractionLiveCursorsStyle
     this.maxWidth,
     this.shadow,
     this.textStyle,
+    this.duration,
   });
 
   @override
@@ -99,55 +154,112 @@ class RefractionLiveCursorsStyle
       maxWidth: maxWidth ?? other.maxWidth,
       shadow: shadow ?? other.shadow,
       textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
+      duration: duration ?? other.duration,
     );
   }
 }
 
-/// LiveCursors — an overlay that renders collaborator cursors on a surface.
+/// The cursors of the other people on a surface: an arrow for each, in a color of
+/// their own, with their name beside it.
 ///
-/// The tip of each arrow is at the `x` and `y` of its [CursorData].
-class RefractionLiveCursors extends StatelessWidget {
-  /// Array of collaborator cursor data to render.
+/// Put it last in the [Stack] that holds the surface. The tip of each arrow is
+/// at the `x` and `y` of its [CursorData], and a cursor glides to its next
+/// place, or goes there at once for a person who asked for less motion. People
+/// keep their color while others come and go.
+///
+/// Cursors never stand still, so a screen reader is not told of them. Say who is
+/// here in another place as well, such as a row of avatars.
+///
+/// ```dart
+/// Stack(
+///   children: [
+///     board,
+///     const RefractionLiveCursors(
+///       cursors: [
+///         CursorData(id: 'maya', name: 'Maya', x: 252, y: 34),
+///         CursorData(id: 'theo', name: 'Theo', x: 156, y: 214),
+///       ],
+///     ),
+///   ],
+/// )
+/// ```
+class RefractionLiveCursors extends StatefulWidget {
+  /// One entry for each person.
   final List<CursorData> cursors;
 
   /// The look of these cursors. What it leaves out comes from the
   /// [RefractionLiveCursorsStyle] of the theme, and then from its tokens.
   final RefractionLiveCursorsStyle? style;
 
+  /// Creates the cursors of [cursors].
   const RefractionLiveCursors({super.key, required this.cursors, this.style});
 
   @override
+  State<RefractionLiveCursors> createState() => _RefractionLiveCursorsState();
+}
+
+class _RefractionLiveCursorsState extends State<RefractionLiveCursors> {
+  /// The color of everybody seen so far.
+  final _colors = <String, Color>{};
+
+  @override
   Widget build(BuildContext context) {
-    final style = RefractionComponentStyle.resolve(context, this.style);
+    final colors = assignCursorColors(widget.cursors, _colors);
+    // One person can be here twice, in two windows.
+    final times = <String, int>{};
     return Positioned.fill(
       child: IgnorePointer(
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            for (final (index, cursor) in cursors.indexed)
-              Positioned(
-                left: cursor.x,
-                top: cursor.y,
-                child: _Cursor(
+        child: ExcludeSemantics(
+          child: Stack(
+            children: [
+              for (final (index, cursor) in widget.cursors.indexed)
+                RefractionCursor(
+                  key: ValueKey((
+                    cursor.id,
+                    times.update(cursor.id, (n) => n + 1, ifAbsent: () => 1),
+                  )),
                   name: cursor.name,
-                  color: cursor.color ?? assignCursorColor(cursor.id, index),
-                  style: style,
+                  x: cursor.x,
+                  y: cursor.y,
+                  color: colors[index],
+                  style: widget.style,
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// One arrow with its name below.
-class _Cursor extends StatelessWidget {
+/// One labeled cursor, for a [Stack] of your own. [RefractionLiveCursors] draws
+/// one for each person.
+class RefractionCursor extends StatelessWidget {
+  /// Shown beside the arrow.
   final String name;
+
+  /// From the left edge of the [Stack] to the tip of the arrow.
+  final double x;
+
+  /// From the top edge of the [Stack] to the tip of the arrow.
+  final double y;
+
+  /// The color of the arrow and of the name's label.
   final Color color;
+
+  /// The look of this one cursor. What it leaves out comes from the
+  /// [RefractionLiveCursorsStyle] of the theme, and then from its tokens.
   final RefractionLiveCursorsStyle? style;
 
-  const _Cursor({required this.name, required this.color, required this.style});
+  /// Creates a cursor with its tip at [x], [y].
+  const RefractionCursor({
+    super.key,
+    required this.name,
+    required this.x,
+    required this.y,
+    required this.color,
+    this.style,
+  });
 
   /// Black or white, whichever has the higher contrast on [color].
   Color get _ink => color.computeLuminance() > 0.179
@@ -158,48 +270,64 @@ class _Cursor extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.refractionTheme;
+    final style = RefractionComponentStyle.resolve(context, this.style);
     final arrow = style?.arrowSize ?? 20;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        CustomPaint(
-          size: Size.square(arrow),
-          painter: _CursorArrowPainter(
-            color,
-            style?.arrowBorderColor ?? theme.colors.background,
+    return AnimatedPositioned(
+      duration: motionOf(
+        context,
+        style?.duration ?? const Duration(milliseconds: 100),
+      ),
+      left: x,
+      top: y,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        // The arrow points up and to the left in every language, so the name
+        // belongs at its right.
+        textDirection: TextDirection.ltr,
+        children: [
+          CustomPaint(
+            size: Size.square(arrow),
+            painter: _CursorArrowPainter(
+              color,
+              style?.arrowBorderColor ?? theme.colors.background,
+            ),
           ),
-        ),
-        Container(
-          // Beside the foot of the arrow.
-          margin: EdgeInsets.only(left: arrow * 0.6),
-          constraints: BoxConstraints(maxWidth: style?.maxWidth ?? 192),
-          padding:
-              style?.padding ??
-              EdgeInsets.symmetric(
-                horizontal: theme.spacingSm,
-                vertical: theme.spacingXs / 2,
+          Transform.translate(
+            // Beside the foot of the arrow.
+            offset: const Offset(0, -2),
+            child: Container(
+              margin: EdgeInsets.only(left: arrow * 0.6),
+              constraints: BoxConstraints(maxWidth: style?.maxWidth ?? 192),
+              padding:
+                  style?.padding ??
+                  EdgeInsets.symmetric(
+                    horizontal: theme.spacingSm,
+                    vertical: theme.spacingXs / 2,
+                  ),
+              decoration: BoxDecoration(
+                color: color,
+                borderRadius:
+                    style?.borderRadius ??
+                    BorderRadius.circular(theme.badgeRadius),
+                boxShadow: style?.shadow ?? theme.elevationMd,
               ),
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius:
-                style?.borderRadius ?? BorderRadius.circular(theme.radiusPill),
-            boxShadow: style?.shadow ?? theme.elevationMd,
+              child: Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.resolvedTypography.caption
+                    .copyWith(
+                      fontWeight: FontWeight.w500,
+                      decoration: TextDecoration.none,
+                    )
+                    .merge(style?.textStyle)
+                    .copyWith(color: style?.foreground ?? _ink),
+              ),
+            ),
           ),
-          child: Text(
-            name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.resolvedTypography.caption
-                .copyWith(
-                  fontWeight: FontWeight.w500,
-                  decoration: TextDecoration.none,
-                )
-                .merge(style?.textStyle)
-                .copyWith(color: style?.foreground ?? _ink),
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

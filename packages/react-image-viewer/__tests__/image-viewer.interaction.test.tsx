@@ -252,6 +252,19 @@ describe('arrow keys', () => {
     expect(img().alt).toBe('Second')
   })
 
+  it('follow the reading direction', () => {
+    render(<ImageViewer images={images} defaultOpen style={{ direction: 'rtl' }} />)
+    press('ArrowRight')
+    expect(img().alt).toBe('First')
+    press('ArrowLeft')
+    expect(img().alt).toBe('Second')
+    press('ArrowRight')
+    expect(img().alt).toBe('First')
+    for (const label of ['Previous image', 'Next image']) {
+      expect(button(label).querySelector('svg')!.getAttribute('class')).toContain('rtl:-scale-x-100')
+    }
+  })
+
   it('wrap with loop', () => {
     render(<ImageViewer images={images} defaultOpen loop />)
     press('ArrowLeft')

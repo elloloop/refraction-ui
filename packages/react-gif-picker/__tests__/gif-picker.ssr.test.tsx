@@ -55,6 +55,12 @@ describe('GifPicker (SSR)', () => {
     expect(html).toContain('data-tab="recent"')
   })
 
+  it('shows one tab alone as no tab', () => {
+    const html = render({ tabs: ['recent'], results: [] })
+    expect(html).not.toContain('role="tab')
+    expect(html).toContain('GIFs you send will appear here.')
+  })
+
   it('renders each item as a button named by its alt text and badge', () => {
     const html = render()
     expect(html).toContain('aria-label="GIF results"')

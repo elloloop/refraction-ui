@@ -24,7 +24,6 @@ class ResizableLayoutPage extends StatelessWidget {
             const SizedBox(height: 32),
             Expanded(
               child: RefractionResizableLayout(
-                direction: Axis.horizontal,
                 defaultSizes: const [30.0, 70.0],
                 minSizes: const [20.0, 20.0],
                 children: [
@@ -66,7 +65,7 @@ class ResizableLayoutPage extends StatelessWidget {
             const SizedBox(height: 32),
             Expanded(
               child: RefractionResizableLayout(
-                direction: Axis.vertical,
+                orientation: Axis.vertical,
                 defaultSizes: const [50.0, 50.0],
                 children: [
                   Container(

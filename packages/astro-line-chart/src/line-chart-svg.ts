@@ -1,4 +1,4 @@
-import { lineChartClasses as c, type LineChartGeometry, type LineChartSeries } from '@refraction-ui/line-chart'
+import { lineChartClasses as c, lineChartMarkers, type LineChartGeometry } from '@refraction-ui/line-chart'
 
 const MARKER_RADIUS = 4
 
@@ -13,7 +13,6 @@ const element = (tag: string, attributes: Record<string, string | number | undef
 }
 
 export interface LineChartDrawing {
-  series: LineChartSeries[]
   /** Whether the room under each line is filled. */
   area: boolean
   /** Prefix of the ids of the gradients, a different one for each chart on the page. */
@@ -23,7 +22,7 @@ export interface LineChartDrawing {
 }
 
 /** What stands in the `<svg>`. The page draws it once, its script again at the width it finds. */
-export function drawLineChart(geo: LineChartGeometry, { series, area, id, active = null }: LineChartDrawing): string {
+export function drawLineChart(geo: LineChartGeometry, { area, id, active = null }: LineChartDrawing): string {
   const { padding, width, height } = geo
   const ticks = geo.ticks.map((tick) =>
     element(
@@ -47,8 +46,16 @@ export function drawLineChart(geo: LineChartGeometry, { series, area, id, active
         element(
           'linearGradient',
           { id: gradient, x1: 0, y1: 0, x2: 0, y2: 1 },
-          element('stop', { class: c.areaStart, offset: '0%', 'stop-color': path.color }) +
-            element('stop', { offset: '100%', 'stop-color': path.color, 'stop-opacity': 0 }),
+          path.fade
+            .map(({ offset, solid }) =>
+              element('stop', {
+                class: solid ? c.areaStart : undefined,
+                offset,
+                'stop-color': path.color,
+                'stop-opacity': solid ? undefined : 0,
+              }),
+            )
+            .join(''),
         ),
       ) + element('path', { d: path.area, fill: `url(#${gradient})` })
     const line = element('path', {
@@ -61,11 +68,11 @@ export function drawLineChart(geo: LineChartGeometry, { series, area, id, active
     })
     return element('g', {}, (area ? fill : '') + line)
   })
-  const markers = geo.paths.map((path, i) => {
-    const value = active === null ? undefined : series[i].data[active]
-    const point = active !== null && value !== undefined && value !== null ? { x: geo.x(active), y: geo.y(value) } : path.dot
-    return point ? element('circle', { class: c.marker, cx: point.x, cy: point.y, r: MARKER_RADIUS, fill: path.color }) : ''
-  })
+  const markers = geo.paths.flatMap((path) =>
+    lineChartMarkers(path, active).map(({ x, y }) =>
+      element('circle', { class: c.marker, cx: x, cy: y, r: MARKER_RADIUS, fill: path.color }),
+    ),
+  )
   const columns = geo.columns.map((column) =>
     element('rect', { 'data-index': column.index, x: column.x, y: 0, width: column.width, height, fill: 'transparent' }),
   )

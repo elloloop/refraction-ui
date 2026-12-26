@@ -101,7 +101,7 @@ describe('astro-avatar-group (SSR)', () => {
   it('renders named avatars, each photo over its initials as decoration', async () => {
     const html = await render({ users: TEAM, max: 2 })
     openTag(html, 'div', 'role="group"', 'aria-label="4 users"')
-    expect(html).toContain('aria-label="Ada Lovelace (online)"')
+    expect(html).toContain('aria-label="Ada Lovelace (Online)"')
     expect(html).toMatch(/data-rfr-avatar-group-initials[^>]*>\s*AL\s*<\/span>\s*<img src="\/ada.png" alt=""/)
   })
 

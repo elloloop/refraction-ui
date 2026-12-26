@@ -3,6 +3,7 @@ export {
   parseMediaRatio,
   MEDIA_FRAME_FALLBACK_RATIO,
   type MediaFrameRatio,
+  type MediaFrameLabelAlignment,
   type MediaFrameLabelPosition,
   type MediaFrameTone,
   type MediaFrameOrientation,

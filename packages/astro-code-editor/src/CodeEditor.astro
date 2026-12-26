@@ -6,6 +6,7 @@ import {
   codeEditorActionsStyles,
   codeEditorActionStyles,
   codeEditorInputStyles,
+  type CodeEditorSize,
   type CodeEditorTheme,
 } from '@refraction-ui/code-editor'
 import { cn } from '@refraction-ui/shared'
@@ -15,6 +16,10 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   language?: string
   readOnly?: boolean
   theme?: CodeEditorTheme
+  /** The size of the code. */
+  size?: CodeEditorSize
+  /** What a screen reader calls the code. By default it says the language. */
+  'aria-label'?: string
   placeholder?: string
   /** Action button labels — click events are dispatched as custom events */
   actions?: Array<{ label: string }>
@@ -25,6 +30,8 @@ const {
   language = 'plaintext',
   readOnly = false,
   theme = 'light',
+  size = 'default',
+  'aria-label': ariaLabel,
   placeholder,
   actions,
   class: className,
@@ -32,7 +39,7 @@ const {
 } = Astro.props
 
 const api = createCodeEditor({ value, language, readOnly, theme })
-const containerClasses = cn(codeEditorVariants({ theme }), className)
+const containerClasses = cn(codeEditorVariants({ theme, size }), className)
 // A text area shows what is between its tags, less the first line break.
 const content = value.startsWith('\n') ? `\n${value}` : value
 ---
@@ -69,7 +76,7 @@ const content = value.startsWith('\n') ? `\n${value}` : value
     autocorrect="off"
     role={api.ariaProps.role}
     aria-multiline={api.ariaProps['aria-multiline']}
-    aria-label={api.ariaProps['aria-label']}
+    aria-label={ariaLabel ?? api.ariaProps['aria-label']}
     aria-readonly={readOnly ? true : undefined}
     set:text={content}
   />

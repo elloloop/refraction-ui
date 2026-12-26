@@ -320,7 +320,7 @@ export function fromMarkdown(markdown: string): Document {
 // To HTML
 // ---------------------------------------------------------------------------
 
-function escapeHtml(text: string): string {
+export function escapeHtml(text: string): string {
   return text
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -547,10 +547,24 @@ function parseHtmlInlineContent(html: string): InlineContent[] {
 
 function unescapeHtml(text: string): string {
   return text
-    .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
+    // Last, so that an escaped `&lt;` stays the text it was.
+    .replace(/&amp;/g, '&')
+}
+
+/** What stands between each `<li>` and the `</li>` after it. */
+function listItems(html: string): string[] {
+  const items: string[] = []
+  let start = html.indexOf('<li>')
+  while (start !== -1) {
+    const end = html.indexOf('</li>', start)
+    if (end === -1) break
+    items.push(html.slice(start + '<li>'.length, end))
+    start = html.indexOf('<li>', end)
+  }
+  return items
 }
 
 export function fromHTML(html: string): Document {
@@ -603,9 +617,8 @@ export function fromHTML(html: string): Document {
     // <ul>...</ul>
     const ulMatch = remaining.match(/^<ul>(.*?)<\/ul>/)
     if (ulMatch) {
-      const liMatches = ulMatch[1].matchAll(/<li>(.*?)<\/li>/g)
-      for (const li of liMatches) {
-        blocks.push(createBlock('list-item', parseHtmlInlineContent(li[1]), { listType: 'bullet' }))
+      for (const item of listItems(ulMatch[1])) {
+        blocks.push(createBlock('list-item', parseHtmlInlineContent(item), { listType: 'bullet' }))
       }
       remaining = remaining.slice(ulMatch[0].length)
       matched = true
@@ -615,9 +628,8 @@ export function fromHTML(html: string): Document {
     // <ol>...</ol>
     const olMatch = remaining.match(/^<ol>(.*?)<\/ol>/)
     if (olMatch) {
-      const liMatches = olMatch[1].matchAll(/<li>(.*?)<\/li>/g)
-      for (const li of liMatches) {
-        blocks.push(createBlock('list-item', parseHtmlInlineContent(li[1]), { listType: 'ordered' }))
+      for (const item of listItems(olMatch[1])) {
+        blocks.push(createBlock('list-item', parseHtmlInlineContent(item), { listType: 'ordered' }))
       }
       remaining = remaining.slice(olMatch[0].length)
       matched = true

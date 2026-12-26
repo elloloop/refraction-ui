@@ -6,7 +6,11 @@ export { default as SelectValue } from './SelectValue.astro'
 
 export {
   selectContentVariants,
+  selectIconClass,
+  selectItemCheckClass,
   selectItemVariants,
+  selectRootClass,
   selectTokens,
   selectTriggerVariants,
+  selectValueClass,
 } from '@refraction-ui/select'

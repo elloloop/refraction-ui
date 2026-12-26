@@ -1,26 +1,42 @@
 ---
 import {
   createMediaFrame,
-  type MediaFrameLabelPosition,
+  type MediaFrameLabelAlignment,
   type MediaFrameRatio,
   type MediaFrameTone,
 } from '@refraction-ui/media-frame'
 import { cn } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
-  /** Width ÷ height: a number, `"16:9"` or `"16/9"`. Defaults to square. */
-  ratio?: MediaFrameRatio
+  /**
+   * Width ÷ height: a number, `"16:9"` or `"16/9"`. An unusable one is a square.
+   *
+   * @default 1
+   */
+  aspectRatio?: MediaFrameRatio
   /** Optional corner caption, such as a format, size or timestamp. */
   label?: string
-  /** Corner the caption sits in. Defaults to `top-start`. */
-  labelPosition?: MediaFrameLabelPosition
-  /** Letterbox surface behind the media. Defaults to `default`. */
+  /**
+   * The corner the caption sits in. `start` and `end` follow the writing direction.
+   *
+   * @default 'top-start'
+   */
+  labelAlignment?: MediaFrameLabelAlignment
+  /**
+   * The surface behind the media: the muted one, or the theme's tertiary accent.
+   *
+   * @default 'default'
+   */
   tone?: MediaFrameTone
+  /** @deprecated Use `aspectRatio`. */
+  ratio?: MediaFrameRatio
+  /** @deprecated Use `labelAlignment`. */
+  labelPosition?: MediaFrameLabelAlignment
 }
 
-const { ratio, label, labelPosition, tone, class: className, style, ...rest } = Astro.props
+const { aspectRatio, label, labelAlignment, tone, ratio, labelPosition, class: className, style, ...rest } = Astro.props
 
-const api = createMediaFrame({ ratio, tone, labelPosition })
+const api = createMediaFrame({ aspectRatio, labelAlignment, tone, ratio, labelPosition })
 // The ratio comes first, so that a style of your own can change it.
 const shape = { 'aspect-ratio': api.aspectRatio }
 ---

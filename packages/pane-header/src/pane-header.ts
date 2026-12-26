@@ -98,7 +98,7 @@ export interface PaneHeaderProps {
   height?: PaneHeaderHeight
   /** Heading level for the title (1–6). */
   headingLevel?: number
-  /** Whether the title block is a button (the adapter passes `onTitleTap != null`). */
+  /** Whether the title block is a button (the adapter passes whether it has a press handler). */
   interactive?: boolean
   /** Whether a subtitle is rendered. */
   hasSubtitle?: boolean

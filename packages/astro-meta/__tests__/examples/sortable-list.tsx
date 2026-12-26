@@ -9,5 +9,17 @@ const pair = (disabled: boolean): Pair => ({
   astro: <AstroSortableList items={stages.map((label) => ({ id: label, label }))} disabled={disabled} />,
 })
 
+const words = { gripLabel: 'Zeile verschieben' }
+
 export default pair(false)
 export const fixed = pair(true)
+export const inOtherWords: Pair = {
+  react: <SortableList items={stages} getKey={(item) => item} renderItem={(item) => item} {...words} />,
+  astro: (
+    <AstroSortableList
+      items={stages.map((label) => ({ id: label, label }))}
+      movedLabel="Platz {position} von {count}"
+      {...words}
+    />
+  ),
+}

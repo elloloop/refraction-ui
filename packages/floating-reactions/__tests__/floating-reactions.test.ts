@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
+  addFloatingReaction,
+  laneLeft,
   laneOffsetPercent,
   REACTION_LIFETIME_MS,
   createFloatingReactions,
@@ -56,6 +58,24 @@ describe('laneOffsetPercent', () => {
 
   it('works with a single lane', () => {
     expect(laneOffsetPercent(0, 1)).toBe(50)
+  })
+})
+
+describe('addFloatingReaction', () => {
+  it('shows a reaction that arrives twice once', () => {
+    const wave = { id: 'a', emoji: '👋' }
+    const one = addFloatingReaction([], wave)
+    expect(one).toEqual([wave])
+    expect(addFloatingReaction(one, { ...wave })).toBe(one)
+    expect(addFloatingReaction(one, { id: 'b', emoji: '👋' })).toHaveLength(2)
+  })
+})
+
+describe('laneLeft', () => {
+  it('is the middle of the lane, half an emoji from either edge at the least', () => {
+    const half = 'calc(var(--rfr-floating-reactions-size,2rem)/2)'
+    expect(laneLeft(4, 5)).toBe(`clamp(${half},90%,calc(100% - ${half}))`)
+    expect(laneLeft()).toBe(laneLeft(0, 5))
   })
 })
 

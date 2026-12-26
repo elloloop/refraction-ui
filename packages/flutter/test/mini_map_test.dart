@@ -114,6 +114,55 @@ void main() {
     ),
   );
 
+  testWidgets('a theme without borders still has a line around the map', (
+    tester,
+  ) async {
+    Future<double?> line([RefractionMiniMapStyle? style]) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RefractionTheme(
+            data: RefractionThemeData.minimalLight().copyWith(borderWidth: 0),
+            child: Scaffold(body: map(style: style)),
+          ),
+        ),
+      );
+      final box = tester.widget<Container>(
+        find
+            .descendant(
+              of: find.byType(RefractionMiniMap),
+              matching: find.byType(Container),
+            )
+            .first,
+      );
+      final border = (box.foregroundDecoration! as BoxDecoration).border;
+      return border?.top.width;
+    }
+
+    expect(await line(), 1);
+    expect(await line(const RefractionMiniMapStyle(borderWidth: 0)), isNull);
+  });
+
+  testWidgets('an arrow key of a shortcut does not move the view', (
+    tester,
+  ) async {
+    final moves = <Offset>[];
+    await tester.pumpWidget(
+      buildTestApp(
+        map(
+          viewport: const MiniMapRect(x: 0, y: 0, width: 50, height: 50),
+          onViewportChange: moves.add,
+        ),
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    expect(moves, isEmpty);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    expect(moves, const [Offset(30, 25)]);
+  });
+
   testWidgets('its content lies in the middle, and a tap finds it there', (
     tester,
   ) async {

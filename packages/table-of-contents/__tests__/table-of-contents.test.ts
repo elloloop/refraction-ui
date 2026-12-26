@@ -77,25 +77,25 @@ describe('parseHeadings', () => {
 describe('observeHeadings', () => {
   /** A window of 1000 by default, over a page with headings at these places. The line is a fifth down it. */
   function stubPage(places: Record<string, number>, { height = 1000, pageHeight = 5000 } = {}) {
-    const listeners = new Map<string, () => void>()
+    const listeners = new Map<string, (event: { target: unknown }) => void>()
     const frames = new Map<number, () => void>()
-    const page = { clientHeight: height, scrollHeight: pageHeight, scrollTop: 0, parentElement: null }
+    const page = { clientHeight: height, scrollHeight: pageHeight, scrollTop: 0, parentElement: null, contains: () => true }
     const heading = (id: string) => ({ id, parentElement: page, getBoundingClientRect: () => ({ top: places[id] - page.scrollTop }) })
     const elements = Object.fromEntries(Object.keys(places).map((id) => [id, heading(id)]))
     let asked = 0
     vi.stubGlobal('document', { documentElement: page, getElementById: (id: string) => elements[id] ?? null })
     vi.stubGlobal('getComputedStyle', () => ({ overflowY: 'visible' }))
     vi.stubGlobal('window', {
-      addEventListener: (type: string, listener: () => void) => listeners.set(type, listener),
-      removeEventListener: (type: string, listener: () => void) => listeners.get(type) === listener && listeners.delete(type),
+      addEventListener: (type: string, listener: (event: { target: unknown }) => void) => listeners.set(type, listener),
+      removeEventListener: (type: string, listener: (event: { target: unknown }) => void) => listeners.get(type) === listener && listeners.delete(type),
     })
     vi.stubGlobal('requestAnimationFrame', (draw: () => void) => {
       frames.set(++asked, draw)
       return asked
     })
     vi.stubGlobal('cancelAnimationFrame', (frame: number) => frames.delete(frame))
-    const tell = (type: string) => {
-      listeners.get(type)?.()
+    const tell = (type: string, target: unknown = page) => {
+      listeners.get(type)?.({ target })
       const due = [...frames.values()]
       frames.clear()
       due.forEach((draw) => draw())
@@ -191,6 +191,19 @@ describe('observeHeadings', () => {
     expect(given).toHaveBeenCalledWith('b')
   })
 
+  it('does not measure when a box without the headings scrolls, such as a side bar', () => {
+    const { page, frames, listeners, tell } = stubPage(places)
+    const seen: string[] = []
+    observeHeadings(Object.keys(places), (id) => seen.push(id))
+    seen.length = 0
+    page.scrollTop = 1400
+    listeners.get('scroll')!({ target: { contains: () => false } })
+    expect(frames.size).toBe(0)
+    expect(seen).toEqual([])
+    tell('scroll')
+    expect(seen).toHaveLength(1)
+  })
+
   it('moves the line with the bottom of rootMargin', () => {
     stubPage(places)
     const onActive = vi.fn()
@@ -206,8 +219,8 @@ describe('observeHeadings', () => {
     tell('resize')
     // A window that tall shows b above its line too.
     expect(onActive).toHaveBeenLastCalledWith('b')
-    listeners.get('scroll')!()
-    listeners.get('scroll')!()
+    listeners.get('scroll')!({ target: page })
+    listeners.get('scroll')!({ target: page })
     expect(frames.size).toBe(1)
     stop()
     expect(frames.size).toBe(0)

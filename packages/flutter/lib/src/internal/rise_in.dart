@@ -28,10 +28,13 @@ Widget riseTransition(
 /// for a person who asked for less motion.
 class RiseIn extends StatefulWidget {
   /// Creates the entrance of [child].
-  const RiseIn({super.key, this.from = 16, required this.child});
+  const RiseIn({super.key, this.from = 16, this.duration, required this.child});
 
   /// How far below its place it starts, in pixels.
   final double from;
+
+  /// How long it takes. Defaults to the theme's motion.
+  final Duration? duration;
 
   final Widget child;
 
@@ -46,7 +49,7 @@ class _RiseInState extends State<RiseIn> with SingleTickerProviderStateMixin {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_entrance.isCompleted) return;
-    _entrance.duration = motionOf(context);
+    _entrance.duration = motionOf(context, widget.duration);
     _entrance.forward();
   }
 

@@ -12,7 +12,7 @@ export default function Preview() {
         autoFocus={false}
         className="h-auto"
         callerName="Margaret Hamilton"
-        avatarSrc={portraits.margaret}
+        avatarUrl={portraits.margaret}
         onAccept={still}
         onDecline={still}
       />

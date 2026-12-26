@@ -1,0 +1,70 @@
+name: Publish refraction_ui_clipboard to pub.dev
+
+on:
+  push:
+    tags:
+      - 'refraction_ui_clipboard-v*'
+  workflow_dispatch:
+
+jobs:
+  publish:
+    name: Publish to pub.dev
+    runs-on: ubuntu-latest
+    environment: pub.dev
+
+    permissions:
+      # Required for pub.dev's GitHub-OIDC trust — lets `dart pub publish`
+      # exchange a short-lived ID token for a temporary pub.dev publish token.
+      id-token: write
+      contents: read
+
+    defaults:
+      run:
+        working-directory: packages/flutter_clipboard
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Dart pub.dev credentials
+        uses: dart-lang/setup-dart@v1
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2.16.0
+        with:
+          channel: stable
+
+      - name: Verify tag matches pubspec version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          set -euo pipefail
+          TAG_VERSION="${GITHUB_REF_NAME#refraction_ui_clipboard-v}"
+          PUBSPEC_VERSION="$(awk '/^version:/ {print $2; exit}' pubspec.yaml)"
+          echo "Tag    : $GITHUB_REF_NAME (parsed version: $TAG_VERSION)"
+          echo "Pubspec: $PUBSPEC_VERSION"
+          if [ "$TAG_VERSION" != "$PUBSPEC_VERSION" ]; then
+            echo "::error::Tag version ($TAG_VERSION) does not match pubspec.yaml ($PUBSPEC_VERSION). Bump pubspec.yaml or retag."
+            exit 1
+          fi
+
+      - name: Install native build dependencies
+        # The tests compile the native code of super_clipboard for this machine.
+        run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libstdc++-12-dev
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Static analysis
+        run: dart analyze lib
+
+      - name: Run tests
+        run: flutter test
+
+      - name: Dry-run publish (sanity check)
+        run: dart pub publish --dry-run
+
+      - name: Publish to pub.dev
+        timeout-minutes: 10
+        run: dart pub publish --force

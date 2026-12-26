@@ -1,7 +1,7 @@
 import * as React from 'react'
 import {
   createLiveCursors,
-  assignCursorColor,
+  assignCursorColors,
   getCursorLabelStyle,
   CURSOR_ARROW_PATH,
   liveCursorsVariants,
@@ -61,6 +61,7 @@ export const Cursor = React.memo(function Cursor({
       {/* Name label chip */}
       <span
         className={cursorLabelClass}
+        dir="auto"
         style={getCursorLabelStyle(color)}
       >
         {name}
@@ -83,13 +84,15 @@ export interface LiveCursorsProps
  * canvas or whiteboard surface). It fills the container via `absolute inset-0`
  * and is `pointer-events-none` so it never blocks interaction.
  *
- * Colors are resolved via `assignCursorColor` when a cursor entry has no
- * explicit `color`. The overlay is marked `aria-hidden` — cursors are
+ * Colors are given out by `assignCursorColors` when a cursor entry has no
+ * explicit `color`, and a person keeps theirs while others come and go. The overlay is marked `aria-hidden` — cursors are
  * decorative presence indicators, not interactive elements.
  */
 export const LiveCursors = React.forwardRef<HTMLDivElement, LiveCursorsProps>(
   function LiveCursors({ cursors, className, ...props }, ref) {
     const api = createLiveCursors()
+    const [remembered] = React.useState(() => new Map<string, string>())
+    const colors = assignCursorColors(cursors, remembered)
 
     return (
       <div
@@ -105,7 +108,7 @@ export const LiveCursors = React.forwardRef<HTMLDivElement, LiveCursorsProps>(
             name={cursor.name}
             x={cursor.x}
             y={cursor.y}
-            color={cursor.color ?? assignCursorColor(cursor.id, index)}
+            color={colors[index]}
           />
         ))}
       </div>

@@ -8,7 +8,14 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuLabel,
-  menuShortcutClass,
+  DropdownMenuGroup,
+  DropdownMenuShortcut,
+  DropdownMenuCheckboxItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSub,
+  DropdownMenuSubTrigger,
+  DropdownMenuSubContent,
 } from '@refraction-ui/react-dropdown-menu'
 import { Button } from '@refraction-ui/react-button'
 import { Face, Glyph } from '../cast'
@@ -26,14 +33,53 @@ import {
 } from './icons'
 
 interface DropdownMenuExamplesProps {
-  section: 'basic'
+  section: 'basic' | 'choices'
 }
 
-const Keys = ({ children }: { children: React.ReactNode }) => <span className={menuShortcutClass}>{children}</span>
+function Choices() {
+  const [ruler, setRuler] = React.useState(true)
+  const [comments, setComments] = React.useState(false)
+  const [zoom, setZoom] = React.useState('100')
+  return (
+    <div className="flex flex-wrap items-center gap-4 rounded-lg border border-border bg-card p-6 sm:p-8">
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="outline">
+            View
+            <ChevronDownIcon className="size-4 text-muted-foreground" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent aria-label="View" className="w-56">
+          <DropdownMenuCheckboxItem checked={ruler} onCheckedChange={setRuler}>Ruler</DropdownMenuCheckboxItem>
+          <DropdownMenuCheckboxItem checked={comments} onCheckedChange={setComments}>Comments</DropdownMenuCheckboxItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuGroup aria-labelledby="dropdown-menu-zoom">
+            <DropdownMenuLabel inset id="dropdown-menu-zoom">Zoom</DropdownMenuLabel>
+            <DropdownMenuRadioGroup value={zoom} onValueChange={setZoom}>
+              <DropdownMenuRadioItem value="100">Whole page</DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="50">Half</DropdownMenuRadioItem>
+            </DropdownMenuRadioGroup>
+          </DropdownMenuGroup>
+          <DropdownMenuSeparator />
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger inset>Export</DropdownMenuSubTrigger>
+            <DropdownMenuSubContent>
+              <DropdownMenuItem>As text</DropdownMenuItem>
+              <DropdownMenuItem>As a picture</DropdownMenuItem>
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <p className="text-sm text-muted-foreground" aria-live="polite">
+        {`Ruler ${ruler ? 'on' : 'off'}, comments ${comments ? 'on' : 'off'}, zoom ${zoom}%.`}
+      </p>
+    </div>
+  )
+}
 
 export function DropdownMenuExamples({ section }: DropdownMenuExamplesProps) {
   const [chosen, setChosen] = React.useState<string | null>(null)
-  if (section !== 'basic') return null
+  if (section === 'choices') return <Choices />
   return (
     <div className="space-y-6 rounded-lg border border-border bg-card p-6 sm:p-8">
       <div className="flex flex-wrap items-center gap-4">
@@ -47,8 +93,8 @@ export function DropdownMenuExamples({ section }: DropdownMenuExamplesProps) {
           </DropdownMenuTrigger>
           <DropdownMenuContent aria-label="Account" className="w-56">
             <DropdownMenuLabel>My account</DropdownMenuLabel>
-            <DropdownMenuItem onSelect={() => setChosen('Profile')}><UserIcon />Profile<Keys>⇧⌘P</Keys></DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setChosen('Settings')}><SettingsIcon />Settings<Keys>⌘,</Keys></DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setChosen('Profile')}><UserIcon />Profile<DropdownMenuShortcut>⇧⌘P</DropdownMenuShortcut></DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setChosen('Settings')}><SettingsIcon />Settings<DropdownMenuShortcut>⌘,</DropdownMenuShortcut></DropdownMenuItem>
             <DropdownMenuItem disabled><CardIcon />Billing (owners only)</DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => setChosen('Log out')}><SignOutIcon />Log out</DropdownMenuItem>
@@ -65,8 +111,8 @@ export function DropdownMenuExamples({ section }: DropdownMenuExamplesProps) {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" aria-label="Document" className="w-48">
-              <DropdownMenuItem onSelect={() => setChosen('Rename')}><PencilIcon />Rename<Keys>F2</Keys></DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setChosen('Duplicate')}><CopyIcon />Duplicate<Keys>⌘D</Keys></DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setChosen('Rename')}><PencilIcon />Rename<DropdownMenuShortcut>F2</DropdownMenuShortcut></DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setChosen('Duplicate')}><CopyIcon />Duplicate<DropdownMenuShortcut>⌘D</DropdownMenuShortcut></DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setChosen('Copy link')}><LinkIcon />Copy link</DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => setChosen('Archive')}><ArchiveIcon />Archive</DropdownMenuItem>

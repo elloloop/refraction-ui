@@ -4,11 +4,13 @@ import type { Meta, StoryObj } from '@storybook/react'
 import {
   Chat,
   Composer,
+  MessageList,
   useConversation,
   type ChatMessage,
   type ChatProps,
   type ChatTransport,
   type ConversationConfig,
+  type MessageListItem,
 } from '@refraction-ui/react-conversation'
 
 const meta: Meta<typeof Chat> = {
@@ -305,6 +307,77 @@ export const Branded: Story = {
       }
     >
       <RichChat />
+    </div>
+  ),
+}
+
+const face = (name: string) => (
+  <span className="flex size-8 items-center justify-center rounded-full bg-accent text-xs font-medium text-accent-foreground">
+    {name.charAt(0)}
+  </span>
+)
+
+const lines: MessageListItem[] = [
+  { id: '1', role: 'system', content: 'Nora joined the conversation' },
+  { id: '2', role: 'user', content: 'Where is my order?', createdAt: new Date(2026, 0, 12, 9, 41), avatar: face('You') },
+  {
+    id: '3',
+    role: 'assistant',
+    authorName: 'Nora',
+    avatar: face('Nora'),
+    content: 'It left this morning and arrives tomorrow before noon. Here is the slip, and a picture of the parcel as it left us.',
+    createdAt: new Date(2026, 0, 12, 9, 42),
+    attachments: [
+      { id: 'a1', name: 'delivery-slip.pdf', url: '#', type: 'application/pdf', size: 48213 },
+      { id: 'a2', name: 'parcel.svg', url: picture, type: 'image/svg+xml' },
+    ],
+  },
+  {
+    id: '4',
+    role: 'user',
+    content: 'https://example.com/a/very/long/address/that/has/no/space/anywhere/in/it/at/all',
+    attachments: [{ id: 'a3', name: 'address.txt', url: '#', type: 'text/plain', size: 210 }],
+  },
+  {
+    id: '5',
+    role: 'assistant',
+    customContent: (
+      <div className="grid w-full grid-cols-3 gap-4">
+        <span>Packed</span>
+        <span>On its way</span>
+        <span className="opacity-60">Delivered</span>
+      </div>
+    ),
+  },
+]
+
+export const Messages: Story = {
+  render: () => (
+    <div className="flex w-[62rem] max-w-full flex-col gap-8">
+      <MessageList messages={lines} isLoading aria-label="Messages" />
+      <div className="grid gap-6 md:grid-cols-2">
+        <div dir="rtl">
+          <MessageList messages={lines.slice(0, 3)} aria-label="Messages from right to left" />
+        </div>
+        <div className="w-72 max-w-full">
+          <MessageList messages={lines.slice(1, 4)} aria-label="Messages in a narrow place" />
+        </div>
+        <MessageList messages={[]} emptyState={<p className="p-4 text-sm text-muted-foreground">Say hello</p>} />
+        <div
+          style={
+            {
+              '--rfr-conversation-gap': '0.5rem',
+              '--rfr-conversation-bubble-max-width': '16rem',
+              '--rfr-conversation-notice-bg': 'transparent',
+              '--rfr-conversation-notice-font-size': 'var(--font-size-sm,0.875rem)',
+              '--rfr-chat-bubble-radius': '0px',
+              '--rfr-chat-bubble-radius-tail': '0px',
+            } as React.CSSProperties
+          }
+        >
+          <MessageList messages={lines.slice(0, 3)} aria-label="Messages in the look of a brand" />
+        </div>
+      </div>
     </div>
   ),
 }

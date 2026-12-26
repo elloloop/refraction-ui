@@ -1,10 +1,15 @@
+/** Whose keyboard: Apple's (⌥ ⌘) or any other (Alt, Ctrl). */
+export type ShortcutPlatform = 'apple' | 'other'
+
 export interface ShortcutProps {
-  /** Key combination (e.g., ['Ctrl', 'K'] or ['Meta', 'Shift', 'P']) */
+  /** Key combination, as in `['Mod', 'K']`. `Mod` is ⌘ on a Mac and Ctrl elsewhere. */
   keys: string[]
   /** Callback when the shortcut is triggered */
   onTrigger: () => void
   /** Whether the shortcut is enabled */
   enabled?: boolean
+  /** Asked when the keys are pressed: with `false` they are left to whoever else listens. */
+  isReady?: () => boolean
   /** Prevent default browser behavior */
   preventDefault?: boolean
 }
@@ -24,7 +29,7 @@ export interface KeyboardShortcutAPI {
   badgeAriaProps: Record<string, unknown>
 }
 
-const MODIFIER_KEYS = new Set(['Ctrl', 'Control', 'Alt', 'Shift', 'Meta', 'Cmd', 'Command'])
+const MODIFIER_KEYS = new Set(['Ctrl', 'Alt', 'Shift', 'Meta'])
 
 /** Non-Apple key legends (words such as `Ctrl`/`Alt`, a few glyphs). Exported for Keycap reuse. */
 export const KEY_DISPLAY: Readonly<Record<string, string>> = {
@@ -32,9 +37,9 @@ export const KEY_DISPLAY: Readonly<Record<string, string>> = {
   'Control': 'Ctrl',
   'Alt': 'Alt',
   'Shift': 'Shift',
-  'Meta': 'Meta',
-  'Cmd': 'Cmd',
-  'Command': 'Cmd',
+  'Meta': 'Win',
+  'Cmd': 'Win',
+  'Command': 'Win',
   'Enter': '\u21B5',
   'Backspace': '\u232B',
   'Delete': 'Del',
@@ -68,11 +73,43 @@ export const MAC_KEY_DISPLAY: Readonly<Record<string, string>> = {
   ' ': '\u2423',
 }
 
-function normalizeKey(key: string): string {
-  // Normalize modifier variants
-  if (key === 'Command' || key === 'Cmd') return 'Meta'
-  if (key === 'Control') return 'Ctrl'
-  return key
+/** Other ways to write a key, in lower case. */
+const KEY_ALIASES: Readonly<Record<string, string>> = {
+  cmd: 'Meta',
+  command: 'Meta',
+  meta: 'Meta',
+  ctrl: 'Ctrl',
+  control: 'Ctrl',
+  alt: 'Alt',
+  option: 'Alt',
+  opt: 'Alt',
+  shift: 'Shift',
+  enter: 'Enter',
+  return: 'Enter',
+  backspace: 'Backspace',
+  delete: 'Delete',
+  del: 'Delete',
+  escape: 'Escape',
+  esc: 'Escape',
+  tab: 'Tab',
+  space: ' ',
+  arrowup: 'ArrowUp',
+  arrowdown: 'ArrowDown',
+  arrowleft: 'ArrowLeft',
+  arrowright: 'ArrowRight',
+}
+
+/**
+ * The key that `word` writes. `Cmd` is `Meta` and `Option` is `Alt`; `Mod` is the
+ * main modifier of the keyboard, ⌘ on a Mac and Ctrl elsewhere. A letter is its
+ * capital, and any other word, such as `Fn`, stays as it is.
+ */
+export function resolveShortcutKey(word: string, mac: boolean): string {
+  if (word === ' ') return ' '
+  const trimmed = word.trim()
+  const lower = trimmed.toLowerCase()
+  if (lower === 'mod') return mac ? 'Meta' : 'Ctrl'
+  return KEY_ALIASES[lower] ?? (trimmed.length === 1 ? trimmed.toUpperCase() : trimmed)
 }
 
 /** Best-effort Apple-platform detection from `navigator`; `false` when there is no navigator (SSR). */
@@ -83,9 +120,28 @@ export function isMac(): boolean {
   return false
 }
 
-export function formatShortcut(keys: string[], mac?: boolean): string {
+/** The keys in one string: `⌘K` with the signs of a Mac, `Ctrl+K` without. */
+export function formatShortcut(keys: string[], mac = false): string {
   const displayMap = mac ? MAC_KEY_DISPLAY : KEY_DISPLAY
-  return keys.map((key) => displayMap[key] ?? key.toUpperCase()).join(mac ? '' : '+')
+  return keys
+    .map((word) => {
+      const key = resolveShortcutKey(word, mac)
+      return displayMap[key] ?? key
+    })
+    .join(mac ? '' : '+')
+}
+
+/** What `aria-keyshortcuts` calls a key, where that is not its name here. */
+const ARIA_KEYS: Record<string, string> = { Ctrl: 'Control', ' ': 'Space', '+': 'Plus' }
+
+/** The keys as `aria-keyshortcuts` writes them: `['Mod', 'K']` is `Control+K`, and `Meta+K` on a Mac. */
+export function getAriaKeyShortcuts(keys: string[], mac = false): string {
+  return keys
+    .map((word) => {
+      const key = resolveShortcutKey(word, mac)
+      return ARIA_KEYS[key] ?? key
+    })
+    .join('+')
 }
 
 /** A character without upper and lower case, such as `?`. Where Shift is needed to type it, `event.key` already says so. */
@@ -106,15 +162,18 @@ export function createKeyboardShortcut(props: ShortcutProps): KeyboardShortcutAP
     keys,
     onTrigger,
     enabled: enabledProp = true,
+    isReady,
     preventDefault: preventDefaultProp = true,
   } = props
 
-  const normalizedKeys = keys.map(normalizeKey)
+  const mac = isMac()
+  const normalizedKeys = keys.map((key) => resolveShortcutKey(key, mac))
   const modifiers = normalizedKeys.filter((k) => MODIFIER_KEYS.has(k))
   const regularKeys = normalizedKeys.filter((k) => !MODIFIER_KEYS.has(k))
 
   function handler(event: KeyboardEvent): boolean {
-    if (!enabledProp) return false
+    // What a menu, a dialog or an editor has already acted on is not for the page as well
+    if (!enabledProp || event.defaultPrevented) return false
 
     // Check modifiers
     const ctrlRequired = modifiers.includes('Ctrl')
@@ -135,11 +194,13 @@ export function createKeyboardShortcut(props: ShortcutProps): KeyboardShortcutAP
     // Check regular key
     if (regularKeys.length > 0) {
       const eventKey = event.key.length === 1 ? event.key.toUpperCase() : event.key
-      const targetKey = regularKeys[0].length === 1 ? regularKeys[0].toUpperCase() : regularKeys[0]
+      const targetKey = regularKeys[0]
       // Option writes another character on a Mac (⌥N is ˜), so the key itself counts there too
       const isPlace = altRequired && (event.code === `Key${targetKey}` || event.code === `Digit${targetKey}`)
       if (eventKey !== targetKey && !isPlace) return false
     }
+
+    if (isReady && !isReady()) return false
 
     if (preventDefaultProp) {
       event.preventDefault()
@@ -148,7 +209,6 @@ export function createKeyboardShortcut(props: ShortcutProps): KeyboardShortcutAP
     return true
   }
 
-  const mac = isMac()
   const display = formatShortcut(keys, false)
   const platformDisplay = formatShortcut(keys, mac)
 
@@ -167,20 +227,27 @@ export function createKeyboardShortcut(props: ShortcutProps): KeyboardShortcutAP
   }
 }
 
+/** The usual keys of common actions, by the name of the action. */
 export const SANE_DEFAULTS: Record<string, string[]> = {
-  save: ['Meta', 's'],
-  search: ['Meta', 'k'],
+  save: ['Mod', 's'],
+  search: ['Mod', 'k'],
   close: ['Escape'],
-  submit: ['Meta', 'Enter'],
-  undo: ['Meta', 'z'],
-  redo: ['Meta', 'Shift', 'z'],
-  copy: ['Meta', 'c'],
-  paste: ['Meta', 'v'],
-  cut: ['Meta', 'x'],
-  new: ['Meta', 'n'],
-  print: ['Meta', 'p'],
+  submit: ['Mod', 'Enter'],
+  undo: ['Mod', 'z'],
+  redo: ['Mod', 'Shift', 'z'],
+  copy: ['Mod', 'c'],
+  paste: ['Mod', 'v'],
+  cut: ['Mod', 'x'],
+  new: ['Mod', 'n'],
+  print: ['Mod', 'p'],
   help: ['?'],
 };
+
+/** The keys of a `shortcut` in one string, as in `Alt+N`, or else of a common `action`. None where neither names any. */
+export function getShortcutKeys({ shortcut, action }: { shortcut?: string; action?: string }): string[] {
+  if (shortcut) return shortcut.split('+').map((key) => key.trim())
+  return (action ? SANE_DEFAULTS[action] : undefined) ?? []
+}
 
 /** What a registered shortcut does, for help screens such as ShortcutsDialog. */
 export interface ShortcutRegistrationInfo {

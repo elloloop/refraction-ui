@@ -1,5 +1,6 @@
 ---
 import {
+  COOKIE_CONSENT_DEFAULT_LABELS,
   DEFAULT_CATEGORIES,
   cookieConsentBackButtonClass,
   cookieConsentBadgeClass,
@@ -25,6 +26,7 @@ import {
   cookieConsentTextClass,
   cookieConsentTitleClass,
   type CookieCategory,
+  type CookieConsentLabels,
 } from '@refraction-ui/cookie-consent'
 import { cn, generateId } from '@refraction-ui/shared'
 
@@ -34,6 +36,8 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   description?: string
   policyUrl?: string
   policyLabel?: string
+  /** The other words of the banner. What is left out stays English. */
+  labels?: Partial<CookieConsentLabels>
   position?: 'bottom' | 'top'
   version?: string
   storageKey?: string
@@ -45,12 +49,14 @@ const {
   description = 'We use cookies to run the site, remember your preferences, and measure traffic. Choose which to allow.',
   policyUrl,
   policyLabel = 'Cookie policy',
+  labels,
   position = 'bottom',
   version = '',
   storageKey = 'rfr-cookie-consent',
   class: className,
   ...props
 } = Astro.props
+const words = { ...COOKIE_CONSENT_DEFAULT_LABELS, ...labels }
 const id = generateId('rfr-cookie-consent')
 ---
 
@@ -60,7 +66,7 @@ const id = generateId('rfr-cookie-consent')
   data-version={version}
   data-storage-key={storageKey}
   class={cn(cookieConsentClass, cookieConsentPositionClass[position], className)}
-  {...{ hidden: true, role: 'dialog', 'aria-label': 'Cookie consent', 'aria-modal': 'false', ...props }}
+  {...{ hidden: true, role: 'dialog', 'aria-label': words.banner, 'aria-modal': 'false', ...props }}
 >
   <div class={cookieConsentPanelClass}>
     <div data-rfr-cc-prompt class={cookieConsentPromptClass}>
@@ -75,9 +81,9 @@ const id = generateId('rfr-cookie-consent')
         </p>
       </div>
       <div class={cookieConsentPromptActionsClass}>
-        <button type="button" data-rfr-cc-manage class={cookieConsentQuietButtonClass}>Customize</button>
-        <button type="button" data-rfr-cc-reject class={cookieConsentOutlineButtonClass}>Reject all</button>
-        <button type="button" data-rfr-cc-accept class={cookieConsentPrimaryButtonClass}>Accept all</button>
+        <button type="button" data-rfr-cc-manage class={cookieConsentQuietButtonClass}>{words.customize}</button>
+        <button type="button" data-rfr-cc-reject class={cookieConsentOutlineButtonClass}>{words.rejectAll}</button>
+        <button type="button" data-rfr-cc-accept class={cookieConsentPrimaryButtonClass}>{words.acceptAll}</button>
       </div>
     </div>
 
@@ -85,8 +91,8 @@ const id = generateId('rfr-cookie-consent')
       <div class={cookieConsentHeaderClass}>
         <div class={cookieConsentIconClass} aria-hidden="true">🍪</div>
         <div class={cookieConsentTextClass}>
-          <p data-rfr-cc-settings-title tabindex="-1" class={cookieConsentTitleClass}>Cookie preferences</p>
-          <p class={cookieConsentDetailClass}>Toggle the categories you want to allow.</p>
+          <p data-rfr-cc-settings-title tabindex="-1" class={cookieConsentTitleClass}>{words.settingsTitle}</p>
+          <p class={cookieConsentDetailClass}>{words.settingsDescription}</p>
         </div>
       </div>
       <div class={cookieConsentListClass}>
@@ -97,7 +103,7 @@ const id = generateId('rfr-cookie-consent')
               {cat.description && <span id={`${id}-${cat.id}`} class={cookieConsentDetailClass}>{cat.description}</span>}
             </span>
             {cat.required ? (
-              <span class={cookieConsentBadgeClass}>Always on</span>
+              <span class={cookieConsentBadgeClass}>{words.alwaysOn}</span>
             ) : (
               <input
                 type="checkbox"
@@ -113,9 +119,9 @@ const id = generateId('rfr-cookie-consent')
         ))}
       </div>
       <div class={cookieConsentSettingsActionsClass}>
-        <button type="button" data-rfr-cc-back class={cookieConsentBackButtonClass}>← Back</button>
-        <button type="button" data-rfr-cc-accept class={cookieConsentOutlineButtonClass}>Accept all</button>
-        <button type="button" data-rfr-cc-save class={cookieConsentPrimaryButtonClass}>Save preferences</button>
+        <button type="button" data-rfr-cc-back class={cookieConsentBackButtonClass}>{words.back}</button>
+        <button type="button" data-rfr-cc-accept class={cookieConsentOutlineButtonClass}>{words.acceptAll}</button>
+        <button type="button" data-rfr-cc-save class={cookieConsentPrimaryButtonClass}>{words.save}</button>
       </div>
     </div>
   </div>
@@ -127,7 +133,7 @@ const id = generateId('rfr-cookie-consent')
       if (root.hasAttribute('data-rfr-cookie-consent-init')) return
       root.setAttribute('data-rfr-cookie-consent-init', '')
       const key = root.dataset.storageKey || 'rfr-cookie-consent'
-      const version = root.dataset.version || ''
+      const version = root.dataset.version || undefined
       const prompt = root.querySelector<HTMLElement>('[data-rfr-cc-prompt]')!
       const settings = root.querySelector<HTMLElement>('[data-rfr-cc-settings]')!
 
@@ -136,7 +142,7 @@ const id = generateId('rfr-cookie-consent')
           const raw = localStorage.getItem(key)
           if (!raw) return null
           const parsed = JSON.parse(raw)
-          return parsed.version === version ? parsed : null
+          return (parsed.version || undefined) === version ? parsed : null
         } catch {
           return null
         }

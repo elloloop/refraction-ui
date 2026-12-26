@@ -108,6 +108,8 @@ describe('KeyLegend (SSR)', () => {
   it('prints ⌘ or Ctrl for Mod', () => {
     expect(html(<KeyLegend word="Mod" platform="mac" />)).toContain(COMMAND_GLYPH)
     expect(html(<KeyLegend word="Mod" platform="windows" />)).toContain('<span>Ctrl</span>')
+    expect(html(<KeyLegend word="Mod" platform="apple" />)).toContain('<span>⌘</span>')
+    expect(html(<KeyLegend word="Mod" platform="other" />)).toContain('<span>Ctrl</span>')
   })
 
   it('prints the word or both as one contiguous string', () => {

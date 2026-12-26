@@ -6,6 +6,7 @@ import {
   inputLeadingIconPadding,
   inputTokens,
   inputTrailingIconPadding,
+  inputTrailingIconsPadding,
   inputVariants,
 } from '../src/input.styles.js'
 
@@ -271,10 +272,26 @@ describe('inputTokens', () => {
     inputIconVariants({ side: 'trailing' }),
     inputLeadingIconPadding,
     inputTrailingIconPadding,
+    inputTrailingIconsPadding,
   ].join(' ')
 
   it.each(Object.entries(inputTokens.tokens))('%s is read with the fallback it declares', (_, token) => {
     expect(classes).toContain(`var(${token.variable},${token.fallback})`)
+  })
+})
+
+describe('the icons at the end of an input', () => {
+  it('are the check in the color of what is valid, and an icon as muted as the one in front', () => {
+    const muted = 'text-[color:var(--rfr-input-icon-fg,hsl(var(--muted-foreground)))]'
+    expect(inputIconVariants({ side: 'leading' })).toContain(muted)
+    expect(inputIconVariants({ side: 'trailingIcon' })).toContain(muted)
+    expect(inputIconVariants({ side: 'trailing' })).not.toContain(muted)
+  })
+
+  it('stand beside each other in the room the input keeps for both', () => {
+    expect(inputIconVariants({ side: 'trailingIcon' }).split(' ')).toContain('right-[var(--rfr-input-padding-x,0.75rem)]')
+    expect(inputIconVariants({ side: 'beforeTrailingIcon' }).split(' ')).toContain('right-[calc(var(--rfr-input-padding-x,0.75rem)+1.5rem)]')
+    expect(inputTrailingIconsPadding).toBe('pr-[calc(var(--rfr-input-padding-x,0.75rem)+3rem)]')
   })
 })
 

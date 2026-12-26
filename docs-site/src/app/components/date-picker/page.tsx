@@ -12,6 +12,7 @@ const datePickerProps = [
   { name: 'locale', type: 'string', default: "the browser's", description: 'BCP 47 language of the calendar and of what is typed. ISO 8601 is understood in all of them.' },
   { name: 'weekStartsOn', type: '0 | 1 | 2 | 3 | 4 | 5 | 6', default: "the region's", description: 'First day of the week, 0 for Sunday.' },
   { name: 'format', type: 'string', description: 'How the date is written, such as `DD/MM/YYYY`, in place of the form of the locale. With `native` it is shown beside the field.' },
+  { name: 'formatDate', type: '(date: Date) => string', description: 'Writes the date in place of `format`, such as "18 juin 2026". It is still typed in the form of `format`, or of the locale. React only: a function cannot reach the browser from Astro.' },
   { name: 'placeholder', type: 'string', default: 'the form of the date', description: 'Shown while there is no date.' },
   { name: 'minDate', type: 'Date', description: 'Earliest day that can be chosen. Presets that fall before it are disabled.' },
   { name: 'maxDate', type: 'Date', description: 'Latest day that can be chosen. Presets that fall after it are disabled.' },

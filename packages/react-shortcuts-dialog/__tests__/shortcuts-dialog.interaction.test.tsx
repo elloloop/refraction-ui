@@ -105,6 +105,17 @@ describe('opening by shortcut', () => {
     expect(dialog()).not.toBeNull()
   })
 
+  it('calls the keyboards of Apple `apple` and all others `other`', async () => {
+    await render(<Dialog platform="other" />)
+    await press(document.body, { key: '/', metaKey: true })
+    expect(dialog()).toBeNull()
+    await render(<Dialog platform="apple" />)
+    await press(document.body, { key: '/', ctrlKey: true })
+    expect(dialog()).toBeNull()
+    await press(document.body, { key: '/', metaKey: true })
+    expect(dialog()?.dataset.platform).toBe('mac')
+  })
+
   it('does not open while typing in an input, textarea or contenteditable', async () => {
     await render(<Dialog />)
     const input = document.createElement('input')

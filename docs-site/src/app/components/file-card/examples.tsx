@@ -47,12 +47,12 @@ function BasicExample() {
   const { last, log } = useLastAction('Open one of the files.')
   return (
     <Frame>
-      <FileCard name="Q3-financial-report.pdf" mimeType="application/pdf" size={2.4 * MB} onOpen={log('Opened Q3-financial-report.pdf')} />
-      <FileCard name="budget-2026.xlsx" size={86 * KB} onOpen={log('Opened budget-2026.xlsx')} />
-      <FileCard name="design-assets.zip" mimeType="application/zip" size={148 * MB} onOpen={log('Opened design-assets.zip')} />
-      <FileCard name="useFileCard.ts" mimeType="text/plain" size={3200} onOpen={log('Opened useFileCard.ts')} />
-      <FileCard name="kickoff-deck.pptx" size={12.8 * MB} onOpen={log('Opened kickoff-deck.pptx')} />
-      <FileCard name="meeting-notes.docx" size={58 * KB} onOpen={log('Opened meeting-notes.docx')} />
+      <FileCard name="Q3-financial-report.pdf" mimeType="application/pdf" sizeBytes={2.4 * MB} onOpen={log('Opened Q3-financial-report.pdf')} />
+      <FileCard name="budget-2026.xlsx" sizeBytes={86 * KB} onOpen={log('Opened budget-2026.xlsx')} />
+      <FileCard name="design-assets.zip" mimeType="application/zip" sizeBytes={148 * MB} onOpen={log('Opened design-assets.zip')} />
+      <FileCard name="useFileCard.ts" mimeType="text/plain" sizeBytes={3200} onOpen={log('Opened useFileCard.ts')} />
+      <FileCard name="kickoff-deck.pptx" sizeBytes={12.8 * MB} onOpen={log('Opened kickoff-deck.pptx')} />
+      <FileCard name="meeting-notes.docx" sizeBytes={58 * KB} onOpen={log('Opened meeting-notes.docx')} />
       <LastAction text={last} />
     </Frame>
   )
@@ -64,22 +64,22 @@ function StatesExample() {
     <Frame>
       <FileCard
         name="customer-interviews.mp4"
-        size={420 * MB}
+        sizeBytes={420 * MB}
         status="uploading"
         progress={45}
         onCancel={log('Cancelled customer-interviews.mp4')}
       />
-      <FileCard name="raw-export.csv" size={8 * MB} status="uploading" onCancel={log('Cancelled raw-export.csv')} />
+      <FileCard name="raw-export.csv" sizeBytes={8 * MB} status="uploading" onCancel={log('Cancelled raw-export.csv')} />
       <FileCard
         name="whiteboard-photo.heic"
-        size={3.1 * MB}
+        sizeBytes={3.1 * MB}
         status="failed"
         error="Connection lost. Try again."
         onRetry={log('Trying whiteboard-photo.heic again')}
       />
       <FileCard
         name="contract-signed.pdf"
-        size={640 * KB}
+        sizeBytes={640 * KB}
         status="done"
         onOpen={log('Opened contract-signed.pdf')}
         onDownload={log('Downloaded contract-signed.pdf')}
@@ -124,7 +124,7 @@ function UploadExample() {
     <div className="space-y-3">
       <FileCard
         name="product-walkthrough-final-v3.mov"
-        size={96 * MB}
+        sizeBytes={96 * MB}
         duration={312}
         status={state.status}
         progress={state.progress}
@@ -146,14 +146,14 @@ function LinkExample() {
     <Frame>
       <FileCard
         name="2026-10-17-engineering-all-hands-meeting-notes-and-action-items.docx"
-        size={58 * KB}
+        sizeBytes={58 * KB}
         href="#file-card-link"
         maxNameLength={28}
         onDownload={() => {}}
       />
       <FileCard
         name="architecture-overview-for-the-platform-review.pdf"
-        size={1.2 * MB}
+        sizeBytes={1.2 * MB}
         href="#file-card-link"
         target="_blank"
         maxNameLength={24}
@@ -172,12 +172,12 @@ function LinkExample() {
 function MediaExample() {
   return (
     <Frame>
-      <FileCard name="team-offsite.jpg" size={4.2 * MB} dimensions={{ width: 4032, height: 3024 }} onOpen={() => {}} />
-      <FileCard name="standup-recording.webm" size={210 * MB} duration={1834} onOpen={() => {}} />
-      <FileCard name="voice-note.m4a" size={620 * KB} duration={47} onOpen={() => {}} />
+      <FileCard name="team-offsite.jpg" sizeBytes={4.2 * MB} dimensions={{ width: 4032, height: 3024 }} onOpen={() => {}} />
+      <FileCard name="standup-recording.webm" sizeBytes={210 * MB} duration={1834} onOpen={() => {}} />
+      <FileCard name="voice-note.m4a" sizeBytes={620 * KB} duration={47} onOpen={() => {}} />
       <FileCard
         name="launch-video-4k.mp4"
-        size={1.9 * KB * MB}
+        sizeBytes={1.9 * KB * MB}
         duration={4321}
         dimensions={{ width: 3840, height: 2160 }}
         onOpen={() => {}}
@@ -191,7 +191,7 @@ function LocalisedExample() {
     <Frame>
       <FileCard
         name="Quartalsbericht.pdf"
-        size={2.4 * MB}
+        sizeBytes={2.4 * MB}
         locale="de-DE"
         labels={{ download: 'Herunterladen', kinds: { pdf: 'PDF-Dokument' } }}
         onOpen={() => {}}
@@ -199,7 +199,7 @@ function LocalisedExample() {
       />
       <FileCard
         name="Präsentation.key"
-        size={12.5 * MB}
+        sizeBytes={12.5 * MB}
         status="uploading"
         progress={62}
         locale="de-DE"

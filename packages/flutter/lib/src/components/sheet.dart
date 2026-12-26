@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../internal/overlay_surface.dart';
@@ -32,6 +31,9 @@ class RefractionSheetStyle
   /// The fill.
   final Color? background;
 
+  /// Its text.
+  final Color? foreground;
+
   /// The line between the sheet and the page.
   final Color? borderColor;
 
@@ -39,8 +41,11 @@ class RefractionSheetStyle
   final double? borderWidth;
 
   /// The two corners that lie over the page. A sheet at the left or right has
-  /// square ones unless this is set.
+  /// square ones unless this or [radiusSide] is set.
   final double? radius;
+
+  /// Those corners of a sheet at the left or right alone.
+  final double? radiusSide;
 
   /// The shadows under the sheet.
   final List<BoxShadow>? shadow;
@@ -48,7 +53,8 @@ class RefractionSheetStyle
   /// How wide a sheet at the left or right is.
   final double? width;
 
-  /// How high a sheet at the top or bottom is.
+  /// How high a sheet at the top or bottom is, in place of as high as what is
+  /// in it.
   final double? height;
 
   /// The room inside the sheet.
@@ -66,13 +72,27 @@ class RefractionSheetStyle
   /// The text of the content, on top of the theme's body text.
   final TextStyle? contentStyle;
 
+  /// The room between the title and the description.
+  final double? titleGap;
+
+  /// The room between the heading, the content and the actions.
+  final double? gap;
+
+  /// The room between the actions.
+  final double? footerGap;
+
+  /// How long it takes to slide in.
+  final Duration? duration;
+
   /// Creates a style. Everything is optional.
   const RefractionSheetStyle({
     this.scrimColor,
     this.background,
+    this.foreground,
     this.borderColor,
     this.borderWidth,
     this.radius,
+    this.radiusSide,
     this.shadow,
     this.width,
     this.height,
@@ -81,6 +101,10 @@ class RefractionSheetStyle
     this.titleStyle,
     this.descriptionStyle,
     this.contentStyle,
+    this.titleGap,
+    this.gap,
+    this.footerGap,
+    this.duration,
   });
 
   @override
@@ -89,9 +113,11 @@ class RefractionSheetStyle
     return RefractionSheetStyle(
       scrimColor: scrimColor ?? other.scrimColor,
       background: background ?? other.background,
+      foreground: foreground ?? other.foreground,
       borderColor: borderColor ?? other.borderColor,
       borderWidth: borderWidth ?? other.borderWidth,
       radius: radius ?? other.radius,
+      radiusSide: radiusSide ?? other.radiusSide,
       shadow: shadow ?? other.shadow,
       width: width ?? other.width,
       height: height ?? other.height,
@@ -101,6 +127,10 @@ class RefractionSheetStyle
       descriptionStyle:
           other.descriptionStyle?.merge(descriptionStyle) ?? descriptionStyle,
       contentStyle: other.contentStyle?.merge(contentStyle) ?? contentStyle,
+      titleGap: titleGap ?? other.titleGap,
+      gap: gap ?? other.gap,
+      footerGap: footerGap ?? other.footerGap,
+      duration: duration ?? other.duration,
     );
   }
 }
@@ -117,7 +147,13 @@ class RefractionSheetStyle
 /// ```
 class RefractionSheet {
   /// Slides a sheet in over the current route. It closes on a press outside,
-  /// when [barrierDismissible], and when it is dragged back to its edge.
+  /// when [barrierDismissible], on Escape, unless [closeOnEscape] says
+  /// otherwise, and when it is dragged back to its edge.
+  ///
+  /// One at the top or bottom is as high as what is in it, up to a strip short
+  /// of the whole screen. The heading and the [actions] stay in view while the
+  /// [content] scrolls. In a window less than 640 wide the actions are one
+  /// above the other, with the last one, which is the main one, first.
   ///
   /// [width] and [height] win over those of [style], the look of this one
   /// sheet, which wins over the theme's own [RefractionSheetStyle].
@@ -129,6 +165,7 @@ class RefractionSheet {
     List<Widget>? actions,
     RefractionSheetSide side = RefractionSheetSide.right,
     bool barrierDismissible = true,
+    bool? closeOnEscape,
     double? width,
     double? height,
     bool showDragHandle = false,
@@ -147,6 +184,8 @@ class RefractionSheet {
       context: context,
       scrimColor: resolved?.scrimColor,
       barrierDismissible: barrierDismissible,
+      closeOnEscape: closeOnEscape,
+      duration: resolved?.duration,
       // It travels further than a dialog does.
       motionScale: 1.5,
       transition: (animation, child) => SlideTransition(
@@ -221,9 +260,11 @@ class _SheetPanel extends StatelessWidget {
     final beside = left || right;
 
     final fill = style?.background ?? colors.popover;
-    final shadow = style?.shadow ?? theme.elevationLg;
+    final shadow = style?.shadow ?? theme.dialogShadow;
     final corner = Radius.circular(
-      style?.radius ?? (beside ? 0 : theme.radiusSheet),
+      (beside ? style?.radiusSide : null) ??
+          style?.radius ??
+          (beside ? 0 : theme.radiusSheet),
     );
     final radius = BorderRadius.only(
       topLeft: right || bottom ? corner : Radius.zero,
@@ -241,9 +282,48 @@ class _SheetPanel extends StatelessWidget {
     // Round corners carry the line around to the sides.
     final around = corner == Radius.zero ? BorderSide.none : line;
 
-    final room = style?.padding ?? EdgeInsets.all(theme.spacingXl);
+    final room = style?.padding ?? EdgeInsets.all(theme.cardPadding);
     final heading = title != null || description != null;
     final footer = actions?.isNotEmpty ?? false;
+    final gap = style?.gap ?? 20;
+    final foreground = style?.foreground ?? colors.popoverForeground;
+    final fixedHeight = height ?? (beside ? null : style?.height);
+    // The bar is on the free edge, and takes the place of the room there.
+    final above = showDragHandle && !top ? theme.spacingLg : room.top;
+    final below = showDragHandle && top ? theme.spacingLg : room.bottom;
+    final handle = Padding(
+      padding: EdgeInsets.only(
+        top: top ? 0 : theme.spacingMd,
+        bottom: top ? theme.spacingMd : 0,
+      ),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.grab,
+        child: Center(
+          child: Container(
+            width: 32,
+            height: 4,
+            decoration: BoxDecoration(
+              color:
+                  style?.handleColor ??
+                  colors.mutedForeground.withValues(alpha: 0.3),
+              borderRadius: BorderRadius.circular(theme.radiusPill),
+            ),
+          ),
+        ),
+      ),
+    );
+    final body = SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        room.left,
+        heading ? gap : above,
+        room.right,
+        footer ? gap / 2 : below,
+      ),
+      child: DefaultTextStyle(
+        style: type.body.copyWith(color: foreground).merge(style?.contentStyle),
+        child: content,
+      ),
+    );
 
     return DecoratedBox(
       decoration: BoxDecoration(borderRadius: radius, boxShadow: shadow),
@@ -261,9 +341,10 @@ class _SheetPanel extends StatelessWidget {
               (beside
                   ? math.min(style?.width ?? 384, screen.width * 0.85)
                   : double.infinity),
-          height:
-              height ??
-              (beside ? double.infinity : style?.height ?? screen.height * 0.4),
+          height: fixedHeight ?? (beside ? double.infinity : null),
+          constraints: beside || fixedHeight != null
+              ? null
+              : BoxConstraints(maxHeight: math.max(0, screen.height - 64)),
           decoration: BoxDecoration(
             color: fill,
             borderRadius: radius,
@@ -284,82 +365,42 @@ class _SheetPanel extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (showDragHandle)
-                  Padding(
-                    padding: EdgeInsets.only(top: theme.spacingMd),
-                    child: Center(
-                      child: Container(
-                        width: 32,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color:
-                              style?.handleColor ??
-                              colors.mutedForeground.withValues(alpha: 0.3),
-                          borderRadius: BorderRadius.circular(theme.radiusPill),
-                        ),
-                      ),
-                    ),
-                  ),
+                if (showDragHandle && !top) handle,
                 if (heading)
                   Padding(
                     padding: EdgeInsets.fromLTRB(
                       room.left,
-                      showDragHandle ? theme.spacingLg : room.top,
+                      above,
                       room.right,
                       0,
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: theme.spacingXs,
-                      children: [
-                        if (title case final title?)
-                          Semantics(
-                            namesRoute:
-                                defaultTargetPlatform != TargetPlatform.iOS,
-                            container: true,
-                            child: DefaultTextStyle(
-                              style: type.title
-                                  .copyWith(color: colors.foreground)
-                                  .merge(style?.titleStyle),
-                              child: title,
-                            ),
-                          ),
-                        if (description case final description?)
-                          DefaultTextStyle(
-                            style: type.body
-                                .copyWith(color: colors.mutedForeground)
-                                .merge(style?.descriptionStyle),
-                            child: description,
-                          ),
-                      ],
+                    child: SurfaceHeading(
+                      title: title,
+                      description: description,
+                      foreground: foreground,
+                      titleStyle: style?.titleStyle,
+                      descriptionStyle: style?.descriptionStyle,
+                      gap: style?.titleGap,
                     ),
                   ),
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: EdgeInsets.fromLTRB(
-                      room.left,
-                      heading || showDragHandle ? theme.spacingLg : room.top,
-                      room.right,
-                      footer ? theme.spacingSm : room.bottom,
-                    ),
-                    child: DefaultTextStyle(
-                      style: type.body
-                          .copyWith(color: colors.foreground)
-                          .merge(style?.contentStyle),
-                      child: content,
-                    ),
-                  ),
-                ),
+                if (beside || fixedHeight != null)
+                  Expanded(child: body)
+                else
+                  Flexible(child: body),
                 if (footer)
                   Padding(
                     padding: EdgeInsets.fromLTRB(
                       room.left,
-                      theme.spacingLg,
+                      gap / 2,
                       room.right,
-                      room.bottom,
+                      below,
                     ),
-                    child: SurfaceActions(children: actions!),
+                    child: SurfaceActions(
+                      gap: style?.footerGap,
+                      children: actions!,
+                    ),
                   ),
+                if (showDragHandle && top) handle,
               ],
             ),
           ),

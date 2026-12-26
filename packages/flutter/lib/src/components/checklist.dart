@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+
 import '../internal/choice_mark.dart';
-import '../internal/press_look.dart';
+import '../internal/corrected_style.dart';
 import '../internal/focus_ring.dart';
+import '../internal/press_look.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
@@ -49,6 +51,12 @@ class RefractionChecklistStyle
   /// The room between two items.
   final double? itemGap;
 
+  /// How long a change of color takes.
+  final Duration? duration;
+
+  /// The opacity while disabled.
+  final double? disabledOpacity;
+
   /// Creates a style. Everything is optional.
   const RefractionChecklistStyle({
     this.checkbox,
@@ -63,6 +71,8 @@ class RefractionChecklistStyle
     this.padding,
     this.gap,
     this.itemGap,
+    this.duration,
+    this.disabledOpacity,
   });
 
   @override
@@ -82,6 +92,8 @@ class RefractionChecklistStyle
       padding: padding ?? other.padding,
       gap: gap ?? other.gap,
       itemGap: itemGap ?? other.itemGap,
+      duration: duration ?? other.duration,
+      disabledOpacity: disabledOpacity ?? other.disabledOpacity,
     );
   }
 }
@@ -100,12 +112,16 @@ class RefractionChecklistItemData {
   /// Optional additional description text.
   final String? description;
 
+  /// Whether the item takes no press and looks faded. Its tick still shows.
+  final bool disabled;
+
   /// Creates a [RefractionChecklistItemData].
   const RefractionChecklistItemData({
     required this.id,
     required this.label,
     this.checked = false,
     this.description,
+    this.disabled = false,
   });
 
   /// Copy with helper to easily toggle/update checked status.
@@ -115,6 +131,7 @@ class RefractionChecklistItemData {
       label: label,
       checked: checked ?? this.checked,
       description: description,
+      disabled: disabled,
     );
   }
 }
@@ -148,6 +165,13 @@ class RefractionChecklist extends StatefulWidget {
   /// Show a "completed/total completed" progress summary below the list.
   final bool showProgress;
 
+  /// Turns every item off. One item alone has its own
+  /// [RefractionChecklistItemData.disabled].
+  final bool disabled;
+
+  /// What the list is, for a screen reader, such as the title above it.
+  final String semanticLabel;
+
   /// The look of this one checklist, before the theme's own checklist style.
   final RefractionChecklistStyle? style;
 
@@ -159,6 +183,8 @@ class RefractionChecklist extends StatefulWidget {
     this.onChange,
     this.onItemToggle,
     this.showProgress = false,
+    this.disabled = false,
+    this.semanticLabel = 'Checklist',
     this.style,
   });
 
@@ -212,7 +238,7 @@ class _RefractionChecklistState extends State<RefractionChecklist> {
     return Semantics(
       container: true,
       explicitChildNodes: true,
-      label: 'Checklist',
+      label: widget.semanticLabel,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -227,6 +253,7 @@ class _RefractionChecklistState extends State<RefractionChecklist> {
                   item: item,
                   style: style,
                   padding: padding,
+                  disabled: widget.disabled || item.disabled,
                   onTap: () => _handleToggle(item.id),
                 ),
             ],
@@ -264,12 +291,14 @@ class _ChecklistItem extends StatefulWidget {
   final RefractionChecklistItemData item;
   final RefractionChecklistStyle? style;
   final EdgeInsets padding;
+  final bool disabled;
   final VoidCallback onTap;
 
   const _ChecklistItem({
     required this.item,
     required this.style,
     required this.padding,
+    required this.disabled,
     required this.onTap,
   });
 
@@ -292,7 +321,13 @@ class _ChecklistItemState extends State<_ChecklistItem> {
     final colors = data.colors;
     final type = data.resolvedTypography;
     final style = widget.style;
-    final box = RefractionComponentStyle.resolve(context, style?.checkbox);
+    // The boxes follow the theme's checkboxes, in the time of the list.
+    final ownBox = RefractionCheckboxStyle(duration: style?.duration);
+    final box = correctedStyle(
+      context,
+      style?.checkbox?.merge(ownBox) ?? ownBox,
+      (style) => style.of(RefractionCheckboxSize.defaultSize),
+    );
     final checked = widget.item.checked;
     final radius = style?.borderRadius ?? BorderRadius.circular(data.radiusSm);
     final ink = checked
@@ -311,55 +346,63 @@ class _ChecklistItemState extends State<_ChecklistItem> {
     return MergeSemantics(
       child: Semantics(
         checked: checked,
+        enabled: !widget.disabled,
         child: ChoiceLook(
+          disabled: widget.disabled,
           focusNode: _focusNode,
           onPressed: widget.onTap,
-          builder: (context, hovered, focused, pressed) => AnimatedContainer(
-            duration: motionOf(context),
-            curve: data.motionCurve,
-            padding: widget.padding,
-            decoration: BoxDecoration(
-              color: hovered || pressed
-                  ? style?.hoverBackground ?? colors.muted
-                  : Colors.transparent,
-              borderRadius: radius,
-            ),
-            foregroundDecoration: focusRing(
-              shown: focused,
-              color: style?.focusRingColor ?? colors.ring,
-              width: data.focusRingWidth,
-              borderRadius: radius,
-              // Inside the item: a list is often clipped at its edges.
-              gap: -data.focusRingWidth,
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: style?.gap ?? 10,
-              children: [
-                OnFirstLine(
-                  style: labelStyle,
-                  child: CheckMark(
-                    checked: checked,
-                    hovered: hovered,
-                    style: box,
+          builder: (context, hovered, focused, pressed) => Opacity(
+            opacity: widget.disabled
+                ? style?.disabledOpacity ?? data.disabledOpacity
+                : 1,
+            child: AnimatedContainer(
+              duration: motionOf(context, style?.duration),
+              curve: data.motionCurve,
+              padding: widget.padding,
+              decoration: BoxDecoration(
+                color: hovered || pressed
+                    ? style?.hoverBackground ?? colors.muted
+                    : Colors.transparent,
+                borderRadius: radius,
+              ),
+              foregroundDecoration: focusRing(
+                shown: focused,
+                color: style?.focusRingColor ?? colors.ring,
+                width: data.focusRingWidth,
+                borderRadius: radius,
+                // Inside the item: a list is often clipped at its edges.
+                gap: -data.focusRingWidth,
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: style?.gap ?? 10,
+                children: [
+                  OnFirstLine(
+                    style: labelStyle,
+                    child: CheckMark(
+                      checked: checked,
+                      hovered: hovered,
+                      style: box,
+                    ),
                   ),
-                ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(widget.item.label, style: labelStyle),
-                      if (widget.item.description case final description?
-                          when description.isNotEmpty)
-                        Text(
-                          description,
-                          style: _descriptionStyle(data, style),
-                        ),
-                    ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 2,
+                      children: [
+                        Text(widget.item.label, style: labelStyle),
+                        if (widget.item.description case final description?
+                            when description.isNotEmpty)
+                          Text(
+                            description,
+                            style: _descriptionStyle(data, style),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

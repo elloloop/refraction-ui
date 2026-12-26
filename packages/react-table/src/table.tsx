@@ -4,7 +4,7 @@ import {
   tableContainerClass,
   tableRootVariants,
   tableCaptionClass,
-  tableRowClass,
+  tableRowVariants,
   tableHeadVariants,
   tableCellVariants,
   type TableAlign,
@@ -70,9 +70,26 @@ export const TableBody = React.forwardRef<HTMLTableSectionElement, React.HTMLAtt
   },
 )
 
-export const TableRow = React.forwardRef<HTMLTableRowElement, React.HTMLAttributes<HTMLTableRowElement>>(
-  function TableRow({ className, ...props }, ref) {
-    return <tr ref={ref} className={cn(tableRowClass, className)} data-slot="table-row" {...props} />
+export interface TableRowProps extends React.HTMLAttributes<HTMLTableRowElement> {
+  /**
+   * Whether the row is one of those chosen: it is filled, and a screen reader
+   * is told. What chooses it, such as a checkbox, is in a cell. Leave it out in
+   * a table where nothing can be chosen.
+   */
+  selected?: boolean
+}
+
+export const TableRow = React.forwardRef<HTMLTableRowElement, TableRowProps>(
+  function TableRow({ selected, className, ...props }, ref) {
+    return (
+      <tr
+        ref={ref}
+        aria-selected={selected}
+        className={cn(tableRowVariants({ selected: selected ? 'true' : 'false' }), className)}
+        data-slot="table-row"
+        {...props}
+      />
+    )
   },
 )
 

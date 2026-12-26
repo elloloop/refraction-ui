@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { createSlideViewer, type SlideData } from '../src/slide-viewer.js'
+import { createSlideViewer, getSlideViewerKey, type SlideData } from '../src/slide-viewer.js'
 import {
   slideViewerVariants,
   progressBarVariants,
@@ -192,6 +192,12 @@ describe('createSlideViewer', () => {
     })
   })
 
+  it('leaves Escape to what the viewer is in', () => {
+    const event = { key: 'Escape', preventDefault: vi.fn() } as unknown as KeyboardEvent
+    createSlideViewer({ slides: createTestSlides() }).keyboardHandlers['Escape']!(event)
+    expect(event.preventDefault).not.toHaveBeenCalled()
+  })
+
   describe('getSlideAriaProps', () => {
     it('returns region role with slide description', () => {
       const api = createSlideViewer({ slides: createTestSlides() })
@@ -215,6 +221,15 @@ describe('createSlideViewer', () => {
       const api = createSlideViewer({ slides: createTestSlides(7) })
       expect(api.state.totalSlides).toBe(7)
     })
+  })
+})
+
+describe('getSlideViewerKey', () => {
+  it('swaps the arrow keys in a right-to-left page, and nothing else', () => {
+    expect(getSlideViewerKey('ArrowLeft', true)).toBe('ArrowRight')
+    expect(getSlideViewerKey('ArrowRight', true)).toBe('ArrowLeft')
+    expect(getSlideViewerKey('Escape', true)).toBe('Escape')
+    expect(getSlideViewerKey('ArrowLeft', false)).toBe('ArrowLeft')
   })
 })
 

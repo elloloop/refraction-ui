@@ -4,7 +4,9 @@ import {
   diffFileStatusPaths,
   diffViewerTokens,
   diffViewerVariants,
+  sidebarItemFolderStyles,
   sidebarItemVariants,
+  sidebarVariants,
   tabVariants,
 } from '../src/index.js'
 
@@ -27,6 +29,13 @@ describe('diff viewer look', () => {
       expect(variants({ active: 'true' })).toContain('box-shadow:inset')
       expect(variants({ active: 'false' })).not.toContain('box-shadow:inset')
     }
+  })
+
+  it('turns around on a page that is read from right to left', () => {
+    for (const classes of [sidebarVariants(), sidebarItemVariants({ active: 'true' }), sidebarItemFolderStyles, tabVariants()]) {
+      expect(classes).not.toMatch(/(^|\s)(border-[lr]|p[lr]|m[lr]|text-(left|right))(-|\s|$)/)
+    }
+    expect(sidebarItemVariants({ active: 'true' })).toContain('rtl:[box-shadow:inset_-2px_0_0_')
   })
 
   it('gives every status a name and a mark', () => {

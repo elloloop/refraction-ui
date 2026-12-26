@@ -12,7 +12,25 @@ import { VideoPlayer } from '../src/video-player.js'
 let container: HTMLDivElement
 let root: Root
 
+/** What the media element says of itself. jsdom has no media, and no numbers. */
+let media: { currentTime: number; duration: number; ended: boolean; paused: boolean }
+const restorers: Array<() => void> = []
+
+function stub(key: keyof typeof media) {
+  const { prototype } = window.HTMLMediaElement
+  const original = Object.getOwnPropertyDescriptor(prototype, key)!
+  Object.defineProperty(prototype, key, {
+    configurable: true,
+    get: () => media[key],
+    set: (value) => Object.assign(media, { [key]: value }),
+  })
+  restorers.push(() => Object.defineProperty(prototype, key, original))
+}
+
 beforeEach(() => {
+  media = { currentTime: 0, duration: NaN, ended: false, paused: true }
+  for (const key of ['currentTime', 'duration', 'ended', 'paused'] as const) stub(key)
+
   // jsdom's media element methods are unimplemented stubs; replace them with
   // spies so media interactions can be simulated without console noise.
   vi.spyOn(window.HTMLMediaElement.prototype, 'play').mockImplementation(
@@ -31,6 +49,7 @@ afterEach(() => {
   })
   container.remove()
   vi.restoreAllMocks()
+  while (restorers.length) restorers.pop()!()
 })
 
 function render(ui: React.ReactElement) {
@@ -67,9 +86,44 @@ function overlay(): HTMLElement | undefined {
   )
 }
 
-function fireMediaEvent(type: 'play' | 'pause') {
+function bar(): HTMLElement {
+  return button('Mute')!.parentElement!.parentElement!
+}
+
+function slider(): HTMLInputElement {
+  return container.querySelector('input[type="range"]')!
+}
+
+function fireMediaEvent(type: string) {
   act(() => {
     video().dispatchEvent(new Event(type, { bubbles: false }))
+  })
+}
+
+/** The video has loaded, and stands at `currentTime`. */
+function loaded(duration: number, currentTime = 0) {
+  Object.assign(media, { duration, currentTime })
+  fireMediaEvent('loadedmetadata')
+}
+
+function press(el: Element, type: string, pointerType = 'mouse') {
+  act(() => {
+    el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType, relatedTarget: document.body }))
+  })
+}
+
+function key(name: string, init: KeyboardEventInit = {}): KeyboardEvent {
+  const event = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...init })
+  act(() => {
+    slider().dispatchEvent(event)
+  })
+  return event
+}
+
+function drag(to: number) {
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(slider(), String(to))
+    slider().dispatchEvent(new Event('input', { bubbles: true }))
   })
 }
 
@@ -97,12 +151,19 @@ describe('play/pause toggle', () => {
     expect(button('Play')).not.toBeNull()
   })
 
-  it('hides the center overlay while playing', () => {
+  it('hides the controls a moment after it starts to play', () => {
+    vi.useFakeTimers()
     render(React.createElement(VideoPlayer, { src: 'video.mp4' }))
     expect(overlay()!.className).toContain('opacity-100')
     click(button('Play')!)
+    expect(overlay()!.className).toContain('opacity-100')
+    act(() => {
+      vi.advanceTimersByTime(3000)
+    })
     expect(overlay()!.className).toContain('opacity-0')
     expect(overlay()!.className).toContain('pointer-events-none')
+    expect(bar().className).toContain('opacity-0')
+    vi.useRealTimers()
   })
 
   it('the play event from the media element drives the playing state', () => {
@@ -124,6 +185,144 @@ describe('play/pause toggle', () => {
     render(React.createElement(VideoPlayer, { src: 'video.mp4' }))
     fireMediaEvent('pause')
     expect(region().getAttribute('data-state')).toBe('idle')
+  })
+})
+
+describe('the course of a video', () => {
+  it('turns a ring while it waits for more, and can be stopped', () => {
+    render(React.createElement(VideoPlayer, { src: 'video.mp4' }))
+    expect(container.querySelector('[role="status"]')).toBeNull()
+    click(button('Play')!)
+    fireMediaEvent('waiting')
+    expect(region().getAttribute('data-state')).toBe('loading')
+    expect(container.querySelector('[role="status"]')!.textContent).toBe('Loading')
+    expect(button('Pause')).not.toBeNull()
+    fireMediaEvent('playing')
+    expect(container.querySelector('[role="status"]')).toBeNull()
+  })
+
+  it('offers to play again at the end', () => {
+    render(React.createElement(VideoPlayer, { src: 'video.mp4' }))
+    click(button('Play')!)
+    media.ended = true
+    fireMediaEvent('pause')
+    fireMediaEvent('ended')
+    expect(region().getAttribute('data-state')).toBe('ended')
+    click(button('Replay')!)
+    expect(region().getAttribute('data-state')).toBe('playing')
+    expect(window.HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(2)
+  })
+
+  it('says it when the video cannot be loaded, in place of the picture and its controls', () => {
+    render(React.createElement(VideoPlayer, { src: 'video.mp4' }))
+    fireMediaEvent('error')
+    expect(container.querySelector('[role="alert"]')!.textContent).toBe('This video cannot be played')
+    expect(region().getAttribute('data-state')).toBe('error')
+    expect(container.querySelector('video, button, input')).toBeNull()
+  })
+
+  it('starts over with another video', () => {
+    render(React.createElement(VideoPlayer, { src: 'video.mp4' }))
+    loaded(100, 50)
+    fireMediaEvent('error')
+    render(React.createElement(VideoPlayer, { src: 'other.mp4' }))
+    expect(region().getAttribute('data-state')).toBe('idle')
+    expect(video().getAttribute('src')).toBe('other.mp4')
+    expect(container.textContent).toContain('0:00')
+    expect(container.textContent).not.toContain('1:40')
+  })
+
+  it('takes over a video that started before React did', () => {
+    media.paused = false
+    render(React.createElement(VideoPlayer, { src: 'video.mp4', autoPlay: true }))
+    expect(region().getAttribute('data-state')).toBe('playing')
+  })
+
+  it('tells the page each new state, and not the first one', () => {
+    const onStateChange = vi.fn()
+    render(React.createElement(VideoPlayer, { src: 'video.mp4', onStateChange }))
+    expect(onStateChange).not.toHaveBeenCalled()
+    click(button('Play')!)
+    fireMediaEvent('play')
+    fireMediaEvent('waiting')
+    fireMediaEvent('playing')
+    click(button('Pause')!)
+    expect(onStateChange.mock.calls.flat()).toEqual(['playing', 'loading', 'playing', 'paused'])
+  })
+
+  it('speaks the words of the page, also once they change', () => {
+    const labels = { play: 'Abspielen', pause: 'Anhalten', mute: 'Ton aus', position: 'Stelle', loading: 'Lädt' }
+    render(React.createElement(VideoPlayer, { src: 'video.mp4' }))
+    render(React.createElement(VideoPlayer, { src: 'video.mp4', labels }))
+    expect(button('Ton aus')!.title).toBe('Ton aus')
+    expect(slider().getAttribute('aria-label')).toBe('Stelle')
+    click(button('Abspielen')!)
+    fireMediaEvent('waiting')
+    expect(button('Anhalten')).not.toBeNull()
+    expect(container.querySelector('[role="status"]')!.textContent).toBe('Lädt')
+  })
+})
+
+describe('the slider and the time', () => {
+  it('waits for the length', () => {
+    render(React.createElement(VideoPlayer, { src: 'video.mp4' }))
+    expect(slider().disabled).toBe(true)
+    loaded(100)
+    expect(slider().disabled).toBe(false)
+    expect(slider().max).toBe('100')
+    expect(container.textContent).toContain('0:00 / 1:40')
+  })
+
+  it('follows the video', () => {
+    render(React.createElement(VideoPlayer, { src: 'video.mp4' }))
+    loaded(100)
+    media.currentTime = 12
+    fireMediaEvent('timeupdate')
+    expect(slider().value).toBe('12')
+    expect(slider().getAttribute('aria-valuetext')).toBe('0:12 of 1:40')
+    expect(container.textContent).toContain('0:12 / 1:40')
+  })
+
+  it('moves the video', () => {
+    render(React.createElement(VideoPlayer, { src: 'video.mp4' }))
+    loaded(100)
+    drag(40)
+    expect(media.currentTime).toBe(40)
+    expect(container.textContent).toContain('0:40 / 1:40')
+  })
+
+  it('moves it by five seconds with an arrow key', () => {
+    render(React.createElement(VideoPlayer, { src: 'video.mp4' }))
+    loaded(100, 50)
+    expect(key('ArrowRight').defaultPrevented).toBe(true)
+    expect(media.currentTime).toBe(55)
+    key('ArrowLeft')
+    key('ArrowLeft')
+    expect(media.currentTime).toBe(45)
+  })
+
+  it('follows the arrow in a page that runs from right to left', () => {
+    render(React.createElement(VideoPlayer, { src: 'video.mp4' }))
+    loaded(100, 50)
+    slider().style.direction = 'rtl'
+    key('ArrowRight')
+    expect(media.currentTime).toBe(45)
+  })
+
+  it('leaves the other keys and the shortcuts of the browser alone', () => {
+    render(React.createElement(VideoPlayer, { src: 'video.mp4' }))
+    loaded(100, 50)
+    expect(key('Home').defaultPrevented).toBe(false)
+    expect(key('ArrowLeft', { altKey: true }).defaultPrevented).toBe(false)
+    expect(media.currentTime).toBe(50)
+  })
+
+  it('leaves the end behind when it is moved back', () => {
+    render(React.createElement(VideoPlayer, { src: 'video.mp4' }))
+    loaded(100, 100)
+    fireMediaEvent('ended')
+    key('ArrowLeft')
+    expect(region().getAttribute('data-state')).toBe('paused')
   })
 })
 
@@ -220,6 +419,55 @@ describe('controls over a playing video', () => {
     expect(overlay()!.className).toContain('opacity-0')
   })
 
+  function rest(ms = 3000) {
+    act(() => {
+      vi.advanceTimersByTime(ms)
+    })
+  }
+
+  it('stay under a finger, which leaves after every tap', () => {
+    render(React.createElement(VideoPlayer, { src: 'video.mp4' }))
+    click(button('Play')!)
+    press(region(), 'pointerout', 'touch')
+    expect(overlay()!.className).toContain('opacity-100')
+  })
+
+  it('come back with the keyboard', () => {
+    render(React.createElement(VideoPlayer, { src: 'video.mp4' }))
+    loaded(100)
+    click(button('Play')!)
+    rest()
+    key('Tab')
+    expect(bar().className).toContain('opacity-100')
+  })
+
+  it('come back with the first tap, and the second one pauses', () => {
+    render(React.createElement(VideoPlayer, { src: 'video.mp4' }))
+    click(button('Play')!)
+    rest()
+    press(video(), 'pointerdown', 'touch')
+    click(video())
+    expect(region().getAttribute('data-state')).toBe('playing')
+    expect(overlay()!.className).toContain('opacity-100')
+    press(overlay()!.firstElementChild!, 'pointerdown', 'touch')
+    click(overlay()!.firstElementChild!)
+    expect(region().getAttribute('data-state')).toBe('paused')
+  })
+
+  it('stay while the slider is held', () => {
+    render(React.createElement(VideoPlayer, { src: 'video.mp4' }))
+    loaded(100)
+    click(button('Play')!)
+    press(slider(), 'pointerdown')
+    rest(10000)
+    press(region(), 'pointerout')
+    expect(bar().className).toContain('opacity-100')
+    press(slider(), 'pointerup')
+    expect(bar().className).toContain('opacity-100')
+    rest()
+    expect(bar().className).toContain('opacity-0')
+  })
+
   it('leave the page its own pointer handlers', () => {
     const onPointerMove = vi.fn()
     render(React.createElement(VideoPlayer, { src: 'video.mp4', onPointerMove }))
@@ -233,6 +481,13 @@ describe('controls=false', () => {
     render(React.createElement(VideoPlayer, { src: 'video.mp4', controls: false }))
     click(video())
     expect(window.HTMLMediaElement.prototype.play).not.toHaveBeenCalled()
+  })
+
+  it('still turns a ring while the video waits', () => {
+    render(React.createElement(VideoPlayer, { src: 'video.mp4', controls: false }))
+    fireMediaEvent('play')
+    fireMediaEvent('waiting')
+    expect(container.querySelector('[role="status"]')!.textContent).toBe('Loading')
   })
 
   it('renders no control buttons', () => {

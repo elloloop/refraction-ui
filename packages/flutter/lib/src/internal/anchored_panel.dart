@@ -1,10 +1,29 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+
 import '../theme/refraction_theme.dart';
+import 'window_media.dart';
 
 /// The room a panel keeps from the window's edges.
 const _margin = 8.0;
+
+/// The gap between a panel and what it opens beside.
+const _gap = 4.0;
+
+/// Where a panel may be in an overlay of [size]: clear of its edges, of what the
+/// device covers and of the keyboard.
+Rect panelWindow(BuildContext context, Size size) {
+  final media = windowMediaOf(context);
+  return Rect.fromLTRB(
+    _margin,
+    media.padding.top + _margin,
+    size.width - _margin,
+    size.height -
+        math.max(media.padding.bottom, media.viewInsets.bottom) -
+        _margin,
+  );
+}
 
 /// Where a panel of at most [wanted] goes beside [anchor] inside [window]:
 /// below when there is room, otherwise on the side with more of it.
@@ -13,7 +32,7 @@ const _margin = 8.0;
   required Rect window,
   required Size wanted,
   required TextDirection direction,
-  double gap = 4,
+  double gap = _gap,
 }) {
   final below = window.bottom - anchor.bottom - gap;
   final above = anchor.top - gap - window.top;
@@ -42,6 +61,9 @@ class AnchoredPanel extends StatelessWidget {
 
   /// The panel's width; the child's own width when null.
   final double? width;
+
+  /// The least width, for a panel beside a narrow child.
+  final double minWidth;
   final double maxHeight;
 
   const AnchoredPanel({
@@ -51,6 +73,7 @@ class AnchoredPanel extends StatelessWidget {
     required this.panelBuilder,
     required this.maxHeight,
     this.width,
+    this.minWidth = 0,
   });
 
   @override
@@ -61,19 +84,11 @@ class AnchoredPanel extends StatelessWidget {
         info.childPaintTransform,
         Offset.zero & info.childSize,
       );
-      final media = MediaQuery.of(context);
-      final window = Rect.fromLTRB(
-        _margin,
-        media.padding.top + _margin,
-        info.overlaySize.width - _margin,
-        info.overlaySize.height -
-            math.max(media.padding.bottom, media.viewInsets.bottom) -
-            _margin,
-      );
+      final window = panelWindow(context, info.overlaySize);
       final place = placePanel(
         anchor: anchor,
         window: window,
-        wanted: Size(width ?? anchor.width, maxHeight),
+        wanted: Size(math.max(width ?? anchor.width, minWidth), maxHeight),
         direction: Directionality.of(context),
       );
       // A panel above the child grows upwards from it.
@@ -98,17 +113,67 @@ class AnchoredPanel extends StatelessWidget {
   );
 }
 
+/// Puts a panel that is as high as what is in it beside [anchor]: below it when
+/// it fits there, otherwise on the side with more room.
+class PanelLayout extends SingleChildLayoutDelegate {
+  final Rect anchor;
+  final Rect window;
+  final double width;
+  final TextDirection direction;
+
+  const PanelLayout({
+    required this.anchor,
+    required this.window,
+    required this.width,
+    required this.direction,
+  });
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
+    final below = window.bottom - anchor.bottom - _gap;
+    final above = anchor.top - _gap - window.top;
+    return BoxConstraints(
+      minWidth: math.min(width, window.width),
+      maxWidth: math.min(width, window.width),
+      maxHeight: math.max(0, math.max(below, above)),
+    );
+  }
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) => placePanel(
+    anchor: anchor,
+    window: window,
+    wanted: childSize,
+    direction: direction,
+  ).area.topLeft;
+
+  @override
+  bool shouldRelayout(PanelLayout oldDelegate) =>
+      anchor != oldDelegate.anchor ||
+      window != oldDelegate.window ||
+      width != oldDelegate.width ||
+      direction != oldDelegate.direction;
+}
+
 /// Scrolls a list of rows of one height so that row [index] shows, and the
-/// first and the last with the [padding] the list has around its rows.
+/// first and the last with the [padding] the list has around its rows. A
+/// [centered] row goes to the middle, as far as the list goes.
 void revealRow(
   ScrollController controller,
   int index,
   double extent, {
   EdgeInsets padding = EdgeInsets.zero,
+  bool centered = false,
 }) {
   if (!controller.hasClients || index < 0) return;
   final position = controller.position;
   final top = index * extent;
+  if (centered) {
+    final middle =
+        padding.top + top - (position.viewportDimension - extent) / 2;
+    controller.jumpTo(middle.clamp(0.0, position.maxScrollExtent));
+    return;
+  }
   final bottom = top + extent + padding.vertical - position.viewportDimension;
   if (top < position.pixels) {
     controller.jumpTo(top);

@@ -18,7 +18,7 @@ const cursorProps = [
   {
     name: 'color',
     type: 'string',
-    default: 'by place in the list',
+    default: 'one that is free',
     description: 'Color of the arrow and the name, as hex. The text on it turns black or white, whichever reads better.',
   },
 ]
@@ -125,10 +125,10 @@ export default function LiveCursorsPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Colors</h2>
         <p className="text-sm text-muted-foreground">
-          There are eight colors, given out in the order of the list, so they shift when somebody at the top leaves. To
-          let people keep theirs, set <code className={code}>color</code> yourself, or take it from{' '}
-          <code className={code}>assignCursorColor</code>, which always answers the same for the same{' '}
-          <code className={code}>id</code>. Two people may then share one.
+          There are eight colors. Everybody gets one that is free and keeps it while others come and go; from the ninth
+          person on, two share one. For the same color on every screen, set <code className={code}>color</code>{' '}
+          yourself, or take it from <code className={code}>assignCursorColor</code>, which always answers the same for the
+          same <code className={code}>id</code>. Two people may then share one sooner.
         </p>
         <LiveCursorsExamples section="color-assignment" />
         <CodeBlock code={colorCode} />

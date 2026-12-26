@@ -90,6 +90,20 @@ export function canAdvance(currentIndex: number, count: number): boolean {
 }
 
 /**
+ * Scrolls a rail that has less room than its steps, so that the step at `index`
+ * is in the middle of it. The page around it stays where it is.
+ */
+export function showStep(rail: HTMLElement, index: number): void {
+  const step = rail.children[index]
+  if (!step || rail.scrollWidth <= rail.clientWidth) return
+  const middle = (el: Element) => {
+    const { left, width } = el.getBoundingClientRect()
+    return left + width / 2
+  }
+  rail.scrollLeft += middle(step) - middle(rail)
+}
+
+/**
  * Fractional progress through the wizard (0 when on step 0, 1 when the final
  * step is complete). Returns 0 for empty wizards.
  *

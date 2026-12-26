@@ -6,7 +6,8 @@ import {
   getInitialListItemIndex,
   isListItemRovingKey,
   isListItemActivationKey,
-  LIST_ITEM_DEFAULT_CONTEXT,
+  getListItemKind,
+  LIST_ITEM_DEFAULT_KIND,
   LIST_ITEM_DEFAULT_DENSITY,
   listItemFocusRingClass,
   listItemGroupClass,
@@ -23,19 +24,20 @@ import {
   listItemActionButtonClass,
   type ListItemContext,
   type ListItemDensity,
+  type ListItemKind,
 } from '@refraction-ui/list-item'
 import { cn } from '@refraction-ui/shared'
 
-export type { ListItemContext, ListItemDensity }
+export type { ListItemContext, ListItemDensity, ListItemKind }
 
-/** Explains why an `action` passed to a listbox option is not rendered. */
-const LISTBOX_ACTION_WARNING =
-  '[refraction-ui] ListItem: `action` is not rendered in a listbox. Options have ' +
-  'presentational children, so a nested button would be unreachable by assistive ' +
-  'technology. Use context="navigation" for rows with a separate action.'
+/** Explains why an `action` or an `href` passed to a listbox option is not rendered. */
+const listboxWarning = (prop: string) =>
+  `[refraction-ui] ListItem: \`${prop}\` is not rendered in a listbox. Options have ` +
+  'presentational children, so a nested button or link would be unreachable by assistive ' +
+  'technology. Use kind="navigation" for rows with a separate action or a link.'
 
 interface ListItemGroupContextValue {
-  context: ListItemContext
+  kind: ListItemKind
   roving: boolean
   /** id of the option that owns the listbox's single tab stop (null until resolved). */
   activeId: string | null
@@ -58,30 +60,33 @@ function assignRef<T>(ref: React.ForwardedRef<T>, node: T | null) {
 
 export interface ListItemGroupProps extends React.HTMLAttributes<HTMLUListElement> {
   /**
-   * What `selected` means for every row: `listbox` (`aria-selected`, roving
-   * focus) or `navigation` (`aria-current`, normal Tab order). Required so the
-   * semantics are always a deliberate choice.
+   * What the rows are for: `navigation` for places to go (`aria-current`,
+   * normal Tab order), `choice` for things to choose from (`aria-selected`,
+   * roving focus). Always say it, so that the semantics are a deliberate choice.
    */
-  context: ListItemContext
-  /** Listbox only: more than one option may be selected (`aria-multiselectable`). */
+  kind?: ListItemKind
+  /** @deprecated Use `kind`: `listbox` is its `choice`. */
+  context?: ListItemContext
+  /** Choices only: more than one may be selected (`aria-multiselectable`). */
   multiselectable?: boolean
 }
 
 /**
- * ListItemGroup — the `<ul>` that holds ListItems and tells them their context.
+ * ListItemGroup — the `<ul>` that holds ListItems and tells them what they are for.
  *
- * In `listbox` context it is a `role="listbox"` with a single tab stop and
+ * With `kind="choice"` it is a `role="listbox"` with a single tab stop and
  * roving focus: ArrowDown / ArrowUp move between options (clamped at the
  * ends), Home / End jump to the first / last. Focus enters on the first
  * selected option. Give it an accessible name with `aria-label` or
  * `aria-labelledby`.
  *
- * In `navigation` context it is a plain `role="list"`; wrap it in
- * `<nav aria-label="…">` and every row's button stays in the Tab order.
+ * With `kind="navigation"` it is a plain `role="list"`; wrap it in
+ * `<nav aria-label="…">` and every row's button or link stays in the Tab order.
  */
 export const ListItemGroup = React.forwardRef<HTMLUListElement, ListItemGroupProps>(
-  function ListItemGroup({ context, multiselectable, className, onKeyDown, children, ...props }, ref) {
-    const api = createListItemGroup({ context, multiselectable })
+  function ListItemGroup({ kind: kindProp, context, multiselectable, className, onKeyDown, children, ...props }, ref) {
+    const kind = getListItemKind({ kind: kindProp, context }) ?? LIST_ITEM_DEFAULT_KIND
+    const api = createListItemGroup({ kind, multiselectable })
     const listRef = React.useRef<HTMLUListElement | null>(null)
     const [activeId, setActiveId] = React.useState<string | null>(null)
 
@@ -125,8 +130,8 @@ export const ListItemGroup = React.forwardRef<HTMLUListElement, ListItemGroupPro
     }
 
     const contextValue = React.useMemo<ListItemGroupContextValue>(
-      () => ({ context, roving: api.roving, activeId, setActiveId }),
-      [context, api.roving, activeId],
+      () => ({ kind, roving: api.roving, activeId, setActiveId }),
+      [kind, api.roving, activeId],
     )
 
     return (
@@ -159,20 +164,36 @@ export interface ListItemProps extends Omit<React.LiHTMLAttributes<HTMLLIElement
   trailing?: React.ReactNode
   /**
    * A separate trailing control (e.g. a `ListItemAction`). Rendered as a
-   * sibling of the row's button, never inside it. Navigation context only.
+   * sibling of the row's button, never inside it. Not in a `choice` group.
    */
   action?: React.ReactNode
-  /** Selected / current row: `aria-selected` in a listbox, `aria-current` in navigation. */
+  /** Selected / current row: `aria-selected` for a choice, `aria-current` in navigation. */
   selected?: boolean
   /** Unread emphasis: bold title, subtitle and meta in full colour. */
   emphasized?: boolean
   /** Activates the row (click, Enter, Space). A navigation row without it is static. */
   onTap?: () => void
+  /**
+   * The place the row leads to. Its control is then an `<a>`, which opens in a
+   * new tab like any link; `onTap` still runs. Not in a `choice` group.
+   */
+  href?: string
+  /** Where the link opens, as on an `<a>`. */
+  target?: React.HTMLAttributeAnchorTarget
+  /** The `rel` of the link, as on an `<a>`. */
+  rel?: string
+  /**
+   * Draws the link in place of `<a>`, such as the one of a router. It gets all
+   * the props of the link, its content among them.
+   */
+  renderLink?: (props: React.ComponentPropsWithoutRef<'a'> & { href: string }) => React.ReactElement
   /** Accessible name for the row's control, replacing its text content. */
   semanticLabel?: string
   /** Row padding. */
   density?: ListItemDensity
-  /** Overrides the context inherited from `ListItemGroup` (default `navigation`). */
+  /** What the row is for, in place of what its `ListItemGroup` says (default `navigation`). */
+  kind?: ListItemKind
+  /** @deprecated Use `kind`: `listbox` is its `choice`. */
   context?: ListItemContext
 }
 
@@ -222,11 +243,11 @@ function ListItemContent({ title, subtitle, meta, leading, trailing, emphasized,
  * ListItem — a selectable row: leading slot, title with trailing meta, a
  * subtitle, a trailing slot and an optional separate action.
  *
- * Inside `<ListItemGroup context="listbox">` the `<li>` is a `role="option"`
- * (selected → `aria-selected`) that takes part in roving focus. In
- * `navigation` context the `<li>` holds a native `<button>` (selected →
- * `aria-current`) with the `action` as its sibling, so no interactive element
- * is ever nested inside another. The ref and extra props go to the `<li>`.
+ * Inside `<ListItemGroup kind="choice">` the `<li>` is a `role="option"`
+ * (selected → `aria-selected`) that takes part in roving focus. In a
+ * `navigation` group the `<li>` holds a native `<button>`, or an `<a>` with
+ * `href` (selected → `aria-current`), with the `action` as its sibling, so no
+ * interactive element is ever nested inside another. The ref and extra props go to the `<li>`.
  */
 export const ListItem = React.forwardRef<HTMLLIElement, ListItemProps>(function ListItem(
   {
@@ -239,9 +260,14 @@ export const ListItem = React.forwardRef<HTMLLIElement, ListItemProps>(function 
     selected = false,
     emphasized = false,
     onTap,
+    href,
+    target,
+    rel,
+    renderLink,
     semanticLabel,
     density = LIST_ITEM_DEFAULT_DENSITY,
-    context: contextProp,
+    kind: kindProp,
+    context,
     id: idProp,
     className,
     onClick,
@@ -252,10 +278,10 @@ export const ListItem = React.forwardRef<HTMLLIElement, ListItemProps>(function 
   ref,
 ) {
   const group = React.useContext(ListItemGroupContext)
-  const context = contextProp ?? group?.context ?? LIST_ITEM_DEFAULT_CONTEXT
+  const kind = getListItemKind({ kind: kindProp, context }) ?? group?.kind ?? LIST_ITEM_DEFAULT_KIND
   const generatedId = React.useId()
   const id = idProp ?? generatedId
-  const api = createListItem({ context, selected, emphasized, density, interactive: onTap != null })
+  const api = createListItem({ kind, selected, emphasized, density, interactive: onTap != null, link: href !== undefined })
   const rowClassName = cn(
     listItemVariants({
       selected: selected ? 'true' : 'false',
@@ -263,11 +289,11 @@ export const ListItem = React.forwardRef<HTMLLIElement, ListItemProps>(function 
     }),
     className,
   )
-  const hasDroppedAction = action != null && !api.allowsAction
+  const dropped = api.allowsAction ? undefined : action != null ? 'action' : href !== undefined ? 'href' : undefined
 
   React.useEffect(() => {
-    if (hasDroppedAction) console.warn(LISTBOX_ACTION_WARNING)
-  }, [hasDroppedAction])
+    if (dropped) console.warn(listboxWarning(dropped))
+  }, [dropped])
 
   const content = (
     <ListItemContent
@@ -282,7 +308,7 @@ export const ListItem = React.forwardRef<HTMLLIElement, ListItemProps>(function 
   )
 
   if (api.rowIsControl) {
-    const roving = group?.roving === true && context === 'listbox'
+    const roving = group?.roving === true && kind === 'choice'
     // Before the group resolves its tab stop (SSR, first paint) the selected
     // option is the natural entry point.
     const tabbable = !roving || group.activeId === id || (group.activeId === null && selected)
@@ -318,7 +344,13 @@ export const ListItem = React.forwardRef<HTMLLIElement, ListItemProps>(function 
   }
 
   const rowAria = api.ariaTarget === 'row' ? api.ariaProps : {}
-  const controlAria = api.ariaTarget === 'control' ? api.ariaProps : {}
+  const control = {
+    'aria-label': semanticLabel,
+    className: listItemContentVariants({ density, interactive: 'true' }),
+    onClick: onTap,
+    ...(api.ariaTarget === 'control' ? api.ariaProps : {}),
+  }
+  const link = href !== undefined && { ...control, href, target, rel, children: content }
 
   return (
     <li
@@ -333,14 +365,10 @@ export const ListItem = React.forwardRef<HTMLLIElement, ListItemProps>(function 
       onFocus={onFocus}
       {...props}
     >
-      {api.rendersControl ? (
-        <button
-          type="button"
-          aria-label={semanticLabel}
-          className={listItemContentVariants({ density, interactive: 'true' })}
-          onClick={onTap}
-          {...controlAria}
-        >
+      {link ? (
+        renderLink ? renderLink(link) : <a {...link} />
+      ) : api.rendersControl ? (
+        <button type="button" {...control}>
           {content}
         </button>
       ) : (

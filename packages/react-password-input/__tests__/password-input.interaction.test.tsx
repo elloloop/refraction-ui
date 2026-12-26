@@ -174,13 +174,18 @@ describe('PasswordInput (React) interaction - disabled and refs', () => {
     expect(input().hasAttribute('data-disabled')).toBe(true)
   })
 
-  it('reveal toggle stays operable when the input is disabled', () => {
-    // The toggle is intentionally not wired to the input's disabled state:
-    // revealing a disabled (e.g. read-only form) password remains possible.
+  it('the reveal toggle of a disabled input is off', () => {
     render(<PasswordInput disabled defaultValue="fixed" />)
+    expect(toggle().disabled).toBe(true)
+    click(toggle())
+    expect(input().type).toBe('password')
+  })
+
+  it('a read-only password can still be shown', () => {
+    render(<PasswordInput readOnly defaultValue="fixed" />)
     click(toggle())
     expect(input().type).toBe('text')
-    expect(input().disabled).toBe(true)
+    expect(input().readOnly).toBe(true)
   })
 
   it('forwards the ref to the underlying input element', () => {

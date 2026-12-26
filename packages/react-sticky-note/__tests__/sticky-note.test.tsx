@@ -40,6 +40,11 @@ describe('StickyNote (SSR)', () => {
     expect(html).toContain('200')
   })
 
+  it('is at most 15rem wide once x and y place it', () => {
+    expect(render({ text: 'Placed', x: 0, y: 0 })).toContain('--rfr-sticky-note-max-width,15rem')
+    expect(render({ text: 'In the page', x: 0 })).not.toContain('--rfr-sticky-note-max-width,15rem')
+  })
+
   it('renders a textarea when onTextChange is provided', () => {
     const html = render({ color: 'orange', text: 'Edit me', onTextChange: () => {} })
     expect(html).toContain('<textarea')

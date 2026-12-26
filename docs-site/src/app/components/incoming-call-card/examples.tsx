@@ -77,8 +77,8 @@ function OverlayExample() {
         {ringing && (
           <IncomingCallCard
             callerName={cast.margaret}
-            avatarSrc={portraits.margaret}
-            context="Landing team"
+            avatarUrl={portraits.margaret}
+            detail="Landing team"
             timeoutSeconds={RING_SECONDS}
             escapeBehavior="dismiss"
             autoFocus={!first}
@@ -107,9 +107,9 @@ function VideoExample() {
       <Messages />
       <IncomingCallCard
         callerName={cast.grace}
-        avatarSrc={portraits.grace}
+        avatarUrl={portraits.grace}
         kind="video"
-        context="Weekly planning"
+        detail="Weekly planning"
         autoFocus={false}
         onAccept={() => {}}
         onDecline={() => {}}
@@ -125,9 +125,9 @@ function WindowExample() {
         <IncomingCallCard
           layout="window"
           callerName={cast.alan}
-          avatarSrc={portraits.alan}
+          avatarUrl={portraits.alan}
           kind="video"
-          context="Code review"
+          detail="Code review"
           timeoutSeconds={45}
           remaining={32}
           autoFocus={false}
@@ -165,7 +165,7 @@ function CountdownExample() {
         {!over && (
           <IncomingCallCard
             callerName={cast.katherine}
-            avatarSrc={portraits.katherine}
+            avatarUrl={portraits.katherine}
             timeoutSeconds={RING_SECONDS}
             remaining={remaining}
             countdownLabel={(seconds) => `${seconds} seconds to answer`}

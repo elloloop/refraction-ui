@@ -20,6 +20,7 @@ export const fileUploadTokens = {
     paddingX: { variable: '--rfr-file-upload-padding-x', fallback: '1.5rem', description: 'Room left and right in the drop zone' },
     paddingY: { variable: '--rfr-file-upload-padding-y', fallback: '2rem', description: 'Room above and below in the drop zone' },
     ring: { variable: '--rfr-file-upload-ring', fallback: 'hsl(var(--ring))', description: 'Focus ring' },
+    'ring-width': { variable: '--rfr-file-upload-ring-width', fallback: '2px', description: 'Width of that ring' },
     disabledOpacity: { variable: '--rfr-file-upload-disabled-opacity', fallback: 'var(--disabled-opacity,0.5)', description: 'Drop zone that takes no files' },
     duration: { variable: '--rfr-file-upload-duration', fallback: 'var(--transition-duration,150ms)', description: 'Hover and drag changes' },
     hintFg: { variable: '--rfr-file-upload-hint-fg', fallback: 'hsl(var(--muted-foreground))', description: 'Accepted types, greatest size, file sizes' },
@@ -51,7 +52,7 @@ const motion =
   'duration-[var(--rfr-file-upload-duration,var(--transition-duration,150ms))] motion-reduce:transition-none'
 
 const focus =
-  'outline-none focus-visible:[outline:2px_solid_var(--rfr-file-upload-ring,hsl(var(--ring)))] focus-visible:[outline-offset:2px]'
+  'outline-none focus-visible:[outline:var(--rfr-file-upload-ring-width,2px)_solid_var(--rfr-file-upload-ring,hsl(var(--ring)))] focus-visible:[outline-offset:2px]'
 
 export const fileUploadDropZoneVariants = cva({
   base: [

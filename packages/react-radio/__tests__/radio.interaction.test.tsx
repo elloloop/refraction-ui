@@ -72,6 +72,44 @@ describe('RadioGroup, from the keyboard', () => {
     expect(onValueChange.mock.calls.flat()).toEqual(['company', 'free', 'company', 'free'])
   })
 
+  it('chooses the first and the last with Home and End', () => {
+    draw(<Plans defaultValue="free" />)
+    radios()[0].focus()
+    expect(press('End').defaultPrevented).toBe(true)
+    expect(chosen()).toEqual([false, false, true])
+    expect(document.activeElement).toBe(radios()[2])
+    press('Home')
+    expect(chosen()).toEqual([true, false, false])
+  })
+
+  it('goes the way an arrow points where text runs right to left', () => {
+    const onValueChange = vi.fn()
+    const plan = (value: string) => <RadioItem value={value}>{value}</RadioItem>
+    draw(
+      <RadioGroup defaultValue="b" onValueChange={onValueChange} style={{ direction: 'rtl' }}>
+        {plan('a')}
+        {plan('b')}
+        {plan('c')}
+      </RadioGroup>,
+    )
+    radios()[1].focus()
+    press('ArrowLeft')
+    press('ArrowRight')
+    press('ArrowDown')
+    expect(onValueChange.mock.calls.flat()).toEqual(['c', 'b', 'c'])
+  })
+
+  it('leaves a shortcut to the browser', () => {
+    draw(<Plans defaultValue="free" />)
+    radios()[0].focus()
+    const event = new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true, bubbles: true, cancelable: true })
+    act(() => {
+      document.activeElement!.dispatchEvent(event)
+    })
+    expect(event.defaultPrevented).toBe(false)
+    expect(chosen()).toEqual([true, false, false])
+  })
+
   it('leaves the choice to its parent when the value is controlled', () => {
     const onValueChange = vi.fn()
     draw(<Plans value="free" onValueChange={onValueChange} />)

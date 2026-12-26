@@ -801,6 +801,40 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a brand can make the dot square', (tester) async {
+    await tester.pumpWidget(
+      themed(
+        const RefractionStatusIndicator(
+          type: RefractionStatusType.success,
+          style: RefractionStatusIndicatorStyle(
+            dotBorderRadius: BorderRadius.zero,
+          ),
+        ),
+      ),
+    );
+    final dot =
+        tester
+                .widget<Container>(
+                  find.descendant(
+                    of: find.byType(RefractionStatusIndicator),
+                    matching: find.byType(Container),
+                  ),
+                )
+                .decoration!
+            as BoxDecoration;
+    expect(dot.shape, BoxShape.rectangle);
+    expect(dot.borderRadius, BorderRadius.zero);
+  });
+
+  testWidgets('a line of its label is 20 high', (tester) async {
+    await tester.pumpWidget(
+      themed(
+        const RefractionStatusIndicator(type: RefractionStatusType.success),
+      ),
+    );
+    expect(tester.getSize(find.text('Success')).height, 20);
+  });
+
   testWidgets('a style beats the theme style, which beats the tokens', (
     tester,
   ) async {

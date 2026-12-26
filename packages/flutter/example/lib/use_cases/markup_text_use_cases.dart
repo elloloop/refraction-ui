@@ -24,3 +24,31 @@ Widget messageMarkupText(BuildContext context) => SizedBox(
     style: TextStyle(color: context.refractionColors.foreground),
   ),
 );
+
+@widgetbook.UseCase(name: 'Branded', type: RefractionMarkupText)
+Widget brandedMarkupText(BuildContext context) {
+  final colors = context.refractionColors;
+  return SizedBox(
+    width: 340,
+    child: RefractionMarkupText(
+      '@Ada merged `fix/tide-table` into `main`. See https://example.com/notes',
+      mode: RefractionMarkupMode.message,
+      mentions: const [RefractionMention(id: 'ada', start: 0, end: 4)],
+      onMentionTap: (_) {},
+      onLinkTap: (_) {},
+      style: TextStyle(color: colors.foreground),
+      markStyle: RefractionMarkupTextStyle(
+        codeStyle: TextStyle(color: colors.secondaryForeground),
+        codeBackground: colors.secondary,
+        codeBorderRadius: BorderRadius.zero,
+        codePadding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
+        mentionBackground: colors.foreground,
+        mentionStyle: TextStyle(color: colors.background),
+        mentionHoverBackground: colors.primary,
+        mentionHoverStyle: TextStyle(color: colors.primaryForeground),
+        mentionPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+        mentionBorderRadius: BorderRadius.circular(8),
+      ),
+    ),
+  );
+}

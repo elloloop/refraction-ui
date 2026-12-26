@@ -1,6 +1,20 @@
-import { createCalendar, dayVariants, getDayState, type CalendarAPI, type CalendarWeekday } from '@refraction-ui/calendar'
+import {
+  createCalendar,
+  dayCellVariants,
+  dayVariants,
+  getDayState,
+  type CalendarAPI,
+  type CalendarRange,
+  type CalendarSelectionMode,
+  type CalendarWeekday,
+} from '@refraction-ui/calendar'
 
-/** Dispatched from the calendar, bubbling, whenever a day is selected. */
+/**
+ * Dispatched from the calendar, bubbling, whenever a day is pressed. Its
+ * `detail` has the day as `date` and `iso`, both missing when it was cleared;
+ * where several days can be chosen all of them as `dates`, and where a range
+ * can be chosen its ends as `range`.
+ */
 export const CALENDAR_SELECT_EVENT = 'rfr-calendar-select'
 
 /** Dispatch this on a calendar after a change of its data attributes, and it shows what they say. */
@@ -16,11 +30,23 @@ function readDates(value: string | undefined): Date[] {
   return (JSON.parse(value || '[]') as string[]).map((date) => new Date(date))
 }
 
+function readRange({ rfrCalendarRangeStart, rfrCalendarRangeEnd }: DOMStringMap): CalendarRange | undefined {
+  const start = readDate(rfrCalendarRangeStart)
+  const end = readDate(rfrCalendarRangeEnd)
+  return start && end && { start, end }
+}
+
 /** The calendar that the data attributes of `root` describe. */
 function readCalendar(root: HTMLElement): CalendarAPI {
   const { dataset } = root
   return createCalendar({
-    value: readDate(dataset.rfrCalendarSelected),
+    selectionMode: (dataset.rfrCalendarMode || 'single') as CalendarSelectionMode,
+    allowDeselect: dataset.rfrCalendarAllowDeselect !== undefined,
+    showOutsideDays: dataset.rfrCalendarHideOutsideDays === undefined,
+    selectedDate: readDate(dataset.rfrCalendarSelected),
+    selectedDates: readDates(dataset.rfrCalendarSelectedDates),
+    selectedRange: readRange(dataset),
+    rangeStart: readDate(dataset.rfrCalendarRangeBegun),
     month: new Date(Number(dataset.rfrCalendarYear), Number(dataset.rfrCalendarMonth), 1),
     minDate: readDate(dataset.rfrCalendarMin),
     maxDate: readDate(dataset.rfrCalendarMax),
@@ -32,8 +58,18 @@ function readCalendar(root: HTMLElement): CalendarAPI {
       dataset.rfrCalendarYear = String(month.getFullYear())
       dataset.rfrCalendarMonth = String(month.getMonth())
     },
-    onSelect: (date) => {
-      dataset.rfrCalendarSelected = date.toISOString()
+    onDateSelected: (date) => {
+      dataset.rfrCalendarSelected = date?.toISOString() ?? ''
+    },
+    onDatesSelected: (dates) => {
+      dataset.rfrCalendarSelectedDates = JSON.stringify(dates)
+    },
+    onRangeSelected: ({ start, end }) => {
+      dataset.rfrCalendarRangeStart = start.toISOString()
+      dataset.rfrCalendarRangeEnd = end.toISOString()
+    },
+    onRangeStartChange: (start) => {
+      dataset.rfrCalendarRangeBegun = start?.toISOString() ?? ''
     },
   })
 }
@@ -51,7 +87,11 @@ function setUpCalendar(root: HTMLElement): void {
     return button ? api.days[buttons.indexOf(button)] : undefined
   }
 
+  /** Whether the days are only to be looked at; they are no buttons then. */
+  const isStill = root.dataset.rfrCalendarMode === 'none'
+
   const markTabStop = () => {
+    if (isStill) return
     const tabStop = api.getTabStop(focused)
     buttons.forEach((button, i) => {
       button.tabIndex = api.days[i].date === tabStop ? 0 : -1
@@ -70,6 +110,10 @@ function setUpCalendar(root: HTMLElement): void {
     buttons.forEach((button, i) => {
       const day = api.days[i]
       button.className = dayVariants({ state: getDayState(day) })
+      button.hidden = day.isOutsideMonth && root.dataset.rfrCalendarHideOutsideDays !== undefined
+      if (button.parentElement?.matches('[role="none"]')) {
+        button.parentElement.className = dayCellVariants({ band: button.hidden ? 'none' : api.getDayBand(day) })
+      }
       button.disabled = day.isDisabled
       button.dataset.date = day.date.toISOString()
       button.toggleAttribute('data-current-month', day.isCurrentMonth)
@@ -95,13 +139,21 @@ function setUpCalendar(root: HTMLElement): void {
   const grid = root.querySelector<HTMLElement>('[data-rfr-calendar-grid]')
   grid?.addEventListener('click', (event) => {
     const day = dayOf(event)
-    if (!day || day.isDisabled) return
+    if (!day || day.isDisabled || isStill) return
     focused = day.date
     api.select(day.date)
     render()
+    const { selectedDate, selectedDates, selectedRange } = api.state
+    const mode = root.dataset.rfrCalendarMode
+    const date = mode === 'multiple' || mode === 'range' ? day.date : selectedDate
     root.dispatchEvent(
       new CustomEvent(CALENDAR_SELECT_EVENT, {
-        detail: { date: day.date, iso: day.date.toISOString() },
+        detail: {
+          date,
+          iso: date?.toISOString(),
+          ...(mode === 'multiple' && { dates: selectedDates }),
+          ...(mode === 'range' && { range: selectedRange }),
+        },
         bubbles: true,
       }),
     )
@@ -111,12 +163,13 @@ function setUpCalendar(root: HTMLElement): void {
     markTabStop()
   })
   grid?.addEventListener('keydown', (event) => {
-    if (event.altKey || event.ctrlKey || event.metaKey) return
+    if (event.altKey) return
     const day = dayOf(event)
     const next =
       day &&
       api.getDayForKey(day.date, event.key, {
         shiftKey: event.shiftKey,
+        ctrlKey: event.ctrlKey || event.metaKey,
         rtl: getComputedStyle(grid).direction === 'rtl',
       })
     if (!next) return

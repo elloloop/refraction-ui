@@ -190,7 +190,7 @@ void main() {
     final colors = RefractionThemeData.minimalLight().colors;
     final dismiss = find.byIcon(Icons.close);
     Color? ink() => IconTheme.of(tester.element(dismiss)).color;
-    expect(ink(), colors.mutedForeground);
+    expect(ink(), colors.popoverForeground.withValues(alpha: 0.6));
     await mouse.moveTo(tester.getCenter(dismiss));
     // One frame tells the button, and the next draws it.
     await tester.pump();
@@ -254,6 +254,76 @@ void main() {
     await leave(tester);
     expect(find.text('Item archived'), findsNothing);
     expect(closed, hasLength(2));
+  });
+
+  testWidgets('gives its place to one shown in the same frame', (tester) async {
+    final closed = <String>[];
+    await tester.pumpWidget(page(closed: []));
+    final context = tester.element(find.text('Archive'));
+    for (final message in ['first', 'second', 'third']) {
+      RefractionSnackbar.show(
+        context: context,
+        message: message,
+        duration: Duration.zero,
+      ).then((reason) => closed.add('$message ${reason.name}'));
+    }
+    await tester.pump();
+    await tester.pump(move);
+
+    expect(find.text('first'), findsNothing);
+    expect(find.text('second'), findsNothing);
+    expect(find.text('third'), findsOneWidget);
+    expect(closed, ['first dismiss', 'second dismiss']);
+
+    RefractionSnackbar.close();
+    await leave(tester);
+    expect(find.text('third'), findsNothing);
+    expect(closed.last, 'third dismiss');
+  });
+
+  testWidgets('is dismissed with Escape while the keyboard is inside it', (
+    tester,
+  ) async {
+    final closed = <RefractionSnackbarCloseReason>[];
+    await tester.pumpWidget(page(closed: closed, duration: Duration.zero));
+    await open(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await leave(tester);
+    expect(closed, isEmpty);
+
+    // The page's button, then the snackbar's cross.
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await leave(tester);
+    expect(closed, [RefractionSnackbarCloseReason.dismiss]);
+  });
+
+  testWidgets('takes its time and the size of its cross from its style', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      page(
+        closed: [],
+        duration: Duration.zero,
+        style: const RefractionSnackbarStyle(
+          duration: Duration(seconds: 1),
+          dismissSize: 20,
+        ),
+      ),
+    );
+    await open(tester);
+    final fade = find.ancestor(
+      of: find.text('Item archived'),
+      matching: find.byType(FadeTransition),
+    );
+    expect(
+      tester.widget<FadeTransition>(fade.first).opacity.value,
+      lessThan(1),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.widget<FadeTransition>(fade.first).opacity.value, 1);
+    expect(tester.getSize(find.byIcon(Icons.close)), const Size(20, 20));
   });
 
   testWidgets('gives its place to the next one', (tester) async {

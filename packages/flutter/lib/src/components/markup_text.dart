@@ -2,7 +2,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
 import '../internal/code_text.dart';
+import '../internal/filled_text.dart';
 import '../internal/focus_ring.dart';
 import '../internal/markup_parser.dart';
 import '../internal/pressable.dart';
@@ -39,11 +41,25 @@ class RefractionMarkupTextStyle
   /// A link under the pointer, on top of [linkStyle].
   final TextStyle? linkHoverStyle;
 
-  /// The code. Its fill is `backgroundColor`.
+  /// The code.
   final TextStyle? codeStyle;
+
+  /// The fill of code. It goes before a `backgroundColor` of [codeStyle].
+  final Color? codeBackground;
+
+  /// The corners of the fill of code.
+  final BorderRadius? codeBorderRadius;
+
+  /// How far the fill of code reaches past its letters, over the space around
+  /// them: a run of letters takes no room of its own. 0.125 of their size.
+  final EdgeInsetsGeometry? codePadding;
 
   /// The words of a mention.
   final TextStyle? mentionStyle;
+
+  /// The words of a mention under the pointer, when a press does something, on
+  /// top of [mentionStyle].
+  final TextStyle? mentionHoverStyle;
 
   /// The fill of a mention.
   final Color? mentionBackground;
@@ -51,17 +67,18 @@ class RefractionMarkupTextStyle
   /// The fill of a mention under the pointer, when a press does something.
   final Color? mentionHoverBackground;
 
-  /// The room around the words of a mention.
+  /// The room beside the words of a mention, and how far its fill reaches above
+  /// and below them, which takes no room. 0.25 and 0.0625 of their size.
   final EdgeInsetsGeometry? mentionPadding;
 
   /// The corners of a mention, and of the focus ring of a link.
   final BorderRadius? mentionBorderRadius;
 
   /// The focus ring of links and mentions.
-  final Color? focusColor;
+  final Color? focusRingColor;
 
   /// The width of the focus ring.
-  final double? focusWidth;
+  final double? focusRingWidth;
 
   /// Creates a style. Everything is optional.
   const RefractionMarkupTextStyle({
@@ -69,14 +86,29 @@ class RefractionMarkupTextStyle
     this.linkStyle,
     this.linkHoverStyle,
     this.codeStyle,
+    this.codeBackground,
+    this.codeBorderRadius,
+    this.codePadding,
     this.mentionStyle,
+    this.mentionHoverStyle,
     this.mentionBackground,
     this.mentionHoverBackground,
     this.mentionPadding,
     this.mentionBorderRadius,
-    this.focusColor,
-    this.focusWidth,
-  });
+    Color? focusRingColor,
+    double? focusRingWidth,
+    @Deprecated('Use focusRingColor') Color? focusColor,
+    @Deprecated('Use focusRingWidth') double? focusWidth,
+  }) : focusRingColor = focusRingColor ?? focusColor,
+       focusRingWidth = focusRingWidth ?? focusWidth;
+
+  /// The old name of [focusRingColor].
+  @Deprecated('Use focusRingColor')
+  Color? get focusColor => focusRingColor;
+
+  /// The old name of [focusRingWidth].
+  @Deprecated('Use focusRingWidth')
+  double? get focusWidth => focusRingWidth;
 
   @override
   RefractionMarkupTextStyle merge(RefractionMarkupTextStyle? other) {
@@ -87,14 +119,21 @@ class RefractionMarkupTextStyle
       linkHoverStyle:
           other.linkHoverStyle?.merge(linkHoverStyle) ?? linkHoverStyle,
       codeStyle: other.codeStyle?.merge(codeStyle) ?? codeStyle,
+      codeBackground:
+          codeBackground ?? codeStyle?.backgroundColor ?? other.codeBackground,
+      codeBorderRadius: codeBorderRadius ?? other.codeBorderRadius,
+      codePadding: codePadding ?? other.codePadding,
       mentionStyle: other.mentionStyle?.merge(mentionStyle) ?? mentionStyle,
+      mentionHoverStyle:
+          other.mentionHoverStyle?.merge(mentionHoverStyle) ??
+          mentionHoverStyle,
       mentionBackground: mentionBackground ?? other.mentionBackground,
       mentionHoverBackground:
           mentionHoverBackground ?? other.mentionHoverBackground,
       mentionPadding: mentionPadding ?? other.mentionPadding,
       mentionBorderRadius: mentionBorderRadius ?? other.mentionBorderRadius,
-      focusColor: focusColor ?? other.focusColor,
-      focusWidth: focusWidth ?? other.focusWidth,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+      focusRingWidth: focusRingWidth ?? other.focusRingWidth,
     );
   }
 }
@@ -235,22 +274,19 @@ class _RefractionMarkupTextState extends State<RefractionMarkupText> {
     final theme = context.refractionTheme;
     final colors = theme.colors;
     final strong = segment.strong
-        ? const TextStyle(
-            fontWeight: FontWeight.w600,
-          ).merge(look?.strongStyle).merge(widget.strongStyle)
+        ? const TextStyle(fontWeight: FontWeight.w600)
+              .merge(look?.strongStyle)
+              .merge(widget.strongStyle)
         : null;
     final style = around.merge(strong);
     final radius =
         look?.mentionBorderRadius ??
-        // A chip is one line high: large corners would make it a pill.
-        BorderRadius.circular(
-          math.min(theme.radiusSm, (style.fontSize ?? theme.radiusSm) * 0.375),
-        );
+        _cornersFor(style.fontSize ?? kDefaultFontSize);
     BoxDecoration ring(bool focused) =>
         focusRing(
           shown: focused,
-          color: look?.focusColor ?? colors.ring,
-          width: look?.focusWidth ?? theme.focusRingWidth,
+          color: look?.focusRingColor ?? colors.ring,
+          width: look?.focusRingWidth ?? theme.focusRingWidth,
           borderRadius: radius,
           // Close by: there are words right beside it.
           gap: 1,
@@ -273,10 +309,10 @@ class _RefractionMarkupTextState extends State<RefractionMarkupText> {
               .copyWith(
                 fontSize: size == null ? null : size * 0.875,
                 color: colors.foreground,
-                // A tint, so that it also shows on a muted surface.
-                backgroundColor: colors.foreground.withValues(alpha: 0.07),
               )
-              .merge(look?.codeStyle),
+              .merge(look?.codeStyle)
+              // Its fill is drawn behind the letters.
+              .copyWith(backgroundColor: Colors.transparent),
         );
       case MarkupLink(:final text, :final uri):
         final open = widget.onLinkTap;
@@ -324,19 +360,42 @@ class _RefractionMarkupTextState extends State<RefractionMarkupText> {
               fontWeight: segment.strong ? null : FontWeight.w500,
             )
             .merge(look?.mentionStyle);
+        final size = words.fontSize ?? kDefaultFontSize;
+        final padding =
+            look?.mentionPadding?.resolve(Directionality.of(context)) ??
+            EdgeInsets.symmetric(
+              horizontal: size * 0.25,
+              vertical: size * 0.0625,
+            );
         Widget chip({bool hovered = false, bool focused = false}) =>
-            AnimatedContainer(
+            TweenAnimationBuilder<Color?>(
               duration: motionOf(context),
               curve: theme.motionCurve,
-              padding:
-                  look?.mentionPadding ??
-                  EdgeInsets.symmetric(horizontal: theme.spacingXs),
-              decoration: BoxDecoration(
-                color: hovered ? fillHovered : fill,
-                borderRadius: radius,
+              tween: ColorTween(end: hovered ? fillHovered : fill),
+              builder: (context, color, _) => DecoratedBox(
+                decoration: ring(focused),
+                position: DecorationPosition.foreground,
+                child: Padding(
+                  padding: padding.copyWith(top: 0, bottom: 0),
+                  child: FilledText(
+                    fills: [
+                      (
+                        start: 0,
+                        end: text.length,
+                        color: color!,
+                        borderRadius: radius,
+                        padding: padding,
+                      ),
+                    ],
+                    child: Text(
+                      text,
+                      style: hovered
+                          ? words.merge(look?.mentionHoverStyle)
+                          : words,
+                    ),
+                  ),
+                ),
               ),
-              foregroundDecoration: ring(focused),
-              child: Text(text, style: words),
             );
         final onTap = widget.onMentionTap;
         return _inLine(
@@ -351,20 +410,58 @@ class _RefractionMarkupTextState extends State<RefractionMarkupText> {
     }
   }
 
+  /// The corners of something one line high: large ones would make it a pill.
+  BorderRadius _cornersFor(double size) => BorderRadius.circular(
+    math.min(context.refractionTheme.radiusMd, size * 0.375),
+  );
+
+  /// The fill behind [code], whose letters start at [start].
+  TextFill _codeFill(
+    TextSpan code,
+    int start,
+    RefractionMarkupTextStyle? look,
+  ) {
+    final size = MediaQuery.textScalerOf(context)
+        .scale(code.style?.fontSize ?? kDefaultFontSize);
+    return (
+      start: start,
+      end: start + code.text!.length,
+      color:
+          look?.codeBackground ??
+          look?.codeStyle?.backgroundColor ??
+          // A tint, so that it also shows on a muted surface.
+          context.refractionColors.foreground.withValues(alpha: 0.07),
+      borderRadius: look?.codeBorderRadius ?? _cornersFor(size),
+      padding:
+          look?.codePadding?.resolve(Directionality.of(context)) ??
+          EdgeInsets.all(size * 0.125),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final around = DefaultTextStyle.of(context).style.merge(widget.style);
     final look = RefractionComponentStyle.resolve(context, widget.markStyle);
-    return Text.rich(
-      TextSpan(
-        children: [
-          for (final segment in _segments) _span(segment, around, look),
-        ],
+    final spans = <InlineSpan>[];
+    final fills = <TextFill>[];
+    var length = 0;
+    for (final segment in _segments) {
+      final span = _span(segment, around, look);
+      if (segment is MarkupCode) {
+        fills.add(_codeFill(span as TextSpan, length, look));
+      }
+      spans.add(span);
+      length += span.toPlainText().length;
+    }
+    return FilledText(
+      fills: fills,
+      child: Text.rich(
+        TextSpan(children: spans),
+        style: widget.style,
+        textAlign: widget.textAlign,
+        maxLines: widget.maxLines,
+        overflow: widget.overflow,
       ),
-      style: widget.style,
-      textAlign: widget.textAlign,
-      maxLines: widget.maxLines,
-      overflow: widget.overflow,
     );
   }
 }

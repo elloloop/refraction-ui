@@ -9,7 +9,7 @@ import {
   PaymentHeader,
   PaymentTitle,
 } from '@refraction-ui/react-payment'
-import { Checkout, PaymentExamples } from './examples'
+import { Checkout, Order, PaymentExamples } from './examples'
 
 const meta = { title: 'Inputs/Payment' }
 export default meta
@@ -44,6 +44,8 @@ export const Everything = {
       <Loading />
       <Checkout filled error="Your card was declined. Try another one." />
       <Checkout filled disabled aria-busy action="Paying…" />
+      <Order />
+      <Order disabled />
     </div>
   ),
 }
@@ -75,5 +77,6 @@ export const Branded = {
 }
 
 export const Basic = { render: () => <PaymentExamples section="basic" /> }
+export const WithOrder = { render: () => <PaymentExamples section="order" /> }
 export const Declined = { render: () => <PaymentExamples section="declined" /> }
 export const Disabled = { render: () => <PaymentExamples section="disabled" /> }

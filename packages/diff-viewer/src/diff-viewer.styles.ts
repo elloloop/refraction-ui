@@ -77,7 +77,7 @@ const focusRing =
 const theme = { light: '', dark: '' }
 
 export const sidebarVariants = cva({
-  base: 'shrink-0 overflow-auto border-solid border-0 border-r-[length:var(--rfr-diff-viewer-border-width,max(1px,var(--border-width,1px)))] border-[color:var(--rfr-diff-viewer-border,hsl(var(--border)))] bg-[var(--rfr-diff-viewer-sidebar-bg,hsl(var(--sidebar-background,var(--muted))))]',
+  base: 'shrink-0 overflow-auto border-solid border-0 border-e-[length:var(--rfr-diff-viewer-border-width,max(1px,var(--border-width,1px)))] border-[color:var(--rfr-diff-viewer-border,hsl(var(--border)))] bg-[var(--rfr-diff-viewer-sidebar-bg,hsl(var(--sidebar-background,var(--muted))))]',
   variants: { theme },
   defaultVariants: { theme: 'dark' },
 })
@@ -87,11 +87,11 @@ export const sidebarHeadingStyles =
   'px-3 pb-1.5 pt-2.5 text-[length:var(--rfr-diff-viewer-font-size,var(--font-size-xs,0.75rem))] font-medium text-[color:var(--rfr-diff-viewer-muted-fg,hsl(var(--muted-foreground)))]'
 
 export const sidebarItemVariants = cva({
-  base: `block w-full cursor-pointer border-0 px-3 py-1.5 text-left font-mono text-[length:var(--rfr-diff-viewer-font-size,var(--font-size-xs,0.75rem))] leading-normal transition-colors motion-reduce:transition-none ${focusRing}`,
+  base: `block w-full cursor-pointer border-0 px-3 py-1.5 text-start font-mono text-[length:var(--rfr-diff-viewer-font-size,var(--font-size-xs,0.75rem))] leading-normal transition-colors motion-reduce:transition-none ${focusRing}`,
   variants: {
     active: {
       'true':
-        'bg-[var(--rfr-diff-viewer-item-bg-active,hsl(var(--muted)))] text-[color:var(--rfr-diff-viewer-fg,hsl(var(--foreground)))] [box-shadow:inset_2px_0_0_var(--rfr-diff-viewer-indicator,hsl(var(--primary)))]',
+        'bg-[var(--rfr-diff-viewer-item-bg-active,hsl(var(--muted)))] text-[color:var(--rfr-diff-viewer-fg,hsl(var(--foreground)))] [box-shadow:inset_2px_0_0_var(--rfr-diff-viewer-indicator,hsl(var(--primary)))] rtl:[box-shadow:inset_-2px_0_0_var(--rfr-diff-viewer-indicator,hsl(var(--primary)))]',
       'false':
         'bg-transparent text-[color:var(--rfr-diff-viewer-muted-fg,hsl(var(--muted-foreground)))] hover:bg-[var(--rfr-diff-viewer-item-bg-hover,hsl(var(--muted)))] hover:text-[color:var(--rfr-diff-viewer-fg,hsl(var(--foreground)))]',
     },
@@ -105,7 +105,7 @@ export const sidebarItemVariants = cva({
 
 /** The folder of a file, under its name. */
 export const sidebarItemFolderStyles =
-  'mt-0.5 block truncate pl-5 text-[color:var(--rfr-diff-viewer-muted-fg,hsl(var(--muted-foreground)))]'
+  'mt-0.5 block truncate ps-5 text-[color:var(--rfr-diff-viewer-muted-fg,hsl(var(--muted-foreground)))]'
 
 export const tabBarVariants = cva({
   base: 'flex shrink-0 items-stretch overflow-x-auto overflow-y-hidden [scrollbar-width:none] border-solid border-0 border-b-[length:var(--rfr-diff-viewer-border-width,max(1px,var(--border-width,1px)))] border-[color:var(--rfr-diff-viewer-border,hsl(var(--border)))] bg-[var(--rfr-diff-viewer-sidebar-bg,hsl(var(--sidebar-background,var(--muted))))]',
@@ -114,7 +114,7 @@ export const tabBarVariants = cva({
 })
 
 export const tabVariants = cva({
-  base: `flex h-[var(--rfr-diff-viewer-tab-height,2.25rem)] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap border-solid border-0 border-r-[length:var(--rfr-diff-viewer-border-width,max(1px,var(--border-width,1px)))] border-[color:var(--rfr-diff-viewer-border,hsl(var(--border)))] px-3 font-mono text-[length:var(--rfr-diff-viewer-font-size,var(--font-size-xs,0.75rem))] transition-colors motion-reduce:transition-none ${focusRing}`,
+  base: `flex h-[var(--rfr-diff-viewer-tab-height,2.25rem)] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap border-solid border-0 border-e-[length:var(--rfr-diff-viewer-border-width,max(1px,var(--border-width,1px)))] border-[color:var(--rfr-diff-viewer-border,hsl(var(--border)))] px-3 font-mono text-[length:var(--rfr-diff-viewer-font-size,var(--font-size-xs,0.75rem))] transition-colors motion-reduce:transition-none ${focusRing}`,
   variants: {
     active: {
       'true':

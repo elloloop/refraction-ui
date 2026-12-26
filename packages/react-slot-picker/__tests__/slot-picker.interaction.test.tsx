@@ -43,9 +43,11 @@ const radio = (text: string) => {
   return found
 }
 const press = (text: string) => act(() => radio(text).click())
-const key = (name: string) =>
+const key = (name: string, init: KeyboardEventInit = {}) =>
   act(() => {
-    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }))
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...init }),
+    )
   })
 const checked = () => [...container.querySelectorAll('[aria-checked="true"]')].map((el) => el.textContent)
 
@@ -139,5 +141,53 @@ describe('SlotPicker', () => {
     key('ArrowLeft')
     expect(document.activeElement!.textContent).toBe('Wed11')
     expect(stops()).toEqual(['Wed11'])
+  })
+
+  it('moves the way an arrow points in right-to-left text, and to the ends', () => {
+    show({ defaultSelectedDayId: 'mon', style: { direction: 'rtl' } })
+    act(() => radio('Mon9').focus())
+    key('ArrowLeft')
+    expect(document.activeElement!.textContent).toBe('Tue10')
+    key('End')
+    expect(document.activeElement!.textContent).toBe('Wed11')
+    key('Home')
+    expect(document.activeElement!.textContent).toBe('Mon9')
+    // With Alt it goes back a page in the browser.
+    key('ArrowLeft', { altKey: true })
+    expect(checked()).toEqual(['Mon9'])
+  })
+
+  it('opens on a day of your choice, and tells which day is picked', () => {
+    const onDaySelected = vi.fn()
+    const onChange = vi.fn()
+    show({ defaultSelectedDayId: 'tue', onDaySelected, onChange })
+    expect(checked()).toEqual(['Tue10'])
+    expect(group('Pick a time').map((el) => el.textContent)).toEqual(slotsByDay.tue)
+    press('Mon9')
+    press('Mon9')
+    expect(onDaySelected.mock.calls).toEqual([['mon']])
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
+  it('shows the day that the app holds', () => {
+    const onDaySelected = vi.fn()
+    show({ selectedDayId: 'mon', onDaySelected })
+    press('Wed11')
+    expect(onDaySelected).toHaveBeenCalledExactlyOnceWith('wed')
+    expect(checked()).toEqual(['Mon9'])
+    show({ selectedDayId: 'wed', onDaySelected })
+    expect(checked()).toEqual(['Wed11'])
+  })
+
+  it('speaks the language of the page', () => {
+    show({
+      defaultSelectedDayId: 'wed',
+      labels: { day: 'Tag wählen', time: 'Uhrzeit wählen', empty: 'Keine Zeiten an diesem Tag.' },
+    })
+    expect(group('Tag wählen')).toHaveLength(3)
+    expect(container.querySelector('[role="group"]')!.getAttribute('aria-label')).toBe('Uhrzeit wählen')
+    expect(container.textContent).toContain('Uhrzeit wählenKeine Zeiten an diesem Tag.')
+    show({ defaultSelectedDayId: 'wed', labels: { empty: 'Full' } })
+    expect(container.textContent).toContain('Pick a timeFull')
   })
 })

@@ -94,7 +94,7 @@ void main() {
       });
 
       testGoldens('inputs_split_menu_$name', tags: ['golden'], (tester) async {
-        await pump(tester, Builder(builder: splitButtonDisabled));
+        await pump(tester, Builder(builder: splitButtonShortcut));
         await tester.tap(find.byIcon(Icons.keyboard_arrow_down).last);
         await picture(tester, 'split_menu');
       });

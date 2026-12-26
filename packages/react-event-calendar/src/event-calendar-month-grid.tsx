@@ -37,6 +37,8 @@ export interface EventCalendarMonthGridProps {
   cursor: EventCalendarCursor
   wiring: EventCalendarEventWiring
   drag: EventCalendarDragApi
+  /** Whether a press on an empty day asks for a new event. */
+  creates: boolean
   onCursorChange: (cursor: EventCalendarCursor) => void
   onGridKeyDown: (event: React.KeyboardEvent<HTMLElement>) => void
   onShowMore: (date: EventCalendarDate) => void
@@ -58,6 +60,7 @@ export function EventCalendarMonthGrid({
   cursor,
   wiring,
   drag,
+  creates,
   onCursorChange,
   onGridKeyDown,
   onShowMore,
@@ -70,7 +73,7 @@ export function EventCalendarMonthGrid({
     if (!cell) return
     const date = cell.dataset.date as string
     onCursorChange({ ...cursor, date })
-    drag.begin({ kind: 'day', anchor: date, current: date })
+    if (creates) drag.begin({ kind: 'day', anchor: date, current: date })
   }
 
   const handlePointerOver = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -95,6 +98,7 @@ export function EventCalendarMonthGrid({
       aria-busy={model.loading || undefined}
       data-month-grid=""
       className={eventCalendarMonthGridClass}
+      style={{ '--day-events': Math.max(1, model.maxEventsPerCell) } as React.CSSProperties}
       onKeyDown={onGridKeyDown}
       onPointerDown={handlePointerDown}
       onPointerOver={handlePointerOver}
@@ -130,6 +134,7 @@ export function EventCalendarMonthGrid({
                   className={eventCalendarMonthCellVariants({
                     outside: day.isOutsideMonth ? 'true' : 'false',
                     preview: isInDrag(day.date) ? 'true' : 'false',
+                    creates: creates ? 'true' : 'false',
                   })}
                   onFocus={(event) => {
                     if (event.target === event.currentTarget && !isCursor) onCursorChange({ ...cursor, date: day.date })

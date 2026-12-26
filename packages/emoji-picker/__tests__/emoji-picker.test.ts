@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { resetIdCounter } from '@refraction-ui/shared'
-import { createEmojiPicker, getNextEmojiIndex, getNextEmojiTabIndex } from '../src/emoji-picker.js'
+import { addRecentEmoji, createEmojiPicker, getNextEmojiIndex, getNextEmojiTabIndex } from '../src/emoji-picker.js'
 import {
   EMOJI_DATA,
   EMOJI_CATEGORIES,
@@ -272,6 +272,13 @@ describe('createEmojiPicker - selection', () => {
     const api = createEmojiPicker({ recentEmojis: recent, maxRecent: 5 })
     expect(api.state.recentEmojis.length).toBeLessThanOrEqual(5)
   })
+
+  it('keeps 24 unless it is told otherwise, the one picked last first and only once', () => {
+    const many = EMOJI_DATA.smileys.slice(0, 30)
+    expect(createEmojiPicker({ recentEmojis: many }).state.recentEmojis).toEqual(many.slice(0, 24))
+    expect(addRecentEmoji(many.slice(0, 24), many[29])).toEqual([many[29], ...many.slice(0, 23)])
+    expect(addRecentEmoji(many.slice(0, 3), many[2], 2)).toEqual([many[2], many[0]])
+  })
 })
 
 describe('createEmojiPicker - category', () => {
@@ -317,7 +324,8 @@ describe('ARIA props', () => {
     const emoji = EMOJI_DATA.smileys[0]
     const props = api.getEmojiAriaProps(emoji)
     expect(props.role).toBe('button')
-    expect(props['aria-label']).toContain(emoji.name)
+    // A screen reader reads the glyph as the same name again.
+    expect(props['aria-label']).toBe(emoji.name)
     expect(props.title).toBe(emoji.name)
   })
 })

@@ -33,7 +33,7 @@ function buttonClasses(html: string): string[][] {
 }
 
 describe('ThreadView focus rings (React SSR)', () => {
-  const html = renderToString(React.createElement(ThreadView, { messages: [message] }))
+  const html = renderToString(React.createElement(ThreadView, { messages: [message], onReact: () => {}, onReply: () => {} }))
 
   it('renders every control (two reactions and Reply) with a focus ring', () => {
     const buttons = buttonClasses(html)
@@ -57,6 +57,6 @@ describe('ThreadView focus rings (React SSR)', () => {
   })
 
   it('reveals the Reply action when it receives keyboard focus', () => {
-    expect(html).toMatch(/<div class="[^"]*focus-within:opacity-100[^"]*"><button[^>]*aria-label="Reply to message"/)
+    expect(html).toMatch(/<div class="[^"]*focus-within:opacity-100[^"]*"><button[^>]*aria-label="Reply to Ada"/)
   })
 })

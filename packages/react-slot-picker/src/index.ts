@@ -3,6 +3,7 @@ export {
   type SlotPickerProps,
   type SlotDay,
   type SlotSelection,
+  type SlotPickerLabels,
 } from './slot-picker.js'
 
 export {

@@ -56,7 +56,7 @@ describe('VideoPlayer (React)', () => {
       React.createElement(VideoPlayer, { src: 'video.mp4' }),
     )
     expect(html).toContain('rounded-[var(--rfr-video-player-radius,var(--card-radius,var(--radius)))]')
-    expect(html).toContain('bg-[var(--rfr-video-player-bg,hsl(var(--neutral-foreground,var(--foreground))))]')
+    expect(html).toContain('bg-[var(--rfr-video-player-bg,hsl(var(--overlay,var(--neutral-foreground,var(--foreground)))))]')
   })
 
   it('hides controls when controls=false', () => {
@@ -111,6 +111,13 @@ describe('VideoPlayer – video element (React)', () => {
     expect(html).toContain('autoPlay=""')
   })
 
+  it('starts by itself with autoPlay', () => {
+    const html = renderToString(
+      React.createElement(VideoPlayer, { src: 'video.mp4', autoPlay: true }),
+    )
+    expect(html).toContain('autoPlay=""')
+  })
+
   it('does not render muted or autoplay attributes by default', () => {
     const html = renderToString(
       React.createElement(VideoPlayer, { src: 'video.mp4' }),
@@ -121,7 +128,7 @@ describe('VideoPlayer – video element (React)', () => {
 })
 
 describe('VideoPlayer – controls (React)', () => {
-  it('labels the overlay button Play in the idle state', () => {
+  it('labels the play button Play in the idle state', () => {
     const html = renderToString(
       React.createElement(VideoPlayer, { src: 'video.mp4' }),
     )
@@ -133,14 +140,24 @@ describe('VideoPlayer – controls (React)', () => {
       React.createElement(VideoPlayer, { src: 'video.mp4' }),
     )
     expect(html).toContain('opacity-100')
-    expect(html).toContain('bg-[var(--rfr-video-player-shade-bg,hsl(var(--neutral-foreground,var(--foreground))/0.25))]')
+    expect(html).toContain('bg-[var(--rfr-video-player-shade-bg,hsl(var(--overlay,var(--neutral-foreground,var(--foreground)))/0.25))]')
   })
 
-  it('renders the bottom controls bar with a gradient', () => {
+  it('renders the bar below with a slider and the time', () => {
     const html = renderToString(
       React.createElement(VideoPlayer, { src: 'video.mp4' }),
     )
-    expect(html).toContain('bg-gradient-to-t')
+    expect(html).toContain('bg-[var(--rfr-video-player-bar-bg,hsl(var(--background)/0.9))]')
+    expect(html).toContain('aria-label="Position"')
+    expect(html).toContain('>0:00</span>')
+  })
+
+  it('has each control once for the keyboard and a screen reader', () => {
+    const html = renderToString(
+      React.createElement(VideoPlayer, { src: 'video.mp4' }),
+    )
+    expect(html.match(/<button/g)).toHaveLength(2)
+    expect(html.match(/aria-label="Play"/g)).toHaveLength(1)
   })
 
   it('labels the mute button Mute by default', () => {
@@ -167,6 +184,16 @@ describe('VideoPlayer – container (React)', () => {
     expect(html).toContain('aspect-video')
   })
 
+  it.each([
+    ['sm', 'max-w-sm'],
+    ['md', 'max-w-2xl'],
+    ['lg', 'max-w-4xl'],
+  ] as const)('is as wide as its size %s', (size, width) => {
+    expect(renderToString(React.createElement(VideoPlayer, { src: 'video.mp4', size }))).toContain(width)
+    expect(renderToString(React.createElement(VideoPlayer, { size }))).toContain(width)
+    expect(renderToString(React.createElement(VideoPlayer, { src: 'video.mp4' }))).not.toContain(width)
+  })
+
   it('applies custom className', () => {
     const html = renderToString(
       React.createElement(VideoPlayer, { src: 'video.mp4', className: 'my-player' }),
@@ -191,6 +218,13 @@ describe('VideoPlayer – placeholder (React)', () => {
   it('does not render any control buttons without src', () => {
     const html = renderToString(React.createElement(VideoPlayer))
     expect(html).not.toContain('<button')
+  })
+
+  it('says it in the words of the page', () => {
+    const labels = { player: 'Vorschau', empty: 'Folgt bald' }
+    const html = renderToString(React.createElement(VideoPlayer, { labels }))
+    expect(html).toContain('Folgt bald')
+    expect(html).toContain('aria-label="Vorschau"')
   })
 
   it('centers the placeholder message', () => {

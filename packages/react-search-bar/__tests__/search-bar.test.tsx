@@ -203,6 +203,25 @@ describe('SearchBar – input ARIA (React)', () => {
     expect(html).toContain('h-[var(--rfr-search-bar-height,var(--input-height,2.5rem))]')
   })
 
+  it('has the sizes of an input, and is no `size` attribute', () => {
+    const html = renderToString(React.createElement(SearchBar, { size: 'sm' }))
+    expect(html).toContain('h-[var(--rfr-search-bar-height-sm,calc(var(--input-height,2.5rem)-0.5rem))]')
+    expect(html).not.toContain('h-[var(--rfr-search-bar-height,')
+    expect(html).not.toContain(' size=')
+  })
+
+  it('is filled while its text can only be read', () => {
+    const html = renderToString(React.createElement(SearchBar, { defaultValue: 'refund', readOnly: true }))
+    expect(html.match(/data-readonly=""/g)).toHaveLength(2)
+    expect(renderToString(React.createElement(SearchBar))).not.toContain('data-readonly=""')
+  })
+
+  it('says the spinner and the clear button in the words it is given', () => {
+    const labels = { defaultValue: 'refund', clearLabel: 'Suche leeren', loadingLabel: 'Sucht' }
+    expect(renderToString(React.createElement(SearchBar, labels))).toContain('aria-label="Suche leeren"')
+    expect(renderToString(React.createElement(SearchBar, { ...labels, loading: true }))).toContain('aria-label="Sucht"')
+  })
+
   it('wrapper draws the frame of a field', () => {
     const html = renderToString(React.createElement(SearchBar, null))
     expect(html).toContain('rounded-[var(--rfr-search-bar-radius,calc(var(--radius)-2px))]')

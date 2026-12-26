@@ -96,4 +96,11 @@ describe('Wizard (SSR)', () => {
     expect(lines({ steps, defaultStep: 2 })).toBe(steps.length - 1)
     expect(lines({ steps: steps.slice(0, 1) })).toBe(0)
   })
+
+  it('names the list of steps and marks an optional one with your words', () => {
+    const html = render({ steps, progressLabel: 'Schritte', optionalLabel: 'freiwillig' })
+    expect(html).toContain('aria-label="Schritte"')
+    expect(html).toContain('freiwillig')
+    expect(html).not.toContain('(Optional)')
+  })
 })

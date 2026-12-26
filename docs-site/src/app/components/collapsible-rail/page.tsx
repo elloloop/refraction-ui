@@ -16,6 +16,11 @@ const hookOptions = [
     default: 'false',
     description: 'Whether the rail starts folded, on the server and until something is remembered.',
   },
+  {
+    name: 'onCollapsedChange',
+    type: '(collapsed: boolean) => void',
+    description: 'Called when a person folds or widens the rail of a wide screen, so that you can remember it in a place of your own.',
+  },
 ]
 
 const hookResult = [
@@ -32,9 +37,9 @@ const hookResult = [
   },
   { name: 'expand / collapse', type: '() => void', description: 'Set the width to full or folded.' },
   {
-    name: 'openMobile / closeMobile',
+    name: 'open / close',
     type: '() => void',
-    description: 'Open and close the rail on a narrow screen. They do nothing on a wide one.',
+    description: 'Open and close the rail on a narrow screen. They do nothing on a wide one. Their old names `openMobile` and `closeMobile` still work.',
   },
   {
     name: 'onChromeClick',
@@ -86,7 +91,7 @@ const backdropProps = [
     type: 'string',
     description: 'Required. The name of the dismiss action, such as “Close navigation”.',
   },
-  { name: 'onClick', type: '() => void', description: 'Close the rail: pass `closeMobile`.' },
+  { name: 'onClick', type: '() => void', description: 'Close the rail: pass `close`.' },
 ]
 
 const usageCode = `import { Calendar, Home, Inbox } from 'lucide-react'
@@ -104,7 +109,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex h-dvh">
-      {mobile && open && <RailBackdrop aria-label="Close navigation" onClick={rail.closeMobile} />}
+      {mobile && open && <RailBackdrop aria-label="Close navigation" onClick={rail.close} />}
       <CollapsibleRail
         collapsed={collapsed}
         open={open}
@@ -123,7 +128,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </nav>
       </CollapsibleRail>
       <main className="flex-1">
-        {mobile && <button onClick={rail.openMobile}>Open navigation</button>}
+        {mobile && <button onClick={rail.open}>Open navigation</button>}
         {children}
       </main>
     </div>
@@ -195,9 +200,9 @@ export default function CollapsibleRailPage() {
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Narrow screens</h2>
         <p className="text-sm text-muted-foreground">
           Below 768px the rail leaves the layout. It stays closed until a control of yours calls{' '}
-          <code className="text-xs bg-muted px-1 rounded">openMobile</code>; it then slides in over a backdrop, at its
+          <code className="text-xs bg-muted px-1 rounded">open</code>; it then slides in over a backdrop, at its
           folded width, and takes the focus. The backdrop, Escape or{' '}
-          <code className="text-xs bg-muted px-1 rounded">closeMobile</code> closes it, and the focus returns to the
+          <code className="text-xs bg-muted px-1 rounded">close</code> closes it, and the focus returns to the
           control that opened it. The width remembered for a wide screen stays as it was.
         </p>
       </section>

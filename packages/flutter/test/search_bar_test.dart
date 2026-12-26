@@ -65,14 +65,20 @@ void main() {
       expect(searches, ['ref']);
     });
 
-    testWidgets('isLoading shows a progress indicator suffix', (
+    testWidgets('loading shows a spinner that says so', (
       WidgetTester tester,
     ) async {
-      await tester.pumpWidget(
-        buildApp(const RefractionSearchBar(isLoading: true)),
-      );
-
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      final handle = tester.ensureSemantics();
+      for (final bar in const [
+        RefractionSearchBar(loading: true, loadingLabel: 'Sucht'),
+        // ignore: deprecated_member_use_from_same_package
+        RefractionSearchBar(isLoading: true, loadingLabel: 'Sucht'),
+      ]) {
+        await tester.pumpWidget(buildApp(bar));
+        expect(find.byType(CircularProgressIndicator), findsOneWidget);
+        expect(find.bySemanticsLabel('Sucht'), findsOneWidget);
+      }
+      handle.dispose();
     });
   });
 
@@ -94,7 +100,7 @@ void main() {
           home: RefractionTheme(
             data: data,
             child: Scaffold(
-              body: RefractionSearchBar(isLoading: true, style: style),
+              body: RefractionSearchBar(loading: true, style: style),
             ),
           ),
         ),
@@ -145,13 +151,18 @@ void main() {
     await tester.enterText(find.byType(TextField), 'ref');
     await tester.pump();
     expect(text.text, 'ref');
+    // The spinner has its place until the search has begun.
+    expect(clear, findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(searches, ['ref']);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.bySemanticsLabel('Clear search'), findsOneWidget);
     await tester.tap(clear);
     await tester.pump(const Duration(seconds: 1));
     expect(text.text, isEmpty);
     expect(changes, ['ref', '']);
-    // What was about to be searched for is gone too.
-    expect(searches, isEmpty);
+    expect(searches, ['ref']);
     expect(focus.hasFocus, isTrue);
     expect(clear, findsNothing);
 
@@ -159,8 +170,332 @@ void main() {
     text.text = 'glass';
     await tester.pump(const Duration(seconds: 1));
     expect(clear, findsOneWidget);
-    expect(searches, isEmpty);
+    expect(searches, ['ref']);
     handle.dispose();
+  });
+
+  testWidgets('a bar that only filters waits for nothing', (tester) async {
+    await tester.pumpWidget(
+      themed(RefractionSearchBar(onChanged: (_) {}), width: 300),
+    );
+    await tester.enterText(find.byType(TextField), 'ref');
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byIcon(Icons.close), findsOneWidget);
+  });
+
+  testWidgets('Escape empties it, and what was about to be searched for', (
+    tester,
+  ) async {
+    final changes = <String>[];
+    final searches = <String>[];
+    var outside = 0;
+    await tester.pumpWidget(
+      themed(
+        CallbackShortcuts(
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.escape): () => outside++,
+          },
+          child: RefractionSearchBar(
+            onChanged: changes.add,
+            onSearch: searches.add,
+          ),
+        ),
+        width: 300,
+      ),
+    );
+    await tester.enterText(find.byType(TextField), 'ref');
+    await press(tester, LogicalKeyboardKey.escape);
+    await tester.pump(const Duration(seconds: 1));
+    expect(changes, ['ref', '']);
+    expect(searches, isEmpty);
+    expect(outside, 0);
+
+    // With nothing to empty, it is for what is around it.
+    await press(tester, LogicalKeyboardKey.escape);
+    expect(outside, 1);
+  });
+
+  testWidgets('Enter searches at once, and the typing goes on', (tester) async {
+    final focus = FocusNode();
+    addTearDown(focus.dispose);
+    final searches = <String>[];
+    await tester.pumpWidget(
+      themed(
+        RefractionSearchBar(focusNode: focus, onSearch: searches.add),
+        width: 300,
+      ),
+    );
+    await tester.enterText(find.byType(TextField), 'ref');
+    await press(tester, LogicalKeyboardKey.enter);
+    expect(searches, ['ref']);
+    expect(focus.hasFocus, isTrue);
+    await tester.pump(const Duration(seconds: 1));
+    expect(searches, ['ref']);
+
+    // The key of a phone's keyboard does the same.
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).textInputAction,
+      TextInputAction.search,
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    expect(searches, ['ref', 'ref']);
+  });
+
+  testWidgets('one that can only be read is filled, and stays as it is', (
+    tester,
+  ) async {
+    final text = TextEditingController(text: 'refund');
+    addTearDown(text.dispose);
+    await tester.pumpWidget(
+      themed(RefractionSearchBar(controller: text, readOnly: true), width: 300),
+    );
+    expect(
+      tester.widget<RefractionInput>(find.byType(RefractionInput)).readOnly,
+      isTrue,
+    );
+    expect(find.byIcon(Icons.close), findsNothing);
+    await tester.tap(find.byType(TextField));
+    await press(tester, LogicalKeyboardKey.escape);
+    expect(text.text, 'refund');
+  });
+
+  testWidgets('a disabled one offers nothing', (tester) async {
+    final text = TextEditingController(text: 'refund');
+    addTearDown(text.dispose);
+    await tester.pumpWidget(
+      themed(
+        RefractionSearchBar(
+          controller: text,
+          disabled: true,
+          recentSearches: const ['prisms'],
+        ),
+        width: 300,
+      ),
+    );
+    expect(find.byIcon(Icons.close), findsNothing);
+    expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
+    text.clear();
+    await tester.tap(find.byType(TextField), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(find.text('prisms'), findsNothing);
+  });
+
+  testWidgets('has the heights of an input', (tester) async {
+    final heights = <double>[];
+    for (final size in RefractionInputSize.values) {
+      await tester.pumpWidget(
+        themed(RefractionSearchBar(size: size), width: 300),
+      );
+      await tester.pumpAndSettle();
+      heights.add(tester.getSize(find.byType(RefractionSearchBar)).height);
+    }
+    expect(heights, [32, 40, 44]);
+  });
+
+  testWidgets('its own style wins over the one of an input', (tester) async {
+    Future<RefractionInputStyle?> lookIn(
+      List<RefractionComponentStyle<dynamic>> styles, {
+      RefractionSearchBarStyle? barStyle,
+      RefractionInputStyle? style,
+    }) async {
+      await tester.pumpWidget(
+        themed(
+          RefractionSearchBar(barStyle: barStyle, style: style),
+          theme: RefractionThemeData.light().copyWith(componentStyles: styles),
+          width: 300,
+        ),
+      );
+      final input = find.byType(RefractionInput);
+      return RefractionInputStyle.resolve(
+        tester.element(input),
+        tester.widget<RefractionInput>(input).style,
+        RefractionInputSize.defaultSize,
+      );
+    }
+
+    const styles = <RefractionComponentStyle>[
+      RefractionInputStyle(
+        iconColor: Colors.red,
+        height: 50,
+        borderWidth: 3,
+        borderColor: Colors.red,
+      ),
+      RefractionSearchBarStyle(
+        iconColor: Colors.teal,
+        height: 60,
+        sizes: {
+          RefractionInputSize.defaultSize: RefractionSearchBarStyle(height: 61),
+        },
+      ),
+    ];
+    var look = await lookIn(styles);
+    expect(look?.iconColor, Colors.teal);
+    expect(look?.height, 61);
+    expect(look?.borderWidth, 3);
+
+    look = await lookIn(
+      styles,
+      barStyle: const RefractionSearchBarStyle(iconColor: Colors.pink),
+      style: const RefractionInputStyle(
+        iconColor: Colors.blue,
+        borderColor: Colors.blue,
+        sizes: {
+          RefractionInputSize.defaultSize: RefractionInputStyle(
+            iconColor: Colors.green,
+          ),
+        },
+      ),
+    );
+    expect(look?.iconColor, Colors.pink);
+    expect(look?.borderColor, Colors.blue);
+    expect(look?.height, 61);
+  });
+
+  group('results', () {
+    final pressed = <String>[];
+    final searches = <String>[];
+    setUp(() {
+      pressed.clear();
+      searches.clear();
+    });
+
+    Widget bar({
+      RefractionInputSize size = RefractionInputSize.defaultSize,
+      List<String> found = const ['Prisms', 'Lenses', 'Mirrors'],
+    }) => RefractionSearchBar(
+      size: size,
+      onSearch: searches.add,
+      results: RefractionSearchResults(
+        semanticLabel: 'Guides',
+        children: [
+          if (found.isNotEmpty) const Text('Guides'),
+          for (final name in found)
+            RefractionSearchResultItem(
+              onPressed: name == 'Lenses' ? null : () => pressed.add(name),
+              child: Text(name),
+            ),
+        ],
+      ),
+    );
+    final field = find.byType(TextField);
+    String? active(WidgetTester tester) => [
+      for (final row in tester.widgetList<MenuRow>(find.byType(MenuRow)))
+        if (row.active) (row.child as Text).data,
+    ].singleOrNull;
+
+    testWidgets('open while there is text and a row', (tester) async {
+      await tester.pumpWidget(themed(bar(), width: 300));
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+      expect(find.text('Prisms'), findsNothing);
+      await tester.enterText(field, 'r');
+      await tester.pumpAndSettle();
+      expect(find.text('Prisms'), findsOneWidget);
+      final below = tester.getRect(find.byType(RefractionSearchBar));
+      expect(
+        tester.getRect(find.text('Prisms')).top,
+        greaterThan(below.bottom),
+      );
+
+      await tester.pumpWidget(themed(bar(found: const []), width: 300));
+      await tester.pumpAndSettle();
+      expect(find.byType(RefractionSearchResults), findsNothing);
+    });
+
+    testWidgets(
+      'are picked with the keyboard, which passes by a disabled one',
+      (tester) async {
+        await tester.pumpWidget(themed(bar(), width: 300));
+        await tester.enterText(field, 'r');
+        await tester.pumpAndSettle();
+        searches.clear();
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        expect(active(tester), 'Prisms');
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        expect(active(tester), 'Mirrors');
+        // Round to the first one.
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        expect(active(tester), 'Prisms');
+        await press(tester, LogicalKeyboardKey.arrowUp);
+        expect(active(tester), 'Mirrors');
+        await press(tester, LogicalKeyboardKey.enter);
+        expect(pressed, ['Mirrors']);
+        expect(searches, isEmpty);
+        expect(active(tester), isNull);
+
+        // Without a highlight, Enter searches.
+        await press(tester, LogicalKeyboardKey.enter);
+        expect(searches, ['r']);
+
+        // Other results are on their way, so none of them is picked by mistake.
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        await tester.enterText(field, 're');
+        await tester.pumpAndSettle();
+        expect(active(tester), isNull);
+      },
+    );
+
+    testWidgets('do not lose the keyboard when there are fewer', (
+      tester,
+    ) async {
+      await tester.pumpWidget(themed(bar(), width: 300));
+      await tester.enterText(field, 'r');
+      await tester.pumpAndSettle();
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      expect(active(tester), 'Mirrors');
+      await tester.pumpWidget(themed(bar(found: const ['Prisms']), width: 300));
+      expect(active(tester), isNull);
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(pressed, isEmpty);
+    });
+
+    testWidgets('are pressed, and close with the text', (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(themed(bar(), width: 300));
+      await tester.enterText(field, 'r');
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('Guides'), findsWidgets);
+      expect(
+        tester.getSemantics(find.text('Lenses')),
+        isSemantics(isButton: true, hasEnabledState: true, isEnabled: false),
+      );
+      await tester.tap(find.text('Lenses'));
+      expect(pressed, isEmpty);
+      await tester.tap(find.text('Prisms'));
+      expect(pressed, ['Prisms']);
+
+      await press(tester, LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('Prisms'), findsNothing);
+      handle.dispose();
+    });
+
+    testWidgets('are as large as the text of a small and a large bar', (
+      tester,
+    ) async {
+      final sizes = <double?>[];
+      for (final size in RefractionInputSize.values) {
+        await tester.pumpWidget(themed(bar(size: size), width: 300));
+        await tester.enterText(field, 'r${size.name}');
+        await tester.pumpAndSettle();
+        sizes.add(
+          DefaultTextStyle.of(
+            tester.element(find.text('Prisms')),
+          ).style.fontSize,
+        );
+      }
+      expect(sizes, [12, 14, 16]);
+    });
+
+    expectReadableWhenOpen('a search bar with results', bar, (tester) async {
+      await tester.enterText(field, 'r');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+      // The last result, because the first one lies against the heading, and
+      // its fill would be taken for the color of the heading's text.
+      await press(tester, LogicalKeyboardKey.arrowUp);
+    });
   });
 
   group('recent searches', () {

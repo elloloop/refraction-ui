@@ -11,28 +11,40 @@ void main() {
   Widget buildTestWidget({
     Key? key,
     List<Widget>? children,
-    Axis direction = Axis.horizontal,
+    Axis orientation = Axis.horizontal,
     List<double>? defaultSizes,
     List<double>? minSizes,
     List<double>? maxSizes,
-    ValueChanged<List<double>>? onResize,
+    List<RefractionResizablePaneOptions>? panes,
+    List<bool>? collapsed,
+    List<bool>? initialCollapsed,
+    ValueChanged<List<bool>>? onCollapsedChanged,
+    ValueChanged<List<double>>? onSizesChanged,
+    List<String>? dividerLabels,
+    TargetPlatform? platform,
     TextDirection textDirection = TextDirection.ltr,
     RefractionResizableLayoutStyle? style,
     List<RefractionComponentStyle<dynamic>> themed = const [],
   }) {
     return MaterialApp(
       key: key,
+      theme: ThemeData(platform: platform),
       home: Scaffold(
         body: RefractionTheme(
           data: RefractionThemeData.light().copyWith(componentStyles: themed),
           child: Directionality(
             textDirection: textDirection,
             child: RefractionResizableLayout(
-              direction: direction,
+              orientation: orientation,
               defaultSizes: defaultSizes,
               minSizes: minSizes,
               maxSizes: maxSizes,
-              onResize: onResize,
+              panes: panes,
+              collapsed: collapsed,
+              initialCollapsed: initialCollapsed,
+              onCollapsedChanged: onCollapsedChanged,
+              onSizesChanged: onSizesChanged,
+              dividerLabels: dividerLabels,
               style: style,
               children:
                   children ??
@@ -59,9 +71,9 @@ void main() {
     await tester.pumpWidget(buildTestWidget());
     final pane0 = tester.getSize(find.byKey(const Key('pane_0')));
     final pane1 = tester.getSize(find.byKey(const Key('pane_1')));
-    // In an 800x600 window, horizontal layout, divider is 8px.
-    // Available width = 800 - 8 = 792.
-    // Each pane should be roughly 396.
+    // In an 800x600 window, horizontal layout, the line is 1px.
+    // Available width = 800 - 1 = 799.
+    // Each pane should be roughly 399.5.
     expect((pane0.width - pane1.width).abs(), lessThan(2.0));
   });
 
@@ -70,10 +82,10 @@ void main() {
     final pane0 = tester.getSize(find.byKey(const Key('pane_0')));
     final pane1 = tester.getSize(find.byKey(const Key('pane_1')));
 
-    // total width = 800 - 8 = 792
-    // pane0 should be ~237.6, pane1 should be ~554.4
-    expect(pane0.width, closeTo(237.6, 2.0));
-    expect(pane1.width, closeTo(554.4, 2.0));
+    // total width = 800 - 1 = 799
+    // pane0 should be ~239.7, pane1 should be ~559.3
+    expect(pane0.width, closeTo(239.7, 0.1));
+    expect(pane1.width, closeTo(559.3, 0.1));
   });
 
   testWidgets('renders correct number of dividers', (
@@ -100,7 +112,7 @@ void main() {
 
     await tester.pumpWidget(
       buildTestWidget(
-        onResize: (sizes) {
+        onSizesChanged: (sizes) {
           resizeResult = sizes;
         },
       ),
@@ -113,10 +125,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(resizeResult, isNotNull);
-    // 100px of 792 is ~12.62%
-    // 50 + 12.62 = 62.62%
-    expect(resizeResult![0], closeTo(62.62, 1.0));
-    expect(resizeResult![1], closeTo(37.37, 1.0));
+    // 100px of 799 is ~12.52%
+    // 50 + 12.52 = 62.52%
+    expect(resizeResult![0], closeTo(62.52, 0.1));
+    expect(resizeResult![1], closeTo(37.48, 0.1));
   });
 
   testWidgets('dragging divider resizes panes vertically', (
@@ -126,8 +138,8 @@ void main() {
 
     await tester.pumpWidget(
       buildTestWidget(
-        direction: Axis.vertical,
-        onResize: (sizes) {
+        orientation: Axis.vertical,
+        onSizesChanged: (sizes) {
           resizeResult = sizes;
         },
       ),
@@ -140,10 +152,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(resizeResult, isNotNull);
-    // 60px of 592 (600 - 8) is ~10.13%
-    // 50 + 10.13 = 60.13%
-    expect(resizeResult![0], closeTo(60.13, 1.0));
-    expect(resizeResult![1], closeTo(39.86, 1.0));
+    // 60px of 599 (600 - 1) is ~10.02%
+    // 50 + 10.02 = 60.02%
+    expect(resizeResult![0], closeTo(60.02, 0.1));
+    expect(resizeResult![1], closeTo(39.98, 0.1));
   });
 
   testWidgets('respects minSizes constraints', (WidgetTester tester) async {
@@ -153,7 +165,7 @@ void main() {
       buildTestWidget(
         minSizes: [20.0, 30.0],
         defaultSizes: [50.0, 50.0],
-        onResize: (sizes) {
+        onSizesChanged: (sizes) {
           resizeResult = sizes;
         },
       ),
@@ -185,7 +197,7 @@ void main() {
       buildTestWidget(
         maxSizes: [60.0, 80.0],
         defaultSizes: [50.0, 50.0],
-        onResize: (sizes) {
+        onSizesChanged: (sizes) {
           resizeResult = sizes;
         },
       ),
@@ -211,7 +223,7 @@ void main() {
     await tester.pumpWidget(
       buildTestWidget(
         textDirection: TextDirection.rtl,
-        onResize: (value) => sizes = value,
+        onSizesChanged: (value) => sizes = value,
       ),
     );
     final divider = find.byType(GestureDetector).first;
@@ -220,7 +232,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getCenter(divider).dx, closeTo(before + 100, 1));
     // The first panel is on the right, so it has become smaller.
-    expect(sizes![0], closeTo(37.37, 1));
+    expect(sizes![0], closeTo(37.48, 0.1));
   });
 
   testWidgets('from right to left it still goes down with the pointer', (
@@ -229,14 +241,14 @@ void main() {
     List<double>? sizes;
     await tester.pumpWidget(
       buildTestWidget(
-        direction: Axis.vertical,
+        orientation: Axis.vertical,
         textDirection: TextDirection.rtl,
-        onResize: (value) => sizes = value,
+        onSizesChanged: (value) => sizes = value,
       ),
     );
     await tester.drag(find.byType(GestureDetector).first, const Offset(0, 60));
     await tester.pumpAndSettle();
-    expect(sizes![0], closeTo(60.13, 1));
+    expect(sizes![0], closeTo(60.02, 0.1));
   });
 
   testWidgets('a pointer that comes back from beyond a limit meets the line', (
@@ -252,10 +264,10 @@ void main() {
     await pointer.moveBy(const Offset(-10, 0));
     await pointer.moveBy(const Offset(-290, 0));
     await tester.pumpAndSettle();
-    expect(pane0(tester), closeTo(0.4 * 792, 1));
+    expect(pane0(tester), closeTo(0.4 * 799, 1));
     await pointer.moveBy(const Offset(200, 0));
     await tester.pumpAndSettle();
-    expect(pane0(tester), closeTo(0.4 * 792, 1));
+    expect(pane0(tester), closeTo(0.4 * 799, 1));
     await pointer.up();
   });
 
@@ -267,7 +279,7 @@ void main() {
           key: ValueKey(direction),
           textDirection: direction,
           minSizes: [20, 30],
-          onResize: (value) => sizes = value,
+          onSizesChanged: (value) => sizes = value,
         ),
       );
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
@@ -312,7 +324,8 @@ void main() {
 
     await tester.pumpWidget(buildTestWidget());
     expect(color(), colors.border);
-    expect(tester.getSize(find.byType(GestureDetector)).width, 8);
+    // A finger needs more room than a mouse.
+    expect(tester.getSize(find.byType(GestureDetector)).width, 24);
     final mouse = await hover(tester, find.byType(GestureDetector));
     expect(color(), colors.primary);
     await mouse.moveTo(Offset.zero);
@@ -321,12 +334,16 @@ void main() {
       RefractionResizableLayoutStyle(
         dividerColor: Color(0xFF112233),
         dividerExtent: 12,
+        dividerGrabExtent: 30,
+        dividerDuration: Duration(seconds: 1),
       ),
     ];
     await tester.pumpWidget(buildTestWidget(themed: themed));
     await tester.pumpAndSettle();
     expect(color(), const Color(0xFF112233));
-    expect(tester.getSize(find.byType(GestureDetector)).width, 12);
+    expect(line().duration, const Duration(seconds: 1));
+    expect(pane0(tester), (800 - 12) / 2);
+    expect(tester.getSize(find.byType(GestureDetector)).width, 30);
 
     await tester.pumpWidget(
       buildTestWidget(
@@ -334,13 +351,317 @@ void main() {
         style: const RefractionResizableLayoutStyle(
           dividerColor: Color(0xFF445566),
           dividerWidth: 4,
+          dividerGrabExtent: 40,
         ),
       ),
     );
     await tester.pumpAndSettle();
     expect(color(), const Color(0xFF445566));
-    expect(tester.getSize(find.byType(GestureDetector)).width, 12);
+    expect(tester.getSize(find.byType(GestureDetector)).width, 40);
     expect(tester.getSize(find.byType(AnimatedContainer)).width, 4);
+  });
+
+  Finder pane(int index) => find.byKey(Key('pane_$index'));
+
+  group('panels in px', () {
+    const list = [
+      RefractionResizablePaneOptions(
+        defaultSize: .px(280),
+        minSize: .px(200),
+        maxSize: .percent(50),
+      ),
+      RefractionResizablePaneOptions(),
+    ];
+
+    testWidgets('keep them when the layout gets wider', (tester) async {
+      await tester.pumpWidget(buildTestWidget(panes: list));
+      expect(tester.getSize(pane(0)).width, 280);
+      expect(tester.getSize(pane(1)).width, 800 - 1 - 280);
+      tester.view.physicalSize = const Size(1200, 600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pump();
+      expect(tester.getSize(pane(0)).width, 280);
+      expect(tester.getSize(pane(1)).width, 1200 - 1 - 280);
+    });
+
+    testWidgets('are dragged to a number of px', (tester) async {
+      List<double>? sizes;
+      await tester.pumpWidget(
+        buildTestWidget(panes: list, onSizesChanged: (value) => sizes = value),
+      );
+      await tester.drag(find.byType(GestureDetector), const Offset(60, 0));
+      await tester.pump();
+      expect(sizes, [340, 100]);
+      expect(tester.getSize(pane(0)).width, 340);
+      await tester.drag(find.byType(GestureDetector), const Offset(-300, 0));
+      await tester.pump();
+      expect(sizes, [200, 100]);
+    });
+  });
+
+  group('panels that collapse', () {
+    List<RefractionResizablePaneOptions> collapsible({double rail = 0}) => [
+      RefractionResizablePaneOptions(
+        defaultSize: const .px(280),
+        minSize: const .px(200),
+        collapsible: true,
+        collapsedSize: .px(rail),
+      ),
+      const RefractionResizablePaneOptions(),
+    ];
+
+    testWidgets('close when the line is dragged far enough, and open again in '
+        'the same drag', (tester) async {
+      final said = <List<bool>>[];
+      await tester.pumpWidget(
+        buildTestWidget(panes: collapsible(), onCollapsedChanged: said.add),
+      );
+      final pointer = await tester.startGesture(
+        tester.getCenter(find.byType(GestureDetector)),
+      );
+      await pointer.moveBy(const Offset(-170, 0));
+      await tester.pump();
+      expect(tester.getSize(pane(0)).width, 200);
+      expect(said, isEmpty);
+      await pointer.moveBy(const Offset(-20, 0));
+      await tester.pump();
+      expect(pane(0), findsNothing);
+      expect(find.byKey(const Key('pane_0'), skipOffstage: false), findsOne);
+      expect(tester.getSize(pane(1)).width, 799);
+      await pointer.moveBy(const Offset(150, 0));
+      await tester.pump();
+      expect(tester.getSize(pane(0)).width, 240);
+      await pointer.up();
+      expect(said, [
+        [true, false],
+        [false, false],
+      ]);
+    });
+
+    testWidgets('close and open with Enter, and keep what is in them', (
+      tester,
+    ) async {
+      final said = <List<bool>>[];
+      final field = TextEditingController();
+      addTearDown(field.dispose);
+      await tester.pumpWidget(
+        buildTestWidget(
+          panes: collapsible(),
+          onCollapsedChanged: said.add,
+          children: [
+            const _Counter(key: Key('pane_0')),
+            TextField(key: const Key('pane_1'), controller: field),
+          ],
+        ),
+      );
+      await tester.tap(find.text('0'));
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      expect(_focusOf(tester, find.byType(GestureDetector).last), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(said.single, [true, false]);
+      expect(find.text('1'), findsNothing);
+      // The keyboard goes past what is closed.
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(find.text('1'), findsOne);
+      expect(tester.getSize(pane(0)).width, 280);
+    });
+
+    testWidgets('leave a strip that can still be used', (tester) async {
+      await tester.pumpWidget(
+        buildTestWidget(
+          panes: collapsible(rail: 48),
+          initialCollapsed: [true, false],
+          children: const [
+            _Counter(key: Key('pane_0')),
+            SizedBox(key: Key('pane_1')),
+          ],
+        ),
+      );
+      expect(tester.getSize(pane(0)).width, 48);
+      await tester.tap(find.text('0'));
+      await tester.pump();
+      expect(find.text('1'), findsOne);
+    });
+
+    testWidgets('are closed by the app when it keeps track of them', (
+      tester,
+    ) async {
+      final said = <List<bool>>[];
+      Widget build(bool closed) => buildTestWidget(
+        panes: collapsible(),
+        collapsed: [closed, false],
+        onCollapsedChanged: said.add,
+      );
+      await tester.pumpWidget(build(true));
+      expect(pane(0), findsNothing);
+      await tester.pumpWidget(build(false));
+      expect(tester.getSize(pane(0)).width, 280);
+      // It says so, and stays open until the app closes it.
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(said, [
+        [true, false],
+      ]);
+      expect(tester.getSize(pane(0)).width, 280);
+    });
+
+    testWidgets('open for a screen reader, which hears where the line stands', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        buildTestWidget(panes: collapsible(), initialCollapsed: [true, false]),
+      );
+      final divider = find.semantics.byLabel('Resize');
+      expect(
+        divider.evaluate().single,
+        isSemantics(value: '0%', increasedValue: '35%', hasTapAction: true),
+      );
+      tester.semantics.increase(divider);
+      await tester.pump();
+      expect(tester.getSize(pane(0)).width, 280);
+      tester.semantics.tap(divider);
+      await tester.pump();
+      expect(pane(0), findsNothing);
+      handle.dispose();
+    });
+
+    testWidgets('can be grabbed with all of the area at the edge', (
+      tester,
+    ) async {
+      for (final direction in TextDirection.values) {
+        await tester.pumpWidget(
+          buildTestWidget(
+            key: ValueKey(direction),
+            textDirection: direction,
+            panes: collapsible(),
+            initialCollapsed: [true, false],
+          ),
+        );
+        final area = tester.getRect(find.byType(GestureDetector));
+        final line = tester.getRect(find.byType(AnimatedContainer));
+        if (direction == TextDirection.ltr) {
+          expect((area.left, area.right, line.left), (0, 24, 0));
+        } else {
+          expect((area.left, area.right, line.right), (776, 800, 800));
+        }
+      }
+    });
+  });
+
+  group('a panel that comes and goes', () {
+    Widget build({required bool list, List<double>? defaultSizes}) =>
+        buildTestWidget(
+          defaultSizes: defaultSizes,
+          children: [
+            if (list) const _Counter(key: Key('pane_0')),
+            const _Counter(key: Key('pane_1')),
+          ],
+        );
+
+    testWidgets('has its size again when it returns', (tester) async {
+      await tester.pumpWidget(build(list: true));
+      await tester.drag(
+        find.byKey(const ValueKey(('divider', 0))),
+        const Offset(-159.8, 0),
+      );
+      await tester.pump();
+      expect(pane0(tester), closeTo(0.3 * 799, 0.1));
+      await tester.tap(find.text('0').last);
+      await tester.pumpWidget(build(list: false));
+      expect(tester.getSize(pane(1)).width, 800);
+      // The one that stayed is the same one.
+      expect(find.text('1'), findsOne);
+      await tester.pumpWidget(build(list: true));
+      expect(pane0(tester), closeTo(0.3 * 799, 0.1));
+      expect(tester.getSize(pane(1)).width, closeTo(0.7 * 799, 0.1));
+    });
+
+    testWidgets('has the size that the app gives until a line was moved', (
+      tester,
+    ) async {
+      await tester.pumpWidget(build(list: false));
+      await tester.pumpWidget(build(list: true, defaultSizes: [30, 70]));
+      expect(pane0(tester), closeTo(0.3 * 799, 0.1));
+    });
+  });
+
+  testWidgets('a mouse needs less room to grab the line, which takes none', (
+    tester,
+  ) async {
+    await tester.pumpWidget(buildTestWidget(platform: TargetPlatform.macOS));
+    expect(tester.getSize(find.byType(GestureDetector)).width, 9);
+    expect(tester.getSize(find.byType(AnimatedContainer)).width, 1);
+    expect(tester.getRect(pane(0)).right, 399.5);
+    expect(tester.getRect(pane(1)).left, 400.5);
+  });
+
+  testWidgets('a finger moves the line, not the page that can be swiped', (
+    tester,
+  ) async {
+    List<double>? sizes;
+    final pages = PageController();
+    addTearDown(pages.dispose);
+    await tester.pumpWidget(
+      themed(
+        PageView(
+          controller: pages,
+          children: [
+            RefractionResizableLayout(
+              onSizesChanged: (value) => sizes = value,
+              children: const [SizedBox(), SizedBox()],
+            ),
+            const SizedBox(),
+          ],
+        ),
+      ),
+    );
+    final divider = find.byKey(const ValueKey(('divider', 0)));
+    final before = tester.getCenter(divider).dx;
+    await tester.drag(divider, const Offset(-100, 0));
+    await tester.pumpAndSettle();
+    expect(pages.offset, 0);
+    // The line is under the finger, as if there had been no page.
+    expect(tester.getCenter(divider).dx, closeTo(before - 100, 0.5));
+    expect(sizes![0], closeTo(37.48, 0.1));
+  });
+
+  testWidgets('each line can have a name of its own', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      buildTestWidget(
+        dividerLabels: ['Width of the list'],
+        children: const [SizedBox(), SizedBox(), SizedBox()],
+      ),
+    );
+    expect(find.semantics.byLabel('Width of the list'), findsOne);
+    expect(find.semantics.byLabel('Resize'), findsOne);
+    handle.dispose();
+  });
+
+  testWidgets('the former names still work', (tester) async {
+    List<double>? sizes;
+    final layout = RefractionResizableLayout(
+      // ignore: deprecated_member_use_from_same_package
+      direction: Axis.vertical,
+      // ignore: deprecated_member_use_from_same_package
+      onResize: (value) => sizes = value,
+      children: const [SizedBox(), SizedBox()],
+    );
+    await tester.pumpWidget(themed(layout));
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    expect(sizes, [55, 45]);
+    // ignore: deprecated_member_use_from_same_package
+    expect(layout.direction, Axis.vertical);
+    // ignore: deprecated_member_use_from_same_package
+    expect(layout.onResize, layout.onSizesChanged);
   });
 
   expectReadableInEveryTheme(
@@ -361,7 +682,7 @@ void main() {
           buildTestWidget(
             defaultSizes: [50.0, 50.0],
             minSizes: [10.0, 10.0],
-            onResize: (s) => sizes = s,
+            onSizesChanged: (s) => sizes = s,
           ),
         );
 
@@ -377,4 +698,26 @@ void main() {
       });
     }
   });
+}
+
+bool _focusOf(WidgetTester tester, Finder finder) =>
+    Focus.of(tester.element(finder)).hasFocus;
+
+/// Counts how often it was pressed.
+class _Counter extends StatefulWidget {
+  const _Counter({super.key});
+
+  @override
+  State<_Counter> createState() => _CounterState();
+}
+
+class _CounterState extends State<_Counter> {
+  int _count = 0;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: () => setState(() => _count++),
+    child: Center(child: Text('$_count')),
+  );
 }

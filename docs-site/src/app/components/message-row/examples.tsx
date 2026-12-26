@@ -10,6 +10,7 @@ import { ReactionBar } from '@refraction-ui/react-reaction-bar'
 
 export type MessageRowExampleSection =
   | 'basic'
+  | 'outgoing'
   | 'actions'
   | 'slots'
   | 'tombstone'
@@ -94,7 +95,7 @@ export function QuickReactions({ onReact }: { onReact: (emoji: string) => void }
   return (
     <>
       {['👍', '🎉', '👀'].map((emoji) => (
-        <IconButton key={emoji} icon={<span>{emoji}</span>} label={`React with ${emoji}`} size="sm" onClick={() => onReact(emoji)} />
+        <IconButton key={emoji} icon={<span>{emoji}</span>} label={`React with ${emoji}`} size="xs" onClick={() => onReact(emoji)} />
       ))}
     </>
   )
@@ -104,6 +105,8 @@ export function MessageRowExamples({ section }: MessageRowExamplesProps) {
   switch (section) {
     case 'basic':
       return <BasicExample />
+    case 'outgoing':
+      return <OutgoingExample />
     case 'actions':
       return <ActionsExample />
     case 'slots':
@@ -132,6 +135,25 @@ function BasicExample() {
         body="Looks good. I'll run the smoke tests after lunch."
         status={<span>Read</span>}
       />
+    </Frame>
+  )
+}
+
+function OutgoingExample() {
+  return (
+    <Frame>
+      <MessageRow authorName="Ben Ortiz" avatar={<Person initials="BO" />} avatarSize={AVATAR_SIZE_PX} timestamp="10:45" body="Did the smoke tests pass?" />
+      <MessageRow
+        outgoing
+        authorName="You"
+        avatar={<Person initials="AL" />}
+        avatarSize={AVATAR_SIZE_PX}
+        timestamp="10:46"
+        body="All but one, and I know why."
+        actions={buildActions(() => {})}
+        status={<span>Read</span>}
+      />
+      <MessageRow outgoing authorName="You" avatarSize={AVATAR_SIZE_PX} timestamp="10:47" continuation body="Fix is up." actions={buildActions(() => {})} />
     </Frame>
   )
 }

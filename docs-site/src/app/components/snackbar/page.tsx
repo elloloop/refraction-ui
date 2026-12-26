@@ -66,7 +66,7 @@ export default function SnackbarPage() {
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Snackbar</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
           A short message about something that just happened, with at most one action, such as Undo. It closes by
-          itself, and waits while a person points at it or has focus inside it.
+          itself, and waits while a person points at it or has focus inside it, where Escape dismisses it.
         </p>
       </div>
 

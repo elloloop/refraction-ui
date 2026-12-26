@@ -10,9 +10,13 @@ Widget defaultLiveDot(BuildContext context) {
       mainAxisSize: MainAxisSize.min,
       spacing: 24,
       children: [
-        RefractionLiveDot(color: colors.destructive, label: 'Recording'),
+        RefractionLiveDot(color: colors.destructiveText, label: 'Recording'),
         const RefractionLiveDot(label: 'On a call'),
-        RefractionLiveDot(color: colors.pending, size: 12, label: 'Checking'),
+        RefractionLiveDot(
+          color: colors.pending,
+          size: RefractionLiveDot.lg,
+          label: 'Checking',
+        ),
         RefractionLiveDot(
           live: false,
           color: colors.mutedForeground,

@@ -1,6 +1,9 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+import 'package:refraction_ui/src/internal/locations.dart';
 import 'choice_helper.dart';
 import 'theme_sweep.dart';
 import 'widget_test_helper.dart';
@@ -103,6 +106,8 @@ void main() {
     await tester.pumpAndSettle();
 
     // Select Spanish
+    await tester.ensureVisible(find.text('Spanish').last);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Spanish').last);
     await tester.pumpAndSettle();
 
@@ -131,6 +136,74 @@ void main() {
 
     expect(find.text('Zeta'), findsOneWidget);
     expect(find.text('Zetanese'), findsOneWidget);
+  });
+
+  test('offers what the web components offer', () {
+    for (final (file, options) in [
+      ('countries', allCountries),
+      ('languages', allLanguages),
+    ]) {
+      final source = File('../i18n/src/$file.ts').readAsStringSync();
+      expect(
+        [for (final option in options) (option.code, option.name)],
+        [
+          for (final match in RegExp(
+            r"code: '([^']+)',\s*name: '([^']+)'",
+          ).allMatches(source))
+            (match[1], match[2]),
+        ],
+        reason: file,
+      );
+    }
+  });
+
+  testWidgets('is stacked as soon as a field has no room for a name', (
+    tester,
+  ) async {
+    for (final (width, gap, stacked) in [
+      (400.0, null, false),
+      (399.0, null, true),
+      (420.0, 40.0, true),
+    ]) {
+      await tester.pumpWidget(
+        themed(
+          RefractionLocationSelector(
+            style: RefractionLocationSelectorStyle(gap: gap),
+          ),
+          width: width,
+        ),
+      );
+      final country = tester.getTopLeft(find.text('Country'));
+      final language = tester.getTopLeft(find.text('Language'));
+      expect(language.dy > country.dy, stacked, reason: '$width');
+    }
+  });
+
+  testWidgets('takes its labels in your own words', (tester) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        const RefractionLocationSelector(
+          countryLabel: 'Land',
+          languageLabel: 'Sprache',
+        ),
+      ),
+    );
+    expect(find.text('Land'), findsOneWidget);
+    expect(find.text('Sprache'), findsOneWidget);
+    expect(find.text('Country'), findsNothing);
+  });
+
+  testWidgets('stays closed while disabled', (tester) async {
+    await tester.pumpWidget(
+      buildTestApp(const RefractionLocationSelector(disabled: true)),
+    );
+    for (final name in ['United States', 'English']) {
+      await tester.tap(find.text(name));
+      await tester.pumpAndSettle();
+      expect(find.text(name), findsOneWidget);
+    }
+    expect(find.text('Canada'), findsNothing);
+    expect(find.text('Hindi'), findsNothing);
   });
 
   testWidgets('without any choices it shows empty fields', (tester) async {

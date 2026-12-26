@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { cn, devWarn } from '@refraction-ui/shared'
+import { cn, devWarn, headingTag, type HeadingTag } from '@refraction-ui/shared'
 import {
   createAccordion,
   isItemOpen,
@@ -17,18 +17,26 @@ import {
 const AccordionContext = React.createContext<{
   state: AccordionState
   toggleItem: AccordionAPI['toggleItem']
+  heading: HeadingTag
 } | null>(null)
 
 export interface AccordionProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'defaultValue' | 'onChange'> {
+  /** One item open at a time (`single`, the default) or any number. */
   type?: 'single' | 'multiple'
+  /** With one item at a time: whether the open one can be closed again. Defaults to `true`. */
   collapsible?: boolean
+  /** The item, or items, open from the start. */
   defaultValue?: string | string[]
+  /** The open item, or items, when your own state decides. */
   value?: string | string[]
+  /** Called with the open item, or items, after each change. */
   onValueChange?: (value: string | string[]) => void
+  /** The level of the headings that hold the triggers, from 1 to 6. Defaults to 3. */
+  headingLevel?: number
 }
 
 export const Accordion = React.forwardRef<HTMLDivElement, AccordionProps>(
-  function Accordion({ className, type = 'single', collapsible, value: controlledValue, defaultValue, onValueChange, ...props }, ref) {
+  function Accordion({ className, type = 'single', collapsible, value: controlledValue, defaultValue, onValueChange, headingLevel = 3, ...props }, ref) {
     // The headless core owns the open/closed state machine; it is created once
     // and props are synced into it below.
     const apiRef = React.useRef<AccordionAPI | null>(null)
@@ -47,7 +55,7 @@ export const Accordion = React.forwardRef<HTMLDivElement, AccordionProps>(
     }, [api, controlledValue])
 
     return (
-      <AccordionContext.Provider value={{ state, toggleItem: api.toggleItem }}>
+      <AccordionContext.Provider value={{ state, toggleItem: api.toggleItem, heading: headingTag(headingLevel) }}>
         <div ref={ref} className={cn(accordionVariants(), className)} {...props} />
       </AccordionContext.Provider>
     )
@@ -107,8 +115,10 @@ export const AccordionTrigger = React.forwardRef<HTMLButtonElement, AccordionTri
       throw new Error('AccordionTrigger missing context')
     }
 
+    const Heading = accordionContext.heading
+
     return (
-      <h3 className="flex m-0 p-0">
+      <Heading className="flex m-0 p-0">
         <button
           ref={ref}
           type="button"
@@ -140,7 +150,7 @@ export const AccordionTrigger = React.forwardRef<HTMLButtonElement, AccordionTri
             <path d="m6 9 6 6 6-6"/>
           </svg>
         </button>
-      </h3>
+      </Heading>
     )
   }
 )

@@ -1,8 +1,6 @@
-import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart' show Clipboard;
-import 'package:super_clipboard/super_clipboard.dart';
 
 /// One image representation per clipboard item; PNG takes precedence over JPEG.
 class ComposerClipboardImage {
@@ -11,6 +9,15 @@ class ComposerClipboardImage {
     required this.contentType,
     required this.bytes,
   });
+
+  /// The image number [number] of a paste, counted from 1, with the name every
+  /// platform gives it: `clipboard-1.png`.
+  ComposerClipboardImage.pasted({
+    required int number,
+    required this.contentType,
+    required this.bytes,
+  }) : name =
+           'clipboard-$number.${contentType == 'image/jpeg' ? 'jpg' : 'png'}';
 
   final String name;
   final String contentType;
@@ -29,51 +36,47 @@ typedef ComposerClipboardReader = Future<ComposerClipboardPaste> Function();
 /// Bounds materialization before the host's upload validation runs.
 const int composerClipboardMaxImageBytes = 100 * 1024 * 1024;
 
-Future<ComposerClipboardPaste> readComposerClipboard({
-  ClipboardReader? reader,
-  int maxImageBytes = composerClipboardMaxImageBytes,
-}) async {
-  reader ??= await SystemClipboard.instance?.read();
-  if (reader == null) {
-    final text = await _fallbackText();
-    return ComposerClipboardPaste(text: text);
-  }
-  final text = await reader.readValue(Formats.plainText);
-  final images = <ComposerClipboardImage>[];
-  for (final item in reader.items) {
-    final format = item.canProvide(Formats.png)
-        ? Formats.png
-        : item.canProvide(Formats.jpeg)
-        ? Formats.jpeg
-        : null;
-    if (format == null) continue;
-    final result = Completer<ComposerClipboardImage>();
-    final progress = item.getFile(format, (file) async {
-      try {
-        final data = BytesBuilder(copy: false);
-        await for (final chunk in file.getStream()) {
-          if (data.length + chunk.length > maxImageBytes) {
-            throw StateError('Clipboard image exceeds $maxImageBytes bytes.');
-          }
-          data.add(chunk);
-        }
-        final png = format == Formats.png;
-        result.complete(
-          ComposerClipboardImage(
-            name: 'clipboard-${images.length + 1}.${png ? 'png' : 'jpg'}',
-            contentType: png ? 'image/png' : 'image/jpeg',
-            bytes: data.takeBytes(),
-          ),
-        );
-      } catch (error, stack) {
-        result.completeError(error, stack);
-      }
-    }, onError: result.completeError);
-    if (progress != null) images.add(await result.future);
-  }
-  return ComposerClipboardPaste(text: text, images: images);
+/// Reads images, and the text beside them, from the clipboard of the device.
+///
+/// Flutter's own [Clipboard] has plain text only, and what reads images needs
+/// native code. So this package has none, and an app that wants images to be
+/// pasted on a phone or a desktop sets [instance] once, before `runApp`. The
+/// `refraction_ui_clipboard` package has such a reader:
+///
+/// ```dart
+/// void main() {
+///   RefractionSuperClipboard.register();
+///   runApp(const MyApp());
+/// }
+/// ```
+///
+/// A `RefractionComposer` in a browser needs none: the browser hands it the
+/// images of a paste.
+abstract class RefractionRichClipboard {
+  const RefractionRichClipboard();
+
+  /// The reader of this app, or null, with which only text is pasted.
+  static RefractionRichClipboard? instance;
+
+  /// What is on the clipboard now, or null where this reader cannot read it, so
+  /// that its plain text is used.
+  ///
+  /// Called only when a person pastes. Throws when an image is larger than
+  /// [maxImageBytes], best before all of it is in memory.
+  Future<ComposerClipboardPaste?> read({
+    int maxImageBytes = composerClipboardMaxImageBytes,
+  });
 }
 
-Future<String?> _fallbackText() async {
-  return (await Clipboard.getData(Clipboard.kTextPlain))?.text;
+/// Reads the clipboard with the app's [RefractionRichClipboard], and its plain
+/// text with Flutter's [Clipboard] where there is none.
+Future<ComposerClipboardPaste> readComposerClipboard({
+  int maxImageBytes = composerClipboardMaxImageBytes,
+}) async {
+  final paste = await RefractionRichClipboard.instance?.read(
+    maxImageBytes: maxImageBytes,
+  );
+  if (paste != null) return paste;
+  final data = await Clipboard.getData(Clipboard.kTextPlain);
+  return ComposerClipboardPaste(text: data?.text);
 }

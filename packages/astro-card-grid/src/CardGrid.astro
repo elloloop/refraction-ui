@@ -11,8 +11,8 @@ let gridStyle = style
 if (columns != null) {
   gridStyle =
     typeof style === 'string'
-      ? `--rfr-card-grid-count:${columns};${style}`
-      : { '--rfr-card-grid-count': columns, ...style }
+      ? `--rfr-card-grid-columns:${columns};${style}`
+      : { '--rfr-card-grid-columns': columns, ...style }
 }
 ---
 

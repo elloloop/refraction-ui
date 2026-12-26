@@ -167,7 +167,7 @@ const rules = { columns: columns.map(({ id }) => ({ id, cardIds: (buckets.get(id
           })}
           {overflow > 0 && (
             <button type="button" data-rfr-kanban-more={def.id} class={kanbanOverflowButtonClass}>
-              {`+${overflow} more`}
+              {fillKanbanLabel(words.more, { count: overflow })}
             </button>
           )}
         </Column>

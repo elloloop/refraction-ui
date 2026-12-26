@@ -36,7 +36,7 @@ class _PaginationPageState extends State<PaginationPage> {
               const SizedBox(height: 16),
               RefractionPagination(
                 totalPages: 10,
-                currentPage: _currentPage1,
+                page: _currentPage1,
                 onPageChanged: (page) => setState(() => _currentPage1 = page),
               ),
               const SizedBox(height: 48),
@@ -45,7 +45,7 @@ class _PaginationPageState extends State<PaginationPage> {
               const SizedBox(height: 16),
               RefractionPagination(
                 totalPages: 10,
-                currentPage: _currentPage2,
+                page: _currentPage2,
                 previousLabel: null,
                 nextLabel: null,
                 onPageChanged: (page) => setState(() => _currentPage2 = page),
@@ -56,8 +56,26 @@ class _PaginationPageState extends State<PaginationPage> {
               const SizedBox(height: 16),
               RefractionPagination(
                 totalPages: 100,
-                currentPage: _currentPage3,
+                page: _currentPage3,
                 onPageChanged: (page) => setState(() => _currentPage3 = page),
+              ),
+              const SizedBox(height: 48),
+
+              Text("Two Pages at Each End", style: textStyle),
+              const SizedBox(height: 16),
+              const RefractionPagination(
+                totalPages: 40,
+                initialPage: 20,
+                boundaryCount: 2,
+              ),
+              const SizedBox(height: 48),
+
+              Text("Disabled", style: textStyle),
+              const SizedBox(height: 16),
+              const RefractionPagination(
+                totalPages: 5,
+                initialPage: 3,
+                enabled: false,
               ),
               const SizedBox(height: 48),
             ],

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -128,7 +129,7 @@ void main() {
     expect(rail.isOverlay, isTrue);
     expect(rail.isOpen, isFalse);
     expect(page(tester), const Rect.fromLTWH(0, 0, 500, 600));
-    expect(railRect(tester).right, lessThanOrEqualTo(-12));
+    expect(railRect(tester).right, lessThanOrEqualTo(-22));
     expect(find.semantics.byLabel('Go'), findsNothing);
 
     final menu = Focus.of(tester.element(find.text('Menu')));
@@ -253,6 +254,94 @@ void main() {
     expect(color(tester), colors.tertiary);
     await hover(tester, arrow);
     expect(color(tester), colors.primary);
+  });
+
+  testWidgets(
+    'a finger beside the button presses it, a mouse the page',
+    (tester) async {
+      window(tester, 1000);
+      await tester.pumpWidget(app());
+      await tester.pumpAndSettle();
+      // The button ends at 236.
+      await tester.tapAt(const Offset(244, 24));
+      await tester.pumpAndSettle();
+      final byFinger = switch (defaultTargetPlatform) {
+        TargetPlatform.android || TargetPlatform.iOS => true,
+        _ => false,
+      };
+      expect(rail.isCollapsed, byFinger);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.linux,
+    }),
+  );
+
+  testWidgets('over the page it has a fill and a text colour, and beside it '
+      'those of what is in it', (tester) async {
+    final colors = RefractionThemeData.minimalLight().colors;
+    (Color?, Color?) look() {
+      final content = find.byKey(const Key('rail content'));
+      final box = tester.widget<DecoratedBox>(
+        find.ancestor(of: content, matching: find.byType(DecoratedBox)).first,
+      );
+      return (
+        (box.decoration as BoxDecoration).color,
+        IconTheme.of(tester.element(content)).color,
+      );
+    }
+
+    window(tester, 500);
+    await tester.pumpWidget(app());
+    rail.open();
+    await tester.pumpAndSettle();
+    expect(look(), (colors.card, colors.cardForeground));
+    await tester.pumpWidget(
+      app(
+        style: const RefractionCollapsibleRailStyle(
+          overlayBackground: Color(0xFF112233),
+          overlayForeground: Color(0xFFDDEEFF),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(look(), (const Color(0xFF112233), const Color(0xFFDDEEFF)));
+
+    tester.view.physicalSize = const Size(1000, 600);
+    await tester.pumpAndSettle();
+    expect(look().$1, isNull);
+    expect(look().$2, isNot(const Color(0xFFDDEEFF)));
+  });
+
+  testWidgets('a style sets the size, the corners and the time', (
+    tester,
+  ) async {
+    window(tester, 1000);
+    await tester.pumpWidget(
+      app(
+        style: RefractionCollapsibleRailStyle(
+          toggleSize: 32,
+          toggleBorderRadius: BorderRadius.circular(4),
+          duration: const Duration(seconds: 1),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final box = find.ancestor(
+      of: arrow,
+      matching: find.byType(AnimatedContainer),
+    );
+    expect(tester.getRect(box), const Rect.fromLTWH(208, 12, 32, 32));
+    expect(
+      (button(tester).decoration! as BoxDecoration).borderRadius,
+      BorderRadius.circular(4),
+    );
+    rail.collapse();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(railRect(tester).width, inExclusiveRange(64, 224));
+    await tester.pumpAndSettle();
+    expect(railRect(tester).width, 64);
   });
 
   testWidgets('the button works from the keyboard and shows it', (

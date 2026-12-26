@@ -17,15 +17,23 @@ import {
   fileUploadIconPaths,
   type FileEntry,
   type FileStatus,
+  type FileUploadLabels,
 } from '@refraction-ui/file-upload'
 
 interface Props {
   status: FileStatus
   file?: FileEntry
   retry?: boolean
+  labels: FileUploadLabels
 }
 
-const { status, file, retry = false } = Astro.props
+const { status, file, retry = false, labels } = Astro.props
+const reason = file?.error || labels.failed
+/** A label with a place for the name, which the script puts in. */
+const naming = (label: (name: string) => string) => ({
+  'aria-label': file && label(file.name),
+  'data-rfr-file-upload-label': label('{name}'),
+})
 const settled = status === 'complete' || status === 'error'
 const percent = Math.round(file?.progress ?? 0)
 
@@ -44,7 +52,7 @@ const icon = {
   <span
     class={fileUploadFileIconVariants({ status })}
     role={status === 'complete' ? 'img' : undefined}
-    aria-label={status === 'complete' ? 'Uploaded' : undefined}
+    aria-label={status === 'complete' ? labels.uploaded : undefined}
   >
     <svg {...icon}>{fileUploadIconPaths[settled ? status : 'file'].map((d) => <path d={d} />)}</svg>
   </span>
@@ -58,7 +66,7 @@ const icon = {
       <div
         class={fileUploadProgressStyles}
         role="progressbar"
-        aria-label={file && `Uploading ${file.name}`}
+        {...naming(labels.uploading)}
         aria-valuemin="0"
         aria-valuemax="100"
         aria-valuenow={String(percent)}
@@ -67,14 +75,14 @@ const icon = {
       </div>
     )}
     {status === 'error' && (
-      <div role="alert" class={fileUploadFileErrorStyles} hidden={!file?.error} data-rfr-file-upload-reason>{file?.error}</div>
+      <div role="alert" class={fileUploadFileErrorStyles} data-rfr-file-upload-reason={labels.failed}>{reason}</div>
     )}
   </div>
   {status === 'error' && retry && (
     <button
       type="button"
       class={fileUploadRetryButtonStyles}
-      aria-label={file && `Retry ${file.name}`}
+      {...naming(labels.retry)}
       data-rfr-file-upload-retry
     >
       <svg {...icon}>{fileUploadIconPaths.retry.map((d) => <path d={d} />)}</svg>
@@ -83,7 +91,7 @@ const icon = {
   <button
     type="button"
     class={fileUploadRemoveButtonStyles}
-    aria-label={file && `Remove ${file.name}`}
+    {...naming(labels.remove)}
     data-rfr-file-upload-remove
   >
     <svg {...icon}>{fileUploadIconPaths.remove.map((d) => <path d={d} />)}</svg>

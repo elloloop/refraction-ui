@@ -39,6 +39,8 @@ export const terminalVariants = cva({
     'relative overflow-auto overscroll-contain rounded-[var(--rfr-terminal-radius,var(--card-radius,var(--radius)))] border-solid border-[length:var(--rfr-terminal-border-width,max(1px,var(--border-width,1px)))] border-[color:var(--rfr-terminal-border,hsl(var(--border)))] bg-[var(--rfr-terminal-bg,hsl(var(--card)))] [box-shadow:var(--rfr-terminal-shadow,none)]',
     'px-[var(--rfr-terminal-padding-x,1rem)] py-[var(--rfr-terminal-padding-y,0.875rem)]',
     '[font-family:var(--rfr-terminal-font-family,var(--font-mono,ui-monospace,monospace))] text-[length:var(--rfr-terminal-font-size,var(--font-size-sm,0.875rem))] leading-[var(--rfr-terminal-line-height,1.625)] text-[color:var(--rfr-terminal-fg,hsl(var(--foreground)))] [tab-size:4] [scrollbar-width:thin]',
+    // As in a terminal, on a page that runs from right to left too.
+    'text-left [direction:ltr]',
     // Without a line yet it is as tall as with one.
     "empty:before:block empty:before:h-[1lh] empty:before:content-['']",
     'focus-visible:[outline:2px_solid_var(--rfr-terminal-ring,hsl(var(--ring)))] focus-visible:[outline-offset:2px]',

@@ -21,8 +21,8 @@ export const listItemTokens: TokenContract = {
     'bar-width': { variable: '--rfr-list-item-bar-width', fallback: '0.25rem', description: 'Width of the bar' },
     gap: { variable: '--rfr-list-item-gap', fallback: '0.75rem', description: 'Room between the leading slot, the text and the trailing slot' },
     'padding-x': { variable: '--rfr-list-item-padding-x', fallback: '0.75rem', description: 'Room left and right in a row' },
-    'padding-y': { variable: '--rfr-list-item-padding-y', fallback: '0.625rem', description: 'Room above and below in a row' },
-    'padding-y-compact': { variable: '--rfr-list-item-padding-y-compact', fallback: '0.375rem', description: 'Room above and below in a row, compact' },
+    'padding-y': { variable: '--rfr-list-item-padding-y', fallback: '0.5rem', description: 'Room above and below in a row' },
+    'padding-y-compact': { variable: '--rfr-list-item-padding-y-compact', fallback: '0.25rem', description: 'Room above and below in a row, compact' },
     height: { variable: '--rfr-list-item-height', fallback: '3.5rem', description: 'Least height of a row' },
     'height-compact': { variable: '--rfr-list-item-height-compact', fallback: '2.75rem', description: 'Least height of a row, compact' },
     'font-size': { variable: '--rfr-list-item-font-size', fallback: 'var(--font-size-sm,0.875rem)', description: 'Text size of the title' },
@@ -76,7 +76,7 @@ export const listItemVariants = cva({
       selected: 'false',
       interactive: 'true',
       // A press on the row's own action is not a press on the row.
-      class: 'hover:bg-[var(--rfr-list-item-bg-hover,hsl(var(--muted)))] [&:active:not(:has(button+*:active))]:bg-[var(--rfr-list-item-bg-active,color-mix(in_srgb,hsl(var(--muted)),hsl(var(--foreground))_6%))]',
+      class: 'hover:bg-[var(--rfr-list-item-bg-hover,hsl(var(--muted)))] [&:active:not(:has(>*+*:active))]:bg-[var(--rfr-list-item-bg-active,color-mix(in_srgb,hsl(var(--muted)),hsl(var(--foreground))_6%))]',
     },
   ],
   defaultVariants: {
@@ -87,18 +87,18 @@ export const listItemVariants = cva({
 
 /**
  * The content box (leading · body · trailing). In navigation it is the
- * `<button>`, so it resets native button chrome; the min-heights keep even a
- * compact row a ≥44 px pointer target.
+ * `<button>` or `<a>`, so it resets their native chrome; the min-heights keep
+ * even a compact row a ≥44 px pointer target.
  */
 export const listItemContentVariants = cva({
   base: [
     'flex min-w-0 flex-1 items-center gap-[var(--rfr-list-item-gap,0.75rem)] rounded-[inherit] border-0 bg-transparent px-[var(--rfr-list-item-padding-x,0.75rem)]',
-    'text-start text-inherit font-[inherit]',
+    'text-start text-inherit no-underline font-[inherit]',
   ].join(' '),
   variants: {
     density: {
-      compact: 'min-h-[var(--rfr-list-item-height-compact,2.75rem)] py-[var(--rfr-list-item-padding-y-compact,0.375rem)]',
-      comfortable: 'min-h-[var(--rfr-list-item-height,3.5rem)] py-[var(--rfr-list-item-padding-y,0.625rem)]',
+      compact: 'min-h-[var(--rfr-list-item-height-compact,2.75rem)] py-[var(--rfr-list-item-padding-y-compact,0.25rem)]',
+      comfortable: 'min-h-[var(--rfr-list-item-height,3.5rem)] py-[var(--rfr-list-item-padding-y,0.5rem)]',
     },
     interactive: {
       true: `cursor-pointer ${listItemFocusRingClass}`,

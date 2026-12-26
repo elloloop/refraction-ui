@@ -60,7 +60,7 @@ function Harness(options: UseCollapsibleRailOptions & { portal?: boolean }) {
   const { collapsed, open, mobile } = rail.state
   return (
     <div>
-      {mobile && open && <RailBackdrop aria-label="Close navigation" onClick={rail.closeMobile} />}
+      {mobile && open && <RailBackdrop aria-label="Close navigation" onClick={rail.close} />}
       <CollapsibleRail
         data-testid="rail"
         collapsed={collapsed}
@@ -79,7 +79,7 @@ function Harness(options: UseCollapsibleRailOptions & { portal?: boolean }) {
           createPortal(<div data-testid="portal-pad">Menu padding</div>, document.body)}
       </CollapsibleRail>
       <main>
-        <button type="button" onClick={rail.openMobile}>
+        <button type="button" onClick={rail.open}>
           Open navigation
         </button>
       </main>
@@ -270,6 +270,30 @@ describe('useCollapsibleRail on a narrow viewport', () => {
     press('Escape')
     expect(localStorage.getItem(KEY)).toBe('false')
   })
+})
+
+it('useCollapsibleRail tells the width that a person chose, and not that of an overlay', () => {
+  const viewport = installViewport(false)
+  const onCollapsedChange = vi.fn()
+  render(<Harness onCollapsedChange={onCollapsedChange} />)
+  click(edge())
+  viewport.set(true)
+  click(opener())
+  click(edge())
+  viewport.set(false)
+  expect(onCollapsedChange.mock.calls).toEqual([[true]])
+})
+
+it('useCollapsibleRail still has the old names for open and close', () => {
+  installViewport(true)
+  let rail!: ReturnType<typeof useCollapsibleRail>
+  function Names() {
+    rail = useCollapsibleRail()
+    return null
+  }
+  render(<Names />)
+  expect(rail.openMobile).toBe(rail.open)
+  expect(rail.closeMobile).toBe(rail.close)
 })
 
 describe('useCollapsibleRail across a viewport change', () => {

@@ -1,6 +1,7 @@
 ---
 /**
- * ResizablePane — a single pane whose size is driven by CSS custom properties.
+ * ResizablePane — a single pane. The parent ResizableLayout gives it its size; a
+ * closed one has `data-collapsed`, for what is drawn differently in the strip that is left.
  */
 import { resizablePaneVariants } from '@refraction-ui/resizable-layout'
 import { cn } from '@refraction-ui/shared'
@@ -15,8 +16,13 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
 
 const { index, orientation = 'horizontal', class: className, style, ...props } = Astro.props
 
-// The panes make up 100%, and give the dividers their room.
-const size = { 'flex-basis': `var(--rfr-pane-${index}-size, 50%)`, 'flex-grow': 0, 'flex-shrink': 1 }
+// The layout writes its place over the last entry, which means nothing by itself.
+const size = {
+  'flex-basis': `var(--rfr-pane-${index}-size, 50%)`,
+  'flex-grow': 0,
+  'flex-shrink': 1,
+  '--rfr-pane-place': index,
+}
 const paneStyle = typeof style === 'string' ? [size, style] : { ...size, ...style }
 ---
 
@@ -24,6 +30,7 @@ const paneStyle = typeof style === 'string' ? [size, style] : { ...size, ...styl
   class={cn(resizablePaneVariants({ orientation }), className)}
   style={paneStyle}
   data-rfr-pane-index={index}
+  data-rfr-pane-state={index}
   {...props}
 >
   <slot />

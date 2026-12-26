@@ -11,6 +11,7 @@ export const files = (
       ]}
       activeId="main"
       onSelect={() => {}}
+      onClose={() => {}}
     />
     <div role="tabpanel" id="tabpanel-main" aria-labelledby="tab-main">
       print(greeting)

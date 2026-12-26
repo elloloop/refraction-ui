@@ -10,6 +10,7 @@ export default meta
 export const Single = { render: () => <LineChartExamples section="single" /> }
 export const Multi = { render: () => <LineChartExamples section="multi" /> }
 export const Formatted = { render: () => <LineChartExamples section="formatted" /> }
+export const Missing = { render: () => <LineChartExamples section="missing" /> }
 
 const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const visitors = { id: 'visitors', name: 'Visitors', data: [30, 34, 29, 41, 45, 50, 48, 57, 61, 58, 66, 72] }
@@ -62,6 +63,24 @@ export const Everything = {
           formatTick={(v) => v.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
         />
       </Case>
+      <Case title="Gaps, a value alone, and only below zero">
+        <div className="grid grid-cols-2 gap-4">
+          <Pointed
+            at={3}
+            ariaLabel="With gaps"
+            height={160}
+            labels={months.slice(0, 7)}
+            noValueLabel="not counted"
+            series={[{ id: 'a', name: 'Counted', data: [4, 6, null, null, 5, null, 7] }]}
+          />
+          <LineChart
+            ariaLabel="Below zero"
+            height={160}
+            labels={months.slice(0, 7)}
+            series={[{ id: 'a', name: 'Below zero', data: [-4, -6, -3, -8, -7, -2, -5] }]}
+          />
+        </div>
+      </Case>
       <Case title="In 240 px">
         <div className="w-60">
           <Pointed at={6} ariaLabel="Visitors and sign-ups" labels={months} height={160} series={[visitors, signups]} />
@@ -102,6 +121,7 @@ export const Branded = {
           '--chart-2': 'var(--primary)',
           '--rfr-line-chart-line-width': '3px',
           '--rfr-line-chart-area-opacity': '0.3',
+          '--rfr-line-chart-marker-border-width': '3px',
           '--rfr-line-chart-axis-fg': 'hsl(var(--foreground))',
           '--rfr-line-chart-axis-font-size': '0.8125rem',
           '--rfr-line-chart-grid-border': 'hsl(var(--primary) / 0.15)',

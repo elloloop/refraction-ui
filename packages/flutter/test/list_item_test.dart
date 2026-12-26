@@ -338,6 +338,209 @@ void main() {
     expect(tester.takeException(), isAssertionError);
   });
 
+  testWidgets('a choice refuses to be a link', (tester) async {
+    await tester.pumpWidget(
+      app(
+        SingleChildScrollView(
+          child: RefractionListItemGroup(
+            kind: RefractionListKind.choice,
+            children: [
+              RefractionListItem(
+                title: const Text('a'),
+                isLink: true,
+                onTap: () {},
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isAssertionError);
+  });
+
+  testWidgets('a row that opens another place is a link', (tester) async {
+    await tester.pumpWidget(
+      app(
+        RefractionListItem(
+          title: const Text('Ada'),
+          isLink: true,
+          onTap: () {},
+        ),
+      ),
+    );
+    expect(
+      tester.getSemantics(find.text('Ada')),
+      isSemantics(label: 'Ada', isLink: true, isButton: false),
+    );
+  });
+
+  testWidgets('a group is for navigation unless it says so, and has a name', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(
+        RefractionListItemGroup(
+          semanticLabel: 'Conversations',
+          children: [RefractionListItem(title: const Text('a'), onTap: () {})],
+        ),
+      ),
+    );
+    expect(
+      tester
+          .widget<RefractionListItemGroup>(find.byType(RefractionListItemGroup))
+          .kind,
+      RefractionListKind.navigation,
+    );
+    expect(find.bySemanticsLabel('Conversations'), findsOneWidget);
+  });
+
+  testWidgets('rows that may be chosen together are boxes to tick', (
+    tester,
+  ) async {
+    final tapped = <String>[];
+    await tester.pumpWidget(
+      app(
+        RefractionListItemGroup(
+          kind: RefractionListKind.choice,
+          multiselectable: true,
+          children: [
+            for (final name in ['a', 'b'])
+              RefractionListItem(
+                title: Text(name),
+                selected: name == 'b',
+                onTap: () => tapped.add(name),
+              ),
+          ],
+        ),
+      ),
+    );
+    await tester.pump();
+    for (final (name, checked) in [('a', false), ('b', true)]) {
+      expect(
+        tester.getSemantics(find.text(name)),
+        isSemantics(
+          label: name,
+          hasCheckedState: true,
+          isChecked: checked,
+          hasSelectedState: false,
+          isButton: false,
+          isEnabled: true,
+          hasTapAction: true,
+        ),
+      );
+    }
+    await tester.tap(find.text('a'));
+    expect(tapped, ['a']);
+
+    // The keys work as in any other group of choices.
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(focusedRow(tester), 'b');
+    await press(tester, LogicalKeyboardKey.enter);
+    expect(tapped, ['a', 'b']);
+  });
+
+  testWidgets('its action is 44 pixels and quiet until the mouse is on it', (
+    tester,
+  ) async {
+    var read = 0;
+    Widget row({RefractionListItemStyle? style}) => app(
+      RefractionListItem(
+        title: const Text('Ada'),
+        style: style,
+        onTap: () {},
+        action: RefractionListItemAction(
+          icon: const Icon(Icons.done_all),
+          label: 'Mark as read',
+          onPressed: () => read++,
+        ),
+      ),
+    );
+    Color? icon() =>
+        IconTheme.of(tester.element(find.byIcon(Icons.done_all))).color;
+
+    await tester.pumpWidget(row());
+    expect(
+      tester.getSize(find.byType(RefractionListItemAction)),
+      const Size(44, 44),
+    );
+    expect(tester.getSize(find.byIcon(Icons.done_all)), const Size(20, 20));
+    expect(icon(), colors.mutedForeground);
+    await tester.tap(find.byIcon(Icons.done_all));
+    expect(read, 1);
+    final mouse = await hover(tester, find.byIcon(Icons.done_all));
+    expect(icon(), colors.foreground);
+    await mouse.moveTo(Offset.zero);
+    await tester.pumpAndSettle();
+
+    const own = Color(0xFF112233);
+    await tester.pumpWidget(
+      row(
+        style: const RefractionListItemStyle(
+          actionStyle: RefractionIconButtonStyle(
+            button: RefractionButtonStyle(foreground: own),
+            iconSize: 24,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(icon(), own);
+    expect(tester.getSize(find.byIcon(Icons.done_all)), const Size(24, 24));
+  });
+
+  testWidgets('its colours can be set for each state', (tester) async {
+    const text = Color(0xFF010101);
+    const held = Color(0xFF020202);
+    const chosen = Color(0xFF030303);
+    const unread = Color(0xFF040404);
+    const style = RefractionListItemStyle(
+      foreground: text,
+      pressedBackground: held,
+      selectedSubtitleTextStyle: TextStyle(color: chosen),
+      selectedMetaTextStyle: TextStyle(color: chosen),
+      emphasizedMetaTextStyle: TextStyle(color: unread),
+    );
+    Widget row({bool selected = false, bool emphasized = false}) => app(
+      RefractionListItem(
+        title: const Text('Ada'),
+        subtitle: const Text('Ready'),
+        meta: const Text('09:41'),
+        trailing: const Text('3'),
+        selected: selected,
+        emphasized: emphasized,
+        style: style,
+        onTap: () {},
+      ),
+    );
+    Color? of(String text) =>
+        DefaultTextStyle.of(tester.element(find.text(text))).style.color;
+
+    await tester.pumpWidget(row());
+    expect(of('Ada'), text);
+    expect(of('Ready'), colors.mutedForeground);
+    final finger = await tester.startGesture(
+      tester.getCenter(find.text('Ada')),
+    );
+    await tester.pump();
+    final box = find.descendant(
+      of: find.byType(RefractionListItem),
+      matching: find.byType(DecoratedBox),
+    );
+    expect(
+      (tester.widget<DecoratedBox>(box.first).decoration as BoxDecoration)
+          .color,
+      held,
+    );
+    await finger.up();
+
+    await tester.pumpWidget(row(emphasized: true));
+    expect(of('Ready'), text);
+    expect(of('09:41'), unread);
+
+    await tester.pumpWidget(row(selected: true));
+    expect((of('Ready'), of('09:41'), of('3')), (chosen, chosen, chosen));
+  });
+
   testWidgets('darkens while it is pressed', (tester) async {
     await tester.pumpWidget(
       app(RefractionListItem(title: const Text('Ada'), onTap: () {})),
@@ -454,6 +657,11 @@ void main() {
             trailing: const Text('3'),
             selected: selected,
             emphasized: emphasized,
+            action: RefractionListItemAction(
+              icon: const Icon(Icons.done_all),
+              label: 'Mark as read',
+              onPressed: () {},
+            ),
             onTap: () {},
           ),
       ],

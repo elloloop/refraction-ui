@@ -36,8 +36,9 @@ export const passwordWrapperVariants = cva({
 
 /**
  * The reveal/hide toggle inside the input's trailing padding. The wrapper must be `relative`. Its
- * press area is larger than the eye, but never higher than the input.
+ * press area is larger than the eye, but never higher than the input. It is off, and dimmed, with a
+ * disabled input.
  */
 export const passwordToggleVariants = cva({
-  base: 'absolute bottom-0.5 right-[calc(var(--rfr-input-padding-x,0.75rem)-0.375rem)] top-0.5 my-auto flex max-h-7 w-7 items-center justify-center rounded-[var(--rfr-password-input-toggle-radius,max(0px,calc(var(--radius)-4px)))] text-[color:var(--rfr-password-input-toggle-fg,hsl(var(--muted-foreground)))] transition-colors hover:text-[color:var(--rfr-password-input-toggle-fg-hover,hsl(var(--foreground)))] focus-visible:[outline:2px_solid_var(--rfr-password-input-toggle-ring,hsl(var(--ring)))] focus-visible:[outline-offset:-2px] motion-reduce:transition-none',
+  base: 'absolute bottom-0.5 right-[calc(var(--rfr-input-padding-x,0.75rem)-0.375rem)] top-0.5 my-auto flex max-h-7 w-7 items-center justify-center rounded-[var(--rfr-password-input-toggle-radius,max(0px,calc(var(--radius)-4px)))] text-[color:var(--rfr-password-input-toggle-fg,hsl(var(--muted-foreground)))] transition-colors enabled:hover:text-[color:var(--rfr-password-input-toggle-fg-hover,hsl(var(--foreground)))] focus-visible:[outline:2px_solid_var(--rfr-password-input-toggle-ring,hsl(var(--ring)))] focus-visible:[outline-offset:-2px] motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-[var(--rfr-input-disabled-opacity,var(--disabled-opacity,0.5))]',
 })

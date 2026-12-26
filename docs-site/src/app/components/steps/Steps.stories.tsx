@@ -7,6 +7,7 @@ import {
   StepContent,
   StepTitle,
   StepDescription,
+  StepTrigger,
   type StepsProps,
   type StepProps,
 } from '@refraction-ui/react-steps'
@@ -38,7 +39,7 @@ const checkout: Item[] = [
   { title: 'Review', description: 'Check it all once more.' },
 ]
 
-function Flow({ items, active, ...props }: { items: Item[]; active: number } & StepsProps) {
+function Flow({ items, active, pressable = false, ...props }: { items: Item[]; active: number; pressable?: boolean } & StepsProps) {
   const statusOf = (index: number): StepProps['status'] =>
     index < active ? 'completed' : index === active ? 'active' : 'upcoming'
   return (
@@ -47,7 +48,7 @@ function Flow({ items, active, ...props }: { items: Item[]; active: number } & S
         <Step key={title} status={statusOf(index)}>
           <StepIndicator status={statusOf(index)}>{index < active ? <Check /> : index + 1}</StepIndicator>
           <StepContent>
-            <StepTitle>{title}</StepTitle>
+            <StepTitle>{pressable && index <= active ? <StepTrigger>{title}</StepTrigger> : title}</StepTitle>
             {description ? <StepDescription>{description}</StepDescription> : null}
           </StepContent>
         </Step>
@@ -94,6 +95,10 @@ export const Everything: Story = {
       <div className="rounded-[var(--card-radius,var(--radius))] border border-border bg-card p-6 text-card-foreground">
         <Flow items={checkout.slice(0, 1)} active={0} />
       </div>
+      <div className="grid gap-8 sm:grid-cols-2">
+        <Flow items={checkout} active={1} pressable />
+        <Flow items={checkout} active={2} orientation="horizontal" pressable />
+      </div>
     </div>
   ),
 }
@@ -113,13 +118,16 @@ export const Branded: Story = {
         '--rfr-steps-indicator-bg-completed': 'hsl(var(--muted))',
         '--rfr-steps-indicator-fg-completed': 'hsl(var(--success-text))',
         '--rfr-steps-indicator-font-size': '0.75rem',
+        '--rfr-steps-indicator-bg-hover': 'hsl(var(--foreground))',
+        '--rfr-steps-indicator-bg-completed-hover': 'hsl(var(--accent))',
+        '--rfr-steps-ring': 'hsl(var(--foreground))',
         '--rfr-steps-connector-width': '1px',
         '--rfr-steps-connector-bg-completed': 'hsl(var(--success-text))',
         '--rfr-steps-gap': '1.25rem',
       } as React.CSSProperties}
     >
-      <Flow items={checkout} active={1} />
-      <Flow items={checkout} active={1} orientation="horizontal" />
+      <Flow items={checkout} active={1} pressable />
+      <Flow items={checkout} active={1} orientation="horizontal" pressable />
     </div>
   ),
 }

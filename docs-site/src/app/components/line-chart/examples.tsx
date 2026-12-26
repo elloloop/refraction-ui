@@ -4,7 +4,7 @@ import * as React from 'react'
 import { LineChart } from '@refraction-ui/react-line-chart'
 
 interface LineChartExamplesProps {
-  section: 'single' | 'multi' | 'formatted'
+  section: 'single' | 'multi' | 'formatted' | 'missing'
 }
 
 const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -41,6 +41,21 @@ export function LineChartExamples({ section }: LineChartExamplesProps) {
           ariaLabel="Visitors by month, in thousands"
           labels={months}
           series={[{ id: 'visitors', name: 'Visitors', data: visitors }]}
+          showLegend={false}
+        />
+      </div>
+    )
+  }
+
+  if (section === 'missing') {
+    return (
+      <div className={panel}>
+        <LineChart
+          ariaLabel="Visitors by month, in thousands. Nothing was counted in April and May."
+          labels={months}
+          height={180}
+          series={[{ id: 'visitors', name: 'Visitors', data: visitors.map((value, i) => (i === 3 || i === 4 ? null : value)) }]}
+          noValueLabel="not counted"
           showLegend={false}
         />
       </div>

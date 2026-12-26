@@ -7,7 +7,7 @@ import {
   audienceFeatureCardBodyClass,
   audienceFeatureCardFooterClass,
 } from '@refraction-ui/audience-feature-card'
-import { cn } from '@refraction-ui/shared'
+import { cn, headingTag } from '@refraction-ui/shared'
 
 export interface AudienceFeatureCardProps
   extends Omit<React.HTMLAttributes<HTMLDivElement>, 'title'> {
@@ -15,6 +15,8 @@ export interface AudienceFeatureCardProps
   kicker?: React.ReactNode
   /** Main title — required. */
   title: React.ReactNode
+  /** Level of the title as a heading, 1 to 6. Defaults to `3`. */
+  headingLevel?: number
   /** Body copy. */
   body: React.ReactNode
   /** Footer slot — pushed to bottom of the card. */
@@ -26,18 +28,24 @@ export interface AudienceFeatureCardProps
  *
  * Full-height flex-col layout so footers align across a row of cards.
  * Accepts kicker, title, body, and an optional footer slot.
- * Spreads `role="group"` from the headless core for accessibility.
+ * It is a group named by its title, which is a heading.
  */
 export const AudienceFeatureCard = React.forwardRef<
   HTMLDivElement,
   AudienceFeatureCardProps
->(function AudienceFeatureCard({ kicker, title, body, footer, className, ...props }, ref) {
+>(function AudienceFeatureCard(
+  { kicker, title, headingLevel = 3, body, footer, className, ...props },
+  ref,
+) {
+  const titleId = React.useId()
+  const Title = headingTag(headingLevel)
   const { ariaProps, dataAttributes } = createAudienceFeatureCard()
 
   return (
     <div
       ref={ref}
       className={cn(audienceFeatureCardVariants(), className)}
+      aria-labelledby={props['aria-label'] ? undefined : titleId}
       {...ariaProps}
       {...dataAttributes}
       {...props}
@@ -45,7 +53,9 @@ export const AudienceFeatureCard = React.forwardRef<
       {kicker != null && (
         <p className={audienceFeatureCardKickerClass}>{kicker}</p>
       )}
-      <p className={audienceFeatureCardTitleClass}>{title}</p>
+      <Title id={titleId} className={audienceFeatureCardTitleClass}>
+        {title}
+      </Title>
       <p className={audienceFeatureCardBodyClass}>{body}</p>
       {footer != null && (
         <div className={audienceFeatureCardFooterClass}>{footer}</div>

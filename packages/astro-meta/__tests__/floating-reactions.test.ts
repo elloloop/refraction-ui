@@ -48,8 +48,8 @@ describe('FloatingReactions (Astro) motion', () => {
       ],
     })
     expect(html.match(/data-floating-reaction[\s>=]/g) ?? []).toHaveLength(2)
-    expect(html).toContain('left:10%')
-    expect(html).toContain('left:70%')
+    expect(html).toContain(',10%,')
+    expect(html).toContain(',70%,')
   })
 
   it('keeps the overlay a polite live region', async () => {

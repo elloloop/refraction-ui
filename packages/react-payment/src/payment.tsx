@@ -8,7 +8,31 @@ import {
   paymentContentClass,
   paymentFooterClass,
   paymentButtonClass,
+  createPaymentSummary,
+  handlePaymentMethodKey,
+  PAYMENT_DEFAULT_LABELS,
+  paymentSummaryClass,
+  paymentItemsClass,
+  paymentSumsClass,
+  paymentLineClass,
+  paymentLineTextClass,
+  paymentAmountClass,
+  paymentItemClass,
+  paymentTotalClass,
+  paymentDetailClass,
+  paymentSumLabelClass,
+  paymentSeparatorClass,
+  paymentMethodsClass,
+  paymentMethodListClass,
+  paymentMethodClass,
+  paymentMethodIconClass,
+  paymentMethodTextClass,
+  paymentMethodMarkClass,
+  type PaymentLabels,
+  type PaymentLine,
+  type PaymentMethod as CorePaymentMethod,
   type PaymentProps as CorePaymentProps,
+  type PaymentSummaryOptions,
 } from '@refraction-ui/payment';
 import { cn } from '@refraction-ui/shared';
 
@@ -104,5 +128,142 @@ export const PaymentButton = React.forwardRef<HTMLButtonElement, PaymentButtonPr
         {...props}
       />
     )
+  }
+);
+
+export interface PaymentSummaryProps
+  extends Omit<React.HTMLAttributes<HTMLElement>, 'children'>,
+    PaymentSummaryOptions {}
+
+function Line({ line, item = false }: { line: PaymentLine; item?: boolean }) {
+  return (
+    <>
+      <span className={cn(paymentLineTextClass, item ? paymentItemClass : paymentSumLabelClass)}>
+        {line.label}
+        {line.details.map((detail) => (
+          <span key={detail} className={paymentDetailClass}>
+            {detail}
+          </span>
+        ))}
+      </span>
+      <span className={cn(paymentAmountClass, item && paymentItemClass)}>{line.amount}</span>
+    </>
+  );
+}
+
+/** What is bought and what it costs, added up. */
+export const PaymentSummary = React.forwardRef<HTMLElement, PaymentSummaryProps>(
+  function PaymentSummary(
+    { items, taxAmount, shippingAmount, currency, locale, formatAmount, labels, className, ...props },
+    ref,
+  ) {
+    const summary = createPaymentSummary({ items, taxAmount, shippingAmount, currency, locale, formatAmount, labels });
+    return (
+      <section
+        ref={ref}
+        aria-label={summary.title}
+        data-slot="payment-summary"
+        className={cn(paymentSummaryClass, className)}
+        {...props}
+      >
+        <h3 className={paymentTitleClass}>{summary.title}</h3>
+        <ul role="list" className={paymentItemsClass}>
+          {summary.items.map((line) => (
+            <li key={line.id} className={paymentLineClass}>
+              <Line line={line} item />
+            </li>
+          ))}
+        </ul>
+        <hr className={paymentSeparatorClass} />
+        <ul role="list" className={cn(paymentItemsClass, paymentSumsClass)}>
+          {summary.sums.map((line) => (
+            <li key={line.id} className={paymentLineClass}>
+              <Line line={line} />
+            </li>
+          ))}
+        </ul>
+        <hr className={paymentSeparatorClass} />
+        <p className={cn(paymentLineClass, paymentTotalClass, 'm-0')}>
+          <span className={paymentLineTextClass}>{summary.total.label}</span>
+          <span className={paymentAmountClass}>{summary.total.amount}</span>
+        </p>
+      </section>
+    );
+  }
+);
+
+/** A way to pay. */
+export interface PaymentMethod extends CorePaymentMethod {
+  /** An icon in front of the title, such as the sign of a card. */
+  icon?: React.ReactNode;
+}
+
+export interface PaymentMethodsProps
+  extends Omit<React.FieldsetHTMLAttributes<HTMLFieldSetElement>, 'children' | 'defaultValue' | 'onChange'> {
+  /** The ways to pay. */
+  methods: PaymentMethod[];
+  /** The id of the chosen method, when your code keeps track of it. */
+  value?: string;
+  /** The id of the method that is chosen at first. Default the first one. */
+  defaultValue?: string;
+  onValueChange?: (id: string) => void;
+  /** The name under which a form sends the id. */
+  name?: string;
+  labels?: Partial<Pick<PaymentLabels, 'paymentMethod'>>;
+}
+
+/** The ways to pay, one of which is chosen. */
+export const PaymentMethods = React.forwardRef<HTMLFieldSetElement, PaymentMethodsProps>(
+  function PaymentMethods(
+    { methods, value, defaultValue, onValueChange, name: fieldName, labels, className, onKeyDown, ...props },
+    ref,
+  ) {
+    const ownName = React.useId();
+    const title = labels?.paymentMethod ?? PAYMENT_DEFAULT_LABELS.paymentMethod;
+    const [chosen, setChosen] = React.useState(defaultValue);
+    const known = (id: string | undefined) => methods.some((method) => method.id === id);
+    const current = value ?? (known(chosen) ? chosen : methods[0]?.id);
+    return (
+      <fieldset
+        ref={ref}
+        role="radiogroup"
+        aria-label={title}
+        data-slot="payment-methods"
+        className={cn(paymentMethodsClass, className)}
+        onKeyDown={(event) => {
+          onKeyDown?.(event);
+          if (!event.defaultPrevented) handlePaymentMethodKey(event, event.currentTarget);
+        }}
+        {...props}
+      >
+        <h3 className={paymentTitleClass}>{title}</h3>
+        <div className={paymentMethodListClass}>
+          {methods.map(({ id, title: name, description, icon }) => (
+            <label key={id} className={paymentMethodClass}>
+              {icon && (
+                <span aria-hidden="true" className={paymentMethodIconClass}>
+                  {icon}
+                </span>
+              )}
+              <span className={paymentMethodTextClass}>
+                {name}
+                {description && <span className={paymentDetailClass}>{description}</span>}
+              </span>
+              <input
+                type="radio"
+                name={fieldName ?? ownName}
+                value={id}
+                checked={id === current}
+                onChange={() => {
+                  setChosen(id);
+                  onValueChange?.(id);
+                }}
+                className={paymentMethodMarkClass}
+              />
+            </label>
+          ))}
+        </div>
+      </fieldset>
+    );
   }
 );

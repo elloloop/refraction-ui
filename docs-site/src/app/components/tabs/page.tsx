@@ -73,6 +73,7 @@ const brandCode = `/* Once for the whole app, or on any element around some of t
   --rfr-tabs-trigger-border-width: 0px;
   --rfr-tabs-trigger-bg-active: transparent;
   --rfr-tabs-trigger-shadow-active: inset 0 -2px hsl(var(--primary));
+  --rfr-tabs-content-gap: 1rem;
 }`
 
 export default function TabsPage() {
@@ -121,7 +122,8 @@ export default function TabsPage() {
         <p className="text-sm text-muted-foreground">
           Every colour, corner and size of the tabs is a custom property: here they are underlined. Each one left out follows the theme;{' '}
           <code className="text-xs bg-muted px-1 rounded-sm">tabsTokens</code> lists them all. The chosen tab is lighter than
-          its track in light and in dark mode, until you give it a colour.
+          its track in light and in dark mode, until you give it a colour. The gap between tabs and panel is none unless you set it here, or
+          give the panel a margin class, which goes before it.
         </p>
         <CodeBlock code={brandCode} language="css" />
       </section>

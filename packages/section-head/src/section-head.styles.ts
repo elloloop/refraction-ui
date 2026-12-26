@@ -35,7 +35,7 @@ export const sectionHeadVariants = cva({
     align: {
       // Centred lines of like length: no short last line under a long one.
       center: 'mx-auto text-center max-w-[var(--rfr-section-head-width,42rem)] [&>p]:text-balance',
-      left: 'text-left',
+      left: 'text-start',
     },
   },
   defaultVariants: {
@@ -47,10 +47,10 @@ export const sectionHeadVariants = cva({
 export const sectionHeadKickerClass =
   'm-0 mb-[var(--rfr-section-head-kicker-gap,0.5rem)] break-words text-[length:var(--rfr-section-head-kicker-font-size,0.6875rem)] uppercase leading-4 tracking-[var(--rfr-section-head-kicker-letter-spacing,0.1em)] text-[color:var(--rfr-section-head-kicker-fg,hsl(var(--primary-text,var(--primary))))] [font-weight:var(--rfr-section-head-kicker-font-weight,600)]'
 
-/** Primary h2 heading. */
+/** The title. */
 export const sectionHeadTitleClass =
   'm-0 text-balance break-words text-[length:var(--rfr-section-head-title-font-size,var(--font-size-3xl,1.875rem))] sm:text-[length:var(--rfr-section-head-title-font-size-wide,var(--rfr-section-head-title-font-size,var(--font-size-4xl,2.25rem)))] leading-[var(--rfr-section-head-title-line-height,var(--heading-line-height,1.2))] tracking-[var(--rfr-section-head-title-letter-spacing,var(--heading-letter-spacing,-0.02em))] text-[color:var(--rfr-section-head-title-fg,hsl(var(--foreground)))] [font-family:var(--rfr-section-head-title-font-family,var(--font-heading,inherit))] [font-weight:var(--rfr-section-head-title-font-weight,var(--heading-weight,700))]'
 
 /** Optional lede paragraph below the title. */
 export const sectionHeadLedeClass =
-  'm-0 mt-[var(--rfr-section-head-lede-gap,0.75rem)] break-words text-pretty text-[length:var(--rfr-section-head-lede-font-size,var(--font-size-base,1rem))] leading-relaxed text-[color:var(--rfr-section-head-lede-fg,hsl(var(--muted-foreground)))]'
+  'm-0 mt-[var(--rfr-section-head-lede-gap,0.75rem)] break-words text-pretty text-[length:var(--rfr-section-head-lede-font-size,var(--font-size-base,1rem))] leading-normal text-[color:var(--rfr-section-head-lede-fg,hsl(var(--muted-foreground)))]'

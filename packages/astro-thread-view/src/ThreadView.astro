@@ -1,46 +1,27 @@
 ---
-import {
-  createThreadView,
-  threadContainerStyles,
-  threadMessageStyles,
-  threadAvatarStyles,
-  threadAvatarImageStyles,
-  threadAvatarInitialStyles,
-  threadContentStyles,
-  threadHeaderStyles,
-  threadAuthorStyles,
-  threadTimestampStyles,
-  threadBodyStyles,
-  threadReactionsStyles,
-  threadReactionVariants,
-  threadReplyIndicatorStyles,
-  threadIconStyles,
-  threadIconPaths,
-  threadActionsStyles,
-  threadReplyButtonStyles,
-  threadAttachmentStyles,
-  threadAttachmentLinkStyles,
-  threadAttachmentLinkProps,
-  threadAttachmentNewTabLabel,
-  getAttachmentHref,
-  threadEditedStyles,
-  type MessageData,
-} from '@refraction-ui/thread-view'
+import { createThreadView, threadContainerStyles, type MessageData } from '@refraction-ui/thread-view'
 import { cn } from '@refraction-ui/shared'
+import ThreadMessage from './ThreadMessage.astro'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
   messages: MessageData[]
   currentUserId?: string
+  /** Whether the reactions can be pressed, which sends `react`. Otherwise they are shown only. Default `true`. */
+  canReact?: boolean
+  /** Whether each message has a Reply button, which sends `reply`. Default `true`. */
+  canReply?: boolean
 }
 
 const {
   messages,
   currentUserId,
+  canReact = true,
+  canReply = true,
   class: className,
   ...props
 } = Astro.props
 
-const api = createThreadView({ messages, currentUserId })
+const api = createThreadView({ messages: messages ?? [], currentUserId, onReact: canReact ? () => {} : undefined })
 ---
 
 <div
@@ -54,108 +35,7 @@ const api = createThreadView({ messages, currentUserId })
     ...props,
   }}
 >
-  {(messages || []).map((message) => {
-    const msgAriaProps = api.getMessageAriaProps(message)
-    const replyAriaProps = api.getReplyButtonAriaProps(message.id)
-    return (
-      <div
-        class={threadMessageStyles}
-        role={msgAriaProps.role as string}
-        aria-label={msgAriaProps['aria-label'] as string}
-        data-rfr-thread-message
-        data-message-id={message.id}
-      >
-        {/* Avatar */}
-        <div class={threadAvatarStyles}>
-          {message.author.avatarUrl ? (
-            <img
-              src={message.author.avatarUrl}
-              alt={message.author.name}
-              class={threadAvatarImageStyles}
-            />
-          ) : (
-            <span class={threadAvatarInitialStyles}>{message.author.name.charAt(0).toUpperCase()}</span>
-          )}
-        </div>
-
-        {/* Content */}
-        <div class={threadContentStyles}>
-          <div class={threadHeaderStyles}>
-            <span class={threadAuthorStyles}>{message.author.name}</span>
-            <span class={threadTimestampStyles}>
-              {api.formatTimestamp(message.timestamp)}
-            </span>
-            {message.edited && (
-              <span class={threadEditedStyles}>(edited)</span>
-            )}
-          </div>
-
-          <div class={threadBodyStyles}>{message.content}</div>
-
-          {/* Attachments */}
-          {message.attachments && message.attachments.map((attachment) => {
-            const href = getAttachmentHref(attachment.url)
-            const Tag = href ? 'a' : 'div'
-            const link = href && {
-              ...threadAttachmentLinkProps,
-              href,
-              'data-rfr-thread-attachment': attachment.id,
-              'data-message-id': message.id,
-            }
-            return (
-              <Tag class={cn(threadAttachmentStyles, href && threadAttachmentLinkStyles)} {...link}>
-                <svg viewBox="0 0 24 24" class={threadIconStyles} fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={threadIconPaths.attachment} /></svg>
-                <span class="truncate">{attachment.name}</span>
-                {href && <span class="sr-only">{threadAttachmentNewTabLabel}</span>}
-              </Tag>
-            )
-          })}
-
-          {/* Reactions */}
-          {message.reactions && message.reactions.length > 0 && (
-            <div class={threadReactionsStyles}>
-              {message.reactions.map((reaction, i) => (
-                <button
-                  type="button"
-                  class={threadReactionVariants({
-                    reacted: reaction.userReacted ? 'true' : 'false',
-                  })}
-                  aria-pressed={reaction.userReacted ? 'true' : 'false'}
-                  data-rfr-thread-reaction
-                  data-message-id={message.id}
-                  data-emoji={reaction.emoji}
-                >
-                  {reaction.emoji} {reaction.count}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {/* Reply indicator */}
-          {message.replies && message.replies.length > 0 && (
-            <div class={threadReplyIndicatorStyles}>
-              <svg viewBox="0 0 24 24" class={threadIconStyles} fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={threadIconPaths.reply} /></svg>
-              {message.replies.length} {message.replies.length === 1 ? 'reply' : 'replies'}
-            </div>
-          )}
-
-          {/* Actions (reply button) */}
-          <div class={threadActionsStyles}>
-            <button
-              type="button"
-              class={threadReplyButtonStyles}
-              role={replyAriaProps.role as string}
-              aria-label={replyAriaProps['aria-label'] as string}
-              data-rfr-thread-reply
-              data-message-id={message.id}
-            >
-              Reply
-            </button>
-          </div>
-        </div>
-      </div>
-    )
-  })}
+  {(messages ?? []).map((message) => <ThreadMessage {message} {api} {canReact} {canReply} />)}
 </div>
 
 <script>

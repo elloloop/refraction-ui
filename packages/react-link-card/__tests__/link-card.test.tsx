@@ -91,3 +91,49 @@ describe('LinkCard asChild (React SSR)', () => {
     expect(html).toContain('data-slot="link-card"')
   })
 })
+
+describe('LinkCard parts (React SSR)', () => {
+  it('draws a title, a description, an address and an icon', () => {
+    const html = renderToString(
+      <LinkCard
+        href="/docs"
+        title="Documentation"
+        description="How to add the components."
+        url="docs.example.com"
+        icon={<svg data-icon="" />}
+      />,
+    )
+    expect(html).toMatch(/--rfr-link-card-title-font-size[^>]*>Documentation</)
+    expect(html).toMatch(/--rfr-link-card-description-fg[^>]*>How to add the components\.</)
+    expect(html).toContain('>docs.example.com<')
+    expect(html).toMatch(/<span[^>]*--rfr-link-card-icon-size[^>]*aria-hidden="true"><svg data-icon=""/)
+    expect(html).not.toContain('title="')
+  })
+
+  it('draws only what it is given', () => {
+    const html = renderToString(<LinkCard href="/docs" title="Documentation" />)
+    expect(html).not.toContain('--rfr-link-card-icon-size')
+    expect(html).not.toContain('--rfr-link-card-description-fg')
+    expect(html).not.toContain('--rfr-link-card-url-fg')
+  })
+
+  it('takes the title as the tooltip of a card with content of its own', () => {
+    const html = renderToString(
+      <LinkCard href="/docs" title="Opens the documentation">
+        Read more
+      </LinkCard>,
+    )
+    expect(html).toContain('title="Opens the documentation"')
+    expect(html).not.toContain('--rfr-link-card-title-font-size')
+  })
+})
+
+describe('a disabled LinkCard (React SSR)', () => {
+  it('leads nowhere and says so', () => {
+    const html = renderToString(<LinkCard href="/billing" title="Billing" disabled />)
+    expect(html).not.toContain('href=')
+    expect(html).toContain('role="link"')
+    expect(html).toContain('aria-disabled="true"')
+    expect(html).toContain('--rfr-link-card-disabled-opacity')
+  })
+})

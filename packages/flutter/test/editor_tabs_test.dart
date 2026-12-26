@@ -261,6 +261,72 @@ void main() {
 
   expectReadableInEveryTheme('a bar of open files', () => const _Files());
 
+  testWidgets('the line of the open tab runs along the top, or along the '
+      'bottom with a negative width', (tester) async {
+    Future<Rect> line([double? width]) async {
+      await tester.pumpWidget(
+        buildTestApp(
+          _Files(
+            style: RefractionEditorTabsStyle(
+              selectedLineWidth: width,
+              selectedLineColor: const Color(0xFF123456),
+            ),
+          ),
+        ),
+      );
+      return tester.getRect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is ColoredBox && widget.color == const Color(0xFF123456),
+        ),
+      );
+    }
+
+    final bar = await line().then(
+      (_) => tester.getRect(find.byType(RefractionEditorTabs)),
+    );
+    final above = await line();
+    expect([above.top, above.height], [bar.top, 2.0]);
+    final below = await line(-3);
+    expect([below.bottom, below.height], [bar.bottom, 3.0]);
+  });
+
+  testWidgets('the bar has a name for screen readers', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      buildTestApp(
+        RefractionEditorTabs(
+          semanticLabel: 'Open files',
+          tabs: const [EditorTabData(id: 't1', label: 'File 1')],
+          activeId: 't1',
+          onSelect: (_) {},
+        ),
+      ),
+    );
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Open files')),
+      isSemantics(role: SemanticsRole.tabBar, label: 'Open files'),
+    );
+    handle.dispose();
+  });
+
+  testWidgets('a tab takes the time its style says', (tester) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        const _Files(
+          style: RefractionEditorTabsStyle(duration: Duration(seconds: 3)),
+        ),
+      ),
+    );
+    expect(
+      tester
+          .widgetList<AnimatedContainer>(find.byType(AnimatedContainer))
+          .map((widget) => widget.duration)
+          .toSet(),
+      {const Duration(seconds: 3)},
+    );
+  });
+
   testWidgets('it is as wide as its tabs where the room has no end', (
     tester,
   ) async {

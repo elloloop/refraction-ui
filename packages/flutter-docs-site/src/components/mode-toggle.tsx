@@ -1,7 +1,7 @@
 'use client'
 
 import { useTheme } from '@refraction-ui/react-theme'
-import { THEMES, DEFAULT_THEME, type ThemeDefinition } from '@refraction-ui/tailwind-config'
+import { THEMES, DEFAULT_THEME, getDepthVariables, type ThemeDefinition } from '@refraction-ui/tailwind-config'
 
 const PRESET_STORAGE_KEY = 'rfr-theme-preset'
 
@@ -14,7 +14,7 @@ const modes: { value: Mode; label: string }[] = [
 ]
 
 /**
- * Re-apply the current theme preset's color variables for the given resolved mode.
+ * Re-apply the current theme preset's colors and shadows for the given resolved mode.
  * This ensures that when light/dark toggles, the correct color palette from the
  * active theme preset is written to the document root.
  */
@@ -26,8 +26,7 @@ function applyPresetColors(resolvedMode: 'light' | 'dark') {
   if (!theme) return
 
   const root = document.documentElement
-  const colors = resolvedMode === 'dark' ? theme.colors.dark : theme.colors.light
-  for (const [key, value] of Object.entries(colors)) {
+  for (const [key, value] of Object.entries({ ...theme.colors[resolvedMode], ...getDepthVariables(theme, resolvedMode) })) {
     root.style.setProperty(key, value)
   }
 }

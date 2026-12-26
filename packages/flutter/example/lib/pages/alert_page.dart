@@ -52,6 +52,12 @@ class AlertPage extends StatelessWidget {
                 description: "Your changes have been saved.",
                 variant: RefractionAlertVariant.success,
               ),
+              const SizedBox(height: 16),
+              RefractionAlert(
+                title: "New version",
+                description: "Reload the page to use it.",
+                variant: RefractionAlertVariant.info,
+              ),
               const SizedBox(height: 48),
               Text(
                 "Callout Component",

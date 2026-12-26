@@ -1,7 +1,8 @@
 import * as React from 'react'
 import {
+  addFloatingReaction,
   createFloatingReactions,
-  laneOffsetPercent,
+  laneLeft,
   REACTION_LIFETIME_MS,
   floatingReactionsVariants,
   floatingReactionItemClass,
@@ -65,12 +66,11 @@ export const FloatingReactions = React.forwardRef<
         {floatingReactionsStyles}
       </style>
       {reactions.map((reaction) => {
-        const left = laneOffsetPercent(reaction.lane ?? 0, lanes)
         return (
           <React.Fragment key={reaction.id}>
             <span
               className={floatingReactionItemClass}
-              style={{ left: `${left}%` }}
+              style={{ left: laneLeft(reaction.lane, lanes) }}
               aria-hidden="true"
               {...itemDataAttributes}
             >
@@ -89,8 +89,11 @@ export const FloatingReactions = React.forwardRef<
 // ---------------------------------------------------------------------------
 
 export interface ReactionBurstProps {
+  /** The emoji to draw. */
   emoji: string
+  /** The lane it stands in, counted from 0 at the left. */
   lane?: number
+  /** How many lanes its parent is divided into. */
   lanes?: number
 }
 
@@ -101,11 +104,10 @@ export interface ReactionBurstProps {
  * away.
  */
 export function ReactionBurst({ emoji, lane = 0, lanes = 5 }: ReactionBurstProps) {
-  const left = laneOffsetPercent(lane, lanes)
   return (
     <span
       className={floatingReactionItemClass}
-      style={{ left: `${left}%` }}
+      style={{ left: laneLeft(lane, lanes) }}
       aria-hidden="true"
     >
       {emoji}
@@ -120,8 +122,8 @@ export function ReactionBurst({ emoji, lane = 0, lanes = 5 }: ReactionBurstProps
 export interface UseFloatingReactionsResult {
   reactions: FloatingReaction[]
   /**
-   * Add an emoji reaction. An auto-incrementing id (not Math.random) is
-   * generated internally unless you pass one explicitly.
+   * Send an emoji up its lane. Give it the `id` that your app has for it, and
+   * a reaction that arrives twice is shown once.
    */
   emit: (emoji: string, options?: { id?: string; lane?: number }) => void
   /** Remove all current reactions immediately. */
@@ -148,7 +150,7 @@ export function useFloatingReactions(): UseFloatingReactionsResult {
       const lane = options.lane
 
       const reaction: FloatingReaction = { id, emoji, lane }
-      setReactions((prev) => [...prev, reaction])
+      setReactions((prev) => addFloatingReaction(prev, reaction))
 
       setTimeout(() => {
         setReactions((prev) => prev.filter((r) => r.id !== id))

@@ -55,6 +55,23 @@ describe('EditorStatusBar (SSR)', () => {
     expect(html).not.toContain('Ln 99, Col 99')
   })
 
+  it('has the cursor read out only when somebody asks, and the rest when it changes', () => {
+    const html = render({ line: 17, col: 1, status: 'Saved' })
+    expect(html).toMatch(/<span aria-live="off"[^>]*>Ln 17, Col 1</)
+    expect(html).toMatch(/<span class[^>]*>Saved</)
+  })
+
+  it('keeps a segment of your own quiet with `quiet`', () => {
+    const html = render({
+      segments: [
+        { id: 'words', label: '120 words', quiet: true },
+        { id: 'saved', label: 'Saved', align: 'right' },
+      ],
+    })
+    expect(html).toMatch(/<span aria-live="off"[^>]*>120 words</)
+    expect(html.match(/aria-live="off"/g)).toHaveLength(1)
+  })
+
   it('renders with no segments without crashing', () => {
     const html = render({})
     expect(html).toContain('role="status"')

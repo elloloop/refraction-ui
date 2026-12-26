@@ -5,6 +5,7 @@ import { readDocsPage, type DocsPage, type PropsTable } from './docs-page.js'
 import { createProgram } from './program.js'
 import { readExports, type ReadExport } from './components.js'
 import { readsOf } from './reads.js'
+import { settingsOf } from './settings.js'
 import { readTokens, type ColorScale } from './tokens.js'
 
 export interface GenerateOptions {
@@ -24,7 +25,7 @@ export interface GenerateOptions {
 }
 
 /** Docs folders that are not named after the package they document. */
-const PACKAGE_OF_PAGE: Record<string, string> = { 'sidebar-component': 'sidebar', 'rich-editor': 'code-editor' }
+const PACKAGE_OF_PAGE: Record<string, string> = { 'sidebar-component': 'sidebar' }
 const PAGE_OF_PACKAGE = new Map(Object.entries(PACKAGE_OF_PAGE).map(([page, name]) => [name, page]))
 /** The docs folder that documents a component. */
 export function pageFolder(id: string): string {
@@ -63,8 +64,10 @@ export function generateCatalog(options: GenerateOptions): Catalog {
     const pageFile = join(folder, 'page.tsx')
     const page = existsSync(pageFile) ? readDocsPage(readFileSync(pageFile, 'utf8'), framework) : undefined
     if (page) applyDocs(parts, types, page)
-    const reads = readsOf(options.codeOf(origin))
-    const component = { ...toComponent(id, parts, [...types.values()], page, folder, options.docsUrl), ...(reads.length ? { reads } : {}) }
+    const code = options.codeOf(origin)
+    const reads = readsOf(code)
+    const settings = settingsOf(code)
+    const component = { ...toComponent(id, parts, [...types.values()], page, folder, options.docsUrl), ...(reads.length ? { reads } : {}), ...(settings.length ? { settings } : {}) }
     // The examples are React code, and only the React package can draw them.
     return framework === 'react' ? component : { ...component, examples: [] }
   })

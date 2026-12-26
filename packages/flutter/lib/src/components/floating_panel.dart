@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
+import '../internal/announce.dart';
+import '../internal/focus_ring.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'icon_button.dart';
@@ -85,6 +87,9 @@ class RefractionFloatingPanelStyle
   /// The fill under the body.
   final Color? background;
 
+  /// The text of the header and of the body.
+  final Color? foreground;
+
   /// The outline, and the line under the header.
   final Color? borderColor;
 
@@ -109,15 +114,26 @@ class RefractionFloatingPanelStyle
   /// The dots of the drag handle.
   final Color? handleColor;
 
-  /// The fill of the drag handle under the pointer.
+  /// The dots under the pointer and while dragged.
+  final Color? handleHoverColor;
+
+  /// The fill of the drag handle under the pointer and while dragged.
   final Color? handleHoverBackground;
+
+  /// The corners of that fill, a button's unless said otherwise.
+  final BorderRadius? handleBorderRadius;
 
   /// The ring in the drag handle that has the focus.
   final Color? focusRingColor;
 
+  /// How long it glides into its corner, 200 ms unless said otherwise. With
+  /// animations turned off it is there at once.
+  final Duration? duration;
+
   /// Creates a style. Everything is optional.
   const RefractionFloatingPanelStyle({
     this.background,
+    this.foreground,
     this.borderColor,
     this.borderWidth,
     this.borderRadius,
@@ -126,8 +142,11 @@ class RefractionFloatingPanelStyle
     this.headerStyle,
     this.bodyStyle,
     this.handleColor,
+    this.handleHoverColor,
     this.handleHoverBackground,
+    this.handleBorderRadius,
     this.focusRingColor,
+    this.duration,
   });
 
   @override
@@ -135,6 +154,7 @@ class RefractionFloatingPanelStyle
     if (other == null) return this;
     return RefractionFloatingPanelStyle(
       background: background ?? other.background,
+      foreground: foreground ?? other.foreground,
       borderColor: borderColor ?? other.borderColor,
       borderWidth: borderWidth ?? other.borderWidth,
       borderRadius: borderRadius ?? other.borderRadius,
@@ -143,9 +163,12 @@ class RefractionFloatingPanelStyle
       headerStyle: other.headerStyle?.merge(headerStyle) ?? headerStyle,
       bodyStyle: other.bodyStyle?.merge(bodyStyle) ?? bodyStyle,
       handleColor: handleColor ?? other.handleColor,
+      handleHoverColor: handleHoverColor ?? other.handleHoverColor,
       handleHoverBackground:
           handleHoverBackground ?? other.handleHoverBackground,
+      handleBorderRadius: handleBorderRadius ?? other.handleBorderRadius,
       focusRingColor: focusRingColor ?? other.focusRingColor,
+      duration: duration ?? other.duration,
     );
   }
 }
@@ -237,8 +260,12 @@ class RefractionFloatingPanel extends StatefulWidget {
 }
 
 class _RefractionFloatingPanelState extends State<RefractionFloatingPanel> {
-  /// How far the fill of the handle stays from the edge of the header.
-  static const double _handleInset = 6;
+  /// The square that a finger can grab.
+  static const double _handleSize = 44;
+
+  /// How far the fill of the handle, and the button at the other end, stay
+  /// from the edge of the header.
+  static const double _inset = 6;
 
   final _panel = GlobalKey();
   late RefractionFloatingPanelCorner _ownCorner = widget.defaultCorner;
@@ -261,17 +288,13 @@ class _RefractionFloatingPanelState extends State<RefractionFloatingPanel> {
   void didUpdateWidget(RefractionFloatingPanel old) {
     super.didUpdateWidget(old);
     final before = old.corner ?? _ownCorner;
-    if (_corner != before) _announce(_corner);
+    if (_corner != before) _sayMoved(_corner);
   }
 
-  void _announce(RefractionFloatingPanelCorner corner) {
+  void _sayMoved(RefractionFloatingPanelCorner corner) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      SemanticsService.sendAnnouncement(
-        View.of(context),
-        widget.messages.moved(widget.messages.corner(corner)),
-        Directionality.of(context),
-      );
+      announce(context, widget.messages.moved(widget.messages.corner(corner)));
     });
   }
 
@@ -280,7 +303,7 @@ class _RefractionFloatingPanelState extends State<RefractionFloatingPanel> {
     // A kept corner is the owner's to change; it is said once it has.
     if (widget.corner == null) {
       setState(() => _ownCorner = corner);
-      _announce(corner);
+      _sayMoved(corner);
     }
     widget.onCornerChanged?.call(corner);
   }
@@ -354,8 +377,7 @@ class _RefractionFloatingPanelState extends State<RefractionFloatingPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    final theme = context.refractionTheme;
+    final style = RefractionComponentStyle.resolve(context, widget.style);
     return SafeArea(
       minimum: EdgeInsets.all(widget.margin),
       child: LayoutBuilder(
@@ -364,26 +386,29 @@ class _RefractionFloatingPanelState extends State<RefractionFloatingPanel> {
           return AnimatedAlign(
             alignment: _dragged ?? _corner._alignment,
             // A drag follows the pointer at once.
-            duration: _dragged != null || still
+            duration: _dragged != null
                 ? Duration.zero
-                : theme.motionDuration,
-            curve: theme.motionCurve,
-            child: _window(context),
+                : motionOf(
+                    context,
+                    style?.duration ?? const Duration(milliseconds: 200),
+                  ),
+            curve: context.refractionTheme.motionCurve,
+            child: _window(context, style),
           );
         },
       ),
     );
   }
 
-  Widget _window(BuildContext context) {
+  Widget _window(BuildContext context, RefractionFloatingPanelStyle? style) {
     final theme = context.refractionTheme;
     final colors = theme.colors;
     final messages = widget.messages;
     final collapsed = _collapsed;
-    final style = RefractionComponentStyle.resolve(context, widget.style);
     final type = theme.resolvedTypography;
-    final radius = style?.borderRadius ?? BorderRadius.circular(theme.radiusMd);
-    final shadow = style?.shadow ?? theme.elevationLg;
+    final text = style?.foreground ?? colors.cardForeground;
+    final radius = style?.borderRadius ?? BorderRadius.circular(theme.radiusLg);
+    final shadow = style?.shadow ?? theme.dialogShadow;
     final outline = style?.borderWidth ?? theme.borderWidth;
     final line = outline == 0
         ? BorderSide.none
@@ -415,7 +440,6 @@ class _RefractionFloatingPanelState extends State<RefractionFloatingPanel> {
                 ColoredBox(
                   color: style?.headerBackground ?? Colors.transparent,
                   child: Row(
-                    spacing: theme.spacingXs,
                     children: [
                       _handle(context, style),
                       Expanded(
@@ -423,7 +447,7 @@ class _RefractionFloatingPanelState extends State<RefractionFloatingPanel> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: type.label
-                              .copyWith(color: colors.foreground)
+                              .copyWith(color: text)
                               .merge(style?.headerStyle),
                           child: widget.header ?? const SizedBox.shrink(),
                         ),
@@ -439,9 +463,11 @@ class _RefractionFloatingPanelState extends State<RefractionFloatingPanel> {
                           label: collapsed
                               ? messages.expand
                               : messages.collapse,
+                          size: RefractionIconButtonSize.sm,
                           onPressed: _toggle,
                         ),
                       ),
+                      const SizedBox(width: _inset),
                     ],
                   ),
                 ),
@@ -455,7 +481,7 @@ class _RefractionFloatingPanelState extends State<RefractionFloatingPanel> {
                         primary: false,
                         child: DefaultTextStyle.merge(
                           style: type.body
-                              .copyWith(color: colors.cardForeground)
+                              .copyWith(color: text)
                               .merge(style?.bodyStyle),
                           child: widget.child,
                         ),
@@ -475,6 +501,9 @@ class _RefractionFloatingPanelState extends State<RefractionFloatingPanel> {
     final theme = context.refractionTheme;
     final colors = theme.colors;
     final messages = widget.messages;
+    final active = _handleHovered || _dragged != null;
+    final corners =
+        style?.handleBorderRadius ?? BorderRadius.circular(theme.buttonRadius);
     return Semantics(
       button: true,
       label: messages.handle,
@@ -489,49 +518,55 @@ class _RefractionFloatingPanelState extends State<RefractionFloatingPanel> {
                 _moveTo(corner),
       },
       child: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        includeSemantics: false,
         onKeyEvent: _onKey,
-        onFocusChange: (focused) => setState(() => _handleFocused = focused),
         child: MouseRegion(
           cursor: _dragged == null
               ? SystemMouseCursors.grab
               : SystemMouseCursors.grabbing,
           onEnter: (_) => setState(() => _handleHovered = true),
           onExit: (_) => setState(() => _handleHovered = false),
-          child: Builder(
-            builder: (context) => GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              dragStartBehavior: DragStartBehavior.down,
-              onTap: Focus.of(context).requestFocus,
-              onPanStart: _dragStart,
-              onPanUpdate: _dragUpdate,
-              onPanEnd: (_) => _dragEnd(),
-              // A gesture that is taken away leaves the panel where it was.
-              onPanCancel: () => setState(() => _dragged = null),
-              child: Container(
-                width: theme.controlHeightLg - 2 * _handleInset,
-                height: theme.controlHeightLg - 2 * _handleInset,
-                margin: const EdgeInsets.all(_handleInset),
-                decoration: BoxDecoration(
-                  color: _handleHovered || _dragged != null
-                      ? style?.handleHoverBackground ??
-                            colors.foreground.withValues(alpha: 0.06)
-                      : null,
-                  borderRadius: BorderRadius.circular(theme.radiusSm),
-                ),
-                foregroundDecoration: BoxDecoration(
-                  border: _handleFocused
-                      ? Border.all(
-                          color: style?.focusRingColor ?? colors.ring,
-                          width: theme.focusRingWidth,
-                        )
-                      : null,
-                  borderRadius: BorderRadius.circular(theme.radiusSm),
-                ),
-                child: ExcludeSemantics(
-                  child: Icon(
-                    Icons.drag_indicator,
-                    size: 18,
-                    color: style?.handleColor ?? colors.mutedForeground,
+          child: FocusableActionDetector(
+            mouseCursor: MouseCursor.defer,
+            onShowFocusHighlight: (shown) =>
+                setState(() => _handleFocused = shown),
+            child: Builder(
+              builder: (context) => GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                dragStartBehavior: DragStartBehavior.down,
+                onTap: Focus.of(context).requestFocus,
+                onPanStart: _dragStart,
+                onPanUpdate: _dragUpdate,
+                onPanEnd: (_) => _dragEnd(),
+                // A gesture that is taken away leaves the panel where it was.
+                onPanCancel: () => setState(() => _dragged = null),
+                child: Container(
+                  width: _handleSize - 2 * _inset,
+                  height: _handleSize - 2 * _inset,
+                  margin: const EdgeInsets.all(_inset),
+                  decoration: BoxDecoration(
+                    color: active
+                        ? style?.handleHoverBackground ?? colors.accent
+                        : null,
+                    borderRadius: corners,
+                  ),
+                  foregroundDecoration: focusRing(
+                    shown: _handleFocused,
+                    color: style?.focusRingColor ?? colors.ring,
+                    width: theme.focusRingWidth,
+                    borderRadius: corners,
+                    gap: 0,
+                  ),
+                  child: ExcludeSemantics(
+                    child: Icon(
+                      Icons.drag_indicator,
+                      size: 16,
+                      color: active
+                          ? style?.handleHoverColor ?? colors.accentForeground
+                          : style?.handleColor ?? colors.mutedForeground,
+                    ),
                   ),
                 ),
               ),

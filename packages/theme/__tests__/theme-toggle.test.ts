@@ -53,4 +53,10 @@ describe('themeModeForKey', () => {
   ] as const)('from %s, %s chooses %s', (mode, key, next) => {
     expect(themeModeForKey(mode, key)).toBe(next)
   })
+
+  it('goes the way an arrow points where the text runs from right to left', () => {
+    expect(themeModeForKey('light', 'ArrowLeft', { rtl: true })).toBe('dark')
+    expect(themeModeForKey('light', 'ArrowRight', { rtl: true })).toBe('system')
+    expect(themeModeForKey('light', 'ArrowDown', { rtl: true })).toBe('dark')
+  })
 })

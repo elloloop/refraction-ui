@@ -1,6 +1,7 @@
 import * as React from 'react'
 import {
   createPreCallLobby,
+  getDevicePrompt,
   micLevelToBars,
   preCallLobbyVariants,
   preCallCameraVariants,
@@ -87,9 +88,15 @@ function DevicePicker({
         <select
           className={preCallDeviceSelectClass}
           value={selected}
+          defaultValue={selected === undefined ? '' : undefined}
           onChange={(e) => onDeviceChange?.(kind, e.target.value)}
           data-testid={`${kind}-select`}
         >
+          {selected === undefined && (
+            <option value="" disabled hidden>
+              {getDevicePrompt(kind)}
+            </option>
+          )}
           {devices.map((d) => (
             <option key={d.id} value={d.id}>
               {d.label}

@@ -1,5 +1,8 @@
+// The widget is kept for apps that have it.
+// ignore_for_file: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+
 import '../dev_tools/preview_canvas.dart';
 
 class ChatInputPage extends StatefulWidget {
@@ -23,14 +26,13 @@ class _ChatInputPageState extends State<ChatInputPage> {
     final colors = RefractionTheme.of(context).colors;
     return PreviewCanvas(
       title: "Chat Input",
-      description:
-          "A highly capable, auto-expanding textbox identical in UX to AI chat interfaces.",
+      description: "A field that grows with its text. New code uses the Composer, which does the same and more.",
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 800),
           child: RefractionRichChatInput(
             controller: _controller,
-            placeholder: "Message ChatGPT...",
+            placeholder: "Send a message...",
             prefixIcon: IconButton(
               onPressed: () {},
               icon: Icon(

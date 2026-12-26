@@ -27,8 +27,15 @@ export function initCharts() {
     let active: number | null = null
     let liveRegion: LiveRegion | undefined
 
+    // A finger does not leave the chart as a mouse does: it touches something else.
+    const letGo = (event: Event) => {
+      if (!svg.contains(event.target as Node)) look(null)
+    }
+
     function look(index: number | null) {
       active = index
+      if (index === null) document.removeEventListener('pointerdown', letGo)
+      else document.addEventListener('pointerdown', letGo)
       const mark = index === null ? undefined : chartMarks(svg)[index]
       tooltip.innerHTML = mark ? drawTooltip(readMark(mark), fit, dimensions.margin) : ''
     }
@@ -62,6 +69,8 @@ export function initCharts() {
     svg.addEventListener('mouseleave', () => look(null))
     svg.addEventListener('blur', () => look(null))
     svg.addEventListener('keydown', (event) => {
+      // With one of these a key is the browser's: Alt and an arrow go back a page.
+      if (event.altKey || event.ctrlKey || event.metaKey) return
       const marks = chartMarks(svg)
       const next = nextMark(active, event.key, marks.length)
       if (next === active) return

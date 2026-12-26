@@ -22,6 +22,10 @@ export interface DiffFile {
   diff?: string
   /** Old path for renamed files */
   oldPath?: string
+  /** The file before the change; a viewer that is given no text of its own shows it */
+  original?: string
+  /** The file after the change */
+  modified?: string
 }
 
 export interface DiffViewerProps {

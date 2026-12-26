@@ -1,7 +1,7 @@
 import { buttonVariants } from '@refraction-ui/button'
 import { cn, cva } from '@refraction-ui/shared'
 import type { TokenContract } from '@refraction-ui/shared'
-import { stepIndicatorVariants } from '@refraction-ui/steps'
+import { stepIndicatorVariants, stepTriggerVariants } from '@refraction-ui/steps'
 
 /** Every custom property a wizard reads. A brand sets any of them; each falls back to the theme's tokens. Its buttons read Button's own. */
 export const wizardTokens: TokenContract = {
@@ -24,8 +24,10 @@ export const wizardTokens: TokenContract = {
     'indicator-fg-current': { variable: '--rfr-wizard-indicator-fg-current', fallback: 'hsl(var(--primary-text,var(--primary)))', description: 'Number in the indicator, current' },
     'indicator-border-current': { variable: '--rfr-wizard-indicator-border-current', fallback: 'hsl(var(--primary))', description: 'Outline of the indicator, current' },
     'indicator-bg-complete': { variable: '--rfr-wizard-indicator-bg-complete', fallback: 'hsl(var(--primary))', description: 'Fill of the indicator, complete' },
+    'indicator-bg-complete-hover': { variable: '--rfr-wizard-indicator-bg-complete-hover', fallback: 'hsl(var(--primary)/0.9)', description: 'Fill of the indicator under the pointer, complete, where the step can be opened' },
     'indicator-fg-complete': { variable: '--rfr-wizard-indicator-fg-complete', fallback: 'hsl(var(--primary-foreground))', description: 'Check mark in the indicator, complete' },
     'indicator-border-complete': { variable: '--rfr-wizard-indicator-border-complete', fallback: 'hsl(var(--primary))', description: 'Outline of the indicator, complete' },
+    ring: { variable: '--rfr-wizard-ring', fallback: 'hsl(var(--ring))', description: 'Focus outline around the indicator of a step that can be opened' },
     'connector-width': { variable: '--rfr-wizard-connector-width', fallback: '2px', description: 'Thickness of the line between two steps' },
     'connector-gap': { variable: '--rfr-wizard-connector-gap', fallback: '0.375rem', description: 'Room between the line and an indicator' },
     'connector-bg': { variable: '--rfr-wizard-connector-bg', fallback: 'hsl(var(--border))', description: 'Line to the next step' },
@@ -71,7 +73,8 @@ export const wizardRailVariants = cva({
   variants: {
     orientation: {
       vertical: 'max-w-[min(100%,var(--rfr-wizard-rail-width,16rem))] flex-col',
-      horizontal: 'w-full flex-row items-start overflow-x-auto',
+      // What scrolls is cut at its edge: the room there is for a focus outline.
+      horizontal: '-m-1 w-[calc(100%+0.5rem)] flex-row items-start overflow-x-auto p-1',
     },
   },
   defaultVariants: {
@@ -88,7 +91,7 @@ export const wizardStepItemVariants = cva({
   variants: {
     orientation: {
       vertical: 'min-h-[calc(var(--rfr-wizard-indicator-size,2rem)+var(--rfr-wizard-step-gap,2.25rem))] flex-row gap-3 last:min-h-0',
-      horizontal: 'min-w-[var(--rfr-wizard-step-min-width,5.5rem)] flex-1 flex-col items-center gap-2 px-1 text-center',
+      horizontal: 'min-w-[var(--rfr-wizard-step-min-width,5.5rem)] flex-1 flex-col items-center gap-3 px-2 text-center',
     },
     status: {
       complete: '',
@@ -104,11 +107,11 @@ export const wizardStepItemVariants = cva({
 
 // The indicator of Steps, in the wizard's own properties.
 const indicatorLook = cva({
-  base: '[--rfr-steps-indicator-size:var(--rfr-wizard-indicator-size,2rem)] [--rfr-steps-indicator-radius:var(--rfr-wizard-indicator-radius,var(--radius-pill,9999px))] [--rfr-steps-indicator-border-width:var(--rfr-wizard-indicator-border-width,max(2px,var(--border-width,1px)))] [--rfr-steps-indicator-font-size:var(--rfr-wizard-indicator-font-size,var(--font-size-sm,0.875rem))] [--rfr-steps-indicator-font-weight:var(--rfr-wizard-indicator-font-weight,600)]',
+  base: '[--rfr-steps-indicator-size:var(--rfr-wizard-indicator-size,2rem)] [--rfr-steps-indicator-radius:var(--rfr-wizard-indicator-radius,var(--radius-pill,9999px))] [--rfr-steps-indicator-border-width:var(--rfr-wizard-indicator-border-width,max(2px,var(--border-width,1px)))] [--rfr-steps-indicator-font-size:var(--rfr-wizard-indicator-font-size,var(--font-size-sm,0.875rem))] [--rfr-steps-indicator-font-weight:var(--rfr-wizard-indicator-font-weight,600)] [--rfr-steps-ring:var(--rfr-wizard-ring,hsl(var(--ring)))]',
   variants: {
     status: {
-      complete: '[--rfr-steps-indicator-border-completed:var(--rfr-wizard-indicator-border-complete,hsl(var(--primary)))] [--rfr-steps-indicator-bg-completed:var(--rfr-wizard-indicator-bg-complete,hsl(var(--primary)))] [--rfr-steps-indicator-fg-completed:var(--rfr-wizard-indicator-fg-complete,hsl(var(--primary-foreground)))]',
-      current: '[--rfr-steps-indicator-border-active:var(--rfr-wizard-indicator-border-current,hsl(var(--primary)))] [--rfr-steps-indicator-bg-active:var(--rfr-wizard-indicator-bg-current,transparent)] [--rfr-steps-indicator-fg-active:var(--rfr-wizard-indicator-fg-current,hsl(var(--primary-text,var(--primary))))]',
+      complete: '[--rfr-steps-indicator-border-completed:var(--rfr-wizard-indicator-border-complete,hsl(var(--primary)))] [--rfr-steps-indicator-bg-completed:var(--rfr-wizard-indicator-bg-complete,hsl(var(--primary)))] [--rfr-steps-indicator-bg-completed-hover:var(--rfr-wizard-indicator-bg-complete-hover,hsl(var(--primary)/0.9))] [--rfr-steps-indicator-fg-completed:var(--rfr-wizard-indicator-fg-complete,hsl(var(--primary-foreground)))]',
+      current: '[--rfr-steps-indicator-border-active:var(--rfr-wizard-indicator-border-current,hsl(var(--primary)))] [--rfr-steps-indicator-bg-active:var(--rfr-wizard-indicator-bg-current,transparent)] [--rfr-steps-indicator-bg-hover:var(--rfr-wizard-indicator-bg-current,transparent)] [--rfr-steps-indicator-fg-active:var(--rfr-wizard-indicator-fg-current,hsl(var(--primary-text,var(--primary))))]',
       upcoming: '[--rfr-steps-indicator-border:var(--rfr-wizard-indicator-border,hsl(var(--input)))] [--rfr-steps-indicator-bg:var(--rfr-wizard-indicator-bg,transparent)] [--rfr-steps-indicator-fg:var(--rfr-wizard-indicator-fg,hsl(var(--muted-foreground)))]',
     },
   },
@@ -150,9 +153,18 @@ export const wizardStepLabelVariants = cva({
   },
 })
 
+/**
+ * The button in the label of a step that can be opened. It looks like the label
+ * and reaches over the whole step. The current step keeps its button, and with it
+ * the focus of whoever just opened it, but a press does nothing.
+ */
+export const wizardStepTriggerVariants = cva({
+  base: `${stepTriggerVariants()} aria-[current=step]:cursor-default`,
+})
+
 /** "(Optional)" sub-label shown beneath the step label. */
 export const wizardStepOptionalClass =
-  'text-[length:var(--rfr-wizard-optional-font-size,var(--font-size-xs,0.75rem))] leading-4 text-[color:var(--rfr-wizard-optional-fg,hsl(var(--muted-foreground)))]'
+  'mt-0.5 text-[length:var(--rfr-wizard-optional-font-size,var(--font-size-xs,0.75rem))] leading-4 text-[color:var(--rfr-wizard-optional-fg,hsl(var(--muted-foreground)))]'
 
 /**
  * The connector line drawn between two adjacent step indicators.

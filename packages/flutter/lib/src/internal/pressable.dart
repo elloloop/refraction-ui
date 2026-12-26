@@ -4,8 +4,11 @@ import 'package:flutter/widgets.dart';
 import 'press_actions.dart';
 
 /// Draws a pressable area for its state now.
-typedef PressableBuilder =
-    Widget Function(BuildContext context, bool hovered, bool focused);
+typedef PressableBuilder = Widget Function(
+  BuildContext context,
+  bool hovered,
+  bool focused,
+);
 
 /// Tells an owner when a press begins and ends, at a time when the owner may
 /// rebuild.
@@ -36,6 +39,10 @@ class Pressable extends StatefulWidget {
   /// What a press does. Without it the area is disabled.
   final VoidCallback? onPressed;
 
+  /// Whether it waits for what a press began. It takes no other press, but the
+  /// focus stays on it.
+  final bool busy;
+
   /// Whether a press opens another place: a screen reader then says "link",
   /// not "button".
   final bool link;
@@ -46,6 +53,9 @@ class Pressable extends StatefulWidget {
   /// Holds the area's focus, for an owner that moves it.
   final FocusNode? focusNode;
 
+  /// Told when the keyboard's focus ring shows and goes.
+  final ValueChanged<bool>? onFocusShown;
+
   /// Told when a press begins and ends, for a look of its own.
   final ValueChanged<bool>? onPressedChanged;
 
@@ -55,9 +65,11 @@ class Pressable extends StatefulWidget {
     super.key,
     required this.onPressed,
     required this.builder,
+    this.busy = false,
     this.link = false,
     this.semanticHint,
     this.focusNode,
+    this.onFocusShown,
     this.onPressedChanged,
   });
 
@@ -74,8 +86,9 @@ class _PressableState extends State<Pressable> with PressReport {
 
   @override
   Widget build(BuildContext context) {
-    final onPressed = widget.onPressed;
+    final onPressed = widget.busy ? null : widget.onPressed;
     final enabled = onPressed != null;
+    final focusable = enabled || widget.busy;
     final reports = enabled && onPressedChanged != null;
     return MergeSemantics(
       child: Semantics(
@@ -90,10 +103,13 @@ class _PressableState extends State<Pressable> with PressReport {
           onEnter: (_) => setState(() => _hovered = true),
           onExit: (_) => setState(() => _hovered = false),
           child: FocusableActionDetector(
-            enabled: enabled,
+            enabled: focusable,
             focusNode: widget.focusNode,
             mouseCursor: MouseCursor.defer,
-            onShowFocusHighlight: (shown) => setState(() => _focused = shown),
+            onShowFocusHighlight: (shown) {
+              setState(() => _focused = shown);
+              widget.onFocusShown?.call(shown);
+            },
             actions: pressActions(onPressed),
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
@@ -104,7 +120,7 @@ class _PressableState extends State<Pressable> with PressReport {
               child: widget.builder(
                 context,
                 enabled && _hovered,
-                enabled && _focused,
+                focusable && _focused,
               ),
             ),
           ),

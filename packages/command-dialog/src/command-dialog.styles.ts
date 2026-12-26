@@ -93,7 +93,7 @@ export const commandDialogItemIconClass =
  * they are while the next ones load.
  */
 export const commandDialogLoadingClass =
-  'flex shrink-0 items-center gap-[var(--rfr-menu-item-gap,0.5rem)] pr-[calc(var(--rfr-menu-padding-x,0.25rem)_+_var(--rfr-menu-item-padding-x,0.5rem))] text-[length:var(--rfr-command-dialog-status-font-size,var(--font-size-xs,0.75rem))] leading-4 text-[color:var(--rfr-command-dialog-status-fg,hsl(var(--muted-foreground)))]'
+  'flex shrink-0 items-center gap-[var(--rfr-menu-item-gap,0.5rem)] pe-[calc(var(--rfr-menu-padding-x,0.25rem)_+_var(--rfr-menu-item-padding-x,0.5rem))] text-[length:var(--rfr-command-dialog-status-font-size,var(--font-size-xs,0.75rem))] leading-4 text-[color:var(--rfr-command-dialog-status-fg,hsl(var(--muted-foreground)))]'
 
 /** Spinner beside the status; stops spinning under reduced motion. */
 export const commandDialogSpinnerClass =

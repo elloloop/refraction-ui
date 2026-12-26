@@ -130,7 +130,8 @@ const advancedCategories: Category[] = [
     title: 'Transparency & Glass',
     description: 'Controls for overlay darkness, blur effects, and glassmorphism.',
     vars: [
-      { name: '--overlay-opacity', controls: 'Backdrop overlay darkness (dialogs, drawers)', accepts: '0-1', defaultValue: '0.5' },
+      { name: '--overlay', controls: 'Color of the shade behind dialogs and drawers', accepts: 'HSL value', defaultValue: '240 10% 10% (dark: 240 10% 4%)' },
+      { name: '--overlay-opacity', controls: 'Backdrop overlay darkness (dialogs, drawers)', accepts: '0-1', defaultValue: '0.5 (dark: 0.65)' },
       { name: '--backdrop-blur', controls: 'Backdrop blur amount', accepts: 'px value', defaultValue: '8px' },
       { name: '--glass-bg', controls: 'Glass effect background color', accepts: 'rgba() value', defaultValue: 'rgba(252, 252, 253, 0.8)' },
     ],

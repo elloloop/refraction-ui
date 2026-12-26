@@ -23,3 +23,13 @@ describe('checklistTokens', () => {
     expect(classes).toContain(`var(${token.variable},${token.fallback.replaceAll(' ', '_')})`)
   })
 })
+
+describe('checklistItemVariants', () => {
+  it('has its focus ring inside the row, where no list cuts it off', () => {
+    expect(checklistItemVariants()).toContain('focus-visible:[outline-offset:-2px]')
+  })
+
+  it('starts where text starts, in either direction', () => {
+    expect(checklistItemVariants()).toMatch(/(^| )text-start( |$)/)
+  })
+})

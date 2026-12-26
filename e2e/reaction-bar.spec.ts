@@ -75,7 +75,7 @@ test('who reacted, the overflow and the picker work by pointer and keyboard', as
   const search = example.getByRole('searchbox', { name: 'Search emojis' })
   await clickUntil(add, () => expect(search).toBeFocused({ timeout: 1_000 }))
   await search.fill('fire')
-  const fire = example.getByRole('button', { name: 'fire 🔥', exact: true })
+  const fire = example.getByRole('button', { name: 'fire', exact: true })
   await fire.scrollIntoViewIfNeeded()
   await fire.click()
   await expect(search).toHaveCount(0)

@@ -1,13 +1,33 @@
 import 'package:flutter/material.dart';
+
 import '../internal/choice_area.dart';
+import '../internal/corrected_style.dart';
 import '../internal/focus_ring.dart';
 import '../internal/touch_area.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'field.dart';
 
+/// The size of a [RefractionSwitch].
+enum RefractionSwitchSize {
+  /// 28 by 16 pixels.
+  sm(Size(28, 16)),
+
+  /// 36 by 20 pixels.
+  defaultSize(Size(36, 20)),
+
+  /// 44 by 24 pixels.
+  lg(Size(44, 24));
+
+  const RefractionSwitchSize(this.dimensions);
+
+  /// The width and height of the track.
+  final Size dimensions;
+}
+
 /// The look of a [RefractionSwitch], down to the pixel. What a field leaves
-/// out comes from the theme's tokens.
+/// out comes from the theme's tokens. [sizes] corrects single sizes, and wins
+/// over the fields beside it.
 class RefractionSwitchStyle
     extends RefractionComponentStyle<RefractionSwitchStyle> {
   /// The track while the switch is off.
@@ -49,6 +69,15 @@ class RefractionSwitchStyle
   /// The room between the thumb and the edge of the track.
   final double? gap;
 
+  /// How long the thumb takes to move, and a color to change.
+  final Duration? duration;
+
+  /// The opacity while disabled.
+  final double? disabledOpacity;
+
+  /// Corrections for single sizes.
+  final Map<RefractionSwitchSize, RefractionSwitchStyle> sizes;
+
   /// Creates a style. Everything is optional.
   const RefractionSwitchStyle({
     this.trackColor,
@@ -63,6 +92,9 @@ class RefractionSwitchStyle
     this.width,
     this.height,
     this.gap,
+    this.duration,
+    this.disabledOpacity,
+    this.sizes = const {},
   });
 
   @override
@@ -85,8 +117,16 @@ class RefractionSwitchStyle
       width: width ?? other.width,
       height: height ?? other.height,
       gap: gap ?? other.gap,
+      duration: duration ?? other.duration,
+      disabledOpacity: disabledOpacity ?? other.disabledOpacity,
+      sizes: sizes.isEmpty ? other.sizes : sizes,
     );
   }
+
+  /// The style of one switch: its size's corrections, then the fields that hold
+  /// for every size.
+  RefractionSwitchStyle of(RefractionSwitchSize size) =>
+      sizes[size]?.merge(this) ?? this;
 }
 
 /// A compact two-state toggle, themed with [RefractionTheme].
@@ -121,6 +161,9 @@ class RefractionSwitch extends StatelessWidget {
   /// changes to a forbidden symbol on web/desktop, and taps are ignored.
   final bool disabled;
 
+  /// The width and height of the switch.
+  final RefractionSwitchSize size;
+
   /// The look of this one switch, before the theme's own switch style.
   final RefractionSwitchStyle? style;
 
@@ -130,13 +173,14 @@ class RefractionSwitch extends StatelessWidget {
     required this.value,
     this.onChanged,
     this.disabled = false,
+    this.size = RefractionSwitchSize.defaultSize,
     this.style,
   });
 
   @override
   Widget build(BuildContext context) {
     final data = RefractionTheme.of(context).data;
-    final look = RefractionComponentStyle.resolve(context, style);
+    final look = correctedStyle(context, style, (style) => style.of(size));
     final onChanged = this.onChanged;
 
     return TouchArea(
@@ -148,7 +192,9 @@ class RefractionSwitch extends StatelessWidget {
             disabled: disabled,
             onPressed: onChanged == null ? null : () => onChanged(!value),
             builder: (context, hovered, focused) => Opacity(
-              opacity: disabled ? data.disabledOpacity : 1,
+              opacity: disabled
+                  ? look?.disabledOpacity ?? data.disabledOpacity
+                  : 1,
               child: _track(context, look, hovered: hovered, focused: focused),
             ),
           ),
@@ -167,6 +213,7 @@ class RefractionSwitch extends StatelessWidget {
     final colors = data.colors;
     final radius = look?.borderRadius ?? BorderRadius.circular(data.radiusPill);
     final gap = look?.gap ?? 2;
+    final duration = motionOf(context, look?.duration);
     final thumbColor = value
         ? look?.checkedThumbColor ??
               look?.thumbColor ??
@@ -187,10 +234,10 @@ class RefractionSwitch extends StatelessWidget {
         : look?.checkedTrackColor ?? colors.primary;
 
     return AnimatedContainer(
-      duration: motionOf(context),
+      duration: duration,
       curve: data.motionCurve,
-      width: look?.width ?? 36,
-      height: look?.height ?? 20,
+      width: look?.width ?? size.dimensions.width,
+      height: look?.height ?? size.dimensions.height,
       padding: EdgeInsets.all(gap),
       decoration: BoxDecoration(color: value ? on : off, borderRadius: radius),
       foregroundDecoration: focusRing(
@@ -200,7 +247,7 @@ class RefractionSwitch extends StatelessWidget {
         borderRadius: radius,
       ),
       child: AnimatedAlign(
-        duration: motionOf(context),
+        duration: duration,
         curve: data.motionCurve,
         alignment: value
             ? AlignmentDirectional.centerEnd
@@ -208,7 +255,7 @@ class RefractionSwitch extends StatelessWidget {
         child: AspectRatio(
           aspectRatio: 1,
           child: TweenAnimationBuilder<Color?>(
-            duration: motionOf(context),
+            duration: duration,
             curve: data.motionCurve,
             tween: ColorTween(end: thumbColor),
             builder: (context, color, _) => DecoratedBox(

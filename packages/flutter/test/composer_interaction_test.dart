@@ -1,6 +1,7 @@
 // Input-channel contracts: enterText/showKeyboard between edits would hide a
 // disconnected client. These tests deliberately focus once, then keep editing.
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -491,6 +492,65 @@ void main() {
     expect(sent.single.plainText, 'updated message');
     expect(text(tester).text, 'unsent 🙂 draft');
     expectSession(tester);
+  });
+  testWidgets('a banner says that a message is being edited and leaves it', (
+    tester,
+  ) async {
+    final controller = RefractionComposerController();
+    addTearDown(controller.dispose);
+    var cancelled = 0;
+    await mount(
+      tester,
+      RefractionComposer(
+        controller: controller,
+        onSubmit: (_) {},
+        onEditCancel: () => cancelled++,
+      ),
+    );
+    await edit(tester, 'draft');
+    expect(find.text('Editing message'), findsNothing);
+
+    controller.beginEdit(value: 'old message', messageId: 'message-one');
+    await tester.pumpAndSettle();
+    expect(find.text('Editing message'), findsOne);
+    await tester.tap(find.text('Cancel edit'));
+    await tester.pumpAndSettle();
+    expect(find.text('Editing message'), findsNothing);
+    expect(text(tester).text, 'draft');
+    expect(cancelled, 1);
+
+    controller.beginEdit(value: 'old message', messageId: 'message-one');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(TextField));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(cancelled, 2);
+  });
+  testWidgets('the error banner has a Retry button for an app that can', (
+    tester,
+  ) async {
+    final controller = RefractionComposerController()..setError('Not sent');
+    addTearDown(controller.dispose);
+    var retries = 0;
+    await mount(
+      tester,
+      RefractionComposer(controller: controller, onSubmit: (_) {}),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Not sent'), findsOne);
+    expect(find.text('Retry'), findsNothing);
+
+    await mount(
+      tester,
+      RefractionComposer(
+        controller: controller,
+        onSubmit: (_) {},
+        onRetry: () => retries++,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Retry'));
+    expect(retries, 1);
   });
   testWidgets(
     'busy and validation failure retain draft before successful send',

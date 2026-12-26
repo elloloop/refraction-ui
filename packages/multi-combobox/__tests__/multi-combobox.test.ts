@@ -19,6 +19,8 @@ import {
   createMultiCombobox,
   multiComboboxOptionVariants,
   multiComboboxFieldVariants,
+  multiComboboxChipClass,
+  multiComboboxInputClass,
   multiComboboxChipRemoveClass,
   multiComboboxSpinnerClass,
   multiComboboxPopoverClass,
@@ -329,6 +331,14 @@ describe('getMultiComboboxKeyIntent', () => {
     expect(getMultiComboboxKeyIntent('Backspace', { ...open, hasSelection: false })).toBe('none')
   })
 
+  it('leaves the arrows, Home and End to the text while a modifier is held', () => {
+    for (const key of ['ArrowDown', 'ArrowUp', 'Home', 'End']) {
+      expect(getMultiComboboxKeyIntent(key, { ...open, modified: true })).toBe('none')
+      expect(getMultiComboboxKeyIntent(key, { ...closed, modified: true })).toBe('none')
+    }
+    expect(getMultiComboboxKeyIntent('Enter', { ...open, modified: true })).toBe('commit')
+  })
+
   it('ignores other keys', () => {
     expect(getMultiComboboxKeyIntent('a', open)).toBe('none')
     expect(getMultiComboboxKeyIntent('Tab', open)).toBe('none')
@@ -434,6 +444,23 @@ describe('styles', () => {
       'has-[>input:focus-visible]:[outline:2px_solid_var(--rfr-multi-combobox-ring,hsl(var(--ring)))]',
     )
     expect(multiComboboxFieldVariants({ disabled: 'true' })).toContain('cursor-not-allowed')
+  })
+
+  it('keeps the outline of an invalid field under the pointer', () => {
+    expect(multiComboboxFieldVariants()).toContain('hover:[&:not(:has(>input[aria-invalid=true]))]:border-[color:')
+    expect(multiComboboxFieldVariants()).not.toContain(' hover:border-')
+  })
+
+  it('has no left or right, so it turns with right-to-left text', () => {
+    for (const classes of [
+      multiComboboxFieldVariants(),
+      multiComboboxChipClass,
+      multiComboboxInputClass,
+      multiComboboxPopoverClass,
+      multiComboboxOptionVariants(),
+    ]) {
+      expect(classes).not.toMatch(/(^|[\s:])(p[lr]-|m[lr]-|left-|right-|text-left)/)
+    }
   })
 
   it('remove button has a focus-visible ring and an extended 44px hit area', () => {

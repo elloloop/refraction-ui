@@ -2,17 +2,23 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+
 import '../internal/choice_area.dart';
 import '../internal/choice_keys.dart';
+import '../internal/corrected_style.dart';
+import '../internal/fill_or_scroll.dart';
 import '../internal/focus_ring.dart';
 import '../internal/inner_corners.dart';
 import '../internal/pointer_focus.dart';
+import '../internal/raised_fill.dart';
 import '../internal/segment_row.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import 'field.dart';
 
 /// The look of a [RefractionSegmentedControl], down to the pixel. What a field
-/// leaves out comes from the theme's tokens.
+/// leaves out comes from the theme's tokens. [sizes] corrects single sizes, and
+/// wins over the fields beside it.
 class RefractionSegmentedControlStyle
     extends RefractionComponentStyle<RefractionSegmentedControlStyle> {
   /// The track the segments lie on.
@@ -45,8 +51,11 @@ class RefractionSegmentedControlStyle
   /// The outline's width.
   final double? borderWidth;
 
-  /// The corners of the track. Those of the segments follow them.
+  /// The corners of the track.
   final BorderRadius? borderRadius;
+
+  /// The corners of a segment. Left out they follow those of the track.
+  final BorderRadius? segmentBorderRadius;
 
   /// The room between the track's edge and the segments.
   final double? padding;
@@ -57,6 +66,9 @@ class RefractionSegmentedControlStyle
   /// The room left and right in a segment.
   final double? segmentPadding;
 
+  /// The room between two segments.
+  final double? segmentGap;
+
   /// The room between an icon and its label.
   final double? gap;
 
@@ -66,6 +78,16 @@ class RefractionSegmentedControlStyle
   /// The labels, on top of the theme's. Their colors are [foreground] and
   /// [selectedForeground].
   final TextStyle? textStyle;
+
+  /// How long a change of color takes.
+  final Duration? duration;
+
+  /// The opacity of a segment that is off.
+  final double? disabledOpacity;
+
+  /// Corrections for single sizes.
+  final Map<RefractionSegmentedControlSize, RefractionSegmentedControlStyle>
+  sizes;
 
   /// Creates a style. Everything is optional.
   const RefractionSegmentedControlStyle({
@@ -80,12 +102,17 @@ class RefractionSegmentedControlStyle
     this.focusRingColor,
     this.borderWidth,
     this.borderRadius,
+    this.segmentBorderRadius,
     this.padding,
     this.segmentHeight,
     this.segmentPadding,
+    this.segmentGap,
     this.gap,
     this.iconSize,
     this.textStyle,
+    this.duration,
+    this.disabledOpacity,
+    this.sizes = const {},
   });
 
   @override
@@ -105,14 +132,24 @@ class RefractionSegmentedControlStyle
       focusRingColor: focusRingColor ?? other.focusRingColor,
       borderWidth: borderWidth ?? other.borderWidth,
       borderRadius: borderRadius ?? other.borderRadius,
+      segmentBorderRadius: segmentBorderRadius ?? other.segmentBorderRadius,
       padding: padding ?? other.padding,
       segmentHeight: segmentHeight ?? other.segmentHeight,
       segmentPadding: segmentPadding ?? other.segmentPadding,
+      segmentGap: segmentGap ?? other.segmentGap,
       gap: gap ?? other.gap,
       iconSize: iconSize ?? other.iconSize,
       textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
+      duration: duration ?? other.duration,
+      disabledOpacity: disabledOpacity ?? other.disabledOpacity,
+      sizes: sizes.isEmpty ? other.sizes : sizes,
     );
   }
+
+  /// The style of one control: its size's corrections, then the fields that
+  /// hold for every size.
+  RefractionSegmentedControlStyle of(RefractionSegmentedControlSize size) =>
+      sizes[size]?.merge(this) ?? this;
 }
 
 /// Visual size of a [RefractionSegmentedControl].
@@ -135,12 +172,24 @@ class RefractionSegmentedControlItem<T> {
   /// Optional leading icon shown before the label.
   final Widget? icon;
 
+  /// Whether [label] is drawn. Without it the segment is its [icon] alone, and
+  /// the label is what a screen reader says.
+  final bool showLabel;
+
+  /// Whether the segment takes no press and looks faded.
+  final bool disabled;
+
   /// Creates a [RefractionSegmentedControlItem].
   const RefractionSegmentedControlItem({
     required this.value,
     required this.label,
     this.icon,
-  });
+    this.showLabel = true,
+    this.disabled = false,
+  }) : assert(
+         showLabel || icon != null,
+         'A segment without a label that is drawn needs an icon.',
+       );
 }
 
 /// A few choices side by side of which one is selected, with radio semantics.
@@ -148,15 +197,16 @@ class RefractionSegmentedControlItem<T> {
 /// Mirrors the React/Astro `SegmentedControl`: an animated active segment,
 /// `sm`/`md` sizes, controlled ([value]) and uncontrolled ([initialValue])
 /// usage, and roving keyboard navigation — Tab stops at it once, arrow keys
-/// wrap, Home/End jump to the ends.
+/// wrap, Home/End jump to the ends. In a [RefractionField] it has the label of
+/// that for its name.
 ///
 /// It is as wide as its labels. Given more room the segments share it, and in
-/// less room the longest labels are cut short.
+/// less room it scrolls.
 ///
 /// ```dart
 /// RefractionSegmentedControl<String>(
 ///   value: view,
-///   onValueChange: (v) => setState(() => view = v),
+///   onChanged: (v) => setState(() => view = v),
 ///   items: const [
 ///     RefractionSegmentedControlItem(value: 'list', label: 'List'),
 ///     RefractionSegmentedControlItem(value: 'grid', label: 'Grid'),
@@ -168,18 +218,26 @@ class RefractionSegmentedControl<T> extends StatefulWidget {
   final List<RefractionSegmentedControlItem<T>> items;
 
   /// Controlled selected value. When non-null the widget is controlled and
-  /// the parent must update it via [onValueChange].
+  /// the parent must update it via [onChanged].
   final T? value;
 
   /// Initial selected value for uncontrolled usage. Ignored when [value] is
-  /// non-null.
+  /// non-null. Without either no segment is selected at first.
   final T? initialValue;
 
   /// Called with the newly selected value.
+  final ValueChanged<T>? onChanged;
+
+  /// The old name of [onChanged].
+  @Deprecated('Use onChanged')
   final ValueChanged<T>? onValueChange;
 
   /// Visual size of the control.
   final RefractionSegmentedControlSize size;
+
+  /// What the control chooses, for a screen reader, such as "View". In a
+  /// [RefractionField] it is the label of the field.
+  final String? semanticLabel;
 
   /// The look of this one control, before the theme's own segmented control
   /// style.
@@ -191,8 +249,10 @@ class RefractionSegmentedControl<T> extends StatefulWidget {
     required this.items,
     this.value,
     this.initialValue,
-    this.onValueChange,
+    this.onChanged,
+    @Deprecated('Use onChanged') this.onValueChange,
     this.size = RefractionSegmentedControlSize.md,
+    this.semanticLabel,
     this.style,
   });
 
@@ -203,19 +263,11 @@ class RefractionSegmentedControl<T> extends StatefulWidget {
 
 class _RefractionSegmentedControlState<T>
     extends State<RefractionSegmentedControl<T>> {
-  late T? _internalValue;
+  late T? _internalValue = widget.initialValue;
   final _keys = ChoiceKeys();
 
   bool get _isControlled => widget.value != null;
   T? get _selected => _isControlled ? widget.value : _internalValue;
-
-  @override
-  void initState() {
-    super.initState();
-    _internalValue =
-        widget.initialValue ??
-        (widget.items.isNotEmpty ? widget.items.first.value : null);
-  }
 
   @override
   void dispose() {
@@ -226,25 +278,29 @@ class _RefractionSegmentedControlState<T>
   void _select(int index) {
     final value = widget.items[index].value;
     if (!_isControlled) setState(() => _internalValue = value);
-    widget.onValueChange?.call(value);
+    (widget.onChanged ?? widget.onValueChange)?.call(value);
   }
 
   @override
   Widget build(BuildContext context) {
     final data = RefractionTheme.of(context).data;
-    final style = RefractionComponentStyle.resolve(context, widget.style);
+    final style = correctedStyle(
+      context,
+      widget.style,
+      (style) => style.of(widget.size),
+    );
     final radius = style?.borderRadius ?? BorderRadius.circular(data.radiusMd);
     final padding = style?.padding ?? data.spacingXs;
     final items = widget.items;
     _keys.update(
       count: items.length,
       chosen: items.indexWhere((item) => item.value == _selected),
+      enabled: (index) => !items[index].disabled,
     );
 
-    return Semantics(
-      container: true,
-      explicitChildNodes: true,
+    return RefractionFieldControl.group(
       role: SemanticsRole.radioGroup,
+      label: widget.semanticLabel,
       child: ChoiceKeyListener(
         onKeyEvent: (_, event) => _keys.onKey(
           event,
@@ -254,36 +310,51 @@ class _RefractionSegmentedControlState<T>
         child: PointerFocus(
           builder: (context, pressed) => Container(
             padding: EdgeInsets.all(padding),
+            // What scrolls is cut at the round corners too.
+            clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
               color: style?.background ?? data.colors.muted,
               borderRadius: radius,
             ),
-            child: SegmentRow(
-              children: [
-                for (final (index, item) in items.indexed)
-                  MergeSemantics(
-                    child: Semantics(
-                      inMutuallyExclusiveGroup: true,
-                      checked: item.value == _selected,
-                      label: item.label,
-                      child: ChoiceArea(
-                        focusNode: _keys[index],
-                        onPressed: () => _select(index),
-                        builder: (context, hovered, focused) => _Segment(
-                          label: item.label,
-                          icon: item.icon,
-                          selected: item.value == _selected,
-                          hovered: hovered,
-                          focused: focused && !pressed,
-                          isSm:
-                              widget.size == RefractionSegmentedControlSize.sm,
-                          radius: innerCorners(radius, padding),
-                          style: style,
+            child: FillOrScroll(
+              child: SegmentRow(
+                spacing: style?.segmentGap ?? data.spacingXs,
+                children: [
+                  for (final (index, item) in items.indexed)
+                    MergeSemantics(
+                      child: Semantics(
+                        inMutuallyExclusiveGroup: true,
+                        checked: item.value == _selected,
+                        enabled: !item.disabled,
+                        label: item.label,
+                        child: ChoiceArea(
+                          disabled: item.disabled,
+                          focusNode: _keys[index],
+                          onPressed: () => _select(index),
+                          builder: (context, hovered, focused) => Opacity(
+                            opacity: item.disabled
+                                ? style?.disabledOpacity ?? data.disabledOpacity
+                                : 1,
+                            child: _Segment(
+                              label: item.showLabel ? item.label : null,
+                              icon: item.icon,
+                              selected: item.value == _selected,
+                              hovered: hovered,
+                              focused: focused && !pressed,
+                              isSm:
+                                  widget.size ==
+                                  RefractionSegmentedControlSize.sm,
+                              radius:
+                                  style?.segmentBorderRadius ??
+                                  innerCorners(radius, padding),
+                              style: style,
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -294,7 +365,7 @@ class _RefractionSegmentedControlState<T>
 
 /// How one segment looks.
 class _Segment extends StatelessWidget {
-  final String label;
+  final String? label;
   final Widget? icon;
   final bool selected;
   final bool hovered;
@@ -327,13 +398,14 @@ class _Segment extends StatelessWidget {
         ? style?.hoverForeground ?? style?.foreground ?? colors.foreground
         : style?.foreground ?? colors.mutedForeground;
     final fill = selected
-        ? style?.selectedBackground ?? colors.background
+        ? style?.selectedBackground ??
+              raisedFill(colors, style?.background ?? colors.muted)
         : hovered
-        ? style?.hoverBackground ?? colors.background.withValues(alpha: 0.5)
+        ? style?.hoverBackground ?? raisedHoverFill(colors)
         : Colors.transparent;
 
     return AnimatedContainer(
-      duration: motionOf(context),
+      duration: motionOf(context, style?.duration),
       curve: data.motionCurve,
       constraints: BoxConstraints(
         minHeight: style?.segmentHeight ?? (isSm ? 24 : data.controlHeightSm),
@@ -364,8 +436,8 @@ class _Segment extends StatelessWidget {
         color: style?.focusRingColor ?? colors.ring,
         width: data.focusRingWidth,
         borderRadius: radius,
-        // On the segment's own edge: the next one is right beside it.
-        gap: -data.focusRingWidth,
+        // Close around it: the next one is not far.
+        gap: 0,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -380,21 +452,19 @@ class _Segment extends StatelessWidget {
               ),
               child: icon,
             ),
-          Flexible(
-            // The segment has said it already.
-            child: ExcludeSemantics(
+          // The segment has said it already.
+          if (label case final label?)
+            ExcludeSemantics(
               child: Text(
                 label,
                 maxLines: 1,
                 softWrap: false,
-                overflow: TextOverflow.ellipsis,
                 style: (isSm ? type.caption : type.body)
                     .copyWith(fontWeight: type.label.fontWeight)
                     .merge(style?.textStyle)
                     .copyWith(color: foreground),
               ),
             ),
-          ),
         ],
       ),
     );

@@ -13,7 +13,7 @@ import {
   type IconButtonSize,
 } from '@refraction-ui/icon-button'
 import { Button, type ButtonVariant } from '@refraction-ui/react-button'
-import { ShortcutBadge } from '@refraction-ui/react-keyboard-shortcut'
+import { ShortcutBadge, useAriaKeyShortcuts } from '@refraction-ui/react-keyboard-shortcut'
 import { Tooltip, TooltipTrigger, TooltipContent } from '@refraction-ui/react-tooltip'
 import { cn, devWarn } from '@refraction-ui/shared'
 
@@ -33,8 +33,9 @@ export interface IconButtonProps
   /** Show `label` as a tooltip on hover and keyboard focus. */
   showTooltip?: boolean
   /**
-   * Keys that do the same, such as `Ctrl+K`, shown after the label in the
-   * tooltip. The app listens for them, with `useShortcut` for example.
+   * Keys that do the same, such as `Mod+K`, shown after the label in the
+   * tooltip and told to a screen reader. `Mod` is ⌘ on a Mac and Ctrl elsewhere.
+   * The app listens for them, with `useShortcut` for example.
    */
   shortcutHint?: string
   /** Button variant. */
@@ -97,6 +98,8 @@ export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
       shortcutHint,
     })
 
+    const keyShortcuts = useAriaKeyShortcuts(api.shortcutKeys)
+
     const [open, setOpen] = React.useState(false)
     // A button disabled under the pointer does not say when the pointer leaves.
     if (open && !api.tooltipEnabled) setOpen(false)
@@ -117,6 +120,7 @@ export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
             disabled={disabled}
             className={cn(iconButtonVariants({ size, pressedGhost: api.pressedGhost }), className)}
             {...api.ariaProps}
+            aria-keyshortcuts={keyShortcuts}
             {...api.dataAttributes}
             {...props}
           >

@@ -63,4 +63,4 @@ export const accordionContentClipClass = '-mx-1 min-h-0 overflow-hidden px-1'
 
 /** The text of the content. */
 export const accordionContentTextClass =
-  'px-[var(--rfr-accordion-trigger-padding-x,0px)] pb-[var(--rfr-accordion-content-padding-y,1rem)] leading-relaxed text-[color:var(--rfr-accordion-content-fg,hsl(var(--muted-foreground)))]'
+  'px-[var(--rfr-accordion-trigger-padding-x,0px)] pb-[var(--rfr-accordion-content-padding-y,1rem)] leading-normal text-[color:var(--rfr-accordion-content-fg,hsl(var(--muted-foreground)))]'

@@ -12,5 +12,11 @@ export {
   colorChipVariants,
   colorChipWashClasses,
   colorChipDotClasses,
+  colorChipDotClass,
+  colorChipLabelClass,
+  colorChipSeparatorClass,
+  colorChipHintClass,
+  colorChipEditIconClass,
+  colorChipSrOnlyClass,
   type ColorChipCategory,
 } from '@refraction-ui/color-chip'

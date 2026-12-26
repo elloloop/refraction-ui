@@ -67,3 +67,21 @@ Widget failedGifPicker(BuildContext context) => RefractionGifPicker(
   onRetry: () {},
   onSelected: (_) {},
 );
+
+@widgetbook.UseCase(name: 'Branded', type: RefractionGifPicker)
+Widget brandedGifPicker(BuildContext context) => RefractionGifPicker(
+  results: _results,
+  onSelected: (_) {},
+  style: RefractionGifPickerStyle(
+    menu: RefractionMenuStyle(borderRadius: BorderRadius.circular(28)),
+    search: RefractionInputStyle(borderRadius: BorderRadius.circular(999)),
+    badge: const RefractionBadgeStyle(
+      background: Colors.black,
+      foreground: Colors.white,
+    ),
+    padding: 16,
+    maxHeight: 416,
+    itemGap: 12,
+    itemBorderRadius: BorderRadius.circular(16),
+  ),
+);

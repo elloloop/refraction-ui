@@ -20,29 +20,29 @@ const noop = () => {}
 export const Everything = {
   render: () => (
     <div className="grid gap-3 sm:grid-cols-[repeat(2,minmax(0,24rem))]">
-      <FileCard name="Q3-financial-report.pdf" size={2.4 * MB} onOpen={noop} onDownload={noop} />
-      <FileCard name="Only-shown.txt" size={412} />
-      <FileCard name="team-offsite.jpg" size={4.2 * MB} dimensions={{ width: 4032, height: 3024 }} onOpen={noop} />
-      <FileCard name="voice-note.m4a" size={620 * 1024} duration={47} onOpen={noop} />
-      <FileCard name="standup.webm" size={210 * MB} duration={1834} onOpen={noop} />
-      <FileCard name="design-assets.zip" size={148 * MB} onOpen={noop} />
-      <FileCard name="useFileCard.ts" size={3200} onOpen={noop} />
-      <FileCard name="budget-2026.xlsx" size={86 * 1024} onOpen={noop} />
-      <FileCard name="meeting-notes.docx" size={58 * 1024} onOpen={noop} />
-      <FileCard name="kickoff-deck.pptx" size={12.8 * MB} onOpen={noop} />
-      <FileCard name="unknown.bin" size={0} onOpen={noop} />
+      <FileCard name="Q3-financial-report.pdf" sizeBytes={2.4 * MB} onOpen={noop} onDownload={noop} />
+      <FileCard name="Only-shown.txt" sizeBytes={412} />
+      <FileCard name="team-offsite.jpg" sizeBytes={4.2 * MB} dimensions={{ width: 4032, height: 3024 }} onOpen={noop} />
+      <FileCard name="voice-note.m4a" sizeBytes={620 * 1024} duration={47} onOpen={noop} />
+      <FileCard name="standup.webm" sizeBytes={210 * MB} duration={1834} onOpen={noop} />
+      <FileCard name="design-assets.zip" sizeBytes={148 * MB} onOpen={noop} />
+      <FileCard name="useFileCard.ts" sizeBytes={3200} onOpen={noop} />
+      <FileCard name="budget-2026.xlsx" sizeBytes={86 * 1024} onOpen={noop} />
+      <FileCard name="meeting-notes.docx" sizeBytes={58 * 1024} onOpen={noop} />
+      <FileCard name="kickoff-deck.pptx" sizeBytes={12.8 * MB} onOpen={noop} />
+      <FileCard name="unknown.bin" sizeBytes={0} onOpen={noop} />
       <FileCard
         name="2026-10-17-engineering-all-hands-notes-and-actions.docx"
-        size={58 * 1024}
+        sizeBytes={58 * 1024}
         href="#file-card"
         onDownload={noop}
       />
-      <FileCard name="interviews.mp4" size={420 * MB} status="uploading" progress={45} onCancel={noop} />
-      <FileCard name="raw-export.csv" size={8 * MB} status="uploading" onCancel={noop} />
-      <FileCard name="whiteboard.heic" size={3.1 * MB} status="failed" onRetry={noop} />
+      <FileCard name="interviews.mp4" sizeBytes={420 * MB} status="uploading" progress={45} onCancel={noop} />
+      <FileCard name="raw-export.csv" sizeBytes={8 * MB} status="uploading" onCancel={noop} />
+      <FileCard name="whiteboard.heic" sizeBytes={3.1 * MB} status="failed" onRetry={noop} />
       <FileCard
         name="archive.zip"
-        size={900 * MB}
+        sizeBytes={900 * MB}
         status="failed"
         error="This file is larger than the 500 MB your plan allows. Remove it, or ask an owner for more room."
         onRetry={noop}
@@ -50,7 +50,7 @@ export const Everything = {
       <div className="max-w-56">
         <FileCard
           name="customer-interviews-final.mp4"
-          size={420 * MB}
+          sizeBytes={420 * MB}
           duration={5400}
           status="uploading"
           progress={80}
@@ -79,8 +79,8 @@ export const Branded = {
         } as React.CSSProperties
       }
     >
-      <FileCard name="Q3-financial-report.pdf" size={2.4 * MB} onOpen={noop} onDownload={noop} />
-      <FileCard name="interviews.mp4" size={420 * MB} status="uploading" progress={45} onCancel={noop} />
+      <FileCard name="Q3-financial-report.pdf" sizeBytes={2.4 * MB} onOpen={noop} onDownload={noop} />
+      <FileCard name="interviews.mp4" sizeBytes={420 * MB} status="uploading" progress={45} onCancel={noop} />
     </div>
   ),
 }

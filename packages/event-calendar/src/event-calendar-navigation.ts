@@ -89,6 +89,26 @@ export function stepEventCalendarDate(
   }
 }
 
+/**
+ * Whether `day` belongs to the period a view shows for an anchor date. The days
+ * a month view borrows from the months beside it do not.
+ */
+export function isInEventCalendarPeriod(
+  view: EventCalendarView,
+  date: EventCalendarDate,
+  day: EventCalendarDate,
+  weekStartsOn: EventCalendarWeekday,
+): boolean {
+  switch (view) {
+    case 'day':
+      return day === date
+    case 'week':
+      return startOfEventCalendarWeek(day, weekStartsOn) === startOfEventCalendarWeek(date, weekStartsOn)
+    case 'month':
+      return startOfEventCalendarMonth(day) === startOfEventCalendarMonth(date)
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Time window and slots
 // ---------------------------------------------------------------------------
@@ -247,6 +267,8 @@ export interface EventCalendarKeyboardOptions {
   view: EventCalendarView
   weekStartsOn: EventCalendarWeekday
   grid: EventCalendarTimeGrid
+  /** The text runs from right to left: ArrowLeft then goes to the next day. */
+  rtl?: boolean
 }
 
 function withDate(cursor: EventCalendarCursor, date: EventCalendarDate): EventCalendarCursor {
@@ -325,19 +347,20 @@ function timeGridKey(cursor: EventCalendarCursor, key: string, options: EventCal
  * | Home / End           | first / last of week  | first / last of week     | first / last slot|
  * | PageUp / PageDown    | ∓1 month              | ∓1 week                  | ∓1 day           |
  *
- * Moving past the visible range is allowed — the adapter pages the view so
- * the cursor stays visible.
+ * With `rtl` ArrowLeft and ArrowRight change places. Moving past the period is
+ * allowed — the adapter pages the view so the cursor stays visible.
  */
 export function getEventCalendarKeyboardTarget(
   cursor: EventCalendarCursor,
   key: string,
   options: EventCalendarKeyboardOptions,
 ): EventCalendarCursor | null {
+  const forward = options.rtl ? -1 : 1
   switch (key) {
     case 'ArrowLeft':
-      return withDate(cursor, addEventCalendarDays(cursor.date, -1))
+      return withDate(cursor, addEventCalendarDays(cursor.date, -forward))
     case 'ArrowRight':
-      return withDate(cursor, addEventCalendarDays(cursor.date, 1))
+      return withDate(cursor, addEventCalendarDays(cursor.date, forward))
     case 'PageUp':
       return withDate(cursor, stepEventCalendarDate(options.view, cursor.date, -1))
     case 'PageDown':
@@ -352,20 +375,22 @@ export function getEventCalendarKeyboardTarget(
 /**
  * Roving focus between the events of the view (in rendered order). Arrows
  * move to the previous / next event and clamp at the ends; Home / End jump to
- * the first / last. Returns `null` for other keys or when there are no events.
+ * the first / last. With `rtl` ArrowLeft goes to the next one. Returns `null`
+ * for other keys or when there are no events.
  */
 export function getEventCalendarEventFocusIndex(
   current: number,
   key: string,
   count: number,
+  { rtl = false }: { rtl?: boolean } = {},
 ): number | null {
   if (count <= 0) return null
   switch (key) {
     case 'ArrowDown':
-    case 'ArrowRight':
+    case rtl ? 'ArrowLeft' : 'ArrowRight':
       return Math.min(current + 1, count - 1)
     case 'ArrowUp':
-    case 'ArrowLeft':
+    case rtl ? 'ArrowRight' : 'ArrowLeft':
       return Math.max(current - 1, 0)
     case 'Home':
       return 0

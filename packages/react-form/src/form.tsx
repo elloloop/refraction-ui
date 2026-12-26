@@ -12,9 +12,12 @@ import { cn, devWarn } from '@refraction-ui/shared'
 import { Slot } from '@refraction-ui/react-slot'
 import {
   formDescriptionVariants,
+  formErrorVariants,
   formItemVariants,
   formLabelVariants,
   formMessageVariants,
+  formOptionalClass,
+  formRequiredClass,
 } from './form.styles.js'
 
 /**
@@ -47,6 +50,9 @@ type FormItemWords = { description: boolean; message: boolean }
 type FormItemContextValue = {
   id: string
   words: FormItemWords
+  required: boolean
+  /** The words after the label of a field that may stay empty. */
+  optionalWords?: string
   /** A description or a message says whether it is on the page. */
   report: (part: keyof FormItemWords, shown: boolean) => void
 }
@@ -140,7 +146,17 @@ function getNestedError(
 // FormItem — emits a stable id used by Label/Control/Description/Message.
 // -----------------------------------------------------------------------------
 
-interface FormItemProps extends React.HTMLAttributes<HTMLDivElement> {}
+interface FormItemProps extends React.HTMLAttributes<HTMLDivElement> {
+  /**
+   * Marks the label with an asterisk, and the control as required for a screen
+   * reader. The `rules` of the field check it.
+   */
+  required?: boolean
+  /** Says after the label that the field may stay empty. A required field never says so. */
+  optional?: boolean
+  /** The words `optional` shows. */
+  optionalLabel?: string
+}
 
 // React 18 warns about a layout effect on the server, where none runs.
 const useIsomorphicLayoutEffect =
@@ -154,7 +170,10 @@ function holds(node: React.ReactNode, part: React.ElementType): boolean {
 }
 
 const FormItem = React.forwardRef<HTMLDivElement, FormItemProps>(
-  function FormItem({ className, ...props }, ref) {
+  function FormItem(
+    { className, required = false, optional = false, optionalLabel = '(optional)', ...props },
+    ref,
+  ) {
     const id = React.useId()
     // On the server a control comes before the words under it, so it goes by what is written
     // here. Once they are on the page they say so themselves, also from inside another component.
@@ -179,7 +198,11 @@ const FormItem = React.forwardRef<HTMLDivElement, FormItemProps>(
     // After the effects of the parts, for one that is written here and never drawn.
     useIsomorphicLayoutEffect(settle, [settle])
 
-    const context = React.useMemo(() => ({ id, words, report }), [id, words, report])
+    const optionalWords = optional && !required ? optionalLabel : undefined
+    const context = React.useMemo(
+      () => ({ id, words, report, required, optionalWords }),
+      [id, words, report, required, optionalWords],
+    )
     return (
       <FormItemContext.Provider value={context}>
         <div ref={ref} className={cn(formItemVariants(), className)} {...props} />
@@ -204,8 +227,16 @@ function useReport(part: keyof FormItemWords, shown: boolean) {
 interface FormLabelProps extends React.LabelHTMLAttributes<HTMLLabelElement> {}
 
 const FormLabel = React.forwardRef<HTMLLabelElement, FormLabelProps>(
-  function FormLabel({ className, ...props }, ref) {
+  function FormLabel({ className, children, ...props }, ref) {
     const { invalid, formItemId } = useFormField()
+    const item = React.useContext(FormItemContext)
+    const mark = item?.required ? (
+      <span aria-hidden="true" className={formRequiredClass}>
+        *
+      </span>
+    ) : item?.optionalWords ? (
+      <span className={formOptionalClass}>{` ${item.optionalWords}`}</span>
+    ) : null
     return (
       <label
         ref={ref}
@@ -213,13 +244,22 @@ const FormLabel = React.forwardRef<HTMLLabelElement, FormLabelProps>(
         data-invalid={invalid ? '' : undefined}
         className={cn(formLabelVariants({ invalid: invalid ? 'true' : 'false' }), className)}
         {...props}
-      />
+      >
+        {mark ? (
+          <>
+            {children}
+            {mark}
+          </>
+        ) : (
+          children
+        )}
+      </label>
     )
   },
 )
 
 // -----------------------------------------------------------------------------
-// FormControl — Slot that injects id/aria-describedby/aria-invalid.
+// FormControl — Slot that injects id/aria-describedby/aria-invalid/aria-required.
 // -----------------------------------------------------------------------------
 
 interface FormControlProps extends React.HTMLAttributes<HTMLElement> {
@@ -230,7 +270,8 @@ const FormControl = React.forwardRef<HTMLElement, FormControlProps>(
   function FormControl({ ...props }, ref) {
     const { invalid, formItemId, formDescriptionId, formMessageId } =
       useFormField()
-    const words = React.useContext(FormItemContext)?.words
+    const item = React.useContext(FormItemContext)
+    const words = item?.words
     const describedBy = [
       words?.description && formDescriptionId,
       invalid && words?.message && formMessageId,
@@ -241,6 +282,7 @@ const FormControl = React.forwardRef<HTMLElement, FormControlProps>(
         id={formItemId}
         aria-describedby={describedBy.join(' ') || undefined}
         aria-invalid={invalid || undefined}
+        aria-required={item?.required || undefined}
         {...props}
       />
     )
@@ -295,10 +337,56 @@ const FormMessage = React.forwardRef<HTMLParagraphElement, FormMessageProps>(
   },
 )
 
+// -----------------------------------------------------------------------------
+// FormError
+// -----------------------------------------------------------------------------
+
+interface FormErrorProps extends React.HTMLAttributes<HTMLDivElement> {}
+
+/** The message of `root`, or of the first of its kinds, such as `root.server`. */
+function getRootMessage(errors: Record<string, unknown> | undefined): string | undefined {
+  const root = getNestedError(errors, 'root')
+  if (root?.message) return String(root.message)
+  for (const kind of Object.keys(root ?? {})) {
+    const message = getNestedError(errors, `root.${kind}`)?.message
+    if (message) return String(message)
+  }
+  return undefined
+}
+
+const ErrorIcon = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="10" />
+    <path d="M12 8v4M12 16h.01" />
+  </svg>
+)
+
+/**
+ * FormError — what went wrong with the form as a whole, such as a server that
+ * refused it: the message given to `setError('root', …)`, or its children while
+ * there is none. A screen reader reads it out as it appears. Draws nothing when
+ * both are empty.
+ */
+const FormError = React.forwardRef<HTMLDivElement, FormErrorProps>(
+  function FormError({ className, children, ...props }, ref) {
+    const { control } = useFormContext()
+    const { errors } = useFormState({ control })
+    const body = getRootMessage(errors) ?? children
+    if (!body) return null
+    return (
+      <div ref={ref} role="alert" className={cn(formErrorVariants(), className)} {...props}>
+        {ErrorIcon}
+        <div className="min-w-0 flex-1">{body}</div>
+      </div>
+    )
+  },
+)
+
 export {
   Form,
   FormControl,
   FormDescription,
+  FormError,
   FormField,
   FormItem,
   FormLabel,
@@ -311,5 +399,6 @@ export type {
   FormLabelProps,
   FormControlProps,
   FormDescriptionProps,
+  FormErrorProps,
   FormMessageProps,
 }

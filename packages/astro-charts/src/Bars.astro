@@ -3,8 +3,8 @@
  * Bars — bar chart rectangles, server-rendered as SVG <rect> elements.
  * Accepts pre-computed labels and values arrays.
  */
-import { formatChartValue, DEFAULT_SERIES_COLOR } from '@refraction-ui/charts'
-import { drawPart, type ChartPart } from './charts-svg.js'
+import { formatChartValue } from '@refraction-ui/charts'
+import { drawPart, type ChartPart, type MarkFill } from './charts-svg.js'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
   /** The name of each bar, which stands under it */
@@ -20,10 +20,18 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
    * of the data by default. Set it to end the axis on a round number.
    */
   yDomain?: [number, number]
-  /** Fill color (default: the theme's first chart color) */
-  fill?: string
+  /**
+   * Fill color, or a list with that of each bar (default: the theme's first
+   * chart color, also for one the list has no color for)
+   */
+  fill?: MarkFill
   /** Share of each band that stays empty (by default the bars are also kept slim) */
   padding?: number
+  /**
+   * What is between two bars, in px. The bars then fill the rest of the plot, up
+   * to 40px each; by default they fill a share of it. It wins over `padding`.
+   */
+  barSpacing?: number
   /** What the bars are of, where a chart has more than one series. It is said with their values. */
   name?: string
   /** What a value says beside its bar and to a screen reader. */
@@ -41,8 +49,9 @@ const {
   boundedWidth,
   boundedHeight,
   yDomain,
-  fill = DEFAULT_SERIES_COLOR,
+  fill,
   padding,
+  barSpacing,
   name,
   formatValue = formatChartValue,
   showLabels = true,
@@ -60,6 +69,7 @@ const part: ChartPart = {
   height: boundedHeight,
   yDomain,
   padding,
+  barSpacing,
   fill,
   name,
   showLabels,

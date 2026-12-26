@@ -1,18 +1,31 @@
 ---
 import {
   createLocationSelector,
+  LOCATION_SELECTOR_DEFAULT_LABELS,
   locationSelectorClass,
   locationSelectorControlClass,
   locationSelectorFieldClass,
   locationSelectorIconClass,
   locationSelectorLabelClass,
   locationSelectorSelectClass,
+  type LocationOption,
+  type LocationSelectorLabels,
 } from '@refraction-ui/location-selector'
 import { cn } from '@refraction-ui/shared'
 
 export interface Props extends astroHTML.JSX.HTMLAttributes {
+  /** The code of the country chosen at first. */
   defaultCountry?: string
+  /** The code of the language chosen at first. */
   defaultLanguage?: string
+  /** The countries to choose from. Defaults to a list of 56. */
+  countries?: readonly LocationOption[]
+  /** The languages to choose from. Defaults to a list of 48. */
+  languages?: readonly LocationOption[]
+  /** The words over the two fields, for another language. */
+  labels?: Partial<LocationSelectorLabels>
+  /** Dims both fields, which cannot be used then. */
+  disabled?: boolean
   /** The same as `class`. */
   className?: string
 }
@@ -20,6 +33,10 @@ export interface Props extends astroHTML.JSX.HTMLAttributes {
 const {
   defaultCountry = 'US',
   defaultLanguage = 'en',
+  countries,
+  languages,
+  labels,
+  disabled,
   className,
   class: classes,
   ...rest
@@ -29,41 +46,27 @@ const api = createLocationSelector({
   defaultCountry,
   defaultLanguage
 })
+const words = { ...LOCATION_SELECTOR_DEFAULT_LABELS, ...labels }
+const fields: { id: string; name: string; label: string; value: string; options: readonly LocationOption[] }[] = [
+  { ...api.countryProps, label: words.country, value: defaultCountry, options: countries ?? api.countries },
+  { ...api.languageProps, label: words.language, value: defaultLanguage, options: languages ?? api.languages },
+]
 ---
 
 <div class={cn(locationSelectorClass, className, classes)} {...rest}>
-  <div class={locationSelectorFieldClass}>
-    <label for={api.countryProps.id} class={locationSelectorLabelClass}>Country</label>
-    <div class={locationSelectorControlClass}>
-      <select id={api.countryProps.id} name={api.countryProps.name} class={locationSelectorSelectClass}>
-        {api.countries.map((c: any) => {
-          const value = c.code || c.id || c;
-          const label = c.name || c.label || c;
-          return (
-            <option value={value} selected={value === defaultCountry}>{label}</option>
-          )
-        })}
-      </select>
-      <svg class={locationSelectorIconClass} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="m6 9 6 6 6-6" />
-      </svg>
+  {fields.map(({ id, name, label, value, options }) => (
+    <div class={locationSelectorFieldClass}>
+      <label for={id} class={locationSelectorLabelClass}>{label}</label>
+      <div class={locationSelectorControlClass}>
+        <select id={id} name={name} disabled={disabled} class={locationSelectorSelectClass}>
+          {options.map((option) => (
+            <option value={option.code} selected={option.code === value}>{option.name}</option>
+          ))}
+        </select>
+        <svg class={locationSelectorIconClass} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </div>
     </div>
-  </div>
-  <div class={locationSelectorFieldClass}>
-    <label for={api.languageProps.id} class={locationSelectorLabelClass}>Language</label>
-    <div class={locationSelectorControlClass}>
-      <select id={api.languageProps.id} name={api.languageProps.name} class={locationSelectorSelectClass}>
-        {api.languages.map((l: any) => {
-          const value = l.code || l.id || l;
-          const label = l.name || l.label || l;
-          return (
-            <option value={value} selected={value === defaultLanguage}>{label}</option>
-          )
-        })}
-      </select>
-      <svg class={locationSelectorIconClass} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="m6 9 6 6 6-6" />
-      </svg>
-    </div>
-  </div>
+  ))}
 </div>

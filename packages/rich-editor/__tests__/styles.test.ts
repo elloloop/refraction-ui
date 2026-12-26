@@ -1,8 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import * as styles from '../src/rich-editor.styles.js'
+import { richEditorTools } from '../src/rich-text.js'
 
 const classes = [
   ...(['editable', 'readOnly'] as const).map((state) => styles.richEditorVariants({ state })),
+  ...(['apply', 'remove'] as const).map((action) => styles.richEditorLinkButtonVariants({ action })),
   ...Object.values(styles).filter((value) => typeof value === 'string'),
 ].join(' ')
 
@@ -16,9 +18,9 @@ describe('richEditorTokens', () => {
 
 describe('the look of a rich editor', () => {
   it('has an icon for each action of the toolbar', () => {
-    for (const name of ['bold', 'italic', 'strikethrough', 'code', 'heading', 'blockquote', 'list-item', 'undo', 'redo']) {
-      expect(styles.richEditorIconPaths[name]).toMatch(/^[Mm]/)
-    }
+    const actions = richEditorTools.flat().map(({ action }) => action)
+    expect(Object.keys(styles.richEditorIconPaths).sort()).toEqual([...actions].sort())
+    for (const action of actions) expect(styles.richEditorIconPaths[action]).toMatch(/^[Mm]/)
   })
 
   it('looks different when the text can only be read', () => {

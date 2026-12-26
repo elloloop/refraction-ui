@@ -188,12 +188,12 @@ void main() {
 
     // Generate tests 11 to 22 for positions
     final positions = {
-      RefractionVoicePillPosition.topStart: Alignment.topLeft,
+      RefractionVoicePillPosition.topStart: AlignmentDirectional.topStart,
       RefractionVoicePillPosition.topCenter: Alignment.topCenter,
-      RefractionVoicePillPosition.topEnd: Alignment.topRight,
-      RefractionVoicePillPosition.bottomStart: Alignment.bottomLeft,
+      RefractionVoicePillPosition.topEnd: AlignmentDirectional.topEnd,
+      RefractionVoicePillPosition.bottomStart: AlignmentDirectional.bottomStart,
       RefractionVoicePillPosition.bottomCenter: Alignment.bottomCenter,
-      RefractionVoicePillPosition.bottomEnd: Alignment.bottomRight,
+      RefractionVoicePillPosition.bottomEnd: AlignmentDirectional.bottomEnd,
       RefractionVoicePillPosition.leftStart: Alignment.topLeft,
       RefractionVoicePillPosition.leftCenter: Alignment.centerLeft,
       RefractionVoicePillPosition.leftEnd: Alignment.bottomLeft,
@@ -223,44 +223,21 @@ void main() {
       positionTestIndex++;
     }
 
-    testWidgets('23. opacity is 0.8 when muted', (WidgetTester tester) async {
-      await tester.pumpWidget(
-        buildApp(
-          const RefractionVoicePill(label: 'Muted Opacity', muted: true),
-        ),
-      );
-
-      final animatedOpacity = tester.widget<AnimatedOpacity>(
-        find
-            .ancestor(
-              of: find.text('Muted Opacity'),
-              matching: find.byType(AnimatedOpacity),
-            )
-            .first,
-      );
-
-      expect(animatedOpacity.opacity, 0.8);
-    });
-
-    testWidgets('24. opacity is 1.0 when not muted', (
+    testWidgets('23. a muted pill is as easy to read as another', (
       WidgetTester tester,
     ) async {
       await tester.pumpWidget(
-        buildApp(
-          const RefractionVoicePill(label: 'Not Muted Opacity', muted: false),
+        buildApp(const RefractionVoicePill(label: 'Muted', muted: true)),
+      );
+      expect(
+        find.descendant(
+          of: find.byType(RefractionVoicePill),
+          matching: find.byWidgetPredicate(
+            (widget) => widget is AnimatedOpacity || widget is Opacity,
+          ),
         ),
+        findsNothing,
       );
-
-      final animatedOpacity = tester.widget<AnimatedOpacity>(
-        find
-            .ancestor(
-              of: find.text('Not Muted Opacity'),
-              matching: find.byType(AnimatedOpacity),
-            )
-            .first,
-      );
-
-      expect(animatedOpacity.opacity, 1.0);
     });
 
     testWidgets('25. when intensity > 0, pulse rings are rendered', (
@@ -399,7 +376,147 @@ void main() {
         ),
       ),
     );
-    expect(find.byTooltip('Unmute voice'), findsOneWidget);
+    expect(find.byTooltip('Mute voice'), findsOneWidget);
+  });
+
+  testWidgets('the mute button is a toggle that keeps its name', (
+    tester,
+  ) async {
+    final colors = RefractionThemeData.light().colors;
+    Future<void> pump(bool muted) => tester.pumpWidget(
+      buildApp(
+        RefractionVoicePill(
+          label: 'Listening',
+          muted: muted,
+          onToggleMute: _dummyToggle,
+        ),
+      ),
+    );
+    RefractionIconButton button() =>
+        tester.widget(find.byType(RefractionIconButton));
+
+    await pump(false);
+    expect(button().label, 'Mute voice');
+    expect(button().pressed, isFalse);
+
+    await pump(true);
+    expect(button().label, 'Mute voice');
+    expect(button().pressed, isTrue);
+    expect(button().style!.pressedBackground, colors.muted);
+    expect(button().style!.pressedForeground, colors.foreground);
+  });
+
+  testWidgets('tells a screen reader who speaks, and never how loud', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    Future<void> pump({double intensity = 0, bool muted = false}) =>
+        tester.pumpWidget(
+          buildApp(
+            RefractionVoicePill(
+              label: 'Alex',
+              sub: 'Listening',
+              intensity: intensity,
+              muted: muted,
+              onToggleMute: _dummyToggle,
+            ),
+          ),
+        );
+
+    await pump();
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('AI: Alex, Listening')),
+      isSemantics(isLiveRegion: true),
+    );
+    // Neither the initials nor the text a second time.
+    expect(find.bySemanticsLabel('AI'), findsNothing);
+    expect(find.bySemanticsLabel('Alex'), findsNothing);
+    expect(find.bySemanticsLabel('Mute voice'), findsOneWidget);
+
+    await pump(intensity: 0.7);
+    expect(find.bySemanticsLabel('AI: Alex, Listening'), findsOneWidget);
+
+    await pump(muted: true);
+    expect(find.bySemanticsLabel('AI: Alex, Listening, muted'), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('has the initials of an avatar, for a name of any script', (
+    tester,
+  ) async {
+    for (final (name, initials) in [
+      ('Mary Jane Watson', 'MW'),
+      ('guest_host', 'GH'),
+      ('李雷', '李'),
+      ('Анна Каренина', 'АК'),
+    ]) {
+      await tester.pumpWidget(
+        buildApp(
+          RefractionVoicePill(
+            speaker: RefractionVoicePillSpeaker.custom,
+            customSpeakerLabel: name,
+            label: 'Speaking',
+          ),
+        ),
+      );
+      expect(find.text(initials), findsOneWidget, reason: name);
+    }
+  });
+
+  testWidgets('the start follows the reading direction, a side does not', (
+    tester,
+  ) async {
+    Future<double> left(RefractionVoicePillPosition position) async {
+      await tester.pumpWidget(
+        buildApp(
+          Directionality(
+            textDirection: TextDirection.rtl,
+            child: RefractionVoicePill(label: 'Alex', position: position),
+          ),
+        ),
+      );
+      return tester.getCenter(find.text('Alex')).dx;
+    }
+
+    expect(await left(RefractionVoicePillPosition.topStart), greaterThan(400));
+    expect(await left(RefractionVoicePillPosition.leftStart), lessThan(400));
+  });
+
+  testWidgets('a pulse keeps its length while the voice changes', (
+    tester,
+  ) async {
+    double scale() => tester
+        .widget<Transform>(
+          find.descendant(
+            of: find.byKey(const ValueKey('pulse_ring_0.0')),
+            matching: find.byType(Transform),
+          ),
+        )
+        .transform
+        .entry(0, 0);
+    Future<void> pump(double intensity, [RefractionVoicePillStyle? style]) =>
+        tester.pumpWidget(
+          buildApp(
+            RefractionVoicePill(
+              label: 'Alex',
+              intensity: intensity,
+              style: style,
+            ),
+          ),
+        );
+
+    await pump(1);
+    // At three quarters the ring has grown to twice its size, and is gone.
+    await tester.pump(const Duration(milliseconds: 1050));
+    expect(scale(), closeTo(1.4, 0.01));
+
+    await tester.pumpWidget(const SizedBox());
+    await pump(
+      1,
+      const RefractionVoicePillStyle(pulseDuration: Duration(seconds: 4)),
+    );
+    await tester.pump(const Duration(milliseconds: 1050));
+    expect(scale(), lessThan(1.39));
   });
 
   testWidgets('the pulse stands still under reduced motion', (tester) async {

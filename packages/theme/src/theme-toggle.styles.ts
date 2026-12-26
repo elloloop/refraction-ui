@@ -61,4 +61,4 @@ export const themeToggleMenuItemClass =
   `${menuRowClass} cursor-default text-left outline-none ${menuRowFocusClass} ${menuRingClass} ${menuIconClass} [:where(&:not(:focus)_svg)]:text-[color:var(--rfr-menu-icon-fg,hsl(var(--muted-foreground)))]`
 
 /** The mark at the end of the chosen row. It keeps its room in the others, so the menu is as wide for each. */
-export const themeToggleCheckClass = 'invisible ml-auto [[aria-checked=true]>&]:visible'
+export const themeToggleCheckClass = 'invisible ms-auto text-current [[aria-checked=true]>&]:visible'

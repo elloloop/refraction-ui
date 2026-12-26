@@ -37,6 +37,12 @@ export const Everything = {
       </div>
       <Wizard steps={STEPS} defaultStep={2} orientation="horizontal">{content}</Wizard>
       <Wizard steps={STEPS} defaultStep={3} orientation="horizontal">{content}</Wizard>
+      <div className="grid gap-10 sm:grid-cols-2">
+        <Wizard steps={STEPS} defaultStep={3} openFinishedSteps>{content}</Wizard>
+        <Wizard steps={STEPS} defaultStep={3} openFinishedSteps loading loadingLabel="Sending…">{content}</Wizard>
+        <Wizard steps={STEPS} defaultStep={2} openFinishedSteps orientation="horizontal">{content}</Wizard>
+        <Wizard steps={STEPS} defaultStep={2} loading orientation="horizontal">{content}</Wizard>
+      </div>
       <div className="grid gap-10 sm:grid-cols-[1fr_20rem]">
         <Wizard
           steps={[
@@ -69,7 +75,9 @@ export const Branded = {
         '--rfr-wizard-indicator-bg-current': 'hsl(var(--foreground))',
         '--rfr-wizard-indicator-fg-current': 'hsl(var(--background))',
         '--rfr-wizard-indicator-bg-complete': 'hsl(var(--muted))',
+        '--rfr-wizard-indicator-bg-complete-hover': 'hsl(var(--accent))',
         '--rfr-wizard-indicator-fg-complete': 'hsl(var(--success-text))',
+        '--rfr-wizard-ring': 'hsl(var(--foreground))',
         '--rfr-wizard-connector-width': '1px',
         '--rfr-wizard-connector-bg-complete': 'hsl(var(--success-text))',
         '--rfr-wizard-step-gap': '1.75rem',
@@ -79,8 +87,8 @@ export const Branded = {
         '--rfr-button-bg-hover': 'hsl(var(--foreground)/0.85)',
       } as React.CSSProperties}
     >
-      <Wizard steps={STEPS} defaultStep={1}>{content}</Wizard>
-      <Wizard steps={STEPS} defaultStep={1} orientation="horizontal">{content}</Wizard>
+      <Wizard steps={STEPS} defaultStep={1} openFinishedSteps>{content}</Wizard>
+      <Wizard steps={STEPS} defaultStep={1} openFinishedSteps orientation="horizontal">{content}</Wizard>
     </div>
   ),
 }

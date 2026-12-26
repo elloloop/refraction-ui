@@ -1,6 +1,7 @@
 import * as React from 'react'
 import {
   createFileUpload,
+  FILE_UPLOAD_DEFAULT_LABELS,
   formatAccept,
   formatFileSize,
   fileUploadDropZoneVariants,
@@ -20,9 +21,14 @@ import {
   fileUploadIconPaths,
   type FileEntry,
   type FileUploadError,
+  type FileUploadLabels,
 } from '@refraction-ui/file-upload'
 
 export interface FileUploadProps {
+  /** Takes no files. Those on the list can still be removed. */
+  disabled?: boolean
+  /** The words it says, each with an English default. */
+  labels?: Partial<FileUploadLabels>
   accept?: string
   maxSize?: number
   maxFiles?: number
@@ -66,18 +72,20 @@ const entriesOf = (files: FileList | null) =>
 
 interface FileItemProps {
   file: FileEntry
+  labels: FileUploadLabels
   onRetry?: () => void
   onRemove?: (row: HTMLElement) => void
 }
 
-function FileItem({ file, onRetry, onRemove }: FileItemProps) {
+function FileItem({ file, labels, onRetry, onRemove }: FileItemProps) {
   const uploading = file.status === 'uploading'
+  const reason = file.error || (file.status === 'error' && labels.failed)
   const row = React.useRef<HTMLLIElement>(null)
   return (
     <li ref={row} tabIndex={-1} className={fileUploadFileItemStyles} data-status={file.status}>
       <span
         className={fileUploadFileIconVariants({ status: file.status })}
-        {...(file.status === 'complete' && { role: 'img', 'aria-label': 'Uploaded' })}
+        {...(file.status === 'complete' && { role: 'img', 'aria-label': labels.uploaded })}
       >
         <Icon name={file.status === 'complete' || file.status === 'error' ? file.status : 'file'} />
       </span>
@@ -93,7 +101,7 @@ function FileItem({ file, onRetry, onRemove }: FileItemProps) {
           <div
             className={fileUploadProgressStyles}
             role="progressbar"
-            aria-label={`Uploading ${file.name}`}
+            aria-label={labels.uploading(file.name)}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Math.round(file.progress)}
@@ -101,9 +109,9 @@ function FileItem({ file, onRetry, onRemove }: FileItemProps) {
             <div className={fileUploadProgressBarStyles} style={{ width: `${file.progress}%` }} />
           </div>
         )}
-        {file.error && (
+        {reason && (
           <div role="alert" className={fileUploadFileErrorStyles}>
-            {file.error}
+            {reason}
           </div>
         )}
       </div>
@@ -117,7 +125,7 @@ function FileItem({ file, onRetry, onRemove }: FileItemProps) {
             row.current?.focus({ preventScroll: true })
             onRetry()
           }}
-          aria-label={`Retry ${file.name}`}
+          aria-label={labels.retry(file.name)}
         >
           <Icon name="retry" />
         </button>
@@ -130,7 +138,7 @@ function FileItem({ file, onRetry, onRemove }: FileItemProps) {
             e.stopPropagation()
             onRemove(row.current!)
           }}
-          aria-label={`Remove ${file.name}`}
+          aria-label={labels.remove(file.name)}
         >
           <Icon name="remove" />
         </button>
@@ -141,6 +149,8 @@ function FileItem({ file, onRetry, onRemove }: FileItemProps) {
 
 export const FileUpload = React.forwardRef<HTMLDivElement, FileUploadProps>(function FileUpload(
   {
+    disabled = false,
+    labels: givenLabels,
     accept,
     maxSize,
     maxFiles,
@@ -155,6 +165,7 @@ export const FileUpload = React.forwardRef<HTMLDivElement, FileUploadProps>(func
   },
   ref,
 ) {
+  const labels = { ...FILE_UPLOAD_DEFAULT_LABELS, ...givenLabels }
   const [ownFiles, setOwnFiles] = React.useState<FileEntry[]>([])
   const controlled = givenFiles !== undefined
   const files = givenFiles ?? ownFiles
@@ -174,6 +185,7 @@ export const FileUpload = React.forwardRef<HTMLDivElement, FileUploadProps>(func
     () =>
       createFileUpload({
         idPrefix,
+        disabled,
         accept,
         maxSize,
         maxFiles,
@@ -187,14 +199,16 @@ export const FileUpload = React.forwardRef<HTMLDivElement, FileUploadProps>(func
         onRetry: (file) => handlers.current.onRetry?.(file),
         onError: (errors) => handlers.current.onError?.(errors),
       }),
-    [idPrefix, accept, maxSize, maxFiles, multiple, controlled],
+    [idPrefix, disabled, accept, maxSize, maxFiles, multiple, controlled],
   )
   // What is added or removed next starts from the list on the screen.
   api.setFiles(files)
 
   const stop = (e: React.DragEvent) => {
+    // Also where it takes no files: the browser would open the dropped one.
     e.preventDefault()
     e.stopPropagation()
+    if (disabled) e.dataTransfer.dropEffect = 'none'
   }
 
   const handleDragLeave = (e: React.DragEvent) => {
@@ -225,7 +239,7 @@ export const FileUpload = React.forwardRef<HTMLDivElement, FileUploadProps>(func
   }
 
   const handleClick = () => {
-    inputRef.current?.click()
+    if (!disabled) inputRef.current?.click()
   }
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -242,13 +256,14 @@ export const FileUpload = React.forwardRef<HTMLDivElement, FileUploadProps>(func
       <div
         ref={zoneRef}
         {...api.dropZoneProps}
+        aria-label={labels.title}
         aria-describedby={hasHint ? hintId : undefined}
-        className={fileUploadDropZoneVariants({ state: isDragging ? 'dragging' : 'idle' })}
+        className={fileUploadDropZoneVariants({ state: disabled ? 'disabled' : isDragging ? 'dragging' : 'idle' })}
         onClick={handleClick}
         onKeyDown={handleKeyDown}
         onDragEnter={(e) => {
           stop(e)
-          setIsDragging(true)
+          setIsDragging(!disabled)
         }}
         onDragLeave={handleDragLeave}
         onDragOver={stop}
@@ -260,11 +275,11 @@ export const FileUpload = React.forwardRef<HTMLDivElement, FileUploadProps>(func
               <Icon name="upload" />
             </span>
             <div>
-              <p className={fileUploadTitleStyles}>Drag &amp; drop files here, or click to select</p>
+              <p className={fileUploadTitleStyles}>{labels.title}</p>
               {hasHint && (
                 <p id={hintId} className={fileUploadHintStyles}>
-                  {accept && <span>{`Accepted: ${formatAccept(accept)}`}</span>}
-                  {maxSize ? <span>{`Max size: ${formatFileSize(maxSize)}`}</span> : null}
+                  {accept && <span>{labels.accepted(formatAccept(accept))}</span>}
+                  {maxSize ? <span>{labels.maxSize(formatFileSize(maxSize))}</span> : null}
                 </p>
               )}
             </div>
@@ -277,6 +292,7 @@ export const FileUpload = React.forwardRef<HTMLDivElement, FileUploadProps>(func
             <FileItem
               key={file.id}
               file={file}
+              labels={labels}
               onRetry={onRetry && (() => api.retryFile(file.id))}
               onRemove={controlled && !onFilesChange ? undefined : (row) => handleRemove(file.id, row)}
             />

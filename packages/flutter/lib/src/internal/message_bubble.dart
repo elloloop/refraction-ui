@@ -13,7 +13,7 @@ const double bubbleInset = 4;
 /// The corners of a bubble in [data], also those of the card or picture that
 /// lies in it. Round, but never so round that a line of text is a pill.
 double bubbleRadius(RefractionThemeData data) =>
-    math.min(16, data.radiusLg * 2);
+    math.min(16, data.radiusMd * 2);
 
 /// What the bubble of a message is drawn with: its style, and the tokens of the
 /// theme for what that leaves out.

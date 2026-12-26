@@ -1,22 +1,29 @@
 import * as React from 'react'
 import {
   createContentProtection,
+  contentProtectionAreaVariants,
+  contentProtectionContentVariants,
+  contentProtectionOverlayClass,
+  contentProtectionScrimClass,
   contentProtectionVariants,
   getWatermarkTile,
   watermarkVariants,
+  type ContentProtectionProps as CoreContentProtectionProps,
   type WatermarkConfig,
 } from '@refraction-ui/content-protection'
 import { cn } from '@refraction-ui/shared'
 
-export interface ContentProtectionProps extends React.HTMLAttributes<HTMLDivElement> {
-  /** Enable content protection. Default: true */
-  enabled?: boolean
-  /** Disable copy/cut. Default: true */
-  disableCopy?: boolean
-  /** Disable right-click context menu. Default: true */
-  disableContextMenu?: boolean
-  /** Watermark text overlay */
-  watermarkText?: string
+export interface ContentProtectionProps
+  extends React.HTMLAttributes<HTMLDivElement>,
+    CoreContentProtectionProps {
+  /**
+   * Whether the content is locked: blurred and out of reach. Once it is given,
+   * `true` or `false`, the content stands in an element of its own, so that it
+   * keeps its state as it is unlocked. Default: false
+   */
+  isLocked?: boolean
+  /** What stands over locked content, such as an offer to subscribe. */
+  overlay?: React.ReactNode
 }
 
 /** The text all over the content, too faint to get in the way of reading. */
@@ -25,7 +32,7 @@ function Watermark({ config }: { config: WatermarkConfig }) {
   const id = `rfr-watermark-${React.useId().replace(/[^\w-]/g, '')}`
   const tile = getWatermarkTile(config.text)
   return (
-    <div className={watermarkVariants()} aria-hidden="true">
+    <div className={watermarkVariants()} style={config.style as React.CSSProperties} aria-hidden="true">
       <svg width="100%" height="100%">
         <defs>
           <pattern
@@ -50,7 +57,7 @@ function Watermark({ config }: { config: WatermarkConfig }) {
 
 /**
  * ContentProtection component — wraps children to block copy/context menu
- * and optionally renders a watermark overlay.
+ * and optionally renders a watermark over them, or locks them.
  *
  * Uses the headless @refraction-ui/content-protection core for event handlers.
  */
@@ -61,6 +68,12 @@ export const ContentProtection = React.forwardRef<HTMLDivElement, ContentProtect
       disableCopy,
       disableContextMenu,
       watermarkText,
+      watermarkOpacity,
+      watermarkAngle,
+      isLocked,
+      overlay,
+      blurSigma,
+      absorbPointersWhenLocked,
       className,
       children,
       ...props
@@ -72,7 +85,25 @@ export const ContentProtection = React.forwardRef<HTMLDivElement, ContentProtect
       disableCopy,
       disableContextMenu,
       watermarkText,
+      watermarkOpacity,
+      watermarkAngle,
+      isLocked,
+      blurSigma,
+      absorbPointersWhenLocked,
     })
+    const { lock } = api
+    const locked = lock ? 'true' : 'false'
+    const absorbing = lock?.absorbing ?? false
+    const covered = Boolean(lock && overlay)
+
+    // Set by hand: React 18 and React 19 do not take the same value for `inert`.
+    const contentRef = React.useRef<HTMLDivElement>(null)
+    React.useEffect(() => {
+      const content = contentRef.current
+      if (!absorbing || !content) return
+      content.setAttribute('inert', '')
+      return () => content.removeAttribute('inert')
+    }, [absorbing])
 
     return (
       <div
@@ -84,7 +115,22 @@ export const ContentProtection = React.forwardRef<HTMLDivElement, ContentProtect
         onContextMenu={api.eventHandlers.onContextMenu as React.MouseEventHandler}
         {...props}
       >
-        {children}
+        {isLocked === undefined ? (
+          children
+        ) : (
+          <div className={contentProtectionAreaVariants({ locked })}>
+            <div
+              ref={contentRef}
+              className={contentProtectionContentVariants({ locked, absorbing: absorbing ? 'true' : 'false' })}
+              style={lock?.style}
+              aria-hidden={lock?.blurred ? true : undefined}
+            >
+              {children}
+            </div>
+            {covered && <div className={contentProtectionOverlayClass}>{overlay}</div>}
+          </div>
+        )}
+        {covered && <div className={contentProtectionScrimClass} />}
         {api.watermarkConfig && <Watermark config={api.watermarkConfig} />}
       </div>
     )

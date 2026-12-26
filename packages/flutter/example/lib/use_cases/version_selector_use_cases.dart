@@ -25,3 +25,25 @@ Widget disabledVersionSelector(BuildContext context) {
     disabled: true,
   );
 }
+
+@widgetbook.UseCase(name: 'Sizes and states', type: RefractionVersionSelector)
+Widget versionSelectorStates(BuildContext context) {
+  const versions = [
+    RefractionVersionOption(value: 'v1', label: 'v1.0.0'),
+    RefractionVersionOption(value: 'v2', label: 'v2.0.0', isLatest: true),
+  ];
+  return Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: 16,
+    children: [
+      for (final size in RefractionSelectSize.values)
+        RefractionVersionSelector(
+          versions: versions,
+          initialValue: 'v2',
+          size: size,
+        ),
+      const RefractionVersionSelector(versions: versions, invalid: true),
+    ],
+  );
+}

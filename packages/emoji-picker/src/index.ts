@@ -1,4 +1,6 @@
 export {
+  RECENT_EMOJI_LIMIT,
+  addRecentEmoji,
   createEmojiPicker,
   getNextEmojiIndex,
   getNextEmojiTabIndex,
@@ -18,6 +20,7 @@ export {
   getAllEmojis,
   resolveShortcode,
   buildShortcodeMap,
+  hasEmojiQuery,
   searchEmojis,
   type EmojiCategory,
   type EmojiEntry,

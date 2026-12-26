@@ -63,23 +63,23 @@ export const Everything: Story = {
         <FeedbackButton className="bg-muted text-foreground">With a class of its own</FeedbackButton>
       </div>
       <div className="flex flex-wrap items-start gap-8">
-        <FeedbackDialog open className={`${inPlace} w-96!`} />
+        <FeedbackDialog open withOverlay={false} className={`${inPlace} w-96!`} />
         <Sent
           comment="Search finds the right file, but it takes a few seconds on large projects."
           onSubmit={never}
-          className={`${inPlace} w-96!`}
+          withOverlay={false} className={`${inPlace} w-96!`}
         />
         <Sent
           comment="Search finds the right file, but it takes a few seconds on large projects."
           onSubmit={refused}
-          className={`${inPlace} w-96!`}
+          withOverlay={false} className={`${inPlace} w-96!`}
         />
       </div>
-      <FeedbackDialog open type="video" className={inPlace} />
+      <FeedbackDialog open type="video" withOverlay={false} className={inPlace} />
       <div className="flex flex-wrap items-start gap-8">
-        <Sent comment="Thanks for the export." className={`${inPlace} w-96!`} />
+        <Sent comment="Thanks for the export." withOverlay={false} className={`${inPlace} w-96!`} />
         <div className="w-64">
-          <FeedbackDialog open className={`${inPlace} w-full!`} />
+          <FeedbackDialog open withOverlay={false} className={`${inPlace} w-full!`} />
         </div>
       </div>
     </div>
@@ -112,8 +112,8 @@ export const Branded: Story = {
         } as React.CSSProperties
       }
     >
-      <FeedbackDialog open className={inPlace} />
-      <Sent comment="Lovely." className={inPlace} />
+      <FeedbackDialog open withOverlay={false} className={inPlace} />
+      <Sent comment="Lovely." withOverlay={false} className={inPlace} />
     </div>
   ),
 }

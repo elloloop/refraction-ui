@@ -15,6 +15,8 @@ export interface EventCalendarEventWiring {
   /** Register the button under its focus key (for arrow-key roving between events). */
   register: (key: string, node: HTMLButtonElement | null) => void
   onSelect: (event: EventCalendarEvent, element: HTMLButtonElement) => void
+  /** Whether a press on an event does something. */
+  opens: boolean
   onKeyDown: (event: React.KeyboardEvent<HTMLButtonElement>, key: string, date: string) => void
 }
 
@@ -72,12 +74,14 @@ export function EventCalendarEventButton({
       ref={register}
       type="button"
       aria-label={text.label}
+      // It can still be reached and read.
+      aria-disabled={wiring.opens ? undefined : true}
       data-event-key={focusKey}
       data-event-id={event.id}
       data-color={color}
       data-continues-before={continuesBefore ? '' : undefined}
       data-continues-after={continuesAfter ? '' : undefined}
-      className={eventCalendarEventVariants({ color, layout })}
+      className={eventCalendarEventVariants({ color, layout, opens: wiring.opens ? 'true' : 'false' })}
       style={style}
       onClick={(press) => wiring.onSelect(event, press.currentTarget)}
       onKeyDown={(keyEvent) => wiring.onKeyDown(keyEvent, focusKey, date)}
@@ -86,7 +90,7 @@ export function EventCalendarEventButton({
       {lead && layout !== 'timed' && <span className={eventCalendarEventLeadClass}>{lead}</span>}
       {layout === 'timed' ? <span className={eventCalendarEventBodyClass}>{words}</span> : words}
       {continuesAfter && (
-        <span aria-hidden="true" className="ml-auto">
+        <span aria-hidden="true" className="ms-auto">
           {'›'}
         </span>
       )}

@@ -165,12 +165,15 @@ export function validateThemeContrast(
         const fgLum = hslToLuminance(fgHSL.h, fgHSL.s, fgHSL.l)
         const bgLum = hslToLuminance(bgHSL.h, bgHSL.s, bgHSL.l)
         const ratio = contrastRatio(fgLum, bgLum)
+        // Words in the brand colour are written in `--primary-text`, where a
+        // theme has it. `--primary` is a fill there, and may be a lighter one.
+        const isFill = pair === 'primary / background' && Boolean(vars['--primary-text'])
         const threshold = largeText ? 3 : 4.5
         results.push({
           pair: `${mode}: ${pair}`,
           mode,
           ratio: Math.round(ratio * 100) / 100,
-          passes: ratio >= threshold,
+          passes: isFill || ratio >= threshold,
         })
       } catch {
         // Skip unparseable values

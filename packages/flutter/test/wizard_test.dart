@@ -256,6 +256,135 @@ void main() {
     expect(find.byIcon(Icons.check), findsNWidgets(2));
   });
 
+  testWidgets('a finished step opens on a press, if you let it', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final went = <int>[];
+    Widget wizard({bool open = true}) => themed(
+      RefractionWizard(
+        steps: steps,
+        defaultStep: 1,
+        openFinishedSteps: open,
+        onStepChange: went.add,
+        builder: (context, index) => Text('Content $index'),
+      ),
+      width: 700,
+    );
+    await tester.pumpWidget(wizard(open: false));
+    await tester.tap(find.text('Account'));
+    await tester.pump();
+    expect(went, isEmpty);
+
+    await tester.pumpWidget(wizard());
+    // Neither the current step nor one ahead leads anywhere.
+    await tester.tap(find.text('Team'));
+    await tester.tap(find.text('Done'));
+    expect(went, isEmpty);
+    expect(
+      tester.getSemantics(find.text('Account')),
+      isSemantics(isButton: true, hasTapAction: true),
+    );
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    expect(went, [0]);
+    expect(find.text('Content 0'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('stays on its step while it works', (tester) async {
+    var moves = 0;
+    await tester.pumpWidget(
+      themed(
+        RefractionWizard(
+          steps: steps,
+          defaultStep: 1,
+          openFinishedSteps: true,
+          isLoading: true,
+          loadingLabel: 'Sending…',
+          onStepChange: (_) => moves++,
+          child: const Text('Content'),
+        ),
+        width: 700,
+      ),
+    );
+    expect(find.text('Sending…'), findsOneWidget);
+    for (final name in ['Account', 'Back', 'Skip', 'Sending…']) {
+      await tester.tap(find.text(name), warnIfMissed: false);
+      await tester.pump();
+    }
+    expect(moves, 0);
+  });
+
+  testWidgets('says your words to eyes and to a screen reader', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      themed(
+        const RefractionWizard(
+          steps: steps,
+          optionalLabel: Text('If you like'),
+          progressLabel: 'Your order',
+          semanticLabel: 'Checkout',
+        ),
+        width: 700,
+      ),
+    );
+    expect(find.text('If you like'), findsOneWidget);
+    expect(find.text('(Optional)'), findsNothing);
+    expect(find.bySemanticsLabel('Your order'), findsOneWidget);
+    expect(find.bySemanticsLabel('Checkout'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('steps above the content scroll to the current one', (
+    tester,
+  ) async {
+    Widget wizard(int step) => themed(
+      RefractionWizard(
+        steps: [
+          for (var index = 0; index < 6; index++)
+            RefractionWizardStep(id: '$index', label: 'Step $index'),
+        ],
+        step: step,
+        orientation: RefractionWizardOrientation.horizontal,
+      ),
+      width: 320,
+    );
+    await tester.pumpWidget(wizard(0));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final place = tester.getRect(find.byType(RefractionWizard));
+    expect(tester.getCenter(find.text('Step 0')).dx, place.left + 44);
+    expect(tester.getCenter(find.text('Step 4')).dx, greaterThan(place.right));
+
+    await tester.pumpWidget(wizard(3));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getCenter(find.text('Step 3')).dx,
+      moreOrLessEquals(place.center.dx, epsilon: 1),
+    );
+  });
+
+  testWidgets('steps are evenly far apart, an optional one too', (
+    tester,
+  ) async {
+    Future<List<double>> tops([RefractionWizardStyle? style]) async {
+      await tester.pumpWidget(
+        themed(RefractionWizard(steps: steps, style: style), width: 700),
+      );
+      return [
+        for (final number in ['1', '2', '3'])
+          tester.getCenter(find.text(number)).dy,
+      ];
+    }
+
+    var places = await tops();
+    expect(places[1] - places[0], moreOrLessEquals(68, epsilon: 0.5));
+    expect(places[2] - places[1], moreOrLessEquals(68, epsilon: 0.5));
+    places = await tops(const RefractionWizardStyle(stepGap: 60));
+    expect(places[1] - places[0], moreOrLessEquals(92, epsilon: 0.5));
+  });
+
   testWidgets('a style beats the theme style, which beats the tokens', (
     tester,
   ) async {
@@ -273,7 +402,9 @@ void main() {
     Color? title() =>
         DefaultTextStyle.of(tester.element(find.text('Account'))).style.color;
     Color? optional() =>
-        tester.widget<Text>(find.text('(Optional)')).style?.color;
+        DefaultTextStyle.of(tester.element(find.text('(Optional)')))
+            .style
+            .color;
 
     await tester.pumpWidget(
       themed(const RefractionWizard(steps: steps), theme: data, width: 700),

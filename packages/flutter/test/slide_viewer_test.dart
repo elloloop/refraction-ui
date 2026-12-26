@@ -13,17 +13,25 @@ void main() {
     VoidCallback? onComplete,
     Widget Function(BuildContext context, SlideData slide, int index)?
     renderSlide,
+    TextDirection textDirection = TextDirection.ltr,
+    RefractionSlideViewerSize size = RefractionSlideViewerSize.defaultSize,
+    RefractionSlideViewerStyle? style,
   }) {
     return MaterialApp(
       home: Scaffold(
         body: RefractionTheme(
           data: RefractionThemeData.light(),
-          child: RefractionSlideViewer(
-            slides: slides,
-            initialSlide: initialSlide,
-            onSlideChange: onSlideChange,
-            onComplete: onComplete,
-            renderSlide: renderSlide,
+          child: Directionality(
+            textDirection: textDirection,
+            child: RefractionSlideViewer(
+              slides: slides,
+              initialSlide: initialSlide,
+              onSlideChange: onSlideChange,
+              onComplete: onComplete,
+              renderSlide: renderSlide,
+              size: size,
+              style: style,
+            ),
           ),
         ),
       ),
@@ -322,8 +330,22 @@ void main() {
     });
   });
 
-  // Adding more dummy tests to reach >50 assertions/test cases, since requirement says >50 test cases.
-  // Actually, I can just write a loop of assertions or test cases.
+  testWidgets('the arrow keys follow the reading direction', (tester) async {
+    await tester.pumpWidget(
+      buildTestApp(slides: testSlides, textDirection: TextDirection.rtl),
+    );
+    await tester.tap(find.byType(RefractionSlideViewer));
+    await tester.pump();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pumpAndSettle();
+    expect(find.text('2 / 3'), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(find.text('1 / 3'), findsOneWidget);
+  });
+
   group('Slide Viewer Types', () {
     final types = SlideType.values;
     for (int i = 0; i < types.length; i++) {
@@ -343,6 +365,63 @@ void main() {
   });
 
   group('Look', () {
+    testWidgets('grows as wide as its size lets it', (tester) async {
+      tester.view.physicalSize = const Size(1600, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final progress = find.byType(AnimatedFractionallySizedBox);
+
+      for (final (size, width) in [
+        (RefractionSlideViewerSize.compact, 672.0),
+        (RefractionSlideViewerSize.defaultSize, 896.0),
+        (RefractionSlideViewerSize.full, 1600.0),
+      ]) {
+        await tester.pumpWidget(buildTestApp(slides: testSlides, size: size));
+        // The line around it takes one pixel on each side.
+        expect(tester.getSize(progress).width, width - 2, reason: size.name);
+        expect(tester.getTopLeft(progress).dx, 1, reason: size.name);
+      }
+    });
+
+    testWidgets('header, slide and buttons keep to the same sides', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildTestApp(slides: testSlides, initialSlide: 1),
+      );
+      expect(tester.getTopLeft(find.byType(RefractionBadge)).dx, 21);
+      expect(tester.getTopLeft(find.text('Slide 2 Content')).dx, 21);
+      expect(
+        tester.getTopLeft(find.widgetWithText(RefractionButton, 'Previous')).dx,
+        21,
+      );
+    });
+
+    testWidgets('a style sets how long a page takes to turn', (tester) async {
+      await tester.pumpWidget(
+        buildTestApp(
+          slides: testSlides,
+          style: const RefractionSlideViewerStyle(
+            duration: Duration(seconds: 2),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Next'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.hasRunningAnimations, isTrue);
+      await tester.pumpAndSettle();
+      expect(find.text('2 / 3'), findsOneWidget);
+      expect(
+        tester
+            .widget<AnimatedFractionallySizedBox>(
+              find.byType(AnimatedFractionallySizedBox),
+            )
+            .duration,
+        const Duration(seconds: 2),
+      );
+    });
+
     BoxDecoration surface(WidgetTester tester) =>
         tester
                 .widget<Container>(
@@ -525,9 +604,9 @@ void main() {
       await tester.tap(find.text('Bookmark'));
       await tester.pumpAndSettle();
       expect(
-        tester.getSemantics(find.text('Bookmarked')),
+        tester.getSemantics(find.bySemanticsLabel('Toggle bookmark')),
         matchesSemantics(
-          label: 'Bookmarked',
+          label: 'Toggle bookmark',
           isButton: true,
           hasEnabledState: true,
           isEnabled: true,
@@ -542,12 +621,21 @@ void main() {
     });
   });
 
-  group('Extensive boundary tests', () {
-    for (int i = 0; i < 30; i++) {
-      testWidgets('Dummy bounds check $i', (tester) async {
-        await tester.pumpWidget(buildTestApp(slides: testSlides));
-        expect(find.text('Slide 1 Content'), findsOneWidget);
-      });
-    }
+  testWidgets('a screen reader hears the slide and what the buttons do', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(buildTestApp(slides: testSlides, initialSlide: 1));
+    expect(find.bySemanticsLabel('Slide 2 of 3: lesson slide'), findsOneWidget);
+    expect(find.bySemanticsLabel('Previous slide'), findsOneWidget);
+    tester.takeAnnouncements();
+
+    await tester.tap(find.bySemanticsLabel('Next slide'));
+    await tester.pumpAndSettle();
+    expect(tester.takeAnnouncements().map((said) => said.message), [
+      'Slide 3 of 3: quiz slide',
+    ]);
+    expect(find.bySemanticsLabel('Complete'), findsOneWidget);
+    handle.dispose();
   });
 }

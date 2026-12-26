@@ -28,6 +28,8 @@ interface SelectContextValue {
   contentId: string
   /** The trigger, which the list is placed by and gives the focus back to. */
   triggerRef: React.MutableRefObject<HTMLButtonElement | null>
+  /** Whether the list was opened from its end, with the up arrow. */
+  fromEndRef: React.MutableRefObject<boolean>
   /** Label of each item by value, for `SelectValue`. */
   labels: ReadonlyMap<string, React.ReactNode>
   /** Mounted items report their label so `SelectValue` can show it. */
@@ -55,6 +57,7 @@ const SelectContext = React.createContext<SelectContextValue>({
   triggerId: '',
   contentId: '',
   triggerRef: { current: null },
+  fromEndRef: { current: false },
   labels: new Map(),
   registerLabel: () => {},
 })
@@ -142,6 +145,7 @@ export function Select({
   const value = isControlled ? controlledValue : uncontrolledValue
   const rootRef = React.useRef<HTMLDivElement>(null)
   const triggerRef = React.useRef<HTMLButtonElement | null>(null)
+  const fromEndRef = React.useRef(false)
 
   // Stable across renders and SSR-safe (the core's generateId is per-call).
   const baseId = React.useId()
@@ -196,6 +200,7 @@ export function Select({
         triggerId,
         contentId,
         triggerRef,
+        fromEndRef,
         labels,
         registerLabel,
       }}
@@ -213,8 +218,8 @@ export interface SelectTriggerProps extends React.ButtonHTMLAttributes<HTMLButto
 }
 
 export const SelectTrigger = React.forwardRef<HTMLButtonElement, SelectTriggerProps>(
-  function SelectTrigger({ className, children, size = 'default', ...props }, forwardedRef) {
-    const { open, setOpen, disabled, triggerId, contentId, triggerRef } = useSelectContext('SelectTrigger')
+  function SelectTrigger({ className, children, size = 'default', onClick, onKeyDown, ...props }, forwardedRef) {
+    const { open, setOpen, disabled, triggerId, contentId, triggerRef, fromEndRef } = useSelectContext('SelectTrigger')
     const ref = React.useCallback(
       (node: HTMLButtonElement | null) => {
         triggerRef.current = node
@@ -226,23 +231,31 @@ export const SelectTrigger = React.forwardRef<HTMLButtonElement, SelectTriggerPr
 
     const api = createSelect({ disabled, open, ids: { trigger: triggerId, content: contentId } })
 
-    const handleClick = () => {
-      if (!disabled) {
-        setOpen(!open)
-      }
+    const show = (next: boolean, fromEnd = false) => {
+      if (disabled) return
+      fromEndRef.current = fromEnd
+      setOpen(next)
+    }
+
+    const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+      onClick?.(e)
+      if (!e.defaultPrevented) show(!open)
     }
 
     const handleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+      onKeyDown?.(e)
+      if (e.defaultPrevented) return
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault()
-        if (!disabled) setOpen(!open)
+        // Not again and again while the key is held.
+        if (!e.repeat) show(!open)
       }
       if (e.key === 'Escape') {
         setOpen(false)
       }
       if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !open) {
         e.preventDefault()
-        if (!disabled) setOpen(true)
+        show(true, e.key === 'ArrowUp')
       }
     }
 
@@ -288,7 +301,7 @@ export interface SelectContentProps extends React.HTMLAttributes<HTMLDivElement>
 
 export const SelectContent = React.forwardRef<HTMLDivElement, SelectContentProps>(
   function SelectContent({ className, children, ...props }, forwardedRef) {
-    const { open, contentId, triggerId, triggerRef, setOpen } = useSelectContext('SelectContent')
+    const { open, contentId, triggerId, triggerRef, fromEndRef, setOpen } = useSelectContext('SelectContent')
     const containerRef = React.useRef<HTMLDivElement | null>(null)
 
     // Merge refs
@@ -309,8 +322,10 @@ export const SelectContent = React.forwardRef<HTMLDivElement, SelectContentProps
 
     useIsomorphicLayoutEffect(() => {
       if (!open || !containerRef.current) return
-      return openList(containerRef.current, triggerRef.current, () => setOpenRef.current(false))
-    }, [open, triggerRef])
+      return openList(containerRef.current, triggerRef.current, () => setOpenRef.current(false), {
+        fromEnd: fromEndRef.current,
+      })
+    }, [open, triggerRef, fromEndRef])
 
     if (!open) return null
 
@@ -338,7 +353,10 @@ export interface SelectItemProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 export const SelectItem = React.forwardRef<HTMLDivElement, SelectItemProps>(
-  function SelectItem({ className, children, value: itemValue, disabled: itemDisabled = false, ...props }, ref) {
+  function SelectItem(
+    { className, children, value: itemValue, disabled: itemDisabled = false, onClick, onKeyDown, ...props },
+    ref,
+  ) {
     const { value, onValueChange, setOpen, triggerRef, registerLabel } = useSelectContext('SelectItem')
     const isSelected = value === itemValue
 
@@ -353,10 +371,18 @@ export const SelectItem = React.forwardRef<HTMLDivElement, SelectItemProps>(
       triggerRef.current?.focus()
     }
 
+    const handleClick = (e: React.MouseEvent<HTMLDivElement>) => {
+      onClick?.(e)
+      if (!e.defaultPrevented) choose()
+    }
+
     const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+      onKeyDown?.(e)
+      if (e.defaultPrevented) return
       if ((e.key === 'Enter' || e.key === ' ') && !itemDisabled) {
         e.preventDefault()
-        choose()
+        // The key that opened the list is often still down.
+        if (!e.repeat) choose()
       }
     }
 
@@ -370,7 +396,7 @@ export const SelectItem = React.forwardRef<HTMLDivElement, SelectItemProps>(
         data-state={isSelected ? 'checked' : undefined}
         data-disabled={itemDisabled ? '' : undefined}
         tabIndex={itemDisabled ? undefined : 0}
-        onClick={choose}
+        onClick={handleClick}
         onKeyDown={handleKeyDown}
         {...props}
       >

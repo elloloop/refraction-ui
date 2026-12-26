@@ -24,6 +24,10 @@ describe('Terminal (SSR)', () => {
     expect(html).toContain('aria-label="Run output"')
   })
 
+  it('has a name without one, as it can take the focus', () => {
+    expect(render({ lines: [] })).toContain('aria-label="Terminal output"')
+  })
+
   it('renders the prompt symbol on command lines', () => {
     const lines: TerminalLine[] = [{ kind: 'command', text: 'python solution.py' }]
     const html = render({ lines, promptSymbol: '$' })

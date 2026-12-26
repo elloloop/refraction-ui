@@ -50,6 +50,30 @@ export const Basic: Story = {
   ),
 }
 
+/** The block colours the code, and its header holds the language and a button that copies. */
+export const WithCode: Story = {
+  args: { code: snippet, language: 'JavaScript' },
+}
+
+/** A file name in place of the language, and code without any header. */
+export const WithName: Story = {
+  render: () => (
+    <div className="grid gap-4">
+      <RuiCodeBlock code={snippet} language="js" header="greet.js" />
+      <RuiCodeBlock code="npm install @refraction-ui/react" showCopyButton={false} />
+    </div>
+  ),
+}
+
+/** The code runs from left to right on this page as well. */
+export const RightToLeft: Story = {
+  render: () => (
+    <div dir="rtl">
+      <RuiCodeBlock code={snippet} language="JavaScript" />
+    </div>
+  ),
+}
+
 export const WithHeader: Story = {
   render: (args) => (
     <RuiCodeBlock {...args}>

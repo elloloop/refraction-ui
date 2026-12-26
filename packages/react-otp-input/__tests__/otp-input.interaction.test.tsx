@@ -266,13 +266,45 @@ describe('OtpInput (React) interaction - paste distribution', () => {
     expect(onChange).toHaveBeenCalledWith('ab12')
   })
 
-  it('paste with no usable characters clears the cells and focuses the first', () => {
+  it('paste with no usable characters changes nothing', () => {
     const onChange = vi.fn()
     render(<OtpInput length={3} value="12" onChange={onChange} />)
-    paste(inputs()[0], 'abc')
-    expect(cellValues()).toEqual(['', '', ''])
-    expect(onChange).toHaveBeenCalledWith('')
-    expect(document.activeElement).toBe(inputs()[0])
+    focus(inputs()[1])
+    paste(inputs()[1], 'abc')
+    expect(cellValues()).toEqual(['1', '2', ''])
+    expect(onChange).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(inputs()[1])
+  })
+})
+
+describe('OtpInput (React) interaction - a whole code', () => {
+  it('is told once every box is filled, typed or pasted', () => {
+    const onComplete = vi.fn()
+    render(<OtpInput length={3} onComplete={onComplete} />)
+    typeInto(inputs()[0], '4')
+    typeInto(inputs()[2], '6')
+    expect(onComplete).not.toHaveBeenCalled()
+    typeInto(inputs()[1], '5')
+    expect(onComplete.mock.calls).toEqual([['456']])
+    keyDown(inputs()[1], 'Backspace')
+    paste(inputs()[0], '12')
+    expect(onComplete).toHaveBeenCalledTimes(1)
+    paste(inputs()[0], '789')
+    expect(onComplete.mock.calls).toEqual([['456'], ['789']])
+  })
+
+  it('is told after the change', () => {
+    const calls: string[] = []
+    render(
+      <OtpInput
+        length={2}
+        value="1"
+        onChange={(code) => calls.push(`change ${code}`)}
+        onComplete={(code) => calls.push(`complete ${code}`)}
+      />,
+    )
+    typeInto(inputs()[1], '2')
+    expect(calls).toEqual(['change 12', 'complete 12'])
   })
 })
 

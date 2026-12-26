@@ -43,9 +43,9 @@ const keycapProps = [
   },
   {
     name: 'platform',
-    type: "'mac' | 'windows'",
+    type: "'apple' | 'other'",
     description:
-      'Legend set for a string `legend`. The reader’s own platform when left out.',
+      'Whose keyboard a string `legend` is printed for. The reader’s own when left out.',
   },
   {
     name: 'className',
@@ -75,13 +75,13 @@ const keyLegendProps = [
     name: 'show',
     type: "'glyph' | 'word' | 'both'",
     default: "'glyph'",
-    description: 'Print the glyph (⌥), the word (Option) or both (⌥ Option). Keys without a glyph print their word.',
+    description: 'Print the glyph (⌥), the word (Option) or both (⌥ Option). A key without a sign prints its word alone.',
   },
   {
     name: 'platform',
-    type: "'mac' | 'windows'",
+    type: "'apple' | 'other'",
     description:
-      "Legend set. `'windows'` covers every non-Apple platform. The reader’s own when left out: the server writes `'windows'` and a Mac changes it when the page is ready.",
+      "Whose keyboard. The reader’s own when left out: the server writes the keys of `'other'`, and a Mac changes them when the page is ready. The older words `'mac'` and `'windows'` still work.",
   },
   {
     name: 'className',

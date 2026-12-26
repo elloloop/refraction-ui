@@ -1,7 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+
 import 'refraction_colors.dart';
 import 'refraction_component_style.dart';
 import 'refraction_typography.dart';
+import 'web_themes.g.dart' as web;
 
 /// The full visual configuration for a Refraction UI app.
 ///
@@ -25,16 +29,17 @@ import 'refraction_typography.dart';
 /// )
 /// ```
 ///
-/// Mirrors the `RefractionThemeData` token contract used by the React
-/// and Astro Refraction UI libraries so design decisions stay
-/// portable across platforms.
+/// Every curated theme has the name and the values of the web theme of that
+/// name: colors, corners, shadows, heights, headings, motion. What an app gives
+/// itself is the font, since a font has to be bundled; the theme's own comment
+/// says which one the web asks for.
 class RefractionThemeData {
   /// Semantic color tokens (`primary`, `background`, `border`, …) that all
   /// Refraction widgets paint themselves with.
   final RefractionColors colors;
 
-  /// Default corner radius (in logical pixels) applied to buttons, inputs,
-  /// cards, and other rounded surfaces. Defaults to `8.0`.
+  /// Default corner radius (in logical pixels) that [radiusSm], [radiusMd],
+  /// [radiusLg], [radiusSheet] and [buttonRadius] come from. Defaults to `8.0`.
   final double borderRadius;
 
   /// Optional font family applied through [textStyle]. When `null`, the
@@ -53,18 +58,18 @@ class RefractionThemeData {
   // Each is stored as a nullable override with a same-named getter that
   // derives a default from an existing token (the base [borderRadius], the
   // soft/heavy shadow stacks, or a fixed step). Nothing existing has to pass
-  // them, and every derived default equals the value components already used,
-  // so appearance is unchanged until a consumer opts in.
+  // them. The defaults are the values of the web tokens.
   // ---------------------------------------------------------------------------
 
   /// Styles that correct one kind of component each; see
   /// [RefractionComponentStyle]. At most one of each kind is read, the last.
   final List<RefractionComponentStyle<dynamic>> componentStyles;
 
-  /// How long a change of state takes: a hover, a press, a toggle.
+  /// How long a change of state takes: a hover, a press, a toggle. Defaults to
+  /// 150 milliseconds.
   final Duration motionDuration;
 
-  /// The curve of a change of state.
+  /// The curve of a change of state. Defaults to [Curves.fastOutSlowIn].
   final Curve motionCurve;
 
   /// The width of a border.
@@ -96,6 +101,34 @@ class RefractionThemeData {
   final double? _controlHeightSm;
   final double? _controlHeightMd;
   final double? _controlHeightLg;
+  final double? _buttonRadius;
+  final double? _badgeRadius;
+  final double? _avatarRadius;
+  final double? _cardPadding;
+  final List<BoxShadow>? _cardShadow;
+  final List<BoxShadow>? _dropdownShadow;
+  final List<BoxShadow>? _dialogShadow;
+  final double? _overlayOpacity;
+
+  /// The shadow of a button that has a fill or an outline, unless its style has
+  /// one. `null` and an empty list are none.
+  final List<BoxShadow>? buttonShadow;
+
+  /// The web theme this theme began as, for the themes that have one.
+  final RefractionThemeData? _theme;
+
+  /// The web theme, while the value that [source] reads is its own: the card
+  /// corners of the theme go with its [borderRadius], not with another one.
+  RefractionThemeData? _themeWith(
+    Object? Function(RefractionThemeData data) source,
+  ) {
+    final theme = _theme;
+    return theme != null && source(this) == source(theme) ? theme : null;
+  }
+
+  bool get _isDark =>
+      colors.background.computeLuminance() <
+      colors.foreground.computeLuminance();
 
   /// Soft, low-opacity shadow stack used for resting elevation — cards,
   /// quiet popovers, subtle floating panels. Back-compat alias for
@@ -115,33 +148,88 @@ class RefractionThemeData {
   /// Medium elevation, between resting and prominent. Defaults to the heavy
   /// stack, then the soft stack.
   List<BoxShadow>? get elevationMd =>
-      _elevationMd ?? _heavyShadow ?? _softShadow;
+      _elevationMd ??
+      _themeWith((data) => data.heavyShadow)?._elevationMd ??
+      _heavyShadow ??
+      _softShadow;
 
   /// Large, prominent elevation. Defaults to [heavyShadow].
   List<BoxShadow>? get elevationLg => _elevationLg ?? _heavyShadow;
+
+  /// The shadow of a card at rest. Defaults to [elevationSm].
+  List<BoxShadow>? get cardShadow =>
+      _cardShadow ??
+      _themeWith((data) => data.elevationSm)?._cardShadow ??
+      elevationSm;
+
+  /// The shadow of a menu, a popover or the list of a select. Defaults to
+  /// [elevationMd].
+  List<BoxShadow>? get dropdownShadow =>
+      _dropdownShadow ??
+      _themeWith((data) => data.elevationMd)?._dropdownShadow ??
+      elevationMd;
+
+  /// The shadow of a dialog, a sheet or a floating panel. Defaults to
+  /// [elevationLg].
+  List<BoxShadow>? get dialogShadow =>
+      _dialogShadow ??
+      _themeWith((data) => data.elevationLg)?._dialogShadow ??
+      elevationLg;
+
+  /// How strong [RefractionColors.overlay] is behind a dialog, a sheet or a
+  /// drawer, from 0 to 1. Defaults to `0.5`, and to `0.65` where the page is
+  /// darker than its words.
+  double get overlayOpacity =>
+      _overlayOpacity ??
+      _themeWith((data) => data._isDark)?._overlayOpacity ??
+      (_isDark ? 0.65 : 0.5);
 
   /// Base color a themed shadow tints toward. Defaults to
   /// `colors.foreground`. Advertised as a token; the built-in shadow stacks
   /// keep their neutral black so appearance is unchanged.
   Color get shadowTint => _shadowTint ?? colors.foreground;
 
-  /// Small corner radius. Defaults to the base [borderRadius].
-  double get radiusSm => _radiusSm ?? borderRadius;
+  /// Small corner radius — inputs, rows, and what sits in a larger surface.
+  /// Defaults to [borderRadius] less `2`.
+  double get radiusSm => _radiusSm ?? math.max(0, borderRadius - 2);
 
-  /// Medium corner radius — the default control radius (buttons, inputs).
-  /// Defaults to the base [borderRadius].
+  /// Medium corner radius. Defaults to the base [borderRadius].
   double get radiusMd => _radiusMd ?? borderRadius;
 
   /// Large corner radius — cards, sheets, prominent surfaces. Defaults to the
   /// base [borderRadius] (set it larger for rounder cards than controls).
-  double get radiusLg => _radiusLg ?? borderRadius;
+  double get radiusLg =>
+      _radiusLg ??
+      _themeWith((data) => data.borderRadius)?._radiusLg ??
+      borderRadius;
+
+  /// The corners of a button. Defaults to [radiusMd].
+  double get buttonRadius =>
+      _buttonRadius ??
+      _themeWith((data) => data.radiusMd)?._buttonRadius ??
+      radiusMd;
+
+  /// The corners of a badge. Defaults to [radiusPill].
+  double get badgeRadius =>
+      _badgeRadius ??
+      _themeWith((data) => data.radiusPill)?._badgeRadius ??
+      radiusPill;
+
+  /// The corners of an avatar. Defaults to [radiusPill].
+  double get avatarRadius =>
+      _avatarRadius ??
+      _themeWith((data) => data.radiusPill)?._avatarRadius ??
+      radiusPill;
 
   /// Fully-rounded ("pill") radius for chips, avatars, and toggles. Defaults
   /// to `999`.
   double get radiusPill => _radiusPill ?? 999.0;
 
-  /// Bottom-sheet / large-surface radius. Defaults to `borderRadius * 3.5`.
-  double get radiusSheet => _radiusSheet ?? borderRadius * 3.5;
+  /// Bottom-sheet / large-surface radius. Defaults to `borderRadius * 3`.
+  double get radiusSheet =>
+      _radiusSheet ??
+      _themeWith((data) => data.borderRadius)?._radiusSheet ??
+      borderRadius * 3;
 
   /// Extra-small spacing step. Defaults to `4`.
   double get spacingXs => _spacingXs ?? 4.0;
@@ -158,14 +246,22 @@ class RefractionThemeData {
   /// Extra-large spacing step — card/section padding. Defaults to `24`.
   double get spacingXl => _spacingXl ?? 24.0;
 
+  /// The space between the edge of a card, a dialog or a sheet and what is in
+  /// it. Defaults to [spacingXl].
+  double get cardPadding =>
+      _cardPadding ??
+      _themeWith((data) => data.spacingXl)?._cardPadding ??
+      spacingXl;
+
   /// Gutter between columns/list items. Defaults to `16`.
   double get gutter => _gutter ?? 16.0;
 
   /// Minimum height for small controls. Defaults to `32`.
   double get controlHeightSm => _controlHeightSm ?? 32.0;
 
-  /// Minimum height for default controls. Defaults to `36`.
-  double get controlHeightMd => _controlHeightMd ?? 36.0;
+  /// Minimum height for default controls: buttons, inputs, selects. Defaults
+  /// to `40`.
+  double get controlHeightMd => _controlHeightMd ?? 40.0;
 
   /// Minimum height for large controls. Defaults to `44`.
   double get controlHeightLg => _controlHeightLg ?? 44.0;
@@ -192,8 +288,8 @@ class RefractionThemeData {
     this.fontFamily,
     this.typography = const RefractionTypography(),
     this.componentStyles = const <RefractionComponentStyle<dynamic>>[],
-    this.motionDuration = const Duration(milliseconds: 200),
-    this.motionCurve = Curves.easeInOut,
+    this.motionDuration = const Duration(milliseconds: 150),
+    this.motionCurve = Curves.fastOutSlowIn,
     this.borderWidth = 1.0,
     this.focusRingWidth = 2.0,
     this.disabledOpacity = 0.5,
@@ -217,6 +313,15 @@ class RefractionThemeData {
     double? controlHeightSm,
     double? controlHeightMd,
     double? controlHeightLg,
+    double? buttonRadius,
+    double? badgeRadius,
+    double? avatarRadius,
+    double? cardPadding,
+    List<BoxShadow>? cardShadow,
+    List<BoxShadow>? dropdownShadow,
+    List<BoxShadow>? dialogShadow,
+    double? overlayOpacity,
+    this.buttonShadow,
   }) : _softShadow = softShadow,
        _heavyShadow = heavyShadow,
        _elevationSm = elevationSm,
@@ -236,7 +341,61 @@ class RefractionThemeData {
        _gutter = gutter,
        _controlHeightSm = controlHeightSm,
        _controlHeightMd = controlHeightMd,
-       _controlHeightLg = controlHeightLg;
+       _controlHeightLg = controlHeightLg,
+       _buttonRadius = buttonRadius,
+       _badgeRadius = badgeRadius,
+       _avatarRadius = avatarRadius,
+       _cardPadding = cardPadding,
+       _cardShadow = cardShadow,
+       _dropdownShadow = dropdownShadow,
+       _dialogShadow = dialogShadow,
+       _overlayOpacity = overlayOpacity,
+       _theme = null;
+
+  /// [data] as a variation of [_theme]. For the theme itself, the values that
+  /// go with another one are left to [_themeWith].
+  RefractionThemeData._of(RefractionThemeData data, this._theme)
+    : colors = data.colors,
+      borderRadius = data.borderRadius,
+      fontFamily = data.fontFamily,
+      typography = data.typography,
+      componentStyles = data.componentStyles,
+      motionDuration = data.motionDuration,
+      motionCurve = data.motionCurve,
+      borderWidth = data.borderWidth,
+      focusRingWidth = data.focusRingWidth,
+      disabledOpacity = data.disabledOpacity,
+      buttonShadow = data.buttonShadow,
+      _softShadow = data._softShadow,
+      _heavyShadow = data._heavyShadow,
+      _elevationSm = data._elevationSm,
+      _elevationMd = identical(data, _theme) ? null : data._elevationMd,
+      _elevationLg = data._elevationLg,
+      _shadowTint = data._shadowTint,
+      _radiusSm = data._radiusSm,
+      _radiusMd = data._radiusMd,
+      _radiusLg = identical(data, _theme) ? null : data._radiusLg,
+      _radiusPill = data._radiusPill,
+      _radiusSheet = identical(data, _theme) ? null : data._radiusSheet,
+      _spacingXs = data._spacingXs,
+      _spacingSm = data._spacingSm,
+      _spacingMd = data._spacingMd,
+      _spacingLg = data._spacingLg,
+      _spacingXl = data._spacingXl,
+      _gutter = data._gutter,
+      _controlHeightSm = data._controlHeightSm,
+      _controlHeightMd = data._controlHeightMd,
+      _controlHeightLg = data._controlHeightLg,
+      _buttonRadius = identical(data, _theme) ? null : data._buttonRadius,
+      _badgeRadius = identical(data, _theme) ? null : data._badgeRadius,
+      _avatarRadius = identical(data, _theme) ? null : data._avatarRadius,
+      _cardPadding = identical(data, _theme) ? null : data._cardPadding,
+      _cardShadow = identical(data, _theme) ? null : data._cardShadow,
+      _dropdownShadow = identical(data, _theme) ? null : data._dropdownShadow,
+      _dialogShadow = identical(data, _theme) ? null : data._dialogShadow,
+      _overlayOpacity = identical(data, _theme) ? null : data._overlayOpacity;
+
+  RefractionThemeData._web(RefractionThemeData theme) : this._of(theme, theme);
 
   /// Minimal palette in light mode — pure monochrome, Apple/Nike feel.
   factory RefractionThemeData.minimalLight() => RefractionThemeData(
@@ -314,89 +473,55 @@ class RefractionThemeData {
     heavyShadow: _darkHeavyShadow,
   );
 
-  static RefractionThemeData refractionLight() => RefractionThemeData(
-    colors: RefractionColors.refractionLight,
-    borderRadius: 6.0,
-    softShadow: _lightSoftShadow,
-    heavyShadow: _lightHeavyShadow,
-  );
+  /// Refraction theme in light mode — calm and professional, without visual
+  /// noise. On the web its font is Inter.
+  static RefractionThemeData refractionLight() =>
+      RefractionThemeData._web(web.refractionLight());
 
-  static RefractionThemeData refractionDark() => RefractionThemeData(
-    colors: RefractionColors.refractionDark,
-    borderRadius: 6.0,
-    softShadow: _darkSoftShadow,
-    heavyShadow: _darkHeavyShadow,
-  );
+  /// Refraction theme in dark mode; see [refractionLight].
+  static RefractionThemeData refractionDark() =>
+      RefractionThemeData._web(web.refractionDark());
 
-  static RefractionThemeData luxeLight() => RefractionThemeData(
-    colors: RefractionColors.luxeLight,
-    borderRadius: 12.0,
-    softShadow: _lightSoftShadow,
-    heavyShadow: _lightHeavyShadow,
-  );
+  /// Luxe theme in light mode — premium and spacious, with round buttons.
+  static RefractionThemeData luxeLight() =>
+      RefractionThemeData._web(web.luxeLight());
 
-  static RefractionThemeData luxeDark() => RefractionThemeData(
-    colors: RefractionColors.luxeDark,
-    borderRadius: 12.0,
-    softShadow: _darkSoftShadow,
-    heavyShadow: _darkHeavyShadow,
-  );
+  /// Luxe theme in dark mode; see [luxeLight].
+  static RefractionThemeData luxeDark() =>
+      RefractionThemeData._web(web.luxeDark());
 
-  static RefractionThemeData warmLight() => RefractionThemeData(
-    colors: RefractionColors.warmLight,
-    borderRadius: 12.0,
-    softShadow: _lightSoftShadow,
-    heavyShadow: _lightHeavyShadow,
-  );
+  /// Warm theme in light mode — inviting and cozy, with soft corners.
+  static RefractionThemeData warmLight() =>
+      RefractionThemeData._web(web.warmLight());
 
-  static RefractionThemeData warmDark() => RefractionThemeData(
-    colors: RefractionColors.warmDark,
-    borderRadius: 12.0,
-    softShadow: _darkSoftShadow,
-    heavyShadow: _darkHeavyShadow,
-  );
+  /// Warm theme in dark mode; see [warmLight].
+  static RefractionThemeData warmDark() =>
+      RefractionThemeData._web(web.warmDark());
 
-  static RefractionThemeData signalLight() => RefractionThemeData(
-    colors: RefractionColors.signalLight,
-    borderRadius: 6.0,
-    softShadow: _lightSoftShadow,
-    heavyShadow: _lightHeavyShadow,
-  );
+  /// Signal theme in light mode — focused and dense, with 32 pixel controls.
+  static RefractionThemeData signalLight() =>
+      RefractionThemeData._web(web.signalLight());
 
-  static RefractionThemeData signalDark() => RefractionThemeData(
-    colors: RefractionColors.signalDark,
-    borderRadius: 6.0,
-    softShadow: _darkSoftShadow,
-    heavyShadow: _darkHeavyShadow,
-  );
+  /// Signal theme in dark mode; see [signalLight].
+  static RefractionThemeData signalDark() =>
+      RefractionThemeData._web(web.signalDark());
 
-  static RefractionThemeData pulseLight() => RefractionThemeData(
-    colors: RefractionColors.pulseLight,
-    borderRadius: 16.0,
-    softShadow: _lightSoftShadow,
-    heavyShadow: _lightHeavyShadow,
-  );
+  /// Pulse theme in light mode — energetic and bold, with round buttons.
+  static RefractionThemeData pulseLight() =>
+      RefractionThemeData._web(web.pulseLight());
 
-  static RefractionThemeData pulseDark() => RefractionThemeData(
-    colors: RefractionColors.pulseDark,
-    borderRadius: 16.0,
-    softShadow: _darkSoftShadow,
-    heavyShadow: _darkHeavyShadow,
-  );
+  /// Pulse theme in dark mode; see [pulseLight].
+  static RefractionThemeData pulseDark() =>
+      RefractionThemeData._web(web.pulseDark());
 
-  static RefractionThemeData monoLight() => RefractionThemeData(
-    colors: RefractionColors.monoLight,
-    borderRadius: 4.0,
-    softShadow: _lightSoftShadow,
-    heavyShadow: _lightHeavyShadow,
-  );
+  /// Mono theme in light mode — technical and precise, without shadows.
+  /// On the web its font is JetBrains Mono for headings.
+  static RefractionThemeData monoLight() =>
+      RefractionThemeData._web(web.monoLight());
 
-  static RefractionThemeData monoDark() => RefractionThemeData(
-    colors: RefractionColors.monoDark,
-    borderRadius: 4.0,
-    softShadow: _darkSoftShadow,
-    heavyShadow: _darkHeavyShadow,
-  );
+  /// Mono theme in dark mode; see [monoLight].
+  static RefractionThemeData monoDark() =>
+      RefractionThemeData._web(web.monoDark());
 
   /// Default light theme. Currently aliases [RefractionThemeData.minimalLight].
   factory RefractionThemeData.light() => RefractionThemeData.minimalLight();
@@ -464,8 +589,17 @@ class RefractionThemeData {
     double? controlHeightSm,
     double? controlHeightMd,
     double? controlHeightLg,
+    double? buttonRadius,
+    double? badgeRadius,
+    double? avatarRadius,
+    double? cardPadding,
+    List<BoxShadow>? cardShadow,
+    List<BoxShadow>? dropdownShadow,
+    List<BoxShadow>? dialogShadow,
+    double? overlayOpacity,
+    List<BoxShadow>? buttonShadow,
   }) {
-    return RefractionThemeData(
+    final copy = RefractionThemeData(
       colors: colors ?? this.colors,
       borderRadius: borderRadius ?? this.borderRadius,
       fontFamily: fontFamily ?? this.fontFamily,
@@ -498,7 +632,17 @@ class RefractionThemeData {
       controlHeightSm: controlHeightSm ?? _controlHeightSm,
       controlHeightMd: controlHeightMd ?? _controlHeightMd,
       controlHeightLg: controlHeightLg ?? _controlHeightLg,
+      buttonRadius: buttonRadius ?? _buttonRadius,
+      badgeRadius: badgeRadius ?? _badgeRadius,
+      avatarRadius: avatarRadius ?? _avatarRadius,
+      cardPadding: cardPadding ?? _cardPadding,
+      cardShadow: cardShadow ?? _cardShadow,
+      dropdownShadow: dropdownShadow ?? _dropdownShadow,
+      dialogShadow: dialogShadow ?? _dialogShadow,
+      overlayOpacity: overlayOpacity ?? _overlayOpacity,
+      buttonShadow: buttonShadow ?? this.buttonShadow,
     );
+    return _theme == null ? copy : RefractionThemeData._of(copy, _theme);
   }
 
   /// A base [TextStyle] honoring the theme's [fontFamily] and

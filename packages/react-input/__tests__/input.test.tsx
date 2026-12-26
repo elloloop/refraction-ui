@@ -170,6 +170,24 @@ describe('Input (React) - leadingIcon', () => {
   })
 })
 
+describe('Input (React) - trailingIcon', () => {
+  const icon = React.createElement('svg', { 'data-testid': 'trail-icon' })
+
+  it('renders the icon after the input and makes room for it', () => {
+    const html = renderToString(React.createElement(Input, { trailingIcon: icon }))
+    expect(html.indexOf('data-testid="trail-icon"')).toBeGreaterThan(html.indexOf('<input'))
+    expect(html).toContain('data-slot="input-trailing-icon"')
+    expect(html).toContain('pr-[calc(var(--rfr-input-padding-x,0.75rem)+1.5rem)]')
+  })
+
+  it('stands after the check of a valid input, with room for both', () => {
+    const html = renderToString(React.createElement(Input, { trailingIcon: icon, validationState: 'valid' }))
+    expect(html).toContain('pr-[calc(var(--rfr-input-padding-x,0.75rem)+3rem)]')
+    expect(html).toContain('right-[calc(var(--rfr-input-padding-x,0.75rem)+1.5rem)]')
+    expect(html.indexOf('data-slot="input-valid-icon"')).toBeLessThan(html.indexOf('data-slot="input-trailing-icon"'))
+  })
+})
+
 describe('Input (React) - default path unchanged', () => {
   it('renders a bare input with no wrapper when no extra props', () => {
     const html = renderToString(React.createElement(Input))

@@ -21,7 +21,13 @@ const parts = connectParts((await Astro.slots.render('default')) ?? '', defaultO
 </div>
 
 <script>
-  import { placeBeside, returnMenuFocus, type Align } from '@refraction-ui/shared'
+  import {
+    CONTEXT_MENU_TYPEAHEAD_INITIAL,
+    appendContextMenuTypeahead,
+    findContextMenuTypeaheadIndex,
+    isContextMenuTypeaheadKey,
+  } from '@refraction-ui/context-menu'
+  import { directionOf, placeBeside, returnMenuFocus, type Align } from '@refraction-ui/shared'
 
   const ROOT = '[data-rfr-dropdown-menu]'
 
@@ -43,7 +49,10 @@ const parts = connectParts((await Astro.slots.render('default')) ?? '', defaultO
       // Past the last item comes the first one again.
       function focusItem(index: number) {
         const items = getItems()
-        items[(index + items.length) % items.length]?.focus({ preventScroll: true })
+        const item = items[(index + items.length) % items.length]
+        item?.focus({ preventScroll: true })
+        // Into view in a menu that scrolls; the page stays where it is.
+        item?.scrollIntoView({ block: 'nearest' })
       }
 
       function getCurrentIndex(): number {
@@ -57,8 +66,9 @@ const parts = connectParts((await Astro.slots.render('default')) ?? '', defaultO
         if (!content || !trigger || content.hasAttribute('hidden')) return
         content.style.left = content.style.top = content.style.maxHeight = ''
         const width = content.offsetWidth
+        const direction = directionOf(trigger)
         // A class such as `left-auto right-0` lines it up with the trigger's end, `mt-2` widens the gap.
-        const isAtEnd = content.dataset.align === 'start' && content.offsetLeft !== 0 && Math.abs(content.offsetLeft + width - root.offsetWidth) <= 1
+        const isAtEnd = content.dataset.align === 'start' && direction === 'ltr' && content.offsetLeft !== 0 && Math.abs(content.offsetLeft + width - root.offsetWidth) <= 1
         const gap = parseFloat(getComputedStyle(content).marginTop) || 0
         const at = root.getBoundingClientRect()
         const position = placeBeside({
@@ -67,6 +77,7 @@ const parts = connectParts((await Astro.slots.render('default')) ?? '', defaultO
           viewport: { width: window.innerWidth, height: window.innerHeight },
           side: 'bottom',
           align: isAtEnd ? 'end' : (content.dataset.align as Align),
+          direction,
           offset: gap,
         })
         content.style.left = `${position.left - at.left}px`
@@ -76,7 +87,9 @@ const parts = connectParts((await Astro.slots.render('default')) ?? '', defaultO
       }
       window.addEventListener('resize', place)
 
-      function setState(open: boolean, returnFocus = true) {
+      let typed = CONTEXT_MENU_TYPEAHEAD_INITIAL
+
+      function setState(open: boolean, { returnFocus = true, byPointer = false } = {}) {
         isOpen = open
         const state = open ? 'open' : 'closed'
         root.setAttribute('data-state', state)
@@ -86,8 +99,8 @@ const parts = connectParts((await Astro.slots.render('default')) ?? '', defaultO
         if (open) {
           content?.removeAttribute('hidden')
           place()
-          // Focus first menu item
-          requestAnimationFrame(() => focusItem(0))
+          // The first row is for the keyboard; a pointer has not chosen one yet.
+          requestAnimationFrame(() => (byPointer ? content?.focus({ preventScroll: true }) : focusItem(0)))
         } else {
           if (returnFocus) returnMenuFocus(trigger)
           content?.setAttribute('hidden', '')
@@ -97,17 +110,28 @@ const parts = connectParts((await Astro.slots.render('default')) ?? '', defaultO
       }
 
       // Trigger click
-      trigger?.addEventListener('click', () => setState(!isOpen))
+      // A click with the keyboard counts no presses.
+      trigger?.addEventListener('click', (e) => setState(!isOpen, { byPointer: e.detail > 0 }))
 
       // A press outside closes it. What was pressed keeps the focus it takes.
       document.addEventListener('pointerdown', function outside(e) {
         if (!root.isConnected) return document.removeEventListener('pointerdown', outside)
-        if (isOpen && !root.contains(e.target as Node)) setState(false, false)
+        if (isOpen && !root.contains(e.target as Node)) setState(false, { returnFocus: false })
       })
 
       // Keyboard navigation
       root.addEventListener('keydown', (e) => {
         if (!isOpen) return
+        // In a field these keys are for its text.
+        const isTyping = (e.target as Element).closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])')
+        if (isTyping && !['Escape', 'Tab', 'ArrowDown', 'ArrowUp'].includes(e.key)) return
+        if (isContextMenuTypeaheadKey(e)) {
+          typed = appendContextMenuTypeahead(typed, e.key, e.timeStamp)
+          const labels = getItems().map((item) => ({ label: item.dataset.textValue ?? item.textContent ?? '' }))
+          const found = findContextMenuTypeaheadIndex(labels, typed.query, getCurrentIndex())
+          if (found >= 0) focusItem(found)
+          return
+        }
 
         switch (e.key) {
           case 'Escape':

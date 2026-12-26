@@ -4,6 +4,9 @@ export interface TocItem {
   level: number;
 }
 
+/** An entry an app gives itself. Without a `level` it counts as an `h2`. */
+export type TocEntry = Omit<TocItem, 'level'> & { level?: number };
+
 export function parseHeadings(container: HTMLElement, selectors = 'h2, h3, h4'): TocItem[] {
   const headings = Array.from(container.querySelectorAll(selectors));
   return headings.map(h => ({
@@ -67,15 +70,21 @@ export function observeHeadings(
     frame ||= requestAnimationFrame(update);
   };
 
+  const onScroll = ({ target }: Event) => {
+    // A box beside the headings, such as a side bar, moves none of them.
+    if (target && 'contains' in target && !headings.some(heading => (target as Node).contains(heading))) return;
+    schedule();
+  };
+
   update();
   // The scroll event of a box does not bubble, but it can be captured.
   const listener = { capture: true, passive: true };
-  window.addEventListener('scroll', schedule, listener);
+  window.addEventListener('scroll', onScroll, listener);
   window.addEventListener('resize', schedule);
 
   return () => {
     cancelAnimationFrame(frame);
-    window.removeEventListener('scroll', schedule, listener);
+    window.removeEventListener('scroll', onScroll, listener);
     window.removeEventListener('resize', schedule);
   };
 }

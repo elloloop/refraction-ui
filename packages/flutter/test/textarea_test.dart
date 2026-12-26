@@ -148,6 +148,115 @@ void main() {
     expect(tester.widget<TextField>(find.byType(TextField)).readOnly, isTrue);
   });
 
+  testWidgets('its hint is darker while it is only read, and it casts no '
+      'shadow', (tester) async {
+    Color? hint() => tester
+        .widget<TextField>(find.byType(TextField))
+        .decoration!
+        .hintStyle!
+        .color;
+    await _pump(tester, const RefractionTextarea(placeholder: 'Notes'));
+    expect(hint(), _light.colors.placeholder);
+    expect(_box(tester).boxShadow, _light.elevationSm);
+
+    await _pump(
+      tester,
+      const RefractionTextarea(placeholder: 'Notes', readOnly: true),
+    );
+    await tester.pumpAndSettle();
+    expect(hint(), _light.colors.mutedForeground);
+    expect(_box(tester).boxShadow, anyOf(isNull, isEmpty));
+
+    const own = Color(0xFF112233);
+    await _pump(
+      tester,
+      const RefractionTextarea(
+        placeholder: 'Notes',
+        readOnly: true,
+        style: RefractionTextareaStyle(readOnlyPlaceholderColor: own),
+      ),
+    );
+    expect(hint(), own);
+  });
+
+  testWidgets('every size has its text and its least height', (tester) async {
+    for (final (size, fontSize, height) in [
+      (RefractionInputSize.sm, 12.0, 54.0),
+      (RefractionInputSize.defaultSize, 14.0, 60.0),
+      (RefractionInputSize.lg, 16.0, 80.0),
+    ]) {
+      await _pump(tester, RefractionTextarea(size: size));
+      await tester.pumpAndSettle();
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.style!.fontSize, fontSize, reason: '$size');
+      expect(field.minLines, 2);
+      expect(
+        tester.getSize(find.byType(RefractionTextarea)).height,
+        height,
+        reason: '$size',
+      );
+    }
+  });
+
+  testWidgets('a style can correct one size', (tester) async {
+    const style = RefractionTextareaStyle(
+      sizes: {RefractionInputSize.lg: RefractionTextareaStyle(minHeight: 200)},
+    );
+    double height() => tester.getSize(find.byType(RefractionTextarea)).height;
+    await _pump(tester, const RefractionTextarea(style: style));
+    await tester.pumpAndSettle();
+    expect(height(), 60);
+    await _pump(
+      tester,
+      const RefractionTextarea(size: RefractionInputSize.lg, style: style),
+    );
+    await tester.pumpAndSettle();
+    expect(height(), 200);
+  });
+
+  testWidgets('it is as high as the lines it is told to show', (tester) async {
+    double height() => tester.getSize(find.byType(RefractionTextarea)).height;
+    await _pump(tester, const RefractionTextarea(minLines: 1));
+    // A line and its room are 39, and it is never less high than an input.
+    expect(height(), _light.controlHeightMd);
+    await _pump(tester, const RefractionTextarea(minLines: 4));
+    await tester.pumpAndSettle();
+    expect(height(), 102);
+    // It shows no more lines than it may have.
+    await _pump(tester, const RefractionTextarea(maxLines: 1));
+    expect(tester.takeException(), isNull);
+    expect(tester.widget<TextField>(find.byType(TextField)).minLines, 1);
+  });
+
+  testWidgets('a required one says so, and a disabled one is as pale as its '
+      'style says', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await _pump(tester, const RefractionTextarea(required: true));
+    expect(
+      tester.getSemantics(find.byType(TextField)),
+      isSemantics(hasRequiredState: true, isRequired: true),
+    );
+    await _pump(
+      tester,
+      const RefractionTextarea(
+        disabled: true,
+        style: RefractionTextareaStyle(disabledOpacity: 0.3),
+      ),
+    );
+    expect(
+      tester
+          .widget<Opacity>(
+            find.descendant(
+              of: find.byType(RefractionTextarea),
+              matching: find.byType(Opacity),
+            ),
+          )
+          .opacity,
+      0.3,
+    );
+    semantics.dispose();
+  });
+
   testWidgets('says to the keyboard what the text is', (tester) async {
     TextField field() => tester.widget(find.byType(TextField));
     await _pump(tester, const RefractionTextarea());

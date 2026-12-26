@@ -478,6 +478,15 @@ describe('getImageViewerKeyAction', () => {
     expect(getImageViewerKeyAction('ArrowDown', { zoomed: false })).toBeNull()
   })
 
+  it('follows the reading direction between images, not in a zoomed one', () => {
+    expect(getImageViewerKeyAction('ArrowLeft', { zoomed: false, rtl: true })).toEqual({ type: 'navigate', direction: 1 })
+    expect(getImageViewerKeyAction('ArrowRight', { zoomed: false, rtl: true })).toEqual({ type: 'navigate', direction: -1 })
+    expect(getImageViewerKeyAction('ArrowUp', { zoomed: false, rtl: true })).toBeNull()
+    expect(getImageViewerKeyAction('ArrowLeft', { zoomed: true, rtl: true })).toEqual(
+      getImageViewerKeyAction('ArrowLeft', { zoomed: true }),
+    )
+  })
+
   it('ignores other keys', () => {
     for (const key of ['a', 'Enter', ' ', 'Escape', 'Tab', '1']) {
       expect(getImageViewerKeyAction(key, { zoomed: true })).toBeNull()

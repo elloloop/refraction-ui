@@ -655,6 +655,92 @@ void main() {
       semantics.dispose();
     });
 
+    testWidgets('only the steps that are enabled can be pressed', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final tapped = <int>[];
+      await tester.pumpWidget(
+        themed(
+          RefractionSteps(
+            currentStep: 1,
+            onStepTap: tapped.add,
+            steps: const [
+              RefractionStepItem(title: Text('Account')),
+              RefractionStepItem(title: Text('Team')),
+              RefractionStepItem(title: Text('Done'), enabled: false),
+            ],
+          ),
+          width: 300,
+        ),
+      );
+      await tester.tap(find.text('Done'));
+      expect(tapped, isEmpty);
+      await tester.tap(find.text('Account'));
+      expect(tapped, [0]);
+      expect(
+        tester.getSemantics(find.text('Account')),
+        isSemantics(isButton: true, hasTapAction: true),
+      );
+      expect(
+        tester.getSemantics(find.text('Done')),
+        isSemantics(isButton: false, hasTapAction: false),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('a step can have a state of its own', (tester) async {
+      await tester.pumpWidget(
+        themed(
+          const RefractionSteps(
+            currentStep: 1,
+            steps: [
+              RefractionStepItem(
+                title: Text('Skipped'),
+                status: RefractionStepState.upcoming,
+              ),
+              RefractionStepItem(title: Text('Team')),
+              RefractionStepItem(
+                title: Text('Done'),
+                status: RefractionStepState.completed,
+              ),
+            ],
+          ),
+        ),
+      );
+      final colors = RefractionThemeData.minimalLight().colors;
+      expect(look(drawnBox(tester, find.text('1'))).color, Colors.transparent);
+      expect(look(drawnBox(tester, find.text('3'))).color, colors.primary);
+      expect(RefractionStepState.active, RefractionStepState.current);
+    });
+
+    testWidgets('titles are headings of the level you give, or none', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      for (final onStepTap in [null, (int _) {}]) {
+        for (final (level, said) in [(4, 4), (2, 2), (null, 0)]) {
+          await tester.pumpWidget(
+            themed(
+              RefractionSteps(
+                steps: steps,
+                headingLevel: level,
+                onStepTap: onStepTap,
+              ),
+            ),
+          );
+          expect(
+            tester.getSemantics(find.text('Account')).headingLevel,
+            said,
+            reason: '$level, ${onStepTap != null}',
+          );
+        }
+      }
+      await tester.pumpWidget(themed(const RefractionSteps(steps: steps)));
+      expect(tester.getSemantics(find.text('Account')).headingLevel, 4);
+      semantics.dispose();
+    });
+
     testWidgets('a title is level with its circle, at every text size', (
       tester,
     ) async {
@@ -763,5 +849,12 @@ void main() {
       expect(ink(), RefractionThemeData.light().colors.foreground);
       expect(circle().color, RefractionThemeData.light().colors.primary);
     });
+  });
+
+  test('gap is the old name of indicatorGap', () {
+    // ignore: deprecated_member_use_from_same_package
+    const old = RefractionStepsStyle(gap: 20);
+    expect(old.indicatorGap, 20);
+    expect(const RefractionStepsStyle().merge(old).indicatorGap, 20);
   });
 }

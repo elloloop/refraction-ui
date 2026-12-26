@@ -89,6 +89,24 @@ class RefractionVideoStageController extends ChangeNotifier {
   }
 }
 
+/// Draws a tile of a [RefractionVideoStage] in the place of `tile`, the stage's
+/// own.
+typedef RefractionVideoStageTileBuilder = Widget Function(
+  BuildContext context,
+  RefractionVideoStageParticipant participant,
+  RefractionVideoStageRegion region,
+  RefractionVideoTile tile,
+);
+
+/// Draws more actions in the options of a tile of a [RefractionVideoStage].
+/// Call `closeOptions` once one is done.
+typedef RefractionVideoStageTileActionsBuilder = List<Widget> Function(
+  BuildContext context,
+  RefractionVideoStageParticipant participant,
+  RefractionVideoStageRegion region,
+  VoidCallback closeOptions,
+);
+
 /// The words a [RefractionVideoStage] shows and says.
 class RefractionVideoStageLabels {
   /// The name of the stage.
@@ -240,22 +258,11 @@ class RefractionVideoStage extends StatefulWidget {
 
   /// More actions in a tile's options, after pin and maximize. Give each a
   /// name, as a [RefractionIconButton] has. Call `closeOptions` once done.
-  final List<Widget> Function(
-    BuildContext context,
-    RefractionVideoStageParticipant participant,
-    RefractionVideoStageRegion region,
-    VoidCallback closeOptions,
-  )?
-  actionsBuilder;
+  final RefractionVideoStageTileActionsBuilder? renderTileActions;
 
-  /// Replaces or extends a whole tile.
-  final Widget Function(
-    BuildContext context,
-    RefractionVideoStageParticipant participant,
-    RefractionVideoStageRegion region,
-    RefractionVideoTile tile,
-  )?
-  tileBuilder;
+  /// Replaces a whole tile. Return `tile.copyWith(reaction: ...)` to add to the
+  /// stage's own.
+  final RefractionVideoStageTileBuilder? renderTile;
 
   /// The words the stage shows and says.
   final RefractionVideoStageLabels labels;
@@ -276,12 +283,25 @@ class RefractionVideoStage extends StatefulWidget {
     this.autoSpotlightSpeaker = false,
     this.autoPinScreenShare = true,
     this.renderMedia,
-    this.actionsBuilder,
-    this.tileBuilder,
+    RefractionVideoStageTileActionsBuilder? renderTileActions,
+    RefractionVideoStageTileBuilder? renderTile,
+    @Deprecated('Use renderTileActions')
+    RefractionVideoStageTileActionsBuilder? actionsBuilder,
+    @Deprecated('Use renderTile') RefractionVideoStageTileBuilder? tileBuilder,
     this.labels = const RefractionVideoStageLabels(),
     this.tileLabels = const RefractionVideoTileLabels(),
     this.style,
-  });
+  }) : renderTileActions = renderTileActions ?? actionsBuilder,
+       renderTile = renderTile ?? tileBuilder;
+
+  /// More actions in a tile's options.
+  @Deprecated('Use renderTileActions')
+  RefractionVideoStageTileActionsBuilder? get actionsBuilder =>
+      renderTileActions;
+
+  /// Replaces a whole tile.
+  @Deprecated('Use renderTile')
+  RefractionVideoStageTileBuilder? get tileBuilder => renderTile;
 
   @override
   State<RefractionVideoStage> createState() => _RefractionVideoStageState();
@@ -440,7 +460,7 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
     RefractionVideoStageRegion region,
   ) {
     final zoom = region == RefractionVideoStageRegion.zoom;
-    final hasOptions = _canPin || !zoom || widget.actionsBuilder != null;
+    final hasOptions = _canPin || !zoom || widget.renderTileActions != null;
     final tile = RefractionVideoTile(
       name: p.name,
       micState: p.micState,
@@ -457,7 +477,7 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
     );
     return KeyedSubtree(
       key: ValueKey(p.id),
-      child: widget.tileBuilder?.call(context, p, region, tile) ?? tile,
+      child: widget.renderTile?.call(context, p, region, tile) ?? tile,
     );
   }
 
@@ -481,15 +501,19 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
       int order,
       IconData icon,
       String label,
-      VoidCallback onPressed,
-    ) => FocusTraversalOrder(
+      VoidCallback onPressed, {
+      bool filled = false,
+    }) => FocusTraversalOrder(
       order: NumericFocusOrder(order.toDouble()),
       // The tile gives it a fill, to be seen on any video.
-      child: RefractionIconButton(
-        icon: Icon(icon),
-        label: label,
-        minTapTarget: 36,
-        onPressed: onPressed,
+      child: Builder(
+        builder: (context) => RefractionIconButton(
+          icon: Icon(icon),
+          label: label,
+          minTapTarget: 36,
+          style: filled ? _filled(context) : null,
+          onPressed: onPressed,
+        ),
       ),
     );
 
@@ -512,6 +536,7 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
                 open ? Icons.close : Icons.more_horiz,
                 labels.tileOptions(name),
                 () => _toggleOptions(p.id, region),
+                filled: open,
               ),
             ),
           ),
@@ -533,7 +558,12 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
                 _controller.zoomedId = p.id;
                 _focusAfterBuild(() => _zoomExit);
               }),
-            ...?widget.actionsBuilder?.call(context, p, region, _closeOptions),
+            ...?widget.renderTileActions?.call(
+              context,
+              p,
+              region,
+              _closeOptions,
+            ),
           ],
         ],
       ),
@@ -543,6 +573,20 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
       child: open
           ? TapRegion(onTapOutside: (_) => _closeOptions(), child: menu)
           : menu,
+    );
+  }
+
+  /// The options button while its options are open: as under the pointer.
+  RefractionIconButtonStyle? _filled(BuildContext context) {
+    final look = context.refractionTheme
+        .componentStyle<RefractionIconButtonStyle>()
+        ?.button
+        ?.of(RefractionButtonVariant.ghost, RefractionButtonSize.icon);
+    return RefractionIconButtonStyle(
+      button: RefractionButtonStyle(
+        background: look?.hoverBackground,
+        foreground: look?.hoverForeground,
+      ),
     );
   }
 
@@ -636,9 +680,8 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
           children: [
             Expanded(
               child: ScrollConfiguration(
-                behavior: ScrollConfiguration.of(
-                  context,
-                ).copyWith(scrollbars: false),
+                behavior: ScrollConfiguration.of(context)
+                    .copyWith(scrollbars: false),
                 child: list(length),
               ),
             ),
@@ -648,6 +691,7 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
                 axis: axis,
                 viewport: viewport,
                 content: content,
+                step: length + _gap,
                 labels: widget.labels,
                 look: _look,
               ),
@@ -811,7 +855,7 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
                                 mainAxisSize: MainAxisSize.min,
                                 spacing: 8,
                                 children: [
-                                  const Icon(Icons.fullscreen_exit, size: 18),
+                                  const Icon(Icons.fullscreen_exit, size: 16),
                                   Text(widget.labels.minimize),
                                 ],
                               ),
@@ -832,12 +876,16 @@ class _RefractionVideoStageState extends State<RefractionVideoStage> {
 
 /// Previous and next buttons around a thin track that shows the visible part.
 class _ScrollControl extends StatelessWidget {
-  static const double thickness = 28;
+  /// The buttons, with the room around them for their focus ring.
+  static const double thickness = 32;
 
   final ScrollController controller;
   final Axis axis;
   final double viewport;
   final double content;
+
+  /// From the start of one line of tiles to the start of the next.
+  final double step;
   final RefractionVideoStageLabels labels;
   final RefractionVideoStageStyle? look;
 
@@ -846,16 +894,17 @@ class _ScrollControl extends StatelessWidget {
     required this.axis,
     required this.viewport,
     required this.content,
+    required this.step,
     required this.labels,
     required this.look,
   });
 
+  /// Goes on by as many lines as are in view, to the start of one.
   void _page(BuildContext context, int direction) {
     final position = controller.position;
-    final to = (position.pixels + direction * viewport).clamp(
-      0.0,
-      position.maxScrollExtent,
-    );
+    final page = stagePage(viewport, step, look?.gap ?? stageGap);
+    final line = (position.pixels / step).round() + direction * page;
+    final to = (line * step).clamp(0.0, position.maxScrollExtent);
     final theme = context.refractionTheme;
     if (MediaQuery.disableAnimationsOf(context)) {
       controller.jumpTo(to);
@@ -915,7 +964,7 @@ class _ScrollControl extends StatelessWidget {
             );
             return Flex(
               direction: axis,
-              spacing: 6,
+              spacing: 4,
               children: [
                 button(
                   vertical ? Icons.keyboard_arrow_up : Icons.chevron_left,

@@ -10,6 +10,7 @@ export {
 export {
   CURSOR_COLORS,
   assignCursorColor,
+  assignCursorColors,
   getCursorInk,
   liveCursorsTokens,
   liveCursorsVariants,

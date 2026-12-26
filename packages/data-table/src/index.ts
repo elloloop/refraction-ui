@@ -23,6 +23,7 @@ export {
 export {
   dataTableTokens,
   dataTableContainerClass,
+  dataTableSizeClass,
   tableVariants,
   headerVariants,
   cellVariants,
@@ -46,4 +47,5 @@ export {
   dataTableSelectCellClass,
   dataTableSelectBoxClass,
   dataTablePagerClass,
+  type DataTableSize,
 } from './data-table.styles.js'

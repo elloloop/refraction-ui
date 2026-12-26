@@ -5,13 +5,16 @@ import {
   createStepIndicator,
   createStepContent,
   createStepTitle,
+  createStepTrigger,
   createStepDescription,
   stepsVariants,
   stepVariants,
   stepIndicatorVariants,
   stepContentVariants,
   stepTitleVariants,
+  stepTriggerVariants,
   stepDescriptionVariants,
+  type StepTitleLevel,
 } from '@refraction-ui/steps'
 import { cn } from '@refraction-ui/shared'
 
@@ -83,13 +86,39 @@ export const StepContent = React.forwardRef<HTMLDivElement, React.HTMLAttributes
   },
 )
 
-export const StepTitle = React.forwardRef<HTMLHeadingElement, React.HTMLAttributes<HTMLHeadingElement>>(
-  function StepTitle({ className, ...props }, ref) {
+export interface StepTitleProps extends React.HTMLAttributes<HTMLHeadingElement> {
+  /** The heading level that fits the page around the steps, or `div` for no heading. Defaults to `h4`. */
+  as?: StepTitleLevel
+}
+
+export const StepTitle = React.forwardRef<HTMLHeadingElement, StepTitleProps>(
+  function StepTitle({ className, as = 'h4', ...props }, ref) {
     const api = createStepTitle()
+    // Every level takes the same ref and attributes; one name of them keeps the types simple.
+    const Heading = as as 'h4'
     return (
-      <h4
+      <Heading
         ref={ref}
         className={cn(stepTitleVariants(), className)}
+        {...api.dataAttributes}
+        {...props}
+      />
+    )
+  },
+)
+
+/**
+ * Makes a step one to press: a button inside its `StepTitle`, which reaches over
+ * the whole step. Leave it out, or pass `disabled`, for a step nobody can go to.
+ */
+export const StepTrigger = React.forwardRef<HTMLButtonElement, React.ButtonHTMLAttributes<HTMLButtonElement>>(
+  function StepTrigger({ className, type = 'button', ...props }, ref) {
+    const api = createStepTrigger()
+    return (
+      <button
+        ref={ref}
+        type={type}
+        className={cn(stepTriggerVariants(), className)}
         {...api.dataAttributes}
         {...props}
       />

@@ -13,28 +13,22 @@ extension OverMedia on RefractionThemeData {
 
   double get overMediaEdgeWidth => math.max(1, borderWidth);
 
-  /// The theme's own black, in either mode: behind a video that does not fill
-  /// its box, and over one that waits.
-  Color get mediaShade =>
-      colors.background.computeLuminance() <
-          colors.foreground.computeLuminance()
-      ? colors.background
-      : colors.foreground;
-
   /// An icon button on a picture: [own] first, then a round one with a fill.
-  /// Only the ghost variant changes; the others have a fill already.
+  /// Only the ghost variant changes; the others have a fill already. [hover]
+  /// is its fill and its icon under the pointer.
   RefractionIconButtonStyle overMediaButton(
     RefractionIconButtonStyle? own, {
     required double dimension,
     required double iconSize,
+    (Color, Color)? hover,
   }) {
     const variant = RefractionButtonVariant.ghost;
     final given = own?.button;
     final base = RefractionButtonStyle(
       background: overMediaFill,
-      hoverBackground: colors.accent,
+      hoverBackground: hover?.$1 ?? colors.accent,
       foreground: colors.foreground,
-      hoverForeground: colors.accentForeground,
+      hoverForeground: hover?.$2 ?? colors.accentForeground,
       borderColor: overMediaEdge,
       borderWidth: overMediaEdgeWidth,
       borderRadius: BorderRadius.circular(radiusPill),

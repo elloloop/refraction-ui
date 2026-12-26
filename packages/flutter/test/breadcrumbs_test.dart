@@ -66,11 +66,122 @@ void main() {
       );
 
       final current = tester.widget<Text>(find.text('Breadcrumbs'));
-      expect(current.style!.fontWeight, FontWeight.w600);
+      expect(current.style!.fontWeight, FontWeight.w500);
 
       await tester.tap(find.text('Breadcrumbs'));
       expect(navigated, isNull);
     });
+  });
+
+  group('RefractionBreadcrumbs from a path', () {
+    List<String> labels(RefractionBreadcrumbs trail) => [
+      for (final item in trail.items) item.label,
+    ];
+
+    test('names each part, and links to it', () {
+      const trail = RefractionBreadcrumbs(pathname: '/settings/team-members');
+      expect(labels(trail), ['Home', 'Settings', 'Team Members']);
+      expect(
+        [for (final item in trail.items) item.href],
+        ['/', '/settings', '/settings/team-members'],
+      );
+      expect(labels(const RefractionBreadcrumbs(pathname: '/')), ['Home']);
+      expect(labels(const RefractionBreadcrumbs(pathname: '')), isEmpty);
+    });
+
+    test('takes other names, and reads an encoded part', () {
+      const trail = RefractionBreadcrumbs(
+        pathname: '/men%C3%BC/caf%C3%A9-cr%C3%A8me/100%/%FF/a',
+        labels: {
+          'menü': 'Speisekarte',
+          '/men%C3%BC/caf%C3%A9-cr%C3%A8me': 'Kaffee',
+        },
+      );
+      expect(labels(trail), [
+        'Home',
+        'Speisekarte',
+        'Kaffee',
+        '100%',
+        '%FF',
+        'A',
+      ]);
+      expect(trail.items[1].href, '/men%C3%BC');
+    });
+
+    testWidgets('and shortens a long one', (tester) async {
+      for (final (most, left) in [
+        (1, ['Home', '...', 'D']),
+        (3, ['Home', '...', 'C', 'D']),
+        (5, ['Home', 'A', 'B', 'C', 'D']),
+      ]) {
+        await tester.pumpWidget(
+          buildApp(
+            RefractionBreadcrumbs(
+              pathname: '/a/b/c/d',
+              maxItems: most,
+              separator: '>',
+            ),
+          ),
+        );
+        expect([
+          for (final text in tester.widgetList<Text>(find.byType(Text)))
+            if (text.data != '>') text.data,
+        ], left);
+      }
+    });
+  });
+
+  testWidgets('a screen reader hears what the trail is and where it ends', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      buildApp(RefractionBreadcrumbs(items: items, onNavigate: (_) {})),
+    );
+    expect(find.semantics.byLabel('Breadcrumb'), findsOne);
+    expect(
+      tester.getSemantics(find.text('Breadcrumbs')),
+      isSemantics(label: 'Breadcrumbs', isSelected: true, isLink: false),
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('without onNavigate it can only be read', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      buildApp(const RefractionBreadcrumbs(items: items)),
+    );
+    expect(
+      tester.getSemantics(find.text('Docs')),
+      isSemantics(label: 'Docs', isLink: false, hasTapAction: false),
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('6 stand beside a separator and 2 between two lines', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildApp(
+        const Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: 180,
+            child: RefractionBreadcrumbs(items: items),
+          ),
+        ),
+      ),
+    );
+    final home = tester.getRect(find.text('Home'));
+    final docs = tester.getRect(find.text('Docs'));
+    final slash = tester.getRect(find.text('/').first);
+    expect(slash.left - home.right, moreOrLessEquals(6));
+    expect(docs.left - slash.right, moreOrLessEquals(6));
+    // 2 above and below each, and 2 between the lines.
+    expect(
+      tester.getRect(find.text('Breadcrumbs')).top - docs.bottom,
+      moreOrLessEquals(6),
+    );
   });
 
   /// [child] in a theme that has [themed] as its own style.
@@ -167,6 +278,41 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     expect(navigated, '/');
     semantics.dispose();
+  });
+
+  testWidgets('the ring has the corners of the theme, and a style the time', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      styled(
+        RefractionBreadcrumbs(
+          items: trail,
+          onNavigate: (_) {},
+          style: const RefractionBreadcrumbsStyle(
+            duration: Duration(seconds: 1),
+          ),
+        ),
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    const colors = RefractionColors.minimalLight;
+    expect(
+      styleOf(tester, 'Home').color,
+      isNot(anyOf(colors.mutedForeground, colors.foreground)),
+    );
+    await tester.pumpAndSettle();
+    expect(styleOf(tester, 'Home').color, colors.foreground);
+    final ring = tester.widget<DecoratedBox>(
+      find
+          .ancestor(of: find.text('Home'), matching: find.byType(DecoratedBox))
+          .first,
+    );
+    expect(
+      (ring.decoration as BoxDecoration).borderRadius,
+      BorderRadius.circular(RefractionThemeData.minimalLight().radiusSm),
+    );
   });
 
   testWidgets('a long trail wraps, and a long name ends in an ellipsis', (

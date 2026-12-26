@@ -12,3 +12,10 @@ export const Default = {
     value: 'Example value'
   }
 }
+
+export const Empty = {
+  args: {
+    value: '',
+    placeholder: 'Add notes'
+  }
+}

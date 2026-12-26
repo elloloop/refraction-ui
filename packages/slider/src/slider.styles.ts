@@ -5,7 +5,7 @@ import type { TokenContract } from '@refraction-ui/shared'
 export const sliderTokens: TokenContract = {
   name: 'slider',
   tokens: {
-    height: { variable: '--rfr-slider-height', fallback: '1.25rem', description: 'Height of the area that takes the pointer' },
+    height: { variable: '--rfr-slider-height', fallback: '1.25rem', description: 'Height of the area that takes the pointer. A finger gets 2.5rem or more' },
     'track-bg': { variable: '--rfr-slider-track-bg', fallback: 'hsl(var(--muted-foreground)/0.25)', description: 'Track after the thumb' },
     'track-bg-filled': { variable: '--rfr-slider-track-bg-filled', fallback: 'hsl(var(--primary))', description: 'Track up to the thumb' },
     'track-height': { variable: '--rfr-slider-track-height', fallback: '0.375rem', description: 'Height of the track' },
@@ -48,7 +48,7 @@ const thumb = [
 export const sliderVariants = cva({
   base: [
     // `:where()` keeps the size weaker than any class a consumer adds.
-    'block [:where(&)]:h-[var(--rfr-slider-height,1.25rem)] [:where(&)]:w-full min-w-0 cursor-pointer appearance-none bg-transparent focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-[var(--rfr-slider-disabled-opacity,var(--disabled-opacity,0.5))]',
+    'block [:where(&)]:h-[var(--rfr-slider-height,1.25rem)] [@media(pointer:coarse)]:[:where(&)]:h-[max(2.5rem,var(--rfr-slider-height,1.25rem))] [:where(&)]:w-full min-w-0 cursor-pointer appearance-none bg-transparent focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-[var(--rfr-slider-disabled-opacity,var(--disabled-opacity,0.5))]',
     // The middle of the thumb goes from half its width to half its width
     // before the end, so the fill ends there and not at the bare share.
     '[--slider-to:right] rtl:[--slider-to:left] [--slider-end:calc(var(--rfr-slider-thumb-size,1.125rem)_/_2_+_(100%_-_var(--rfr-slider-thumb-size,1.125rem))_*_var(--slider-fill,0))] [--slider-track:linear-gradient(to_var(--slider-to),var(--rfr-slider-track-bg-filled,hsl(var(--primary)))_var(--slider-end),var(--rfr-slider-track-bg,hsl(var(--muted-foreground)/0.25))_var(--slider-end))]',

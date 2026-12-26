@@ -100,7 +100,7 @@ function serverHourCycle(): TimePickerHourCycle {
  * The forced hour cycle, else the given locale's, else the runtime locale's.
  * Without `locale` the runtime one cannot be known on the server, so SSR and
  * hydration use {@link TIME_PICKER_DEFAULT_LOCALE}'s clock and the runtime's
- * takes over right after hydration. Pass `locale` or `hourCycle` to skip that.
+ * takes over right after hydration. Pass `locale` or `use24HourClock` to skip that.
  */
 function useHourCycle(locale?: string, forced?: TimePickerHourCycle): TimePickerHourCycle {
   const detected = React.useSyncExternalStore(subscribeToNothing, runtimeHourCycle, serverHourCycle)
@@ -135,7 +135,9 @@ export interface TimePickerProps
    * locale, after hydration (`en-US`'s clock on the server and while hydrating).
    */
   locale?: string
-  /** Force a 12- or 24-hour clock instead of the locale's. */
+  /** Forces the 24-hour or the 12-hour clock, whatever the locale's is. */
+  use24HourClock?: boolean
+  /** @deprecated Use `use24HourClock`. */
   hourCycle?: TimePickerHourCycle
   /** Day-period labels for the 12-hour clock. Default `AM`/`PM`. */
   meridiemLabels?: TimePickerMeridiemLabels
@@ -176,6 +178,7 @@ export const TimePicker = React.forwardRef<HTMLInputElement, TimePickerProps>(
       max,
       start,
       locale,
+      use24HourClock,
       hourCycle: hourCycleProp,
       meridiemLabels = TIME_PICKER_DEFAULT_MERIDIEM_LABELS,
       formatDuration,
@@ -199,7 +202,8 @@ export const TimePicker = React.forwardRef<HTMLInputElement, TimePickerProps>(
     const [internal, setInternal] = React.useState<MinutesSinceMidnight | null>(defaultValue)
     const value = isControlled ? valueProp : internal
 
-    const hourCycle = useHourCycle(locale, hourCycleProp)
+    const forcedHourCycle = use24HourClock === undefined ? hourCycleProp : use24HourClock ? 24 : 12
+    const hourCycle = useHourCycle(locale, forcedHourCycle)
     const { am, pm } = meridiemLabels
     // Primitive deps: a fresh `meridiemLabels` object each render must not
     // reset the text the user is typing.
@@ -214,7 +218,9 @@ export const TimePicker = React.forwardRef<HTMLInputElement, TimePickerProps>(
       [step, min, max, start, hourCycle, am, pm, formatDuration],
     )
 
-    const [text, setText] = React.useState(() => display(value))
+    /** What is being typed, or was refused; null while the field shows the value. */
+    const [typed, setTyped] = React.useState<string | null>(null)
+    const text = typed ?? display(value)
     const [open, setOpen] = React.useState(false)
     const [activeIndex, setActiveIndex] = React.useState(-1)
     const [invalidReason, setInvalidReason] = React.useState<TimePickerInvalidReason | null>(null)
@@ -223,7 +229,7 @@ export const TimePicker = React.forwardRef<HTMLInputElement, TimePickerProps>(
 
     // Re-show the committed value whenever it (or how it is displayed) changes.
     React.useEffect(() => {
-      setText(display(value))
+      setTyped(null)
       setInvalidReason(null)
     }, [value, display])
 
@@ -248,7 +254,7 @@ export const TimePicker = React.forwardRef<HTMLInputElement, TimePickerProps>(
     const commit = (next: MinutesSinceMidnight | null) => {
       if (!isControlled) setInternal(next)
       if (next !== value) onValueChange?.(next)
-      setText(display(next))
+      setTyped(null)
       setInvalidReason(null)
     }
 
@@ -256,6 +262,11 @@ export const TimePicker = React.forwardRef<HTMLInputElement, TimePickerProps>(
 
     /** Commit the typed text; returns false (and flags it) when rejected. */
     const commitText = (): boolean => {
+      // Untouched text is the value, whatever the range now says about it.
+      if (typed === null || (typed === display(value) && invalidReason === null)) {
+        setTyped(null)
+        return true
+      }
       const result = resolveTimeInput(text, range)
       if (result.status === 'invalid') {
         setInvalidReason(result.reason)
@@ -266,13 +277,13 @@ export const TimePicker = React.forwardRef<HTMLInputElement, TimePickerProps>(
     }
 
     const stepBy = (direction: 1 | -1) => {
-      const typed = resolveTimeInput(text, range)
-      const from = typed.status === 'valid' ? typed.value : value
+      const entry = resolveTimeInput(text, range)
+      const from = entry.status === 'valid' ? entry.value : value
       commit(stepTime(from, direction, { step, min, max, start }))
     }
 
     const revert = () => {
-      setText(display(value))
+      setTyped(null)
       setInvalidReason(null)
       close()
     }
@@ -315,20 +326,22 @@ export const TimePicker = React.forwardRef<HTMLInputElement, TimePickerProps>(
 
     const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
       onKeyDown?.(event)
-      if (event.defaultPrevented || disabled || readOnly) return
-      const action = getTimePickerKeyAction(event.key, { open: expanded, altKey: event.altKey })
+      // What is being composed is not typed yet.
+      if (event.defaultPrevented || disabled || readOnly || event.nativeEvent.isComposing) return
+      const { altKey, shiftKey, ctrlKey, metaKey } = event
+      const action = getTimePickerKeyAction(event.key, { open: expanded, altKey, shiftKey, ctrlKey, metaKey })
       if (action) runAction(action, event)
     }
 
     const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
       const next = event.target.value
-      setText(next)
+      setTyped(next)
       setInvalidReason(null)
       setOpen(true)
       // Highlight a suggestion only on an exact match, so Enter after typing
       // "10:07" commits 10:07 rather than a neighbouring suggestion.
-      const typed = resolveTimeInput(next, range)
-      setActiveIndex(typed.status === 'valid' ? options.findIndex((o) => o.value === typed.value) : -1)
+      const entry = resolveTimeInput(next, range)
+      setActiveIndex(entry.status === 'valid' ? options.findIndex((o) => o.value === entry.value) : -1)
     }
 
     const handleBlur = (event: React.FocusEvent<HTMLInputElement>) => {

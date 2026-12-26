@@ -110,17 +110,17 @@ void main() {
     testWidgets('reads the level into the end of its row', (tester) async {
       final semantics = tester.ensureSemantics();
       await tester.pumpWidget(live(0.5));
-      expect(heights(tester), [0, 0, 5]);
+      expect(heights(tester), [3, 3, 5]);
 
       await tester.pumpWidget(live(1));
-      expect(heights(tester), [0, 0, 5]);
+      expect(heights(tester), [3, 3, 5]);
       expect(
         tester.getSemantics(find.bySemanticsLabel('Microphone level')),
         isSemantics(value: '100%'),
       );
 
       await tester.pump(const Duration(milliseconds: 100));
-      expect(heights(tester), [0, 5, 10]);
+      expect(heights(tester), [3, 5, 10]);
       await tester.pump(const Duration(milliseconds: 200));
       expect(heights(tester), [10, 10, 10]);
       semantics.dispose();
@@ -136,7 +136,7 @@ void main() {
       await tester.pumpWidget(live(1, bars: 2));
       expect(heights(tester), [5, 10]);
       await tester.pumpWidget(live(1, bars: 4));
-      expect(heights(tester), [0, 0, 5, 10]);
+      expect(heights(tester), [3, 3, 5, 10]);
     });
 
     testWidgets('follows a new interval, never faster than a frame', (
@@ -145,9 +145,39 @@ void main() {
       await tester.pumpWidget(live(0.5));
       await tester.pumpWidget(live(1, interval: Duration.zero));
       await tester.pump(const Duration(milliseconds: 15));
-      expect(heights(tester), [0, 0, 5]);
+      expect(heights(tester), [3, 3, 5]);
       await tester.pump(const Duration(milliseconds: 1));
-      expect(heights(tester), [0, 5, 10]);
+      expect(heights(tester), [3, 5, 10]);
+    });
+
+    testWidgets('runs from left to right in every language', (tester) async {
+      await tester.pumpWidget(
+        app(
+          const Directionality(
+            textDirection: TextDirection.rtl,
+            child: RefractionLiveLevelBars(level: 0.5, bars: 3, height: 10),
+          ),
+        ),
+      );
+      expect(
+        tester.getCenter(bars.last).dx,
+        greaterThan(tester.getCenter(bars.first).dx),
+      );
+    });
+
+    testWidgets('a style sets the pace', (tester) async {
+      await tester.pumpWidget(
+        app(
+          const RefractionLiveLevelBars(
+            level: 0.5,
+            style: RefractionLevelBarsStyle(duration: Duration(seconds: 1)),
+          ),
+        ),
+      );
+      expect(
+        tester.widget<AnimatedContainer>(bars.first).duration,
+        const Duration(seconds: 1),
+      );
     });
 
     testWidgets('changes without easing under reduced motion', (tester) async {

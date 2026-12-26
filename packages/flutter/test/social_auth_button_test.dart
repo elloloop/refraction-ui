@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 import 'package:refraction_ui/src/internal/provider_mark.dart';
+import 'package:refraction_ui/src/internal/spinner_ring.dart';
 
 import 'theme_sweep.dart';
 
@@ -155,6 +156,41 @@ void main() {
     }
   });
 
+  testWidgets('a button has the sizes of any button, with one mark', (
+    tester,
+  ) async {
+    final tokens = RefractionThemeData.minimalLight();
+    for (final (size, height, lifted) in [
+      (RefractionButtonSize.xs, tokens.controlHeightSm - 4, 0.75),
+      (RefractionButtonSize.sm, tokens.controlHeightSm, 0.75),
+      (RefractionButtonSize.defaultSize, tokens.controlHeightMd, 0.5),
+      (RefractionButtonSize.lg, tokens.controlHeightLg, 0.5),
+    ]) {
+      await tester.pumpWidget(
+        app(
+          data: tokens,
+          width: 460,
+          RefractionSocialAuthButton(
+            provider: RefractionSocialProvider.google,
+            size: size,
+            lastUsed: true,
+            onPressed: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.getSize(button).height, height);
+      expect(tester.getSize(mark), const Size(18, 18));
+      final box = tester.getRect(find.byType(RefractionBadge));
+      expect(box.height, 18);
+      // The label of a small button is close to its top edge.
+      expect(
+        box.top,
+        moreOrLessEquals(tester.getRect(button).top - 18 * lifted),
+      );
+    }
+  });
+
   testWidgets('a press on the badge reaches the button', (tester) async {
     var presses = 0;
     await tester.pumpWidget(
@@ -170,7 +206,42 @@ void main() {
     expect(presses, 1);
   });
 
-  testWidgets('keeps its name while the spinner is in place of the label', (
+  testWidgets('its words stay where they are beside the spinner', (
+    tester,
+  ) async {
+    Future<void> show({required bool loading, String? words}) =>
+        tester.pumpWidget(
+          app(
+            width: 460,
+            RefractionSocialAuthButton(
+              provider: RefractionSocialProvider.google,
+              loading: loading,
+              loadingLabel: words,
+              onPressed: () {},
+            ),
+          ),
+        );
+    await show(loading: false);
+    final rest = tester.getRect(find.text('Continue with Google'));
+
+    await show(loading: true);
+    final spinner = find.byType(SpinnerRing);
+    expect(tester.getSize(spinner), const Size(18, 18));
+    final words = find.descendant(
+      of: find.ancestor(of: spinner, matching: find.byType(Row)).first,
+      matching: find.text('Continue with Google'),
+    );
+    expect(tester.getRect(words), rest);
+
+    await show(loading: true, words: 'Opening Google…');
+    expect(find.text('Opening Google…'), findsOneWidget);
+    expect(
+      tester.getSemantics(find.byType(RefractionButton)),
+      isSemantics(label: 'Opening Google…', isButton: true, isEnabled: false),
+    );
+  });
+
+  testWidgets('keeps its name while the spinner is in place of the mark', (
     tester,
   ) async {
     final handle = tester.ensureSemantics();
@@ -225,7 +296,7 @@ void main() {
           (
             const <RefractionComponentStyle<dynamic>>[],
             null,
-            Colors.transparent,
+            tokens.colors.background,
             tokens.colors.primary,
             18.0,
           ),
@@ -318,6 +389,56 @@ void main() {
     expect(last.top, first.top);
     (first, last) = await show(600, spacing: 4);
     expect(last.left - first.right, 4);
+  });
+
+  testWidgets('a style of the row sets its room and the least width of a '
+      'button', (tester) async {
+    Future<(Rect, Rect)> show({
+      RefractionSocialAuthButtonStyle? themed,
+      RefractionSocialAuthButtonStyle? own,
+      double? breakpoint,
+    }) async {
+      await tester.pumpWidget(
+        app(
+          width: 500,
+          data: RefractionThemeData.minimalLight().copyWith(
+            componentStyles: [?themed],
+          ),
+          RefractionSocialAuthRow(
+            style: own,
+            breakpoint: breakpoint,
+            children: const [
+              SizedBox(key: Key('first'), height: 40),
+              SizedBox(key: Key('last'), height: 40),
+            ],
+          ),
+        ),
+      );
+      return (
+        tester.getRect(find.byKey(const Key('first'))),
+        tester.getRect(find.byKey(const Key('last'))),
+      );
+    }
+
+    var (first, last) = await show();
+    expect(last.left - first.right, 12);
+
+    const themed = RefractionSocialAuthButtonStyle(
+      rowGap: 20,
+      rowMinWidth: 200,
+    );
+    (first, last) = await show(themed: themed);
+    expect(last.left - first.right, 20);
+
+    (first, last) = await show(
+      themed: themed,
+      own: const RefractionSocialAuthButtonStyle(rowMinWidth: 241),
+    );
+    expect(last.top - first.bottom, 20, reason: 'two of 241 do not fit');
+    expect(first.width, 500, reason: 'a button fills its line');
+
+    (first, last) = await show(themed: themed, breakpoint: 501);
+    expect(last.top - first.bottom, 20);
   });
 
   testWidgets('the keyboard presses it', (tester) async {

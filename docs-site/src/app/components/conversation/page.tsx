@@ -19,6 +19,29 @@ const chatProps = [
   { name: 'className', type: 'string', description: 'Additional CSS classes.' },
 ]
 
+const messageListProps = [
+  { name: 'messages', type: 'MessageListItem[]', description: 'The messages, the oldest first: `id`, `role` (`user`, `assistant` or `system`), `content`, and, where you have them, `createdAt`, `avatar`, `authorName`, `attachments` and `customContent`.' },
+  { name: 'emptyState', type: 'ReactNode', description: 'Shown while there are no messages.' },
+  { name: 'renderMessage', type: '(message: MessageListItem) => ReactNode', description: 'Draws a message, in place of its bubble.' },
+  { name: 'isLoading', type: 'boolean', default: 'false', description: 'Whether an answer is on its way.' },
+  { name: 'typingIndicator', type: 'ReactNode', description: 'Shown while an answer is on its way, in place of the bubble with dots.' },
+  { name: 'className', type: 'string', description: 'Additional CSS classes.' },
+]
+
+const messageListCode = `import { MessageList } from '@refraction-ui/react'
+
+<div className="h-96 overflow-y-auto">
+  <MessageList
+    aria-label="Messages"
+    isLoading
+    messages={[
+      { id: '1', role: 'system', content: 'You are talking to the shop' },
+      { id: '2', role: 'user', content: 'Where is my order?', createdAt: new Date(2026, 0, 12, 9, 41) },
+      { id: '3', role: 'assistant', authorName: 'Nora', content: 'It left this morning and arrives tomorrow before noon.' },
+    ]}
+  />
+</div>`
+
 const usageCode = `import { useConversation, Chat, type ChatTransport } from '@refraction-ui/react'
 
 // Your backend. Nothing else in the chat knows about it.
@@ -117,6 +140,18 @@ export default function ConversationPage() {
       </section>
 
       <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Only the messages</h2>
+        <p className="text-sm text-muted-foreground">
+          <code className="text-xs bg-muted px-1 rounded-sm">MessageList</code> draws messages that your app holds, without
+          threads, actions or a field: the reader at the end of the line, the answers at its start, and what the system says
+          in the middle. Its bubbles are those of <code className="text-xs bg-muted px-1 rounded-sm">ChatBubble</code>, and
+          its text is plain text.
+        </p>
+        <ConversationExamples section="list" />
+        <CodeBlock code={messageListCode} language="tsx" />
+      </section>
+
+      <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
         <p className="text-sm text-muted-foreground">
           Every color, corner, width and text size is a custom property. Each one left out follows the theme;{' '}
@@ -125,14 +160,19 @@ export default function ConversationPage() {
           the menus <code className="text-xs bg-muted px-1 rounded-sm">--rfr-menu-*</code>, avatars, reactions and files{' '}
           <code className="text-xs bg-muted px-1 rounded-sm">--rfr-avatar-*</code> and{' '}
           <code className="text-xs bg-muted px-1 rounded-sm">--rfr-thread-view-*</code>, and the text of a message{' '}
-          <code className="text-xs bg-muted px-1 rounded-sm">--rfr-markdown-renderer-*</code>.
+          <code className="text-xs bg-muted px-1 rounded-sm">--rfr-markdown-renderer-*</code>. The bubbles of a{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">MessageList</code> read{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">--rfr-chat-bubble-*</code>.
         </p>
         <CodeBlock code={brandCode} language="css" />
       </section>
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Props</h2>
+        <h3 className="text-sm font-semibold text-foreground">Chat</h3>
         <PropsTable props={chatProps} />
+        <h3 className="text-sm font-semibold text-foreground">MessageList</h3>
+        <PropsTable props={messageListProps} />
       </section>
     </div>
   )

@@ -1,12 +1,12 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+
 import '../internal/card_surface.dart';
 import '../internal/choice_area.dart';
 import '../internal/choice_keys.dart';
 import '../internal/choice_mark.dart';
 import '../internal/focus_ring.dart';
+import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
@@ -19,7 +19,50 @@ import 'separator.dart';
 /// out comes from the theme's tokens.
 class RefractionPaymentStyle
     extends RefractionComponentStyle<RefractionPaymentStyle> {
-  /// The headings, on top of the theme's title style.
+  /// The fill of a [RefractionPaymentCard].
+  final Color? background;
+
+  /// The text of the card.
+  final Color? foreground;
+
+  /// The outline of the card.
+  final Color? borderColor;
+
+  /// The width of that outline.
+  final double? borderWidth;
+
+  /// The corners of the card.
+  final BorderRadius? borderRadius;
+
+  /// The shadows around the card.
+  final List<BoxShadow>? shadow;
+
+  /// The room inside the card.
+  final EdgeInsetsGeometry? padding;
+
+  /// The width that the card grows to. 448 by default.
+  final double? width;
+
+  /// The room under the header of the card and above its footer.
+  final double? gap;
+
+  /// The room between the title of the card and its description.
+  final double? headerGap;
+
+  /// The room between two fields of the card.
+  final double? contentGap;
+
+  /// The room between what stands in the footer of the card.
+  final double? footerGap;
+
+  /// The description of the card, on top of the theme's body style.
+  final TextStyle? cardDescriptionStyle;
+
+  /// How much is left of a card that is not enabled.
+  final double? disabledOpacity;
+
+  /// The title of the card and the headings, on top of the theme's title
+  /// style.
   final TextStyle? headingStyle;
 
   /// What is bought and what it costs, on top of the theme's body style.
@@ -43,6 +86,9 @@ class RefractionPaymentStyle
 
   /// The room between the summary, the methods and the button.
   final double? sectionSpacing;
+
+  /// The room between two items of the summary.
+  final double? itemSpacing;
 
   /// The fill of a payment method.
   final Color? methodBackground;
@@ -102,6 +148,20 @@ class RefractionPaymentStyle
 
   /// Creates a style. Everything is optional.
   const RefractionPaymentStyle({
+    this.background,
+    this.foreground,
+    this.borderColor,
+    this.borderWidth,
+    this.borderRadius,
+    this.shadow,
+    this.padding,
+    this.width,
+    this.gap,
+    this.headerGap,
+    this.contentGap,
+    this.footerGap,
+    this.cardDescriptionStyle,
+    this.disabledOpacity,
     this.headingStyle,
     this.itemStyle,
     this.descriptionStyle,
@@ -110,6 +170,7 @@ class RefractionPaymentStyle
     this.totalStyle,
     this.separator,
     this.sectionSpacing,
+    this.itemSpacing,
     this.methodBackground,
     this.methodHoverBackground,
     this.methodSelectedBackground,
@@ -136,6 +197,23 @@ class RefractionPaymentStyle
     TextStyle? text(TextStyle? mine, TextStyle? theirs) =>
         theirs?.merge(mine) ?? mine;
     return RefractionPaymentStyle(
+      background: background ?? other.background,
+      foreground: foreground ?? other.foreground,
+      borderColor: borderColor ?? other.borderColor,
+      borderWidth: borderWidth ?? other.borderWidth,
+      borderRadius: borderRadius ?? other.borderRadius,
+      shadow: shadow ?? other.shadow,
+      padding: padding ?? other.padding,
+      width: width ?? other.width,
+      gap: gap ?? other.gap,
+      headerGap: headerGap ?? other.headerGap,
+      contentGap: contentGap ?? other.contentGap,
+      footerGap: footerGap ?? other.footerGap,
+      cardDescriptionStyle: text(
+        cardDescriptionStyle,
+        other.cardDescriptionStyle,
+      ),
+      disabledOpacity: disabledOpacity ?? other.disabledOpacity,
       headingStyle: text(headingStyle, other.headingStyle),
       itemStyle: text(itemStyle, other.itemStyle),
       descriptionStyle: text(descriptionStyle, other.descriptionStyle),
@@ -144,6 +222,7 @@ class RefractionPaymentStyle
       totalStyle: text(totalStyle, other.totalStyle),
       separator: separator?.merge(other.separator) ?? other.separator,
       sectionSpacing: sectionSpacing ?? other.sectionSpacing,
+      itemSpacing: itemSpacing ?? other.itemSpacing,
       methodBackground: methodBackground ?? other.methodBackground,
       methodHoverBackground:
           methodHoverBackground ??
@@ -173,6 +252,152 @@ class RefractionPaymentStyle
       button: button?.merge(other.button) ?? other.button,
     );
   }
+}
+
+/// The card of a checkout: a title, the fields, and a footer with the button
+/// that pays. The fields are yours, or a [RefractionPayment] with the summary
+/// and the payment methods.
+///
+/// ```dart
+/// RefractionPaymentCard(
+///   title: 'Payment details',
+///   description: 'Enter your card to complete the purchase.',
+///   enabled: !paying,
+///   footer: [
+///     RefractionButton(onPressed: pay, child: const Text(r'Pay $49.00')),
+///   ],
+///   children: const [
+///     RefractionField(label: 'Card number', child: RefractionInput()),
+///   ],
+/// )
+/// ```
+class RefractionPaymentCard extends StatelessWidget {
+  /// The title of the card, a heading to a screen reader.
+  final String? title;
+
+  /// A sentence under the title.
+  final String? description;
+
+  /// The fields, under each other.
+  final List<Widget> children;
+
+  /// What stands at the end, each as wide as the card.
+  final List<Widget> footer;
+
+  /// Whether the card can be used. Turn it off while the payment is on its
+  /// way: the card dims, and neither a finger nor the keyboard can pay a
+  /// second time.
+  final bool enabled;
+
+  /// The look of this one card, before the theme's own payment style.
+  final RefractionPaymentStyle? style;
+
+  /// Creates a card.
+  const RefractionPaymentCard({
+    super.key,
+    this.title,
+    this.description,
+    this.children = const [],
+    this.footer = const [],
+    this.enabled = true,
+    this.style,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final data = RefractionTheme.of(context).data;
+    final type = data.resolvedTypography;
+    final style = RefractionComponentStyle.resolve(context, this.style);
+    final foreground = style?.foreground ?? data.colors.cardForeground;
+
+    Widget column(double gap, List<Widget> children) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      spacing: gap,
+      children: children,
+    );
+
+    final card = Container(
+      padding: style?.padding ?? EdgeInsets.all(data.cardPadding),
+      decoration: cardSurface(
+        data,
+        background: style?.background,
+        borderColor: style?.borderColor,
+        borderWidth: style?.borderWidth,
+        borderRadius: style?.borderRadius,
+        shadow: style?.shadow,
+      ),
+      child: DefaultTextStyle.merge(
+        style: type.body.copyWith(color: foreground),
+        child: column(style?.gap ?? data.spacingXl, [
+          if (title != null || description != null)
+            column(style?.headerGap ?? _headerGap, [
+              if (title case final title?)
+                _Heading(
+                  title,
+                  style: type.title
+                      .copyWith(color: foreground)
+                      .merge(style?.headingStyle),
+                ),
+              if (description case final description?)
+                Text(
+                  description,
+                  style: type.body
+                      .copyWith(color: data.colors.mutedForeground)
+                      .merge(style?.cardDescriptionStyle),
+                ),
+            ]),
+          if (children.isNotEmpty)
+            column(style?.contentGap ?? data.spacingLg, children),
+          if (footer.isNotEmpty)
+            column(style?.footerGap ?? data.spacingMd, footer),
+        ]),
+      ),
+    );
+
+    return Center(
+      heightFactor: 1,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: style?.width ?? _width),
+        child: ExcludeFocus(
+          excluding: !enabled,
+          child: IgnorePointer(
+            ignoring: !enabled,
+            child: AnimatedOpacity(
+              duration: motionOf(context),
+              opacity: enabled
+                  ? 1
+                  : style?.disabledOpacity ?? data.disabledOpacity,
+              child: card,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  static const _width = 448.0;
+  static const _headerGap = 6.0;
+}
+
+/// The words of a [RefractionPayment].
+class RefractionPaymentLabels {
+  final String orderSummary;
+  final String paymentMethod;
+  final String subtotal;
+  final String tax;
+  final String shipping;
+  final String total;
+
+  /// Creates the words. What is left out is in English.
+  const RefractionPaymentLabels({
+    this.orderSummary = 'Order Summary',
+    this.paymentMethod = 'Payment Method',
+    this.subtotal = 'Subtotal',
+    this.tax = 'Tax',
+    this.shipping = 'Shipping',
+    this.total = 'Total',
+  });
 }
 
 /// Represents a single item in the payment summary.
@@ -218,8 +443,20 @@ class RefractionPayment extends StatefulWidget {
   final List<RefractionPaymentItem> items;
   final double taxAmount;
   final double shippingAmount;
+
+  /// The code of the currency. It is not shown: [currencySymbol] is, or what
+  /// [formatAmount] writes.
   final String currency;
+
+  /// What stands in front of an amount.
   final String currencySymbol;
+
+  /// Writes an amount in your own way, such as in the form of a language, in
+  /// place of [currencySymbol] and two decimals.
+  final String Function(double amount)? formatAmount;
+
+  /// The words of the summary and the headings.
+  final RefractionPaymentLabels labels;
 
   final List<RefractionPaymentMethod> paymentMethods;
   final String? initialPaymentMethodId;
@@ -240,6 +477,8 @@ class RefractionPayment extends StatefulWidget {
     this.shippingAmount = 0.0,
     this.currency = 'USD',
     this.currencySymbol = '\$',
+    this.formatAmount,
+    this.labels = const RefractionPaymentLabels(),
     this.paymentMethods = const [],
     this.initialPaymentMethodId,
     this.onPaymentMethodChanged,
@@ -299,9 +538,9 @@ class _RefractionPaymentState extends State<RefractionPayment> {
   double get _subtotal => widget.items.fold(0, (sum, item) => sum + item.total);
   double get _total => _subtotal + widget.taxAmount + widget.shippingAmount;
 
-  String _formatCurrency(double amount) {
-    return '${widget.currencySymbol}${amount.toStringAsFixed(2)}';
-  }
+  String _formatCurrency(double amount) =>
+      widget.formatAmount?.call(amount) ??
+      '${widget.currencySymbol}${amount.toStringAsFixed(2)}';
 
   @override
   Widget build(BuildContext context) {
@@ -321,7 +560,7 @@ class _RefractionPaymentState extends State<RefractionPayment> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: data.spacingLg,
             children: [
-              _Heading('Order Summary', style: headingStyle),
+              _Heading(widget.labels.orderSummary, style: headingStyle),
               _buildSummary(data, style),
             ],
           ),
@@ -330,7 +569,7 @@ class _RefractionPaymentState extends State<RefractionPayment> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: data.spacingMd,
             children: [
-              _Heading('Payment Method', style: headingStyle),
+              _Heading(widget.labels.paymentMethod, style: headingStyle),
               _buildMethods(data, style),
             ],
           ),
@@ -393,7 +632,7 @@ class _RefractionPaymentState extends State<RefractionPayment> {
       children: [
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: data.spacingMd,
+          spacing: style?.itemSpacing ?? data.spacingMd,
           children: [
             for (final item in widget.items)
               _Line(
@@ -419,16 +658,16 @@ class _RefractionPaymentState extends State<RefractionPayment> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: data.spacingSm,
           children: [
-            sum('Subtotal', _subtotal),
-            if (widget.taxAmount > 0) sum('Tax', widget.taxAmount),
+            sum(widget.labels.subtotal, _subtotal),
+            if (widget.taxAmount > 0) sum(widget.labels.tax, widget.taxAmount),
             if (widget.shippingAmount > 0)
-              sum('Shipping', widget.shippingAmount),
+              sum(widget.labels.shipping, widget.shippingAmount),
           ],
         ),
         separator,
         _Line(
           amount: Text(_formatCurrency(_total), style: totalStyle),
-          child: Text('Total', style: totalStyle),
+          child: Text(widget.labels.total, style: totalStyle),
         ),
       ],
     );
@@ -531,8 +770,7 @@ class _RefractionPaymentState extends State<RefractionPayment> {
                     : style?.methodBorderColor,
                 // The outline says where a method can be pressed, also in a
                 // theme that draws none.
-                borderWidth:
-                    style?.methodBorderWidth ?? math.max(1, data.borderWidth),
+                borderWidth: style?.methodBorderWidth ?? data.lineWidth,
                 borderRadius: radius,
                 shadow: style?.methodShadow ?? const [],
               ),

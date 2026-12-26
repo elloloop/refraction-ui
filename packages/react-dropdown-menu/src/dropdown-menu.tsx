@@ -1,15 +1,28 @@
 import * as React from 'react'
 import * as ReactDOM from 'react-dom'
 import {
+  dropdownMenuIndicatorClass,
   dropdownMenuItemVariants,
   menuContentVariants,
+  menuInsetClass,
   menuLabelClass,
   menuSeparatorClass,
   type DropdownMenuProps as CoreDropdownMenuProps,
   type DropdownMenuItemVariant,
   type MenuItemProps as CoreMenuItemProps,
 } from '@refraction-ui/dropdown-menu'
-import { cn, devWarn, placeBeside, returnMenuFocus } from '@refraction-ui/shared'
+import {
+  ContextMenuCheckboxItem,
+  ContextMenuGroup,
+  ContextMenuRadioGroup,
+  ContextMenuRadioItem,
+  ContextMenuShortcut,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
+  useMenuHost,
+} from '@refraction-ui/react-context-menu'
+import { cn, devWarn, directionOf, placeBeside, returnMenuFocus, type Direction } from '@refraction-ui/shared'
 
 // ---------------------------------------------------------------------------
 // Context
@@ -21,6 +34,8 @@ interface DropdownMenuContextValue {
   contentId: string
   /** The trigger element, so the portalled content can anchor to it. */
   triggerRef: React.MutableRefObject<HTMLElement | null>
+  /** Whether a pointer opened it, which then has no row highlighted yet. */
+  byPointerRef: React.MutableRefObject<boolean>
 }
 
 const DropdownMenuContext = React.createContext<DropdownMenuContextValue | null>(null)
@@ -72,6 +87,7 @@ export function DropdownMenu({
   const contentId = `rfr-dropdown-menu-${React.useId()}`
 
   const triggerRef = React.useRef<HTMLElement | null>(null)
+  const byPointerRef = React.useRef(false)
 
   const ctx = React.useMemo<DropdownMenuContextValue>(
     () => ({
@@ -79,6 +95,7 @@ export function DropdownMenu({
       onOpenChange: handleOpenChange,
       contentId,
       triggerRef,
+      byPointerRef,
     }),
     [open, handleOpenChange, contentId],
   )
@@ -100,7 +117,7 @@ export interface DropdownMenuTriggerProps extends React.ButtonHTMLAttributes<HTM
 
 export const DropdownMenuTrigger = React.forwardRef<HTMLButtonElement, DropdownMenuTriggerProps>(
   function DropdownMenuTrigger({ asChild = false, onClick, children, ...props }, ref) {
-    const { open, onOpenChange, contentId, triggerRef } = useDropdownMenuContext()
+    const { open, onOpenChange, contentId, triggerRef, byPointerRef } = useDropdownMenuContext()
     const setRefs = (node: HTMLButtonElement | null) => {
       triggerRef.current = node
       if (typeof ref === 'function') ref(node)
@@ -108,6 +125,8 @@ export const DropdownMenuTrigger = React.forwardRef<HTMLButtonElement, DropdownM
     }
 
     const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+      // A click with the keyboard counts no presses.
+      byPointerRef.current = e.detail > 0
       onOpenChange(!open)
       onClick?.(e)
     }
@@ -181,6 +200,8 @@ export interface DropdownMenuRoom {
   contentHeight: number
   viewportWidth: number
   viewportHeight: number
+  /** Which way the text runs: `start` is the trigger's right edge in `rtl`. Defaults to `ltr`. */
+  direction?: Direction
 }
 
 /**
@@ -210,6 +231,7 @@ export function computeMenuPosition(
     viewport: { width: room.viewportWidth, height: room.viewportHeight },
     side: 'bottom',
     align,
+    direction: room.direction,
     offset: sideOffset,
   })
   return {
@@ -235,6 +257,10 @@ function wantedHeight(content: HTMLElement): number {
 // DropdownMenuContent
 // ---------------------------------------------------------------------------
 
+const FIRST_ROW = ['menuitem', 'menuitemcheckbox', 'menuitemradio']
+  .map((role) => `[role="${role}"]:not([aria-disabled="true"])`)
+  .join(',')
+
 export interface DropdownMenuContentProps extends React.HTMLAttributes<HTMLDivElement> {
   /** Horizontal alignment to the trigger. Defaults to `start`. */
   align?: DropdownMenuAlign
@@ -247,8 +273,14 @@ export const DropdownMenuContent = React.forwardRef<HTMLDivElement, DropdownMenu
     { className, children, onKeyDown, align = 'start', sideOffset = DEFAULT_SIDE_OFFSET, style, ...props },
     forwardedRef,
   ) {
-    const { open, onOpenChange, contentId, triggerRef } = useDropdownMenuContext()
+    const { open, onOpenChange, contentId, triggerRef, byPointerRef } = useDropdownMenuContext()
     const contentRef = React.useRef<HTMLDivElement | null>(null)
+    const close = React.useCallback(() => {
+      onOpenChange(false)
+      returnMenuFocus(triggerRef.current)
+    }, [onOpenChange, triggerRef])
+    const menu = useMenuHost({ open, menuRef: contentRef, close, indicatorClass: dropdownMenuIndicatorClass })
+    const { contains } = menu
     const ref = React.useCallback(
       (node: HTMLDivElement | null) => {
         contentRef.current = node
@@ -271,6 +303,7 @@ export const DropdownMenuContent = React.forwardRef<HTMLDivElement, DropdownMenu
           contentHeight: content ? wantedHeight(content) : 0,
           viewportWidth: window.innerWidth,
           viewportHeight: window.innerHeight,
+          direction: directionOf(trigger),
         })
         // As wide as the trigger, but never less than a menu is.
         setPosition({ ...place, minWidth: `max(${place.minWidth}px,var(--rfr-menu-width,10rem))` })
@@ -284,52 +317,32 @@ export const DropdownMenuContent = React.forwardRef<HTMLDivElement, DropdownMenu
       }
     }, [open, align, sideOffset, triggerRef])
 
-    // Close on a pointer press outside the menu and its trigger.
+    // Close on a pointer press outside the menu, its submenus and its trigger.
     React.useEffect(() => {
       if (!open) return
       const onPointerDown = (event: PointerEvent) => {
         const target = event.target as Node
-        if (contentRef.current?.contains(target) || triggerRef.current?.contains(target)) return
+        if (contains(target) || triggerRef.current?.contains(target)) return
         onOpenChange(false)
       }
       document.addEventListener('pointerdown', onPointerDown)
       return () => document.removeEventListener('pointerdown', onPointerDown)
-    }, [open, onOpenChange, triggerRef])
+    }, [open, onOpenChange, triggerRef, contains])
 
     React.useEffect(() => {
       if (!open) return
       // The initial portal layout can still be below the viewport when effects run.
       // Move keyboard focus without scrolling the document away from the trigger.
-      contentRef.current?.querySelector<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])')?.focus({ preventScroll: true })
-    }, [open])
+      // The first row is for the keyboard; a pointer has not chosen one yet.
+      const content = contentRef.current
+      const first = byPointerRef.current ? null : content?.querySelector<HTMLElement>(FIRST_ROW)
+      byPointerRef.current = false
+      ;(first ?? content)?.focus({ preventScroll: true })
+    }, [open, byPointerRef])
 
     const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
       onKeyDown?.(e)
-      if (e.defaultPrevented) return
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        onOpenChange(false)
-        triggerRef.current?.focus()
-        return
-      }
-      if (e.key === 'Tab') {
-        // Native traversal must start from the trigger, before the portal unmounts.
-        triggerRef.current?.focus()
-        onOpenChange(false)
-        return
-      }
-      if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return
-      const items = Array.from(contentRef.current?.querySelectorAll<HTMLElement>(
-        '[role="menuitem"]:not([aria-disabled="true"])',
-      ) ?? [])
-      if (items.length === 0) return
-      e.preventDefault()
-      const current = items.indexOf(document.activeElement as HTMLElement)
-      const index = e.key === 'Home' ? 0
-        : e.key === 'End' ? items.length - 1
-        : e.key === 'ArrowDown' ? (current + 1) % items.length
-        : (current - 1 + items.length) % items.length
-      items[index].focus()
+      if (!e.defaultPrevented) menu.onKeyDown(e)
     }
 
     if (!open) return null
@@ -350,7 +363,7 @@ export const DropdownMenuContent = React.forwardRef<HTMLDivElement, DropdownMenu
         tabIndex: -1,
         ...props,
       },
-      children,
+      menu.provide(children),
     )
 
     // Render via portal if document is available (client-side)
@@ -371,11 +384,15 @@ export interface DropdownMenuItemProps extends Omit<React.HTMLAttributes<HTMLDiv
   disabled?: boolean
   /** Tone. `destructive` is for an action that cannot be undone; say so in the label too. */
   variant?: DropdownMenuItemVariant
+  /** Indent the text to line up with rows that have an icon or a check. */
+  inset?: boolean
+  /** Text used for typeahead when the children are not plain text. */
+  textValue?: string
   onSelect?: () => void
 }
 
 export const DropdownMenuItem = React.forwardRef<HTMLDivElement, DropdownMenuItemProps>(
-  function DropdownMenuItem({ className, disabled, variant = 'default', onSelect, onClick, onPointerMove, children, ...props }, ref) {
+  function DropdownMenuItem({ className, disabled, variant = 'default', inset = false, textValue, onSelect, onClick, onPointerMove, children, ...props }, ref) {
     const { onOpenChange, triggerRef } = useDropdownMenuContext()
 
     const handleClick = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -411,9 +428,10 @@ export const DropdownMenuItem = React.forwardRef<HTMLDivElement, DropdownMenuIte
         role: 'menuitem',
         tabIndex: disabled ? -1 : 0,
         'data-variant': variant,
+        'data-text-value': textValue,
         'data-disabled': disabled ? '' : undefined,
         'aria-disabled': disabled || undefined,
-        className: cn(dropdownMenuItemVariants({ variant }), className),
+        className: cn(dropdownMenuItemVariants({ variant, inset: inset ? 'true' : 'false' }), className),
         onClick: handleClick,
         onKeyDown: handleKeyDown,
         onPointerMove: handlePointerMove,
@@ -445,14 +463,53 @@ export const DropdownMenuSeparator = React.forwardRef<HTMLDivElement, DropdownMe
 // DropdownMenuLabel
 // ---------------------------------------------------------------------------
 
-export interface DropdownMenuLabelProps extends React.HTMLAttributes<HTMLDivElement> {}
+export interface DropdownMenuLabelProps extends React.HTMLAttributes<HTMLDivElement> {
+  /** Indent the text to line up with rows that have an icon or a check. */
+  inset?: boolean
+}
 
 export const DropdownMenuLabel = React.forwardRef<HTMLDivElement, DropdownMenuLabelProps>(
-  function DropdownMenuLabel({ className, ...props }, ref) {
+  function DropdownMenuLabel({ inset = false, className, ...props }, ref) {
     return React.createElement('div', {
       ref,
-      className: cn(menuLabelClass, className),
+      className: cn(menuLabelClass, inset && menuInsetClass, className),
       ...props,
     })
   },
 )
+
+// ---------------------------------------------------------------------------
+// Parts it has in common with ContextMenu
+// ---------------------------------------------------------------------------
+
+/** Rows that belong together. */
+export const DropdownMenuGroup = ContextMenuGroup
+export type DropdownMenuGroupProps = React.ComponentProps<typeof ContextMenuGroup>
+
+/** The keys that do the same as a row, at its end. */
+export const DropdownMenuShortcut = ContextMenuShortcut
+export type DropdownMenuShortcutProps = React.ComponentProps<typeof ContextMenuShortcut>
+
+/** A row that is on or off. */
+export const DropdownMenuCheckboxItem = ContextMenuCheckboxItem
+export type DropdownMenuCheckboxItemProps = React.ComponentProps<typeof ContextMenuCheckboxItem>
+
+/** A set of rows of which one is chosen. */
+export const DropdownMenuRadioGroup = ContextMenuRadioGroup
+export type DropdownMenuRadioGroupProps = React.ComponentProps<typeof ContextMenuRadioGroup>
+
+/** One choice of a DropdownMenuRadioGroup. */
+export const DropdownMenuRadioItem = ContextMenuRadioItem
+export type DropdownMenuRadioItemProps = React.ComponentProps<typeof ContextMenuRadioItem>
+
+/** A menu that opens beside a row of this one. */
+export const DropdownMenuSub = ContextMenuSub
+export type DropdownMenuSubProps = React.ComponentProps<typeof ContextMenuSub>
+
+/** The row that opens it. */
+export const DropdownMenuSubTrigger = ContextMenuSubTrigger
+export type DropdownMenuSubTriggerProps = React.ComponentProps<typeof ContextMenuSubTrigger>
+
+/** Its rows. */
+export const DropdownMenuSubContent = ContextMenuSubContent
+export type DropdownMenuSubContentProps = React.ComponentProps<typeof ContextMenuSubContent>

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import * as React from 'react'
 import { renderToString } from 'react-dom/server'
+import type { FileEntry } from '@refraction-ui/file-upload'
 import { FileUpload } from '../src/file-upload.js'
 
 // SSR suite — structure and ARIA only. Drag & drop, file selection, the file
@@ -38,7 +39,7 @@ describe('FileUpload (React)', () => {
   it('renders the default drop-zone content', () => {
     const html = renderToString(React.createElement(FileUpload, null))
     expect(html).toContain('data-icon="upload"')
-    expect(html).toContain('Drag &amp; drop files here, or click to select')
+    expect(html).toContain('>Drop files here or click to upload</p>')
   })
 
   it('maps accept onto the input and the hint text', () => {
@@ -67,7 +68,7 @@ describe('FileUpload (React)', () => {
       ),
     )
     expect(html).toContain('Drop your résumé')
-    expect(html).not.toContain('Drag &amp; drop files here')
+    expect(html).not.toContain('>Drop files here')
   })
 
   it('appends a custom className to the root', () => {
@@ -83,6 +84,45 @@ describe('FileUpload (React)', () => {
     )
     expect(html).toContain('plan.pdf')
     expect(html).toContain('aria-valuenow="40"')
+  })
+
+  it('says words of yours, and why a file failed that gives no reason', () => {
+    const files: FileEntry[] = [
+      { id: 'a', name: 'a.pdf', size: 1, type: '', status: 'uploading', progress: 40 },
+      { id: 'b', name: 'b.pdf', size: 1, type: '', status: 'complete', progress: 100 },
+      { id: 'c', name: 'c.pdf', size: 1, type: '', status: 'error', progress: 0 },
+    ]
+    const props = { files, accept: '.pdf', maxSize: 1024, onRetry: () => {}, onFilesChange: () => {} }
+    expect(renderToString(React.createElement(FileUpload, props))).toMatch(/role="alert"[^>]*>Upload failed</)
+
+    const html = renderToString(
+      React.createElement(FileUpload, {
+        ...props,
+        labels: {
+          title: 'Dateien hier ablegen',
+          accepted: (types) => `Erlaubt: ${types}`,
+          maxSize: (size) => `Bis ${size}`,
+          uploaded: 'Fertig',
+          failed: 'Fehlgeschlagen',
+          uploading: (name) => `${name} wird geladen`,
+          retry: (name) => `${name} noch einmal`,
+          remove: (name) => `${name} entfernen`,
+        },
+      }),
+    )
+    for (const words of [
+      'aria-label="Dateien hier ablegen"',
+      '>Dateien hier ablegen</p>',
+      'Erlaubt: PDF',
+      'Bis 1.0 KB',
+      'aria-label="Fertig"',
+      '>Fehlgeschlagen<',
+      'aria-label="a.pdf wird geladen"',
+      'aria-label="c.pdf noch einmal"',
+      'aria-label="b.pdf entfernen"',
+    ]) {
+      expect(html).toContain(words)
+    }
   })
 
   it('renders no file list before any files are added', () => {

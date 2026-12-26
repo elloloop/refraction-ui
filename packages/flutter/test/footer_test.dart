@@ -162,6 +162,89 @@ void main() {
       );
     });
 
+    testWidgets('stands as on the web: two columns on a phone, more as there '
+        'is room, and the last row below a line', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      Future<void> pump(double width) async {
+        tester.view.physicalSize = Size(width, 900);
+        await tester.pumpWidget(
+          buildApp(
+            Align(
+              alignment: Alignment.topCenter,
+              child: RefractionFooter(
+                year: 2031,
+                columns: [
+                  for (final title in ['A', 'B', 'C'])
+                    FooterColumn(
+                      title: title,
+                      links: footerColumns.first.links,
+                    ),
+                ],
+                onNavigate: (_) {},
+              ),
+            ),
+          ),
+        );
+      }
+
+      Offset at(String text) => tester.getTopLeft(find.text(text));
+
+      await pump(320);
+      expect(at('A'), const Offset(16, 33));
+      // (320 - 2 * 16 - 32) / 2 = 128 for each of the two.
+      expect(at('B'), const Offset(16 + 128 + 32, 33));
+      expect(at('C').dx, 16);
+
+      await pump(1312);
+      expect(at('B').dy, at('C').dy);
+      // Six fit into 1248 with 32 between them; three stay at the start.
+      final share = (1248 - 5 * 32) / 6;
+      expect(at('A').dx, closeTo(32, .01));
+      expect(at('B').dx, closeTo(32 + share + 32, .01));
+      expect(at('C').dx, closeTo(32 + 2 * (share + 32), .01));
+
+      final links = find.text('Pricing');
+      final title = tester.getRect(find.text('A'));
+      final first = tester.getRect(links.first);
+      final second = tester.getRect(find.text('Docs').first);
+      expect(first.top - title.bottom, 12);
+      expect(second.top - first.bottom, 10);
+      final copyright = tester.getRect(
+        find.text('© 2031 All rights reserved.'),
+      );
+      expect(copyright.top - second.bottom, 32 + 1 + 24);
+      expect(
+        tester.getRect(find.byType(RefractionFooter)).bottom - copyright.bottom,
+        32,
+      );
+    });
+
+    testWidgets('a style sets the time a change of color takes', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildApp(
+          RefractionFooter(
+            columns: footerColumns,
+            onNavigate: (_) {},
+            style: const RefractionFooterStyle(
+              duration: Duration(milliseconds: 40),
+            ),
+          ),
+        ),
+      );
+      final link = tester.widget<AnimatedDefaultTextStyle>(
+        find
+            .ancestor(
+              of: find.text('Docs'),
+              matching: find.byType(AnimatedDefaultTextStyle),
+            )
+            .first,
+      );
+      expect(link.duration, const Duration(milliseconds: 40));
+    });
+
     testWidgets('its own style wins over the theme, and the theme over the '
         'tokens', (tester) async {
       final light = RefractionThemeData.light();

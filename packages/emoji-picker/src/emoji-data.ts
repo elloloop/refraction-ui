@@ -241,6 +241,14 @@ export function buildShortcodeMap(): Record<string, string> {
 }
 
 /**
+ * Whether `query` asks for anything: spaces do not, nor does the colon that
+ * begins a `:shortcode:`.
+ */
+export function hasEmojiQuery(query: string): boolean {
+  return query.replace(/:/g, '').trim() !== ''
+}
+
+/**
  * Fuzzy-search emoji by name, keyword, or shortcode. Prefix matches on the
  * shortcode/name rank first. Used by the picker search and the `:` trigger.
  */

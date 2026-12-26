@@ -13,7 +13,7 @@ interface VoiceNoteExamplesProps {
 
 /** Not decodable as audio, so the browser reports a media error. */
 const BROKEN_SRC = 'data:audio/ogg;base64,AAAA'
-const BROKEN_PEAKS = [0.2, 0.5, 0.9, 0.6, 0.3, 0.7, 0.4, 0.8, 0.5, 0.2, 0.4, 0.95, 0.7, 0.35, 0.6, 0.25]
+const BROKEN_SAMPLES = [0.2, 0.5, 0.9, 0.6, 0.3, 0.7, 0.4, 0.8, 0.5, 0.2, 0.4, 0.95, 0.7, 0.35, 0.6, 0.25]
 
 /** The frame of an example: messages, or a single note as wide as it gets. */
 function Frame({ single, children }: { single?: boolean; children: React.ReactNode }) {
@@ -86,8 +86,8 @@ function Labels() {
             playbackRate: 'Wiedergabegeschwindigkeit',
             loading: 'Wird geladen…',
             error: 'Diese Sprachnachricht kann nicht abgespielt werden',
+            position: (elapsed, total) => `${elapsed} von ${total}`,
           }}
-          getAriaValueText={(now, total) => `${Math.floor(now)} von ${Math.floor(total)} Sekunden`}
         />
       </div>
     </Frame>
@@ -97,7 +97,7 @@ function Labels() {
 function ErrorState() {
   return (
     <Frame single>
-      <VoiceNote src={BROKEN_SRC} peaks={BROKEN_PEAKS} duration={8} />
+      <VoiceNote src={BROKEN_SRC} samples={BROKEN_SAMPLES} duration={8} />
     </Frame>
   )
 }

@@ -7,21 +7,27 @@ import {
   editorPreviewPaneClass,
   editorTextareaClass,
   editorVariants,
+  previewPlaceholderClass,
   previewVariants,
   toolbarButtonClass,
   toolbarIconClass,
   toolbarIconPaths,
   toolbarVariants,
+  type InlineEditorLabels,
 } from '@refraction-ui/inline-editor'
 import { cn, generateId } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
   value: string
+  /** Stands in for a text that is empty. Says what a press does unless told otherwise. */
+  placeholder?: string
+  /** The words, in English unless told otherwise. */
+  labels?: Partial<InlineEditorLabels>
 }
 
-const { value, class: className, ...props } = Astro.props
+const { value, placeholder, labels, class: className, ...props } = Astro.props
 
-const api = createInlineEditor({ value })
+const { labels: words, toolbarActions } = createInlineEditor({ value, labels })
 const textId = generateId('rfr-inline-editor')
 ---
 
@@ -37,10 +43,15 @@ const textId = generateId('rfr-inline-editor')
     class={editorVariants({ state: 'viewing' })}
     role="button"
     tabindex="0"
-    aria-label="Click to edit"
-    aria-describedby={textId}
+    aria-label={words.edit}
+    aria-describedby={value || placeholder ? textId : undefined}
   >
-    <div id={textId} class={previewVariants()} data-rfr-inline-editor-display>{value}</div>
+    <div
+      id={textId}
+      class={cn(previewVariants(), previewPlaceholderClass)}
+      data-placeholder={placeholder ?? `${words.edit}...`}
+      data-rfr-inline-editor-display
+    >{value}</div>
   </div>
 
   {/* Edit mode (hidden by default) */}
@@ -50,13 +61,13 @@ const textId = generateId('rfr-inline-editor')
     hidden
   >
     {/* Toolbar */}
-    <div class={toolbarVariants()} role="toolbar" aria-label="Formatting toolbar">
-      {api.toolbarActions.map((action) => (
+    <div class={toolbarVariants()} role="toolbar" aria-label={words.toolbar}>
+      {toolbarActions.map((action) => (
         <button
           type="button"
           data-rfr-inline-editor-toolbar-action={action.syntax}
-          aria-label={action.name}
-          title={action.name[0]!.toUpperCase() + action.name.slice(1)}
+          aria-label={action.label}
+          title={action.label.charAt(0).toUpperCase() + action.label.slice(1)}
           class={toolbarButtonClass}
         >
           <svg class={toolbarIconClass} viewBox="0 0 24 24" aria-hidden="true">
@@ -71,12 +82,12 @@ const textId = generateId('rfr-inline-editor')
       <textarea
         data-rfr-inline-editor-textarea
         class={editorTextareaClass}
-        aria-label="Editor content"
+        aria-label={words.text}
       >{value}</textarea>
       <div
         class={cn(editorPreviewPaneClass, previewVariants())}
         role="region"
-        aria-label="Preview"
+        aria-label={words.preview}
         data-rfr-inline-editor-preview
       >{value}</div>
     </div>
@@ -88,14 +99,14 @@ const textId = generateId('rfr-inline-editor')
         class={editorButtonVariants({ variant: 'ghost' })}
         data-rfr-inline-editor-cancel
       >
-        Cancel
+        {words.cancel}
       </button>
       <button
         type="button"
         class={editorButtonVariants({ variant: 'primary' })}
         data-rfr-inline-editor-save
       >
-        Save
+        {words.save}
       </button>
     </div>
   </div>
@@ -177,6 +188,7 @@ const textId = generateId('rfr-inline-editor')
         const newValue = textarea!.value
         originalValue = newValue
         display!.textContent = newValue
+        if (newValue) viewEl!.setAttribute('aria-describedby', display!.id)
         root.setAttribute('data-rfr-inline-editor-value', newValue)
         exitEditMode()
         root.dispatchEvent(

@@ -109,6 +109,10 @@ export { toMarkdown, fromMarkdown, toHTML, fromHTML, toPlainText } from './seria
 export type { EditorConfig, EditorAPI } from './editor.js'
 export { createEditor } from './editor.js'
 
+// The text a browser edits, for the adapters
+export type { RichEditorAction, RichEditorTool, RichText, RichTextChange, RichTextOptions } from './rich-text.js'
+export { countRichText, createRichText, richEditorLabels, richEditorLinkAddress, richEditorTools } from './rich-text.js'
+
 // Looks
 export {
   richEditorTokens,
@@ -117,6 +121,9 @@ export {
   richEditorActionClass,
   richEditorIconClass,
   richEditorIconPaths,
+  richEditorLinkButtonVariants,
+  richEditorLinkInputClass,
+  richEditorLinkRowClass,
   richEditorSeparatorClass,
   richEditorContentClass,
   richEditorCountClass,

@@ -19,8 +19,14 @@ const accordionProps = [
   {
     name: 'collapsible',
     type: 'boolean',
-    default: 'false',
-    description: 'With `type="single"`: whether a click on the open item closes it again.',
+    default: 'true',
+    description: 'With `type="single"`: whether a click on the open item closes it again. With `false`, one item stays open until another is.',
+  },
+  {
+    name: 'headingLevel',
+    type: 'number',
+    default: '3',
+    description: 'The level of the headings, from 1 to 6. One more than the heading above the accordion.',
   },
   {
     name: 'value',
@@ -113,7 +119,7 @@ export default function AccordionPage() {
 
 export function Questions() {
   return (
-    <Accordion type="single" collapsible>
+    <Accordion>
       <AccordionItem value="item-1">
         <AccordionTrigger>Can I cancel at any time?</AccordionTrigger>
         <AccordionContent>Yes. Nothing is charged after that.</AccordionContent>
@@ -129,7 +135,7 @@ export function Questions() {
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@refraction-ui/astro'
 ---
 
-<Accordion type="single" collapsible defaultValue="item-1" id="questions">
+<Accordion defaultValue="item-1" id="questions">
   <AccordionItem value="item-1">
     <AccordionTrigger>Can I cancel at any time?</AccordionTrigger>
     <AccordionContent>Yes. Nothing is charged after that.</AccordionContent>

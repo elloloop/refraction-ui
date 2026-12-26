@@ -31,6 +31,14 @@ const infiniteCanvasProps = [
     description:
       'Called with `zoom`, `x` and `y` when somebody moves or zooms the canvas. In Astro listen for `rfr-canvas-change`, which has them in `event.detail`.',
   },
+  {
+    name: 'labels',
+    type: 'Partial<InfiniteCanvasLabels>',
+    default: 'English',
+    description:
+      'The names of the buttons for screen readers, in your own words or another language: `zoomOut`, `zoomIn`, `fit`, and `zoomControls` for the three together.',
+  },
+  { name: 'aria-label', type: 'string', default: "'Canvas'", description: 'What the canvas is of, for screen readers.' },
   { name: 'className', type: 'string', description: 'Classes for the canvas. Give it a height.' },
 ]
 

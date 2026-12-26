@@ -162,17 +162,20 @@ describe('ReactionBar (interaction, jsdom)', () => {
     expect(onToggle).not.toHaveBeenCalled()
   })
 
-  it('works without callbacks attached', () => {
+  it('has nothing to press without callbacks', () => {
     render(
       <ReactionBar reactions={[{ emoji: '\u{1F44D}', count: 2, userReacted: false }]} />,
     )
-    expect(() => click(pills()[0])).not.toThrow()
-    expect(container.querySelector('button[aria-label="Add reaction"]')).toBeNull()
+    expect(container.querySelector('button')).toBeNull()
+    expect(container.querySelector('[role="img"]')?.getAttribute('aria-label')).toBe('\u{1F44D} 2 reactions')
   })
 
   it('pills are native focusable buttons (keyboard accessible)', () => {
     render(
-      <ReactionBar reactions={[{ emoji: '\u{1F44D}', count: 2, userReacted: false }]} />,
+      <ReactionBar
+        reactions={[{ emoji: '\u{1F44D}', count: 2, userReacted: false }]}
+        onToggle={() => {}}
+      />,
     )
     const pill = pills()[0]
     expect(pill.tagName).toBe('BUTTON')
@@ -255,7 +258,7 @@ describe('ReactionBar who-reacted tooltip (interaction, jsdom)', () => {
   }
 
   it('describes the pill and stays hidden until asked for', () => {
-    render(<ReactionBar reactions={[AGREE]} />)
+    render(<ReactionBar reactions={[AGREE]} onToggle={() => {}} />)
     const tip = tooltipOf(pills()[0])
     expect(tip.getAttribute('role')).toBe('tooltip')
     expect(tip.textContent).toBe('Ana, Dev and Sam reacted with Agree')
@@ -263,7 +266,7 @@ describe('ReactionBar who-reacted tooltip (interaction, jsdom)', () => {
   })
 
   it('opens on mouse hover and closes when the pointer leaves', () => {
-    render(<ReactionBar reactions={[AGREE]} />)
+    render(<ReactionBar reactions={[AGREE]} onToggle={() => {}} />)
     const pill = pills()[0]
     pointer(pill, 'pointerover')
     expect(tooltipOf(pill).hidden).toBe(false)
@@ -272,7 +275,7 @@ describe('ReactionBar who-reacted tooltip (interaction, jsdom)', () => {
   })
 
   it('does not open on a touch, where nothing would close it', () => {
-    render(<ReactionBar reactions={[AGREE]} />)
+    render(<ReactionBar reactions={[AGREE]} onToggle={() => {}} />)
     const pill = pills()[0]
     pointer(pill, 'pointerover', 'touch')
     pointer(pill, 'pointerdown', 'touch')
@@ -283,7 +286,7 @@ describe('ReactionBar who-reacted tooltip (interaction, jsdom)', () => {
   })
 
   it('opens on keyboard focus and closes on blur', () => {
-    render(<ReactionBar reactions={[AGREE]} />)
+    render(<ReactionBar reactions={[AGREE]} onToggle={() => {}} />)
     const pill = pills()[0]
     act(() => {
       pill.focus()
@@ -296,7 +299,7 @@ describe('ReactionBar who-reacted tooltip (interaction, jsdom)', () => {
   })
 
   it('a pointer press after focus does not suppress the next keyboard focus', () => {
-    render(<ReactionBar reactions={[AGREE]} />)
+    render(<ReactionBar reactions={[AGREE]} onToggle={() => {}} />)
     const pill = pills()[0]
     act(() => {
       pill.focus()
@@ -315,7 +318,7 @@ describe('ReactionBar who-reacted tooltip (interaction, jsdom)', () => {
     const outer = vi.fn()
     render(
       <div onKeyDown={(event) => outer(event.key)}>
-        <ReactionBar reactions={[AGREE]} />
+        <ReactionBar reactions={[AGREE]} onToggle={() => {}} />
       </div>,
     )
     const pill = pills()[0]
@@ -330,8 +333,18 @@ describe('ReactionBar who-reacted tooltip (interaction, jsdom)', () => {
     expect(outer).toHaveBeenCalledWith('Escape')
   })
 
-  it('Escape closes a hovered tooltip wherever focus is', () => {
+  it('opens on keyboard focus where the reactions cannot be pressed', () => {
     render(<ReactionBar reactions={[AGREE]} />)
+    const pill = container.querySelector<HTMLElement>('[role="img"]')!
+    act(() => {
+      pill.focus()
+    })
+    expect(document.activeElement).toBe(pill)
+    expect(tooltipOf(pill).hidden).toBe(false)
+  })
+
+  it('Escape closes a hovered tooltip wherever focus is', () => {
+    render(<ReactionBar reactions={[AGREE]} onToggle={() => {}} />)
     const pill = pills()[0]
     pointer(pill, 'pointerover')
     key(document.body, 'Escape')
@@ -339,7 +352,7 @@ describe('ReactionBar who-reacted tooltip (interaction, jsdom)', () => {
   })
 
   it('shows one tooltip at a time', () => {
-    render(<ReactionBar reactions={[AGREE, PARTY]} />)
+    render(<ReactionBar reactions={[AGREE, PARTY]} onToggle={() => {}} />)
     const [agree, party] = pills()
     pointer(agree, 'pointerover')
     act(() => {
@@ -370,7 +383,7 @@ describe('ReactionBar who-reacted tooltip (interaction, jsdom)', () => {
 
     it('lines up with the pill start when it fits', () => {
       layout(20)
-      render(<ReactionBar reactions={[AGREE]} />)
+      render(<ReactionBar reactions={[AGREE]} onToggle={() => {}} />)
       const pill = pills()[0]
       act(() => {
         pill.focus()
@@ -380,7 +393,7 @@ describe('ReactionBar who-reacted tooltip (interaction, jsdom)', () => {
 
     it('flips to the pill end near the far edge of the viewport', () => {
       layout(300)
-      render(<ReactionBar reactions={[AGREE]} />)
+      render(<ReactionBar reactions={[AGREE]} onToggle={() => {}} />)
       const pill = pills()[0]
       pointer(pill, 'pointerover')
       expect(tooltipOf(pill).hidden).toBe(false)
@@ -389,7 +402,7 @@ describe('ReactionBar who-reacted tooltip (interaction, jsdom)', () => {
 
     it('marks only the open tooltip', () => {
       layout(20)
-      render(<ReactionBar reactions={[AGREE, PARTY]} />)
+      render(<ReactionBar reactions={[AGREE, PARTY]} onToggle={() => {}} />)
       const [agree, party] = pills()
       act(() => {
         agree.focus()
@@ -413,7 +426,7 @@ describe('ReactionBar overflow (interaction, jsdom)', () => {
   }
 
   it('expands to every reaction and collapses again', () => {
-    render(<ReactionBar reactions={FOUR} maxVisible={2} />)
+    render(<ReactionBar reactions={FOUR} maxVisible={2} onToggle={() => {}} />)
     expect(pills()).toHaveLength(2)
     expect(overflowButton().textContent).toBe('+2')
     expect(overflowButton().getAttribute('aria-label')).toBe('Show 2 more reactions')
@@ -429,7 +442,7 @@ describe('ReactionBar overflow (interaction, jsdom)', () => {
   })
 
   it('keeps focus on the overflow button across expanding', () => {
-    render(<ReactionBar reactions={FOUR} maxVisible={2} />)
+    render(<ReactionBar reactions={FOUR} maxVisible={2} onToggle={() => {}} />)
     const button = overflowButton()
     act(() => {
       button.focus()

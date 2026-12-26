@@ -53,3 +53,22 @@ Widget disabledSwitch(BuildContext context) {
     ],
   );
 }
+
+@widgetbook.UseCase(name: 'Sizes', type: RefractionSwitch)
+Widget switchSizes(BuildContext context) {
+  final on = {for (final size in RefractionSwitchSize.values) size: true};
+  return StatefulBuilder(
+    builder: (context, setState) => Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 16,
+      children: [
+        for (final MapEntry(key: size, :value) in on.entries)
+          RefractionSwitch(
+            value: value,
+            size: size,
+            onChanged: (next) => setState(() => on[size] = next),
+          ),
+      ],
+    ),
+  );
+}

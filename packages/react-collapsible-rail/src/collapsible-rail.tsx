@@ -59,6 +59,11 @@ export interface UseCollapsibleRailOptions {
   storageKey?: string
   /** The wide-viewport width when nothing is remembered. Default: full. */
   defaultCollapsed?: boolean
+  /**
+   * Called when a person makes the rail of a wide viewport small or wide, such
+   * as to remember it elsewhere. The width of an overlay is not told.
+   */
+  onCollapsedChange?: (collapsed: boolean) => void
 }
 
 export interface CollapsibleRailController {
@@ -69,8 +74,12 @@ export interface CollapsibleRailController {
   /** Flip the width; on a closed overlay, open it instead. */
   toggle: () => void
   /** Narrow viewport: open the overlay, at its collapsed width. */
-  openMobile: () => void
+  open: () => void
   /** Narrow viewport: close the overlay. */
+  close: () => void
+  /** @deprecated Use `open`. */
+  openMobile: () => void
+  /** @deprecated Use `close`. */
   closeMobile: () => void
   /** Pass as the rail's `onClick`: a click on its empty chrome flips the width. */
   onChromeClick: (event: React.MouseEvent<HTMLElement>) => void
@@ -85,6 +94,7 @@ export interface CollapsibleRailController {
 export function useCollapsibleRail({
   storageKey,
   defaultCollapsed = false,
+  onCollapsedChange,
 }: UseCollapsibleRailOptions = {}): CollapsibleRailController {
   const [state, setState] = React.useState<RailState>(() => initialRailState(defaultCollapsed))
   // The last state applied, so consecutive actions compute (and persist) from
@@ -93,6 +103,10 @@ export function useCollapsibleRail({
   // The wide-viewport width chosen on this page, for a viewport round trip
   // without storage (or when storage fails).
   const chosen = React.useRef<boolean | null>(null)
+  const tell = React.useRef(onCollapsedChange)
+  React.useEffect(() => {
+    tell.current = onCollapsedChange
+  }, [onCollapsedChange])
 
   const dispatch = React.useCallback(
     (action: RailAction) => {
@@ -104,6 +118,7 @@ export function useCollapsibleRail({
       if (shouldPersistRail(previous, next, action)) {
         chosen.current = next.collapsed
         if (storageKey) writeStoredCollapsed(storageKey, next.collapsed)
+        tell.current?.(next.collapsed)
       }
     },
     [storageKey],
@@ -136,22 +151,25 @@ export function useCollapsibleRail({
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [overlayOpen, dispatch])
 
-  const actions = React.useMemo(
-    () => ({
+  const actions = React.useMemo(() => {
+    const open = () => dispatch({ type: 'openMobile' })
+    const close = () => dispatch({ type: 'closeMobile' })
+    return {
       expand: () => dispatch({ type: 'expand' }),
       collapse: () => dispatch({ type: 'collapse' }),
       toggle: () => dispatch({ type: 'toggle' }),
-      openMobile: () => dispatch({ type: 'openMobile' }),
-      closeMobile: () => dispatch({ type: 'closeMobile' }),
+      open,
+      close,
+      openMobile: open,
+      closeMobile: close,
       onChromeClick: (event: React.MouseEvent<HTMLElement>) => {
         if (event.defaultPrevented) return
         const target = event.target instanceof Element ? event.target : null
         if (!isRailChromeClick(target, event.currentTarget)) return
         dispatch({ type: latest.current.collapsed ? 'expand' : 'collapse' })
       },
-    }),
-    [dispatch],
-  )
+    }
+  }, [dispatch])
 
   return React.useMemo(() => ({ state, ...actions }), [state, actions])
 }

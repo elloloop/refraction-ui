@@ -56,13 +56,13 @@ export function hierarchyLayout(
   const { width, height, siblingGap, levelGap, padding } = geometry;
   const children = indexHierarchy(items);
   const positions: HierarchyPosition[] = [];
-  const placed = new Set<string>();
+  const levels = new Map<string, number>();
   let leaf = 0;
   const crossStep = (orientation === 'vertical' ? width : height) + siblingGap;
   const levelStep = (orientation === 'vertical' ? height : width) + levelGap;
   const place = (item: HierarchyItem, depth: number): number => {
-    if (placed.has(item.id)) throw new Error('Hierarchy contains a cycle');
-    placed.add(item.id);
+    if (levels.has(item.id)) throw new Error('Hierarchy contains a cycle');
+    levels.set(item.id, depth + 1);
     const reports = children.get(item.id) ?? [];
     const centers = reports.map((child) => place(child, depth + 1));
     const cross = centers.length
@@ -76,12 +76,14 @@ export function hierarchyLayout(
     return cross;
   };
   for (const root of children.get('') ?? []) place(root, 0);
-  if (placed.size !== items.length) throw new Error('Hierarchy contains a cycle');
+  if (levels.size !== items.length) throw new Error('Hierarchy contains a cycle');
   const coordinates = new Map(positions.map((position) => [position.id, position]));
   const edges = hierarchyEdges(items, coordinates, orientation, geometry);
   return {
     geometry,
     positions: coordinates,
+    /** How far down each card is, 1 at the top. */
+    levels,
     edges,
     width: Math.max(0, ...positions.map((position) => position.x + width)) + padding,
     height: Math.max(0, ...positions.map((position) => position.y + height)) + padding,

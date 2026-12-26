@@ -47,6 +47,24 @@ describe('getPaginationItems', () => {
     expect(pages(getPaginationItems(5, 10))).toEqual([1, '…', 4, 5, 6, '…', 10])
   })
 
+  it('shows a page rather than dots that stand for it alone', () => {
+    expect(pages(getPaginationItems(4, 10))).toEqual([1, 2, 3, 4, 5, '…', 10])
+    expect(pages(getPaginationItems(7, 10))).toEqual([1, '…', 6, 7, 8, 9, 10])
+  })
+
+  it('keeps the number of items from page to page', () => {
+    for (const [total, siblings, boundaries] of [[10, 1, 1], [20, 2, 2], [30, 0, 1], [30, 1, 3], [9, 1, 0]]) {
+      const counts = Array.from({ length: total }, (_, i) => getPaginationItems(i + 1, total, siblings, boundaries).length)
+      expect(new Set(counts).size, `${total} pages, ${siblings} siblings, ${boundaries} at the ends`).toBe(1)
+    }
+  })
+
+  it('honors a wider boundaryCount', () => {
+    expect(pages(getPaginationItems(10, 20, 1, 2))).toEqual([1, 2, '…', 9, 10, 11, '…', 19, 20])
+    expect(pages(getPaginationItems(1, 20, 1, 2))).toEqual([1, 2, 3, 4, 5, 6, '…', 19, 20])
+    expect(pages(getPaginationItems(5, 9, 1, 0))).toEqual(['…', 4, 5, 6, '…'])
+  })
+
   it('honors a wider siblingCount', () => {
     expect(pages(getPaginationItems(6, 12, 2))).toEqual([1, '…', 4, 5, 6, 7, 8, '…', 12])
   })
@@ -84,6 +102,16 @@ describe('createPagination', () => {
     const api = createPagination({ page: 3, totalPages: 5 })
     expect(api.getPageAria(3)['aria-current']).toBe('page')
     expect(api.getPageAria(2)['aria-current']).toBeUndefined()
+  })
+
+  it('names a page, in the words it is given', () => {
+    expect(createPagination({ page: 1, totalPages: 5 }).getPageAria(2)['aria-label']).toBe('Page 2')
+    const api = createPagination({ page: 1, totalPages: 5, pageLabel: (page) => `Seite ${page}` })
+    expect(api.getPageAria(1)).toEqual({ 'aria-label': 'Seite 1', 'aria-current': 'page' })
+  })
+
+  it('takes boundaryCount', () => {
+    expect(pages(createPagination({ page: 10, totalPages: 20, boundaryCount: 2 }).items).slice(0, 3)).toEqual([1, 2, '…'])
   })
 
   it('labels the prev/next controls', () => {

@@ -51,7 +51,7 @@ const people = [
 describe('ThreadSummary (interaction, jsdom)', () => {
   it('clicking anywhere on the line opens the thread once', () => {
     const onTap = vi.fn()
-    render(<ThreadSummary avatars={people} label="2 replies" detail="Last reply now" onTap={onTap} />)
+    render(<ThreadSummary participants={people} label="2 replies" detail="Last reply now" onTap={onTap} />)
 
     // Clicks on the decorative avatars, the label and the detail all land on the one button.
     const avatar = summary().querySelector('[data-slot="avatar"]')

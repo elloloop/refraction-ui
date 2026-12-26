@@ -145,6 +145,29 @@ describe('checkboxVariants', () => {
     expect(classes).toContain('size-[var(--rfr-checkbox-size-lg,1.25rem)]')
   })
 
+  it.each(['sm', 'default', 'lg'] as const)('is at least 44px each way to a finger, size %s', (size) => {
+    const classes = checkboxVariants({ size }).split(' ')
+    expect(classes).toEqual(
+      expect.arrayContaining([
+        '[@media(pointer:coarse)]:after:absolute',
+        '[@media(pointer:coarse)]:after:min-h-[max(44px,2.75rem)]',
+        '[@media(pointer:coarse)]:after:min-w-[max(44px,2.75rem)]',
+        // Around the box, whatever place a caller gives it.
+        '[:where(&)]:relative',
+      ]),
+    )
+  })
+
+  it.each(['true', 'false', 'indeterminate'] as const)('has the outline of an error while invalid, checked %s', (checked) => {
+    const classes = checkboxVariants({ checked }).split(' ')
+    expect(classes).toContain(
+      'aria-[invalid=true]:border-[color:var(--rfr-checkbox-border-invalid,hsl(var(--destructive-text,var(--destructive))))]',
+    )
+    // The outline under the pointer would be the stronger rule.
+    const hovered = classes.filter((name) => name.startsWith('hover:') && name.includes('border-hover'))
+    expect(hovered.every((name) => name.includes(':not([aria-invalid=true])'))).toBe(true)
+  })
+
   it('appends custom className', () => {
     const classes = checkboxVariants({ className: 'my-custom' })
     expect(classes).toContain('my-custom')

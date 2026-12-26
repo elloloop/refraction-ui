@@ -128,7 +128,8 @@ export const videoStageRailSectionVariants = cva({
 
 /**
  * The participant rail: a column of 16:9 tiles beside the stage, or a row of
- * them below it (shorter on a narrow stage).
+ * them below it (shorter on a narrow stage). On a short stage the adapter
+ * holds that row to `getVideoStageRailMaxHeight`.
  */
 export const videoStageRailVariants = cva({
   base: `flex min-h-0 min-w-0 gap-[var(--rfr-video-stage-gap,0.5rem)] ${hiddenScrollbar}`,
@@ -190,7 +191,8 @@ export const videoStageScrollerVariants = cva({
   },
 })
 
-export const videoStageScrollButtonClass = `relative grid size-[var(--rfr-video-stage-scroll-size,1.5rem)] shrink-0 place-items-center border-[color:var(--rfr-video-stage-scroll-border,hsl(var(--border)))] bg-[var(--rfr-video-stage-scroll-bg,hsl(var(--background)))] text-[color:var(--rfr-video-stage-scroll-fg,hsl(var(--foreground)))] disabled:pointer-events-none disabled:opacity-[var(--disabled-opacity,0.5)] [&_svg]:size-[calc(var(--rfr-video-stage-scroll-size,1.5rem)*0.58)] ${button}`
+/** One of those buttons. Its arrow points the other way in a right-to-left language. */
+export const videoStageScrollButtonClass = `relative grid size-[var(--rfr-video-stage-scroll-size,1.5rem)] shrink-0 place-items-center border-[color:var(--rfr-video-stage-scroll-border,hsl(var(--border)))] bg-[var(--rfr-video-stage-scroll-bg,hsl(var(--background)))] text-[color:var(--rfr-video-stage-scroll-fg,hsl(var(--foreground)))] disabled:pointer-events-none disabled:opacity-[var(--disabled-opacity,0.5)] [&_svg]:size-[calc(var(--rfr-video-stage-scroll-size,1.5rem)*0.58)] rtl:[&_svg]:-scale-x-100 ${button}`
 
 export const videoStageScrollTrackVariants = cva({
   base: 'relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-full bg-[var(--rfr-video-stage-scroll-track-bg,hsl(var(--border)))]',
@@ -207,7 +209,7 @@ export const videoStageScrollTrackVariants = cva({
 
 /** Thumb; its offset and length along the axis are set inline from the scroll metrics. */
 export const videoStageScrollThumbVariants = cva({
-  base: 'absolute rounded-full bg-[var(--rfr-video-stage-scroll-thumb-bg,hsl(var(--muted-foreground)))] transition-[left,top,width,height] duration-75 ease-out motion-reduce:transition-none',
+  base: 'absolute rounded-full bg-[var(--rfr-video-stage-scroll-thumb-bg,hsl(var(--muted-foreground)))] transition-[inset-inline-start,top,width,height] duration-75 ease-out motion-reduce:transition-none',
   variants: {
     axis: {
       horizontal: 'inset-y-0',
@@ -221,21 +223,21 @@ export const videoStageScrollThumbVariants = cva({
 
 /**
  * Tile options: the trigger stays at the tile's corner and the actions open
- * inline to its left. The trigger comes first in the DOM (laid out in
- * reverse), so Tab moves from it straight into the actions.
+ * inline towards the start of the line. The trigger comes first in the DOM
+ * (laid out in reverse), so Tab moves from it straight into the actions.
  */
-export const videoStageTileOptionsClass = 'flex min-w-0 flex-row-reverse items-start gap-1.5'
+export const videoStageTileOptionsClass = 'flex min-w-0 flex-row-reverse items-start gap-2'
 
 /** The opened actions, nearest the trigger first; they wrap downward on a small tile. */
 export const videoStageTileActionsClass =
-  'flex min-w-0 flex-row-reverse flex-wrap items-center gap-1.5'
+  'flex min-w-0 flex-row-reverse flex-wrap items-center gap-2'
 
 /** Round icon button for the options trigger and each action. */
-export const videoStageTileButtonClass = `grid size-[var(--rfr-video-stage-control-size,1.75rem)] shrink-0 place-items-center aria-expanded:bg-[var(--rfr-video-stage-control-bg-hover,hsl(var(--accent)))] aria-expanded:text-[color:var(--rfr-video-stage-control-fg-hover,hsl(var(--accent-foreground)))] [&_svg]:size-[calc(var(--rfr-video-stage-control-size,1.75rem)*0.54)] ${pictureButton}`
+export const videoStageTileButtonClass = `grid size-[var(--rfr-video-stage-control-size,1.75rem)] shrink-0 place-items-center aria-expanded:bg-[var(--rfr-video-stage-control-bg-hover,hsl(var(--accent)))] aria-expanded:text-[color:var(--rfr-video-stage-control-fg-hover,hsl(var(--accent-foreground)))] [&_svg]:size-[calc(var(--rfr-video-stage-control-size,1.75rem)*4/7)] ${pictureButton}`
 
 /** Maximized tile: covers the whole stage, above the layout. */
 export const videoStageZoomClass =
   'absolute inset-0 z-30 flex bg-[var(--rfr-video-stage-bg,hsl(var(--background)))]'
 
 /** Minimize button over the maximized tile. */
-export const videoStageZoomExitClass = `absolute bottom-3 right-3 z-40 inline-flex h-[var(--rfr-video-stage-exit-height,2.25rem)] items-center gap-2 pl-3 pr-4 text-[length:var(--rfr-video-stage-exit-font-size,var(--font-size-sm,0.875rem))] leading-5 font-medium [&_svg]:size-4 ${pictureButton}`
+export const videoStageZoomExitClass = `absolute bottom-3 end-3 z-40 inline-flex h-[var(--rfr-video-stage-exit-height,2.25rem)] items-center gap-2 ps-3 pe-4 text-[length:var(--rfr-video-stage-exit-font-size,var(--font-size-sm,0.875rem))] leading-5 font-medium [&_svg]:size-4 ${pictureButton}`

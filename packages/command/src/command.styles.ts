@@ -8,6 +8,7 @@ import {
   menuMatchClass,
   menuEmptyClass,
   menuLabelClass,
+  menuShortcutClass,
 } from '@refraction-ui/dropdown-menu'
 
 /**
@@ -77,7 +78,7 @@ export const commandEmptyClass =
 
 /** A row, the same one every menu has. The highlighted one is filled: `state` or `data-selected`. */
 export const commandItemVariants = cva({
-  base: `relative ${menuRowClass} cursor-default text-left outline-none data-[selected]:bg-[var(--rfr-menu-item-bg-active,hsl(var(--accent)))] data-[selected]:text-[color:var(--rfr-menu-item-fg-active,hsl(var(--accent-foreground)))] ${menuIconClass} [:where(&:not([data-selected])_svg)]:text-[color:var(--rfr-menu-icon-fg,hsl(var(--muted-foreground)))] ${menuMatchClass}`,
+  base: `relative ${menuRowClass} cursor-default text-start outline-none data-[selected]:bg-[var(--rfr-menu-item-bg-active,hsl(var(--accent)))] data-[selected]:text-[color:var(--rfr-menu-item-fg-active,hsl(var(--accent-foreground)))] ${menuIconClass} [:where(&:not([data-selected])_svg)]:text-[color:var(--rfr-menu-icon-fg,hsl(var(--muted-foreground)))] ${menuMatchClass}`,
   variants: {
     state: {
       default: '',
@@ -99,6 +100,10 @@ export const commandGroupVariants = cva({
 /** The heading of a group, as written. */
 export const commandHeadingClass =
   menuLabelClass
+
+/** The keys that do the same as a row, at its end. */
+export const commandShortcutClass =
+  menuShortcutClass
 
 /**
  * The line between groups, from edge to edge. It goes while searching, when

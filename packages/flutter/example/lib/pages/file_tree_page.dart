@@ -10,23 +10,19 @@ class FileTreePage extends StatefulWidget {
 
 class _FileTreePageState extends State<FileTreePage> {
   String? _selectedId;
-  final Set<String> _expandedIds = {'src', 'components'};
 
   final List<RefractionFileTreeNode> _nodes = const [
     RefractionFileTreeNode(
       id: 'lib',
       label: 'lib',
-      isFolder: true,
       children: [
         RefractionFileTreeNode(
           id: 'src',
           label: 'src',
-          isFolder: true,
           children: [
             RefractionFileTreeNode(
               id: 'components',
               label: 'components',
-              isFolder: true,
               children: [
                 RefractionFileTreeNode(id: 'button.dart', label: 'button.dart'),
                 RefractionFileTreeNode(
@@ -39,7 +35,6 @@ class _FileTreePageState extends State<FileTreePage> {
             RefractionFileTreeNode(
               id: 'theme',
               label: 'theme',
-              isFolder: true,
               children: [
                 RefractionFileTreeNode(
                   id: 'refraction_theme.dart',
@@ -54,6 +49,20 @@ class _FileTreePageState extends State<FileTreePage> {
           label: 'refraction_ui.dart',
         ),
       ],
+    ),
+    RefractionFileTreeNode(
+      id: 'generated',
+      label: 'generated',
+      disabled: true,
+      children: [
+        RefractionFileTreeNode(id: 'messages.dart', label: 'messages.dart'),
+      ],
+    ),
+    RefractionFileTreeNode(id: 'drafts', label: 'drafts', children: []),
+    RefractionFileTreeNode(
+      id: 'LICENSE',
+      label: 'LICENSE',
+      icon: Icon(Icons.balance),
     ),
     RefractionFileTreeNode(id: 'pubspec.yaml', label: 'pubspec.yaml'),
     RefractionFileTreeNode(id: 'README.md', label: 'README.md'),
@@ -89,19 +98,9 @@ class _FileTreePageState extends State<FileTreePage> {
               child: RefractionFileTree(
                 nodes: _nodes,
                 selectedId: _selectedId,
-                expandedIds: _expandedIds,
-                onNodeSelect: (id) {
-                  setState(() => _selectedId = id);
-                },
-                onNodeToggle: (id) {
-                  setState(() {
-                    if (_expandedIds.contains(id)) {
-                      _expandedIds.remove(id);
-                    } else {
-                      _expandedIds.add(id);
-                    }
-                  });
-                },
+                initialExpandedIds: const {'lib', 'src', 'components'},
+                onSelectionChange: (id) => setState(() => _selectedId = id),
+                semanticLabel: 'Project files',
               ),
             ),
             const SizedBox(height: 24),

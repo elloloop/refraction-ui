@@ -20,7 +20,8 @@ export const skeletonVariants = cva({
   variants: {
     shape: {
       text: '[:where(&)]:h-[var(--rfr-skeleton-text-height,1rem)] [:where(&)]:w-full [:where(&)]:rounded-[var(--rfr-skeleton-text-radius,calc(var(--radius)/2))]',
-      circular: 'rounded-full',
+      // One side is enough, as for a picture that is as high as it is wide.
+      circular: 'rounded-full [:where(&)]:aspect-square',
       rectangular: 'rounded-none',
       rounded: '[:where(&)]:rounded-[var(--rfr-skeleton-radius,calc(var(--radius)-2px))]',
     },

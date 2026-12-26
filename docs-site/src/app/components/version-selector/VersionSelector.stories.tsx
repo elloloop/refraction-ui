@@ -57,6 +57,11 @@ export const Everything = {
   ),
 }
 
+/** Every size, disabled, and with a choice missing. */
+export const States = {
+  render: () => <VersionSelectorExamples section="states" />,
+}
+
 /** A brand's own version selector, from custom properties alone. */
 export const Branded = {
   render: () => (

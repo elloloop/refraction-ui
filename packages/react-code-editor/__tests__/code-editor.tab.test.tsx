@@ -45,6 +45,28 @@ function press(field: HTMLTextAreaElement, key: string, shiftKey = false): boole
   return left
 }
 
+describe('the code of a CodeEditor', () => {
+  it('is its own without a value, and starts as the default one', () => {
+    const heard: string[] = []
+    act(() => root.render(<CodeEditor defaultValue="a" onChange={(code) => heard.push(code)} />))
+    const field = container.querySelector('textarea')!
+    expect(field.value).toBe('a')
+    field.focus()
+    field.setSelectionRange(1, 1)
+    press(field, 'Tab')
+    expect(field.value).toBe('a  ')
+    expect(heard).toEqual(['a  '])
+  })
+
+  it('stays what it is given', () => {
+    act(() => root.render(<CodeEditor value="a" />))
+    const field = container.querySelector('textarea')!
+    field.focus()
+    press(field, 'Tab')
+    expect(field.value).toBe('a')
+  })
+})
+
 describe('Tab in a CodeEditor', () => {
   it('indents where the caret is, and leaves it behind the indent', () => {
     const field = render()

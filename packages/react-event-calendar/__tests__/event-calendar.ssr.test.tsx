@@ -90,9 +90,15 @@ describe('EventCalendar (SSR)', () => {
     const markup = html(<EventCalendar events={EVENTS} now={NOW} />)
     const review = /data-event-id="review"[^>]*style="([^"]+)"/.exec(markup)?.[1] ?? ''
     const standup = /data-event-id="standup"[^>]*style="([^"]+)"/.exec(markup)?.[1] ?? ''
-    expect(review).toContain('left:calc(0% + 0.125rem)')
+    expect(review).toContain('inset-inline-start:calc(0% + 0.125rem)')
     expect(review).toContain('width:calc(50% - 2 * 0.125rem)')
-    expect(standup).toContain('left:calc(50% + 0.125rem)')
+    expect(standup).toContain('inset-inline-start:calc(50% + 0.125rem)')
+  })
+
+  it('counts the line of each slot in how high an event is', () => {
+    const markup = html(<EventCalendar events={EVENTS} now={NOW} />)
+    expect(markup).toMatch(/data-event-id="review"[^>]*height:calc\(200% \+ 2px - 0\.125rem\)/)
+    expect(markup).toMatch(/data-event-id="standup"[^>]*height:calc\(100% \+ 1px - 0\.125rem\)/)
   })
 
   it('draws the current-time line only when now is visible', () => {
@@ -150,6 +156,20 @@ describe('EventCalendar (SSR)', () => {
     expect(markup).toMatch(/role="columnheader"[^>]*>Mon</)
     expect(markup).toContain('data-date="2026-09-28"')
     expect(markup).toContain('Wednesday, 14 October 2026')
+  })
+
+  it('says which events only stand there to be read', () => {
+    const read = html(<EventCalendar events={EVENTS} now={NOW} />)
+    const pressed = html(<EventCalendar events={EVENTS} now={NOW} onSelectEvent={() => {}} />)
+    expect(count(read, 'aria-disabled="true"')).toBe(count(read, 'data-event-id='))
+    expect(pressed).not.toContain('aria-disabled')
+  })
+
+  it('gives a day of a month room for the rows it is asked for', () => {
+    expect(html(<EventCalendar events={[]} now={NOW} defaultView="month" />)).toContain('--day-events:3')
+    expect(html(<EventCalendar events={[]} now={NOW} defaultView="month" maxEventsPerCell={5} />)).toContain(
+      '--day-events:5',
+    )
   })
 
   it('forwards className and arbitrary props, and lets aria-label override', () => {

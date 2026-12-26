@@ -111,6 +111,43 @@ void main() {
     expect(find.text('g5'), findsOneWidget);
   });
 
+  testWidgets('the sizes come from the widget, then from the style', (
+    tester,
+  ) async {
+    Future<(double, double, double)> sizes([
+      double? cell,
+      double? glyph,
+    ]) async {
+      await tester.pumpWidget(
+        themed(
+          RefractionReactionTray(
+            key: UniqueKey(),
+            options: _options,
+            cellSize: cell,
+            glyphSize: glyph,
+            style: const RefractionReactionTrayStyle(
+              cellSize: 50,
+              glyphSize: 60,
+              iconSize: 12,
+            ),
+          ),
+        ),
+      );
+      final box = find.ancestor(
+        of: find.text('g0'),
+        matching: find.byType(AnimatedContainer),
+      );
+      return (
+        tester.getSize(box).width,
+        DefaultTextStyle.of(tester.element(find.text('g0'))).style.fontSize!,
+        tester.getSize(find.byIcon(Icons.keyboard_arrow_down)).width,
+      );
+    }
+
+    expect(await sizes(), (50, 50, 12), reason: 'a glyph fits in its cell');
+    expect(await sizes(56, 32), (56, 32, 12));
+  });
+
   testWidgets('a press chooses, and the glyph grows for a moment', (
     tester,
   ) async {

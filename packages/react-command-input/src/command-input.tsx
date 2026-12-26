@@ -13,7 +13,13 @@ export interface CommandInputProps extends Omit<HTMLAttributes<HTMLDivElement>, 
   onChange?: (value: string) => void;
   /** Shown while the field is empty. */
   placeholder?: string;
+  /** Dims the field, and takes neither the focus nor text. */
+  disabled?: boolean;
   triggers?: Trigger[];
+  /** Enter was pressed while a word that starts with a trigger was being typed. The word stays in the text. */
+  onCommandCommit?: (trigger: string, search: string) => void;
+  /** Such a word was given up: with Escape, or by a press or the focus going elsewhere. */
+  onCommandCancel?: () => void;
   renderPopover?: (props: {
     isOpen: boolean;
     trigger: string;
@@ -85,7 +91,11 @@ export const CommandInput = forwardRef<HTMLDivElement, CommandInputProps>(
     {
       value = '',
       onChange,
+      placeholder,
+      disabled = false,
       triggers = NO_TRIGGERS,
+      onCommandCommit,
+      onCommandCancel,
       renderPopover,
       className,
       onInput,
@@ -109,7 +119,7 @@ export const CommandInput = forwardRef<HTMLDivElement, CommandInputProps>(
     });
     const hide = () => setPopoverState((prev) => (prev.isOpen ? { ...prev, isOpen: false } : prev));
 
-    // One core for the life of the field, always with the latest triggers and `onChange`.
+    // One core for the life of the field, always with the latest triggers and callbacks.
     const coreRef = useRef<CommandInputCore | null>(null);
     const options: CommandInputOptions = {
       triggers,
@@ -121,6 +131,8 @@ export const CommandInput = forwardRef<HTMLDivElement, CommandInputProps>(
           position: fieldRef.current ? caretPosition(fieldRef.current) : { top: 0, left: 0 },
         });
       },
+      onCommandCommit: (trigger, search) => onCommandCommit?.(trigger.char, search),
+      onCommandCancel,
       onStateChange: (state) => {
         // Typed past the word, chosen or given up: nothing is being looked up any more.
         if (!state.activeTrigger) hide();
@@ -131,11 +143,8 @@ export const CommandInput = forwardRef<HTMLDivElement, CommandInputProps>(
       else coreRef.current = new CommandInputCore(options);
     });
 
-    const close = () => {
-      // The core forgets the word too, or the next Enter would still go to it.
-      coreRef.current?.handleKeyDown('Escape');
-      hide();
-    };
+    // The core forgets the word too, or the next Enter would still go to it.
+    const close = () => coreRef.current?.forget();
 
     const replace = (text: string) => {
       const field = fieldRef.current;
@@ -159,13 +168,24 @@ export const CommandInput = forwardRef<HTMLDivElement, CommandInputProps>(
       const page = fieldRef.current?.ownerDocument;
       if (!popoverState.isOpen || !page) return;
       const onElsewhere = (event: Event) => {
-        if (insideEvent.current !== event) close();
+        // As Escape does: the word is given up.
+        if (insideEvent.current !== event) coreRef.current?.handleKeyDown('Escape');
+      };
+      // The word goes with the caret, which a key or a press may also move.
+      const onCaret = () => {
+        const field = fieldRef.current;
+        const core = coreRef.current;
+        const caret = field ? rangeToCaret(field)?.toString().length : undefined;
+        if (!field || !core || caret === undefined || caret === core.getState().cursorPosition) return;
+        core.handleInput(readText(field), caret);
       };
       page.addEventListener('pointerdown', onElsewhere);
       page.addEventListener('focusin', onElsewhere);
+      page.addEventListener('selectionchange', onCaret);
       return () => {
         page.removeEventListener('pointerdown', onElsewhere);
         page.removeEventListener('focusin', onElsewhere);
+        page.removeEventListener('selectionchange', onCaret);
       };
     }, [popoverState.isOpen]);
 
@@ -186,9 +206,14 @@ export const CommandInput = forwardRef<HTMLDivElement, CommandInputProps>(
         <div
           ref={fieldRef}
           // Enter makes a line break in the text, where `true` makes an element that the text does not tell of.
-          contentEditable="plaintext-only"
+          contentEditable={disabled ? false : 'plaintext-only'}
           suppressContentEditableWarning
           role="textbox"
+          aria-multiline="true"
+          aria-disabled={disabled || undefined}
+          // The attribute is what the empty field shows, and the other one what a screen reader reads.
+          {...{ placeholder }}
+          aria-placeholder={placeholder}
           className={commandInputFieldClass}
           onInput={(e) => {
             onInput?.(e);
@@ -201,11 +226,12 @@ export const CommandInput = forwardRef<HTMLDivElement, CommandInputProps>(
           }}
           onKeyDown={(e) => {
             onKeyDown?.(e);
-            if (!e.defaultPrevented) coreRef.current?.handleKeyDown(e.key, e);
+            // While an input method is composing, the keys are its own.
+            if (!e.defaultPrevented && !e.nativeEvent.isComposing) coreRef.current?.handleKeyDown(e.key, e);
           }}
           {...props}
         />
-        {renderPopover && renderPopover({ ...popoverState, close, replace })}
+        {renderPopover?.({ ...popoverState, isOpen: popoverState.isOpen && !disabled, close, replace })}
       </div>
     );
   }

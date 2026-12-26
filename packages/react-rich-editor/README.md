@@ -15,7 +15,7 @@ import { RichEditor } from '@refraction-ui/react-rich-editor'
 
 <RichEditor
   value={content}
-  onChange={setContent}
+  onValueChange={setContent}
   placeholder="Start writing..."
 />
 ```

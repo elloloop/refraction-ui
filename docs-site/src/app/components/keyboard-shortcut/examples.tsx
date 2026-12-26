@@ -1,11 +1,11 @@
 'use client'
 
-import { useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Button } from '@refraction-ui/react-button'
 import {
-  KeyboardShortcut,
   ShortcutBadge,
   ShortcutHint,
+  ShortcutListener,
   ShortcutProvider,
   useShortcut,
 } from '@refraction-ui/react-keyboard-shortcut'
@@ -23,24 +23,12 @@ function Panel({ children }: { children: ReactNode }) {
   )
 }
 
-const subscribeToNothing = () => () => {}
-
-/** ⌘ on a Mac and Ctrl elsewhere, the key a shortcut starts with. */
-function useCommandKey() {
-  return useSyncExternalStore(
-    subscribeToNothing,
-    () => (navigator.userAgent.includes('Mac') ? 'Meta' : 'Ctrl'),
-    () => 'Ctrl',
-  )
-}
-
 function CommandList() {
-  const command = useCommandKey()
   const commands: { icon: GlyphName; label: string; keys: string[] }[] = [
-    { icon: 'search', label: 'Search', keys: [command, 'K'] },
-    { icon: 'file', label: 'New document', keys: [command, 'Shift', 'N'] },
-    { icon: 'download', label: 'Save', keys: [command, 'S'] },
-    { icon: 'trash', label: 'Move to trash', keys: [command, 'Backspace'] },
+    { icon: 'search', label: 'Search', keys: ['Mod', 'K'] },
+    { icon: 'file', label: 'New document', keys: ['Mod', 'Shift', 'N'] },
+    { icon: 'download', label: 'Save', keys: ['Mod', 'S'] },
+    { icon: 'trash', label: 'Move to trash', keys: ['Mod', 'Backspace'] },
     { icon: 'settings', label: 'All shortcuts', keys: ['?'] },
   ]
   return (
@@ -88,7 +76,7 @@ function Listening() {
       <div className="space-y-1 pt-3">
         {actions.map(({ icon, label, keys, run }) => (
           <div key={icon}>
-            <KeyboardShortcut keys={keys} onTrigger={run} />
+            <ShortcutListener keys={keys} onTrigger={run} />
             <Button variant="ghost" className="w-full justify-start gap-3 px-2" onClick={run}>
               <Glyph name={icon} className="size-4 text-muted-foreground" />
               <span className="flex-1 text-left">{label}</span>

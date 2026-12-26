@@ -17,6 +17,7 @@ export const tableOfContentsTokens: TokenContract = {
     border: { variable: '--rfr-table-of-contents-border', fallback: 'hsl(var(--border))', description: 'Line along the entries' },
     'border-current': { variable: '--rfr-table-of-contents-border-current', fallback: 'hsl(var(--primary))', description: 'Line beside the section being read' },
     'border-width': { variable: '--rfr-table-of-contents-border-width', fallback: 'max(1px,var(--border-width,1px))', description: 'Width of the line' },
+    'border-current-width': { variable: '--rfr-table-of-contents-border-current-width', fallback: '2px', description: 'Width of the line beside the section being read' },
     radius: { variable: '--rfr-table-of-contents-radius', fallback: 'calc(var(--radius)-2px)', description: 'Corners of the focus ring' },
     ring: { variable: '--rfr-table-of-contents-ring', fallback: 'hsl(var(--ring))', description: 'Focus ring' },
     duration: { variable: '--rfr-table-of-contents-duration', fallback: 'var(--transition-duration,150ms)', description: 'Time an entry takes to change' },
@@ -33,7 +34,7 @@ export const tableOfContentsListStyles =
 export type TableOfContentsDepth = '0' | '1' | '2'
 
 /** How deep a heading level sits: h1 and h2 are at the start, h3 one step in, everything below two. */
-export function getTableOfContentsDepth(level: number): TableOfContentsDepth {
+export function getTableOfContentsDepth(level = 2): TableOfContentsDepth {
   if (level <= 2) return '0'
   return level === 3 ? '1' : '2'
 }
@@ -51,7 +52,7 @@ export const tableOfContentsLinkVariants = cva({
   ].join(' '),
   variants: {
     active: {
-      true: "text-[color:var(--rfr-table-of-contents-fg-current,hsl(var(--foreground)))] [font-weight:var(--rfr-table-of-contents-font-weight-current,500)] before:absolute before:inset-y-0 before:[inset-inline-start:calc(-1*var(--rfr-table-of-contents-border-width,max(1px,var(--border-width,1px))))] before:w-0.5 before:bg-[var(--rfr-table-of-contents-border-current,hsl(var(--primary)))] before:content-['']",
+      true: "text-[color:var(--rfr-table-of-contents-fg-current,hsl(var(--foreground)))] [font-weight:var(--rfr-table-of-contents-font-weight-current,500)] before:absolute before:inset-y-0 before:[inset-inline-start:calc(-1*var(--rfr-table-of-contents-border-width,max(1px,var(--border-width,1px))))] before:w-[var(--rfr-table-of-contents-border-current-width,2px)] before:bg-[var(--rfr-table-of-contents-border-current,hsl(var(--primary)))] before:content-['']",
       false:
         'text-[color:var(--rfr-table-of-contents-fg,hsl(var(--muted-foreground)))] [font-weight:var(--rfr-table-of-contents-font-weight,400)] hover:text-[color:var(--rfr-table-of-contents-fg-hover,hsl(var(--foreground)))]',
     },

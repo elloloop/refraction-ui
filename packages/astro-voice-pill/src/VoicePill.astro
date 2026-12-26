@@ -3,6 +3,7 @@ import {
   createVoicePill,
   voicePillAvatarStyles,
   voicePillAvatarWrapStyles,
+  voicePillDelayedPulseRingStyles,
   voicePillLabelStyles,
   voicePillMuteButtonStyles,
   voicePillPositionVariants,
@@ -51,13 +52,13 @@ const api = createVoicePill({
 })
 
 const pulseStyle = {
-  animationDuration: 'var(--rfr-voice-pill-pulse-duration,1800ms)',
+  animationDuration: 'var(--rfr-voice-pill-pulse-duration,1400ms)',
   transform: 'scale(var(--rfr-voice-pill-ring-scale,1))',
 }
 
 const delayedPulseStyle = {
   ...pulseStyle,
-  animationDelay: 'var(--rfr-voice-pill-pulse-delay,-900ms)',
+  animationDelay: 'var(--rfr-voice-pill-pulse-delay,-700ms)',
 }
 ---
 
@@ -75,7 +76,7 @@ const delayedPulseStyle = {
     {api.visualIntensity > 0 && <span class={voicePillPulseRingStyles} style={pulseStyle}></span>}
     {
       api.visualIntensity > 0 && (
-        <span class={voicePillPulseRingStyles} style={delayedPulseStyle}></span>
+        <span class={voicePillDelayedPulseRingStyles} style={delayedPulseStyle}></span>
       )
     }
     <span class={voicePillAvatarStyles}>

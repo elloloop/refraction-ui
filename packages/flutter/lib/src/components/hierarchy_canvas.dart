@@ -1,6 +1,8 @@
 import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
 import '../internal/hierarchy_layout.dart';
 import '../internal/keyboard_scroll_region.dart';
 import '../theme/refraction_component_style.dart';
@@ -28,7 +30,7 @@ class RefractionHierarchyItem {
   int get hashCode => Object.hash(id, parentId);
 }
 
-/// How the lines of a [RefractionHierarchyCanvas] look. What is left out follows
+/// How a [RefractionHierarchyCanvas] and its lines look. What is left out follows
 /// the theme. The cards look the way their builder draws them.
 class RefractionHierarchyCanvasStyle
     extends RefractionComponentStyle<RefractionHierarchyCanvasStyle> {
@@ -39,14 +41,32 @@ class RefractionHierarchyCanvasStyle
   /// The width of those lines.
   final double? lineWidth;
 
+  /// How strong those lines are, all of them as one. Defaults to 0.5, and to 1
+  /// with a [lineColor], which can have a strength of its own.
+  final double? lineOpacity;
+
   /// How round the corners of those lines are. 0 for square ones.
   final double? lineCornerRadius;
+
+  /// How high the canvas is where nothing around it says so. Defaults to about
+  /// two thirds of the window, and 680 at most.
+  final double? height;
+
+  /// The least height of such a canvas.
+  final double? minHeight;
+
+  /// The focus ring of a canvas that scrolls, inside its edge.
+  final Color? focusRingColor;
 
   /// Creates a style. Everything is optional.
   const RefractionHierarchyCanvasStyle({
     this.lineColor,
     this.lineWidth,
+    this.lineOpacity,
     this.lineCornerRadius,
+    this.height,
+    this.minHeight,
+    this.focusRingColor,
   });
 
   @override
@@ -55,7 +75,11 @@ class RefractionHierarchyCanvasStyle
     return RefractionHierarchyCanvasStyle(
       lineColor: lineColor ?? other.lineColor,
       lineWidth: lineWidth ?? other.lineWidth,
+      lineOpacity: lineOpacity ?? other.lineOpacity,
       lineCornerRadius: lineCornerRadius ?? other.lineCornerRadius,
+      height: height ?? other.height,
+      minHeight: minHeight ?? other.minHeight,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
     );
   }
 }
@@ -200,6 +224,7 @@ class _RefractionHierarchyCanvasState extends State<RefractionHierarchyCanvas> {
   Widget build(BuildContext context) {
     final grow = math.max(1.0, MediaQuery.textScalerOf(context).scale(14) / 14);
     final card = widget.cardSize * grow;
+    final look = RefractionComponentStyle.resolve(context, widget.style);
     final places = layoutHierarchy(
       [for (final i in widget.items) (id: i.id, parentId: i.parentId)],
       orientation: widget.orientation,
@@ -216,7 +241,10 @@ class _RefractionHierarchyCanvasState extends State<RefractionHierarchyCanvas> {
           constraints.maxWidth,
           constraints.hasBoundedHeight
               ? constraints.maxHeight
-              : math.max(360, math.min(window * 0.68, 680)),
+              : math.max(
+                  look?.minHeight ?? 360,
+                  look?.height ?? math.min(window * 0.68, 680),
+                ),
         );
         final placed = (
           widget.items,
@@ -236,15 +264,23 @@ class _RefractionHierarchyCanvasState extends State<RefractionHierarchyCanvas> {
             if (mounted) _place(places, card, viewport);
           });
         }
-        return SizedBox(height: viewport.height, child: _view(places, card));
+        return SizedBox(
+          height: viewport.height,
+          child: _view(places, card, look),
+        );
       },
     );
   }
 
-  Widget _view(HierarchyPlaces places, Size card) => KeyboardScrollRegion(
+  Widget _view(
+    HierarchyPlaces places,
+    Size card,
+    RefractionHierarchyCanvasStyle? look,
+  ) => KeyboardScrollRegion(
     horizontal: _horizontal,
     vertical: _vertical,
     semanticLabel: widget.semanticLabel,
+    ringColor: look?.focusRingColor,
     child: LayoutBuilder(
       builder: (context, constraints) => Scrollbar(
         controller: _vertical,
@@ -267,7 +303,7 @@ class _RefractionHierarchyCanvasState extends State<RefractionHierarchyCanvas> {
                       : Alignment.center,
                   widthFactor: 1,
                   heightFactor: 1,
-                  child: _tree(places, card),
+                  child: _tree(places, card, look),
                 ),
               ),
             ),
@@ -277,11 +313,16 @@ class _RefractionHierarchyCanvasState extends State<RefractionHierarchyCanvas> {
     ),
   );
 
-  Widget _tree(HierarchyPlaces places, Size card) {
+  Widget _tree(
+    HierarchyPlaces places,
+    Size card,
+    RefractionHierarchyCanvasStyle? look,
+  ) {
     if (widget.items.isEmpty) return const SizedBox.shrink();
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final levels = _levels();
-    final look = RefractionComponentStyle.resolve(context, widget.style);
+    final color = look?.lineColor ?? context.refractionColors.mutedForeground;
+    final opacity = look?.lineOpacity ?? (look?.lineColor == null ? 0.5 : 1);
     Rect rect(String id) {
       final at = places.cards[id]!;
       final left = rtl ? places.size.width - at.dx - card.width : at.dx;
@@ -304,11 +345,7 @@ class _RefractionHierarchyCanvasState extends State<RefractionHierarchyCanvas> {
               orientation: widget.orientation,
               levelGap: widget.levelGap,
               rtl: rtl,
-              color:
-                  look?.lineColor ??
-                  context.refractionColors.mutedForeground.withValues(
-                    alpha: 0.5,
-                  ),
+              color: color.withValues(alpha: color.a * opacity),
               width: look?.lineWidth ?? 1.5,
               cornerRadius: look?.lineCornerRadius ?? 8,
             ),

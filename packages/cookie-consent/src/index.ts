@@ -1,4 +1,4 @@
-export { createCookieConsent, DEFAULT_CATEGORIES } from './cookie-consent.js'
+export { createCookieConsent, COOKIE_CONSENT_DEFAULT_LABELS, DEFAULT_CATEGORIES } from './cookie-consent.js'
 
 export {
   cookieConsentTokens,
@@ -34,6 +34,7 @@ export type {
   ConsentPreferences,
   CookieStorage,
   CookieConsentConfig,
+  CookieConsentLabels,
   CookieConsentState,
   CookieConsentAPI,
 } from './types.js'

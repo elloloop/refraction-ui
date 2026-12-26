@@ -116,6 +116,20 @@ describe('CommandInput commit/cancel', () => {
     expect(input.getState().activeTrigger).toBeNull()
     expect(input.getState().activeCommandText).toBeNull()
   })
+
+  it('forgets a command that was dealt with elsewhere, and tells neither callback', () => {
+    const onCommandCommit = vi.fn()
+    const onCommandCancel = vi.fn()
+    const onStateChange = vi.fn()
+    const input = makeInput({ onCommandCommit, onCommandCancel, onStateChange })
+    input.handleInput('/help', 5)
+    input.forget()
+
+    expect(onStateChange).toHaveBeenLastCalledWith(expect.objectContaining({ activeTrigger: null }))
+    input.handleKeyDown('Enter')
+    expect(onCommandCommit).not.toHaveBeenCalled()
+    expect(onCommandCancel).not.toHaveBeenCalled()
+  })
 })
 
 describe('CommandInput options', () => {

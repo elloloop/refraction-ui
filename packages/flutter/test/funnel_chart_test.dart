@@ -30,9 +30,8 @@ void main() {
         textDirection: direction,
         child: Builder(
           builder: (context) => MediaQuery(
-            data: MediaQuery.of(
-              context,
-            ).copyWith(textScaler: TextScaler.linear(textScale)),
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(textScale)),
             child: Scaffold(
               body: SingleChildScrollView(
                 child: Center(
@@ -80,6 +79,9 @@ void main() {
       expect(groupThousands(12500), '12,500');
       expect(groupThousands(-1234567), '-1,234,567');
       expect(groupThousands(1234.5), '1,234.5');
+      expect(groupThousands(1200, decimals: 0), '1,200');
+      expect(groupThousands(1234.56789, decimals: 5), '1,234.56789');
+      expect(groupThousands(-0.001, decimals: 2), '0');
     });
   });
 
@@ -316,6 +318,116 @@ void main() {
       tester.getTopLeft(find.text('Sign-ups')).dx -
           tester.getTopRight(find.text('2')).dx,
       20,
+    );
+  });
+
+  testWidgets('a style can end the bars with a line, which none has itself', (
+    tester,
+  ) async {
+    BoxBorder? line() {
+      final bar = tester.widget<DecoratedBox>(
+        find.descendant(
+          of: find.byType(FractionallySizedBox).at(1),
+          matching: find.byType(DecoratedBox),
+        ),
+      );
+      return (bar.decoration as BoxDecoration).border;
+    }
+
+    await tester.pumpWidget(app(const RefractionFunnelChart(steps: steps)));
+    expect(line(), isNull);
+
+    await tester.pumpWidget(
+      app(
+        const RefractionFunnelChart(
+          steps: steps,
+          style: RefractionFunnelChartStyle(barBorderWidth: 3),
+        ),
+      ),
+    );
+    final primary = RefractionThemeData.minimalLight().colors.primary;
+    expect(
+      line(),
+      BorderDirectional(end: BorderSide(color: primary, width: 3)),
+    );
+    // The line takes no room of its own.
+    expect(fill(tester, 1).width, 100);
+  });
+
+  testWidgets(
+    'keeps an outline in a theme without borders, unless told not to',
+    (tester) async {
+      Future<double?> outline(RefractionFunnelChartStyle? style) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: RefractionTheme(
+              data: RefractionThemeData.minimalLight().copyWith(borderWidth: 0),
+              child: RefractionFunnelChart(steps: steps, style: style),
+            ),
+          ),
+        );
+        final step = tester.widget<Container>(
+          find
+              .descendant(
+                of: find.byType(RefractionFunnelChart),
+                matching: find.byWidgetPredicate(
+                  (widget) =>
+                      widget is Container &&
+                      widget.foregroundDecoration != null,
+                ),
+              )
+              .first,
+        );
+        return (step.foregroundDecoration! as BoxDecoration).border?.top.width;
+      }
+
+      expect(await outline(null), 1);
+      expect(
+        await outline(const RefractionFunnelChartStyle(borderWidth: 3)),
+        3,
+      );
+      expect(
+        await outline(const RefractionFunnelChartStyle(borderWidth: 0)),
+        isNull,
+      );
+    },
+  );
+
+  testWidgets('has no loose dot where the loss wraps to its own line', (
+    tester,
+  ) async {
+    for (final direction in TextDirection.values) {
+      await tester.pumpWidget(
+        app(
+          const RefractionFunnelChart(steps: steps),
+          width: 200,
+          direction: direction,
+        ),
+      );
+      final went = tester.getRect(find.text('25.0% continue'));
+      final lost = tester.getRect(find.text('−750 dropped'));
+      expect(lost.top, greaterThanOrEqualTo(went.bottom));
+      final dot = tester.getRect(find.text('·').first);
+      final shown = tester.getRect(
+        find
+            .ancestor(
+              of: find.text('25.0% continue'),
+              matching: find.byType(ClipRect),
+            )
+            .first,
+      );
+      expect(shown.overlaps(dot), isFalse, reason: '$direction');
+    }
+
+    await tester.pumpWidget(app(const RefractionFunnelChart(steps: steps)));
+    final dot = tester.getRect(find.text('·').first);
+    expect(
+      dot.left,
+      greaterThan(tester.getRect(find.text('25.0% continue')).right),
+    );
+    expect(
+      dot.right,
+      lessThanOrEqualTo(tester.getRect(find.text('−750 dropped')).left),
     );
   });
 

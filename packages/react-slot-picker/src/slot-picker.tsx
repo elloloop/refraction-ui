@@ -3,6 +3,8 @@ import {
   createSlotPicker,
   slotsForDay,
   isSlotSelected,
+  moveSlotChoice,
+  SLOT_PICKER_DEFAULT_LABELS,
   slotPickerVariants,
   slotPickerDayRowClass,
   slotPickerDayVariants,
@@ -15,10 +17,11 @@ import {
   slotPickerEmptyClass,
   type SlotDay,
   type SlotSelection,
+  type SlotPickerLabels,
 } from '@refraction-ui/slot-picker'
 import { cn } from '@refraction-ui/shared'
 
-export type { SlotDay, SlotSelection }
+export type { SlotDay, SlotSelection, SlotPickerLabels }
 
 export interface SlotPickerProps
   extends Omit<React.HTMLAttributes<HTMLDivElement>, 'onSelect' | 'results' | 'color' | 'content' | 'defaultValue' | 'onChange'> {
@@ -32,23 +35,18 @@ export interface SlotPickerProps
   defaultValue?: SlotSelection
   /** Called when the user picks a day + slot. */
   onChange?: (selection: SlotSelection) => void
+  /** The day whose times show, when your page holds it. Without it the picker does. */
+  selectedDayId?: string
+  /** The day whose times show at first. Without it that of the selection. */
+  defaultSelectedDayId?: string
+  /** Called when another day is picked, before there is a time on it. Load its times here. */
+  onDaySelected?: (dayId: string) => void
   /** Label shown beside the "Pick a time" heading (e.g. "Eastern Time"). */
   timezoneLabel?: string
   /** Slot strings that should be rendered as disabled. */
   disabledSlots?: string[]
-}
-
-/** Arrow keys choose the next or the one before, as in every group of radios. */
-function chooseWithArrows(event: React.KeyboardEvent<HTMLElement>) {
-  const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key]
-  if (!step) return
-  const radios = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]:enabled')]
-  const from = radios.indexOf(event.target as HTMLButtonElement)
-  if (from === -1) return
-  event.preventDefault()
-  const next = radios[(from + step + radios.length) % radios.length]
-  next?.focus()
-  next?.click()
+  /** The picker's own words, for a page in another language. */
+  labels?: Partial<SlotPickerLabels>
 }
 
 /**
@@ -56,8 +54,8 @@ function chooseWithArrows(event: React.KeyboardEvent<HTMLElement>) {
  *
  * Renders a row of day chips (radiogroup) and a grid of time-slot buttons
  * (radiogroup) for the currently-selected day. Supports controlled (`value`)
- * and uncontrolled (`defaultValue`) usage. Picking a day shows its times;
- * `onChange` is called once there is a time as well, which is at once when the
+ * and uncontrolled (`defaultValue`) usage. Picking a day shows its times and
+ * calls `onDaySelected`; `onChange` is called once there is a time as well, which is at once when the
  * chosen time is free on the new day too.
  */
 export const SlotPicker = React.forwardRef<HTMLDivElement, SlotPickerProps>(
@@ -68,8 +66,12 @@ export const SlotPicker = React.forwardRef<HTMLDivElement, SlotPickerProps>(
       value: valueProp,
       defaultValue,
       onChange,
+      selectedDayId: selectedDayIdProp,
+      defaultSelectedDayId,
+      onDaySelected,
       timezoneLabel,
       disabledSlots = [],
+      labels,
       className,
       ...props
     },
@@ -84,9 +86,11 @@ export const SlotPicker = React.forwardRef<HTMLDivElement, SlotPickerProps>(
     // The day whose times are shown. Without a time it is no selection yet, so
     // it is held here until the selection changes.
     const selection = value && `${value.dayId} ${value.slot}`
-    const [opened, setOpened] = React.useState<{ dayId: string; selection?: string }>()
+    const [opened, setOpened] = React.useState<{ dayId: string; selection?: string } | undefined>(
+      defaultSelectedDayId === undefined ? undefined : { dayId: defaultSelectedDayId, selection },
+    )
     const selectedDayId =
-      opened && opened.selection === selection ? opened.dayId : value?.dayId
+      selectedDayIdProp ?? (opened && opened.selection === selection ? opened.dayId : value?.dayId)
 
     const select = (next: SlotSelection) => {
       if (!isControlled) setInternal(next)
@@ -95,6 +99,7 @@ export const SlotPicker = React.forwardRef<HTMLDivElement, SlotPickerProps>(
 
     const handleDaySelect = (dayId: string) => {
       setOpened({ dayId, selection })
+      if (dayId !== selectedDayId) onDaySelected?.(dayId)
       // Keep the slot only if it's still available on the new day.
       const slot = value?.slot
       if (slot && slotsForDay(slotsByDay, dayId).includes(slot) && !disabledSlots.includes(slot)) {
@@ -102,7 +107,9 @@ export const SlotPicker = React.forwardRef<HTMLDivElement, SlotPickerProps>(
       }
     }
 
-    const api = createSlotPicker()
+    const api = createSlotPicker(labels)
+    const words = { ...SLOT_PICKER_DEFAULT_LABELS, ...labels }
+    const handleKeyDown = (event: React.KeyboardEvent<HTMLElement>) => moveSlotChoice(event, event.currentTarget)
     const currentSlots = selectedDayId ? slotsForDay(slotsByDay, selectedDayId) : []
     const freeSlots = currentSlots.filter((slot) => !disabledSlots.includes(slot))
 
@@ -121,8 +128,8 @@ export const SlotPicker = React.forwardRef<HTMLDivElement, SlotPickerProps>(
       >
         {/* Day row */}
         <div>
-          <p className={slotPickerSectionLabelClass}>Pick a day</p>
-          <div role="radiogroup" aria-label="Pick a day" className={slotPickerDayRowClass} onKeyDown={chooseWithArrows}>
+          <p className={slotPickerSectionLabelClass}>{words.day}</p>
+          <div role="radiogroup" aria-label={words.day} className={slotPickerDayRowClass} onKeyDown={handleKeyDown}>
             {days.map((day) => {
               const isSelected = selectedDayId === day.id
               const selected = isSelected ? 'true' : 'false'
@@ -149,15 +156,15 @@ export const SlotPicker = React.forwardRef<HTMLDivElement, SlotPickerProps>(
         {selectedDayId && (
           <div>
             <p className={slotPickerSectionLabelClass}>
-              Pick a time
+              {words.time}
               {timezoneLabel && (
                 <span className={slotPickerTimezoneClass}>{timezoneLabel}</span>
               )}
             </p>
             {currentSlots.length === 0 ? (
-              <p className={slotPickerEmptyClass}>No times on this day.</p>
+              <p className={slotPickerEmptyClass}>{words.empty}</p>
             ) : (
-              <div role="radiogroup" aria-label="Pick a time" className={slotPickerGridClass} onKeyDown={chooseWithArrows}>
+              <div role="radiogroup" aria-label={words.time} className={slotPickerGridClass} onKeyDown={handleKeyDown}>
                 {currentSlots.map((slot) => {
                   const isSelected = isSlotSelected(value, selectedDayId, slot)
                   const isDisabled = disabledSlots.includes(slot)

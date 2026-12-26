@@ -1,25 +1,42 @@
 import * as React from 'react'
 import {
-  createVideoPlayer,
-  playerVariants,
   controlsVariants,
+  createVideoPlayer,
+  getVideoPlayerAction,
+  getVideoPlayerClock,
+  getVideoPlayerSeekTarget,
+  getVideoPlayerValueText,
+  isVideoRunning,
+  knownVideoLength,
   overlayVariants,
+  playerVariants,
+  resolveVideoPlayerLabels,
+  VIDEO_PLAYER_REST_MS,
+  videoPlayerBarClass,
   videoPlayerControlClass,
   videoPlayerEmptyClass,
   videoPlayerIcons,
+  videoPlayerMiddleClass,
   videoPlayerPlayButtonClass,
   videoPlayerPlayMarkClass,
+  videoPlayerSliderClass,
+  videoPlayerTimeVariants,
   type VideoPlayerIcon,
   type VideoPlayerProps as CoreVideoPlayerProps,
+  type VideoState,
 } from '@refraction-ui/video-player'
+import { Slider } from '@refraction-ui/react-slider'
+import { Spinner } from '@refraction-ui/react-spinner'
 import { cn } from '@refraction-ui/shared'
 
 export interface VideoPlayerProps
   extends Omit<React.HTMLAttributes<HTMLDivElement>, 'src'>,
-    CoreVideoPlayerProps {}
-
-/** How long the controls stay over a playing video once the pointer rests. */
-const REST_MS = 2500
+    CoreVideoPlayerProps {
+  /** How wide the player gets: 384, 672 or 896 pixels, or as wide as its parent. */
+  size?: 'sm' | 'md' | 'lg' | 'full'
+  /** Called when the video starts, waits, stops, ends or cannot be loaded. */
+  onStateChange?: (state: VideoState) => void
+}
 
 function Icon({ name, className }: { name: VideoPlayerIcon; className?: string }) {
   const { fill, stroke } = videoPlayerIcons[name]
@@ -44,103 +61,174 @@ function Icon({ name, className }: { name: VideoPlayerIcon; className?: string }
   )
 }
 
+/**
+ * One video with a play button over its picture, and a bar below with play,
+ * sound, a slider and the time.
+ *
+ * The controls go while the video plays and nobody touches it. They come back
+ * with the pointer, a tap or the keyboard.
+ */
 export const VideoPlayer = React.forwardRef<HTMLDivElement, VideoPlayerProps>(
   function VideoPlayer(
     {
       src,
       poster,
       autoplay = false,
+      autoPlay = autoplay,
       muted: initialMuted = false,
       controls = true,
+      size,
+      labels,
+      onStateChange,
       className,
       onPointerMove,
       onPointerLeave,
+      onKeyDown,
       ...props
     },
     ref,
   ) {
-    const [, setTick] = React.useState(0)
-    const rerender = React.useCallback(() => setTick((t) => t + 1), [])
+    const words = resolveVideoPlayerLabels(labels)
     const videoRef = React.useRef<HTMLVideoElement>(null)
+    const [api] = React.useState(() => createVideoPlayer({ muted: initialMuted }))
+    const [, redraw] = React.useReducer((count: number) => count + 1, 0)
+    const [position, setPosition] = React.useState(0)
+    const [duration, setDuration] = React.useState(0)
 
-    const apiRef = React.useRef(
-      createVideoPlayer({ src, poster, autoplay, muted: initialMuted, controls }),
-    )
-    const api = apiRef.current
+    // Another video starts from the beginning.
+    const [shownSrc, setShownSrc] = React.useState(src)
+    if (shownSrc !== src) {
+      setShownSrc(src)
+      setPosition(0)
+      setDuration(0)
+      api.reset()
+    }
 
-    // Whether the pointer has just moved over the player.
+    const { state } = api
+    const told = React.useRef(state)
+    React.useEffect(() => {
+      if (told.current === state) return
+      told.current = state
+      onStateChange?.(state)
+    }, [state, onStateChange])
+
+    // Whether somebody has just touched the player.
     const [awake, setAwake] = React.useState(false)
+    const held = React.useRef(false)
     const rest = React.useRef<ReturnType<typeof setTimeout>>(undefined)
-    React.useEffect(() => () => clearTimeout(rest.current), [])
+    // Whether the tap that is on its way only calls the controls back.
+    const calls = React.useRef(false)
 
-    // No src — show placeholder
-    if (!src) {
+    const sleep = React.useCallback(() => {
+      clearTimeout(rest.current)
+      if (!held.current) setAwake(false)
+    }, [])
+
+    const wake = React.useCallback(() => {
+      setAwake(true)
+      clearTimeout(rest.current)
+      rest.current = setTimeout(sleep, VIDEO_PLAYER_REST_MS)
+    }, [sleep])
+
+    /** Takes one step, and leaves the controls for a moment when the video starts. */
+    const change = React.useCallback(
+      (step: () => void) => {
+        const before = api.state
+        step()
+        if (api.state === 'playing' && before !== 'playing') wake()
+        redraw()
+      },
+      [api, wake],
+    )
+
+    const follow = React.useCallback((video: HTMLVideoElement) => {
+      setPosition(video.currentTime)
+      setDuration(knownVideoLength(video.duration))
+    }, [])
+
+    React.useEffect(() => {
+      // A video may have loaded, started or failed before React listens to it.
+      const video = videoRef.current
+      if (video) follow(video)
+      if (video?.error) change(api.fail)
+      else if (video && !video.paused) change(api.play)
+      return () => clearTimeout(rest.current)
+    }, [api, change, follow])
+
+    const failed = state === 'error'
+    if (!src || failed) {
       return (
         <div
           ref={ref}
-          className={cn(playerVariants({ empty: 'true' }), 'flex items-center justify-center aspect-video', className)}
+          className={cn(playerVariants({ size, empty: 'true' }), 'flex items-center justify-center aspect-video', className)}
           {...api.ariaProps}
+          aria-label={words.player}
+          {...(failed ? api.dataAttributes : undefined)}
           onPointerMove={onPointerMove}
           onPointerLeave={onPointerLeave}
+          onKeyDown={onKeyDown}
           {...props}
         >
-          <div className={videoPlayerEmptyClass}>
-            <Icon name="empty" className="size-6" />
-            <p>Coming soon</p>
+          <div className={videoPlayerEmptyClass} role={failed ? 'alert' : undefined}>
+            <Icon name={failed ? 'error' : 'empty'} className="size-6" />
+            <p>{failed ? words.error : words.empty}</p>
           </div>
         </div>
       )
     }
 
-    const wake = () => {
-      setAwake(true)
-      clearTimeout(rest.current)
-      rest.current = setTimeout(() => setAwake(false), REST_MS)
-    }
+    const isPlaying = state === 'playing'
+    const visibility = !isPlaying || awake ? 'visible' : 'hidden'
+    const action = getVideoPlayerAction(state)
+    const soundLabel = api.muted ? words.unmute : words.mute
 
-    const sleep = () => {
-      clearTimeout(rest.current)
-      setAwake(false)
-    }
-
-    const handlePlay = () => {
-      api.play()
-      rerender()
-    }
-
-    const handlePause = () => {
-      api.pause()
-      rerender()
-    }
-
-    const handleTogglePlay = () => {
-      api.togglePlay()
-      rerender()
+    const togglePlay = () => {
       const video = videoRef.current
-      if (api.state === 'playing') {
-        sleep()
+      change(api.togglePlay)
+      if (isVideoRunning(api.state)) {
         // A browser may refuse to play, and says so in the promise.
-        Promise.resolve(video?.play()).catch(handlePause)
+        Promise.resolve(video?.play()).catch(() => change(api.pause))
       } else {
         video?.pause()
       }
     }
 
-    const handleToggleMute = () => {
-      const muted = api.toggleMute()
-      if (videoRef.current) videoRef.current.muted = muted
-      rerender()
+    const seek = (to: number) => {
+      if (videoRef.current) videoRef.current.currentTime = to
+      setPosition(to)
+      if (api.state === 'ended' && to < duration) change(api.pause)
     }
 
-    const isPlaying = api.state === 'playing'
-    const muteLabel = api.controlAriaProps.mute['aria-label']
-    const visibility = !isPlaying || awake ? 'visible' : 'hidden'
+    const hold = (holds: boolean) => {
+      held.current = holds
+      wake()
+    }
+
+    // A press on the picture plays and pauses. A finger has no way to call the
+    // controls back but a tap, so its first one does only that.
+    const picture = {
+      onPointerDown: (event: React.PointerEvent) => {
+        calls.current = visibility === 'hidden' && event.pointerType !== 'mouse'
+      },
+      onClick: () => {
+        if (calls.current) wake()
+        else togglePlay()
+        calls.current = false
+      },
+    }
+
+    const spinner = (
+      <span className={videoPlayerPlayMarkClass}>
+        <Spinner label={words.loading} />
+      </span>
+    )
 
     return (
       <div
         ref={ref}
-        className={cn(playerVariants(), 'aspect-video', className)}
+        className={cn(playerVariants({ size }), 'aspect-video', className)}
         {...api.ariaProps}
+        aria-label={words.player}
         {...api.dataAttributes}
         onPointerMove={(event) => {
           onPointerMove?.(event)
@@ -148,7 +236,12 @@ export const VideoPlayer = React.forwardRef<HTMLDivElement, VideoPlayerProps>(
         }}
         onPointerLeave={(event) => {
           onPointerLeave?.(event)
-          sleep()
+          // A finger leaves after every tap.
+          if (event.pointerType !== 'touch') sleep()
+        }}
+        onKeyDown={(event) => {
+          onKeyDown?.(event)
+          if (controls && isPlaying) wake()
         }}
         {...props}
       >
@@ -157,41 +250,90 @@ export const VideoPlayer = React.forwardRef<HTMLDivElement, VideoPlayerProps>(
           className="h-full w-full"
           src={src}
           poster={poster}
-          autoPlay={autoplay}
-          muted={initialMuted}
-          onPlay={handlePlay}
-          onPause={handlePause}
-          // While it plays the button is out of the pointer's way.
-          onClick={controls ? handleTogglePlay : undefined}
+          autoPlay={autoPlay}
+          muted={api.muted}
+          onPlay={() => change(api.play)}
+          onPlaying={() => change(api.play)}
+          onWaiting={() => change(api.load)}
+          onPause={(event) => {
+            // At its end a video pauses first.
+            if (!event.currentTarget.ended) change(api.pause)
+          }}
+          onEnded={() => change(api.end)}
+          onError={() => change(api.fail)}
+          onTimeUpdate={(event) => follow(event.currentTarget)}
+          onLoadedMetadata={(event) => follow(event.currentTarget)}
+          onDurationChange={(event) => follow(event.currentTarget)}
+          // While it plays the layer over it is out of the pointer's way.
+          {...(controls ? picture : undefined)}
         />
 
-        {/* The play button over the picture */}
-        {controls && (
+        {controls ? (
           <div className={overlayVariants({ visibility, shaded: isPlaying ? 'false' : 'true' })}>
-            <button
-              type="button"
-              className={videoPlayerPlayButtonClass}
-              onClick={handleTogglePlay}
-              {...api.controlAriaProps.playPause}
-            >
-              <span className={videoPlayerPlayMarkClass}>
-                <Icon name={isPlaying ? 'pause' : 'play'} />
-              </span>
-            </button>
+            <div className={videoPlayerPlayButtonClass} {...picture}>
+              <div className={videoPlayerMiddleClass}>
+                {state === 'loading' ? (
+                  spinner
+                ) : (
+                  <span className={videoPlayerPlayMarkClass}>
+                    <Icon name={action} />
+                  </span>
+                )}
+              </div>
+            </div>
           </div>
+        ) : (
+          state === 'loading' && <div className={videoPlayerMiddleClass}>{spinner}</div>
         )}
 
-        {/* Bottom controls bar */}
         {controls && (
           <div className={controlsVariants({ visibility })}>
-            <button
-              type="button"
-              className={videoPlayerControlClass}
-              onClick={handleToggleMute}
-              {...api.controlAriaProps.mute}
-            >
-              <Icon name={muteLabel === 'Unmute' ? 'muted' : 'sound'} />
-            </button>
+            <div className={videoPlayerBarClass}>
+              <button
+                type="button"
+                className={videoPlayerControlClass}
+                aria-label={words[action]}
+                title={words[action]}
+                onClick={togglePlay}
+              >
+                <Icon name={action} />
+              </button>
+              <button
+                type="button"
+                className={videoPlayerControlClass}
+                aria-label={soundLabel}
+                title={soundLabel}
+                onClick={() => change(api.toggleMute)}
+              >
+                <Icon name={api.muted ? 'muted' : 'sound'} />
+              </button>
+              <div className={videoPlayerSliderClass}>
+                <Slider
+                  aria-label={words.position}
+                  aria-valuetext={getVideoPlayerValueText(position, duration, words.time)}
+                  value={position}
+                  max={duration || 1}
+                  step={0.01}
+                  disabled={!duration}
+                  onValueChange={seek}
+                  onKeyDown={(event) => {
+                    if (event.altKey || event.ctrlKey || event.metaKey) return
+                    const rtl = getComputedStyle(event.currentTarget).direction === 'rtl'
+                    const to = getVideoPlayerSeekTarget(position, event.key, duration, rtl)
+                    if (to === null) return
+                    event.preventDefault()
+                    seek(to)
+                  }}
+                  // The controls stay while the thumb is held.
+                  onPointerDown={() => hold(true)}
+                  onPointerUp={() => hold(false)}
+                  onPointerCancel={() => hold(false)}
+                />
+              </div>
+              <span className={videoPlayerTimeVariants({ hours: duration >= 3600 ? 'true' : 'false' })}>
+                {getVideoPlayerClock(position, duration)}
+              </span>
+            </div>
           </div>
         )}
       </div>

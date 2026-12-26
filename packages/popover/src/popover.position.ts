@@ -1,6 +1,6 @@
 import { placeBeside, type Placement, type PlacementInput } from '@refraction-ui/shared'
 
-export interface PopoverPositionInput extends Omit<PlacementInput, 'align' | 'offset'> {
+export interface PopoverPositionInput extends Omit<PlacementInput, 'offset'> {
   /** Gap between trigger and popover in px. Defaults to 8. */
   offset?: number
 }
@@ -8,7 +8,7 @@ export interface PopoverPositionInput extends Omit<PlacementInput, 'align' | 'of
 export type PopoverPosition = Placement
 
 /**
- * Places a popover beside its trigger, centred on it, and inside the window.
+ * Places a popover beside its trigger, centred on it by default, and inside the window.
  * Pure, so it is unit-testable.
  */
 export function computePopoverPosition({ offset = 8, ...input }: PopoverPositionInput): PopoverPosition {

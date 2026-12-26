@@ -101,6 +101,16 @@ describe('EditorTabs (interaction)', () => {
     expect(tab('c.py')).toBeDefined()
   })
 
+  it('goes to the tab on the left with the left arrow where the text runs from right to left', () => {
+    container.style.direction = 'rtl'
+    act(() => root.render(<Editor />))
+    // jsdom does not pass the direction on to what is inside.
+    tab('a.py').style.direction = 'rtl'
+    act(() => tab('a.py').focus())
+    press(tab('a.py'), 'ArrowLeft')
+    expect(document.activeElement).toBe(tab('b.py'))
+  })
+
   it('draws any element as the icon', () => {
     act(() =>
       root.render(

@@ -12,6 +12,7 @@ export const checkboxTokens: TokenContract = {
     fg: { variable: '--rfr-checkbox-fg', fallback: 'hsl(var(--primary-foreground))', description: 'Tick and dash' },
     border: { variable: '--rfr-checkbox-border', fallback: 'hsl(var(--muted-foreground)/0.8)', description: 'Outline while empty' },
     'border-hover': { variable: '--rfr-checkbox-border-hover', fallback: 'hsl(var(--primary))', description: 'Outline while empty, under the pointer' },
+    'border-invalid': { variable: '--rfr-checkbox-border-invalid', fallback: 'hsl(var(--destructive-text,var(--destructive)))', description: 'Outline while invalid' },
     'border-width': { variable: '--rfr-checkbox-border-width', fallback: 'max(1px,var(--border-width,1px))', description: 'Outline width' },
     radius: { variable: '--rfr-checkbox-radius', fallback: 'min(calc(var(--radius)-2px),0.25rem)', description: 'Corners. Kept small, so that a round theme does not turn the box into a radio' },
     shadow: { variable: '--rfr-checkbox-shadow', fallback: 'none', description: 'Shadow' },
@@ -29,12 +30,14 @@ export const checkboxTokens: TokenContract = {
 const filled =
   'border-transparent bg-[var(--rfr-checkbox-bg-checked,hsl(var(--primary)))] text-[color:var(--rfr-checkbox-fg,hsl(var(--primary-foreground)))] enabled:hover:bg-[var(--rfr-checkbox-bg-checked-hover,hsl(var(--primary)/0.9))]'
 
+// To a finger the box is at least 44px each way: a clear area around its middle
+// takes the press, and neither the drawing nor the room it takes changes.
 export const checkboxVariants = cva({
-  base: 'peer inline-flex shrink-0 cursor-pointer items-center justify-center rounded-[var(--rfr-checkbox-radius,min(calc(var(--radius)-2px),0.25rem))] border-[length:var(--rfr-checkbox-border-width,max(1px,var(--border-width,1px)))] border-solid [box-shadow:var(--rfr-checkbox-shadow,none)] transition-colors duration-[var(--rfr-checkbox-duration,var(--transition-duration,150ms))] motion-reduce:transition-none focus-visible:[outline:2px_solid_var(--rfr-checkbox-ring,hsl(var(--ring)))] focus-visible:[outline-offset:2px] disabled:cursor-not-allowed disabled:opacity-[var(--rfr-checkbox-disabled-opacity,var(--disabled-opacity,0.5))]',
+  base: "peer [:where(&)]:relative inline-flex shrink-0 cursor-pointer items-center justify-center rounded-[var(--rfr-checkbox-radius,min(calc(var(--radius)-2px),0.25rem))] border-[length:var(--rfr-checkbox-border-width,max(1px,var(--border-width,1px)))] border-solid [box-shadow:var(--rfr-checkbox-shadow,none)] transition-colors duration-[var(--rfr-checkbox-duration,var(--transition-duration,150ms))] motion-reduce:transition-none focus-visible:[outline:2px_solid_var(--rfr-checkbox-ring,hsl(var(--ring)))] focus-visible:[outline-offset:2px] disabled:cursor-not-allowed disabled:opacity-[var(--rfr-checkbox-disabled-opacity,var(--disabled-opacity,0.5))] aria-[invalid=true]:border-[color:var(--rfr-checkbox-border-invalid,hsl(var(--destructive-text,var(--destructive))))] [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:left-1/2 [@media(pointer:coarse)]:after:top-1/2 [@media(pointer:coarse)]:after:size-full [@media(pointer:coarse)]:after:min-h-[max(44px,2.75rem)] [@media(pointer:coarse)]:after:min-w-[max(44px,2.75rem)] [@media(pointer:coarse)]:after:-translate-x-1/2 [@media(pointer:coarse)]:after:-translate-y-1/2 [@media(pointer:coarse)]:after:content-['']",
   variants: {
     checked: {
       true: filled,
-      false: 'border-[color:var(--rfr-checkbox-border,hsl(var(--muted-foreground)/0.8))] bg-[var(--rfr-checkbox-bg,hsl(var(--background)))] enabled:hover:border-[color:var(--rfr-checkbox-border-hover,hsl(var(--primary)))] enabled:active:bg-[var(--rfr-checkbox-bg-active,hsl(var(--accent)))]',
+      false: 'border-[color:var(--rfr-checkbox-border,hsl(var(--muted-foreground)/0.8))] bg-[var(--rfr-checkbox-bg,hsl(var(--background)))] hover:[&:enabled:not([aria-invalid=true])]:border-[color:var(--rfr-checkbox-border-hover,hsl(var(--primary)))] enabled:active:bg-[var(--rfr-checkbox-bg-active,hsl(var(--accent)))]',
       indeterminate: filled,
     },
     size: {

@@ -50,9 +50,8 @@ void main() {
     direction: direction,
     Builder(
       builder: (context) => MediaQuery(
-        data: MediaQuery.of(
-          context,
-        ).copyWith(disableAnimations: still, supportsAnnounce: announces),
+        data: MediaQuery.of(context)
+            .copyWith(disableAnimations: still, supportsAnnounce: announces),
         child: RefractionGifPicker(
           results: results ?? _gifs(9),
           status: status,
@@ -132,6 +131,61 @@ void main() {
     expect(find.text('Recent'), findsNothing);
   });
 
+  testWidgets('it starts with the tab it is told', (tester) async {
+    Widget at(RefractionGifTab? initial, {RefractionGifTab? tab}) => themed(
+      RefractionGifPicker(
+        key: UniqueKey(),
+        results: const [],
+        onSelected: (_) {},
+        initialTab: initial,
+        tab: tab,
+        tabs: const [RefractionGifTab.recent, RefractionGifTab.yours],
+      ),
+    );
+    final recent = find.text('GIFs you send will appear here.');
+    final yours = find.text('GIFs you add will appear here.');
+    await tester.pumpWidget(at(null));
+    expect(recent, findsOneWidget);
+    await tester.pumpWidget(at(RefractionGifTab.yours));
+    expect(yours, findsOneWidget);
+    // One that is not there.
+    await tester.pumpWidget(at(null, tab: RefractionGifTab.popular));
+    expect(recent, findsOneWidget);
+    // The tabs share the width of the picker.
+    expect(
+      tester.getSize(find.byType(RefractionSegmentedControl<RefractionGifTab>)),
+      Size(tester.getSize(find.byType(RefractionInput)).width, 40),
+    );
+  });
+
+  testWidgets('its style says how high the results are', (tester) async {
+    Future<double> height({
+      List<RefractionGifItem>? results,
+      RefractionGifPickerStyle? style,
+      double? old,
+    }) async {
+      await tester.pumpWidget(
+        themed(
+          RefractionGifPicker(
+            results: results ?? _gifs(30),
+            onSelected: (_) {},
+            style: style,
+            // ignore: deprecated_member_use_from_same_package
+            maxResultsHeight: old,
+          ),
+        ),
+      );
+      return tester.getSize(find.bySemanticsLabel('GIF results')).height;
+    }
+
+    expect(await height(), 320);
+    expect(await height(results: const []), 160);
+    const style = RefractionGifPickerStyle(maxHeight: 240, minHeight: 100);
+    expect(await height(style: style), 240);
+    expect(await height(results: const [], style: style), 100);
+    expect(await height(old: 200, style: style), 200);
+  });
+
   testWidgets('a press chooses a GIF, each shown once', (tester) async {
     final chosen = <String>[];
     await tester.pumpWidget(
@@ -186,6 +240,42 @@ void main() {
     expect(shown(), _moving);
     await tester.pumpWidget(picker(still: true));
     expect(shown(), _still);
+  });
+
+  testWidgets('no one sees it move where the app says so', (tester) async {
+    for (final (still, picture) in [(true, _still), (false, _moving)]) {
+      await tester.pumpWidget(
+        themed(
+          RefractionGifPicker(
+            results: _gifs(1),
+            onSelected: (_) {},
+            reducedMotion: still,
+          ),
+        ),
+      );
+      expect(tester.widget<Image>(find.byType(Image)).image, picture);
+    }
+  });
+
+  testWidgets('the title of a GIF is its tooltip', (tester) async {
+    await tester.pumpWidget(
+      picker(
+        results: [
+          RefractionGifItem(
+            id: 'cat',
+            preview: _still,
+            width: 100,
+            height: 100,
+            alt: 'A cat that dances',
+            title: 'Dancing cat',
+          ),
+        ],
+      ),
+    );
+    expect(find.text('Dancing cat'), findsNothing);
+    await hover(tester, gif('A cat that dances'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dancing cat'), findsOneWidget);
   });
 
   testWidgets('a picture that is broken leaves an icon', (tester) async {

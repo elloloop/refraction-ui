@@ -8,7 +8,6 @@ export {
   SheetTitle,
   SheetDescription,
   SheetClose,
-  type SheetSide,
   type SheetProps,
   type SheetTriggerProps,
   type SheetOverlayProps,
@@ -24,8 +23,11 @@ export {
   sheetTokens,
   sheetOverlayStyles,
   sheetContentVariants,
+  sheetHandleVariants,
+  sheetHandleBarStyles,
   sheetHeaderStyles,
   sheetFooterStyles,
   sheetTitleStyles,
   sheetDescriptionStyles,
-} from './sheet.styles.js'
+  type SheetSide,
+} from '@refraction-ui/sheet'

@@ -1,20 +1,33 @@
 import * as React from 'react'
 import {
   createLocationSelector,
+  LOCATION_SELECTOR_DEFAULT_LABELS,
   locationSelectorClass,
   locationSelectorControlClass,
   locationSelectorFieldClass,
   locationSelectorIconClass,
   locationSelectorLabelClass,
   locationSelectorSelectClass,
+  type LocationOption,
+  type LocationSelectorLabels,
 } from '@refraction-ui/location-selector'
 import { cn } from '@refraction-ui/shared'
 
 export interface LocationSelectorProps {
+  /** The code of the country chosen at first. */
   defaultCountry?: string
+  /** The code of the language chosen at first. */
   defaultLanguage?: string
   onCountryChange?: (country: string) => void
   onLanguageChange?: (language: string) => void
+  /** The countries to choose from. Defaults to a list of 56. */
+  countries?: readonly LocationOption[]
+  /** The languages to choose from. Defaults to a list of 48. */
+  languages?: readonly LocationOption[]
+  /** The words over the two fields, for another language. */
+  labels?: Partial<LocationSelectorLabels>
+  /** Dims both fields, which cannot be used then. */
+  disabled?: boolean
   className?: string
 }
 
@@ -38,7 +51,20 @@ function Chevron() {
 }
 
 export const LocationSelector = React.forwardRef<HTMLDivElement, LocationSelectorProps>(
-  function LocationSelector({ defaultCountry = 'US', defaultLanguage = 'en', onCountryChange, onLanguageChange, className }, ref) {
+  function LocationSelector(
+    {
+      defaultCountry = 'US',
+      defaultLanguage = 'en',
+      onCountryChange,
+      onLanguageChange,
+      countries,
+      languages,
+      labels,
+      disabled,
+      className,
+    },
+    ref,
+  ) {
   const [country, setCountry] = React.useState(defaultCountry)
   const [language, setLanguage] = React.useState(defaultLanguage)
 
@@ -74,55 +100,43 @@ export const LocationSelector = React.forwardRef<HTMLDivElement, LocationSelecto
     [defaultCountry, defaultLanguage, handleCountryChange, handleLanguageChange],
   )
 
+  const words = { ...LOCATION_SELECTOR_DEFAULT_LABELS, ...labels }
+  const field = (
+    fieldId: string,
+    name: string,
+    label: string,
+    value: string,
+    options: readonly LocationOption[],
+    onPick: (code: string) => void,
+  ) =>
+    React.createElement(
+      'div',
+      { className: locationSelectorFieldClass },
+      React.createElement('label', { htmlFor: fieldId, className: locationSelectorLabelClass }, label),
+      React.createElement(
+        'div',
+        { className: locationSelectorControlClass },
+        React.createElement(
+          'select',
+          {
+            id: fieldId,
+            name,
+            value,
+            disabled,
+            onChange: (e: React.ChangeEvent<HTMLSelectElement>) => onPick(e.target.value),
+            className: locationSelectorSelectClass,
+          },
+          options.map((option) => React.createElement('option', { key: option.code, value: option.code }, option.name)),
+        ),
+        React.createElement(Chevron),
+      ),
+    )
+
   return React.createElement(
     'div',
     { ref, className: cn(locationSelectorClass, className) },
-    React.createElement(
-      'div',
-      { className: locationSelectorFieldClass },
-      React.createElement('label', { htmlFor: countryId, className: locationSelectorLabelClass }, 'Country'),
-      React.createElement(
-        'div',
-        { className: locationSelectorControlClass },
-        React.createElement(
-          'select',
-          {
-            id: countryId,
-            name: api.countryProps.name,
-            value: country,
-            onChange: (e: React.ChangeEvent<HTMLSelectElement>) => api.setCountry(e.target.value),
-            className: locationSelectorSelectClass,
-          },
-          api.countries.map((c: any) =>
-            React.createElement('option', { key: c.code || c.id || c, value: c.code || c.id || c }, c.name || c.label || c)
-          ),
-        ),
-        React.createElement(Chevron),
-      ),
-    ),
-    React.createElement(
-      'div',
-      { className: locationSelectorFieldClass },
-      React.createElement('label', { htmlFor: languageId, className: locationSelectorLabelClass }, 'Language'),
-      React.createElement(
-        'div',
-        { className: locationSelectorControlClass },
-        React.createElement(
-          'select',
-          {
-            id: languageId,
-            name: api.languageProps.name,
-            value: language,
-            onChange: (e: React.ChangeEvent<HTMLSelectElement>) => api.setLanguage(e.target.value),
-            className: locationSelectorSelectClass,
-          },
-          api.languages.map((l: any) =>
-            React.createElement('option', { key: l.code || l.id || l, value: l.code || l.id || l }, l.name || l.label || l)
-          ),
-        ),
-        React.createElement(Chevron),
-      ),
-    ),
+    field(countryId, api.countryProps.name, words.country, country, countries ?? api.countries, api.setCountry),
+    field(languageId, api.languageProps.name, words.language, language, languages ?? api.languages, api.setLanguage),
   )
   },
 )

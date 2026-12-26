@@ -1,21 +1,27 @@
 ---
 import { popoverContentVariants } from '@refraction-ui/popover'
 import { cn } from '@refraction-ui/shared'
-import type { Side } from '@refraction-ui/shared'
+import type { Align, Side } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
   side?: Side
+  /** Which edges line up with the trigger. */
+  align?: Align
+  /** Gap to the trigger, in px. */
+  sideOffset?: number
   /** On a phone, show it as a sheet at the bottom of the screen in place of beside the trigger. */
   sheetOnPhone?: boolean
 }
 
-const { side = 'bottom', sheetOnPhone = false, id, class: className, ...props } = Astro.props
+const { side = 'bottom', align = 'center', sideOffset = 8, sheetOnPhone = false, id, class: className, ...props } = Astro.props
 // The first attribute is read by popover-parts.ts.
 ---
 
 <div
   data-rfr-popover-content={id ?? ''}
   data-side={side}
+  data-align={align}
+  data-rfr-popover-offset={sideOffset}
   data-rfr-popover-sheet={sheetOnPhone ? '' : undefined}
   class={cn('absolute left-0 top-full', popoverContentVariants({ side, sheetOnPhone: sheetOnPhone ? 'true' : 'false' }), className)}
   {...{ role: 'dialog', tabindex: '-1', hidden: true, ...props }}

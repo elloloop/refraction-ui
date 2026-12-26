@@ -3,6 +3,7 @@ import {
   createRatingScale,
   resolveRatingPoints,
   getNextRatingIndex,
+  moveRating,
 } from '../src/index.js'
 
 describe('createRatingScale', () => {
@@ -52,6 +53,16 @@ describe('getNextRatingIndex', () => {
   it('Home/End jump to extremes', () => {
     expect(getNextRatingIndex(3, 'Home', 5)).toBe(0)
     expect(getNextRatingIndex(1, 'End', 5)).toBe(4)
+  })
+
+  it('moves the way an arrow points where the scale runs from right to left', () => {
+    const move = (key: string) => getNextRatingIndex(2, key, 5, { rtl: true })
+    expect(['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown'].map(move)).toEqual([1, 3, 3, 1])
+  })
+
+  it('tells a key that stays at an end from one that is not for the scale', () => {
+    expect(moveRating('ArrowRight', 4, 5)).toBe(4)
+    expect(moveRating('Enter', 4, 5)).toBeUndefined()
   })
 
   it('returns current for unhandled keys or empty scale', () => {

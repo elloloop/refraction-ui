@@ -116,6 +116,87 @@ describe('the open list', () => {
   })
 })
 
+describe('the keys that open it', () => {
+  it('starts at the last option after the up arrow, or at the chosen one', () => {
+    render(ui())
+    key(trigger(), 'ArrowUp')
+    expect(focused()).toBe(option('Cherry'))
+    key(focused(), 'Escape')
+    key(trigger(), 'ArrowDown')
+    expect(focused()).toBe(option('Apple'))
+    key(focused(), 'Escape')
+    render(ui('banana'))
+    key(trigger(), 'ArrowUp')
+    expect(focused()).toBe(option('Banana'))
+  })
+
+  it('does not choose with the key that opened it while that is held', () => {
+    const onValueChange = vi.fn()
+    render(ui(undefined, onValueChange))
+    key(trigger(), 'Enter')
+    const held = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true })
+    send(focused(), held)
+    expect(held.defaultPrevented).toBe(true)
+    expect(onValueChange).not.toHaveBeenCalled()
+    expect(listbox()).not.toBeNull()
+  })
+})
+
+describe('handlers of the consumer', () => {
+  const heard: string[] = []
+  const say = (what: string) => () => void heard.push(what)
+  const stop = (event: React.SyntheticEvent) => event.preventDefault()
+  beforeEach(() => void (heard.length = 0))
+
+  it('are called beside what the parts do themselves', () => {
+    const onValueChange = vi.fn()
+    render(
+      <Select onValueChange={onValueChange}>
+        <SelectTrigger onClick={say('trigger pressed')} onKeyDown={say('trigger key')}>
+          Fruit
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="apple" onClick={say('item pressed')} onKeyDown={say('item key')}>
+            Apple
+          </SelectItem>
+        </SelectContent>
+      </Select>,
+    )
+    click(trigger())
+    click(option('Apple'))
+    key(trigger(), 'Enter')
+    key(option('Apple'), 'Enter')
+    expect(heard).toEqual(['trigger pressed', 'item pressed', 'trigger key', 'item key'])
+    expect(onValueChange.mock.calls).toEqual([['apple'], ['apple']])
+  })
+
+  it('can keep the parts from doing it', () => {
+    const onValueChange = vi.fn()
+    const parts = (guarded: boolean) => (
+      <Select onValueChange={onValueChange}>
+        <SelectTrigger onClick={guarded ? stop : undefined} onKeyDown={guarded ? stop : undefined}>
+          Fruit
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="apple" onClick={stop} onKeyDown={stop}>
+            Apple
+          </SelectItem>
+        </SelectContent>
+      </Select>
+    )
+    render(parts(true))
+    click(trigger())
+    key(trigger(), 'ArrowDown')
+    expect(listbox()).toBeNull()
+    render(parts(false))
+    click(trigger())
+    click(option('Apple'))
+    key(option('Apple'), 'Enter')
+    expect(onValueChange).not.toHaveBeenCalled()
+    expect(listbox()).not.toBeNull()
+  })
+})
+
 describe('ids of the consumer', () => {
   it('gives the focus back to a trigger with its own id, and names the list after it', () => {
     render(

@@ -6,6 +6,7 @@ const meta = { title: 'Data Display/ActionList' }
 export default meta
 
 export const Basic = { render: () => <ActionListExamples section="basic" /> }
+export const Links = { render: () => <ActionListExamples section="links" /> }
 export const Compact = { render: () => <ActionListExamples section="compact" /> }
 export const Disabled = { render: () => <ActionListExamples section="disabled" /> }
 

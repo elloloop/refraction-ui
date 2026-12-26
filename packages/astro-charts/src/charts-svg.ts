@@ -4,10 +4,10 @@ import {
   chartsClasses as c,
   computeBarLabels,
   computeBars,
-  computeDomain,
+  computeLine,
+  computeLineArea,
   computePie,
   computeScatter,
-  createLinearScale,
   layoutHistogram,
   linePath,
   markAttributes,
@@ -15,6 +15,7 @@ import {
   seriesOpacity,
   tooltipBox,
   ACTIVE_POINT_RADIUS,
+  DEFAULT_SERIES_COLOR,
   NO_STRETCH,
   SERIES_COLORS,
   type AxisTick,
@@ -35,8 +36,12 @@ interface Plot {
 interface Points extends Plot {
   xValues: number[]
   yValues: number[]
+  xDomain?: [number, number]
   yDomain?: [number, number]
 }
+
+/** Any CSS colour for all marks of a chart, or a list with the colour of each. */
+export type MarkFill = string | (string | undefined)[]
 
 interface Axis {
   ticks: (number | string)[]
@@ -58,17 +63,20 @@ export type ChartPart =
       texts: string[]
       yDomain?: [number, number]
       padding?: number
-      fill: string
+      barSpacing?: number
+      fill?: MarkFill
       name?: string
       showLabels: boolean
     })
-  | (Points & { kind: 'circles'; labels: string[]; texts: string[]; r: number; fill: string; name?: string })
+  | (Points & { kind: 'circles'; labels: string[]; texts: string[]; r: number; fill?: MarkFill; name?: string })
   | (Points & { kind: 'line' })
+  /** The wash between a line and zero. Its gradient has an `id` of its own on the page. */
+  | (Points & { kind: 'area'; id: string; color: string })
   | (Axis & { kind: 'xaxis'; height: number })
   | (Axis & { kind: 'yaxis' })
   | (Plot & { kind: 'histogram'; bins: HistogramBin[]; fill: string })
-  | (Points & { kind: 'scatter'; labels?: string[]; texts: string[]; r: number; fill: string })
-  | (Plot & { kind: 'pie'; values: number[]; labels?: string[]; texts: string[]; colors?: string[] })
+  | (Points & { kind: 'scatter'; labels?: string[]; texts: string[]; r: number; fill?: MarkFill })
+  | (Plot & { kind: 'pie'; values: number[]; labels?: string[]; texts: string[]; colors?: string[]; holeRadius?: number })
 
 const escape = (text: string) =>
   text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -85,13 +93,22 @@ const element = (tag: string, attributes: Record<string, string | number | undef
 const axisLabel = (label: string, attributes: Record<string, string | number | undefined>) =>
   element('text', { class: c.axisText, ...attributes }, escape(label))
 
-const drawBars = (bars: BarRect[], marks: ChartMark[], fill: string) =>
+/** The colour of one mark. A list that went through JSON has null where it had no colour. */
+const markFill = (fill: MarkFill | undefined, index: number) => (Array.isArray(fill) ? fill[index] : fill) ?? DEFAULT_SERIES_COLOR
+
+const drawBars = (bars: BarRect[], marks: ChartMark[], fill?: MarkFill) =>
   bars
-    .map(({ below, ...rect }, i) => element('rect', { class: below ? c.barBelow : c.bar, ...rect, fill, ...markAttributes(marks[i]) }))
+    .map(({ below, ...rect }, i) =>
+      element('rect', { class: below ? c.barBelow : c.bar, ...rect, fill: markFill(fill, i), ...markAttributes(marks[i]) }),
+    )
     .join('')
 
-const drawPoint = (mark: ChartMark, r: number, fill: string) =>
-  element('circle', { class: c.point, cx: mark.x, cy: mark.y, r, fill, ...markAttributes(mark) })
+const drawPoints = (marks: ChartMark[], r: number, fill?: MarkFill) =>
+  marks
+    .map((mark, i) =>
+      element('circle', { class: c.point, cx: mark.x, cy: mark.y, r, fill: markFill(fill, i), ...markAttributes(mark) }),
+    )
+    .join('')
 
 /** Gridlines and the zero line, the marks over them, and the numbers outside the plot. */
 function drawPlot({ xTicks, yTicks }: { xTicks: AxisTick[]; yTicks: AxisTick[] }, { width, height }: Plot, marks: string): string {
@@ -146,8 +163,8 @@ export function drawPart(part: ChartPart, stretch: Stretch = NO_STRETCH): { tran
   const height = part.height * stretch.y
   switch (part.kind) {
     case 'bars': {
-      const { values, labels, texts, name, padding, yDomain, fill, showLabels } = part
-      const { bars, baseline } = computeBars(values, width, height, padding, yDomain)
+      const { values, labels, texts, name, padding, barSpacing, yDomain, fill, showLabels } = part
+      const { bars, baseline } = computeBars(values, width, height, padding, yDomain, barSpacing)
       const marks = bars.map((bar, i) => barMark(bar, height, { name, label: labels[i], value: texts[i] }))
       const names = computeBarLabels(bars, labels).map(({ position, label }) =>
         axisLabel(label, { x: position, y: height + 6, dy: '0.71em', 'text-anchor': 'middle' }),
@@ -160,19 +177,26 @@ export function drawPart(part: ChartPart, stretch: Stretch = NO_STRETCH): { tran
           (showLabels ? element('g', { class: c.barLabels }, names.join('')) : ''),
       }
     }
-    case 'circles':
-    case 'line': {
-      const x = createLinearScale(computeDomain(part.xValues), [0, width])
-      const y = createLinearScale(part.yDomain ?? computeDomain(part.yValues), [height, 0])
-      const points = part.xValues.map((value, i) => ({ x: x(value), y: y(part.yValues[i]) }))
-      if (part.kind === 'line') return { transform, d: linePath(points) }
-      const { r, fill, name, labels, texts } = part
-      return {
-        transform,
-        html: points
-          .map((point, i) => drawPoint({ ...point, reachX: r, reachY: r, name, label: labels[i], value: texts[i] }, r, fill))
-          .join(''),
-      }
+    case 'line':
+      return { transform, d: linePath(computeLine(part.xValues, part.yValues, width, height, part).points) }
+    case 'area': {
+      const { path, fade } = computeLineArea(computeLine(part.xValues, part.yValues, width, height, part))
+      const stops = fade.map(({ offset, solid }) =>
+        element('stop', {
+          class: solid ? c.areaStart : undefined,
+          offset,
+          'stop-color': part.color,
+          'stop-opacity': solid ? undefined : 0,
+        }),
+      )
+      const gradient = element('linearGradient', { id: part.id, x1: 0, y1: 0, x2: 0, y2: 1 }, stops.join(''))
+      return { transform, html: element('defs', {}, gradient) + element('path', { d: path, fill: `url(#${part.id})` }) }
+    }
+    case 'circles': {
+      const { xValues, yValues, r, fill, name, labels, texts } = part
+      const { points } = computeLine(xValues, yValues, width, height, part)
+      const marks = points.map((point, i) => ({ ...point, reachX: r, reachY: r, name, label: labels[i], value: texts[i] }))
+      return { transform, html: drawPoints(marks, r, fill) }
     }
     case 'histogram': {
       const { bars, ranges, counts, ...ticks } = layoutHistogram(part.bins, width, height, { thin: true })
@@ -182,11 +206,11 @@ export function drawPart(part: ChartPart, stretch: Stretch = NO_STRETCH): { tran
     case 'scatter': {
       const { xValues, yValues, r, fill, labels, texts } = part
       const { points, ...ticks } = computeScatter(xValues, yValues, width, height, { thin: true })
-      const marks = points.map((point, i) => drawPoint({ ...point, reachX: r, reachY: r, label: labels?.[i], value: texts[i] }, r, fill))
-      return { transform, html: drawPlot(ticks, { width, height }, marks.join('')) }
+      const marks = points.map((point, i) => ({ ...point, reachX: r, reachY: r, label: labels?.[i], value: texts[i] }))
+      return { transform, html: drawPlot(ticks, { width, height }, drawPoints(marks, r, fill)) }
     }
     case 'pie': {
-      const { cx, cy, radius, slices, centers, empty } = computePie(part.values, width, height)
+      const { slices, centers, empty, whole } = computePie(part.values, width, height, part.holeRadius, part)
       const palette = part.colors ?? SERIES_COLORS
       const drawn = slices.map((d, i) =>
         element('path', {
@@ -196,7 +220,7 @@ export function drawPart(part: ChartPart, stretch: Stretch = NO_STRETCH): { tran
           ...markAttributes({ ...centers[i], reachX: 0, reachY: 0, label: part.labels?.[i], value: part.texts[i] }),
         }),
       )
-      return { transform, html: (empty ? element('circle', { class: c.empty, cx, cy, r: radius }) : '') + drawn.join('') }
+      return { transform, html: (empty ? element('path', { class: c.empty, d: whole }) : '') + drawn.join('') }
     }
   }
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+import 'package:refraction_ui/src/internal/field_frame.dart';
 import 'package:refraction_ui/src/internal/shortcut_rows.dart';
 
 import 'opened.dart';
@@ -122,9 +123,8 @@ void main() {
     double scale = 1,
   }) => MaterialApp(
     builder: (context, app) => MediaQuery(
-      data: MediaQuery.of(
-        context,
-      ).copyWith(textScaler: TextScaler.linear(scale)),
+      data: MediaQuery.of(context)
+          .copyWith(textScaler: TextScaler.linear(scale)),
       child: Directionality(
         textDirection: direction,
         child: RefractionTheme(
@@ -281,7 +281,7 @@ void main() {
       }
       await press(tester, LogicalKeyboardKey.slash, holding: [main]);
       expect(dialog, findsOneWidget);
-      await tester.tap(find.text('Close'));
+      await tester.tap(find.byIcon(Icons.close));
       await tester.pumpAndSettle();
       expect(dialog, findsNothing);
     }
@@ -343,6 +343,75 @@ void main() {
     await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
     expect(dialog, findsNothing);
+  });
+
+  testWidgets('it is as high as its list, and says when it opens and closes', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1000, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final opened = <bool>[];
+    await tester.pumpWidget(
+      app(
+        RefractionShortcutsDialog(
+          shortcuts: const [
+            RefractionShortcutEntry(keys: ['Mod', 'K'], description: 'Search'),
+          ],
+          onOpenChanged: opened.add,
+          child: const Focus(autofocus: true, child: Text('canvas')),
+        ),
+      ),
+    );
+    await tester.pump();
+    await question(tester);
+    expect(opened, [true]);
+    final box = tester.getRect(find.byType(CustomScrollView));
+    expect(box.width, closeTo(672, 2));
+    // Its top is where it is however much it lists.
+    expect(box.top, closeTo(60, 2));
+    expect(box.height, lessThan(400));
+    expect(
+      tester
+          .getSize(
+            find
+                .ancestor(
+                  of: find.byType(TextField),
+                  matching: find.byType(FieldFrame),
+                )
+                .first,
+          )
+          .height,
+      44,
+    );
+    await tester.enterText(find.byType(TextField), 'zzz');
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.byType(CustomScrollView)).top, box.top);
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+    expect(opened, [true, false]);
+  });
+
+  testWidgets('it lists the shortcuts that are listened for', (tester) async {
+    await tester.pumpWidget(
+      app(
+        RefractionShortcutListener(
+          keys: const ['Mod', 'J'],
+          description: 'Jump',
+          onTrigger: () {},
+          child: Opened(
+            (context) => RefractionShortcutsDialog.show(
+              context,
+              shortcuts: _shortcuts,
+              includeRegistered: true,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Jump'), findsOneWidget);
+    expect(find.text('Bold'), findsOneWidget);
   });
 
   testWidgets('headings can be put in an order', (tester) async {

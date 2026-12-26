@@ -9,7 +9,7 @@ const numberedStepsProps = [
   {
     name: 'items',
     type: 'NumberedStepItem[]',
-    description: 'The steps in their order, each with a `title` and a `body`.',
+    description: 'The steps in their order, each with a `title` and a `body`: text, or in React any element.',
   },
   {
     name: 'as',

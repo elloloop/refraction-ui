@@ -133,6 +133,11 @@ describe('createBreadcrumbs - edge cases', () => {
     expect(api.items[api.items.length - 1].label).toBe('C')
   })
 
+  it('maxItems=1 keeps the first step and the current page', () => {
+    const { items } = createBreadcrumbs({ pathname: '/a/b/c', maxItems: 1 })
+    expect(items.map(({ label }) => label)).toEqual(['Home', '...', 'C'])
+  })
+
   it('maxItems equal to items length does not truncate', () => {
     const api = createBreadcrumbs({ pathname: '/a/b', maxItems: 3 })
     // Home + A + B = 3, same as maxItems

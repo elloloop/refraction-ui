@@ -3,7 +3,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@r
 /** What the components page shows for Accordion: three questions, one answered. */
 export default function Preview() {
   return (
-    <Accordion type="single" collapsible defaultValue="cancel" className="max-w-60">
+    <Accordion defaultValue="cancel" className="max-w-60">
       <AccordionItem value="cancel">
         <AccordionTrigger className="py-3">Can I cancel?</AccordionTrigger>
         <AccordionContent>Yes, at any time. Nothing is charged after that.</AccordionContent>

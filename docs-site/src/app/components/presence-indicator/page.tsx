@@ -8,7 +8,7 @@ const presenceProps = [
   { name: 'showLabel', type: 'boolean', default: 'false', description: 'Shows the status in words beside the dot. Without it, only a screen reader says them.' },
   { name: 'label', type: 'string', description: 'Your own words for the status, such as “In a meeting”.' },
   { name: 'size', type: "'sm' | 'md' | 'lg'", default: "'md'", description: 'Size of the dot.' },
-  { name: 'className', type: 'string', description: 'Additional CSS classes.' },
+  { name: 'className', type: 'string', description: 'Additional CSS classes. The other attributes of a `span` are passed on too.' },
 ]
 
 const usageCode = `import { PresenceIndicator } from '@refraction-ui/react'

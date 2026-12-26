@@ -5,7 +5,9 @@ import type { TokenContract } from '@refraction-ui/shared'
 export const animatedTextTokens: TokenContract = {
   name: 'animated-text',
   tokens: {
-    fg: { variable: '--rfr-animated-text-fg', fallback: 'inherit', description: 'The word that changes' },
+    fg: { variable: '--rfr-animated-text-fg', fallback: 'inherit', description: 'The word that changes, and a text that comes in' },
+    curve: { variable: '--rfr-animated-text-curve', fallback: 'ease-out', description: 'Pace of a text that comes in, from its start to its end' },
+    'slide-distance': { variable: '--rfr-animated-text-slide-distance', fallback: '50%', description: 'How far below its place a text that slides up starts. A percentage is one of its height' },
     'cursor-fg': { variable: '--rfr-animated-text-cursor-fg', fallback: 'currentColor', description: 'Cursor of the typewriter' },
     'cursor-width': { variable: '--rfr-animated-text-cursor-width', fallback: 'max(1px,0.08em)', description: 'Its width' },
     'cursor-gap': { variable: '--rfr-animated-text-cursor-gap', fallback: '0.06em', description: 'Room between the last letter and the cursor' },
@@ -25,6 +27,20 @@ export const animatedTextVariants = cva({
   },
   defaultVariants: {
     state: 'idle',
+  },
+})
+
+/** A text that comes in once. The adapters give it its duration. */
+export const animatedTextEnterVariants = cva({
+  base: 'inline-block text-[color:var(--rfr-animated-text-fg,inherit)] [animation-timing-function:var(--rfr-animated-text-curve,ease-out)] [animation-fill-mode:backwards] motion-reduce:[animation-name:none]',
+  variants: {
+    type: {
+      fade: '[animation-name:rfr-animated-text-fade]',
+      'slide-up': '[animation-name:rfr-animated-text-slide-up]',
+    },
+  },
+  defaultVariants: {
+    type: 'fade',
   },
 })
 
@@ -52,8 +68,11 @@ export const typewriterVariants = cva({
  */
 export const typewriterRestClass = 'invisible'
 
-/**
- * The blink, shipped with the library so that an app needs no global CSS for
- * it; the adapters render it with the typewriter.
- */
+/** The blink of the cursor. */
 export const typewriterStyles = '@keyframes rfr-typewriter-blink{50%{opacity:0}}'
+
+/**
+ * Every motion of animated text, shipped with the library so that an app needs
+ * no global CSS for them; the adapters render it beside the text.
+ */
+export const animatedTextStyles = `${typewriterStyles}@keyframes rfr-animated-text-fade{from{opacity:0}}@keyframes rfr-animated-text-slide-up{from{opacity:0;transform:translateY(var(--rfr-animated-text-slide-distance,50%))}}`

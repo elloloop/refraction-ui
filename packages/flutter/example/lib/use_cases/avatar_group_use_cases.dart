@@ -52,3 +52,38 @@ Widget avatarGroupManyAvatarsUseCase(BuildContext context) {
     ],
   );
 }
+
+@widgetbook.UseCase(
+  name: 'Presence and Everyone Else',
+  type: RefractionAvatarGroup,
+)
+Widget avatarGroupPresenceUseCase(BuildContext context) => Column(
+  mainAxisSize: MainAxisSize.min,
+  spacing: 16,
+  children: [
+    for (final size in RefractionAvatarSize.values)
+      RefractionAvatarGroup(
+        sizeName: size,
+        semanticLabel: 'Guests',
+        onOverflowPressed: (_) {},
+        avatars: const [
+          RefractionAvatar(
+            fallbackText: 'Ada Lovelace',
+            presence: RefractionPresenceStatus.online,
+          ),
+          RefractionAvatar(
+            fallbackText: 'Support team',
+            icon: Icon(Icons.groups_outlined),
+            shape: RefractionAvatarShape.square,
+            presence: RefractionPresenceStatus.away,
+          ),
+          RefractionAvatar(
+            fallbackText: 'Grace Hopper',
+            presence: RefractionPresenceStatus.dnd,
+          ),
+          RefractionAvatar(fallbackText: 'Alan Turing'),
+          RefractionAvatar(fallbackText: 'Edsger Dijkstra'),
+        ],
+      ),
+  ],
+);

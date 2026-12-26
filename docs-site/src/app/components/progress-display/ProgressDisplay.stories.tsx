@@ -36,6 +36,10 @@ export const ProgressBarSizes = {
   ),
 }
 
+export const Circles = {
+  render: () => <ProgressDisplayExamples section="circles" />,
+}
+
 export const Badges = {
   render: () => (
     <BadgeDisplay
@@ -94,6 +98,17 @@ export const Everything = {
           <ProgressBar value={90} size="lg" aria-label="Large" />
           <ProgressBar value={0} aria-label="Empty" />
           <ProgressBar value={100} aria-label="Full" />
+          <ProgressBar value={60} label="With a label" />
+        </div>
+      </Case>
+      <Case title="Circles: small, medium, large, empty, almost full, full">
+        <div className="flex flex-wrap items-end gap-6">
+          <ProgressBar type="circular" value={45} size="sm" label="Small" />
+          <ProgressBar type="circular" value={60} label="Medium" />
+          <ProgressBar type="circular" value={90} size="lg" label="Large" />
+          <ProgressBar type="circular" value={0} aria-label="Empty" />
+          <ProgressBar type="circular" value={99} aria-label="Almost full" />
+          <ProgressBar type="circular" value={100} aria-label="Full" />
         </div>
       </Case>
       <Case title="Badges, unlocked and locked">
@@ -126,6 +141,8 @@ export const Branded = {
           '--rfr-progress-display-bar-bg': 'hsl(var(--foreground))',
           '--rfr-progress-display-bar-radius': '0px',
           '--rfr-progress-display-bar-height': '2px',
+          '--rfr-progress-display-circle-stroke-width': '2px',
+          '--rfr-progress-display-label-font-weight': '400',
           '--rfr-progress-display-badge-radius': '0px',
           '--rfr-progress-display-badge-shadow': 'none',
           '--rfr-progress-display-badge-border': 'hsl(var(--foreground))',
@@ -139,7 +156,8 @@ export const Branded = {
           { label: 'Revenue', value: '$12.4k' },
         ]}
       />
-      <ProgressBar value={60} aria-label="Course" />
+      <ProgressBar value={60} label="Course" />
+      <ProgressBar type="circular" value={60} label="Course" />
       <BadgeDisplay badges={badges.slice(1, 4)} />
     </div>
   ),

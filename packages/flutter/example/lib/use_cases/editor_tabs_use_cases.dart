@@ -2,15 +2,48 @@ import 'package:flutter/material.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
-// Exporting types directly needed for cases
-
 @widgetbook.UseCase(name: 'Default', type: RefractionEditorTabs)
 Widget defaultEditorTabsUseCase(BuildContext context) {
   return const _EditorTabsDemo();
 }
 
+/// The line of the open file along the bottom, and round tabs without lines.
+@widgetbook.UseCase(name: 'Its own look', type: RefractionEditorTabs)
+Widget ownLookEditorTabsUseCase(BuildContext context) {
+  final colors = context.refractionTheme.colors;
+  return SingleChildScrollView(
+    child: Column(
+      children: [
+        _EditorTabsDemo(
+          style: RefractionEditorTabsStyle(
+            height: 30,
+            background: colors.background,
+            hoverBackground: colors.muted,
+            selectedLineWidth: -2,
+          ),
+        ),
+        _EditorTabsDemo(
+          style: RefractionEditorTabsStyle(
+            height: 44,
+            borderWidth: 0,
+            selectedLineWidth: 0,
+            tabPadding: 16,
+            tabBorderRadius: const BorderRadius.vertical(
+              top: Radius.circular(12),
+            ),
+            closeBorderRadius: BorderRadius.circular(10),
+            dotColor: colors.primary,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
 class _EditorTabsDemo extends StatefulWidget {
-  const _EditorTabsDemo();
+  const _EditorTabsDemo({this.style});
+
+  final RefractionEditorTabsStyle? style;
 
   @override
   State<_EditorTabsDemo> createState() => _EditorTabsDemoState();
@@ -56,6 +89,8 @@ class _EditorTabsDemoState extends State<_EditorTabsDemo> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           RefractionEditorTabs(
+            semanticLabel: 'Open files',
+            style: widget.style,
             tabs: _tabs,
             activeId: _activeId,
             onSelect: (id) {

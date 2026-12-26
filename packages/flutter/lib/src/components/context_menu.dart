@@ -1,9 +1,11 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../internal/focus_ring.dart';
 import '../internal/menu_host.dart';
 import '../internal/menu_look.dart';
+import '../internal/touch_hold.dart';
 import '../theme/refraction_theme.dart';
 import 'dropdown_menu.dart';
 
@@ -20,8 +22,8 @@ Widget _checkable({
   ),
 );
 
-/// An action of a [RefractionContextMenu] with a tone or an indent, for what
-/// [RefractionDropdownItem] does not say.
+/// An action of a [RefractionContextMenu], the same as a
+/// [RefractionDropdownItem].
 ///
 /// ```dart
 /// RefractionContextMenuItem(
@@ -117,7 +119,9 @@ class RefractionContextMenuCheckboxItem extends RefractionDropdownEntry
       checked: checked,
       child: MenuButtonRow(
         label: label,
-        icon: checked ? const Icon(Icons.check) : const SizedBox.shrink(),
+        icon: checked
+            ? const MenuIndicator(Icons.check)
+            : const SizedBox.shrink(),
         shortcut: shortcut,
         onPressed: disabled || onChanged == null
             ? null
@@ -152,6 +156,9 @@ class RefractionContextMenuRadioItem<T> extends RefractionDropdownEntry
   /// Called with [value] when the row is chosen.
   final ValueChanged<T>? onChanged;
 
+  /// The keys that do the same, as text.
+  final String? shortcut;
+
   /// Whether it cannot be chosen.
   final bool disabled;
 
@@ -161,6 +168,7 @@ class RefractionContextMenuRadioItem<T> extends RefractionDropdownEntry
     required this.value,
     required this.groupValue,
     required this.onChanged,
+    this.shortcut,
     this.disabled = false,
   });
 
@@ -172,8 +180,9 @@ class RefractionContextMenuRadioItem<T> extends RefractionDropdownEntry
       child: MenuButtonRow(
         label: label,
         icon: value == groupValue
-            ? const Icon(Icons.circle, size: 8)
+            ? const MenuIndicator(Icons.circle, size: 8)
             : const SizedBox.shrink(),
+        shortcut: shortcut,
         onPressed: disabled || onChanged == null
             ? null
             : () => onChanged!(value),
@@ -223,8 +232,13 @@ class RefractionContextMenu extends StatefulWidget {
   /// [child] already holds something that does.
   final bool focusable;
 
-  /// The least width of the menu.
-  final double width;
+  /// The least width of the menu. By default it is that of the menu style, or
+  /// 160 pixels.
+  final double? width;
+
+  /// How long a finger or a pen rests before the menu opens. 500 milliseconds
+  /// by default.
+  final Duration longPressDelay;
 
   /// What a screen reader calls opening the menu.
   final String openMenuHint;
@@ -243,11 +257,12 @@ class RefractionContextMenu extends StatefulWidget {
     required this.items,
     this.enabled = true,
     this.focusable = true,
-    this.width = 200,
+    this.width,
+    this.longPressDelay = kLongPressTimeout,
     this.openMenuHint = 'Open menu',
     this.onOpenChanged,
     this.style,
-  }) : assert(width > 0, 'width must be more than 0');
+  }) : assert(width == null || width > 0, 'width must be more than 0');
 
   @override
   State<RefractionContextMenu> createState() => _RefractionContextMenuState();
@@ -324,16 +339,9 @@ class _RefractionContextMenuState extends State<RefractionContextMenu> {
         onSecondaryTapUp: enabled
             ? (details) => _openAt(details.localPosition)
             : null,
-        child: GestureDetector(
-          excludeFromSemantics: true,
-          supportedDevices: const {
-            PointerDeviceKind.touch,
-            PointerDeviceKind.stylus,
-            PointerDeviceKind.invertedStylus,
-          },
-          onLongPressStart: enabled
-              ? (details) => _openAt(details.localPosition)
-              : null,
+        child: TouchHold(
+          delay: widget.longPressDelay,
+          onHeld: enabled ? _openAt : null,
           child: widget.child,
         ),
       ),
@@ -378,7 +386,7 @@ class _RefractionContextMenuState extends State<RefractionContextMenu> {
             top: _point.dy,
             child: MenuAnchor(
               controller: _menu.controller,
-              style: look.menuStyle(widget.width),
+              style: look.menuStyle(widget.width ?? look.width),
               // The surface draws its own shadow, outside of its box.
               clipBehavior: Clip.none,
               childFocusNode: _menuFocus,

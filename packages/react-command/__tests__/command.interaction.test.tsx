@@ -3,7 +3,15 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import * as React from 'react'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { Command, CommandGroup, CommandInput, CommandList, CommandEmpty, CommandItem } from '../src/command.js'
+import {
+  Command,
+  CommandGroup,
+  CommandInput,
+  CommandList,
+  CommandEmpty,
+  CommandItem,
+  CommandShortcut,
+} from '../src/command.js'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
@@ -35,11 +43,16 @@ function type(value: string) {
   })
 }
 
-function key(k: string) {
+function key(k: string, init: KeyboardEventInit = {}) {
+  const event = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...init })
   act(() => {
-    input().dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }))
+    input().dispatchEvent(event)
   })
+  return event
 }
+
+/** What a screen reader is told outside of the palette. */
+const said = () => [...document.querySelectorAll('body > [role="status"]')].map((region) => region.textContent).join()
 
 function Palette({ onSelect }: { onSelect: (v: string) => void }) {
   return (
@@ -177,6 +190,68 @@ describe('Command interaction', () => {
     } finally {
       delete (Element.prototype as Partial<Element>).scrollIntoView
     }
+  })
+
+  it('leaves the field the keys that select, jump or compose', () => {
+    const onSelect = vi.fn()
+    render(<Palette onSelect={onSelect} />)
+    for (const init of [{ shiftKey: true }, { altKey: true }, { isComposing: true }]) {
+      expect(key('ArrowDown', init).defaultPrevented).toBe(false)
+      expect(key('Enter', init).defaultPrevented).toBe(false)
+    }
+    expect(options()[0].getAttribute('aria-selected')).toBe('true')
+    expect(onSelect).not.toHaveBeenCalled()
+  })
+
+  it('takes Escape only when somebody is told of it', () => {
+    const onOpenChange = vi.fn()
+    render(<Command><CommandInput /></Command>)
+    expect(key('Escape').defaultPrevented).toBe(false)
+    render(<Command onOpenChange={onOpenChange}><CommandInput /></Command>)
+    expect(key('Escape', { isComposing: true }).defaultPrevented).toBe(false)
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(key('Escape').defaultPrevented).toBe(true)
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  it('tells a screen reader that a search found nothing, unless the page does', () => {
+    render(<Palette onSelect={() => {}} />)
+    expect(said()).toBe('')
+    type('zzz')
+    expect(said()).toBe('No results')
+    type('')
+    expect(said()).toBe('')
+
+    render(
+      <Command>
+        <CommandInput />
+        <CommandList>
+          <CommandEmpty aria-live="off">No results</CommandEmpty>
+          <CommandItem>Open</CommandItem>
+        </CommandList>
+      </Command>,
+    )
+    type('zzz')
+    expect(empty()).toBe(true)
+    expect(said()).toBe('')
+  })
+
+  it('has a hint in its field, and room for the keys of a row', () => {
+    render(
+      <Command>
+        <CommandInput />
+        <CommandList>
+          <CommandItem value="open">
+            Open <CommandShortcut className="own">⌘O</CommandShortcut>
+          </CommandItem>
+        </CommandList>
+      </Command>,
+    )
+    expect(input().placeholder).toBe('Type a command or search...')
+    const keys = options()[0].querySelector('span')!
+    expect(keys.textContent).toBe('⌘O')
+    expect(keys.classList.contains('ms-auto')).toBe(true)
+    expect(keys.classList.contains('own')).toBe(true)
   })
 
   it('says when a search is on, so a group without matches can leave with its heading', () => {

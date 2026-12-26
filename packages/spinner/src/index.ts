@@ -1,6 +1,6 @@
 export {
   createSpinner,
-  SPINNER_ARC,
+  SPINNER_DASH,
   type SpinnerSize,
   type SpinnerProps,
   type SpinnerAPI,

@@ -34,6 +34,17 @@ const itemProps = [
   { name: 'onSelect', type: '() => void', description: 'Called when the item is chosen, by click, Enter or Space. The menu then closes.' },
   { name: 'variant', type: "'default' | 'destructive'", default: "'default'", description: 'Tone. Use destructive for irreversible actions, and say so in the label.' },
   { name: 'disabled', type: 'boolean', default: 'false', description: 'The item cannot be chosen, and the arrow keys pass over it.' },
+  { name: 'inset', type: 'boolean', default: 'false', description: 'Indents the text to line up with rows that have an icon or a check. A DropdownMenuLabel takes it too.' },
+  { name: 'textValue', type: 'string', description: 'What typing finds the item by, in place of the text it shows.' },
+]
+
+const choiceProps = [
+  { name: 'DropdownMenuGroup', type: 'div', description: 'Rows that belong together. Name it with aria-label, or aria-labelledby and the id of its label.' },
+  { name: 'DropdownMenuShortcut', type: 'span', description: 'The keys that do the same, at the end of a row.' },
+  { name: 'DropdownMenuCheckboxItem', type: 'checked, onCheckedChange', description: 'A row that is on or off. React only.' },
+  { name: 'DropdownMenuRadioGroup', type: 'value, onValueChange', description: 'Rows of which one is chosen. React only.' },
+  { name: 'DropdownMenuRadioItem', type: 'value', description: 'One of the rows of a DropdownMenuRadioGroup. React only.' },
+  { name: 'DropdownMenuSub', type: 'div', description: 'A menu inside the menu, made of a DropdownMenuSubTrigger and a DropdownMenuSubContent. React only.' },
 ]
 
 const usageCode = `import {
@@ -122,6 +133,11 @@ const brandCode = `/* Once for the whole app: every menu, palette and list follo
 :root {
   --rfr-dropdown-menu-destructive-fg: hsl(var(--foreground));
   --rfr-dropdown-menu-destructive-bg-active: hsl(var(--foreground) / 0.1);
+}
+
+/* And the check or dot of a chosen row has one. */
+:root {
+  --rfr-dropdown-menu-indicator-fg: hsl(var(--primary));
 }`
 
 export default function DropdownMenuPage() {
@@ -133,8 +149,8 @@ export default function DropdownMenuPage() {
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Dropdown Menu</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          Actions that wait behind a button until they are needed, with headings, lines between groups, icons and
-          shortcuts.
+          Actions that wait behind a button until they are needed, with headings, lines between groups, icons,
+          shortcuts, checks and submenus.
         </p>
       </div>
 
@@ -144,6 +160,14 @@ export default function DropdownMenuPage() {
           An account menu that starts at its button, and the actions of a document, which end at theirs.
         </p>
         <DropdownMenuExamples section="basic" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Choices and submenus</h2>
+        <p className="text-sm text-muted-foreground">
+          What a page shows, one choice of a few, and a menu inside the menu.
+        </p>
+        <DropdownMenuExamples section="choices" />
       </section>
 
       <section className="space-y-3">
@@ -162,7 +186,7 @@ export default function DropdownMenuPage() {
           Surface, rows, headings and shortcuts are custom properties, shared by every menu: this one, the context menu,
           the command palette and the lists of select and combobox. Each one left out follows the theme;{' '}
           <code className="text-xs bg-muted px-1 rounded-sm">menuTokens</code> lists them all, and{' '}
-          <code className="text-xs bg-muted px-1 rounded-sm">dropdownMenuTokens</code> adds the two of a destructive item.
+          <code className="text-xs bg-muted px-1 rounded-sm">dropdownMenuTokens</code> adds those of a destructive item and of a check.
         </p>
         <CodeBlock code={brandCode} language="css" />
       </section>
@@ -170,7 +194,12 @@ export default function DropdownMenuPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Accessibility</h2>
         <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
-          <li>Opening moves the focus to the first item. The arrow keys, Home and End move it, and pass over disabled items.</li>
+          <li>
+            Opening with a key moves the focus to the first item, opening with a pointer to the menu, so no item looks
+            chosen yet. The arrow keys, Home and End move it, and pass over disabled items.
+          </li>
+          <li>Typing the first letters of an item moves to it.</li>
+          <li>The arrow that points away from the menu opens a submenu, the other one closes it. Both turn round where the text runs from right to left.</li>
           <li>Enter or Space chooses. Escape closes the menu, and the focus returns to the button.</li>
           <li>
             Give a button that shows only an icon an{' '}
@@ -199,6 +228,11 @@ export default function DropdownMenuPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">DropdownMenuItem props</h2>
         <PropsTable props={itemProps} />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">The other parts</h2>
+        <PropsTable props={choiceProps} />
       </section>
     </div>
   )

@@ -223,6 +223,96 @@ void main() {
     expect(find.text('Mastered'), findsNothing);
   });
 
+  testWidgets('the states, the legend and the buttons speak your words', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      buildTestApp(
+        RefractionGraphView(nodes: nodes, edges: edges, showLegend: true),
+      ),
+    );
+    expect(find.bySemanticsLabel('Knowledge graph'), findsOneWidget);
+    expect(find.bySemanticsLabel('Graph legend'), findsOneWidget);
+
+    await tester.pumpWidget(
+      buildTestApp(
+        RefractionGraphView(
+          nodes: nodes,
+          edges: edges,
+          showLegend: true,
+          semanticLabel: 'Wissen',
+          labels: const RefractionGraphViewLabels(
+            mastered: 'Gemeistert',
+            inProgress: 'In Arbeit',
+            legend: 'Legende',
+            zoomIn: 'Vergrößern',
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Gemeistert'), findsOneWidget);
+    expect(find.text('In Arbeit'), findsOneWidget);
+    expect(find.text('Mastered'), findsNothing);
+    for (final name in ['Wissen', 'Legende', 'Vergrößern', 'Zoom out']) {
+      expect(find.bySemanticsLabel(name), findsOneWidget, reason: name);
+    }
+    expect(
+      tester.getSemantics(find.text('Node A')),
+      isSemantics(label: 'Node A', value: 'Gemeistert'),
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('in a page that scrolls it is 320 high, or what a style says', (
+    tester,
+  ) async {
+    Future<double> height([RefractionGraphViewStyle? style]) async {
+      await tester.pumpWidget(
+        buildTestApp(
+          SingleChildScrollView(
+            child: RefractionGraphView(
+              nodes: nodes,
+              edges: edges,
+              style: style,
+            ),
+          ),
+        ),
+      );
+      return tester.getSize(find.byType(RefractionGraphView)).height;
+    }
+
+    expect(await height(), 320);
+    expect(await height(const RefractionGraphViewStyle(height: 200)), 200);
+  });
+
+  testWidgets('a style can say how long a node takes to change', (
+    tester,
+  ) async {
+    Future<Duration> duration([RefractionGraphViewStyle? style]) async {
+      await tester.pumpWidget(
+        buildTestApp(
+          RefractionGraphView(nodes: nodes, edges: edges, style: style),
+        ),
+      );
+      return tester
+          .widget<AnimatedContainer>(
+            find.ancestor(
+              of: find.text('Node A'),
+              matching: find.byType(AnimatedContainer),
+            ),
+          )
+          .duration;
+    }
+
+    expect(await duration(), RefractionThemeData.minimalLight().motionDuration);
+    const quick = Duration(milliseconds: 40);
+    expect(
+      await duration(const RefractionGraphViewStyle(duration: quick)),
+      quick,
+    );
+  });
+
   testWidgets('a style beats the theme style, which beats the tokens', (
     tester,
   ) async {

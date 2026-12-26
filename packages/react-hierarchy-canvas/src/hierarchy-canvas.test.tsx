@@ -26,6 +26,20 @@ describe('HierarchyCanvas', () => {
     expect(draw()).toContain('focus-visible:[outline:2px')
     expect(draw(-1)).toContain('tabindex="-1"')
   })
+  it('says the level after each card, in the words it is given', () => {
+    const draw = (levelLabel?: (level: number) => string) =>
+      renderToString(<HierarchyCanvas items={items} renderItem={(id) => id} levelLabel={levelLabel} />)
+    expect(draw()).toContain('root<span class="sr-only">Level 1</span>')
+    expect(draw()).toContain('child<span class="sr-only">Level 2</span>')
+    expect(draw((level) => `Ebene ${level}`)).toContain('Ebene 2')
+  })
+  it('places its cards from the side where a line starts, lines and scale with them', () => {
+    const html = renderToString(<HierarchyCanvas items={items} orientation="horizontal" scale={2} renderItem={(id) => id} />)
+    expect(html).toContain('inset-inline-start:24px')
+    expect(html).not.toMatch(/[;"]left:/)
+    expect(html).toContain('rtl:-scale-x-100')
+    expect(html).toContain('rtl:origin-top-right')
+  })
   it('accepts empty forests and rejects invalid scale', () => {
     expect(renderToString(<HierarchyCanvas items={[]} orientation="vertical" renderItem={() => null} />)).not.toContain('<path ')
     for (const scale of [0, -1, Infinity, NaN]) {

@@ -1,5 +1,6 @@
 import * as React from 'react'
 import {
+  ADAPTIVE_TAB_NAV_LABEL,
   adaptiveTabNavCountSlotVariants,
   adaptiveTabNavCountVariants,
   adaptiveTabNavIconClass,
@@ -27,20 +28,38 @@ export interface AdaptiveTabNavProps<Id extends string = string>
    * router can keep the page alive instead of reloading it.
    */
   onSelect: (id: Id) => void
+  /**
+   * Whether it is the bar at the bottom of the screen. Left out, the window
+   * decides: it is below 768px.
+   */
+  docked?: boolean
 }
 
+/** Who decides whether the nav is docked, in the words of its styles. */
+type Docked = 'auto' | 'true' | 'false'
+
 /** The count of a tab, for the top bar or for the docked one. Its tab says it. */
-function Count({ text, placement, icon }: { text: string | null; placement: 'inline' | 'corner'; icon: boolean }) {
+function Count({
+  text,
+  placement,
+  icon,
+  docked,
+}: {
+  text: string | null
+  placement: 'inline' | 'corner'
+  icon: boolean
+  docked: Docked
+}) {
   if (text === null) return null
   return (
-    <span aria-hidden="true" className={adaptiveTabNavCountSlotVariants({ placement, icon: icon ? 'true' : 'false' })}>
+    <span aria-hidden="true" className={adaptiveTabNavCountSlotVariants({ placement, icon: icon ? 'true' : 'false', docked })}>
       <span className={adaptiveTabNavCountVariants({ placement })}>{text}</span>
     </span>
   )
 }
 
 function AdaptiveTabNavInner<Id extends string>(
-  { items, active, onSelect, className, ...props }: AdaptiveTabNavProps<Id>,
+  { items, active, onSelect, docked, className, ...props }: AdaptiveTabNavProps<Id>,
   ref: React.ForwardedRef<HTMLElement>,
 ) {
   const api = createAdaptiveTabNav(items, active)
@@ -51,8 +70,15 @@ function AdaptiveTabNavInner<Id extends string>(
       { ids: api.duplicateIds },
     )
   }
+  const place: Docked = docked === undefined ? 'auto' : docked ? 'true' : 'false'
   return (
-    <nav ref={ref} data-slot="adaptive-tab-nav" className={cn(adaptiveTabNavVariants(), className)} {...props}>
+    <nav
+      ref={ref}
+      data-slot="adaptive-tab-nav"
+      aria-label={ADAPTIVE_TAB_NAV_LABEL}
+      className={cn(adaptiveTabNavVariants({ docked: place }), className)}
+      {...props}
+    >
       {items.map((item, index) => {
         const hasIcon = item.icon != null && item.icon !== false
         const count = api.countText(index)
@@ -60,20 +86,20 @@ function AdaptiveTabNavInner<Id extends string>(
           <button
             key={item.id}
             type="button"
-            className={adaptiveTabNavItemVariants({ active: index === api.activeIndex ? 'true' : 'false' })}
+            className={adaptiveTabNavItemVariants({ docked: place, active: index === api.activeIndex ? 'true' : 'false' })}
             {...api.itemAttributes(index)}
             onClick={() => onSelect(item.id)}
           >
             {hasIcon ? (
               <span aria-hidden="true" className={adaptiveTabNavIconClass}>
                 {item.icon}
-                <Count text={count} placement="corner" icon />
+                <Count text={count} placement="corner" icon docked={place} />
               </span>
             ) : null}
             <span className={adaptiveTabNavLabelClass} data-label={item.label}>
               {item.label}
             </span>
-            <Count text={count} placement="inline" icon={hasIcon} />
+            <Count text={count} placement="inline" icon={hasIcon} docked={place} />
           </button>
         )
       })}

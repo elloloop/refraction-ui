@@ -1,4 +1,10 @@
-import { computeLineChart, nextLineChartIndex, tooltipRoom, type LineChartSeries } from '@refraction-ui/line-chart'
+import {
+  computeLineChart,
+  lineChartIndexAt,
+  nextLineChartIndex,
+  tooltipRoom,
+  type LineChartSeries,
+} from '@refraction-ui/line-chart'
 import { drawLineChart } from './line-chart-svg.js'
 
 /** What the page hands to its script. What a number says is written there, as a function cannot be sent. */
@@ -11,7 +17,7 @@ export interface LineChartData {
   area: boolean
   /** What each tick says, by its value. */
   ticks: Record<string, string>
-  /** What the tooltip says for each value of each series. */
+  /** What the tooltip says for each label of each series. */
   values: string[][]
 }
 
@@ -36,14 +42,21 @@ export function initLineCharts() {
       room.hidden = active === null
       if (active === null) return
       title.textContent = data.labels[active]
-      values.forEach((value, i) => (value.textContent = data.values[i][active!] ?? '—'))
+      values.forEach((value, i) => (value.textContent = data.values[i][active!]))
       const { left, right, justifyContent } = tooltipRoom(geometry, active)
       Object.assign(room.style, { left: String(left), right: String(right), justifyContent })
+    }
+
+    // A finger does not leave the chart as a mouse does: it touches something else.
+    const letGo = (event: Event) => {
+      if (!root.contains(event.target as Node)) look(null)
     }
 
     function look(index: number | null) {
       if (index === active) return
       active = index
+      if (index === null) document.removeEventListener('pointerdown', letGo)
+      else document.addEventListener('pointerdown', letGo)
       draw()
     }
 
@@ -59,9 +72,17 @@ export function initLineCharts() {
       const column = (event.target as Element).closest('[data-index]')
       if (column) look(Number(column.getAttribute('data-index')))
     })
-    svg.addEventListener('pointerleave', () => look(null))
+    svg.addEventListener('pointermove', (event) => {
+      // A mouse is over one of the columns, and a finger stays with the one it came down on.
+      if (event.pointerType === 'mouse') return
+      const box = svg.getBoundingClientRect()
+      look(lineChartIndexAt(geometry, (event.clientX - box.left) * (box.width ? geometry.width / box.width : 1)))
+    })
+    svg.addEventListener('mouseleave', () => look(null))
     svg.addEventListener('blur', () => look(null))
     svg.addEventListener('keydown', (event) => {
+      // With one of these a key is the browser's: Alt and an arrow go back a page.
+      if (event.altKey || event.ctrlKey || event.metaKey) return
       const next = nextLineChartIndex(active, event.key, data.labels.length)
       if (next === active) return
       event.preventDefault()

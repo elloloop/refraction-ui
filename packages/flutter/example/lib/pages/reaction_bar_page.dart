@@ -15,7 +15,7 @@ class _ReactionBarPageState extends State<ReactionBarPage> {
       id: 'heart',
       icon: Text('❤️'),
       count: 4,
-      isActive: true,
+      userReacted: true,
     ),
     const RefractionReaction(id: 'laugh', icon: Text('😂'), count: 0),
     const RefractionReaction(id: 'rocket', icon: Text('🚀'), count: 1),
@@ -26,10 +26,10 @@ class _ReactionBarPageState extends State<ReactionBarPage> {
     setState(() {
       _reactions = _reactions.map((r) {
         if (r.id == id) {
-          final newIsActive = !r.isActive;
+          final mine = !r.userReacted;
           return r.copyWith(
-            isActive: newIsActive,
-            count: r.count + (newIsActive ? 1 : -1),
+            userReacted: mine,
+            count: r.count + (mine ? 1 : -1),
           );
         }
         return r;
@@ -44,7 +44,9 @@ class _ReactionBarPageState extends State<ReactionBarPage> {
       body: Center(
         child: RefractionReactionBar(
           reactions: _reactions,
-          onReactionTapped: _handleReaction,
+          onToggle: _handleReaction,
+          maxVisible: 4,
+          onAddReaction: (_) {},
         ),
       ),
     );

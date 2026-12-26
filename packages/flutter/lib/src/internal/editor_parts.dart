@@ -15,6 +15,16 @@ class EditorToolButton extends StatelessWidget {
   /// The icon. Defaults to the ghost button's own color.
   final Color? color;
 
+  /// The look of the button, which [color] is left out for.
+  final RefractionButtonStyle? style;
+
+  /// Whether the button is 32 by 32 with an icon of 16, and not 40 by 40 with
+  /// one of 18.
+  final bool small;
+
+  /// Whether its format is on, for a button that turns one on and off.
+  final bool? toggled;
+
   final VoidCallback onPressed;
 
   const EditorToolButton({
@@ -23,18 +33,28 @@ class EditorToolButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.color,
+    this.style,
+    this.small = false,
+    this.toggled,
   });
 
   @override
   Widget build(BuildContext context) => LabelTooltip(
     label: label,
-    child: RefractionButton(
-      variant: RefractionButtonVariant.ghost,
-      size: RefractionButtonSize.icon,
-      semanticLabel: label,
-      onPressed: onPressed,
-      style: color == null ? null : RefractionButtonStyle(foreground: color),
-      child: Icon(icon, size: 18),
+    child: MergeSemantics(
+      child: Semantics(
+        toggled: toggled,
+        child: RefractionButton(
+          variant: RefractionButtonVariant.ghost,
+          size: small ? RefractionButtonSize.iconSm : RefractionButtonSize.icon,
+          semanticLabel: label,
+          onPressed: onPressed,
+          style:
+              style ??
+              (color == null ? null : RefractionButtonStyle(foreground: color)),
+          child: Icon(icon, size: small ? 16 : 18),
+        ),
+      ),
     ),
   );
 }

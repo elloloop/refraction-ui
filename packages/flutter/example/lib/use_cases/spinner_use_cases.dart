@@ -8,9 +8,10 @@ Widget spinnerSizes(BuildContext context) => const Center(
     mainAxisSize: MainAxisSize.min,
     spacing: 24,
     children: [
-      RefractionSpinner(size: 16),
+      RefractionSpinner(sizeName: RefractionSpinnerSize.sm),
       RefractionSpinner(),
-      RefractionSpinner(size: 40),
+      RefractionSpinner(sizeName: RefractionSpinnerSize.lg),
+      RefractionSpinner(size: 56),
     ],
   ),
 );
@@ -24,12 +25,32 @@ Widget spinnerBesideWords(BuildContext context) {
       spacing: 8,
       children: [
         // The words say it already.
-        RefractionSpinner(size: 16, label: '', color: colors.primaryText),
+        RefractionSpinner(
+          sizeName: RefractionSpinnerSize.sm,
+          label: '',
+          color: colors.primaryText,
+        ),
         Text(
           'Checking your card',
           style: TextStyle(color: colors.mutedForeground),
         ),
       ],
+    ),
+  );
+}
+
+@widgetbook.UseCase(name: 'Branded', type: RefractionSpinner)
+Widget spinnerBranded(BuildContext context) {
+  final colors = context.refractionColors;
+  return Center(
+    child: RefractionSpinner(
+      sizeName: RefractionSpinnerSize.lg,
+      style: RefractionSpinnerStyle(
+        color: colors.primaryText,
+        trackColor: colors.accent,
+        strokeWidth: 4,
+        duration: const Duration(milliseconds: 1600),
+      ),
     ),
   );
 }

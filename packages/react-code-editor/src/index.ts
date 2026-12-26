@@ -5,6 +5,7 @@ export {
   type CodeEditorAPI,
   type CodeEditorState,
   type CodeEditorTheme,
+  type CodeEditorSize,
   codeEditorVariants,
   codeEditorHeaderStyles,
   codeEditorActionsStyles,

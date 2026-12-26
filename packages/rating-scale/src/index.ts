@@ -2,6 +2,7 @@ export {
   createRatingScale,
   resolveRatingPoints,
   getNextRatingIndex,
+  moveRating,
   type RatingScaleSize,
   type RatingScalePoint,
   type RatingScaleProps,

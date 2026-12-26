@@ -1,10 +1,11 @@
 ---
 /**
- * Line — line/area chart path, server-rendered as an SVG <path>.
+ * Line — line/area chart path, server-rendered as an SVG <path>, with a wash
+ * under it for `area`.
  * Accepts pre-computed x/y value arrays.
  */
 import { chartsClasses, DEFAULT_SERIES_COLOR } from '@refraction-ui/charts'
-import { cn } from '@refraction-ui/shared'
+import { cn, generateId } from '@refraction-ui/shared'
 import { drawPart, type ChartPart } from './charts-svg.js'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
@@ -17,7 +18,12 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   /** Bounded height of the chart area */
   boundedHeight: number
   /**
-   * The least and the greatest value of the plot; those of the data by default.
+   * The least and the greatest value across the plot; those of the data by
+   * default. Set it where the data covers only a part of the axis.
+   */
+  xDomain?: [number, number]
+  /**
+   * The least and the greatest value up the plot; those of the data by default.
    * Set it to end the axis on a round number, or for two series on one scale.
    */
   yDomain?: [number, number]
@@ -25,6 +31,11 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   stroke?: string
   /** Stroke width (default 2) */
   strokeWidth?: number
+  /**
+   * A wash between the line and zero, in the colour of the line. Without zero in
+   * the plot it goes to the end of it that is nearest to zero.
+   */
+  area?: boolean
   /** Fill (default 'none') */
   fill?: string
 }
@@ -34,17 +45,28 @@ const {
   yValues,
   boundedWidth,
   boundedHeight,
+  xDomain,
   yDomain,
   stroke = DEFAULT_SERIES_COLOR,
   strokeWidth,
+  area = false,
   fill = 'none',
   class: className,
   ...props
 } = Astro.props
 
-const part: ChartPart = { kind: 'line', xValues, yValues, width: boundedWidth, height: boundedHeight, yDomain }
+const line = { xValues, yValues, width: boundedWidth, height: boundedHeight, xDomain, yDomain }
+const part: ChartPart = { kind: 'line', ...line }
+const wash: ChartPart | undefined = area ? { kind: 'area', ...line, id: generateId('rfr-chart-area'), color: stroke } : undefined
 ---
 
+{
+  wash && (
+    <g data-rfr-chart-area data-rfr-chart-part={JSON.stringify(wash)}>
+      <Fragment set:html={drawPart(wash).html} />
+    </g>
+  )
+}
 <path
   d={drawPart(part).d}
   class={cn(strokeWidth === undefined && chartsClasses.line, className) || undefined}

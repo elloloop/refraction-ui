@@ -1,10 +1,12 @@
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
 import 'theme_sweep.dart';
+import 'widget_test_helper.dart';
 
 void main() {
   group('RefractionCarousel Rigorous Tests', () {
@@ -268,16 +270,242 @@ void main() {
 
       expect((await dot()).color, light.colors.primary);
       const inTheme = RefractionCarouselStyle(
-        activeColor: themed,
+        activeIndicatorColor: themed,
         indicatorRadius: BorderRadius.zero,
       );
       expect((await dot(inTheme: inTheme)).color, themed);
       final both = await dot(
         inTheme: inTheme,
-        style: const RefractionCarouselStyle(activeColor: own),
+        style: const RefractionCarouselStyle(activeIndicatorColor: own),
       );
       expect(both.color, own);
       expect(both.borderRadius, BorderRadius.zero);
+    });
+
+    group('its pages', () {
+      final pages = [for (var i = 0; i < 4; i++) Text('Page $i')];
+      final left = find.byIcon(Icons.chevron_left);
+      final right = find.byIcon(Icons.chevron_right);
+      Finder dot(int i) => find.byType(AnimatedContainer).at(i);
+      Widget carousel({
+        int initialPage = 0,
+        int? page,
+        ValueChanged<int>? onPageChanged,
+        TextDirection direction = TextDirection.ltr,
+        List<Widget>? children,
+        RefractionCarouselStyle? style,
+        AlignmentGeometry indicatorAlignment = Alignment.bottomCenter,
+        String Function(int page)? pageLabel,
+      }) => themed(
+        SizedBox(
+          width: 400,
+          child: RefractionCarousel(
+            height: 200,
+            initialPage: initialPage,
+            page: page,
+            onPageChanged: onPageChanged,
+            semanticLabel: 'Tour',
+            previousLabel: 'Back',
+            nextLabel: 'On',
+            pageLabel: pageLabel,
+            indicatorAlignment: indicatorAlignment,
+            style: style,
+            children: children ?? pages,
+          ),
+        ),
+        direction: direction,
+      );
+
+      testWidgets('start at a page, and at the last one when there are fewer', (
+        tester,
+      ) async {
+        await tester.pumpWidget(carousel(initialPage: 2));
+        expect(find.text('Page 2'), findsOneWidget);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(carousel(initialPage: 9));
+        expect(find.text('Page 3'), findsOneWidget);
+      });
+
+      testWidgets('move to the page they are given, without calling back', (
+        tester,
+      ) async {
+        final heard = <int>[];
+        await tester.pumpWidget(carousel(page: 0, onPageChanged: heard.add));
+        await tester.pumpWidget(carousel(page: 3, onPageChanged: heard.add));
+        await tester.pumpAndSettle();
+        expect(find.text('Page 3'), findsOneWidget);
+        expect(heard, isEmpty);
+
+        // The reader moves on, and that is told.
+        await tester.tap(left);
+        await tester.pumpAndSettle();
+        expect(find.text('Page 2'), findsOneWidget);
+        expect(heard, [2]);
+      });
+
+      testWidgets('tell of the page asked for, not of those on the way', (
+        tester,
+      ) async {
+        final heard = <int>[];
+        await tester.pumpWidget(carousel(onPageChanged: heard.add));
+        await tester.tap(dot(3));
+        await tester.pump();
+        expect(heard, [3]);
+        await tester.pumpAndSettle();
+        expect(heard, [3]);
+      });
+
+      testWidgets('follow a reader who takes them on the way', (tester) async {
+        final heard = <int>[];
+        await tester.pumpWidget(carousel(onPageChanged: heard.add));
+        await tester.tap(dot(3));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        final finger = await tester.startGesture(
+          tester.getCenter(find.byType(PageView)),
+        );
+        await finger.moveBy(const Offset(200, 0));
+        await finger.moveBy(const Offset(800, 0));
+        await finger.up();
+        await tester.pumpAndSettle();
+        expect(find.text('Page 0'), findsOneWidget);
+        expect((heard.first, heard.last), (3, 0));
+      });
+
+      for (final direction in TextDirection.values) {
+        testWidgets('turn with the arrow keys (${direction.name})', (
+          tester,
+        ) async {
+          final (forward, back) = direction == TextDirection.ltr
+              ? (LogicalKeyboardKey.arrowRight, LogicalKeyboardKey.arrowLeft)
+              : (LogicalKeyboardKey.arrowLeft, LogicalKeyboardKey.arrowRight);
+          await tester.pumpWidget(carousel(direction: direction));
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.sendKeyEvent(forward);
+          await tester.pumpAndSettle();
+          expect(find.text('Page 1'), findsOneWidget);
+          for (var i = 0; i < 2; i++) {
+            await tester.sendKeyEvent(back);
+            await tester.pumpAndSettle();
+          }
+          expect(find.text('Page 0'), findsOneWidget);
+        });
+      }
+
+      testWidgets('leave the arrow keys to what is on them', (tester) async {
+        await tester.pumpWidget(
+          carousel(
+            children: [
+              TextField(controller: TextEditingController(text: 'abc')),
+              const Text('Page 1'),
+            ],
+          ),
+        );
+        await tester.tap(find.byType(TextField));
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pumpAndSettle();
+        expect(find.byType(TextField), findsOneWidget);
+      });
+
+      testWidgets('take the focus of an arrow that has nowhere left to go', (
+        tester,
+      ) async {
+        await tester.pumpWidget(carousel(children: pages.take(2).toList()));
+        for (var i = 0; i < 6; i++) {
+          if (Focus.of(tester.element(right)).hasPrimaryFocus) break;
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pump();
+        }
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(find.text('Page 1'), findsOneWidget);
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+        await tester.pumpAndSettle();
+        expect(find.text('Page 0'), findsOneWidget);
+      });
+
+      testWidgets('have nothing to turn when there are fewer than two', (
+        tester,
+      ) async {
+        for (final children in [const <Widget>[], pages.take(1).toList()]) {
+          await tester.pumpWidget(carousel(children: children));
+          expect(left, findsNothing);
+          expect(right, findsNothing);
+          expect(find.byType(AnimatedContainer), findsNothing);
+        }
+      });
+
+      testWidgets('are named, with the words that are given', (tester) async {
+        final handle = tester.ensureSemantics();
+        await tester.pumpWidget(carousel(pageLabel: (page) => 'Blatt $page'));
+        expect(find.bySemanticsLabel('Back'), findsOneWidget);
+        expect(find.bySemanticsLabel('On'), findsOneWidget);
+        expect(find.bySemanticsLabel('Blatt 4'), findsOneWidget);
+        expect(
+          tester.getSemantics(find.bySemanticsLabel('Tour')),
+          isSemantics(value: 'Blatt 1', isFocusable: true),
+        );
+        handle.dispose();
+      });
+
+      testWidgets('put the dots where they are told, by the text direction', (
+        tester,
+      ) async {
+        for (final direction in TextDirection.values) {
+          await tester.pumpWidget(
+            carousel(
+              indicatorAlignment: AlignmentDirectional.topStart,
+              direction: direction,
+            ),
+          );
+          final middle = tester.getCenter(find.byType(PageView));
+          final first = tester.getCenter(dot(0));
+          expect(first.dy, lessThan(middle.dy));
+          expect(first.dx < middle.dx, direction == TextDirection.ltr);
+        }
+      });
+
+      testWidgets('a dot has room for a finger, and its colours by state', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          carousel(
+            style: const RefractionCarouselStyle(
+              hoverIndicatorColor: Color(0xFF010203),
+              duration: Duration(seconds: 1),
+            ),
+          ),
+        );
+        expect(tester.getCenter(dot(2)).dx - tester.getCenter(dot(1)).dx, 24);
+        expect(
+          tester.widget<AnimatedContainer>(dot(1)).duration,
+          const Duration(seconds: 1),
+        );
+        await hover(tester, dot(1));
+        await tester.pump();
+        expect(
+          (tester.widget<AnimatedContainer>(dot(1)).decoration!
+                  as BoxDecoration)
+              .color,
+          const Color(0xFF010203),
+        );
+      });
+
+      testWidgets('show where the keyboard is', (tester) async {
+        const ring = Color(0xFF040506);
+        await tester.pumpWidget(
+          carousel(style: const RefractionCarouselStyle(focusRingColor: ring)),
+        );
+        bool ringed() => tester
+            .widgetList<DecoratedBox>(find.byType(DecoratedBox))
+            .map((box) => box.decoration)
+            .whereType<BoxDecoration>()
+            .any((box) => box.border?.top.color == ring);
+        expect(ringed(), isFalse);
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        expect(ringed(), isTrue);
+      });
     });
 
     expectReadableInEveryTheme(
@@ -328,7 +556,7 @@ void main() {
 
                     expect(find.byType(PageView), findsOneWidget);
 
-                    if (showArrows) {
+                    if (showArrows && count > 1) {
                       expect(find.byIcon(Icons.chevron_left), findsOneWidget);
                       expect(find.byIcon(Icons.chevron_right), findsOneWidget);
                     } else {
@@ -339,7 +567,7 @@ void main() {
                     if (showIndicators) {
                       expect(
                         find.byType(AnimatedContainer),
-                        findsNWidgets(count),
+                        findsNWidgets(count > 1 ? count : 0),
                       );
                     } else {
                       expect(find.byType(AnimatedContainer), findsNothing);

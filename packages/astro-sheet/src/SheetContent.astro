@@ -1,0 +1,30 @@
+---
+import { sheetContentVariants, sheetHandleBarStyles, sheetHandleVariants, type SheetSide } from '@refraction-ui/sheet'
+import { cn } from '@refraction-ui/shared'
+import SheetOverlay from './SheetOverlay.astro'
+
+interface Props extends astroHTML.JSX.HTMLAttributes {
+  /** The edge of the window it slides in from (default: right) */
+  side?: SheetSide
+  /** Whether the shade over the page is drawn along with it (default: true) */
+  withOverlay?: boolean
+  /** Whether it has a handle, by which a finger or a mouse drags it back to its edge */
+  showDragHandle?: boolean
+}
+
+const { side = 'right', withOverlay = true, showDragHandle = false, id, class: className, ...props } = Astro.props
+const handle = { 'data-rfr-sheet-handle': true, 'aria-hidden': 'true', class: sheetHandleVariants({ side }) } as const
+// The first attribute is read by dialog-parts.ts of `astro-dialog`. The handle is on the free edge.
+---
+
+{withOverlay && <SheetOverlay />}
+<div
+  data-rfr-sheet-content={id ?? ''}
+  data-side={side}
+  class={cn(sheetContentVariants({ side }), className)}
+  {...{ role: 'dialog', tabindex: '-1', hidden: true, ...props }}
+>
+  {showDragHandle && side !== 'top' && <div {...handle}><span class={sheetHandleBarStyles} /></div>}
+  <slot />
+  {showDragHandle && side === 'top' && <div {...handle}><span class={sheetHandleBarStyles} /></div>}
+</div>

@@ -50,12 +50,12 @@ export const mobileNavContentVariants = cva({
 })
 
 export const mobileNavTriggerVariants = cva({
-  base: 'inline-flex min-h-[var(--rfr-mobile-nav-trigger-size,2.75rem)] min-w-[var(--rfr-mobile-nav-trigger-size,2.75rem)] cursor-pointer items-center justify-center rounded-[var(--rfr-mobile-nav-trigger-radius,var(--button-radius,var(--radius)))] px-2 text-[length:var(--rfr-nav-font-size,var(--font-size-sm,0.875rem))] text-[color:var(--rfr-mobile-nav-fg,hsl(var(--foreground)))] [font-weight:var(--rfr-nav-font-weight,500)] transition-[color,background-color] duration-[var(--rfr-nav-duration,var(--transition-duration,150ms))] hover:bg-[var(--rfr-mobile-nav-trigger-bg-hover,hsl(var(--accent)))] hover:text-[color:var(--rfr-mobile-nav-trigger-fg-hover,hsl(var(--accent-foreground)))] motion-reduce:transition-none focus-visible:[outline:2px_solid_var(--rfr-nav-ring,hsl(var(--ring)))] focus-visible:[outline-offset:-2px]',
+  base: 'inline-flex min-h-[var(--rfr-mobile-nav-trigger-size,2.75rem)] min-w-[var(--rfr-mobile-nav-trigger-size,2.75rem)] cursor-pointer items-center justify-center rounded-[var(--rfr-mobile-nav-trigger-radius,var(--button-radius,var(--radius)))] px-2 text-[length:var(--rfr-nav-font-size,var(--font-size-sm,0.875rem))] text-[color:var(--rfr-mobile-nav-fg,hsl(var(--foreground)))] [font-weight:var(--rfr-nav-font-weight,500)] transition-[color,background-color] duration-[var(--rfr-nav-duration,var(--transition-duration,150ms))] hover:bg-[var(--rfr-mobile-nav-trigger-bg-hover,hsl(var(--accent)))] hover:text-[color:var(--rfr-mobile-nav-trigger-fg-hover,hsl(var(--accent-foreground)))] motion-reduce:transition-none focus-visible:[outline:var(--rfr-nav-ring-width,2px)_solid_var(--rfr-nav-ring,hsl(var(--ring)))] focus-visible:[outline-offset:calc(var(--rfr-nav-ring-width,2px)*-1)]',
   variants: {},
 })
 
 export const mobileNavLinkVariants = cva({
-  base: `flex min-h-[var(--rfr-mobile-nav-link-height,2.75rem)] w-full items-center gap-[var(--rfr-mobile-nav-link-gap,0.75rem)] px-[var(--rfr-mobile-nav-link-padding-x,0.75rem)] py-2 rounded-[var(--rfr-nav-radius,calc(var(--radius)-2px))] text-[length:var(--rfr-nav-font-size,var(--font-size-sm,0.875rem))] leading-5 ${navEntryClass}`,
+  base: `flex min-h-[var(--rfr-mobile-nav-link-height,2.75rem)] w-full items-center gap-[var(--rfr-mobile-nav-link-gap,0.75rem)] px-[var(--rfr-mobile-nav-link-padding-x,0.75rem)] py-2 rounded-[var(--rfr-nav-radius,calc(var(--radius)-2px))] text-[length:var(--rfr-nav-font-size,var(--font-size-sm,0.875rem))] leading-5 [&>svg]:shrink-0 [:where(&>svg:not([width]))]:size-[var(--rfr-nav-icon-size,1.25rem)] ${navEntryClass}`,
   variants: {
     current: {
       true: navEntryCurrentClass,

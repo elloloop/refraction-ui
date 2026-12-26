@@ -125,6 +125,10 @@ describe('skeletonVariants extended', () => {
     expect(skeletonVariants({ shape: 'circular' })).toContain('rounded-full')
   })
 
+  it('a circle needs one side only, and gives way to both', () => {
+    expect(skeletonVariants({ shape: 'circular' })).toContain('[:where(&)]:aspect-square')
+  })
+
   it('rectangular shape has rounded-none', () => {
     expect(skeletonVariants({ shape: 'rectangular' })).toContain('rounded-none')
   })

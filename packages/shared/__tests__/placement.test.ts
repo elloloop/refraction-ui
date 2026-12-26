@@ -27,6 +27,14 @@ describe('placeBeside', () => {
     expect(place({ side: 'right', align: 'end' }).top).toBe(420 - 100)
   })
 
+  it('starts at the right where the text runs from right to left', () => {
+    expect(place({ align: 'start', direction: 'rtl' }).left).toBe(550 - 200)
+    expect(place({ align: 'end', direction: 'rtl' }).left).toBe(450)
+    expect(place({ align: 'center', direction: 'rtl' }).left).toBe(400)
+    // Beside it the start is the top, whatever the text does.
+    expect(place({ side: 'right', align: 'start', direction: 'rtl' }).top).toBe(380)
+  })
+
   it.each([
     ['top', 'bottom', { top: 10, bottom: 50, left: 450, right: 550 }],
     ['bottom', 'top', { top: 750, bottom: 790, left: 450, right: 550 }],

@@ -1,14 +1,17 @@
 import 'dart:math' as math;
 
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../internal/focus_ring.dart';
 import '../internal/frame_safe_notifier.dart';
+import '../internal/place_beside.dart';
+import '../internal/press_trigger.dart';
+import '../internal/theme_measures.dart';
+import '../internal/window_media.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
+import 'placement.dart';
 
 /// The look of a [RefractionPopover], down to the pixel. What a field leaves
 /// out comes from the theme's tokens.
@@ -16,6 +19,9 @@ class RefractionPopoverStyle
     extends RefractionComponentStyle<RefractionPopoverStyle> {
   /// The surface.
   final Color? background;
+
+  /// The text and the icons.
+  final Color? foreground;
 
   /// The edge of the surface.
   final Color? borderColor;
@@ -26,28 +32,37 @@ class RefractionPopoverStyle
   /// The corners.
   final BorderRadius? borderRadius;
 
+  /// The upper corners of a sheet on a phone.
+  final double? sheetRadius;
+
   /// The shadows under the surface.
   final List<BoxShadow>? shadow;
 
   /// The width.
   final double? width;
 
-  /// The room around the content. None by default: the content brings its own.
+  /// The room around the content.
   final EdgeInsetsGeometry? padding;
 
   /// The text of the content, on top of the theme's body text.
   final TextStyle? textStyle;
 
+  /// How long it takes to appear; a sheet takes twice as long.
+  final Duration? duration;
+
   /// Creates a style. Everything is optional.
   const RefractionPopoverStyle({
     this.background,
+    this.foreground,
     this.borderColor,
     this.borderWidth,
     this.borderRadius,
+    this.sheetRadius,
     this.shadow,
     this.width,
     this.padding,
     this.textStyle,
+    this.duration,
   });
 
   @override
@@ -55,13 +70,16 @@ class RefractionPopoverStyle
     if (other == null) return this;
     return RefractionPopoverStyle(
       background: background ?? other.background,
+      foreground: foreground ?? other.foreground,
       borderColor: borderColor ?? other.borderColor,
       borderWidth: borderWidth ?? other.borderWidth,
       borderRadius: borderRadius ?? other.borderRadius,
+      sheetRadius: sheetRadius ?? other.sheetRadius,
       shadow: shadow ?? other.shadow,
       width: width ?? other.width,
       padding: padding ?? other.padding,
       textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
+      duration: duration ?? other.duration,
     );
   }
 }
@@ -97,11 +115,16 @@ class RefractionPopoverController extends FrameSafeNotifier {
 /// `RefractionPopover` mirrors the `RefractionPopover` component from the
 /// React and Astro flavours of Refraction UI (a shadcn-equivalent
 /// pattern). Tapping the [trigger] opens an [Overlay] containing [content]
-/// positioned just below the trigger, or above it where there is more room;
-/// tapping anywhere else, or Escape, dismisses it. A trigger that is itself a
-/// button does its own work as well. A screen reader hears of the trigger as
-/// one button that is expanded or collapsed. A [RefractionPopoverController]
-/// opens and closes it from code.
+/// beside it: below its middle, unless [placement] and [align] say otherwise,
+/// and on the opposite side where there is no room. Tapping anywhere else, or
+/// Escape, dismisses it. A trigger that is itself a button does its own work as
+/// well. A screen reader hears of the trigger as one button that is expanded or
+/// collapsed. A [RefractionPopoverController] opens and closes it from code, and
+/// so does [close] from a button in the [content].
+///
+/// Opening moves the focus to the first control in it, and closing gives it
+/// back to the trigger. Content that may be higher than the window scrolls by
+/// itself.
 ///
 /// The popover paints itself with [RefractionColors.popover] and animates
 /// in with a quick scale + fade. It is best suited for medium-density UI
@@ -114,10 +137,8 @@ class RefractionPopoverController extends FrameSafeNotifier {
 ///     onPressed: () {},
 ///     child: const Text('Filters'),
 ///   ),
-///   content: const Padding(
-///     padding: EdgeInsets.all(12),
-///     child: Text('Filter by status'),
-///   ),
+///   semanticLabel: 'Filters',
+///   content: const Text('Filter by status'),
 /// );
 /// ```
 ///
@@ -131,10 +152,39 @@ class RefractionPopover extends StatefulWidget {
   /// The content rendered inside the floating panel when open.
   final Widget content;
 
-  /// Pixel offset applied to the popover relative to the bottom of [trigger].
-  ///
-  /// Defaults to `Offset(0, 8)` which leaves an 8px gap.
+  /// The side of [trigger] it opens on, where there is room.
+  final RefractionPlacement placement;
+
+  /// Which of its edges is in line with [trigger].
+  final RefractionPlacementAlign align;
+
+  /// The gap to [trigger]. By default it is 8 pixels.
+  final double? sideOffset;
+
+  /// The gap to [trigger] in its `dy`, and a shift along it in its `dx`.
+  @Deprecated('Use sideOffset and align')
   final Offset offset;
+
+  /// Whether it is a sheet at the bottom of a window that is narrower than 640
+  /// pixels, as wide as the window and above the on-screen keyboard.
+  final bool sheetOnPhone;
+
+  /// Whether a press outside closes it. Without that the page around it stays
+  /// in use while it is open.
+  final bool closeOnPressOutside;
+
+  /// Whether opening moves the focus to the first control in it, or to the
+  /// popover itself.
+  final bool focusOnOpen;
+
+  /// Whether closing gives the focus back to [trigger].
+  final bool returnFocus;
+
+  /// Called when it opens and when it closes.
+  final ValueChanged<bool>? onOpenChanged;
+
+  /// What a screen reader calls it.
+  final String? semanticLabel;
 
   /// Opens and closes it from code. Without one only the reader does.
   final RefractionPopoverController? controller;
@@ -147,10 +197,25 @@ class RefractionPopover extends StatefulWidget {
     super.key,
     required this.trigger,
     required this.content,
-    this.offset = const Offset(0, 8),
+    this.placement = RefractionPlacement.bottom,
+    this.align = RefractionPlacementAlign.center,
+    this.sideOffset,
+    @Deprecated('Use sideOffset and align') this.offset = const Offset(0, 8),
+    this.sheetOnPhone = false,
+    this.closeOnPressOutside = true,
+    this.focusOnOpen = true,
+    this.returnFocus = true,
+    this.onOpenChanged,
+    this.semanticLabel,
     this.controller,
     this.style,
   });
+
+  /// Closes the popover that [context] is in, for a button in its content.
+  static void close(BuildContext context) => context
+      .findAncestorStateOfType<_RefractionPopoverState>()
+      ?._controller
+      .close();
 
   @override
   State<RefractionPopover> createState() => _RefractionPopoverState();
@@ -158,24 +223,22 @@ class RefractionPopover extends StatefulWidget {
 
 class _RefractionPopoverState extends State<RefractionPopover> {
   final _panel = OverlayPortalController();
-  final _trigger = GlobalKey();
+  final _triggerFocus = FocusNode(canRequestFocus: false, skipTraversal: true);
+  final _content = FocusNode(debugLabel: 'RefractionPopover');
 
   /// In place of one from the page.
   late final _own = RefractionPopoverController();
 
   RefractionPopoverController get _controller => widget.controller ?? _own;
 
-  static const _presses = [
-    SingleActivator(LogicalKeyboardKey.enter, includeRepeats: false),
-    SingleActivator(LogicalKeyboardKey.numpadEnter, includeRepeats: false),
-    SingleActivator(LogicalKeyboardKey.space, includeRepeats: false),
-  ];
-
   @override
   void initState() {
     super.initState();
     _controller.addListener(_sync);
-    if (_controller.isOpen) _panel.show();
+    if (_controller.isOpen) {
+      _panel.show();
+      _enter();
+    }
   }
 
   @override
@@ -193,40 +256,42 @@ class _RefractionPopoverState extends State<RefractionPopover> {
 
   @override
   void dispose() {
-    FocusManager.instance.removeEarlyKeyEventHandler(_onTriggerKey);
     _controller
       ..removeListener(_sync)
       ..close();
     _own.dispose();
+    _triggerFocus.dispose();
+    _content.dispose();
     super.dispose();
   }
 
   void _sync() {
-    if (!mounted || _controller.isOpen == _panel.isShowing) return;
-    setState(_controller.isOpen ? _panel.show : _panel.hide);
-  }
-
-  /// A tap of a screen reader, which comes past the gestures: a trigger that is
-  /// a button gets it as well.
-  void _onSemanticTap() {
-    _tapOf(_trigger.currentContext!.findRenderObject()!)?.call();
-    _controller.toggle();
-  }
-
-  void _onTriggerFocus(bool focused) => focused
-      ? FocusManager.instance.addEarlyKeyEventHandler(_onTriggerKey)
-      : FocusManager.instance.removeEarlyKeyEventHandler(_onTriggerKey);
-
-  /// The keys that press a trigger that is a button, which keeps them to
-  /// itself: so they are read before it gets them, and left to it.
-  KeyEventResult _onTriggerKey(KeyEvent event) {
-    final focused = FocusManager.instance.primaryFocus?.context;
-    if (focused?.findAncestorWidgetOfExactType<EditableText>() == null &&
-        _presses.any((key) => key.accepts(event, HardwareKeyboard.instance))) {
-      _controller.toggle();
+    final open = _controller.isOpen;
+    if (!mounted || open == _panel.isShowing) return;
+    if (!open && _content.hasFocus) {
+      if (widget.returnFocus) {
+        _triggerFocus.traversalDescendants.firstOrNull?.requestFocus();
+      } else {
+        // Without this the scope gives it to what had it before: the trigger.
+        FocusManager.instance.primaryFocus?.unfocus();
+      }
     }
-    return KeyEventResult.ignored;
+    setState(open ? _panel.show : _panel.hide);
+    if (open) _enter();
+    widget.onOpenChanged?.call(open);
   }
+
+  /// Moves the focus into it once it is there, unless a field in it has taken
+  /// it already.
+  void _enter() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted ||
+        !widget.focusOnOpen ||
+        !_panel.isShowing ||
+        _content.hasFocus) {
+      return;
+    }
+    (_content.traversalDescendants.firstOrNull ?? _content).requestFocus();
+  });
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (!_panel.isShowing ||
@@ -246,83 +311,122 @@ class _RefractionPopoverState extends State<RefractionPopover> {
     child: OverlayPortal.overlayChildLayoutBuilder(
       controller: _panel,
       overlayChildBuilder: _overlay,
-      child: MergeSemantics(
-        child: Semantics(
-          button: true,
-          expanded: _panel.isShowing,
-          onTap: _onSemanticTap,
-          child: Focus(
-            canRequestFocus: false,
-            skipTraversal: true,
-            includeSemantics: false,
-            onFocusChange: _onTriggerFocus,
-            child: RawGestureDetector(
-              key: _trigger,
-              gestures: {
-                _SharedTap: GestureRecognizerFactoryWithHandlers<_SharedTap>(
-                  _SharedTap.new,
-                  (tap) => tap.onTap = _controller.toggle,
-                ),
-              },
-              child: widget.trigger,
-            ),
-          ),
-        ),
+      child: PressTrigger(
+        isOpen: _panel.isShowing,
+        onPressed: _controller.toggle,
+        focusNode: _triggerFocus,
+        child: widget.trigger,
       ),
     ),
   );
 
   Widget _overlay(BuildContext context, OverlayChildLayoutInfo info) {
-    final media = MediaQuery.of(context);
+    final media = windowMediaOf(context);
+    final isSheet = widget.sheetOnPhone && media.size.width < 640;
+    final surface = Semantics(
+      container: true,
+      explicitChildNodes: true,
+      label: widget.semanticLabel,
+      child: Focus(
+        focusNode: _content,
+        skipTraversal: true,
+        includeSemantics: false,
+        child: _surface(
+          context,
+          isSheet: isSheet,
+          homeBar: media.padding.bottom,
+        ),
+      ),
+    );
     return Stack(
       children: [
-        Positioned.fill(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            excludeFromSemantics: true,
-            onTap: _controller.close,
-          ),
-        ),
-        Positioned.fill(
-          child: CustomSingleChildLayout(
-            delegate: _Beside(
-              trigger: MatrixUtils.transformRect(
-                info.childPaintTransform,
-                Offset.zero & info.childSize,
-              ),
-              offset: widget.offset,
-              covered: EdgeInsets.only(
-                top: media.padding.top,
-                bottom: math.max(media.padding.bottom, media.viewInsets.bottom),
-              ),
-              direction: Directionality.of(context),
+        if (widget.closeOnPressOutside)
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              excludeFromSemantics: true,
+              onTap: _controller.close,
             ),
-            child: _surface(context),
           ),
-        ),
+        if (isSheet)
+          Positioned.fill(
+            // The top of the page stays in sight.
+            top: 64,
+            bottom: media.viewInsets.bottom,
+            child: Align(alignment: Alignment.bottomCenter, child: surface),
+          )
+        else
+          Positioned.fill(
+            child: CustomSingleChildLayout(
+              delegate: _Beside(
+                trigger: MatrixUtils.transformRect(
+                  info.childPaintTransform,
+                  Offset.zero & info.childSize,
+                ),
+                placement: widget.placement,
+                align: widget.align,
+                // ignore: deprecated_member_use_from_same_package
+                gap: widget.sideOffset ?? widget.offset.dy,
+                // ignore: deprecated_member_use_from_same_package
+                shift: widget.offset.dx,
+                covered: EdgeInsets.only(
+                  top: media.padding.top,
+                  bottom: math.max(
+                    media.padding.bottom,
+                    media.viewInsets.bottom,
+                  ),
+                ),
+                direction: Directionality.of(context),
+              ),
+              child: surface,
+            ),
+          ),
       ],
     );
   }
 
-  Widget _surface(BuildContext context) {
+  Widget _surface(
+    BuildContext context, {
+    required bool isSheet,
+    required double homeBar,
+  }) {
     final theme = context.refractionTheme;
     final style = RefractionComponentStyle.resolve(context, widget.style);
-    final corners =
-        style?.borderRadius ?? BorderRadius.circular(theme.radiusLg);
-    final shadow = style?.shadow ?? theme.elevationMd;
+    final corners = isSheet
+        ? BorderRadius.vertical(
+            top: Radius.circular(style?.sheetRadius ?? theme.radiusSheet),
+          )
+        : style?.borderRadius ?? BorderRadius.circular(theme.radiusLg);
+    final shadow = style?.shadow ?? theme.dropdownShadow;
     // It lies on top of other things, so it has an edge in a theme whose cards
     // have none.
-    final edge = style?.borderWidth ?? math.max(1.0, theme.borderWidth);
+    final edge = style?.borderWidth ?? theme.lineWidth;
+    final side = edge == 0
+        ? BorderSide.none
+        : BorderSide(
+            color: style?.borderColor ?? theme.colors.border,
+            width: edge,
+          );
+    final ink = style?.foreground ?? theme.colors.popoverForeground;
+    final room = (style?.padding ?? EdgeInsets.all(theme.spacingLg)).resolve(
+      Directionality.of(context),
+    );
+    final duration = motionOf(context, style?.duration);
     return TweenAnimationBuilder<double>(
-      duration: motionOf(context),
+      duration: isSheet ? duration * 2 : duration,
       curve: theme.motionCurve,
       tween: Tween(begin: 0, end: 1),
-      builder: (context, shown, child) => Opacity(
-        opacity: shown.clamp(0, 1),
-        child: Transform.scale(scale: 0.97 + 0.03 * shown, child: child),
-      ),
+      builder: (context, shown, child) => isSheet
+          ? FractionalTranslation(
+              translation: Offset(0, 1 - shown),
+              child: child,
+            )
+          : Opacity(
+              opacity: shown.clamp(0, 1),
+              child: Transform.scale(scale: 0.95 + 0.05 * shown, child: child),
+            ),
       child: Container(
-        width: style?.width ?? 250,
+        width: isSheet ? double.infinity : style?.width ?? 288,
         decoration: BoxDecoration(borderRadius: corners, boxShadow: shadow),
         child: Material(
           color: style?.background ?? theme.colors.popover,
@@ -330,22 +434,22 @@ class _RefractionPopoverState extends State<RefractionPopover> {
           // A theme without shadows of its own still lifts a popover.
           elevation: shadow == null ? 4 : 0,
           clipBehavior: Clip.antiAlias,
-          shape: RoundedRectangleBorder(
-            borderRadius: corners,
-            side: edge == 0
-                ? BorderSide.none
-                : BorderSide(
-                    color: style?.borderColor ?? theme.colors.border,
-                    width: edge,
-                  ),
-          ),
+          shape: isSheet
+              ? _SheetEdge(borderRadius: corners, side: side)
+              : RoundedRectangleBorder(borderRadius: corners, side: side),
           child: Padding(
-            padding: style?.padding ?? EdgeInsets.zero,
-            child: DefaultTextStyle.merge(
-              style: theme.resolvedTypography.body
-                  .copyWith(color: theme.colors.popoverForeground)
-                  .merge(style?.textStyle),
-              child: widget.content,
+            // Clear of the home bar.
+            padding: isSheet
+                ? room.copyWith(bottom: math.max(room.bottom, homeBar))
+                : room,
+            child: IconTheme.merge(
+              data: IconThemeData(color: ink),
+              child: DefaultTextStyle.merge(
+                style: theme.resolvedTypography.body
+                    .copyWith(color: ink)
+                    .merge(style?.textStyle),
+                child: widget.content,
+              ),
             ),
           ),
         ),
@@ -354,80 +458,78 @@ class _RefractionPopoverState extends State<RefractionPopover> {
   }
 }
 
-/// What a tap of a screen reader does in [object] or the first thing in it that
-/// takes one.
-VoidCallback? _tapOf(RenderObject object) {
-  var tap = switch (object) {
-    RenderSemanticsAnnotations(:final properties) => properties.onTap,
-    RenderSemanticsGestureHandler(:final onTap) => onTap,
-    _ => null,
-  };
-  if (tap == null) {
-    object.visitChildrenForSemantics((child) => tap ??= _tapOf(child));
-  }
-  return tap;
-}
+/// The outline of a sheet that fills the width of the window: only its upper
+/// edge is drawn, as the others are at the edges of the screen.
+class _SheetEdge extends RoundedRectangleBorder {
+  const _SheetEdge({super.borderRadius, super.side});
 
-/// A tap that counts for the popover also when the trigger takes it for itself.
-class _SharedTap extends TapGestureRecognizer {
   @override
-  void rejectGesture(int pointer) => acceptGesture(pointer);
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    canvas
+      ..save()
+      ..clipRect(rect);
+    super.paint(
+      canvas,
+      EdgeInsets.fromLTRB(
+        side.width,
+        0,
+        side.width,
+        side.width,
+      ).inflateRect(rect),
+      textDirection: textDirection,
+    );
+    canvas.restore();
+  }
 }
 
-/// Below the trigger and in line with its start, or above it when it does not
-/// fit below and there is more room; always inside the window.
+/// Beside the trigger, on the side with room for it, and inside the window.
 class _Beside extends SingleChildLayoutDelegate {
   const _Beside({
     required this.trigger,
-    required this.offset,
+    required this.placement,
+    required this.align,
+    required this.gap,
+    required this.shift,
     required this.covered,
     required this.direction,
   });
 
   final Rect trigger;
-  final Offset offset;
+  final RefractionPlacement placement;
+  final RefractionPlacementAlign align;
+  final double gap;
+  final double shift;
 
   /// What the system lays over the edges of the window.
   final EdgeInsets covered;
   final TextDirection direction;
 
-  /// The room it keeps from the edges of the window.
-  static const _margin = EdgeInsets.all(8);
-
-  Rect _window(Size size) =>
-      (covered + _margin).deflateRect(Offset.zero & size);
+  Rect _window(Size size) => (covered + const EdgeInsets.all(windowMargin))
+      .deflateRect(Offset.zero & size);
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
       BoxConstraints.loose(_window(constraints.biggest).size);
 
   @override
-  Offset getPositionForChild(Size size, Size childSize) {
-    final window = _window(size);
-    final below = trigger.bottom + offset.dy;
-    final above = trigger.top - offset.dy - childSize.height;
-    final fits = below + childSize.height <= window.bottom;
-    final roomier =
-        above - window.top > window.bottom - below - childSize.height;
-    final x = direction == TextDirection.ltr
-        ? trigger.left + offset.dx
-        : trigger.right - offset.dx - childSize.width;
-    return Offset(
-      x.clamp(
-        window.left,
-        math.max(window.left, window.right - childSize.width),
-      ),
-      (fits || !roomier ? below : above).clamp(
-        window.top,
-        math.max(window.top, window.bottom - childSize.height),
-      ),
-    );
-  }
+  Offset getPositionForChild(Size size, Size childSize) => placeBeside(
+    trigger: trigger,
+    size: childSize,
+    window: _window(size),
+    side: placement,
+    align: align,
+    direction: direction,
+    gap: gap,
+    shift: shift,
+  ).at;
 
   @override
   bool shouldRelayout(_Beside old) =>
       old.trigger != trigger ||
-      old.offset != offset ||
+      old.placement != placement ||
+      old.align != align ||
+      old.gap != gap ||
+      old.shift != shift ||
       old.covered != covered ||
       old.direction != direction;
 }

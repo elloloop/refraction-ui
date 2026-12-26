@@ -1,5 +1,6 @@
 export {
   createCommand,
+  isCommandFieldKey,
   type CommandProps,
   type CommandItemData,
   type CommandState,
@@ -18,4 +19,5 @@ export {
   commandGroupVariants,
   commandHeadingClass,
   commandSeparatorClass,
+  commandShortcutClass,
 } from './command.styles.js'

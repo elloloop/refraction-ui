@@ -15,17 +15,24 @@ void main() {
   Widget control({
     List<String> labels = const ['Day', 'Week', 'Month'],
     String? value = 'Week',
-    ValueChanged<String>? onValueChange,
+    ValueChanged<String>? onChanged,
+    Set<String> disabled = const {},
+    String? semanticLabel,
     RefractionSegmentedControlSize size = RefractionSegmentedControlSize.md,
     RefractionSegmentedControlStyle? style,
   }) => RefractionSegmentedControl<String>(
     value: value,
-    onValueChange: onValueChange,
+    onChanged: onChanged,
     size: size,
+    semanticLabel: semanticLabel,
     style: style,
     items: [
       for (final label in labels)
-        RefractionSegmentedControlItem(value: label, label: label),
+        RefractionSegmentedControlItem(
+          value: label,
+          label: label,
+          disabled: disabled.contains(label),
+        ),
     ],
   );
 
@@ -50,6 +57,20 @@ void main() {
       ],
     ),
   );
+
+  testWidgets('the selected segment is lighter than its track in every theme', (
+    tester,
+  ) async {
+    for (final MapEntry(key: name, value: data) in themeSweep.entries) {
+      await tester.pumpWidget(themed(control(), theme: data));
+      await tester.pumpAndSettle();
+      expect(
+        look(drawnBox(tester, find.text('Week'))).color!.computeLuminance(),
+        greaterThan(data.colors.muted.computeLuminance()),
+        reason: name,
+      );
+    }
+  });
 
   testWidgets('is a group of radios, each with its name once', (tester) async {
     final handle = tester.ensureSemantics();
@@ -86,7 +107,7 @@ void main() {
   ) async {
     final chosen = <String>[];
     await tester.pumpWidget(
-      themed(control(onValueChange: chosen.add), direction: TextDirection.rtl),
+      themed(control(onChanged: chosen.add), direction: TextDirection.rtl),
     );
     await press(tester, LogicalKeyboardKey.tab);
     await press(tester, LogicalKeyboardKey.arrowRight);
@@ -127,27 +148,176 @@ void main() {
     expect(segment(tester, 'Month').right, natural + 90 - 4);
   });
 
-  testWidgets('the longest labels give way in a narrow place', (tester) async {
-    const labels = ['All', 'Assigned to me', 'Waiting for a review'];
+  testWidgets('a narrow place scrolls to the segment that has the focus', (
+    tester,
+  ) async {
+    const labels = ['All', 'Assigned to me', 'Waiting on me'];
+    await tester.pumpWidget(themed(control(labels: labels, value: 'All')));
+    final natural = [for (final label in labels) segment(tester, label).width];
     await tester.pumpWidget(
       themed(control(labels: labels, value: 'All'), width: 260),
     );
     expect(tester.takeException(), isNull);
-    expect(tester.getSize(finder).width, lessThanOrEqualTo(260));
-    final short = segment(tester, 'All').width;
-    expect(
-      segment(tester, 'Assigned to me').width,
-      segment(tester, 'Waiting for a review').width,
-    );
-    // The short one keeps all it needs.
+    expect(tester.getSize(finder).width, 260);
+    // No label is cut short.
+    expect([for (final label in labels) segment(tester, label).width], natural);
+    expect(segment(tester, labels.last).right, greaterThan(260));
+    await press(tester, LogicalKeyboardKey.tab);
+    await press(tester, LogicalKeyboardKey.end);
+    await tester.pumpAndSettle();
+    expect(segment(tester, labels.last).right, lessThanOrEqualTo(260));
+  });
+
+  testWidgets('shares anew when its place grows', (tester) async {
+    await tester.pumpWidget(themed(control()));
+    final natural = tester.getSize(finder).width;
+    for (final more in [0, 30, 90]) {
+      await tester.pumpWidget(
+        themed(SizedBox(width: natural + more, child: control())),
+      );
+      await tester.pumpAndSettle();
+      expect(segment(tester, 'Month').right, natural + more - 4);
+    }
+  });
+
+  testWidgets('has room between the segments', (tester) async {
+    await tester.pumpWidget(themed(control()));
+    expect(segment(tester, 'Week').left - segment(tester, 'Day').right, 4);
+    await tester.pumpWidget(themed(control(), direction: TextDirection.rtl));
+    expect(segment(tester, 'Day').left - segment(tester, 'Week').right, 4);
     await tester.pumpWidget(
       themed(
-        FittedBox(
-          child: control(labels: labels, value: 'All'),
+        control(
+          style: RefractionSegmentedControlStyle(
+            segmentGap: 10,
+            segmentBorderRadius: BorderRadius.circular(3),
+          ),
         ),
       ),
     );
-    expect(segment(tester, 'All').width, short);
+    await tester.pumpAndSettle();
+    expect(segment(tester, 'Week').left - segment(tester, 'Day').right, 10);
+    expect(
+      look(drawnBox(tester, find.text('Week'))).borderRadius,
+      BorderRadius.circular(3),
+    );
+  });
+
+  testWidgets('a disabled segment is faded, and the keys pass it', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final chosen = <String>[];
+    double opacity(String label) => tester
+        .widget<Opacity>(
+          find.ancestor(of: find.text(label), matching: find.byType(Opacity)),
+        )
+        .opacity;
+    await tester.pumpWidget(
+      themed(control(value: 'Day', disabled: {'Week'}, onChanged: chosen.add)),
+    );
+    expect((opacity('Day'), opacity('Week')), (1, 0.5));
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Week')),
+      isSemantics(hasEnabledState: true, isEnabled: false, hasTapAction: false),
+    );
+    await tester.tap(find.text('Week'));
+    expect(chosen, isEmpty);
+    await press(tester, LogicalKeyboardKey.tab);
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    expect(chosen, ['Month']);
+
+    await tester.pumpWidget(
+      themed(
+        control(
+          disabled: {'Week'},
+          style: const RefractionSegmentedControlStyle(disabledOpacity: 0.3),
+        ),
+      ),
+    );
+    expect(opacity('Week'), 0.3);
+    handle.dispose();
+  });
+
+  testWidgets('nothing is selected before a choice', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(themed(control(value: null)));
+    Matcher checked(bool checked) =>
+        isSemantics(hasCheckedState: true, isChecked: checked);
+    for (final label in ['Day', 'Week', 'Month']) {
+      expect(tester.getSemantics(find.bySemanticsLabel(label)), checked(false));
+    }
+    // The keys still find a way in.
+    await press(tester, LogicalKeyboardKey.tab);
+    await press(tester, LogicalKeyboardKey.space);
+    expect(tester.getSemantics(find.bySemanticsLabel('Day')), checked(true));
+    handle.dispose();
+  });
+
+  testWidgets('has a name, or that of its field', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(themed(control(semanticLabel: 'Range')));
+    expect(tester.getSemantics(finder).label, 'Range');
+    await tester.pumpWidget(
+      themed(RefractionField(label: 'Period', child: control())),
+    );
+    expect(
+      tester.getSemantics(finder),
+      isSemantics(label: 'Period', role: SemanticsRole.radioGroup),
+    );
+    handle.dispose();
+  });
+
+  testWidgets('a style sets how long a change takes', (tester) async {
+    Duration time() => tester
+        .widget<AnimatedContainer>(
+          find.ancestor(
+            of: find.text('Day'),
+            matching: find.byType(AnimatedContainer),
+          ),
+        )
+        .duration;
+    await tester.pumpWidget(themed(control()));
+    expect(time(), RefractionThemeData.minimalLight().motionDuration);
+    const slow = Duration(seconds: 1);
+    await tester.pumpWidget(
+      themed(
+        control(style: const RefractionSegmentedControlStyle(duration: slow)),
+      ),
+    );
+    expect(time(), slow);
+  });
+
+  testWidgets('a style can correct one size', (tester) async {
+    final data = RefractionThemeData.minimalLight().copyWith(
+      componentStyles: const [
+        RefractionSegmentedControlStyle(
+          sizes: {
+            RefractionSegmentedControlSize.sm: RefractionSegmentedControlStyle(
+              segmentHeight: 28,
+            ),
+          },
+        ),
+      ],
+    );
+    for (final (size, height) in [
+      (RefractionSegmentedControlSize.sm, 36.0),
+      (RefractionSegmentedControlSize.md, 40.0),
+    ]) {
+      await tester.pumpWidget(
+        themed(
+          RefractionSegmentedControl<String>(
+            size: size,
+            items: const [
+              RefractionSegmentedControlItem(value: 'day', label: 'Day'),
+            ],
+          ),
+          theme: data,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.getSize(finder).height, height);
+    }
   });
 
   testWidgets('can be measured, as a dialog does', (tester) async {
@@ -163,9 +333,8 @@ void main() {
       themed(
         Builder(
           builder: (context) => MediaQuery(
-            data: MediaQuery.of(
-              context,
-            ).copyWith(textScaler: const TextScaler.linear(3)),
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(3)),
             child: const RefractionSegmentedControl<int>(
               value: 1,
               items: [
@@ -184,6 +353,36 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(tester.getSize(find.byType(Icon)), const Size(16, 16));
     expect(tester.getSize(find.text('Grid')).height, greaterThan(60));
+  });
+
+  testWidgets('a segment can be its icon alone, and still has a name', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      themed(
+        const RefractionSegmentedControl<int>(
+          value: 1,
+          items: [
+            RefractionSegmentedControlItem(
+              value: 1,
+              label: 'List',
+              icon: Icon(Icons.list),
+              showLabel: false,
+            ),
+            RefractionSegmentedControlItem(value: 2, label: 'Grid'),
+          ],
+        ),
+      ),
+    );
+    expect(find.text('List'), findsNothing);
+    expect(find.bySemanticsLabel('List'), findsOneWidget);
+    // The icon is in the middle of its segment.
+    expect(
+      tester.getCenter(find.byIcon(Icons.list)),
+      tester.getCenter(find.byType(AnimatedContainer).first),
+    );
+    handle.dispose();
   });
 
   testWidgets('a style beats the theme style, which beats the tokens', (

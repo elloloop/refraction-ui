@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { LocationSelector } from '@refraction-ui/react-location-selector'
 
 interface LocationSelectorExamplesProps {
-  section: 'basic' | 'controlled'
+  section: 'basic' | 'controlled' | 'lists'
 }
 
 export function LocationSelectorExamples({ section }: LocationSelectorExamplesProps) {
@@ -13,6 +13,29 @@ export function LocationSelectorExamples({ section }: LocationSelectorExamplesPr
       <div className="rounded-xl border border-border bg-card p-8">
         <div className="max-w-md">
           <LocationSelector defaultCountry="US" defaultLanguage="en" />
+        </div>
+      </div>
+    )
+  }
+
+  if (section === 'lists') {
+    return (
+      <div className="rounded-xl border border-border bg-card p-8">
+        <div lang="de" className="max-w-md">
+          <LocationSelector
+            labels={{ country: 'Land', language: 'Sprache' }}
+            countries={[
+              { code: 'DE', name: 'Deutschland' },
+              { code: 'AT', name: 'Österreich' },
+              { code: 'CH', name: 'Schweiz' },
+            ]}
+            languages={[
+              { code: 'de', name: 'Deutsch' },
+              { code: 'fr', name: 'Französisch' },
+            ]}
+            defaultCountry="AT"
+            defaultLanguage="de"
+          />
         </div>
       </div>
     )

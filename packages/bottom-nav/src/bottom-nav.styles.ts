@@ -21,7 +21,7 @@ export const bottomNavTokens: TokenContract = {
     padding: { variable: '--rfr-bottom-nav-padding', fallback: '0.375rem', description: 'Room around the tabs' },
     gap: { variable: '--rfr-bottom-nav-gap', fallback: '0.25rem', description: 'Room between tabs' },
     'tab-height': { variable: '--rfr-bottom-nav-tab-height', fallback: '3.25rem', description: 'Least height of a tab' },
-    'icon-size': { variable: '--rfr-bottom-nav-icon-size', fallback: '1.25rem', description: 'Size of an icon that has none of its own' },
+    'icon-size': { variable: '--rfr-bottom-nav-icon-size', fallback: 'var(--rfr-nav-icon-size,1.25rem)', description: 'Size of an icon that has none of its own' },
     'font-size': { variable: '--rfr-bottom-nav-font-size', fallback: 'var(--font-size-xs,0.75rem)', description: 'Text size' },
   },
 }
@@ -63,7 +63,7 @@ export const bottomNavTabVariants = cva({
 
 /** Around the icon. */
 export const bottomNavIconClass =
-  'relative inline-flex h-[var(--rfr-bottom-nav-icon-size,1.25rem)] shrink-0 items-center justify-center text-[length:var(--rfr-bottom-nav-icon-size,1.25rem)] leading-none [:where(&>svg:not([width]))]:size-[var(--rfr-bottom-nav-icon-size,1.25rem)]'
+  'relative inline-flex h-[var(--rfr-bottom-nav-icon-size,var(--rfr-nav-icon-size,1.25rem))] shrink-0 items-center justify-center text-[length:var(--rfr-bottom-nav-icon-size,var(--rfr-nav-icon-size,1.25rem))] leading-none [:where(&>svg:not([width]))]:size-[var(--rfr-bottom-nav-icon-size,var(--rfr-nav-icon-size,1.25rem))]'
 
 /** The count of a tab: on the corner of its icon, or in the place of one. */
 export const bottomNavCountVariants = cva({
@@ -80,3 +80,6 @@ export const bottomNavCountVariants = cva({
 
 /** The name; a long one is cut with an ellipsis and never pushes its neighbours. */
 export const bottomNavLabelClass = 'max-w-full truncate'
+
+/** The name of a tab in a bar of icons only: a screen reader still says it. */
+export const bottomNavHiddenLabelClass = 'sr-only'

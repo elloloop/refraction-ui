@@ -2,9 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+import 'package:refraction_ui/src/internal/filled_text.dart';
 
 import 'widget_test_helper.dart';
 import 'theme_sweep.dart';
+
+/// The fill of the mention "@ada".
+TextFill mentionFill(WidgetTester tester) => tester
+    .widgetList<FilledText>(
+      find.ancestor(of: find.text('@ada'), matching: find.byType(FilledText)),
+    )
+    .expand((text) => text.fills)
+    .singleWhere((fill) => fill.start == 0 && fill.end == 4);
 
 void main() {
   RichText line(WidgetTester tester) =>
@@ -35,6 +44,44 @@ void main() {
     expect(styleOf(tester, 'Privacy')!.color, Colors.red);
     expect(styleOf(tester, 'x')!.fontSize, 14);
     expect(styleOf(tester, 'x')!.fontFamily, isNotNull);
+  });
+
+  testWidgets('fills the letters of code, wherever they are', (tester) async {
+    Future<TextFill> fill([RefractionMarkupTextStyle? style]) async {
+      await tester.pumpWidget(
+        themed(
+          RefractionMarkupText(
+            '{key} **then** `run`',
+            inline: const {'key': Icon(Icons.keyboard)},
+            style: const TextStyle(fontSize: 16),
+            markStyle: style,
+          ),
+        ),
+      );
+      return tester.widget<FilledText>(find.byType(FilledText)).fills.single;
+    }
+
+    final plain = await fill();
+    // The widget counts for one letter.
+    expect((plain.start, plain.end), (7, 10));
+    expect(plain.padding, const EdgeInsets.all(14 * 0.125));
+    expect(plain.borderRadius, BorderRadius.circular(14 * 0.375));
+    expect(
+      find.byType(RefractionMarkupText),
+      paints..rrect(color: plain.color),
+    );
+
+    const red = Color(0xFFAA0000);
+    final own = await fill(
+      const RefractionMarkupTextStyle(
+        codeBackground: red,
+        codeBorderRadius: BorderRadius.zero,
+        codePadding: EdgeInsetsDirectional.only(start: 3),
+      ),
+    );
+    expect(own.color, red);
+    expect(own.borderRadius, BorderRadius.zero);
+    expect(own.padding, const EdgeInsets.only(left: 3));
   });
 
   testWidgets('reports a token without a widget and draws nothing for it', (
@@ -107,14 +154,48 @@ void main() {
   group('a mention', () {
     const ada = RefractionMention(id: 'ada', start: 3, end: 7);
 
-    Widget mention([ValueChanged<RefractionMention>? onTap]) => themed(
+    Widget mention([
+      ValueChanged<RefractionMention>? onTap,
+      RefractionMarkupTextStyle? style,
+    ]) => themed(
       RefractionMarkupText(
         'hi @ada',
         mode: RefractionMarkupMode.message,
         mentions: const [ada],
         onMentionTap: onTap,
+        style: const TextStyle(fontSize: 16),
+        markStyle: style,
       ),
     );
+
+    testWidgets('has room beside its words, and changes them under the '
+        'pointer', (tester) async {
+      const red = Color(0xFFAA0000);
+      double room() =>
+          tester.getSize(find.byType(TweenAnimationBuilder<Color?>)).width -
+          tester.getSize(find.text('@ada')).width;
+      await tester.pumpWidget(mention((_) {}));
+      expect(room(), moreOrLessEquals(8, epsilon: 0.01));
+      expect(
+        mentionFill(tester).padding,
+        const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+      );
+
+      await tester.pumpWidget(
+        mention(
+          (_) {},
+          const RefractionMarkupTextStyle(
+            mentionHoverStyle: TextStyle(color: red),
+            mentionPadding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          ),
+        ),
+      );
+      expect(room(), moreOrLessEquals(12, epsilon: 0.01));
+      TextStyle words() => tester.widget<Text>(find.text('@ada')).style!;
+      expect(words().color, isNot(red));
+      await hover(tester, find.text('@ada'));
+      expect(words().color, red);
+    });
 
     testWidgets('is a button only when a press does something', (tester) async {
       final tapped = <RefractionMention>[];
@@ -192,12 +273,7 @@ void main() {
         'the tokens', (tester) async {
       Color? link() =>
           tester.widget<Text>(find.text('https://example.com')).style!.color;
-      Color? chip() =>
-          (tester
-                      .widget<AnimatedContainer>(find.byType(AnimatedContainer))
-                      .decoration!
-                  as BoxDecoration)
-              .color;
+      Color chip() => mentionFill(tester).color;
       const red = Color(0xFFAA0000);
       const blue = Color(0xFF0000AA);
       final tokens = RefractionThemeData.light();
@@ -232,13 +308,20 @@ void main() {
       expect(chip(), blue);
     });
 
+    // The fill is as high as the line: that is how the colour behind the words
+    // can be measured.
+    const filled = RefractionMarkupTextStyle(mentionPadding: EdgeInsets.all(4));
+
     expectReadableInEveryTheme(
       'A message',
       () => Builder(
         builder: (context) => Column(
           children: [
-            message(),
-            ColoredBox(color: context.refractionColors.muted, child: message()),
+            message(style: filled),
+            ColoredBox(
+              color: context.refractionColors.muted,
+              child: message(style: filled),
+            ),
           ],
         ),
       ),
@@ -254,7 +337,7 @@ void main() {
             Container(
               color: data.colors.background,
               padding: const EdgeInsets.all(8),
-              child: message(),
+              child: message(style: filled),
             ),
             theme: data,
           ),
@@ -264,5 +347,28 @@ void main() {
         handle.dispose();
       });
     }
+  });
+
+  test('a fill in a text style is the fill of the code', () {
+    const red = Color(0xFFAA0000);
+    const blue = Color(0xFF0000AA);
+    const own = RefractionMarkupTextStyle(
+      codeStyle: TextStyle(backgroundColor: red),
+    );
+    const theme = RefractionMarkupTextStyle(codeBackground: blue);
+    expect(own.merge(theme).codeBackground, red);
+    expect(theme.merge(own).codeBackground, blue);
+  });
+
+  test('focusColor and focusWidth are the old names of the focus ring', () {
+    const red = Color(0xFFAA0000);
+    const old = RefractionMarkupTextStyle(
+      // ignore: deprecated_member_use_from_same_package
+      focusColor: red,
+      // ignore: deprecated_member_use_from_same_package
+      focusWidth: 3,
+    );
+    expect(old.focusRingColor, red);
+    expect(old.focusRingWidth, 3);
   });
 }

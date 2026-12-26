@@ -29,6 +29,8 @@ export const toastTokens: TokenContract = {
     'padding-x': { variable: '--rfr-toast-padding-x', fallback: '1rem', description: 'Room left and right' },
     'padding-y': { variable: '--rfr-toast-padding-y', fallback: '0.875rem', description: 'Room above and below' },
     gap: { variable: '--rfr-toast-gap', fallback: '0.75rem', description: 'Room between the icon, the text and the buttons' },
+    width: { variable: '--rfr-toast-width', fallback: '24rem', description: 'Width, at most the screen less its margins. Set it on the Toaster' },
+    margin: { variable: '--rfr-toast-margin', fallback: '1rem', description: 'Room between the toasts and the edges of the screen. Set it on the Toaster' },
     'icon-size': { variable: '--rfr-toast-icon-size', fallback: '1.125rem', description: 'Size of the icon' },
     'font-size': { variable: '--rfr-toast-font-size', fallback: 'var(--font-size-sm,0.875rem)', description: 'Text size of the title and the message' },
     duration: { variable: '--rfr-toast-duration', fallback: '250ms', description: 'Time it takes to come in' },
@@ -111,10 +113,12 @@ export const toastAnnouncerClass = 'sr-only'
 export const toastContentClass = 'min-w-0 flex-1 break-words'
 
 /**
- * The fixed container the toasts stack in. It keeps a gutter of `inset-x-4`
- * on both sides, so on a phone it spans the screen minus the gutters. Once
- * `max-w-sm` caps its width, `ml-auto` takes up the remaining space and keeps
- * it at the bottom right.
+ * The fixed container the toasts stack in. It keeps the same margin on both
+ * sides, so on a phone it spans the screen minus the margins. Once its greatest
+ * width is reached, `ms-auto` takes up the remaining space and keeps it at the
+ * bottom end corner. Below, the margin starts above what the device keeps for
+ * itself, such as a home indicator. `[:where(&)]:` gives the three no
+ * specificity, so a consumer's `bottom-8` or `max-w-md` replaces them.
  */
 export const toasterClass =
-  'fixed bottom-4 inset-x-4 z-50 ml-auto flex max-w-sm flex-col gap-2 pointer-events-none'
+  'fixed [:where(&)]:inset-x-[var(--rfr-toast-margin,1rem)] [:where(&)]:bottom-[calc(var(--rfr-toast-margin,1rem)+env(safe-area-inset-bottom,0px))] z-50 ms-auto flex [:where(&)]:max-w-[var(--rfr-toast-width,24rem)] flex-col gap-2 pointer-events-none'

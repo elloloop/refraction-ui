@@ -13,4 +13,5 @@ export {
   bottomNavIconClass,
   bottomNavCountVariants,
   bottomNavLabelClass,
+  bottomNavHiddenLabelClass,
 } from './bottom-nav.styles.js'

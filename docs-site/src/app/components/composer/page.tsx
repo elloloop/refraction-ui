@@ -34,6 +34,7 @@ const sendingProps = [
   { name: 'validator', type: '(text, tokens) => { isValid, reason? }', description: 'Looks at a message before it is sent. A refused one stays, with the `reason` above it.' },
   { name: 'busy', type: 'boolean', default: 'false', description: 'Makes the send button a stop button. Nothing can be sent meanwhile.' },
   { name: 'onStop', type: '() => void', description: 'Called when the stop button is pressed.' },
+  { name: 'onRetry', type: '() => void', description: 'Called when the Retry button of the error banner is pressed. Without it the banner has no button.' },
   { name: 'onEditLastRequested', type: '() => void', description: 'Called on the up arrow in an empty composer. Start an edit of the last message here.' },
   { name: 'onEditCancel', type: '() => void', description: 'Called when an edit is cancelled.' },
   { name: 'replyToMessageId', type: 'string', description: 'The message this one answers. It is handed back to `onSubmit`.' },

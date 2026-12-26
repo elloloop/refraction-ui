@@ -2,6 +2,8 @@ import {
   SHORTCUT_KEY_DISPLAY,
   SHORTCUT_MAC_KEY_DISPLAY,
   isMacPlatform,
+  resolveShortcutKey,
+  type ShortcutPlatform,
 } from '@refraction-ui/keyboard-shortcut'
 
 /**
@@ -11,6 +13,13 @@ import {
  * ShortcutBadge makes.
  */
 export type KeycapPlatform = 'mac' | 'windows'
+
+/**
+ * Whose keyboard a key is printed for: `'apple'` (⌥ Option, ⌘ Command) or every
+ * `'other'` (Alt, Ctrl). `'mac'` and `'windows'` are the older words for the
+ * same two.
+ */
+export type KeyboardPlatform = ShortcutPlatform | KeycapPlatform
 
 export type KeycapSize = 'sm' | 'md' | 'lg'
 
@@ -36,35 +45,6 @@ export const KEY_LEGEND_PRIMARY_MODIFIER = 'Mod'
 export const KEY_LEGEND_SIDE_NAMES: Readonly<Record<KeyLegendSide, string>> = {
   left: 'Left',
   right: 'Right',
-}
-
-/**
- * Aliases accepted for `word`, mapped to the canonical key ids that the
- * ShortcutBadge glyph tables use. Lookup is case-insensitive.
- */
-const KEY_ALIASES: Readonly<Record<string, string>> = {
-  cmd: 'Meta',
-  command: 'Meta',
-  meta: 'Meta',
-  ctrl: 'Ctrl',
-  control: 'Ctrl',
-  alt: 'Alt',
-  option: 'Alt',
-  opt: 'Alt',
-  shift: 'Shift',
-  enter: 'Enter',
-  return: 'Enter',
-  backspace: 'Backspace',
-  delete: 'Delete',
-  del: 'Delete',
-  escape: 'Escape',
-  esc: 'Escape',
-  tab: 'Tab',
-  space: ' ',
-  arrowup: 'ArrowUp',
-  arrowdown: 'ArrowDown',
-  arrowleft: 'ArrowLeft',
-  arrowright: 'ArrowRight',
 }
 
 const ARROW_NAMES: Readonly<Record<string, string>> = {
@@ -93,7 +73,7 @@ const MAC_KEY_NAMES: Readonly<Record<string, string>> = {
 }
 
 const WINDOWS_KEY_NAMES: Readonly<Record<string, string>> = {
-  Meta: 'Meta',
+  Meta: 'Windows',
   Ctrl: 'Ctrl',
   Alt: 'Alt',
   Shift: 'Shift',
@@ -116,18 +96,15 @@ const KEY_GLYPHS: Readonly<Record<KeycapPlatform, Readonly<Record<string, string
   windows: SHORTCUT_KEY_DISPLAY,
 }
 
-const PRIMARY_MODIFIER_KEY: Readonly<Record<KeycapPlatform, string>> = {
-  mac: 'Meta',
-  windows: 'Ctrl',
-}
-
 /** Detects the platform from `navigator`, via ShortcutBadge's detection. */
 export function detectKeycapPlatform(): KeycapPlatform {
   return isMacPlatform() ? 'mac' : 'windows'
 }
 
 /** The injected platform when given, otherwise the detected one. */
-export function resolveKeycapPlatform(platform?: KeycapPlatform): KeycapPlatform {
+export function resolveKeycapPlatform(platform?: KeyboardPlatform): KeycapPlatform {
+  if (platform === 'apple') return 'mac'
+  if (platform === 'other') return 'windows'
   return platform ?? detectKeycapPlatform()
 }
 
@@ -138,15 +115,7 @@ export function resolveKeycapPlatform(platform?: KeycapPlatform): KeycapPlatform
  * `Caps Lock`) is kept as written.
  */
 export function normalizeKeyLegendKey(word: string, platform: KeycapPlatform): string {
-  if (word === ' ') return ' '
-  const trimmed = word.trim()
-  const lower = trimmed.toLowerCase()
-  if (lower === KEY_LEGEND_PRIMARY_MODIFIER.toLowerCase()) {
-    return PRIMARY_MODIFIER_KEY[platform]
-  }
-  const alias = KEY_ALIASES[lower]
-  if (alias !== undefined) return alias
-  return trimmed.length === 1 ? trimmed.toUpperCase() : trimmed
+  return resolveShortcutKey(word, platform === 'mac')
 }
 
 /** The printed glyph for a key (⌥ on macOS, `Alt` elsewhere); its word when it has none. */
@@ -177,7 +146,7 @@ export interface KeyLegendOptions {
   /** Which of a pair of keys is meant. */
   side?: KeyLegendSide
   /** Legend set to print. */
-  platform: KeycapPlatform
+  platform: KeyboardPlatform
   /** Print the glyph, the word, or both. Default `'glyph'`. */
   show?: KeyLegendShow
 }
@@ -197,16 +166,16 @@ export interface KeyLegendAPI {
   label: string
 }
 
-/** Text printed for `show`; `both` collapses to one word when glyph and name match. */
+/** Text printed for `show`. Only a sign goes beside a word: "Esc Escape" would say one word twice. */
 function legendText(glyph: string, name: string, show: KeyLegendShow): string {
-  if (show === 'word') return name
-  if (show === 'both' && glyph !== name) return `${glyph} ${name}`
-  return glyph
+  if (show === 'glyph') return glyph
+  return show === 'both' && glyph.length === 1 && glyph !== name ? `${glyph} ${name}` : name
 }
 
 /** Resolves everything a KeyLegend adapter prints and announces. */
 export function createKeyLegend(options: KeyLegendOptions): KeyLegendAPI {
-  const { word, side, platform, show = 'glyph' } = options
+  const { word, side, show = 'glyph' } = options
+  const platform = resolveKeycapPlatform(options.platform)
   const glyph = getKeyLegendGlyph(word, platform)
   const name = getKeyLegendName(word, platform)
   return {

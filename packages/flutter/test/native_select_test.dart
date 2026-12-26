@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
+
 import 'choice_helper.dart';
 
 /// The web's `NativeSelect` is [RefractionSelect] here: its behaviour, and the
@@ -22,9 +23,8 @@ void main() {
     double scale = 1,
   }) => MaterialApp(
     builder: (context, app) => MediaQuery(
-      data: MediaQuery.of(
-        context,
-      ).copyWith(textScaler: TextScaler.linear(scale)),
+      data: MediaQuery.of(context)
+          .copyWith(textScaler: TextScaler.linear(scale)),
       child: Directionality(
         textDirection: direction,
         child: RefractionTheme(
@@ -99,9 +99,9 @@ void main() {
   testWidgets('each size has its height', (tester) async {
     for (final (size, height) in [
       (RefractionSelectSize.sm, 32.0),
-      (RefractionSelectSize.defaultSize, 36.0),
+      (RefractionSelectSize.defaultSize, 40.0),
       (RefractionSelectSize.lg, 44.0),
-      (null, 36.0),
+      (null, 40.0),
     ]) {
       await tester.pumpWidget(app(select(size: size)));
       await tester.pumpAndSettle();

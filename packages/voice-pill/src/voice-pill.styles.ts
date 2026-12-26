@@ -18,6 +18,7 @@ export const voicePillTokens: TokenContract = {
     shadow: { variable: '--rfr-voice-pill-shadow', fallback: 'var(--shadow-lg)', description: 'Shadow' },
     padding: { variable: '--rfr-voice-pill-padding', fallback: '0.5rem', description: 'Room around the avatar and the mute control' },
     gap: { variable: '--rfr-voice-pill-gap', fallback: '0.75rem', description: 'Room between avatar and text' },
+    'max-width': { variable: '--rfr-voice-pill-max-width', fallback: '22rem', description: 'Width at which it stops growing' },
     'font-size': { variable: '--rfr-voice-pill-font-size', fallback: 'var(--font-size-sm,0.875rem)', description: 'Text size of the label' },
     'font-weight': { variable: '--rfr-voice-pill-font-weight', fallback: '500', description: 'Weight of the label' },
     'sub-font-size': { variable: '--rfr-voice-pill-sub-font-size', fallback: 'var(--font-size-xs,0.75rem)', description: 'Text size of the line under it' },
@@ -35,13 +36,13 @@ export const voicePillTokens: TokenContract = {
     ring: { variable: '--rfr-voice-pill-ring', fallback: 'hsl(var(--ring))', description: 'Focus ring of the mute control' },
     'ring-opacity': { variable: '--rfr-voice-pill-ring-opacity', fallback: '0', description: 'Strength of the pulse. The pill sets it from `intensity`; its own `style` can set another' },
     'ring-scale': { variable: '--rfr-voice-pill-ring-scale', fallback: '1', description: 'Size the pulse starts at, set the same way' },
-    'pulse-duration': { variable: '--rfr-voice-pill-pulse-duration', fallback: '1800ms', description: 'Length of one pulse. The pill sets it; its own `style` can set another' },
-    'pulse-delay': { variable: '--rfr-voice-pill-pulse-delay', fallback: '-900ms', description: 'How far the second pulse is behind the first, set the same way' },
+    'pulse-duration': { variable: '--rfr-voice-pill-pulse-duration', fallback: '1400ms', description: 'Length of one pulse. The pill sets it; its own `style` can set another' },
+    'pulse-delay': { variable: '--rfr-voice-pill-pulse-delay', fallback: '-700ms', description: 'How far the second pulse is behind the first, set the same way' },
   },
 }
 
 export const voicePillRootStyles = [
-  'inline-flex min-w-0 max-w-[min(calc(100vw-2rem),22rem)] items-center gap-[var(--rfr-voice-pill-gap,0.75rem)] p-[var(--rfr-voice-pill-padding,0.5rem)]',
+  'inline-flex min-w-0 max-w-[min(calc(100vw-2rem),var(--rfr-voice-pill-max-width,22rem))] items-center gap-[var(--rfr-voice-pill-gap,0.75rem)] p-[var(--rfr-voice-pill-padding,0.5rem)]',
   'rounded-[var(--rfr-voice-pill-radius,var(--radius-pill,9999px))]',
   'border-[length:var(--rfr-voice-pill-border-width,max(1px,var(--border-width,1px)))] border-solid border-[color:var(--rfr-voice-pill-border,hsl(var(--border)))]',
   'bg-[var(--rfr-voice-pill-bg,hsl(var(--background)))] text-[color:var(--rfr-voice-pill-fg,hsl(var(--foreground)))]',
@@ -58,24 +59,28 @@ export const voicePillSpeakerStyles = [
   'data-[muted=true]:[--voice-pill-accent-fg:var(--rfr-voice-pill-muted-accent-foreground,hsl(var(--muted-foreground)))]',
 ].join(' ')
 
+/**
+ * Where it floats. The start and the end of the top and the bottom follow the
+ * reading direction; the sides are the window's own left and right.
+ */
 export const voicePillPositionVariants = cva({
   base: 'z-50',
   variants: {
     position: {
       inline: 'relative',
       'top-start':
-        'fixed top-[calc(env(safe-area-inset-top)+1rem)] left-[calc(env(safe-area-inset-left)+1rem)]',
+        'fixed top-[calc(env(safe-area-inset-top)+1rem)] left-[calc(env(safe-area-inset-left)+1rem)] rtl:left-auto rtl:right-[calc(env(safe-area-inset-right)+1rem)]',
       // Centred by margins: `left: 50%` would leave the pill half the screen.
       'top-center':
         'fixed top-[calc(env(safe-area-inset-top)+1rem)] inset-x-0 mx-auto w-fit',
       'top-end':
-        'fixed top-[calc(env(safe-area-inset-top)+1rem)] right-[calc(env(safe-area-inset-right)+1rem)]',
+        'fixed top-[calc(env(safe-area-inset-top)+1rem)] right-[calc(env(safe-area-inset-right)+1rem)] rtl:right-auto rtl:left-[calc(env(safe-area-inset-left)+1rem)]',
       'bottom-start':
-        'fixed bottom-[calc(env(safe-area-inset-bottom)+1rem)] left-[calc(env(safe-area-inset-left)+1rem)]',
+        'fixed bottom-[calc(env(safe-area-inset-bottom)+1rem)] left-[calc(env(safe-area-inset-left)+1rem)] rtl:left-auto rtl:right-[calc(env(safe-area-inset-right)+1rem)]',
       'bottom-center':
         'fixed bottom-[calc(env(safe-area-inset-bottom)+1rem)] inset-x-0 mx-auto w-fit',
       'bottom-end':
-        'fixed bottom-[calc(env(safe-area-inset-bottom)+1rem)] right-[calc(env(safe-area-inset-right)+1rem)]',
+        'fixed bottom-[calc(env(safe-area-inset-bottom)+1rem)] right-[calc(env(safe-area-inset-right)+1rem)] rtl:right-auto rtl:left-[calc(env(safe-area-inset-left)+1rem)]',
       'left-start':
         'fixed left-[calc(env(safe-area-inset-left)+1rem)] top-[calc(env(safe-area-inset-top)+1rem)]',
       'left-center':
@@ -104,6 +109,9 @@ export const voicePillAvatarWrapStyles =
  */
 export const voicePillPulseRingStyles =
   'pointer-events-none absolute inset-[15%] rounded-[inherit] border-2 border-[color:var(--voice-pill-accent)] opacity-[var(--rfr-voice-pill-ring-opacity,0)] motion-safe:animate-ping motion-reduce:inset-0 motion-reduce:animate-none'
+
+/** The second pulse, half a length behind. Where nothing moves one is enough. */
+export const voicePillDelayedPulseRingStyles = `${voicePillPulseRingStyles} motion-reduce:hidden`
 
 export const voicePillAvatarStyles =
   'relative z-10 flex size-full items-center justify-center overflow-hidden rounded-[inherit] bg-[var(--voice-pill-accent)] text-[length:var(--rfr-avatar-font-size,var(--font-size-sm,0.875rem))] leading-none uppercase text-[color:var(--voice-pill-accent-fg)] [font-weight:var(--rfr-avatar-font-weight,500)]'

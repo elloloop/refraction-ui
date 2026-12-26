@@ -45,20 +45,20 @@ describe('CardGrid (React)', () => {
     const html = renderToString(React.createElement(CardGrid, { columns: 2 }, 'x'))
     expect(html).toContain('data-slot="card-grid"')
     // The prop itself never leaks into the markup.
-    expect(html).not.toContain('columns')
+    expect(html).not.toMatch(/ columns=/)
     expect(html).not.toContain('data-columns')
   })
 
   it('hands the number of columns to the grid', () => {
     expect(renderToString(React.createElement(CardGrid, { columns: 2 }, 'x'))).toContain(
-      'style="--rfr-card-grid-count:2"',
+      'style="--rfr-card-grid-columns:2"',
     )
     expect(renderToString(React.createElement(CardGrid, null, 'x'))).not.toContain('style=')
   })
 
   it('keeps a caller\'s own style beside it', () => {
     const html = renderToString(React.createElement(CardGrid, { columns: 4, style: { rowGap: 40 } }, 'x'))
-    expect(html).toContain('--rfr-card-grid-count:4')
+    expect(html).toContain('--rfr-card-grid-columns:4')
     expect(html).toContain('row-gap:40px')
   })
 })

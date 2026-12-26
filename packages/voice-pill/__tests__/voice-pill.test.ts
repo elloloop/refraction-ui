@@ -11,6 +11,7 @@ import {
   getVoicePillSpeakerLabel,
 } from '../src/voice-pill.js'
 import {
+  voicePillDelayedPulseRingStyles,
   voicePillPositionVariants,
   voicePillPulseRingStyles,
   voicePillRootStyles,
@@ -32,6 +33,26 @@ describe('voice pill helpers', () => {
     expect(getVoicePillSpeakerLabel('guest host')).toBe('guest host')
     expect(getVoicePillSpeakerKey('guest host')).toBe('guest-host')
     expect(getVoicePillInitials('guest host')).toBe('GH')
+    expect(getVoicePillInitials('guest_host')).toBe('GH')
+  })
+
+  it('takes the initials of an avatar: the first and the last word', () => {
+    expect(getVoicePillInitials('Mary Jane Watson')).toBe('MW')
+  })
+
+  it('keeps a name of any script, which once became the assistant', () => {
+    expect(getVoicePillSpeakerKey('李雷')).toBe('李雷')
+    expect(getVoicePillSpeakerLabel('Анна Каренина')).toBe('Анна Каренина')
+    expect(getVoicePillInitials('Анна Каренина')).toBe('АК')
+    expect(getVoicePillInitials('李雷')).toBe('李')
+  })
+
+  it('names the mute control the same in both states', () => {
+    for (const muted of [false, true])
+      expect(createVoicePill({ label: 'Alex', muted }).toggleMuteAriaProps).toEqual({
+        'aria-label': 'Mute voice',
+        'aria-pressed': muted,
+      })
   })
 
   it('uses the default position when none is provided', () => {
@@ -104,6 +125,22 @@ describe('voice pill styles', () => {
     expect(voicePillPulseRingStyles).toContain('motion-reduce:animate-none')
     expect(voicePillPositionVariants({ position: 'bottom-center' })).toContain('fixed')
     expect(voicePillPositionVariants({ position: 'inline' })).toContain('relative')
+  })
+
+  it('shows one ring where nothing moves', () => {
+    expect(voicePillPulseRingStyles).not.toContain('motion-reduce:hidden')
+    expect(voicePillDelayedPulseRingStyles).toContain('motion-reduce:hidden')
+  })
+
+  it('floats at the start and the end of the text, and at a side of the window', () => {
+    const start = voicePillPositionVariants({ position: 'top-start' })
+    expect(start).toContain('left-[calc(env(safe-area-inset-left)+1rem)]')
+    expect(start).toContain('rtl:right-[calc(env(safe-area-inset-right)+1rem)]')
+    expect(voicePillPositionVariants({ position: 'left-start' })).not.toContain('rtl:')
+  })
+
+  it('stops growing at a width that can be set', () => {
+    expect(voicePillRootStyles).toContain('var(--rfr-voice-pill-max-width,22rem)')
   })
 
   it('lets a brand set the accent from outside', () => {

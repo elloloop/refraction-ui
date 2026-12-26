@@ -12,6 +12,7 @@ export {
   tableRootVariants,
   tableCaptionClass,
   tableRowClass,
+  tableRowVariants,
   tableHeadVariants,
   tableCellVariants,
 } from './table.styles.js'

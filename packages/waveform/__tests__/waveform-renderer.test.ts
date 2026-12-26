@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createWaveform, drawWaveform, waveformCanvasVariants, waveformTokens } from '../src/index.js'
+import {
+  DEFAULT_WAVEFORM_CSS_HEIGHT,
+  DEFAULT_WAVEFORM_HEIGHT,
+  createWaveform,
+  drawWaveform,
+  waveformCanvasVariants,
+  waveformTokens,
+} from '../src/index.js'
 
 const SIZE = { width: 100, height: 100 }
 
@@ -62,8 +69,15 @@ describe('drawWaveform', () => {
 })
 
 describe('waveform tokens', () => {
-  it('hands both tokens to the painter through the canvas', () => {
+  it('hands the color and the corners to the painter through the canvas', () => {
     const classes = waveformCanvasVariants()
-    for (const { variable } of Object.values(waveformTokens.tokens)) expect(classes).toContain(`var(${variable},`)
+    const { fg, 'bar-radius': barRadius } = waveformTokens.tokens
+    for (const { variable } of [fg, barRadius]) expect(classes).toContain(`var(${variable},`)
+  })
+
+  it('has a height a brand can set', () => {
+    const { variable, fallback } = waveformTokens.tokens.height
+    expect(fallback).toBe(`${DEFAULT_WAVEFORM_HEIGHT}px`)
+    expect(DEFAULT_WAVEFORM_CSS_HEIGHT).toBe(`var(${variable},${fallback})`)
   })
 })

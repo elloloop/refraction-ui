@@ -2,12 +2,9 @@ import * as React from 'react'
 import * as ReactDOM from 'react-dom'
 import {
   CONTEXT_MENU_COLLISION_PADDING_PX,
-  CONTEXT_MENU_ITEM_ROLES,
   CONTEXT_MENU_LONG_PRESS_DELAY_MS,
-  CONTEXT_MENU_TYPEAHEAD_INITIAL,
   CONTEXT_SUBMENU_CLOSE_DELAY_MS,
   CONTEXT_SUBMENU_OPEN_DELAY_MS,
-  appendContextMenuTypeahead,
   computeContextMenuPosition,
   computeContextSubmenuPosition,
   contextMenuContentVariants,
@@ -20,14 +17,10 @@ import {
   contextMenuSubTriggerClass,
   contextMenuTriggerClass,
   exceedsContextMenuLongPressTolerance,
-  findContextMenuTypeaheadIndex,
   getContextMenuElementAnchor,
   getContextMenuItemAria,
-  getNextContextMenuIndex,
   isContextMenuLongPressPointer,
   isContextMenuOpenKey,
-  isContextMenuTypeaheadKey,
-  isContextSubmenuCloseKey,
   isContextSubmenuOpenKey,
   type ContextMenuCheckboxItemProps as CoreCheckboxItemProps,
   type ContextMenuItemProps as CoreItemProps,
@@ -35,18 +28,22 @@ import {
   type ContextMenuPoint,
   type ContextMenuRadioItemProps as CoreRadioItemProps,
   type ContextMenuSize,
-  type ContextMenuTypeaheadState,
 } from '@refraction-ui/context-menu'
-import { FOCUSABLE_SELECTOR, cn, devWarn, returnMenuFocus } from '@refraction-ui/shared'
+import { FOCUSABLE_SELECTOR, cn, devWarn, directionOf, returnMenuFocus, type Direction } from '@refraction-ui/shared'
+import {
+  MENU_GROUP_ATTR,
+  MenuLevelContext,
+  MenuRootContext,
+  NO_SCROLL,
+  failOutsideMenu,
+  focusFirstItem,
+  useMenuLevel,
+  useMenuRoot,
+} from './menu-host.js'
 
 // ---------------------------------------------------------------------------
 // Shared internals
 // ---------------------------------------------------------------------------
-
-/** Every menu surface of one ContextMenu carries this attribute, so an outside click can be told apart from a click in any of its (portalled) submenus. */
-const MENU_GROUP_ATTR = 'data-rfr-context-menu'
-const ITEM_SELECTOR = CONTEXT_MENU_ITEM_ROLES.map((role) => `[role="${role}"]`).join(',')
-const NO_SCROLL: FocusOptions = { preventScroll: true }
 
 type OpenOrigin = 'pointer' | 'keyboard'
 type InitialFocus = 'first' | 'menu' | 'none'
@@ -65,27 +62,6 @@ function composeHandlers<E extends React.SyntheticEvent>(
 
 function viewportSize(): ContextMenuSize {
   return { width: window.innerWidth, height: window.innerHeight }
-}
-
-function isDisabledItem(el: Element): boolean {
-  return el.getAttribute('aria-disabled') === 'true'
-}
-
-/** Rows that belong to this menu level, not to a nested submenu. */
-function menuItems(menu: HTMLElement): HTMLElement[] {
-  return Array.from(menu.querySelectorAll<HTMLElement>(ITEM_SELECTOR)).filter(
-    (el) => el.closest('[role="menu"]') === menu,
-  )
-}
-
-function itemLabel(el: HTMLElement): string {
-  return el.dataset.textValue ?? el.textContent ?? ''
-}
-
-function focusFirstItem(menu: HTMLElement | null): void {
-  if (!menu) return
-  const first = menuItems(menu).find((el) => !isDisabledItem(el))
-  first?.focus(NO_SCROLL)
 }
 
 /** The focusable element under the pointer inside the trigger, else the trigger itself. */
@@ -147,23 +123,13 @@ interface ContextMenuContextValue {
   point: ContextMenuPoint
   origin: OpenOrigin
   contentId: string
-  groupId: string
   openAt(point: ContextMenuPoint, origin: OpenOrigin, returnFocus: HTMLElement | null): void
-  close(): void
 }
 
 const ContextMenuContext = React.createContext<ContextMenuContextValue | null>(null)
 
 function useContextMenuContext(part: string): ContextMenuContextValue {
-  const ctx = React.useContext(ContextMenuContext)
-  if (!ctx) {
-    devWarn(
-      'react-context-menu/context-outside-provider',
-      `${part} must be rendered inside a <ContextMenu>. The missing ContextMenuContext makes this throw.`,
-    )
-    throw new Error(`${part} must be used within <ContextMenu>`)
-  }
-  return ctx
+  return React.useContext(ContextMenuContext) ?? failOutsideMenu(part)
 }
 
 // ---------------------------------------------------------------------------
@@ -220,11 +186,19 @@ export function ContextMenu({ open: controlledOpen, defaultOpen = false, onOpenC
   }, [setOpen])
 
   const ctx = React.useMemo<ContextMenuContextValue>(
-    () => ({ open, point, origin, contentId, groupId: reactId, openAt, close }),
-    [open, point, origin, contentId, reactId, openAt, close],
+    () => ({ open, point, origin, contentId, openAt }),
+    [open, point, origin, contentId, openAt],
+  )
+  const root = React.useMemo(
+    () => ({ open, groupId: reactId, indicatorClass: contextMenuIndicatorClass, close }),
+    [open, reactId, close],
   )
 
-  return <ContextMenuContext.Provider value={ctx}>{children}</ContextMenuContext.Provider>
+  return (
+    <ContextMenuContext.Provider value={ctx}>
+      <MenuRootContext.Provider value={root}>{children}</MenuRootContext.Provider>
+    </ContextMenuContext.Provider>
+  )
 }
 
 // ---------------------------------------------------------------------------
@@ -293,7 +267,7 @@ export const ContextMenuTrigger = React.forwardRef<HTMLDivElement, ContextMenuTr
       if (disabled || !isContextMenuOpenKey(event)) return
       event.preventDefault()
       const focused = event.target as HTMLElement
-      openAt(getContextMenuElementAnchor(focused.getBoundingClientRect()), 'keyboard', focused)
+      openAt(getContextMenuElementAnchor(focused.getBoundingClientRect(), directionOf(focused)), 'keyboard', focused)
     }
 
     const handlePointerDown = (event: React.PointerEvent<HTMLElement>) => {
@@ -366,31 +340,24 @@ export const ContextMenuTrigger = React.forwardRef<HTMLDivElement, ContextMenuTr
 // Menu panel (shared by root content and submenu content)
 // ---------------------------------------------------------------------------
 
-interface MenuLevelContextValue {
-  /** Tell open submenus at this level that keyboard focus moved to `el`. */
-  notifyFocusMove(el: HTMLElement): void
-  subscribe(listener: (el: HTMLElement) => void): () => void
-}
-
-const MenuLevelContext = React.createContext<MenuLevelContextValue | null>(null)
-
 interface MenuPanelProps extends React.HTMLAttributes<HTMLDivElement> {
   id: string
   initialFocus: InitialFocus
-  place(menu: ContextMenuSize, viewport: ContextMenuSize): ContextMenuPlacement
-  /** Handles ArrowLeft in a submenu; root menus pass nothing. */
+  /** Where it is until it has been measured. */
+  start: ContextMenuPoint
+  place(menu: ContextMenuSize, viewport: ContextMenuSize, direction: Direction): ContextMenuPlacement
+  /** Handles the arrow back to the parent in a submenu; root menus pass nothing. */
   onCloseLevel?: () => void
 }
 
 const MenuPanel = React.forwardRef<HTMLDivElement, MenuPanelProps>(function MenuPanel(
-  { id, initialFocus, place, onCloseLevel, className, style, children, onKeyDown, onContextMenu, ...props },
+  { id, initialFocus, start, place, onCloseLevel, className, style, children, onKeyDown, onContextMenu, ...props },
   forwardedRef,
 ) {
-  const root = useContextMenuContext('ContextMenuContent')
+  const root = useMenuRoot('ContextMenuContent')
   const menuRef = React.useRef<HTMLDivElement | null>(null)
   const [placement, setPlacement] = React.useState<ContextMenuPlacement | null>(null)
-  const typeaheadRef = React.useRef<ContextMenuTypeaheadState>(CONTEXT_MENU_TYPEAHEAD_INITIAL)
-  const listenersRef = React.useRef(new Set<(el: HTMLElement) => void>())
+  const { level, onKeyDown: handleKeyDown } = useMenuLevel(menuRef, root.close, onCloseLevel)
 
   const setRefs = React.useCallback(
     (node: HTMLDivElement | null) => {
@@ -406,7 +373,7 @@ const MenuPanel = React.forwardRef<HTMLDivElement, MenuPanelProps>(function Menu
     const update = () => {
       const menu = menuRef.current
       if (!menu) return
-      setPlacement(place({ width: menu.offsetWidth, height: menu.offsetHeight }, viewportSize()))
+      setPlacement(place({ width: menu.offsetWidth, height: menu.offsetHeight }, viewportSize(), directionOf(menu)))
     }
     update()
     window.addEventListener('resize', update)
@@ -419,57 +386,6 @@ const MenuPanel = React.forwardRef<HTMLDivElement, MenuPanelProps>(function Menu
     // Only on mount (the root re-keys per open): later re-renders must not steal focus back.
   }, [])
 
-  const level = React.useMemo<MenuLevelContextValue>(
-    () => ({
-      notifyFocusMove: (el) => listenersRef.current.forEach((listener) => listener(el)),
-      subscribe: (listener) => {
-        listenersRef.current.add(listener)
-        return () => listenersRef.current.delete(listener)
-      },
-    }),
-    [],
-  )
-
-  const moveFocus = (items: HTMLElement[], index: number) => {
-    const target = items[index]
-    if (!target) return
-    target.focus(NO_SCROLL)
-    level.notifyFocusMove(target)
-  }
-
-  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    const menu = menuRef.current
-    // Keys from a portalled submenu bubble through React; only handle our own level.
-    if (!menu || (event.target as Element).closest('[role="menu"]') !== menu) return
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      root.close()
-      return
-    }
-    if (event.key === 'Tab') {
-      // Let Tab continue from the target, as if the menu had never opened.
-      root.close()
-      return
-    }
-    if (onCloseLevel && isContextSubmenuCloseKey(event.key)) {
-      event.preventDefault()
-      onCloseLevel()
-      return
-    }
-    const items = menuItems(menu)
-    const current = items.indexOf(document.activeElement as HTMLElement)
-    if (isContextMenuTypeaheadKey(event)) {
-      typeaheadRef.current = appendContextMenuTypeahead(typeaheadRef.current, event.key, event.timeStamp)
-      const labels = items.map((el) => ({ label: itemLabel(el), disabled: isDisabledItem(el) }))
-      moveFocus(items, findContextMenuTypeaheadIndex(labels, typeaheadRef.current.query, current))
-      return
-    }
-    const next = getNextContextMenuIndex(items.map(isDisabledItem), current, event.key)
-    if (next === current) return
-    event.preventDefault()
-    moveFocus(items, next)
-  }
-
   const handleContextMenu = (event: React.MouseEvent<HTMLDivElement>) => {
     // Never stack the native menu on top of ours.
     event.preventDefault()
@@ -477,7 +393,7 @@ const MenuPanel = React.forwardRef<HTMLDivElement, MenuPanelProps>(function Menu
 
   const positionStyle: React.CSSProperties = placement
     ? { position: 'fixed', left: placement.x, top: placement.y, maxHeight: placement.maxHeight }
-    : { position: 'fixed', left: root.point.x, top: root.point.y }
+    : { position: 'fixed', left: start.x, top: start.y }
 
   const panel = (
     <div
@@ -515,12 +431,12 @@ export interface ContextMenuContentProps extends React.HTMLAttributes<HTMLDivEle
 
 export const ContextMenuContent = React.forwardRef<HTMLDivElement, ContextMenuContentProps>(
   function ContextMenuContent({ collisionPadding = CONTEXT_MENU_COLLISION_PADDING_PX, ...props }, ref) {
-    const root = useContextMenuContext('ContextMenuContent')
-    const { open, point, origin, contentId, groupId, close } = root
+    const { open, point, origin, contentId } = useContextMenuContext('ContextMenuContent')
+    const { groupId, close } = useMenuRoot('ContextMenuContent')
 
     const place = React.useCallback(
-      (menu: ContextMenuSize, viewport: ContextMenuSize) =>
-        computeContextMenuPosition(point, menu, viewport, { padding: collisionPadding }),
+      (menu: ContextMenuSize, viewport: ContextMenuSize, direction: Direction) =>
+        computeContextMenuPosition(point, menu, viewport, { padding: collisionPadding, direction }),
       [point, collisionPadding],
     )
 
@@ -544,6 +460,7 @@ export const ContextMenuContent = React.forwardRef<HTMLDivElement, ContextMenuCo
         ref={ref}
         id={contentId}
         initialFocus={origin === 'keyboard' ? 'first' : 'menu'}
+        start={point}
         place={place}
         {...props}
       />
@@ -599,7 +516,7 @@ export const ContextMenuItem = React.forwardRef<HTMLDivElement, ContextMenuItemP
   { disabled = false, onSelect, variant = 'default', inset = false, textValue, className, children, ...props },
   ref,
 ) {
-  const { close } = useContextMenuContext('ContextMenuItem')
+  const { close } = useMenuRoot('ContextMenuItem')
   const activation = useItemActivation({
     disabled,
     onActivate: () => {
@@ -629,7 +546,7 @@ export const ContextMenuCheckboxItem = React.forwardRef<HTMLDivElement, ContextM
     { checked = false, onCheckedChange, disabled = false, onSelect, textValue, className, children, ...props },
     ref,
   ) {
-    const { close } = useContextMenuContext('ContextMenuCheckboxItem')
+    const { close, indicatorClass } = useMenuRoot('ContextMenuCheckboxItem')
     const activation = useItemActivation({
       disabled,
       onActivate: () => {
@@ -647,7 +564,7 @@ export const ContextMenuCheckboxItem = React.forwardRef<HTMLDivElement, ContextM
         {...props}
         {...mergeActivation(props, activation)}
       >
-        <span className={contextMenuIndicatorClass}>{checked ? <CheckIcon /> : null}</span>
+        <span className={indicatorClass}>{checked ? <CheckIcon /> : null}</span>
         {children}
       </div>
     )
@@ -683,7 +600,7 @@ export interface ContextMenuRadioItemProps extends ItemDomProps, CoreRadioItemPr
 
 export const ContextMenuRadioItem = React.forwardRef<HTMLDivElement, ContextMenuRadioItemProps>(
   function ContextMenuRadioItem({ value, disabled = false, onSelect, textValue, className, children, ...props }, ref) {
-    const { close } = useContextMenuContext('ContextMenuRadioItem')
+    const { close, indicatorClass } = useMenuRoot('ContextMenuRadioItem')
     const group = React.useContext(RadioGroupContext)
     const checked = group.value === value
     const activation = useItemActivation({
@@ -703,7 +620,7 @@ export const ContextMenuRadioItem = React.forwardRef<HTMLDivElement, ContextMenu
         {...props}
         {...mergeActivation(props, activation)}
       >
-        <span className={contextMenuIndicatorClass}>{checked ? <DotIcon /> : null}</span>
+        <span className={indicatorClass}>{checked ? <DotIcon /> : null}</span>
         {children}
       </div>
     )
@@ -881,7 +798,7 @@ export const ContextMenuSubTrigger = React.forwardRef<HTMLDivElement, ContextMen
     }
 
     const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-      if (disabled || !isContextSubmenuOpenKey(event.key)) return
+      if (disabled || !isContextSubmenuOpenKey(event.key, directionOf(event.currentTarget))) return
       event.preventDefault()
       if (sub.open) {
         focusFirstItem(sub.contentRef.current)
@@ -931,7 +848,7 @@ export const ContextMenuSubContent = React.forwardRef<HTMLDivElement, ContextMen
     { collisionPadding = CONTEXT_MENU_COLLISION_PADDING_PX, onPointerEnter, onPointerLeave, ...props },
     forwardedRef,
   ) {
-    const root = useContextMenuContext('ContextMenuSubContent')
+    const root = useMenuRoot('ContextMenuSubContent')
     const sub = useSubContext('ContextMenuSubContent')
     const setRefs = React.useCallback(
       (node: HTMLDivElement | null) => {
@@ -944,9 +861,9 @@ export const ContextMenuSubContent = React.forwardRef<HTMLDivElement, ContextMen
 
     const { triggerRef } = sub
     const place = React.useCallback(
-      (menu: ContextMenuSize, viewport: ContextMenuSize) => {
+      (menu: ContextMenuSize, viewport: ContextMenuSize, direction: Direction) => {
         const rect = triggerRef.current?.getBoundingClientRect() ?? { top: 0, right: 0, bottom: 0, left: 0 }
-        return computeContextSubmenuPosition(rect, menu, viewport, { padding: collisionPadding })
+        return computeContextSubmenuPosition(rect, menu, viewport, { padding: collisionPadding, direction })
       },
       [triggerRef, collisionPadding],
     )
@@ -958,6 +875,7 @@ export const ContextMenuSubContent = React.forwardRef<HTMLDivElement, ContextMen
         id={sub.contentId}
         // Keyboard opening focuses the first row from ContextMenuSub; hover leaves focus on the trigger.
         initialFocus="none"
+        start={{ x: 0, y: 0 }}
         place={place}
         onCloseLevel={() => sub.setOpen(false)}
         onPointerEnter={composeHandlers(onPointerEnter, sub.cancelTimer)}

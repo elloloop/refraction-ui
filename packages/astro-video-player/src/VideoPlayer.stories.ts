@@ -9,6 +9,8 @@ const meta = {
     autoplay: { control: 'boolean' },
     muted: { control: 'boolean' },
     controls: { control: 'boolean' },
+    size: { control: 'select', options: ['sm', 'md', 'lg', 'full'] },
+    labels: { control: 'object' },
   },
 }
 
@@ -20,6 +22,7 @@ export const Default = {
     poster: '',
     autoplay: false,
     muted: false,
-    controls: false,
+    controls: true,
+    size: 'full',
   },
 }

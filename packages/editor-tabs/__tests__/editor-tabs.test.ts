@@ -42,6 +42,13 @@ describe('getNextTabIndex', () => {
     expect(getNextTabIndex(2, 'ArrowLeft', 3)).toBe(1)
   })
 
+  it('goes the way the text runs where that is from right to left', () => {
+    expect(getNextTabIndex(0, 'ArrowLeft', 3, 'rtl')).toBe(1)
+    expect(getNextTabIndex(0, 'ArrowRight', 3, 'rtl')).toBe(2)
+    expect(getNextTabIndex(2, 'ArrowLeft', 3, 'rtl')).toBe(0)
+    expect(getNextTabIndex(2, 'Home', 3, 'rtl')).toBe(0)
+  })
+
   it('Home jumps to first, End jumps to last', () => {
     expect(getNextTabIndex(2, 'Home', 3)).toBe(0)
     expect(getNextTabIndex(0, 'End', 3)).toBe(2)
@@ -71,5 +78,10 @@ describe('editor tabs look', () => {
       // A class writes a space of the value as an underscore.
       expect(classes).toContain(`var(${variable},${fallback.replaceAll(' ', '_')})`)
     }
+  })
+
+  it('names no left or right, so that a page from right to left mirrors it', () => {
+    const classes = [editorTabFrameClass, editorTabVariants(), editorTabDirtyDotClass, editorTabCloseButtonClass].join(' ')
+    expect(classes).not.toMatch(/(^|[\s:])(left|right|pl|pr|ml|mr|border-l|border-r)-/)
   })
 })

@@ -25,6 +25,12 @@ void main() {
   CircularProgressIndicator circle(WidgetTester tester) =>
       tester.widget(find.byType(CircularProgressIndicator));
 
+  Finder card(String words) => find
+      .ancestor(of: find.text(words), matching: find.byType(Container))
+      .first;
+  BoxDecoration look(WidgetTester tester, String words) =>
+      tester.widget<Container>(card(words)).decoration! as BoxDecoration;
+
   testWidgets('a bar has its label above it, a circle below it', (
     tester,
   ) async {
@@ -76,6 +82,78 @@ void main() {
     expect(circle(tester).strokeCap, StrokeCap.butt);
   });
 
+  testWidgets('a circle closes only when all is done', (tester) async {
+    for (final (value, drawn) in [(0.99, 0.96), (1.0, 1.0)]) {
+      await show(
+        tester,
+        RefractionProgressDisplay(
+          key: ValueKey(value),
+          value: value,
+          type: ProgressDisplayType.circular,
+        ),
+      );
+      expect(circle(tester).value, drawn);
+    }
+  });
+
+  testWidgets('a value is a part of max', (tester) async {
+    await show(tester, const RefractionProgressDisplay(value: 18, max: 25));
+    expect(bar(tester).value, 0.72);
+    await show(tester, const RefractionProgressDisplay(value: 18, max: 0));
+    await tester.pumpAndSettle();
+    expect(bar(tester).value, 0);
+  });
+
+  testWidgets('has three sizes, which a style can correct', (tester) async {
+    for (final (size, height, diameter) in [
+      (ProgressDisplaySize.sm, 4.0, 32.0),
+      (ProgressDisplaySize.md, 8.0, 48.0),
+      (ProgressDisplaySize.lg, 12.0, 64.0),
+    ]) {
+      await show(tester, RefractionProgressDisplay(value: 0.5, size: size));
+      expect(bar(tester).minHeight, height);
+      await show(
+        tester,
+        RefractionProgressDisplay(
+          value: 0.5,
+          size: size,
+          type: ProgressDisplayType.circular,
+        ),
+      );
+      expect(
+        tester.getSize(find.byType(CircularProgressIndicator)),
+        Size.square(diameter),
+      );
+    }
+    await show(
+      tester,
+      const RefractionProgressDisplay(value: 0.5, size: ProgressDisplaySize.lg),
+      componentStyles: const [
+        RefractionProgressDisplayStyle(
+          height: 3,
+          sizes: {
+            ProgressDisplaySize.lg: RefractionProgressDisplayStyle(height: 20),
+          },
+        ),
+      ],
+    );
+    expect(bar(tester).minHeight, 20);
+  });
+
+  testWidgets('a new value takes twice as long as a change of state', (
+    tester,
+  ) async {
+    await show(tester, const RefractionProgressDisplay(value: 0.4));
+    expect(
+      tester
+          .widget<TweenAnimationBuilder<double>>(
+            find.byType(TweenAnimationBuilder<double>),
+          )
+          .duration,
+      const Duration(milliseconds: 300),
+    );
+  });
+
   testWidgets('a new value is reached in motion, unless motion is off', (
     tester,
   ) async {
@@ -106,7 +184,212 @@ void main() {
       tester.getSemantics(find.byType(RefractionProgressDisplay)),
       isSemantics(label: 'Uploading', value: '60%'),
     );
+    await show(
+      tester,
+      const RefractionProgressDisplay(value: 0.6, semanticLabel: 'Upload'),
+    );
+    expect(
+      tester.getSemantics(find.byType(RefractionProgressDisplay)),
+      isSemantics(label: 'Upload', value: '60%'),
+    );
     semantics.dispose();
+  });
+
+  group('RefractionStatsGrid', () {
+    const stats = [
+      RefractionStat(
+        label: 'Lessons done',
+        value: '18',
+        color: RefractionStatColor.primary,
+      ),
+      RefractionStat(label: 'Days in a row', value: '7', icon: Text('*')),
+      RefractionStat(label: 'Right answers', value: '94%'),
+      RefractionStat(
+        label: 'Mistakes that came back after a week',
+        value: '3',
+        color: RefractionStatColor.destructive,
+      ),
+    ];
+
+    testWidgets('puts three in a row, and fewer where there is no room', (
+      tester,
+    ) async {
+      Future<int> firstRow(double width) async {
+        await show(
+          tester,
+          Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: width,
+              child: const RefractionStatsGrid(stats: stats),
+            ),
+          ),
+        );
+        final top = tester.getTopLeft(card('18')).dy;
+        return [
+          for (final stat in stats)
+            if (tester.getTopLeft(card(stat.value)).dy == top) stat,
+        ].length;
+      }
+
+      expect(await firstRow(600), 3);
+      expect(tester.getSize(card('94%')), tester.getSize(card('18')));
+      expect(await firstRow(260), 2);
+      expect(await firstRow(120), 1);
+    });
+
+    testWidgets('a figure and its label are read as one, without the icon', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await show(tester, const RefractionStatsGrid(stats: stats));
+      expect(find.bySemanticsLabel('Progress statistics'), findsOneWidget);
+      expect(find.bySemanticsLabel('7\nDays in a row'), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('its own style beats the theme, and that the tokens', (
+      tester,
+    ) async {
+      const own = Color(0xFF112233);
+      const themed = Color(0xFF445566);
+      const themedStyles = [
+        RefractionStatsGridStyle(
+          colors: {
+            RefractionStatColor.defaultColor: RefractionStatsGridStyle(
+              background: themed,
+              borderColor: themed,
+            ),
+          },
+        ),
+      ];
+      await show(tester, const RefractionStatsGrid(stats: stats));
+      expect(look(tester, '7').color, data.colors.card);
+
+      await show(
+        tester,
+        const RefractionStatsGrid(stats: stats),
+        componentStyles: themedStyles,
+      );
+      expect(look(tester, '7').color, themed);
+      expect(look(tester, '18').color, isNot(themed));
+
+      await show(
+        tester,
+        const RefractionStatsGrid(
+          stats: stats,
+          style: RefractionStatsGridStyle(
+            colors: {
+              RefractionStatColor.defaultColor: RefractionStatsGridStyle(
+                background: own,
+              ),
+            },
+          ),
+        ),
+        componentStyles: themedStyles,
+      );
+      expect(look(tester, '7').color, own);
+      expect((look(tester, '7').border! as Border).top.color, themed);
+
+      // A plain field is for the cards of every color.
+      await show(
+        tester,
+        const RefractionStatsGrid(
+          stats: stats,
+          style: RefractionStatsGridStyle(background: own),
+        ),
+        componentStyles: themedStyles,
+      );
+      expect(look(tester, '7').color, own);
+      expect(look(tester, '18').color, own);
+    });
+  });
+
+  group('RefractionBadgeDisplay', () {
+    const badges = [
+      RefractionProgressBadge(
+        name: 'First week',
+        description: 'Learned on seven days in a row',
+        icon: Icon(Icons.local_fire_department),
+        isUnlocked: true,
+      ),
+      RefractionProgressBadge(
+        name: 'Course done',
+        icon: Icon(Icons.emoji_events),
+        isUnlocked: false,
+      ),
+    ];
+
+    testWidgets('a badge still to be earned is faded and says so', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await show(tester, const RefractionBadgeDisplay(badges: badges));
+      expect(find.text('Locked'), findsOneWidget);
+      expect(
+        find.ancestor(
+          of: find.byIcon(Icons.emoji_events),
+          matching: find.byType(Opacity),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.ancestor(
+          of: find.byIcon(Icons.local_fire_department),
+          matching: find.byType(Opacity),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.bySemanticsLabel('First week: Learned on seven days in a row'),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel('Course done (locked)'), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('its own style beats the theme, and that the tokens', (
+      tester,
+    ) async {
+      Color? name() =>
+          tester.widget<Text>(find.text('First week')).style!.color;
+      const own = Color(0xFF112233);
+      const themed = Color(0xFF445566);
+      const themedStyles = [
+        RefractionBadgeDisplayStyle(
+          iconSize: 50,
+          foreground: themed,
+          lockedBackground: themed,
+        ),
+      ];
+      await show(tester, const RefractionBadgeDisplay(badges: badges));
+      expect(name(), data.colors.cardForeground);
+
+      await show(
+        tester,
+        const RefractionBadgeDisplay(badges: badges),
+        componentStyles: themedStyles,
+      );
+      expect(name(), themed);
+
+      await show(
+        tester,
+        const RefractionBadgeDisplay(
+          badges: badges,
+          lockedLabel: 'Noch offen',
+          style: RefractionBadgeDisplayStyle(foreground: own),
+        ),
+        componentStyles: themedStyles,
+      );
+      expect(name(), own);
+      expect(find.text('Noch offen'), findsOneWidget);
+      expect(look(tester, 'Course done').color, themed);
+      expect(look(tester, 'First week').color, data.colors.card);
+      expect(
+        tester.getSize(find.byIcon(Icons.emoji_events)),
+        const Size.square(50),
+      );
+    });
   });
 
   testWidgets('a parameter beats the style, then the theme, then the tokens', (
@@ -180,6 +463,34 @@ void main() {
           value: 0.45,
           label: 'Processing',
           type: ProgressDisplayType.circular,
+        ),
+      ],
+    ),
+  );
+
+  expectReadableInEveryTheme(
+    'figures and badges',
+    () => Column(
+      children: [
+        RefractionStatsGrid(
+          stats: [
+            for (final color in RefractionStatColor.values)
+              RefractionStat(label: color.name, value: '18', color: color),
+          ],
+        ),
+        const RefractionBadgeDisplay(
+          badges: [
+            RefractionProgressBadge(
+              name: 'First week',
+              icon: Icon(Icons.local_fire_department),
+              isUnlocked: true,
+            ),
+            RefractionProgressBadge(
+              name: 'Course done',
+              icon: Icon(Icons.emoji_events),
+              isUnlocked: false,
+            ),
+          ],
         ),
       ],
     ),

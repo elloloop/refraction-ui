@@ -5,11 +5,13 @@ import { InstallCommand } from '@/components/install-command'
 
 const passwordInputProps = [
   { name: 'validationState', type: "'valid' | 'invalid'", description: 'Colours the outline. `valid` adds a check; `invalid` also sets `aria-invalid`.' },
+  { name: 'leadingIcon', type: 'ReactNode', description: 'An icon before the text, such as a lock. In Astro this is the slot leadingIcon.' },
   { name: 'revealLabel', type: 'string', default: "'Show password'", description: 'What the eye is called while the password is hidden.' },
   { name: 'hideLabel', type: 'string', default: "'Hide password'", description: 'What the eye is called while the password is shown.' },
   { name: 'size', type: "'sm' | 'default' | 'lg'", default: "'default'", description: 'Height and text size, as on Input.' },
   { name: 'minLength', type: 'number', description: 'The least number of characters, which the browser checks when the form is sent. Every other attribute of an input works too.' },
-  { name: 'disabled', type: 'boolean', default: 'false', description: 'Turns the field off. The eye still works, so a saved password can be looked at.' },
+  { name: 'disabled', type: 'boolean', default: 'false', description: 'Turns the field off, and the eye with it.' },
+  { name: 'readOnly', type: 'boolean', default: 'false', description: 'The password cannot be changed. The eye still works, so a saved one can be looked at.' },
   { name: 'placeholder', type: 'string', description: 'Placeholder text.' },
   { name: 'className', type: 'string', description: 'Additional CSS classes applied to the input.' },
 ]
@@ -126,7 +128,8 @@ export default function PasswordInputPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Sizes and disabled</h2>
         <p className="text-sm text-muted-foreground">
-          The three sizes of Input, and a field that is switched off.
+          The three sizes of Input, one with an icon before the text, one that is only read, whose eye still
+          works, and one that is switched off.
         </p>
         <PasswordInputExamples section="sizes" />
       </section>

@@ -47,3 +47,68 @@ Widget horizontalTimeline(BuildContext context) {
     ),
   );
 }
+
+@widgetbook.UseCase(
+  name: 'Horizontal, in little room',
+  type: RefractionTimeline,
+)
+Widget narrowTimeline(BuildContext context) {
+  return SizedBox(
+    width: 300,
+    child: Padding(
+      padding: const EdgeInsets.all(24.0),
+      child: RefractionTimeline(
+        items: _demoEvents,
+        orientation: RefractionTimelineOrientation.horizontal,
+      ),
+    ),
+  );
+}
+
+@widgetbook.UseCase(name: 'Your own events', type: RefractionTimeline)
+Widget customTimeline(BuildContext context) {
+  return Padding(
+    padding: const EdgeInsets.all(24.0),
+    child: RefractionTimeline(
+      items: _demoEvents,
+      semanticLabel: 'Contract',
+      renderItem: (context, item, index, isLast) => index == 0
+          ? Padding(
+              padding: const EdgeInsets.only(bottom: 24),
+              child: Row(
+                spacing: 12,
+                children: [
+                  const RefractionAvatar(fallbackText: 'Mia Chen', size: 24),
+                  Expanded(child: Text(item.title)),
+                ],
+              ),
+            )
+          : RefractionTimelineItem(item: item, isLast: isLast),
+    ),
+  );
+}
+
+@widgetbook.UseCase(name: 'Branded', type: RefractionTimeline)
+Widget brandedTimeline(BuildContext context) {
+  final colors = context.refractionColors;
+  return Padding(
+    padding: const EdgeInsets.all(24.0),
+    child: RefractionTimeline(
+      items: _demoEvents,
+      style: RefractionTimelineStyle(
+        markerSize: 8,
+        markerRadius: BorderRadius.circular(2),
+        connectorWidth: 1,
+        connectorGap: 0,
+        itemGap: 16,
+        haloWidth: 0,
+        titleStyle: const TextStyle(fontWeight: FontWeight.w600),
+        statuses: {
+          RefractionTimelineItemStatus.current: RefractionTimelineStyle(
+            markerBackground: colors.primary,
+          ),
+        },
+      ),
+    ),
+  );
+}

@@ -99,6 +99,7 @@ export const Branded: Story = {
           '--rfr-collapsible-ring': 'hsl(var(--success))',
           '--rfr-collapsible-duration': '400ms',
           '--rfr-collapsible-trigger-radius': '9999px',
+          '--rfr-collapsible-trigger-bg-hover': 'hsl(var(--success)/0.12)',
           '--rfr-collapsible-disabled-opacity': '0.3',
           '--card-radius': '1.25rem',
         } as React.CSSProperties

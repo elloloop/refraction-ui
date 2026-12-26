@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 
 import '../internal/focus_ring.dart';
@@ -54,6 +57,9 @@ class RefractionBreadcrumbsStyle
   /// The corners of that ring.
   final BorderRadius? borderRadius;
 
+  /// The time the colour of a link takes to change.
+  final Duration? duration;
+
   /// Creates a style. Everything is optional.
   const RefractionBreadcrumbsStyle({
     this.foreground,
@@ -65,6 +71,7 @@ class RefractionBreadcrumbsStyle
     this.gap,
     this.focusRingColor,
     this.borderRadius,
+    this.duration,
   });
 
   @override
@@ -81,17 +88,19 @@ class RefractionBreadcrumbsStyle
       gap: gap ?? other.gap,
       focusRingColor: focusRingColor ?? other.focusRingColor,
       borderRadius: borderRadius ?? other.borderRadius,
+      duration: duration ?? other.duration,
     );
   }
 }
 
 /// A horizontal trail showing the user's location in a hierarchy.
 ///
-/// Renders each [BreadcrumbItem] in [items] separated by [separator]. The
-/// final item represents the current page and is bolded. Earlier items with
-/// an [BreadcrumbItem.href] are tappable and emit through [onNavigate]. A trail
-/// that is too long goes on in the next line, and a name wider than the trail
-/// ends in an ellipsis.
+/// Renders each [BreadcrumbItem] in [items] separated by [separator], or makes
+/// them from a [pathname]. The final item represents the current page and is
+/// emphasized. Earlier items with an [BreadcrumbItem.href] are tappable and emit
+/// through [onNavigate]; without it the trail can only be read. A trail that is
+/// too long goes on in the next line or is shortened with [maxItems], and a name
+/// wider than the trail ends in an ellipsis.
 ///
 /// Mirrors the shadcn-ui `Breadcrumb` primitive shipped in the React
 /// and Astro Refraction UI packages.
@@ -106,9 +115,38 @@ class RefractionBreadcrumbsStyle
 ///   ],
 /// )
 /// ```
+///
+/// From the path of the page:
+///
+/// ```dart
+/// RefractionBreadcrumbs(
+///   pathname: '/settings/team-members',
+///   labels: const {'team-members': 'People'},
+///   onNavigate: (href) => router.go(href),
+/// )
+/// ```
 class RefractionBreadcrumbs extends StatelessWidget {
-  /// Ordered segments to render, root-to-leaf.
-  final List<BreadcrumbItem> items;
+  /// The room on each side of a separator.
+  static const double _gap = 6;
+
+  final List<BreadcrumbItem>? _items;
+
+  /// Ordered segments to render, root-to-leaf: the ones that were given, or
+  /// those of the [pathname].
+  List<BreadcrumbItem> get items => _items ?? _fromPath();
+
+  /// The path of the current page, such as `'/settings/team-members'`. The trail
+  /// starts with "Home", and each part of the path is a step: "Settings", "Team
+  /// Members". Left out where the items are given.
+  final String? pathname;
+
+  /// Other names for parts of the [pathname], by the part, such as
+  /// `'team-members'`, or by the path up to it.
+  final Map<String, String> labels;
+
+  /// The most steps to show. Of a longer trail the first and the last ones stay,
+  /// with "..." between them; the first and the current page always do.
+  final int? maxItems;
 
   /// Glyph drawn between segments. Defaults to `'/'`. Common alternatives
   /// include `'›'` and `'>'`.
@@ -118,33 +156,95 @@ class RefractionBreadcrumbs extends StatelessWidget {
   /// is tapped.
   final ValueChanged<String>? onNavigate;
 
+  /// What a screen reader calls the trail.
+  final String semanticLabel;
+
   /// The look of this one trail, before the theme's own breadcrumbs style.
   final RefractionBreadcrumbsStyle? style;
 
-  /// Creates a [RefractionBreadcrumbs] trail.
+  /// Creates a [RefractionBreadcrumbs] trail of [items], or of a [pathname].
   const RefractionBreadcrumbs({
     super.key,
-    required this.items,
+    List<BreadcrumbItem>? items,
+    this.pathname,
+    this.labels = const {},
+    this.maxItems,
     this.separator = '/',
     this.onNavigate,
+    this.semanticLabel = 'Breadcrumb',
     this.style,
-  });
+  }) : _items = items,
+       assert(
+         items != null || pathname != null,
+         'Breadcrumbs need items or a pathname.',
+       );
+
+  List<BreadcrumbItem> _fromPath() {
+    final path = pathname ?? '';
+    if (path.isEmpty) return const [];
+    final steps = [const BreadcrumbItem(label: 'Home', href: '/')];
+    var href = '';
+    for (final part in path.split('/').where((part) => part.isNotEmpty)) {
+      href += '/$part';
+      final name = _decoded(part);
+      steps.add(
+        BreadcrumbItem(
+          label: labels[part] ?? labels[name] ?? labels[href] ?? _title(name),
+          href: href,
+        ),
+      );
+    }
+    return steps;
+  }
+
+  /// A path in the address bar is percent-encoded: `/caf%C3%A9` reads `café`.
+  static String _decoded(String part) {
+    try {
+      return Uri.decodeComponent(part);
+    } on ArgumentError {
+      // Not an encoded part, such as `100%`: shown as it is.
+      return part;
+    } on FormatException {
+      return part;
+    }
+  }
+
+  /// `team-members` as "Team Members".
+  static String _title(String name) => [
+    for (final word in name.split('-'))
+      if (word.isEmpty) word else word[0].toUpperCase() + word.substring(1),
+  ].join(' ');
+
+  /// The [items], shortened to [maxItems].
+  List<BreadcrumbItem> _shown() {
+    final all = items;
+    final most = maxItems ?? 0;
+    if (most <= 0 || all.length <= most) return all;
+    return [
+      all.first,
+      const BreadcrumbItem(label: '...'),
+      ...all.skip(all.length - math.max(1, most - 1)),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
+    final items = _shown();
     if (items.isEmpty) return const SizedBox.shrink();
 
     final theme = context.refractionTheme;
     final colors = theme.colors;
     final style = RefractionComponentStyle.resolve(context, this.style);
-    final gap = style?.gap ?? theme.spacingSm;
+    final gap = style?.gap ?? _gap;
+    final onNavigate = this.onNavigate;
     final text = DefaultTextStyle.of(context).style
         .merge(theme.resolvedTypography.body)
         .copyWith(color: style?.foreground ?? colors.mutedForeground)
         .merge(style?.textStyle);
 
-    return Wrap(
+    final trail = Wrap(
       spacing: gap,
+      runSpacing: 2,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         for (final (index, item) in items.indexed)
@@ -161,33 +261,46 @@ class RefractionBreadcrumbs extends StatelessWidget {
                       color:
                           style?.separatorColor ??
                           colors.mutedForeground.withValues(alpha: 0.5),
+                      fontWeight: FontWeight.w400,
                     ),
                   ),
                 ),
               Flexible(
                 child: index == items.length - 1
-                    ? _Step(
-                        item.label,
-                        style: text
-                            .copyWith(
-                              color:
-                                  style?.currentForeground ?? colors.foreground,
-                              fontWeight: FontWeight.w600,
-                            )
-                            .merge(style?.currentTextStyle),
+                    ? Semantics(
+                        // The page the reader is on.
+                        selected: true,
+                        child: _Step(
+                          item.label,
+                          style: text
+                              .copyWith(
+                                color:
+                                    style?.currentForeground ??
+                                    colors.foreground,
+                                fontWeight: FontWeight.w500,
+                              )
+                              .merge(style?.currentTextStyle),
+                        ),
                       )
-                    : item.href == null
+                    : item.href == null || onNavigate == null
                     ? _Step(item.label, style: text)
                     : _StepLink(
                         item.label,
                         style: style,
                         textStyle: text,
-                        onPressed: () => onNavigate?.call(item.href!),
+                        onPressed: () => onNavigate(item.href!),
                       ),
               ),
             ],
           ),
       ],
+    );
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      role: SemanticsRole.navigation,
+      label: semanticLabel,
+      child: trail,
     );
   }
 }
@@ -204,9 +317,8 @@ class _Step extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    // Room for a finger and for the ring; it moves nothing, as every step has
-    // it.
-    padding: EdgeInsets.symmetric(vertical: context.refractionTheme.spacingXs),
+    // Room for the ring; it moves nothing, as every step has it.
+    padding: const EdgeInsets.symmetric(vertical: 2),
     child: DecoratedBox(
       position: DecorationPosition.foreground,
       decoration: ring ?? const BoxDecoration(),
@@ -241,7 +353,7 @@ class _StepLink extends StatelessWidget {
       link: true,
       onPressed: onPressed,
       builder: (context, hovered, focused) => AnimatedDefaultTextStyle(
-        duration: motionOf(context),
+        duration: motionOf(context, style?.duration),
         curve: theme.motionCurve,
         style: textStyle.copyWith(
           color: hovered || focused
@@ -255,8 +367,7 @@ class _StepLink extends StatelessWidget {
             color: style?.focusRingColor ?? colors.ring,
             width: theme.focusRingWidth,
             borderRadius:
-                style?.borderRadius ??
-                BorderRadius.circular(theme.radiusSm / 2),
+                style?.borderRadius ?? BorderRadius.circular(theme.radiusSm),
           ),
         ),
       ),

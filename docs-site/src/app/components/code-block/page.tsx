@@ -3,6 +3,37 @@ import { PropsTable } from '@/components/props-table'
 import { CodeBlock } from '@/components/code-block'
 import { InstallCommand } from '@/components/install-command'
 
+const blockProps = [
+  {
+    name: 'code',
+    type: 'string',
+    description: 'The code. The block draws it with its header and its colours. Leave it out to put the parts together yourself.',
+  },
+  {
+    name: 'language',
+    type: 'string',
+    description:
+      'Colours the code, and stands at the start of the header. The common languages are known by their names and by the endings of their files.',
+  },
+  {
+    name: 'header',
+    type: 'ReactNode',
+    description: 'Stands in the header in place of the language, such as the name of a file. A slot in Astro.',
+  },
+  {
+    name: 'showCopyButton',
+    type: 'boolean',
+    default: 'true',
+    description: 'Whether a button in the header copies the code.',
+  },
+  {
+    name: 'aria-label',
+    type: 'string',
+    default: 'language, else "Code"',
+    description: 'What a screen reader calls the code when it takes the focus, to be scrolled with the arrow keys.',
+  },
+]
+
 const partProps = [
   {
     name: 'CodeBlock',
@@ -12,63 +43,57 @@ const partProps = [
   {
     name: 'CodeBlockHeader',
     type: 'HTMLAttributes<HTMLDivElement>',
-    description: 'The line above the code. Its first child stands at the start and its last at the end. Leave it out for a bare block.',
+    description: 'The line above the code. Its first child stands at the start and its last at the end.',
   },
   {
     name: 'CodeBlockContent',
     type: 'HTMLAttributes<HTMLPreElement>',
     description:
-      'The `pre` that holds the code. It is a tab stop, so that the arrow keys scroll long lines; `tabIndex={undefined}` takes that away.',
+      'The `pre` that holds the code. It is a tab stop, so that the arrow keys scroll long lines; `tabIndex={undefined}` takes that away. It runs from left to right on every page.',
   },
 ]
 
-const usageCode = `import { CodeBlock, CodeBlockContent, CodeBlockHeader } from '@refraction-ui/react'
+const usageCode = `import { CodeBlock } from '@refraction-ui/react'
 
 const code = \`function greet(name) {
   return 'Hello, ' + name
 }\`
 
 export function Greeting() {
-  return (
-    <CodeBlock>
-      <CodeBlockHeader>
-        <span>greet.js</span>
-        <span>JavaScript</span>
-      </CodeBlockHeader>
-      <CodeBlockContent>{code}</CodeBlockContent>
-    </CodeBlock>
-  )
+  return <CodeBlock code={code} language="JavaScript" />
 }`
 
 const astroCode = `---
-import { CodeBlock, CodeBlockContent, CodeBlockHeader } from '@refraction-ui/astro'
+import { CodeBlock } from '@refraction-ui/astro'
 
 const code = \`function greet(name) {
   return 'Hello, ' + name
 }\`
 ---
 
-<CodeBlock>
-  <CodeBlockHeader>
-    <span>greet.js</span>
-    <span>JavaScript</span>
-  </CodeBlockHeader>
-  <CodeBlockContent>{code}</CodeBlockContent>
-</CodeBlock>`
+<CodeBlock code={code} language="JavaScript" />`
 
-const syntaxCode = `import { codeToHtml, createCssVariablesTheme } from 'shiki'
+const nameCode = `<CodeBlock code={code} language="JavaScript" header="greet.js" />`
+
+const partsCode = `import { codeToHtml, createCssVariablesTheme } from 'shiki'
 
 // Prism and highlight.js need nothing: their class names have a colour.
 // Shiki has a theme that takes the colours from the block.
 const html = await codeToHtml(code, {
-  lang: 'js',
+  lang: 'sql',
   theme: createCssVariablesTheme({ variablePrefix: '--shiki-' }),
   structure: 'inline',
 })
 
-<CodeBlockContent>
-  <code dangerouslySetInnerHTML={{ __html: html }} />
-</CodeBlockContent>`
+<CodeBlock>
+  <CodeBlockHeader>
+    <span>orders.sql</span>
+    <span>4 lines</span>
+  </CodeBlockHeader>
+  <CodeBlockContent>
+    <code dangerouslySetInnerHTML={{ __html: html }} />
+  </CodeBlockContent>
+</CodeBlock>`
 
 const brandCode = `/* On :root for every code block, or on any element around one. */
 :root {
@@ -91,8 +116,8 @@ export default function CodeBlockPage() {
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Code Block</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
-          Shows code in a frame that follows your theme: its name and language above, and long lines that scroll inside it
-          rather than widen the page.
+          Shows code in a frame that follows your theme: its language above with a button that copies it, the colours of
+          its syntax, and long lines that scroll inside it rather than widen the page.
         </p>
       </div>
 
@@ -111,21 +136,31 @@ export default function CodeBlockPage() {
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Syntax colours</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">The name of a file</h2>
         <p className="text-sm text-muted-foreground">
-          The block does not read the code itself. What a highlighter puts into it takes the colours of your theme,
-          readable in light and dark.
+          <code className="text-xs bg-muted px-1 rounded-sm">header</code> stands in place of the language, which still
+          colours the code.
         </p>
-        <CodeBlock code={syntaxCode} language="tsx" />
+        <CodeBlockExamples section="name" />
+        <CodeBlock code={nameCode} language="tsx" />
       </section>
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Without a header</h2>
         <p className="text-sm text-muted-foreground">
-          A command or a few lines need no name. Leave the{' '}
-          <code className="text-xs bg-muted px-1 rounded-sm">CodeBlockHeader</code> out.
+          A command or a few lines need no name. Without a language, a header and a copy button the code stands alone.
         </p>
         <CodeBlockExamples section="bare" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">A highlighter of your own</h2>
+        <p className="text-sm text-muted-foreground">
+          The block reads the common languages itself. For any other, put its parts together: what Prism, highlight.js or
+          Shiki writes takes the colours of your theme, readable in light and dark.
+        </p>
+        <CodeBlockExamples section="parts" />
+        <CodeBlock code={partsCode} language="tsx" />
       </section>
 
       <section className="space-y-4">
@@ -151,6 +186,8 @@ export default function CodeBlockPage() {
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Props</h2>
+        <PropsTable props={blockProps} />
+        <h3 className="text-base font-semibold text-foreground">Parts</h3>
         <p className="text-sm text-muted-foreground">
           Each part takes what its element takes, <code className="text-xs bg-muted px-1 rounded-sm">className</code> and{' '}
           <code className="text-xs bg-muted px-1 rounded-sm">ref</code> included.

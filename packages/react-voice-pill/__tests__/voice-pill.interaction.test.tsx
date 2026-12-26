@@ -66,7 +66,8 @@ describe('VoicePill interaction – mute toggle', () => {
     })
 
     expect(muteButton().getAttribute('aria-pressed')).toBe('true')
-    expect(muteButton().getAttribute('aria-label')).toBe('Unmute voice')
+    // A pressed button keeps its name.
+    expect(muteButton().getAttribute('aria-label')).toBe('Mute voice')
   })
 
   it('keeps the live-region semantics on the pill root', () => {

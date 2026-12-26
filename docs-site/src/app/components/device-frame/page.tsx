@@ -4,7 +4,7 @@ import { CodeBlock } from '@/components/code-block'
 import { InstallCommand } from '@/components/install-command'
 
 const deviceProps = [
-  { name: 'device', type: "'iphone' | 'ipad' | 'android-phone' | 'android-tablet'", description: 'Which device is drawn. Held upright, with its body, it is 375 × 812, 810 × 1080, 360 × 800 or 800 × 1280 pixels.' },
+  { name: 'device', type: "'iphone' | 'ipad' | 'android-phone' | 'android-tablet'", default: "'iphone'", description: 'Which device is drawn. Held upright, with its body, it is 375 × 812, 810 × 1080, 360 × 800 or 800 × 1280 pixels.' },
   { name: 'orientation', type: "'portrait' | 'landscape'", default: "'portrait'", description: 'How it is held.' },
   { name: 'children', type: 'ReactNode', description: 'What is on the screen. It is laid out at the real size of the device.' },
   { name: 'aria-label', type: 'string', description: 'What is on the screen, for a screen reader: it takes the whole frame for one picture.' },
@@ -92,8 +92,8 @@ export default function DeviceFramePage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
         <p className="text-sm text-muted-foreground">
-          The size, the body, the corners, the shadow and the screen are custom properties. Each one left out follows
-          the theme, or the device it draws;{' '}
+          The size, the body, the line around it, the corners, the shadow and the screen are custom properties. Each one left out follows
+          the theme, or the device it draws, and a name that ends in a device, as in <code className="whitespace-nowrap text-xs bg-muted px-1 rounded-sm">--rfr-device-frame-radius-ipad</code>, is for that one alone;{' '}
           <code className="whitespace-nowrap text-xs bg-muted px-1 rounded-sm">deviceFrameTokens</code> lists them all.
         </p>
         <CodeBlock code={brandCode} language="css" />

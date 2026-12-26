@@ -27,6 +27,14 @@ Widget labeledSeparator(BuildContext context) {
   );
 }
 
+@widgetbook.UseCase(name: 'Subtle', type: RefractionSeparator)
+Widget subtleSeparator(BuildContext context) {
+  return const SizedBox(
+    width: 280,
+    child: RefractionSeparator(tone: RefractionSeparatorTone.subtle),
+  );
+}
+
 @widgetbook.UseCase(name: 'Vertical', type: RefractionSeparator)
 Widget verticalSeparator(BuildContext context) {
   return const SizedBox(

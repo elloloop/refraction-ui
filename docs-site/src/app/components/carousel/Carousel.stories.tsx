@@ -5,18 +5,26 @@ import {
   CarouselItem,
   CarouselTrigger,
   CarouselContent,
+  type CarouselProps,
 } from '@refraction-ui/react-carousel'
+import { Scenery, type Scene } from '../scenery'
 
 const meta: Meta<typeof Carousel> = {
   title: 'Data Display/Carousel',
   component: Carousel,
   argTypes: {
-    type: { control: 'radio', options: ['single', 'multiple'] },
-    collapsible: { control: 'boolean' },
+    showArrows: { control: 'boolean' },
+    showIndicators: { control: 'boolean' },
+    indicatorAlignment: {
+      control: 'select',
+      options: ['top-start', 'top-center', 'top-end', 'bottom-start', 'bottom-center', 'bottom-end'],
+    },
+    autoPlay: { control: 'boolean' },
+    autoPlayInterval: { control: 'number' },
   },
   args: {
-    type: 'single',
-    collapsible: true,
+    type: 'slides',
+    'aria-label': 'Places',
   },
 }
 export default meta
@@ -41,40 +49,54 @@ const items = [
   },
 ]
 
+const scenes: Scene[] = ['sea', 'dunes', 'forest', 'night']
+const slides = scenes.map((scene) => (
+  <div key={scene} className="aspect-video">
+    <Scenery scene={scene} />
+  </div>
+))
+
+/** Pages that slide from side to side: with the buttons, the dots, a swipe or the arrow keys. */
 export const Default: Story = {
-  args: {
-    defaultValue: 'shipping',
-  },
   render: (args) => (
-    <Carousel {...args} className="w-full max-w-md">
-      {items.map((item) => (
-        <CarouselItem key={item.value} value={item.value}>
-          <CarouselTrigger>{item.title}</CarouselTrigger>
-          <CarouselContent>{item.body}</CarouselContent>
-        </CarouselItem>
-      ))}
-    </Carousel>
+    <div className="w-full max-w-md overflow-hidden rounded-lg">
+      <Carousel {...args}>{slides}</Carousel>
+    </div>
   ),
 }
 
+/** The first, a middle and the last page, dots at a corner, neither buttons nor dots, one page only, and right to left. */
+export const Slides: Story = {
+  render: () => (
+    <div className="grid gap-8 md:grid-cols-2">
+      <Carousel type="slides" aria-label="First">{slides}</Carousel>
+      <Carousel type="slides" aria-label="Second" defaultPage={1}>{slides}</Carousel>
+      <Carousel type="slides" aria-label="Last" defaultPage={3} indicatorAlignment="top-end">{slides}</Carousel>
+      <Carousel type="slides" aria-label="Plain" showArrows={false} showIndicators={false}>{slides}</Carousel>
+      <Carousel type="slides" aria-label="Only one">{slides[0]}</Carousel>
+      <div dir="rtl">
+        <Carousel type="slides" aria-label="Right to left" defaultPage={1}>{slides}</Carousel>
+      </div>
+      <Carousel type="slides" aria-label="By itself" autoPlay>{slides}</Carousel>
+      <div className="rounded-lg border border-border bg-card">
+        <Carousel type="slides" aria-label="Words">
+          <p className="px-14 pb-10 pt-6 text-sm">A short page.</p>
+          <p className="px-14 pb-10 pt-6 text-sm">
+            A page with more to say, which gives all of them their height, so that nothing below them jumps when a
+            reader turns to it.
+          </p>
+        </Carousel>
+      </div>
+    </div>
+  ),
+}
+
+/** The panels of before. Use an Accordion. */
 export const Multiple: Story = {
-  args: {
-    type: 'multiple',
-    defaultValue: ['shipping', 'support'],
-  },
-  render: (args) => (
-    <Carousel {...args} className="w-full max-w-md">
-      {items.map((item) => (
-        <CarouselItem key={item.value} value={item.value}>
-          <CarouselTrigger>{item.title}</CarouselTrigger>
-          <CarouselContent>{item.body}</CarouselContent>
-        </CarouselItem>
-      ))}
-    </Carousel>
-  ),
+  render: () => <Panels type="multiple" defaultValue={['shipping', 'support']} className="w-full max-w-md" />,
 }
 
-function Panels({ children, ...props }: React.ComponentProps<typeof Carousel>) {
+function Panels({ children, ...props }: CarouselProps) {
   return (
     <Carousel {...props}>
       {items.map((item) => (
@@ -88,10 +110,12 @@ function Panels({ children, ...props }: React.ComponentProps<typeof Carousel>) {
   )
 }
 
-/** All closed, one open, several open, long words, a panel that cannot be opened, and a narrow one. */
+/** Slides, and the panels: all closed, one open, several open, long words, a panel that cannot be opened, and a narrow one. */
 export const Everything: Story = {
   render: () => (
     <div className="grid gap-8 md:grid-cols-2">
+      <Carousel type="slides" aria-label="Places" defaultPage={1}>{slides}</Carousel>
+      <Carousel type="slides" aria-label="More places" indicatorAlignment="top-start">{slides}</Carousel>
       <Panels />
       <Panels defaultValue="returns" />
       <Panels type="multiple" defaultValue={['shipping', 'long']}>
@@ -125,8 +149,16 @@ export const Everything: Story = {
 export const Branded: Story = {
   render: () => (
     <div
-      className="max-w-md"
+      className="max-w-md space-y-6"
       style={{
+        '--rfr-carousel-arrow-radius': 'var(--radius)',
+        '--rfr-carousel-arrow-inset': '0.75rem',
+        '--rfr-carousel-arrow-bg': 'hsl(var(--primary))',
+        '--rfr-carousel-arrow-fg': 'hsl(var(--primary-foreground))',
+        '--rfr-carousel-arrow-border-width': '0px',
+        '--rfr-carousel-indicators-bg': 'transparent',
+        '--rfr-carousel-indicator-bg': 'hsl(var(--background) / 0.7)',
+        '--rfr-carousel-indicator-bg-active': 'hsl(var(--background))',
         '--rfr-carousel-border': 'hsl(var(--primary) / 0.3)',
         '--rfr-carousel-border-width': '2px',
         '--rfr-carousel-padding-y': '1.25rem',
@@ -136,6 +168,7 @@ export const Branded: Story = {
         '--rfr-carousel-icon-size': '1.25rem',
       } as React.CSSProperties}
     >
+      <Carousel type="slides" aria-label="Places" defaultPage={1}>{slides}</Carousel>
       <Panels defaultValue="shipping" />
     </div>
   ),

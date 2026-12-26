@@ -19,7 +19,7 @@ export const pricingCardTokens: TokenContract = {
     shadow: { variable: '--rfr-pricing-card-shadow', fallback: 'var(--card-shadow,var(--shadow-sm))', description: 'Shadow' },
     padding: { variable: '--rfr-pricing-card-padding', fallback: 'var(--card-padding,1.5rem)', description: 'Room inside' },
     'featured-border': { variable: '--rfr-pricing-card-featured-border', fallback: 'hsl(var(--primary))', description: 'Outline, featured' },
-    'featured-bg': { variable: '--rfr-pricing-card-featured-bg', fallback: 'hsl(var(--card))', description: 'Fill, featured' },
+    'featured-bg': { variable: '--rfr-pricing-card-featured-bg', fallback: 'var(--rfr-pricing-card-bg,hsl(var(--card)))', description: 'Fill, featured' },
     'featured-shadow': { variable: '--rfr-pricing-card-featured-shadow', fallback: 'var(--shadow-md)', description: 'Shadow, featured' },
     'name-font-size': { variable: '--rfr-pricing-card-name-font-size', fallback: 'var(--font-size-lg,1.125rem)', description: 'Text size of the name' },
     'name-font-weight': { variable: '--rfr-pricing-card-name-font-weight', fallback: 'var(--heading-weight,600)', description: 'Weight of the name' },
@@ -47,7 +47,7 @@ export const pricingCardVariants = cva({
   base: 'relative flex flex-col break-words rounded-[var(--rfr-pricing-card-radius,var(--card-radius,var(--radius)))] border-solid [:where(&)]:border-[length:var(--rfr-pricing-card-border-width,var(--border-width,1px))] text-[color:var(--rfr-pricing-card-fg,hsl(var(--card-foreground)))] [:where(&)]:p-[var(--rfr-pricing-card-padding,var(--card-padding,1.5rem))]',
   variants: {
     featured: {
-      true: 'border-[color:var(--rfr-pricing-card-featured-border,hsl(var(--primary)))] [outline:1px_solid_var(--rfr-pricing-card-featured-border,hsl(var(--primary)))] bg-[var(--rfr-pricing-card-featured-bg,hsl(var(--card)))] [:where(&)]:[box-shadow:var(--rfr-pricing-card-featured-shadow,var(--shadow-md))]',
+      true: 'border-[color:var(--rfr-pricing-card-featured-border,hsl(var(--primary)))] [outline:1px_solid_var(--rfr-pricing-card-featured-border,hsl(var(--primary)))] bg-[var(--rfr-pricing-card-featured-bg,var(--rfr-pricing-card-bg,hsl(var(--card))))] [:where(&)]:[box-shadow:var(--rfr-pricing-card-featured-shadow,var(--shadow-md))]',
       false: 'border-[color:var(--rfr-pricing-card-border,hsl(var(--border)))] bg-[var(--rfr-pricing-card-bg,hsl(var(--card)))] [:where(&)]:[box-shadow:var(--rfr-pricing-card-shadow,var(--card-shadow,var(--shadow-sm)))]',
     },
   },

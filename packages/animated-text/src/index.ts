@@ -2,6 +2,8 @@ export {
   createAnimatedText,
   createTypewriter,
   type AnimatedTextProps,
+  type AnimatedTextType,
+  type EnteringTextProps,
   type AnimatedTextState,
   type AnimatedTextAPI,
   type TypewriterProps,
@@ -12,6 +14,8 @@ export {
 export {
   animatedTextTokens,
   animatedTextVariants,
+  animatedTextEnterVariants,
+  animatedTextStyles,
   typewriterVariants,
   typewriterRestClass,
   typewriterStyles,

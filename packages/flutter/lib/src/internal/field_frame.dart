@@ -1,6 +1,16 @@
 import 'package:flutter/material.dart';
+
 import '../theme/refraction_theme.dart';
+import '../theme/refraction_theme_data.dart';
 import 'field_group.dart';
+import 'theme_measures.dart';
+
+/// The shadow under a field that is typed into: a soft one, and none while its
+/// text can only be read.
+List<BoxShadow>? fieldShadow(
+  RefractionThemeData data, {
+  bool readOnly = false,
+}) => readOnly ? null : data.elevationSm;
 
 /// The frame of a control that is typed into: its fill, outline, corners, room
 /// and focus ring. What is left out comes from the theme.
@@ -10,13 +20,18 @@ import 'field_group.dart';
 /// press on the control.
 ///
 /// In a [FieldGroup] it draws no outline, corners, shadow or ring: the group
-/// does, around all of its parts. It is as high as it would be alone.
+/// does, around all of its parts, and it fills a row whose text can only be read.
+/// The control is as high as it would be alone.
 class FieldFrame extends StatefulWidget {
   /// Whether the control has the focus.
   final bool focused;
 
-  /// Whether the control is dimmed and takes no input.
+  /// Whether the control is dimmed and takes no input. It keeps its fill, so it
+  /// is told from one that is [readOnly].
   final bool disabled;
+
+  /// How visible a [disabled] control is. The theme says it by default.
+  final double? disabledOpacity;
 
   /// Whether the text can be read and copied but not changed. The frame is
   /// filled, and does not answer the pointer.
@@ -27,6 +42,10 @@ class FieldFrame extends StatefulWidget {
 
   /// The outline and ring of a state such as "invalid", over the usual ones.
   final Color? stateColor;
+
+  /// Whether [stateColor] says that the value is right, and not that it is
+  /// wrong. A group may have a color of its own for each.
+  final bool valid;
 
   final Color? background;
   final Color? borderColor;
@@ -45,8 +64,10 @@ class FieldFrame extends StatefulWidget {
     required this.disabled,
     required this.onTap,
     required this.child,
+    this.disabledOpacity,
     this.readOnly = false,
     this.stateColor,
+    this.valid = false,
     this.background,
     this.borderColor,
     this.hoverBorderColor,
@@ -64,20 +85,24 @@ class FieldFrame extends StatefulWidget {
 
 class _FieldFrameState extends State<FieldFrame> {
   bool _hovered = false;
-  FieldGroup? _group;
+  FieldGroupScope? _scope;
+
+  FieldGroup? get _group => _scope?.group;
 
   void _report() => _group?.report(
     this,
     focused: widget.focused && !widget.disabled,
+    readOnly: widget.readOnly,
     stateColor: widget.stateColor,
+    valid: widget.valid,
   );
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final group = FieldGroupScope.maybeOf(context);
-    if (group != _group) _group?.remove(this);
-    _group = group;
+    final scope = FieldGroupScope.maybeOf(context);
+    if (scope?.group != _group) _group?.remove(this);
+    _scope = scope;
     _report();
   }
 
@@ -113,7 +138,7 @@ class _FieldFrameState extends State<FieldFrame> {
                   : widget.borderColor ?? colors.input);
 
     return Opacity(
-      opacity: enabled ? 1 : data.disabledOpacity,
+      opacity: enabled ? 1 : widget.disabledOpacity ?? data.disabledOpacity,
       child: MouseRegion(
         onEnter: (_) => setState(() => _hovered = true),
         onExit: (_) => setState(() => _hovered = false),
@@ -133,18 +158,21 @@ class _FieldFrameState extends State<FieldFrame> {
                   : data.motionDuration,
               curve: data.motionCurve,
               constraints: BoxConstraints(minHeight: widget.minHeight ?? 0),
-              padding: widget.padding,
+              padding: grouped
+                  ? _scope!.roomIn(widget.padding, Directionality.of(context))
+                  : widget.padding,
               decoration: BoxDecoration(
-                color:
-                    widget.background ??
-                    (widget.disabled || widget.readOnly
-                        ? colors.muted
-                        : (grouped ? null : colors.background)),
+                color: grouped && _scope!.fillsRow && widget.readOnly
+                    ? null
+                    : widget.background ??
+                          (widget.readOnly
+                              ? colors.muted
+                              : (grouped ? null : colors.background)),
                 borderRadius: radius,
                 boxShadow: grouped ? null : widget.shadow,
                 border: Border.all(
                   color: outline,
-                  width: widget.borderWidth ?? data.borderWidth,
+                  width: widget.borderWidth ?? data.lineWidth,
                 ),
               ),
               // Always there, if only empty: a decoration that comes and goes

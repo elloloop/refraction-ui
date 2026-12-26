@@ -5,7 +5,7 @@ import { VideoPlayer } from '@refraction-ui/react-video-player'
 import { dayPoster, nightPoster, sampleClip } from './sample-media'
 
 interface VideoPlayerExamplesProps {
-  section: 'basic' | 'pictures' | 'empty' | 'branded'
+  section: 'basic' | 'pictures' | 'empty' | 'error' | 'branded'
 }
 
 const brand = {
@@ -16,13 +16,15 @@ const brand = {
   '--rfr-video-player-control-border': 'transparent',
   '--rfr-video-player-control-radius': 'var(--button-radius)',
   '--rfr-video-player-play-size': '5rem',
+  '--rfr-video-player-bar-radius': '0px',
+  '--rfr-slider-thumb-radius': '0px',
 } as React.CSSProperties
 
 export function VideoPlayerExamples({ section }: VideoPlayerExamplesProps) {
   if (section === 'basic') {
     return (
       <div className="rounded-[var(--card-radius,var(--radius))] border border-border bg-card p-4 sm:p-8">
-        <VideoPlayer className="mx-auto max-w-2xl" src={sampleClip} poster={dayPoster} aria-label="Hills by day" />
+        <VideoPlayer size="md" className="mx-auto" src={sampleClip} poster={dayPoster} aria-label="Hills by day" />
       </div>
     )
   }
@@ -37,13 +39,18 @@ export function VideoPlayerExamples({ section }: VideoPlayerExamplesProps) {
   if (section === 'branded') {
     return (
       <div className="rounded-[var(--card-radius,var(--radius))] border border-border bg-card p-4 sm:p-8" style={brand}>
-        <VideoPlayer className="mx-auto max-w-md" src={sampleClip} poster={dayPoster} aria-label="Hills by day, branded" />
+        <VideoPlayer size="sm" className="mx-auto" src={sampleClip} poster={dayPoster} aria-label="Hills by day, branded" />
       </div>
     )
   }
   return (
     <div className="rounded-[var(--card-radius,var(--radius))] border border-border bg-card p-4 sm:p-8">
-      <VideoPlayer className="mx-auto max-w-md" aria-label="A video to come" />
+      <VideoPlayer
+        size="sm"
+        className="mx-auto"
+        src={section === 'error' ? 'data:video/mp4,' : undefined}
+        aria-label={section === 'error' ? 'A video that fails' : 'A video to come'}
+      />
     </div>
   )
 }

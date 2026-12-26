@@ -43,6 +43,8 @@ export interface NavItemProps
   /** Replaces the composed accessible name verbatim. */
   semanticLabel?: string
   /** Wording for the count in the accessible name (default "N unread"). */
+  countLabel?: NavItemCountLabelFormatter
+  /** @deprecated Use `countLabel`. */
   formatCountLabel?: NavItemCountLabelFormatter
   /** Optional live indicator (e.g. a LiveDot) at the row end or icon corner. */
   liveDot?: React.ReactNode
@@ -72,6 +74,7 @@ export const NavItem = React.forwardRef<HTMLElement, NavItemProps>(function NavI
     collapsed = false,
     onTap,
     semanticLabel,
+    countLabel,
     formatCountLabel,
     liveDot,
     asChild = false,
@@ -90,6 +93,7 @@ export const NavItem = React.forwardRef<HTMLElement, NavItemProps>(function NavI
     selected,
     collapsed,
     semanticLabel,
+    countLabel,
     formatCountLabel,
   })
   const iconNode = resolveNavItemIcon(icon, activeIcon, selected)

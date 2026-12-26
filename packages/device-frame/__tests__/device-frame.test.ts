@@ -22,6 +22,10 @@ describe('createDeviceFrame', () => {
     expect(api.dimensions.homeIndicator).toBe(true)
   })
 
+  it('is an iPhone held upright when it is told nothing', () => {
+    expect(createDeviceFrame()).toEqual(createDeviceFrame({ device: 'iphone', orientation: 'portrait' }))
+  })
+
   it('returns dimensions for ipad in portrait', () => {
     const api = createDeviceFrame({ device: 'ipad' })
     expect(api.dimensions.width).toBe(810)
@@ -196,17 +200,23 @@ describe('device-frame styles', () => {
 
   it('applies ipad variant', () => {
     const classes = deviceFrameVariants({ device: 'ipad' })
-    expect(classes).toContain('rounded-[var(--rfr-device-frame-radius-ipad,18px)]')
+    expect(classes).toContain('rounded-[var(--rfr-device-frame-radius-ipad,var(--rfr-device-frame-radius,18px))]')
   })
 
   it('applies android-phone variant', () => {
     const classes = deviceFrameVariants({ device: 'android-phone' })
-    expect(classes).toContain('rounded-[var(--rfr-device-frame-radius-android-phone,24px)]')
+    expect(classes).toContain('rounded-[var(--rfr-device-frame-radius-android-phone,var(--rfr-device-frame-radius,24px))]')
   })
 
   it('applies android-tablet variant', () => {
     const classes = deviceFrameVariants({ device: 'android-tablet' })
-    expect(classes).toContain('rounded-[var(--rfr-device-frame-radius-android-tablet,16px)]')
+    expect(classes).toContain('rounded-[var(--rfr-device-frame-radius-android-tablet,var(--rfr-device-frame-radius,16px))]')
+  })
+
+  it('has the line around it apart from the shadow, so that one can go without the other', () => {
+    const classes = deviceFrameVariants()
+    expect(classes).toContain('[box-shadow:var(--rfr-device-frame-shadow,var(--shadow-lg))]')
+    expect(classes).toContain('_solid_var(--rfr-device-frame-edge,hsl(var(--foreground)/0.2))]')
   })
 
   it('keeps the notch at the head of a phone that is turned', () => {

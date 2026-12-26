@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+
 import '../internal/choice_mark.dart';
+import '../internal/corrected_style.dart';
 import '../internal/field_status.dart';
 import '../internal/press_look.dart';
 import '../internal/touch_area.dart';
@@ -7,8 +9,26 @@ import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'field.dart';
 
+/// The size of a [RefractionCheckbox].
+enum RefractionCheckboxSize {
+  /// 14 pixels.
+  sm(14),
+
+  /// 16 pixels.
+  defaultSize(16),
+
+  /// 20 pixels.
+  lg(20);
+
+  const RefractionCheckboxSize(this.dimension);
+
+  /// The width and height of the box.
+  final double dimension;
+}
+
 /// The look of a [RefractionCheckbox], down to the pixel. What a field leaves
-/// out comes from the theme's tokens.
+/// out comes from the theme's tokens. [sizes] corrects single sizes, and wins
+/// over the fields beside it.
 class RefractionCheckboxStyle
     extends RefractionComponentStyle<RefractionCheckboxStyle> {
   /// The fill of the empty box.
@@ -52,6 +72,15 @@ class RefractionCheckboxStyle
   /// The shadows under the box.
   final List<BoxShadow>? shadow;
 
+  /// How long a change of color takes.
+  final Duration? duration;
+
+  /// The opacity while disabled.
+  final double? disabledOpacity;
+
+  /// Corrections for single sizes.
+  final Map<RefractionCheckboxSize, RefractionCheckboxStyle> sizes;
+
   /// Creates a style. Everything is optional.
   const RefractionCheckboxStyle({
     this.background,
@@ -67,6 +96,9 @@ class RefractionCheckboxStyle
     this.borderRadius,
     this.size,
     this.shadow,
+    this.duration,
+    this.disabledOpacity,
+    this.sizes = const {},
   });
 
   @override
@@ -90,8 +122,16 @@ class RefractionCheckboxStyle
       borderRadius: borderRadius ?? other.borderRadius,
       size: size ?? other.size,
       shadow: shadow ?? other.shadow,
+      duration: duration ?? other.duration,
+      disabledOpacity: disabledOpacity ?? other.disabledOpacity,
+      sizes: sizes.isEmpty ? other.sizes : sizes,
     );
   }
+
+  /// The style of one checkbox: its size's corrections, then the fields that
+  /// hold for every size.
+  RefractionCheckboxStyle of(RefractionCheckboxSize size) =>
+      sizes[size]?.merge(this) ?? this;
 }
 
 /// A square checkbox styled with Refraction tokens.
@@ -145,6 +185,9 @@ class RefractionCheckbox extends StatelessWidget {
   /// When true, the checkbox is dimmed and ignores taps.
   final bool disabled;
 
+  /// The width and height of the box.
+  final RefractionCheckboxSize size;
+
   /// The look of this one checkbox, before the theme's own checkbox style.
   final RefractionCheckboxStyle? style;
 
@@ -156,13 +199,14 @@ class RefractionCheckbox extends StatelessWidget {
     this.invalid = false,
     this.onChanged,
     this.disabled = false,
+    this.size = RefractionCheckboxSize.defaultSize,
     this.style,
   });
 
   @override
   Widget build(BuildContext context) {
     final data = RefractionTheme.of(context).data;
-    final look = RefractionComponentStyle.resolve(context, style);
+    final look = correctedStyle(context, style, (style) => style.of(size));
     final onChanged = this.onChanged;
     final wrong = invalid || FieldStatus.invalidOf(context);
 
@@ -179,8 +223,11 @@ class RefractionCheckbox extends StatelessWidget {
                 ? null
                 : () => onChanged(indeterminate || !value),
             builder: (context, hovered, focused, pressed) => Opacity(
-              opacity: disabled ? data.disabledOpacity : 1,
+              opacity: disabled
+                  ? look?.disabledOpacity ?? data.disabledOpacity
+                  : 1,
               child: CheckMark(
+                dimension: size.dimension,
                 checked: value,
                 mixed: indeterminate,
                 stateColor: wrong

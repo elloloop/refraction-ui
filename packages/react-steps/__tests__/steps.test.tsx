@@ -8,6 +8,7 @@ import {
   StepContent,
   StepTitle,
   StepDescription,
+  StepTrigger,
 } from '../src/steps.js'
 
 describe('Steps (React SSR)', () => {
@@ -105,6 +106,18 @@ describe('StepContent / StepTitle / StepDescription (React SSR)', () => {
     expect(html).toContain('<h4')
     expect(html).toContain('data-slot="step-title"')
     expect(html).toContain('Account')
+  })
+
+  it('StepTitle takes the level that fits the page', () => {
+    expect(renderToString(<StepTitle as="h2">Account</StepTitle>)).toMatch(/^<h2 .*<\/h2>$/)
+    expect(renderToString(<StepTitle as="div">Account</StepTitle>)).toMatch(/^<div .*<\/div>$/)
+  })
+
+  it('StepTrigger is a button that submits no form', () => {
+    const html = renderToString(<StepTrigger disabled>Account</StepTrigger>)
+    expect(html).toMatch(/^<button type="button"/)
+    expect(html).toContain('data-slot="step-trigger"')
+    expect(html).toContain('disabled=""')
   })
 
   it('StepDescription renders a paragraph with the step-description data-slot', () => {

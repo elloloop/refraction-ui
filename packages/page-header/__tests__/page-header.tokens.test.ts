@@ -26,6 +26,12 @@ describe('pageHeaderTokens', () => {
   })
 })
 
+describe('pageHeaderTitleClass', () => {
+  it('takes the line height of the headings of the theme', () => {
+    expect(pageHeaderTitleClass).toContain('leading-[var(--heading-line-height,1.2)]')
+  })
+})
+
 describe('pageHeaderTextClass', () => {
   it('puts a title alone level with the actions beside it', () => {
     expect(pageHeaderTextClass).toContain('[&:has(>:only-child)]:self-center')

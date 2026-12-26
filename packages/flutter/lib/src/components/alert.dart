@@ -33,6 +33,12 @@ enum RefractionAlertVariant {
   /// A tint of [RefractionColors.success] with words in
   /// [RefractionColors.successText]. Use to confirm a completed action.
   success,
+
+  /// Something to know that is neither good nor bad.
+  ///
+  /// A tint of [RefractionColors.info] with words in
+  /// [RefractionColors.infoText].
+  info,
 }
 
 /// The look of an [RefractionAlert], down to the pixel.
@@ -68,6 +74,9 @@ class RefractionAlertStyle
   /// The room between the icon, the text and what follows it.
   final double? gap;
 
+  /// The room between the title and the text under it.
+  final double? titleGap;
+
   /// The size of the icon.
   final double? iconSize;
 
@@ -92,6 +101,7 @@ class RefractionAlertStyle
     this.shadow,
     this.padding,
     this.gap,
+    this.titleGap,
     this.iconSize,
     this.titleStyle,
     this.descriptionStyle,
@@ -111,6 +121,7 @@ class RefractionAlertStyle
       shadow: shadow ?? other.shadow,
       padding: padding ?? other.padding,
       gap: gap ?? other.gap,
+      titleGap: titleGap ?? other.titleGap,
       iconSize: iconSize ?? other.iconSize,
       titleStyle: other.titleStyle?.merge(titleStyle) ?? titleStyle,
       descriptionStyle:
@@ -130,9 +141,9 @@ class RefractionAlertStyle
     RefractionAlertStyle? own,
     RefractionAlertVariant variant,
   ) {
-    final themed = RefractionTheme.of(
-      context,
-    ).data.componentStyle<RefractionAlertStyle>()?.of(variant);
+    final themed = RefractionTheme.of(context).data
+        .componentStyle<RefractionAlertStyle>()
+        ?.of(variant);
     return own?.of(variant).merge(themed) ?? themed;
   }
 }
@@ -144,8 +155,9 @@ class RefractionAlertStyle
 /// status, the icon that tells it without color; see [RefractionAlertVariant]
 /// for guidance.
 ///
-/// Mirrors the shadcn-ui `Alert` component shipped in the React and
-/// Astro Refraction UI packages.
+/// It looks like a `RefractionCallout`, and a screen reader says it when it
+/// appears, whatever its variant. In React and Astro it is a `Callout` with
+/// `role="alert"`.
 ///
 /// ```dart
 /// RefractionAlert(
@@ -155,8 +167,8 @@ class RefractionAlertStyle
 /// )
 /// ```
 ///
-/// See also `RefractionCallout` (`callout.dart`) for a stylized banner with
-/// its own variant set.
+/// See also `RefractionCallout` (`callout.dart`) for a block that belongs to the
+/// content around it, and is read where it stands.
 class RefractionAlert extends StatelessWidget {
   /// Leading icon in place of the one of the [variant], and tinted like it.
   /// [RefractionAlertVariant.standard] has none of its own.
@@ -172,12 +184,17 @@ class RefractionAlert extends StatelessWidget {
   /// Optional secondary line of supporting text.
   final String? description;
 
+  /// The supporting text as a widget, in place of [description]: words with a
+  /// link in them, or a list. Text in it has the look of a description.
+  final Widget? child;
+
   /// Color palette applied to the banner. Defaults to
   /// [RefractionAlertVariant.standard].
   final RefractionAlertVariant variant;
 
   /// Optional trailing widget — typically an action button such as
-  /// `Retry` or `Dismiss`.
+  /// `Retry` or `Dismiss`. It goes below the text where the two do not fit side
+  /// by side.
   final Widget? action;
 
   /// The look of this one alert, before the theme's own alert style.
@@ -195,7 +212,11 @@ class RefractionAlert extends StatelessWidget {
     this.variant = RefractionAlertVariant.standard,
     this.action,
     this.style,
-  });
+    this.child,
+  }) : assert(
+         description == null || child == null,
+         'An alert has a description or a child, not both',
+       );
 
   @override
   Widget build(BuildContext context) {
@@ -216,30 +237,33 @@ class RefractionAlert extends StatelessWidget {
         statusNotice(colors.success, colors.successText),
         const Icon(Icons.check_circle_outline),
       ),
+      RefractionAlertVariant.info => (
+        statusNotice(colors.info, colors.infoText),
+        const Icon(Icons.info_outline),
+      ),
     };
 
-    return Semantics(
-      container: true,
-      liveRegion: true,
-      child: NoticePanel(
-        data: data,
-        background: style?.background ?? look.background,
-        foreground: style?.foreground ?? look.foreground,
-        borderColor: style?.borderColor ?? look.border,
-        descriptionColor: style?.descriptionColor,
-        borderWidth: style?.borderWidth,
-        borderRadius: style?.borderRadius,
-        shadow: style?.shadow,
-        padding: style?.padding,
-        gap: style?.gap,
-        iconSize: style?.iconSize,
-        titleStyle: style?.titleStyle,
-        descriptionStyle: style?.descriptionStyle,
-        icon: showIcon ? icon ?? defaultIcon : null,
-        title: title,
-        description: description,
-        action: action,
-      ),
+    return NoticePanel(
+      data: data,
+      background: style?.background ?? look.background,
+      foreground: style?.foreground ?? look.foreground,
+      borderColor: style?.borderColor ?? look.border,
+      descriptionColor: style?.descriptionColor,
+      borderWidth: style?.borderWidth,
+      borderRadius: style?.borderRadius,
+      shadow: style?.shadow,
+      padding: style?.padding,
+      gap: style?.gap,
+      titleGap: style?.titleGap,
+      iconSize: style?.iconSize,
+      titleStyle: style?.titleStyle,
+      descriptionStyle: style?.descriptionStyle,
+      announced: true,
+      icon: showIcon ? icon ?? defaultIcon : null,
+      title: title,
+      description: description,
+      action: action,
+      child: child,
     );
   }
 }

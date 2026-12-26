@@ -45,8 +45,8 @@ describe('Toaster (React SSR)', () => {
     )
     // Container should be present with positioning classes
     expect(html).toContain('fixed')
-    expect(html).toContain('bottom-4')
-    expect(html).toContain('inset-x-4')
+    expect(html).toContain('bottom-[calc(var(--rfr-toast-margin,1rem)')
+    expect(html).toContain('inset-x-[var(--rfr-toast-margin,1rem)]')
     expect(html).toContain('z-50')
   })
 
@@ -394,9 +394,9 @@ describe('Toaster – container styling (SSR)', () => {
         React.createElement(Toaster, null),
       ),
     )
-    expect(html).toContain(`class="${toasterClass}"`)
-    expect(toasterClass).toContain('inset-x-4')
-    expect(toasterClass).toContain('max-w-sm')
+    expect(html.replaceAll('&amp;', '&')).toContain(`class="${toasterClass}"`)
+    expect(toasterClass).toContain('inset-x-[var(--rfr-toast-margin,1rem)]')
+    expect(toasterClass).toContain('max-w-[var(--rfr-toast-width,24rem)]')
     expect(toasterClass).toContain('pointer-events-none')
   })
 
@@ -432,7 +432,7 @@ describe('Toaster – container styling (SSR)', () => {
         React.createElement(Toaster, { className: 'bottom-8' }),
       ),
     )
-    expect(html).toContain(`class="${toasterClass} bottom-8"`)
+    expect(html.replaceAll('&amp;', '&')).toContain(`class="${toasterClass} bottom-8"`)
   })
 
   it('spreads extra HTML attributes onto the container', () => {

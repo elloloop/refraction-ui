@@ -1,15 +1,16 @@
 import {
+  addRecentEmoji,
   emojiPickerCategoryTabVariants,
   getAllEmojis,
   getNextEmojiIndex,
   getNextEmojiTabIndex,
+  hasEmojiQuery,
   hydrateUnicodeEmojiArtwork,
   type EmojiCategory,
   type EmojiEntry,
 } from '@refraction-ui/emoji-picker'
 import { drawEmojiPanel } from './emoji-panel.js'
 
-const RECENT_LIMIT = 20
 /** An emoji or a sticker. */
 const CELL = '[data-rfr-emoji-btn], [data-rfr-sticker]'
 
@@ -25,23 +26,16 @@ export function initEmojiPickers(): void {
     const stickers = root.querySelector<HTMLTemplateElement>('template[data-rfr-emoji-stickers]')
     const baseUrl = root.dataset.rfrEmojiNativeOnly === 'true' ? undefined : root.dataset.rfrEmojiBaseUrl
     let panel = root.querySelector<HTMLElement>('[data-rfr-emoji-panel]')!
+    // Drawn anew only with the panel, so that a pick moves nothing under the pointer.
     let recent: EmojiEntry[] = JSON.parse(root.dataset.rfrEmojiRecent ?? '[]')
+    const maxRecent = Number(root.dataset.rfrEmojiMaxRecent)
     // The tab whose panel is shown: a category, or the stickers.
     let shown = root.dataset.rfrEmojiCategory!
 
-    const showsStickers = () => shown === 'sticker' && !search.value
-
-    function fill() {
-      if (showsStickers()) panel.replaceChildren(stickers!.content.cloneNode(true))
-      else panel.innerHTML = drawEmojiPanel({ category: shown as EmojiCategory, search: search.value, recent, baseUrl })
-      hydrateUnicodeEmojiArtwork(panel)
-      if (matchMedia('(prefers-reduced-motion: reduce)').matches)
-        panel.querySelectorAll('svg').forEach((svg) => svg.pauseAnimations?.())
-    }
-
     function show() {
       root.dataset.rfrEmojiCategory = shown
-      bar.hidden = search.value !== ''
+      const searching = hasEmojiQuery(search.value)
+      bar.hidden = searching
       for (const tab of tabs) {
         const chosen = tab.dataset.rfrEmojiCategoryTab === shown
         tab.setAttribute('aria-selected', String(chosen))
@@ -52,13 +46,17 @@ export function initEmojiPickers(): void {
       const next = panel.cloneNode() as HTMLElement
       panel.replaceWith(next)
       panel = next
-      fill()
+      if (shown === 'sticker' && !searching) panel.replaceChildren(stickers!.content.cloneNode(true))
+      else panel.innerHTML = drawEmojiPanel({ category: shown as EmojiCategory, search: search.value, recent, baseUrl })
+      hydrateUnicodeEmojiArtwork(panel)
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches)
+        panel.querySelectorAll('svg').forEach((svg) => svg.pauseAnimations?.())
     }
 
     hydrateUnicodeEmojiArtwork(root)
     search.addEventListener('input', () => {
       // A search looks through the emoji, and ends on them.
-      if (search.value && shown === 'sticker') shown = 'smileys'
+      if (hasEmojiQuery(search.value) && shown === 'sticker') shown = 'smileys'
       show()
     })
     bar.addEventListener('click', (event) => {
@@ -107,17 +105,8 @@ export function initEmojiPickers(): void {
       const entry =
         getAllEmojis().find((one) => one.emoji === emoji) ??
         ({ emoji, name, category: emojiCategory as EmojiCategory, keywords: [], shortcode: '' })
-      recent = [entry, ...recent.filter((one) => one.emoji !== emoji)].slice(0, RECENT_LIMIT)
+      recent = addRecentEmoji(recent, entry, maxRecent)
       root.dispatchEvent(new CustomEvent('rfr-emoji-select', { detail: { emoji, name, category: emojiCategory }, bubbles: true }))
-      if (search.value) return
-      // The pressed emoji may be drawn anew, and the keyboard stays with it.
-      const { scrollTop } = panel
-      const inRecent = button.closest('[role=grid]') === null
-      const focused = document.activeElement === button
-      fill()
-      panel.scrollTop = scrollTop
-      const again = panel.querySelectorAll<HTMLElement>(`${inRecent ? '' : '[role=grid] '}[data-emoji="${CSS.escape(emoji)}"]`)[0]
-      if (focused) again?.focus({ preventScroll: true })
     })
   })
 }

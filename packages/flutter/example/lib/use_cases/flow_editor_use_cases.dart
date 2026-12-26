@@ -7,6 +7,34 @@ Widget flowEditorDefaultUseCase(BuildContext context) {
   return const _InteractiveFlowEditor();
 }
 
+/// In a page that scrolls, with a node whose name takes two lines. Nobody
+/// listens for a click, so the nodes are no buttons.
+@widgetbook.UseCase(name: 'To read, in a page', type: RefractionFlowEditor)
+Widget flowEditorToReadUseCase(BuildContext context) {
+  return const Scaffold(
+    body: SingleChildScrollView(
+      padding: EdgeInsets.all(16),
+      child: RefractionFlowEditor(
+        size: RefractionFlowEditorSize.sm,
+        semanticLabel: 'How an order is paid',
+        selectedId: 'check',
+        nodes: [
+          FlowNode(id: 'order', x: 24, y: 64, label: 'Order'),
+          FlowNode(
+            id: 'check',
+            x: 260,
+            y: 64,
+            label: 'Check the card and the address',
+          ),
+        ],
+        edges: [
+          FlowEdge(id: 'e', source: 'order', target: 'check', label: 'pays'),
+        ],
+      ),
+    ),
+  );
+}
+
 class _InteractiveFlowEditor extends StatefulWidget {
   const _InteractiveFlowEditor();
 

@@ -8,7 +8,7 @@ const threadViewProps = [
     name: 'messages',
     type: 'MessageData[]',
     description:
-      'The thread to render. Each message has an `author`, `content` and `timestamp`, and may have `reactions`, `replies`, `attachments` and `edited`. An attachment links to its `url`, in a new tab, when that is http, https or an address of your own site; otherwise only its name shows.',
+      'The thread to render. Each message has an `author`, `content` and `timestamp`, and may have `reactions`, `replies`, `attachments` and `edited`. The replies are folded away until the reader opens them. An attachment links to its `url`, in a new tab, when that is http, https or an address of your own site; otherwise only its name shows. One with an `image/…` type is shown as a picture, and any other with its `size` in bytes.',
   },
   {
     name: 'currentUserId',
@@ -19,12 +19,12 @@ const threadViewProps = [
     name: 'onReply',
     type: '(messageId: string, content: string) => void',
     description:
-      'Called when Reply is pressed on a message. Open your composer from it: `content` is empty, as the thread has no field of its own.',
+      'Called when Reply is pressed on a message. Open your composer from it: `content` is empty, as the thread has no field of its own. Without it there is no Reply button.',
   },
   {
     name: 'onReact',
     type: '(messageId: string, emoji: string) => void',
-    description: 'Called when a reaction is pressed, to add or take back your own. Update `messages` in answer.',
+    description: 'Called when a reaction is pressed, to add or take back your own. Update `messages` in answer. Without it the reactions are shown only.',
   },
   {
     name: 'onAttachmentClick',
@@ -80,6 +80,7 @@ const messages = [
 ]
 ---
 
+<!-- canReact={false} and canReply={false} leave out what your page does not listen to. -->
 <ThreadView messages={messages} currentUserId="u2" id="thread" />
 
 <script>
@@ -121,14 +122,14 @@ export default function ThreadViewPage() {
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Thread View</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
           A conversation, one message under the other: who wrote it and when, reactions, files and
-          how many replied.
+          the replies.
         </p>
       </div>
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Example</h2>
         <p className="text-sm text-muted-foreground">
-          Press a reaction to add yours. Point at a message, or move to it with Tab, to find Reply.
+          Press a reaction to add yours, and the number of replies to read them. Point at a message, or move to it with Tab, to find Reply.
         </p>
         <ThreadViewExamples section="default" />
       </section>

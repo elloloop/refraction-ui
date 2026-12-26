@@ -67,6 +67,15 @@ class RefractionVideoTileData {
   });
 }
 
+/// Draws a tile of a [RefractionVideoGrid] in the place of `tile`, the grid's
+/// own.
+typedef RefractionVideoGridTileBuilder = Widget Function(
+  BuildContext context,
+  RefractionVideoTileData participant,
+  RefractionVideoGridRegion region,
+  RefractionVideoTile tile,
+);
+
 /// The look of a [RefractionVideoGrid]. What a field leaves out comes from the
 /// theme's tokens.
 class RefractionVideoGridStyle
@@ -101,7 +110,8 @@ class RefractionVideoGridStyle
 /// not full stands in the middle.
 ///
 /// It fills a parent with a height, and the tiles then scroll. Without one, in
-/// a list for instance, it is as high as its tiles.
+/// a list for instance, it is as high as its tiles. While nobody is there the
+/// speaker view keeps the place of the large tile.
 class RefractionVideoGrid extends StatelessWidget {
   /// List of participant data to render as tiles.
   final List<RefractionVideoTileData> participants;
@@ -124,13 +134,7 @@ class RefractionVideoGrid extends StatelessWidget {
 
   /// Replaces a whole tile. Return `tile.copyWith(menu: ...)` to add to the
   /// grid's own.
-  final Widget Function(
-    BuildContext context,
-    RefractionVideoTileData participant,
-    RefractionVideoGridRegion region,
-    RefractionVideoTile tile,
-  )?
-  tileBuilder;
+  final RefractionVideoGridTileBuilder? renderTile;
 
   /// The words the tiles show and say.
   final RefractionVideoTileLabels tileLabels;
@@ -146,10 +150,15 @@ class RefractionVideoGrid extends StatelessWidget {
     this.layout = RefractionVideoGridLayout.auto,
     this.spotlightId,
     this.renderMedia,
-    this.tileBuilder,
+    RefractionVideoGridTileBuilder? renderTile,
+    @Deprecated('Use renderTile') RefractionVideoGridTileBuilder? tileBuilder,
     this.tileLabels = const RefractionVideoTileLabels(),
     this.style,
-  });
+  }) : renderTile = renderTile ?? tileBuilder;
+
+  /// Replaces a whole tile.
+  @Deprecated('Use renderTile')
+  RefractionVideoGridTileBuilder? get tileBuilder => renderTile;
 
   Widget _tile(
     BuildContext context,
@@ -173,7 +182,7 @@ class RefractionVideoGrid extends StatelessWidget {
     );
     return KeyedSubtree(
       key: ValueKey(p.id),
-      child: tileBuilder?.call(context, p, region, tile) ?? tile,
+      child: renderTile?.call(context, p, region, tile) ?? tile,
     );
   }
 
@@ -221,7 +230,7 @@ class RefractionVideoGrid extends StatelessWidget {
       );
     }
 
-    if (participants.isEmpty) return const SizedBox.shrink();
+    if (participants.isEmpty) return _EmptyPlace(style: look?.tile);
 
     final spotlightParticipant = participants.firstWhere(
       (p) => p.id == spotlightId,
@@ -269,6 +278,31 @@ class RefractionVideoGrid extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// The place of the large tile while nobody is in it.
+class _EmptyPlace extends StatelessWidget {
+  final RefractionVideoTileStyle? style;
+
+  const _EmptyPlace({this.style});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.refractionTheme;
+    final look = RefractionComponentStyle.resolve(context, style);
+    final box = DecoratedBox(
+      decoration: BoxDecoration(
+        color: look?.background ?? theme.colors.muted,
+        borderRadius:
+            look?.borderRadius ?? BorderRadius.circular(theme.radiusLg),
+      ),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) => constraints.hasBoundedHeight
+          ? SizedBox.expand(child: box)
+          : AspectRatio(aspectRatio: 16 / 9, child: box),
     );
   }
 }

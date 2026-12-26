@@ -15,6 +15,7 @@ export {
   type VoicePillStyleVars,
   voicePillAvatarStyles,
   voicePillAvatarWrapStyles,
+  voicePillDelayedPulseRingStyles,
   voicePillLabelStyles,
   voicePillMuteButtonStyles,
   voicePillPositionVariants,

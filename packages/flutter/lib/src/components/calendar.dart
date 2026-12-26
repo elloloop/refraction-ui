@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+
 import '../internal/calendar_month.dart';
+import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
@@ -11,13 +13,13 @@ enum RefractionCalendarSelectionMode { none, single, multiple, range }
 /// tokens.
 class RefractionCalendarStyle
     extends RefractionComponentStyle<RefractionCalendarStyle> {
-  /// The surface behind the calendar. It has none of its own.
+  /// The surface behind the calendar.
   final Color? background;
 
-  /// The outline of the surface. It has none of its own.
+  /// The outline of the surface.
   final Color? borderColor;
 
-  /// The width of the outline, where there is a [borderColor].
+  /// The width of the outline. 0 leaves it out.
   final double? borderWidth;
 
   /// The corners of the surface.
@@ -45,7 +47,7 @@ class RefractionCalendarStyle
   /// The width and height of a day and of an arrow.
   final double? daySize;
 
-  /// The room between two weeks.
+  /// The room between two days and between two weeks.
   final double? dayGap;
 
   /// The corners of a day and of an arrow.
@@ -67,8 +69,15 @@ class RefractionCalendarStyle
   /// The text of a selected day.
   final Color? selectedForeground;
 
+  /// The weight of the number of a selected day.
+  final FontWeight? selectedFontWeight;
+
   /// The band behind the days of a range.
   final Color? rangeBackground;
+
+  /// The fill of a day between both ends of a range under the pointer.
+  /// Defaults to a little of the text color over [rangeBackground].
+  final Color? hoverRangeBackground;
 
   /// The text of the days between both ends of a range.
   final Color? rangeForeground;
@@ -79,8 +88,14 @@ class RefractionCalendarStyle
   /// The text of today.
   final Color? todayForeground;
 
+  /// The weight of the number of today.
+  final FontWeight? todayFontWeight;
+
   /// The text of the days of the months before and after.
   final Color? outsideForeground;
+
+  /// The opacity of a day that cannot be chosen.
+  final double? disabledOpacity;
 
   /// The ring around a day or an arrow that has the keyboard's focus.
   final Color? focusRingColor;
@@ -105,11 +120,15 @@ class RefractionCalendarStyle
     this.selectedBackground,
     this.hoverSelectedBackground,
     this.selectedForeground,
+    this.selectedFontWeight,
     this.rangeBackground,
+    this.hoverRangeBackground,
     this.rangeForeground,
     this.todayBackground,
     this.todayForeground,
+    this.todayFontWeight,
     this.outsideForeground,
+    this.disabledOpacity,
     this.focusRingColor,
   });
 
@@ -138,11 +157,17 @@ class RefractionCalendarStyle
           selectedBackground ??
           other.hoverSelectedBackground,
       selectedForeground: selectedForeground ?? other.selectedForeground,
+      selectedFontWeight: selectedFontWeight ?? other.selectedFontWeight,
       rangeBackground: rangeBackground ?? other.rangeBackground,
+      hoverRangeBackground:
+          hoverRangeBackground ??
+          (rangeBackground == null ? other.hoverRangeBackground : null),
       rangeForeground: rangeForeground ?? other.rangeForeground,
       todayBackground: todayBackground ?? other.todayBackground,
       todayForeground: todayForeground ?? other.todayForeground,
+      todayFontWeight: todayFontWeight ?? other.todayFontWeight,
       outsideForeground: outsideForeground ?? other.outsideForeground,
+      disabledOpacity: disabledOpacity ?? other.disabledOpacity,
       focusRingColor: focusRingColor ?? other.focusRingColor,
     );
   }
@@ -169,77 +194,141 @@ class RefractionCalendarDayState {
   });
 }
 
-/// A month of days to look at or to choose from, themed with [RefractionTheme].
+/// A month of days to look at or to choose from: one, several or a range,
+/// themed with [RefractionTheme].
 ///
-/// It is as wide as the space it gets; the days stay the same size in the
-/// middle of their columns.
+/// It is as wide as its days. With a set width, such as in a `SizedBox` or a
+/// column that stretches, the columns share that width and the days stay the
+/// same size in the middle of them. With a [dayBuilder] it takes all the width
+/// there is, as those days grow with it.
 ///
 /// The days are one stop for the Tab key. The arrow keys go to the next day or
-/// week, Home and End to the ends of the week, Page Up and Page Down to another
-/// month, with Shift to another year. The month follows, and days that cannot
-/// be chosen are not reached.
+/// week, Home and End to the ends of the week, with Control or Command of the
+/// month, Page Up and Page Down to another month, with Shift to another year.
+/// The month follows, and days that cannot be chosen are skipped.
 class RefractionCalendar extends StatefulWidget {
+  /// Any day of the month to show, when your state holds it. Without it the
+  /// calendar keeps the month itself.
+  final DateTime? month;
+
+  /// Any day of the month shown at first. Without it that of the chosen day,
+  /// or of today.
   final DateTime? initialMonth;
 
-  /// The day marked as today, and in the month shown first when neither
-  /// [initialMonth] nor [selectedDate] says which. By default the clock's.
+  /// The day marked as today, and in the month shown first when nothing else
+  /// says which. By default the clock's.
   final DateTime? today;
 
   /// The first day of a week, [DateTime.monday] to [DateTime.sunday].
   final int weekStartsOn;
+
+  /// The first day that can be chosen.
   final DateTime? minDate;
+
+  /// The last day that can be chosen.
   final DateTime? maxDate;
+
+  /// Single days that cannot be chosen.
+  final List<DateTime> disabledDates;
+
+  /// How many days can be chosen.
   final RefractionCalendarSelectionMode selectionMode;
 
+  /// The chosen day, when your state holds it.
   final DateTime? selectedDate;
+
+  /// The day chosen at first, when the calendar keeps it.
+  final DateTime? initialSelectedDate;
+
+  /// Called with the day that was chosen, and with null when it was pressed
+  /// again and cleared.
   final ValueChanged<DateTime?>? onDateSelected;
 
+  /// Whether a press on the chosen day clears it. False for a day that must
+  /// not be missing.
+  final bool allowDeselect;
+
+  /// The chosen days of [RefractionCalendarSelectionMode.multiple], when your
+  /// state holds them.
   final List<DateTime>? selectedDates;
+
+  /// The days of [RefractionCalendarSelectionMode.multiple] chosen at first,
+  /// when the calendar keeps them.
+  final List<DateTime>? initialSelectedDates;
+
+  /// Called with all chosen days, in the order they were chosen in.
   final ValueChanged<List<DateTime>>? onDatesSelected;
 
+  /// The chosen days of [RefractionCalendarSelectionMode.range], when your
+  /// state holds them.
   final DateTimeRange? selectedRange;
+
+  /// The days of [RefractionCalendarSelectionMode.range] chosen at first, when
+  /// the calendar keeps them.
+  final DateTimeRange? initialSelectedRange;
+
+  /// Called with the first day as both ends, and then with the whole range.
   final ValueChanged<DateTimeRange?>? onRangeSelected;
 
+  /// Called with the first day of the month that the arrows or the keyboard
+  /// went to.
   final ValueChanged<DateTime>? onMonthChanged;
+
+  /// Whether the days of the months before and after fill the first and the
+  /// last weeks.
   final bool showOutsideDays;
 
+  /// Draws the place of a day, a square as wide as its column. With a callback
+  /// for the [selectionMode] the day can still be chosen, by a press or by the
+  /// keyboard; a button of its own inside it is pressed first.
   final Widget Function(
     BuildContext context,
     DateTime date,
     RefractionCalendarDayState state,
   )?
   dayBuilder;
+
+  /// The markers under the number of a day, such as a dot for each event.
   final List<Widget> Function(BuildContext context, DateTime date)?
   eventMarkersBuilder;
 
   /// The names over the columns, from Sunday to Saturday whichever day a week
-  /// starts on.
-  final List<String> weekdayLabels;
-  final List<String> monthLabels;
+  /// starts on. By default those of the app's language.
+  final List<String>? weekdayLabels;
+
+  /// The names of the months, from January to December. By default those of the
+  /// app's language.
+  final List<String>? monthLabels;
 
   /// The look of this one calendar, before the theme's own calendar style.
   final RefractionCalendarStyle? style;
 
   const RefractionCalendar({
     super.key,
+    this.month,
     this.initialMonth,
     this.today,
     this.weekStartsOn = DateTime.sunday,
     this.minDate,
     this.maxDate,
+    this.disabledDates = const [],
     this.selectionMode = RefractionCalendarSelectionMode.single,
     this.selectedDate,
+    this.initialSelectedDate,
     this.onDateSelected,
+    this.allowDeselect = true,
     this.selectedDates,
+    this.initialSelectedDates,
     this.onDatesSelected,
     this.selectedRange,
+    this.initialSelectedRange,
     this.onRangeSelected,
     this.onMonthChanged,
     this.showOutsideDays = true,
     this.dayBuilder,
     this.eventMarkersBuilder,
-    this.weekdayLabels = CalendarMonth.defaultWeekdayLabels,
-    this.monthLabels = CalendarMonth.defaultMonthLabels,
+    this.weekdayLabels,
+    this.monthLabels,
     this.style,
   }) : assert(weekStartsOn >= 1 && weekStartsOn <= 7, 'weekStartsOn is 1 to 7');
 
@@ -248,19 +337,31 @@ class RefractionCalendar extends StatefulWidget {
 }
 
 class _RefractionCalendarState extends State<RefractionCalendar> {
-  late DateTime _currentMonth;
+  late DateTime _ownMonth;
 
   /// The clock's day when the calendar was first shown.
   final _now = DateTime.now();
 
+  // What was chosen here, for where nothing is given.
+  DateTime? _ownDate;
+  List<DateTime>? _ownDates;
+  DateTimeRange? _ownRange;
+
+  /// The first day of a range that has no last day yet.
   DateTime? _rangeStart;
-  DateTime? _rangeEnd;
 
   @override
   void initState() {
     super.initState();
-    final initial = widget.initialMonth ?? widget.selectedDate ?? _today;
-    _currentMonth = DateTime(initial.year, initial.month, 1);
+    _ownDate = widget.initialSelectedDate;
+    _ownDates = widget.initialSelectedDates;
+    _ownRange = widget.initialSelectedRange;
+    _ownMonth =
+        widget.initialMonth ??
+        _date ??
+        _dates.firstOrNull ??
+        _range?.start ??
+        _today;
   }
 
   @override
@@ -268,132 +369,134 @@ class _RefractionCalendarState extends State<RefractionCalendar> {
     super.didUpdateWidget(oldWidget);
     if (widget.initialMonth != null &&
         widget.initialMonth != oldWidget.initialMonth) {
-      _currentMonth = DateTime(
-        widget.initialMonth!.year,
-        widget.initialMonth!.month,
-        1,
-      );
+      _ownMonth = widget.initialMonth!;
     }
-    if (widget.selectedRange != oldWidget.selectedRange &&
-        widget.selectedRange == null) {
-      _rangeStart = null;
-      _rangeEnd = null;
+    // What was given and is then taken away leaves nothing behind.
+    if (oldWidget.selectedDate != null && widget.selectedDate == null) {
+      _ownDate = null;
+    }
+    if (oldWidget.selectedDates != null && widget.selectedDates == null) {
+      _ownDates = null;
+    }
+    if (widget.selectedRange != oldWidget.selectedRange) {
+      final range = widget.selectedRange;
+      if (range == null) _ownRange = null;
+      // Another range from outside ends the one that was begun.
+      if (range == null ||
+          range.start != _rangeStart ||
+          range.end != _rangeStart) {
+        _rangeStart = null;
+      }
     }
   }
 
   DateTime get _today => widget.today ?? _now;
+  DateTime get _month => widget.month ?? _ownMonth;
 
-  bool _isSameDay(DateTime a, DateTime b) {
-    return a.year == b.year && a.month == b.month && a.day == b.day;
-  }
+  DateTime? get _date =>
+      widget.selectionMode == RefractionCalendarSelectionMode.single
+      ? widget.selectedDate ?? _ownDate
+      : null;
+
+  List<DateTime> get _dates =>
+      widget.selectionMode == RefractionCalendarSelectionMode.multiple
+      ? widget.selectedDates ?? _ownDates ?? const []
+      : const [];
+
+  DateTimeRange? get _range =>
+      widget.selectionMode == RefractionCalendarSelectionMode.range
+      ? widget.selectedRange ?? _ownRange
+      : null;
 
   bool _isDisabled(DateTime date) =>
-      isOutOfRange(date, widget.minDate, widget.maxDate);
+      isOutOfRange(date, widget.minDate, widget.maxDate) ||
+      widget.disabledDates.any((day) => DateUtils.isSameDay(day, date));
 
-  void _handleDayTap(DateTime date) {
-    if (_isDisabled(date)) return;
+  void _selectDate(DateTime date) {
+    final next = widget.allowDeselect && DateUtils.isSameDay(_date, date)
+        ? null
+        : date;
+    if (widget.selectedDate == null) setState(() => _ownDate = next);
+    widget.onDateSelected?.call(next);
+  }
 
-    if (widget.selectionMode == RefractionCalendarSelectionMode.single) {
-      if (widget.selectedDate != null &&
-          _isSameDay(widget.selectedDate!, date)) {
-        widget.onDateSelected?.call(null);
-      } else {
-        widget.onDateSelected?.call(date);
-      }
-    } else if (widget.selectionMode ==
-        RefractionCalendarSelectionMode.multiple) {
-      final List<DateTime> current = List.of(widget.selectedDates ?? []);
-      final existingIndex = current.indexWhere((d) => _isSameDay(d, date));
-      if (existingIndex >= 0) {
-        current.removeAt(existingIndex);
-      } else {
-        current.add(date);
-      }
-      widget.onDatesSelected?.call(current);
-    } else if (widget.selectionMode == RefractionCalendarSelectionMode.range) {
-      if (_rangeStart == null || (_rangeStart != null && _rangeEnd != null)) {
-        setState(() {
-          _rangeStart = date;
-          _rangeEnd = null;
-        });
-        widget.onRangeSelected?.call(DateTimeRange(start: date, end: date));
-      } else {
-        if (date.isBefore(_rangeStart!)) {
-          setState(() {
-            _rangeStart = date;
-          });
-          widget.onRangeSelected?.call(DateTimeRange(start: date, end: date));
-        } else {
-          setState(() {
-            _rangeEnd = date;
-          });
-          widget.onRangeSelected?.call(
-            DateTimeRange(start: _rangeStart!, end: date),
-          );
-        }
-      }
-    }
+  void _toggleDate(DateTime date) {
+    final others = [
+      for (final day in _dates)
+        if (!DateUtils.isSameDay(day, date)) day,
+    ];
+    final next = others.length < _dates.length ? others : [..._dates, date];
+    if (widget.selectedDates == null) setState(() => _ownDates = next);
+    widget.onDatesSelected?.call(next);
+  }
+
+  void _selectInRange(DateTime date) {
+    final start = _rangeStart;
+    final ends = start != null && !date.isBefore(start);
+    final next = DateTimeRange(start: ends ? start : date, end: date);
+    setState(() {
+      // The first day, or one before it, which is then the first.
+      _rangeStart = ends ? null : date;
+      if (widget.selectedRange == null) _ownRange = next;
+    });
+    widget.onRangeSelected?.call(next);
+  }
+
+  /// What a press on a day does, if anything.
+  ValueChanged<DateTime>? get _onDayPressed {
+    final (
+      ValueChanged<DateTime>? select,
+      Object? callback,
+    ) = switch (widget.selectionMode) {
+      RefractionCalendarSelectionMode.none => (null, null),
+      RefractionCalendarSelectionMode.single => (
+        _selectDate,
+        widget.onDateSelected,
+      ),
+      RefractionCalendarSelectionMode.multiple => (
+        _toggleDate,
+        widget.onDatesSelected,
+      ),
+      RefractionCalendarSelectionMode.range => (
+        _selectInRange,
+        widget.onRangeSelected,
+      ),
+    };
+    // Days that the app draws are only to be looked at until it says otherwise.
+    return widget.dayBuilder != null && callback == null ? null : select;
   }
 
   void _showMonth(DateTime month) {
-    setState(() => _currentMonth = month);
+    if (widget.month == null) setState(() => _ownMonth = month);
     widget.onMonthChanged?.call(month);
   }
 
   RefractionCalendarDayState _getDayState(DateTime date) {
-    bool isSelected = false;
-    bool isRangeStart = false;
-    bool isRangeEnd = false;
-    bool isRangeMiddle = false;
-
-    if (widget.selectionMode == RefractionCalendarSelectionMode.single) {
-      if (widget.selectedDate != null &&
-          _isSameDay(widget.selectedDate!, date)) {
-        isSelected = true;
-      }
-    } else if (widget.selectionMode ==
-        RefractionCalendarSelectionMode.multiple) {
-      if (widget.selectedDates != null) {
-        isSelected = widget.selectedDates!.any((d) => _isSameDay(d, date));
-      }
-    } else if (widget.selectionMode == RefractionCalendarSelectionMode.range) {
-      final start = _rangeStart ?? widget.selectedRange?.start;
-      final end = (_rangeStart != null)
-          ? _rangeEnd
-          : (widget.selectedRange?.end);
-
-      if (start != null && _isSameDay(start, date)) {
-        isRangeStart = true;
-        isSelected = true;
-        // If there's no end yet, it's not a range end
-        if (end != null && _isSameDay(end, date) && _rangeEnd != null) {
-          isRangeEnd = true;
-        }
-      } else if (end != null && _isSameDay(end, date)) {
-        isRangeEnd = true;
-        isSelected = true;
-      }
-
-      if (start != null && end != null) {
-        if (!isRangeStart &&
-            !isRangeEnd &&
-            date.isAfter(start) &&
-            date.isBefore(end)) {
-          isRangeMiddle = true;
-          isSelected = true;
-        }
-        if (_isSameDay(start, date) && _isSameDay(end, date)) {
-          isRangeStart = true;
-          isRangeEnd = true;
-          isSelected = true;
-        }
-      }
-    }
+    final begun = widget.selectionMode == RefractionCalendarSelectionMode.range
+        ? _rangeStart
+        : null;
+    final start = begun ?? _range?.start;
+    // A range that is only begun has no last day yet.
+    final end = begun == null ? _range?.end : null;
+    final isRangeStart = DateUtils.isSameDay(start, date);
+    final isRangeEnd = DateUtils.isSameDay(end, date);
+    final isRangeMiddle =
+        start != null &&
+        end != null &&
+        !isRangeStart &&
+        !isRangeEnd &&
+        date.isAfter(start) &&
+        date.isBefore(end);
 
     return RefractionCalendarDayState(
-      isSelected: isSelected,
-      isToday: _isSameDay(_today, date),
-      isOutsideMonth: date.month != _currentMonth.month,
+      isSelected:
+          DateUtils.isSameDay(_date, date) ||
+          _dates.any((day) => DateUtils.isSameDay(day, date)) ||
+          isRangeStart ||
+          isRangeEnd ||
+          isRangeMiddle,
+      isToday: DateUtils.isSameDay(_today, date),
+      isOutsideMonth: date.month != _month.month,
       isDisabled: _isDisabled(date),
       isRangeStart: isRangeStart,
       isRangeEnd: isRangeEnd,
@@ -404,38 +507,49 @@ class _RefractionCalendarState extends State<RefractionCalendar> {
   @override
   Widget build(BuildContext context) {
     final data = RefractionTheme.of(context).data;
-    final look = RefractionComponentStyle.resolve(context, widget.style);
-    final month = CalendarMonth(
-      month: _currentMonth,
-      onMonthChanged: _showMonth,
-      stateOf: _getDayState,
-      onDayPressed: widget.selectionMode == RefractionCalendarSelectionMode.none
-          ? null
-          : _handleDayTap,
-      showOutsideDays: widget.showOutsideDays,
-      dayBuilder: widget.dayBuilder,
-      markersBuilder: widget.eventMarkersBuilder,
-      weekStartsOn: widget.weekStartsOn,
-      weekdayLabels: widget.weekdayLabels,
-      monthLabels: widget.monthLabels,
-      style: look,
-    );
-    final line = look?.borderColor;
-    return Container(
-      padding: look?.padding,
-      decoration: BoxDecoration(
-        color: look?.background,
-        borderRadius:
-            look?.borderRadius ?? BorderRadius.circular(data.radiusLg),
-        border: line == null
-            ? null
-            : Border.all(
-                color: line,
-                width: look?.borderWidth ?? data.borderWidth,
-              ),
-        boxShadow: look?.shadow,
+    final own = RefractionCalendarStyle(foreground: data.colors.cardForeground);
+    final look =
+        RefractionComponentStyle.resolve(context, widget.style)?.merge(own) ??
+        own;
+    final padding = look.padding ?? EdgeInsets.all(data.spacingMd);
+    final line = look.borderWidth ?? data.lineWidth;
+    final daysGrow = widget.dayBuilder != null && look.daySize == null;
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: daysGrow
+            ? double.infinity
+            : CalendarMonth.widthOf(data, look) + padding.horizontal + 2 * line,
       ),
-      child: month,
+      child: Container(
+        padding: padding,
+        decoration: BoxDecoration(
+          color: look.background ?? data.colors.card,
+          borderRadius:
+              look.borderRadius ?? BorderRadius.circular(data.radiusLg),
+          border: line == 0
+              ? null
+              : Border.all(
+                  color: look.borderColor ?? data.colors.border,
+                  width: line,
+                ),
+          boxShadow: look.shadow,
+        ),
+        child: CalendarMonth(
+          month: _month,
+          onMonthChanged: _showMonth,
+          stateOf: _getDayState,
+          onDayPressed: _onDayPressed,
+          disabledDates: widget.disabledDates,
+          showOutsideDays: widget.showOutsideDays,
+          dayBuilder: widget.dayBuilder,
+          markersBuilder: widget.eventMarkersBuilder,
+          weekStartsOn: widget.weekStartsOn,
+          weekdayLabels: widget.weekdayLabels,
+          monthLabels: widget.monthLabels,
+          style: look,
+        ),
+      ),
     );
   }
 }

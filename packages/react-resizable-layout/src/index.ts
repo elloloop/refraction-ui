@@ -10,6 +10,8 @@ export {
 // Re-export headless types for convenience
 export {
   type ResizableLayoutAPI,
+  type ResizablePaneOptions,
+  type ResizablePaneSize,
   resizableLayoutVariants,
   resizableDividerVariants,
   resizablePaneVariants,

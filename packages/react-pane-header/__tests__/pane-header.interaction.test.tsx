@@ -47,17 +47,27 @@ function textOf(idrefs: string | null): string {
 }
 
 describe('PaneHeader (interaction)', () => {
-  it('calls onTitleTap when the title block is clicked', () => {
+  it('calls onTitleClick when the title block is clicked', () => {
+    const onTitleClick = vi.fn()
+    render(<PaneHeader title="Ana Ruiz" subtitle="Online" onTitleClick={onTitleClick} />)
+    act(() => {
+      titleButton().click()
+    })
+    expect(onTitleClick).toHaveBeenCalledTimes(1)
+  })
+
+  it('still takes the names it had before', () => {
     const onTitleTap = vi.fn()
-    render(<PaneHeader title="Ana Ruiz" subtitle="Online" onTitleTap={onTitleTap} />)
+    render(<PaneHeader title="Ana Ruiz" onTitleTap={onTitleTap} titleTapHint="Show details" />)
     act(() => {
       titleButton().click()
     })
     expect(onTitleTap).toHaveBeenCalledTimes(1)
+    expect(textOf(titleButton().getAttribute('aria-describedby'))).toBe('Show details')
   })
 
   it('is a native button, so Enter/Space activate it from the keyboard', () => {
-    render(<PaneHeader title="Ana Ruiz" onTitleTap={() => {}} />)
+    render(<PaneHeader title="Ana Ruiz" onTitleClick={() => {}} />)
     const button = titleButton()
     // A native <button type="button"> gets Enter/Space activation from the
     // browser; jsdom does not synthesise that, so assert the element contract.
@@ -72,7 +82,7 @@ describe('PaneHeader (interaction)', () => {
         title="Ana Ruiz"
         leading={<button type="button">Back</button>}
         actions={<button type="button">Call</button>}
-        onTitleTap={() => {}}
+        onTitleClick={() => {}}
       />,
     )
     const focusables = Array.from(container.querySelectorAll<HTMLElement>('button'))
@@ -89,8 +99,8 @@ describe('PaneHeader (interaction)', () => {
         title="Ana Ruiz"
         subtitle="Online"
         avatar={<img alt="Ana Ruiz avatar" src="data:," />}
-        onTitleTap={() => {}}
-        titleTapHint="Show contact details"
+        onTitleClick={() => {}}
+        titleHint="Show contact details"
       />,
     )
     const button = titleButton()
@@ -100,7 +110,7 @@ describe('PaneHeader (interaction)', () => {
   })
 
   it('keeps leading and actions working independently of the title button', () => {
-    const onTitleTap = vi.fn()
+    const onTitleClick = vi.fn()
     const onBack = vi.fn()
     const onCall = vi.fn()
     render(
@@ -108,7 +118,7 @@ describe('PaneHeader (interaction)', () => {
         title="Ana Ruiz"
         leading={<button type="button" onClick={onBack}>Back</button>}
         actions={<button type="button" onClick={onCall}>Call</button>}
-        onTitleTap={onTitleTap}
+        onTitleClick={onTitleClick}
       />,
     )
     const [back, , call] = Array.from(container.querySelectorAll<HTMLButtonElement>('button'))
@@ -118,14 +128,14 @@ describe('PaneHeader (interaction)', () => {
     })
     expect(onBack).toHaveBeenCalledTimes(1)
     expect(onCall).toHaveBeenCalledTimes(1)
-    expect(onTitleTap).not.toHaveBeenCalled()
+    expect(onTitleClick).not.toHaveBeenCalled()
   })
 
-  it('switches between static and tappable title when onTitleTap toggles', () => {
+  it('switches between static and tappable title when onTitleClick toggles', () => {
     render(<PaneHeader title="Ana Ruiz" />)
     expect(container.querySelector('button')).toBeNull()
     expect(container.querySelector('h2')?.textContent).toBe('Ana Ruiz')
-    render(<PaneHeader title="Ana Ruiz" onTitleTap={() => {}} />)
+    render(<PaneHeader title="Ana Ruiz" onTitleClick={() => {}} />)
     expect(titleButton().textContent).toBe('Ana Ruiz')
   })
 
@@ -153,8 +163,8 @@ describe('PaneHeader (interaction)', () => {
   it('generates unique title ids for headers without an id', () => {
     render(
       <>
-        <PaneHeader title="Inbox" onTitleTap={() => {}} />
-        <PaneHeader title="Thread" onTitleTap={() => {}} />
+        <PaneHeader title="Inbox" onTitleClick={() => {}} />
+        <PaneHeader title="Thread" onTitleClick={() => {}} />
       </>,
     )
     const [a, b] = Array.from(container.querySelectorAll('button')).map((el) =>

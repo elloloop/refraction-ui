@@ -10,10 +10,10 @@ const voiceNoteProps = [
     description: 'Where the audio is. Until someone presses play, the browser loads only its length.',
   },
   {
-    name: 'peaks',
+    name: 'samples',
     type: 'number[] | Float32Array',
     description:
-      'How loud the note is over time, from 0 to 1, for the waveform. Any number of them; about 60 look best. Work them out once, when the note is recorded.',
+      'How loud the note is over time, from 0 to 1, for the waveform. Any number of them; about 60 look best. Work them out once, when the note is recorded. Formerly `peaks`, which still works.',
   },
   {
     name: 'duration',
@@ -33,20 +33,27 @@ const voiceNoteProps = [
     description: 'The speed to start with, when the note holds it itself.',
   },
   {
+    name: 'playbackRates',
+    type: 'number[]',
+    default: '[1, 1.5, 2]',
+    description: 'The speeds the speed button goes through, one press at a time, and then from the start again.',
+  },
+  {
     name: 'onPlaybackRateChange',
     type: '(rate: number) => void',
-    description: 'Called with the next speed when the speed button is pressed: `1`, `1.5`, `2`, then `1` again.',
+    description: 'Called with the next of `playbackRates` when the speed button is pressed.',
   },
   {
     name: 'labels',
     type: 'Partial<VoiceNoteLabels>',
     description:
-      'Your own words for `group`, `play`, `pause`, `seek`, `playbackRate`, `loading` and `error`.',
+      'Your own words for `group`, `play`, `pause`, `seek`, `playbackRate`, `loading` and `error`, and `position` for the place in the note as screen readers say it, from its two times.',
   },
   {
     name: 'getAriaValueText',
     type: '(currentTime: number, duration: number) => string',
-    description: 'What screen readers say for the position. Without it, "0:12 of 0:45".',
+    description:
+      'What screen readers say for the place in the note, from its seconds, in place of `labels.position`. Without either, "0:12 of 0:45".',
   },
   {
     name: 'onStateChange',
@@ -68,13 +75,13 @@ const voiceNoteProps = [
 
 const usageCode = `import { VoiceNote } from '@refraction-ui/react'
 
-type Note = { url: string; peaks: number[]; seconds: number; author: string }
+type Note = { url: string; samples: number[]; seconds: number; author: string }
 
 export function VoiceMessage({ note }: { note: Note }) {
   return (
     <VoiceNote
       src={note.url}
-      peaks={note.peaks}
+      samples={note.samples}
       duration={note.seconds}
       aria-label={\`Voice note from \${note.author}\`}
     />
@@ -84,7 +91,7 @@ export function VoiceMessage({ note }: { note: Note }) {
 const speedCode = `import { useState } from 'react'
 import { VoiceNote } from '@refraction-ui/react'
 
-type Note = { id: string; url: string; peaks: number[]; seconds: number; author: string }
+type Note = { id: string; url: string; samples: number[]; seconds: number; author: string }
 
 export function VoiceMessages({ notes }: { notes: Note[] }) {
   const [rate, setRate] = useState(1)
@@ -93,7 +100,7 @@ export function VoiceMessages({ notes }: { notes: Note[] }) {
     <VoiceNote
       key={note.id}
       src={note.url}
-      peaks={note.peaks}
+      samples={note.samples}
       duration={note.seconds}
       playbackRate={rate}
       onPlaybackRateChange={setRate}
@@ -104,7 +111,7 @@ export function VoiceMessages({ notes }: { notes: Note[] }) {
 
 const labelsCode = `<VoiceNote
   src={note.url}
-  peaks={note.peaks}
+  samples={note.samples}
   duration={note.seconds}
   aria-label={\`Sprachnachricht von \${note.author}\`}
   labels={{
@@ -114,10 +121,8 @@ const labelsCode = `<VoiceNote
     playbackRate: 'Wiedergabegeschwindigkeit',
     loading: 'Wird geladen…',
     error: 'Diese Sprachnachricht kann nicht abgespielt werden',
+    position: (elapsed, total) => \`\${elapsed} von \${total}\`,
   }}
-  getAriaValueText={(now, total) =>
-    \`\${Math.floor(now)} von \${Math.floor(total)} Sekunden\`
-  }
 />`
 
 const brandCode = `/* Once for the whole app, or on any element around some voice notes. */
@@ -172,7 +177,7 @@ export default function VoiceNotePage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
         <p className="text-sm text-muted-foreground">
-          Work out <code className={code}>peaks</code> and <code className={code}>duration</code> once,
+          Work out <code className={code}>samples</code> and <code className={code}>duration</code> once,
           when the note is recorded or uploaded, and keep them with it.
         </p>
         <CodeBlock frameworks={{ react: usageCode }} />
@@ -191,8 +196,8 @@ export default function VoiceNotePage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">In another language</h2>
         <p className="text-sm text-muted-foreground">
-          Every word comes from <code className={code}>labels</code>, and{' '}
-          <code className={code}>getAriaValueText</code> says the position to screen readers.
+          Every word comes from <code className={code}>labels</code>, also those that say the place in
+          the note to screen readers. Where the text runs from right to left, so does the waveform.
         </p>
         <VoiceNoteExamples section="labels" />
         <CodeBlock frameworks={{ react: labelsCode }} />
@@ -212,7 +217,7 @@ export default function VoiceNotePage() {
         <ul className="list-disc space-y-2 ps-5 text-sm text-muted-foreground">
           <li>
             On the waveform, the arrow keys move by 5 seconds, and Home and End go to the start and the
-            end. Screen readers say the position as &quot;0:12 of 0:45&quot;.
+            end. Until its length is known there is nowhere to go. Screen readers say the position as &quot;0:12 of 0:45&quot;.
           </li>
           <li>
             The first button is named for what it does next, &quot;Play&quot; or &quot;Pause&quot;, and

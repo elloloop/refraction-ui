@@ -62,6 +62,19 @@ export const SelectAndPages: Story = {
   render: () => <DataTableExamples section="select" />,
 }
 
+/** Small and large, with boxes, filters, pages and a caption that line up with the cells. */
+export const Sizes: Story = {
+  render: () => (
+    <div className="grid items-start gap-4">
+      {(['sm', 'md', 'lg'] as const).map((size) => (
+        <div key={size} className={card}>
+          <DataTable size={size} columns={partColumns} data={parts} selectable pageSize={2} caption="Parts in stock" />
+        </div>
+      ))}
+    </div>
+  ),
+}
+
 /** Sorted both ways, filters empty and filled, rows that act, a selected row, no rows, rows that load, long text and a caption. */
 export const Everything: Story = {
   render: () => (

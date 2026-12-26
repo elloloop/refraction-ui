@@ -9,6 +9,7 @@ import {
   brandNetworkCellBodyClass,
   brandNetworkCellLinkRowClass,
   brandNetworkCellLinkClass,
+  brandNetworkCellLinkNameClass,
 } from '@refraction-ui/brand-network-cell'
 import { cn } from '@refraction-ui/shared'
 
@@ -24,9 +25,9 @@ export interface BrandNetworkCellProps
   domain: string
   /** Supporting description text. */
   body: string
-  /** When provided, renders a link at the bottom of the card. */
+  /** Where the product is. The whole cell leads there; without it the cell leads nowhere. */
   href?: string
-  /** Label for the link. Defaults to "Visit →". */
+  /** Text of the link at the bottom of the cell. Defaults to "Visit →". */
   linkLabel?: string
   /** Marks this cell as the current/active product in the network. */
   current?: boolean
@@ -37,7 +38,8 @@ export interface BrandNetworkCellProps
  *
  * Renders a glyph monogram (brand tint via inline style), the product domain,
  * a "You are here" badge when `current`, body copy, and an optional visit link.
- * The `current` variant outlines the card in the primary colour.
+ * The `current` variant outlines the card in the primary colour. A cell with an
+ * `href` is one link: the pointer tints all of it, and the focus rings it.
  */
 export const BrandNetworkCell = React.forwardRef<
   HTMLDivElement,
@@ -100,6 +102,7 @@ export const BrandNetworkCell = React.forwardRef<
           <div className={brandNetworkCellLinkRowClass}>
             <a href={href} className={brandNetworkCellLinkClass}>
               {linkLabel ?? 'Visit →'}
+              <span className={brandNetworkCellLinkNameClass}>{` ${domain}`}</span>
             </a>
           </div>
         )}

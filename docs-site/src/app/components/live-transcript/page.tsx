@@ -36,6 +36,12 @@ const liveTranscriptProps = [
     description: 'Screen-reader suffix read after an interim line.',
   },
   {
+    name: 'aria-label',
+    type: 'string',
+    default: "'Live transcript'",
+    description: 'What a screen reader calls the panel.',
+  },
+  {
     name: 'className',
     type: 'string',
     description: 'Additional CSS classes to apply to the scroll container.',

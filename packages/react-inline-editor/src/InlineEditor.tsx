@@ -7,11 +7,13 @@ import {
   editorPreviewPaneClass,
   editorTextareaClass,
   editorVariants,
+  previewPlaceholderClass,
   previewVariants,
   toolbarButtonClass,
   toolbarIconClass,
   toolbarIconPaths,
   toolbarVariants,
+  type InlineEditorLabels,
 } from '@refraction-ui/inline-editor'
 import { cn } from '@refraction-ui/shared'
 
@@ -23,13 +25,16 @@ export interface InlineEditorProps {
   value: string
   onSave?: (value: string) => void
   onCancel?: () => void
+  /** Stands in for a text that is empty. Says what a press does unless told otherwise. */
+  placeholder?: string
+  /** The words, in English unless told otherwise. */
+  labels?: Partial<InlineEditorLabels>
   className?: string
 }
 
-const { toolbarActions } = createInlineEditor({ value: '' })
-
 export const InlineEditor = React.forwardRef<HTMLDivElement, InlineEditorProps>(
-  function InlineEditor({ value, onSave, onCancel, className }, ref) {
+  function InlineEditor({ value, onSave, onCancel, placeholder, labels, className }, ref) {
+    const { labels: words, toolbarActions } = createInlineEditor({ value, labels })
     const [isEditing, setIsEditing] = React.useState(false)
     // What is shown: the last text that was given or saved.
     const [shown, setShown] = React.useState(value)
@@ -97,8 +102,9 @@ export const InlineEditor = React.forwardRef<HTMLDivElement, InlineEditorProps>(
           onClick={startEditing}
           role="button"
           tabIndex={0}
-          aria-label="Click to edit"
-          aria-describedby={textId}
+          aria-label={words.edit}
+          // Without a placeholder of its own an empty text has nothing to add to the name.
+          aria-describedby={shown || placeholder ? textId : undefined}
           onKeyDown={(event) => {
             if (event.key === 'Enter' || event.key === ' ') {
               event.preventDefault()
@@ -106,7 +112,11 @@ export const InlineEditor = React.forwardRef<HTMLDivElement, InlineEditorProps>(
             }
           }}
         >
-          <div id={textId} className={previewVariants()}>
+          <div
+            id={textId}
+            className={cn(previewVariants(), previewPlaceholderClass)}
+            data-placeholder={placeholder ?? `${words.edit}...`}
+          >
             {shown}
           </div>
         </div>
@@ -115,15 +125,15 @@ export const InlineEditor = React.forwardRef<HTMLDivElement, InlineEditorProps>(
 
     return (
       <div ref={rootRef} className={cn(editorVariants({ state: 'editing' }), className)}>
-        <div className={toolbarVariants()} role="toolbar" aria-label="Formatting toolbar">
+        <div className={toolbarVariants()} role="toolbar" aria-label={words.toolbar}>
           {toolbarActions.map((action) => (
             <button
               key={action.name}
               type="button"
               className={toolbarButtonClass}
               onClick={() => insert(action.syntax)}
-              aria-label={action.name}
-              title={action.name[0]!.toUpperCase() + action.name.slice(1)}
+              aria-label={action.label}
+              title={action.label.charAt(0).toUpperCase() + action.label.slice(1)}
               data-action={action.name}
             >
               <svg className={toolbarIconClass} viewBox="0 0 24 24" aria-hidden="true">
@@ -138,18 +148,18 @@ export const InlineEditor = React.forwardRef<HTMLDivElement, InlineEditorProps>(
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             className={editorTextareaClass}
-            aria-label="Editor content"
+            aria-label={words.text}
           />
-          <div className={cn(editorPreviewPaneClass, previewVariants())} role="region" aria-label="Preview">
+          <div className={cn(editorPreviewPaneClass, previewVariants())} role="region" aria-label={words.preview}>
             {draft}
           </div>
         </div>
         <div className={editorFooterClass}>
           <button type="button" className={editorButtonVariants({ variant: 'ghost' })} onClick={cancel}>
-            Cancel
+            {words.cancel}
           </button>
           <button type="button" className={editorButtonVariants({ variant: 'primary' })} onClick={save}>
-            Save
+            {words.save}
           </button>
         </div>
       </div>

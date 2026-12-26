@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
+
+import '../internal/focus_ring.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
@@ -24,6 +26,11 @@ class RefractionLevelBarsStyle
   /// The ends of a bar. They are round by default.
   final BorderRadius? borderRadius;
 
+  /// How long a live bar takes to its next height. Defaults to two thirds
+  /// of [RefractionThemeData.motionDuration], and to nothing under reduced
+  /// motion.
+  final Duration? duration;
+
   /// Creates a style. Everything is optional.
   const RefractionLevelBarsStyle({
     this.color,
@@ -31,6 +38,7 @@ class RefractionLevelBarsStyle
     this.barWidth,
     this.gap,
     this.borderRadius,
+    this.duration,
   });
 
   @override
@@ -42,6 +50,7 @@ class RefractionLevelBarsStyle
       barWidth: barWidth ?? other.barWidth,
       gap: gap ?? other.gap,
       borderRadius: borderRadius ?? other.borderRadius,
+      duration: duration ?? other.duration,
     );
   }
 }
@@ -125,7 +134,7 @@ class RefractionLevelBars extends StatelessWidget {
       gap: gap,
       style: style,
       label: label,
-      ease: Duration.zero,
+      live: false,
     );
   }
 
@@ -143,6 +152,7 @@ class RefractionLevelBars extends StatelessWidget {
 /// joins the row at the end and the oldest one leaves it.
 ///
 /// Give it the newest reading of the microphone as often as you have one.
+/// Silence is a row of dots, so that a quiet row does not look like none.
 /// Where the platform asks for reduced motion the bars change without easing.
 ///
 /// ```dart
@@ -256,7 +266,6 @@ class _RefractionLiveLevelBarsState extends State<RefractionLiveLevelBars> {
 
   @override
   Widget build(BuildContext context) {
-    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     return _Bars(
       levels: _history,
       value: _clampLevel(widget.level),
@@ -266,7 +275,7 @@ class _RefractionLiveLevelBarsState extends State<RefractionLiveLevelBars> {
       gap: widget.gap,
       style: widget.style,
       label: widget.label,
-      ease: reduceMotion ? Duration.zero : const Duration(milliseconds: 100),
+      live: true,
     );
   }
 }
@@ -281,7 +290,7 @@ class _Bars extends StatelessWidget {
   final double? gap;
   final RefractionLevelBarsStyle? style;
   final String? label;
-  final Duration ease;
+  final bool live;
 
   const _Bars({
     required this.levels,
@@ -292,7 +301,7 @@ class _Bars extends StatelessWidget {
     required this.gap,
     required this.style,
     required this.label,
-    required this.ease,
+    required this.live,
   });
 
   @override
@@ -301,6 +310,9 @@ class _Bars extends StatelessWidget {
     final style = RefractionComponentStyle.resolve(context, this.style);
     final height = this.height ?? style?.height ?? 24;
     final barWidth = this.barWidth ?? style?.barWidth ?? 3;
+    final ease = live
+        ? motionOf(context, style?.duration ?? theme.motionDuration * (2 / 3))
+        : Duration.zero;
     final decoration = BoxDecoration(
       color: color ?? style?.color ?? theme.colors.primary,
       borderRadius:
@@ -310,6 +322,8 @@ class _Bars extends StatelessWidget {
       height: height,
       child: Row(
         mainAxisSize: MainAxisSize.min,
+        // Sound runs from left to right in every language.
+        textDirection: TextDirection.ltr,
         spacing: gap ?? style?.gap ?? 2,
         children: [
           for (final level in levels)
@@ -317,7 +331,7 @@ class _Bars extends StatelessWidget {
               duration: ease,
               curve: Curves.easeOut,
               width: barWidth,
-              height: level * height,
+              height: math.max(level * height, live ? barWidth : 0),
               decoration: decoration,
             ),
         ],

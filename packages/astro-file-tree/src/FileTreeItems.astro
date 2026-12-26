@@ -3,16 +3,17 @@ import {
   fileTreeListClass,
   fileTreeItemVariants,
   fileTreeGlyphClass,
+  fileTreeOwnGlyphClass,
   fileTreeChevronVariants,
   fileTreeChevronSpaceClass,
   fileTreeLabelClass,
   fileTreeIndent,
   fileTreeIconPaths,
   type FileTreeAPI,
-  type FileTreeNode,
   type VisibleTreeItem,
 } from '@refraction-ui/file-tree'
 import FileTreeItems from './FileTreeItems.astro'
+import type { FileTreeNode } from './file-tree-node'
 
 /**
  * Recursive partial for `<FileTree>` — renders one depth level of the tree
@@ -27,10 +28,11 @@ interface Props {
   api: FileTreeAPI
   expandedIds: string[]
   selectedId: string | null
-  firstVisibleId: string | undefined
+  /** The one row Tab stops at. */
+  tabStopId: string | undefined
 }
 
-const { nodes, depth, api, expandedIds, selectedId, firstVisibleId } = Astro.props
+const { nodes, depth, api, expandedIds, selectedId, tabStopId } = Astro.props
 
 const stroke = {
   viewBox: '0 0 24 24',
@@ -44,7 +46,7 @@ const stroke = {
 ---
 
 {nodes.map((node) => {
-  const hasChildren = Boolean(node.children && node.children.length > 0)
+  const hasChildren = node.children !== undefined
   const isExpanded = hasChildren && expandedIds.includes(node.id)
   const isSelected = selectedId === node.id
   const item: VisibleTreeItem = {
@@ -54,15 +56,14 @@ const stroke = {
     hasChildren,
     isExpanded,
     isSelected,
-    isFocused: false, // SSR has no roving focus; the first visible item tabs in
+    isFocused: false, // SSR has no roving focus
   }
-  const tabbable = node.id === firstVisibleId
 
   return (
     <li role="none" class="list-none">
       <div
         {...api.getItemAria(item)}
-        tabindex={tabbable ? 0 : -1}
+        tabindex={node.id === tabStopId ? 0 : -1}
         data-disabled={node.disabled ? 'true' : undefined}
         data-rfr-file-tree-item
         data-rfr-node-id={node.id}
@@ -76,9 +77,13 @@ const stroke = {
         ) : (
           <span aria-hidden="true" class={fileTreeChevronSpaceClass} />
         )}
-        <svg {...stroke} class={fileTreeGlyphClass}>
-          {fileTreeIconPaths[node.children ? (isExpanded ? 'folderOpen' : 'folder') : 'file'].map((d) => <path d={d} />)}
-        </svg>
+        {node.icon ? (
+          <span aria-hidden="true" class={fileTreeOwnGlyphClass} set:html={node.icon} />
+        ) : (
+          <svg {...stroke} class={fileTreeGlyphClass} data-rfr-file-tree-glyph>
+            {fileTreeIconPaths[hasChildren ? (isExpanded ? 'folderOpen' : 'folder') : 'file'].map((d) => <path d={d} />)}
+          </svg>
+        )}
         <span class={fileTreeLabelClass}><bdi>{node.label}</bdi></span>
       </div>
       {hasChildren && (
@@ -89,7 +94,7 @@ const stroke = {
             api={api}
             expandedIds={expandedIds}
             selectedId={selectedId}
-            firstVisibleId={firstVisibleId}
+            tabStopId={tabStopId}
           />
         </ul>
       )}

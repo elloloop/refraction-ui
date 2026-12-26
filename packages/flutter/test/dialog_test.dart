@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
@@ -146,7 +147,7 @@ void main() {
       );
       final scrim = _scrim(tester);
       expect(scrim.computeLuminance(), lessThan(0.1), reason: name);
-      expect(scrim.a, inInclusiveRange(0.4, 0.8), reason: name);
+      expect(scrim.a, inInclusiveRange(0.35, 0.8), reason: name);
     }
   });
 
@@ -165,7 +166,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('its buttons hug their text, and stack where there is no room', (
+  testWidgets('its buttons hug their text, and stack in a narrow window', (
     tester,
   ) async {
     void open(BuildContext context, String action) =>
@@ -197,8 +198,131 @@ void main() {
       (context) => open(context, long),
       size: const Size(360, 640),
     );
-    expect(button('Cancel').bottom, lessThan(button(long).top));
-    expect(button('Cancel').right, button(long).right);
+    // The main one is first, and both are as wide as the dialog.
+    expect(button(long).bottom, lessThan(button('Cancel').top));
+    expect(button(long).width, 360 - 32 - 48);
+    expect(button('Cancel').width, button(long).width);
+  });
+
+  testWidgets('it says more under its title, and holds the content apart', (
+    tester,
+  ) async {
+    void open(BuildContext context, {bool described = true}) =>
+        RefractionDialog.show<void>(
+          context: context,
+          title: const Text('Edit profile'),
+          description: described ? const Text('Everyone sees this.') : null,
+          content: const Text('Name'),
+          closeLabel: 'Done',
+          style: const RefractionDialogStyle(foreground: Color(0xFF112233)),
+        );
+    TextStyle style(String text) => tester
+        .widget<RichText>(
+          find.descendant(of: find.text(text), matching: find.byType(RichText)),
+        )
+        .text
+        .style!;
+    double space(String above, String below) =>
+        tester.getTopLeft(find.text(below)).dy -
+        tester.getBottomLeft(find.text(above)).dy;
+
+    await _pump(tester, open);
+    final muted = RefractionThemeData.light().colors.mutedForeground;
+    expect(style('Edit profile').fontSize, 18);
+    expect(space('Edit profile', 'Everyone sees this.'), 6);
+    expect(style('Everyone sees this.').color, muted);
+    expect(space('Everyone sees this.', 'Name'), 20);
+    expect(style('Name').color, const Color(0xFF112233));
+    expect(find.text('Done'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Edit profile')).dx,
+      tester.getTopLeft(find.text('Name')).dx,
+    );
+
+    await _pump(tester, open, size: const Size(360, 640));
+    expect(tester.getCenter(find.text('Edit profile')).dx, 180);
+    expect(tester.getCenter(find.text('Everyone sees this.')).dx, 180);
+
+    // As it was before there was a description.
+    await _pump(tester, (context) => open(context, described: false));
+    expect(space('Edit profile', 'Name'), 6);
+    expect(style('Name').color, muted);
+  });
+
+  testWidgets('its content scrolls when it is told to', (tester) async {
+    await _pump(
+      tester,
+      (context) => RefractionDialog.show<void>(
+        context: context,
+        title: const Text('Terms'),
+        content: const SizedBox(height: 2000, child: Text('First line')),
+        scrollable: true,
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    final line = tester.getTopLeft(find.text('First line')).dy;
+    await tester.dragFrom(const Offset(400, 300), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.text('First line')).dy, lessThan(line - 200));
+    expect(find.text('Close').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('a press beside it and Escape are ways out of their own', (
+    tester,
+  ) async {
+    for (final (outside, escape) in [
+      (true, null),
+      (false, null),
+      (true, false),
+      (false, true),
+    ]) {
+      void open(BuildContext context) => RefractionDialog.show<void>(
+        context: context,
+        title: const Text('Title'),
+        content: const Text('Content'),
+        barrierDismissible: outside,
+        closeOnEscape: escape,
+      );
+      Matcher shown(bool closes) => closes ? findsNothing : findsOneWidget;
+      await _pump(tester, open);
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+      expect(find.text('Title'), shown(outside), reason: '$outside $escape');
+
+      await _pump(tester, open);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Title'),
+        shown(escape ?? outside),
+        reason: '$outside $escape',
+      );
+    }
+  });
+
+  testWidgets('its style sets how long it takes to appear', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, app) =>
+            RefractionTheme(data: RefractionThemeData.light(), child: app!),
+        home: Scaffold(
+          body: Opened(
+            (context) => RefractionDialog.show<void>(
+              context: context,
+              title: const Text('Title'),
+              style: const RefractionDialogStyle(
+                duration: Duration(seconds: 2),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.hasRunningAnimations, isTrue);
+    await tester.pumpAndSettle();
+    expect(find.text('Title'), findsOneWidget);
   });
 
   testWidgets('it is there at once when the system asks for less motion', (

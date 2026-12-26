@@ -1,8 +1,10 @@
 import {
+  avatarIconClass,
   avatarImageVariants,
   avatarPresenceVariants,
+  avatarShapeClasses,
+  avatarSizeClasses,
   avatarTextSizeClasses,
-  avatarVariants as singleAvatarVariants,
 } from '@refraction-ui/avatar'
 import { cn, cva } from '@refraction-ui/shared'
 import type { TokenContract } from '@refraction-ui/shared'
@@ -58,14 +60,14 @@ export const avatarGroupStyles = avatarGroupVariants()
 // The gap to the avatar before, and a hairline inside the edge that keeps a
 // pale fill from melting into the page.
 const circle =
-  'select-none items-center justify-center leading-none [font-weight:var(--rfr-avatar-font-weight,500)] [box-shadow:0_0_0_var(--rfr-avatar-group-border-width,2px)_var(--rfr-avatar-group-border,hsl(var(--background))),inset_0_0_0_var(--rfr-avatar-border-width,var(--border-width,1px))_var(--rfr-avatar-border,hsl(var(--foreground)/0.08))]'
+  'relative flex shrink-0 select-none items-center justify-center leading-none [font-weight:var(--rfr-avatar-font-weight,500)] [box-shadow:0_0_0_var(--rfr-avatar-group-border-width,2px)_var(--rfr-avatar-group-border,hsl(var(--background))),inset_0_0_0_var(--rfr-avatar-border-width,var(--border-width,1px))_var(--rfr-avatar-border,hsl(var(--foreground)/0.08))]'
 
 const sizes = {
-  xs: `${singleAvatarVariants({ size: 'xs' })} ${avatarTextSizeClasses.xs}`,
-  sm: `${singleAvatarVariants({ size: 'sm' })} ${avatarTextSizeClasses.sm}`,
-  md: `${singleAvatarVariants({ size: 'md' })} ${avatarTextSizeClasses.md}`,
-  lg: `${singleAvatarVariants({ size: 'lg' })} ${avatarTextSizeClasses.lg}`,
-  xl: `${singleAvatarVariants({ size: 'xl' })} ${avatarTextSizeClasses.xl}`,
+  xs: `${avatarSizeClasses.xs} ${avatarTextSizeClasses.xs}`,
+  sm: `${avatarSizeClasses.sm} ${avatarTextSizeClasses.sm}`,
+  md: `${avatarSizeClasses.md} ${avatarTextSizeClasses.md}`,
+  lg: `${avatarSizeClasses.lg} ${avatarTextSizeClasses.lg}`,
+  xl: `${avatarSizeClasses.xl} ${avatarTextSizeClasses.xl}`,
 }
 
 /**
@@ -75,16 +77,18 @@ const sizes = {
 export const avatarVariants = cva({
   base: `${circle} bg-[var(--rfr-avatar-bg,hsl(var(--muted)))] text-[color:var(--rfr-avatar-fg,hsl(var(--muted-foreground)))]`,
   variants: {
+    shape: avatarShapeClasses,
     size: sizes,
   },
   defaultVariants: {
+    shape: 'circle',
     size: 'md',
   },
 })
 
 /** The "+N" badge that ends the stack. */
 export const avatarOverflowBadgeVariants = cva({
-  base: `${circle} tabular-nums bg-[var(--rfr-avatar-group-overflow-bg,var(--rfr-avatar-bg,hsl(var(--muted))))] text-[color:var(--rfr-avatar-group-overflow-fg,var(--rfr-avatar-fg,hsl(var(--muted-foreground))))]`,
+  base: `${circle} ${avatarShapeClasses.circle} tabular-nums bg-[var(--rfr-avatar-group-overflow-bg,var(--rfr-avatar-bg,hsl(var(--muted))))] text-[color:var(--rfr-avatar-group-overflow-fg,var(--rfr-avatar-fg,hsl(var(--muted-foreground))))]`,
   variants: {
     size: sizes,
   },
@@ -105,7 +109,7 @@ export const avatarImageStyles = avatarImageVariants()
 
 /** The initials, shown while the photo loads and when it fails. */
 export const avatarInitialsStyles =
-  'flex h-full w-full items-center justify-center overflow-hidden rounded-[inherit]'
+  `flex h-full w-full items-center justify-center overflow-hidden rounded-[inherit] ${avatarIconClass}`
 
 /**
  * Avatar's presence dot, raised above the next avatar in the stack. The gap

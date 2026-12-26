@@ -9,7 +9,7 @@ import {
   videoGridFilmstripTileClass,
   type VideoGridLayout,
 } from '@refraction-ui/video-grid'
-import type { VideoTileData } from '@refraction-ui/video-tile'
+import type { VideoTileData, VideoTileLabels } from '@refraction-ui/video-tile'
 import { cn } from '@refraction-ui/shared'
 import Tile from './Tile.astro'
 
@@ -28,12 +28,15 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
    * Falls back to the first participant when omitted.
    */
   spotlightId?: string
+  /** Override the tiles' announced and visible indicator text. */
+  tileLabels?: Partial<VideoTileLabels>
 }
 
 const {
   participants,
   layout = 'auto',
   spotlightId,
+  tileLabels,
   class: className,
   style,
   ...rest
@@ -74,14 +77,14 @@ const filmstrip =
     {...attributes}
   >
     <div class={videoGridSpotlightClass}>
-      {spotlightParticipant && <Tile participant={spotlightParticipant} fill />}
+      {spotlightParticipant && <Tile participant={spotlightParticipant} labels={tileLabels} fill />}
     </div>
 
     {filmstrip.length > 0 && (
       <div class={videoGridFilmstripClass}>
         {filmstrip.map((p) => (
           <div class={videoGridFilmstripTileClass}>
-            <Tile participant={p} />
+            <Tile participant={p} labels={tileLabels} />
           </div>
         ))}
       </div>
@@ -93,6 +96,6 @@ const filmstrip =
     style={typeof style === 'string' ? [gridStyle, style] : { ...gridStyle, ...style }}
     {...attributes}
   >
-    {participants.map((p) => <Tile participant={p} />)}
+    {participants.map((p) => <Tile participant={p} labels={tileLabels} />)}
   </div>
 )}

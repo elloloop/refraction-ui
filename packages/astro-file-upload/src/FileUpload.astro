@@ -1,6 +1,7 @@
 ---
 import {
   createFileUpload,
+  FILE_UPLOAD_DEFAULT_LABELS,
   formatAccept,
   formatFileSize,
   fileUploadDropZoneVariants,
@@ -11,10 +12,15 @@ import {
   fileUploadIconPaths,
   type FileEntry,
   type FileStatus,
+  type FileUploadLabels,
 } from '@refraction-ui/file-upload'
 import FileUploadItem from './FileUploadItem.astro'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
+  /** Takes no files. Those on the list can still be removed. */
+  disabled?: boolean
+  /** The words it says, each with an English default. */
+  labels?: Partial<FileUploadLabels>
   accept?: string
   maxSize?: number
   maxFiles?: number
@@ -29,6 +35,8 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
 }
 
 const {
+  disabled = false,
+  labels: givenLabels,
   accept,
   maxSize,
   maxFiles,
@@ -39,6 +47,8 @@ const {
   ...props
 } = Astro.props
 
+const labels = { ...FILE_UPLOAD_DEFAULT_LABELS, ...givenLabels }
+const state = disabled ? 'disabled' : 'idle'
 const api = createFileUpload({ accept, maxSize, maxFiles, multiple })
 const hintId = `${api.ids.dropZone}-hint`
 const statuses: FileStatus[] = ['pending', 'uploading', 'complete', 'error']
@@ -60,6 +70,7 @@ const icon = {
   data-rfr-file-upload-accept={accept}
   data-rfr-file-upload-max-size={maxSize ? String(maxSize) : undefined}
   data-rfr-file-upload-max-files={maxFiles ? String(maxFiles) : undefined}
+  data-rfr-file-upload-disabled={disabled ? 'true' : undefined}
   data-rfr-file-upload-multiple={multiple ? 'true' : undefined}
   data-rfr-file-upload-files={files.length > 0 ? JSON.stringify(files) : undefined}
   class={className}
@@ -71,6 +82,7 @@ const icon = {
     type="file"
     accept={accept}
     multiple={multiple || undefined}
+    disabled={disabled || undefined}
     aria-hidden="true"
     tabindex="-1"
     style="display: none;"
@@ -80,11 +92,12 @@ const icon = {
   <div
     data-rfr-file-upload-dropzone
     role="button"
-    aria-label="Drop files here or click to upload"
+    aria-label={labels.title}
+    aria-disabled={disabled ? 'true' : undefined}
     aria-describedby={hasHint ? hintId : undefined}
-    tabindex="0"
-    class={fileUploadDropZoneVariants({ state: 'idle' })}
-    data-rfr-file-upload-idle={fileUploadDropZoneVariants({ state: 'idle' })}
+    tabindex={disabled ? '-1' : '0'}
+    class={fileUploadDropZoneVariants({ state })}
+    data-rfr-file-upload-idle={fileUploadDropZoneVariants({ state })}
     data-rfr-file-upload-dragging={fileUploadDropZoneVariants({ state: 'dragging' })}
   >
     <slot>
@@ -92,11 +105,11 @@ const icon = {
         <svg {...icon}>{fileUploadIconPaths.upload.map((d) => <path d={d} />)}</svg>
       </span>
       <div>
-        <p class={fileUploadTitleStyles}>Drag & drop files here, or click to select</p>
+        <p class={fileUploadTitleStyles}>{labels.title}</p>
         {hasHint && (
           <p id={hintId} class={fileUploadHintStyles}>
-            {accept && <span>{`Accepted: ${formatAccept(accept)}`}</span>}
-            {maxSize && <span>{`Max size: ${formatFileSize(maxSize)}`}</span>}
+            {accept && <span>{labels.accepted(formatAccept(accept))}</span>}
+            {maxSize && <span>{labels.maxSize(formatFileSize(maxSize))}</span>}
           </p>
         )}
       </div>
@@ -105,10 +118,10 @@ const icon = {
 
   {/* The files. The client script keeps this list, from one pattern per status. */}
   <ul data-rfr-file-upload-list class={fileUploadFileListStyles} style={files.length > 0 ? undefined : 'display: none;'}>
-    {files.map((file) => <FileUploadItem status={file.status} file={file} retry={retry} />)}
+    {files.map((file) => <FileUploadItem status={file.status} file={file} retry={retry} labels={labels} />)}
   </ul>
   {statuses.map((status) => (
-    <template data-rfr-file-upload-item={status}><FileUploadItem status={status} retry={retry} /></template>
+    <template data-rfr-file-upload-item={status}><FileUploadItem status={status} retry={retry} labels={labels} /></template>
   ))}
 </div>
 

@@ -8,4 +8,12 @@ export { default as DialogOverlay } from './DialogOverlay.astro'
 export { default as DialogTitle } from './DialogTitle.astro'
 export { default as DialogTrigger } from './DialogTrigger.astro'
 
-export { dialogContentVariants, dialogTokens } from '@refraction-ui/dialog'
+export {
+  overlayStyles,
+  dialogContentVariants,
+  dialogHeaderStyles,
+  dialogFooterStyles,
+  dialogTitleStyles,
+  dialogDescriptionStyles,
+  dialogTokens,
+} from '@refraction-ui/dialog'

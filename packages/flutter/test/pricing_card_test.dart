@@ -147,6 +147,70 @@ void main() {
     ),
   );
 
+  testWidgets('has no button, and no room for one, without a label', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const RefractionPricingCard(
+        name: 'Starter',
+        price: 'Free',
+        features: ['5 projects'],
+      ),
+      RefractionThemeData.light(),
+    );
+    expect(find.byType(RefractionButton), findsNothing);
+    expect(
+      tester.getBottomLeft(find.byType(RefractionPricingCard)).dy -
+          tester.getBottomLeft(find.text('5 projects')).dy,
+      RefractionThemeData.light().cardPadding + 1,
+    );
+  });
+
+  testWidgets('a screen reader hears the plan as a group, and its name as a '
+      'heading of your level', (tester) async {
+    final handle = tester.ensureSemantics();
+    Widget card({int? headingLevel}) => RefractionPricingCard(
+      name: 'Pro',
+      headingLevel: headingLevel,
+      price: r'$29',
+      features: const ['Unlimited projects'],
+    );
+    await _pump(tester, card(headingLevel: 2), RefractionThemeData.light());
+    expect(find.bySemanticsLabel('Pro'), findsNWidgets(2));
+    expect(
+      tester.getSemantics(find.text('Pro')),
+      isSemantics(label: 'Pro', isHeader: true),
+    );
+    expect(tester.getSemantics(find.text('Pro')).headingLevel, 2);
+    expect(find.bySemanticsLabel('Unlimited projects'), findsOneWidget);
+
+    await _pump(tester, card(), RefractionThemeData.light());
+    expect(
+      tester.getSemantics(find.text('Pro')),
+      isSemantics(label: 'Pro', isHeader: false),
+    );
+    handle.dispose();
+  });
+
+  testWidgets('its name, price and features take the text color of the style', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      plan(
+        style: const RefractionPricingCardStyle(
+          foreground: _own,
+          featureStyle: TextStyle(color: _themed),
+        ),
+      ),
+      RefractionThemeData.light(),
+    );
+    expect(_text(tester, 'Pro').color, _own);
+    expect(_text(tester, r'$29').color, _own);
+    expect(_text(tester, 'Unlimited projects').color, _themed);
+  });
+
   testWidgets('own style beats the theme style, which beats the tokens', (
     tester,
   ) async {

@@ -62,6 +62,43 @@ void main() {
     expect(fills(tester), everyElement(theme.colors.destructive));
   });
 
+  testWidgets('has the sizes of the scale', (tester) async {
+    for (final (size, expected) in [
+      (RefractionLiveDot.xs, 6.0),
+      (RefractionLiveDot.sm, 8.0),
+      (RefractionLiveDot.md, 10.0),
+      (RefractionLiveDot.lg, 12.0),
+    ]) {
+      await tester.pumpWidget(app(RefractionLiveDot(size: size)));
+      expect(
+        tester.getSize(find.byType(RefractionLiveDot)),
+        Size.square(expected),
+      );
+    }
+  });
+
+  testWidgets('a brand can make it square, its halo too', (tester) async {
+    final corners = BorderRadius.circular(1);
+    await tester.pumpWidget(
+      app(
+        RefractionLiveDot(style: RefractionLiveDotStyle(borderRadius: corners)),
+      ),
+    );
+    final faces = tester
+        .widgetList<DecoratedBox>(
+          find.descendant(
+            of: find.byType(RefractionLiveDot),
+            matching: find.byType(DecoratedBox),
+          ),
+        )
+        .map((box) => box.decoration as BoxDecoration);
+    expect(faces, hasLength(2));
+    for (final face in faces) {
+      expect(face.shape, BoxShape.rectangle);
+      expect(face.borderRadius, corners);
+    }
+  });
+
   testWidgets('is a plain, still dot when not live, and starts again', (
     tester,
   ) async {

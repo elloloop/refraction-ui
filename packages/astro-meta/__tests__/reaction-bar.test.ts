@@ -151,7 +151,33 @@ describe('astro-reaction-bar (SSR)', () => {
   })
 })
 
+describe('astro-reaction-bar (SSR), shown only', () => {
+  it('renders pictures instead of buttons without interactive', async () => {
+    const html = await render({ reactions: [AGREE], interactive: false, showAddButton: false })
+    expect(html).not.toContain('<button')
+    expect(html).not.toContain('aria-pressed')
+    expect(html).toContain('role="img"')
+    expect(html).toContain('tabindex="0"')
+  })
+
+  it('leaves the counts out without showCounts, and hides a count of 0', async () => {
+    expect(await render({ reactions: [AGREE], showCounts: false })).not.toMatch(/>\s*5\s*</)
+    const none = await render({ reactions: [{ emoji: '\u{1F44D}', count: 0, userReacted: false }] })
+    expect(none).toMatch(/data-rfr-rb-count hidden/)
+  })
+})
+
 describe('astro-reaction-bar (client script, jsdom)', () => {
+  it('shows the count again once somebody reacts', async () => {
+    const bar = await mount({ reactions: [{ emoji: '\u{1F44D}', count: 0, userReacted: false }] })
+    const [pill] = pills(bar)
+    const count = pill.querySelector<HTMLElement>('[data-rfr-rb-count]')!
+    expect(count.hidden).toBe(true)
+    pill.click()
+    expect(count.hidden).toBe(false)
+    expect(count.textContent).toBe('1')
+  })
+
   it('toggling swaps the count, name, look and pressed state, and reports it', async () => {
     const bar = await mount({ reactions: [AGREE] })
     const events: unknown[] = []

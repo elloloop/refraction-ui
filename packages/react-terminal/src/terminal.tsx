@@ -26,7 +26,10 @@ export interface TerminalProps extends React.HTMLAttributes<HTMLDivElement> {
    * @default 'md'
    */
   maxHeight?: TerminalMaxHeight
-  /** Accessible label for the live region (e.g. `'Run output'`). */
+  /**
+   * What a screen reader calls it, such as `'Run output'`.
+   * @default 'Terminal output'
+   */
   'aria-label'?: string
 }
 
@@ -51,7 +54,7 @@ export const Terminal = React.forwardRef<HTMLDivElement, TerminalProps>(
       promptSymbol = '$',
       maxHeight = 'md',
       className,
-      'aria-label': ariaLabel,
+      'aria-label': ariaLabel = 'Terminal output',
       ...props
     },
     ref,

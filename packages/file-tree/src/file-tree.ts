@@ -13,7 +13,7 @@ export interface FileTreeNode {
   id: string
   /** Display label. */
   label: string
-  /** Child nodes — presence (even empty is not allowed: omit for leaves) marks a parent. */
+  /** What is in it. A node with a list is a folder, also when the list is empty; a file has none. */
   children?: FileTreeNode[]
   /** Disabled nodes cannot be selected, toggled, or focused via click. */
   disabled?: boolean
@@ -55,6 +55,7 @@ export interface VisibleTreeItem {
   parentId: string | null
   /** 1-based nesting depth (ARIA `aria-level`). */
   depth: number
+  /** Whether it is a folder: it has a list of children, be it an empty one. */
   hasChildren: boolean
   isExpanded: boolean
   isSelected: boolean
@@ -70,6 +71,8 @@ export interface FileTreeAPI {
 
   /** Flattened visible rows in DFS order (children of collapsed parents omitted) */
   getVisibleItems(): VisibleTreeItem[]
+  /** The one row Tab stops at: the row left last, else the selected one, else the first */
+  getTabStopId(): string | undefined
   isExpanded(id: string): boolean
   /** Toggle a parent's expanded state (no-op for leaves/disabled nodes) */
   toggle(id: string): void
@@ -82,9 +85,11 @@ export interface FileTreeAPI {
   /**
    * WAI-ARIA treeview keyboard semantics, applied to the focused item:
    * ArrowDown/Up move, ArrowRight expands or descends, ArrowLeft collapses or
-   * ascends, Home/End jump, Enter/Space selects.
+   * ascends, Home/End jump, Enter/Space do what a press does: they select the
+   * row and open or close a folder. With `rtl` the left and right arrow keys
+   * change places, as the chevrons do.
    */
-  handleKey(key: string): void
+  handleKey(key: string, options?: { rtl?: boolean }): void
 
   /** Replace the node model (adapters sync the prop) */
   setNodes(nodes: FileTreeNode[]): void
@@ -172,7 +177,7 @@ export function createFileTree(config: FileTreeConfig = {}): FileTreeAPI {
     const items: VisibleTreeItem[] = []
     const walk = (list: FileTreeNode[], parentId: string | null, depth: number) => {
       for (const node of list) {
-        const hasChildren = Boolean(node.children && node.children.length > 0)
+        const hasChildren = node.children !== undefined
         const isExpanded = hasChildren && expanded.has(node.id)
         items.push({
           node,
@@ -207,7 +212,7 @@ export function createFileTree(config: FileTreeConfig = {}): FileTreeAPI {
 
   function isExpandable(id: string): boolean {
     const node = nodeById.get(id)
-    return Boolean(node && !node.disabled && node.children && node.children.length > 0)
+    return Boolean(node && !node.disabled && node.children)
   }
 
   const api: FileTreeAPI = {
@@ -222,6 +227,15 @@ export function createFileTree(config: FileTreeConfig = {}): FileTreeAPI {
 
     getVisibleItems() {
       return visibleItems
+    },
+
+    getTabStopId() {
+      const row =
+        // The focused row may have gone with a folder that closed over it.
+        visibleItems.find((item) => item.isFocused) ??
+        visibleItems.find((item) => item.isSelected) ??
+        visibleItems[0]
+      return row?.node.id
     },
 
     isExpanded(id) {
@@ -268,12 +282,13 @@ export function createFileTree(config: FileTreeConfig = {}): FileTreeAPI {
       emit()
     },
 
-    handleKey(key) {
+    handleKey(key, { rtl = false } = {}) {
       const items = visibleItems
       if (items.length === 0) return
       const currentIndex = focusedId ? items.findIndex((i) => i.node.id === focusedId) : -1
 
-      switch (key) {
+      const mirrored: Record<string, string> = { ArrowLeft: 'ArrowRight', ArrowRight: 'ArrowLeft' }
+      switch (rtl ? (mirrored[key] ?? key) : key) {
         case 'ArrowDown':
           api.focus(items[Math.min(currentIndex + 1, items.length - 1)]!.node.id)
           return
@@ -295,20 +310,22 @@ export function createFileTree(config: FileTreeConfig = {}): FileTreeAPI {
           if (!item.hasChildren) return
           if (!item.isExpanded) api.expand(item.node.id)
           // Expanded: descend to the first child (DFS order puts it next).
-          else api.focus(items[currentIndex + 1]?.node.id ?? item.node.id)
+          else if (item.node.children!.length > 0) api.focus(items[currentIndex + 1]!.node.id)
           return
         }
         case 'ArrowLeft': {
           const item = currentIndex === -1 ? undefined : items[currentIndex]
           if (!item) return
-          if (item.hasChildren && item.isExpanded) api.collapse(item.node.id)
+          if (item.isExpanded && !item.node.disabled) api.collapse(item.node.id)
           else if (item.parentId) api.focus(item.parentId)
           return
         }
         case 'Enter':
         case ' ': {
           const item = currentIndex === -1 ? undefined : items[currentIndex]
-          if (item) api.select(item.node.id)
+          if (!item) return
+          api.select(item.node.id)
+          api.toggle(item.node.id)
           return
         }
         default:

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
@@ -169,6 +171,14 @@ void main() {
     testWidgets('has correct semantics', (WidgetTester tester) async {
       await tester.pumpWidget(buildApp(const RefractionWaveform(paused: true)));
       expect(find.bySemanticsLabel('Audio waveform'), findsOneWidget);
+
+      await tester.pumpWidget(
+        buildApp(
+          const RefractionWaveform(paused: true, semanticLabel: 'Your voice'),
+        ),
+      );
+      expect(find.bySemanticsLabel('Your voice'), findsOneWidget);
+      expect(find.bySemanticsLabel('Audio waveform'), findsNothing);
     });
   });
 
@@ -243,6 +253,60 @@ void main() {
         expect(tester.getSize(find.byType(RefractionWaveform)).height, 60);
       },
     );
+
+    testWidgets('half as loud at half the height, given levels or not', (
+      tester,
+    ) async {
+      Future<double> loudest(double intensity) async {
+        await draw(
+          tester,
+          RefractionWaveform(
+            key: ValueKey(intensity),
+            intensity: intensity,
+            width: 480,
+            height: 100,
+            paused: true,
+          ),
+        );
+        var most = 0.0;
+        expect(
+          painted,
+          paints..everything((method, arguments) {
+            if (method == #drawRRect) {
+              most = math.max(most, (arguments[0] as RRect).height);
+            }
+            return true;
+          }),
+        );
+        return most;
+      }
+
+      final full = await loudest(1);
+      expect(full, greaterThan(40));
+      expect(await loudest(0.5), closeTo(full / 2, 0.01));
+    });
+
+    testWidgets('its rings keep a strength their color already has', (
+      tester,
+    ) async {
+      await draw(
+        tester,
+        const RefractionWaveform(
+          variant: WaveformVariant.rings,
+          color: Color(0x80112233),
+          paused: true,
+        ),
+      );
+      expect(
+        painted,
+        paints..something(
+          (method, arguments) =>
+              method == #drawCircle &&
+              ((arguments[2] as Paint).color.a - 0x80 / 0xFF * 0.62).abs() <
+                  0.01,
+        ),
+      );
+    });
 
     testWidgets('still samples exactly as given, however often it is built', (
       tester,

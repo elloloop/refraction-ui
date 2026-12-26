@@ -25,6 +25,11 @@ const inputProps = [
     description: 'An icon in front of the text. In Astro it is the slot `leadingIcon`.',
   },
   {
+    name: 'trailingIcon',
+    type: 'React.ReactNode',
+    description: 'An icon at the end, after the check mark of a valid input. In Astro it is the slot `trailingIcon`. A button there belongs in an `InputGroup`.',
+  },
+  {
     name: 'validationState',
     type: "'valid' | 'invalid'",
     description: 'Colors the outline and tells screen readers. `valid` adds a check mark.',
@@ -97,7 +102,7 @@ export default function InputPage() {
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Input</h1>
         <p className="mt-3 text-lg text-muted-foreground leading-relaxed">
           One line of text that people type: a name, an email address, a number. It shows when the text is right or wrong,
-          and can have an icon in front.
+          and can have an icon on either side.
         </p>
       </div>
 
@@ -122,7 +127,8 @@ export default function InputPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Sizes</h2>
         <p className="text-sm text-muted-foreground">
-          Small is for toolbars, large for a field that stands alone. An icon goes in <code className={code}>leadingIcon</code>.
+          Small is for toolbars, large for a field that stands alone. An icon goes in <code className={code}>leadingIcon</code> or{' '}
+          <code className={code}>trailingIcon</code>.
         </p>
         <InputExamples section="sizes" />
       </section>

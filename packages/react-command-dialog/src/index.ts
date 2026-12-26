@@ -13,6 +13,7 @@ export {
   mergeCommandDialogRecents,
   dedupeCommandDialogRecents,
   buildCommandDialogSections,
+  commandDialogContentClass,
   commandDialogFilterChipVariants,
   commandDialogFiltersClass,
   commandDialogInputRowClass,
@@ -26,5 +27,6 @@ export {
   type CommandDialogGroup,
   type CommandDialogFilter,
   type CommandDialogSection,
+  type CommandDialogKeyboard,
   type CommandDialogPlatform,
 } from '@refraction-ui/command-dialog'

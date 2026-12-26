@@ -16,6 +16,7 @@ export const liveCaptionsTokens: TokenContract = {
     shadow: { variable: '--rfr-live-captions-shadow', fallback: 'var(--shadow-md)', description: 'Shadow' },
     'padding-x': { variable: '--rfr-live-captions-padding-x', fallback: '1rem', description: 'Room left and right' },
     'padding-y': { variable: '--rfr-live-captions-padding-y', fallback: '0.75rem', description: 'Room above and below' },
+    'max-width': { variable: '--rfr-live-captions-max-width', fallback: '42rem', description: 'Width at which it stops growing' },
     gap: { variable: '--rfr-live-captions-gap', fallback: '0.25rem', description: 'Room between two captions' },
     'font-size': { variable: '--rfr-live-captions-font-size', fallback: 'var(--font-size-sm,0.875rem)', description: 'Text size' },
   },
@@ -26,7 +27,7 @@ export const liveCaptionsTokens: TokenContract = {
  * ancestor (e.g. a video element).
  */
 export const liveCaptionsVariants = cva({
-  base: 'mx-auto max-w-2xl',
+  base: 'mx-auto max-w-[var(--rfr-live-captions-max-width,42rem)]',
   variants: {
     /** Controls how the container is positioned in the layout. */
     position: {

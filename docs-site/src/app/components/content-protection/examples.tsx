@@ -1,6 +1,8 @@
 'use client'
+import * as React from 'react'
+import { Button } from '@refraction-ui/react-button'
 import { ContentProtection } from '@refraction-ui/react-content-protection'
-interface ContentProtectionExamplesProps { section: 'basic' | 'watermark' }
+interface ContentProtectionExamplesProps { section: 'basic' | 'watermark' | 'locked' }
 
 const paper = 'rounded-lg border border-border bg-background p-6'
 
@@ -9,6 +11,36 @@ const figures = [
   { site: 'Station Square', visits: '11,075', sales: '€31,460' },
   { site: 'Old Mill', visits: '6,512', sales: '€20,180' },
 ]
+
+/** An offer that is read once somebody opens it, and closed again. */
+export function LockedOffer({ blurSigma, watermarkText }: { blurSigma?: number; watermarkText?: string }) {
+  const [locked, setLocked] = React.useState(true)
+  return (
+    <div className="grid gap-3">
+      <ContentProtection
+        isLocked={locked}
+        blurSigma={blurSigma}
+        watermarkText={watermarkText}
+        overlay={
+          <div className="grid justify-items-center gap-3 p-2 text-center">
+            <p className="text-sm font-medium text-foreground">For subscribers</p>
+            <Button size="sm" onClick={() => setLocked(false)}>Read on</Button>
+          </div>
+        }
+        className={paper}
+      >
+        <h3 className="mb-2 text-base font-semibold text-foreground">Shops in February</h3>
+        <p className="max-w-prose text-sm text-muted-foreground">
+          Harbour Street had its best month in two years: 18,240 visits and sales of €42,900. Station Square lost a week
+          to the works at its door and still held on to most of its regulars.
+        </p>
+      </ContentProtection>
+      <Button variant="outline" size="sm" className="justify-self-start" disabled={locked} onClick={() => setLocked(true)}>
+        Lock it again
+      </Button>
+    </div>
+  )
+}
 
 export function ContentProtectionExamples({ section }: ContentProtectionExamplesProps) {
   if (section === 'basic') {
@@ -52,6 +84,13 @@ export function ContentProtectionExamples({ section }: ContentProtectionExamples
             </tbody>
           </table>
         </ContentProtection>
+      </div>
+    )
+  }
+  if (section === 'locked') {
+    return (
+      <div className="rounded-xl border border-border bg-card p-6">
+        <LockedOffer />
       </div>
     )
   }

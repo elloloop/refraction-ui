@@ -122,6 +122,22 @@ describe('PasswordInput (React) - additional SSR coverage', () => {
     expect(html).toContain('aria-required="true"')
   })
 
+  it('puts an icon before the text', () => {
+    const html = renderToString(
+      React.createElement(PasswordInput, { leadingIcon: React.createElement('svg', { id: 'lock' }) }),
+    )
+    expect(html).toMatch(/data-slot="input-leading-icon"[^>]*><svg id="lock">/)
+    expect(html).toContain('pl-[calc(var(--rfr-input-padding-x,0.75rem)+1.5rem)]')
+    expect(html).toContain('pr-[calc(var(--rfr-input-padding-x,0.75rem)+1.5rem)]')
+  })
+
+  it('keeps the browser from learning or checking a password', () => {
+    const html = renderToString(React.createElement(PasswordInput))
+    expect(html).toContain('spellCheck="false"')
+    expect(html).toContain('autoCorrect="off"')
+    expect(html).toContain('autoCapitalize="none"')
+  })
+
   it('readOnly marks the input with data-readonly', () => {
     const html = renderToString(React.createElement(PasswordInput, { readOnly: true }))
     expect(html).toContain('readonly')

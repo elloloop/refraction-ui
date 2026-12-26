@@ -7,6 +7,10 @@ const meta = {
     page: { control: 'number' },
     totalPages: { control: 'number' },
     siblingCount: { control: 'number' },
+    boundaryCount: { control: 'number' },
+    showControls: { control: 'boolean' },
+    previousLabel: { control: 'text' },
+    nextLabel: { control: 'text' },
     disabled: { control: 'boolean' },
   },
 }

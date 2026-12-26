@@ -41,21 +41,25 @@ final _events = [
   ),
 ];
 
-Widget _calendar(RefractionEventCalendarView view, {double height = 320}) =>
-    SingleChildScrollView(
-      child: SizedBox(
-        width: 640,
-        child: RefractionEventCalendar(
-          now: DateTime(2026, 10, 14, 10, 15),
-          initialView: view,
-          height: height,
-          dayStartHour: 8,
-          dayEndHour: 18,
-          events: _events,
-          onCreate: (_) {},
-        ),
-      ),
-    );
+Widget _calendar(
+  RefractionEventCalendarView view, {
+  RefractionEventCalendarStyle? style,
+}) => SingleChildScrollView(
+  child: SizedBox(
+    width: 640,
+    child: RefractionEventCalendar(
+      now: DateTime(2026, 10, 14, 10, 15),
+      initialView: view,
+      height: 320,
+      dayStartHour: 8,
+      dayEndHour: 18,
+      events: _events,
+      onSelectEvent: (_) {},
+      onCreate: (_) {},
+      style: style,
+    ),
+  ),
+);
 
 @widgetbook.UseCase(name: 'Week', type: RefractionEventCalendar)
 Widget defaultEventCalendar(BuildContext context) =>
@@ -64,3 +68,9 @@ Widget defaultEventCalendar(BuildContext context) =>
 @widgetbook.UseCase(name: 'Month', type: RefractionEventCalendar)
 Widget monthEventCalendar(BuildContext context) =>
     _calendar(RefractionEventCalendarView.month);
+
+@widgetbook.UseCase(name: 'Compact month', type: RefractionEventCalendar)
+Widget compactMonthEventCalendar(BuildContext context) => _calendar(
+  RefractionEventCalendarView.month,
+  style: const RefractionEventCalendarStyle(dayHeight: 64),
+);

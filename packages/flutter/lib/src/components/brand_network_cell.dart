@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../internal/card_surface.dart';
 import '../internal/focus_ring.dart';
 import '../internal/pressable.dart';
@@ -14,7 +15,7 @@ class RefractionBrandNetworkCellStyle
   /// The fill.
   final Color? background;
 
-  /// The fill under the pointer.
+  /// The fill under the pointer, where the cell leads somewhere.
   final Color? hoverBackground;
 
   /// The outline.
@@ -37,6 +38,9 @@ class RefractionBrandNetworkCellStyle
 
   /// The ring around the cell that has the keyboard's focus.
   final Color? focusRingColor;
+
+  /// How long the change under the pointer takes.
+  final Duration? duration;
 
   /// The fill of the glyph box, when the cell names none.
   final Color? glyphBackground;
@@ -73,6 +77,7 @@ class RefractionBrandNetworkCellStyle
     this.shadow,
     this.padding,
     this.focusRingColor,
+    this.duration,
     this.glyphBackground,
     this.glyphForeground,
     this.glyphSize,
@@ -98,6 +103,7 @@ class RefractionBrandNetworkCellStyle
       shadow: shadow ?? other.shadow,
       padding: padding ?? other.padding,
       focusRingColor: focusRingColor ?? other.focusRingColor,
+      duration: duration ?? other.duration,
       glyphBackground: glyphBackground ?? other.glyphBackground,
       glyphForeground: glyphForeground ?? other.glyphForeground,
       glyphSize: glyphSize ?? other.glyphSize,
@@ -139,10 +145,11 @@ class RefractionBrandNetworkCell extends StatelessWidget {
   /// Marks this cell as the current/active product in the network.
   final bool current;
 
-  /// Label for the link. Defaults to "Visit →".
+  /// Text of the link at the bottom of the cell. Defaults to "Visit →".
   final String? linkLabel;
 
-  /// Click handler for the card/link.
+  /// Opens the product. The whole cell leads there; without it the cell leads
+  /// nowhere, and shows no link.
   final VoidCallback? onTap;
 
   /// The look of this one cell, before the theme's own style for these cells.
@@ -177,6 +184,7 @@ class RefractionBrandNetworkCell extends StatelessWidget {
           style,
         );
     final background = look?.background ?? colors.card;
+    final lineWidth = look?.borderWidth ?? theme.borderWidth;
     final glyphSize = look?.glyphSize ?? theme.controlHeightMd;
 
     // The domain says the same in full.
@@ -188,7 +196,7 @@ class RefractionBrandNetworkCell extends StatelessWidget {
         decoration: BoxDecoration(
           color: glyphBg ?? look?.glyphBackground ?? colors.primarySoft,
           borderRadius:
-              look?.glyphBorderRadius ?? BorderRadius.circular(theme.radiusMd),
+              look?.glyphBorderRadius ?? BorderRadius.circular(theme.radiusSm),
         ),
         // A longer glyph gets smaller instead of leaving its box.
         child: FittedBox(
@@ -196,7 +204,7 @@ class RefractionBrandNetworkCell extends StatelessWidget {
           child: Text(
             glyph,
             style: type.body.copyWith(
-              fontWeight: type.title.fontWeight,
+              fontWeight: FontWeight.w700,
               color:
                   glyphColor ??
                   look?.glyphForeground ??
@@ -209,32 +217,37 @@ class RefractionBrandNetworkCell extends StatelessWidget {
 
     return Semantics(
       container: true,
-      label: '$domain Brand Cell',
       child: AnimatedContainer(
-        duration: motionOf(context),
+        duration: motionOf(context, look?.duration),
         curve: theme.motionCurve,
-        padding: look?.padding ?? EdgeInsets.all(theme.spacingLg),
-        decoration: cardSurface(
+        padding: look?.padding ?? EdgeInsets.all(theme.cardPadding / 1.5),
+        decoration:
+            cardSurface(
+              theme,
+              background: hovered
+                  ? look?.hoverBackground ?? cardHover(theme, background)
+                  : background,
+              borderColor: look?.borderColor,
+              borderWidth: lineWidth,
+              borderRadius: look?.borderRadius,
+              shadow: look?.shadow,
+            ).copyWith(
+              // One pixel more than its neighbours have, and that one lies outside
+              // the box: the content stays where theirs is.
+              border: current
+                  ? Border.all(
+                      color: look?.currentBorderColor ?? colors.primary,
+                      width: lineWidth + 1,
+                      strokeAlign: 2 / (lineWidth + 1) - 1,
+                    )
+                  : null,
+            ),
+        foregroundDecoration: cardFocusRing(
           theme,
-          background: hovered
-              ? look?.hoverBackground ?? cardHover(theme, background)
-              : background,
-          borderColor: look?.borderColor,
-          borderWidth: look?.borderWidth,
+          shown: focused,
+          color: look?.focusRingColor,
           borderRadius: look?.borderRadius,
-          shadow: look?.shadow,
         ),
-        // The current cell has a line of its own; the focus doubles it.
-        foregroundDecoration: focused || current
-            ? cardRing(
-                theme,
-                color: focused
-                    ? look?.focusRingColor ?? colors.ring
-                    : look?.currentBorderColor ?? colors.primary,
-                width: focused && current ? theme.focusRingWidth * 2 : null,
-                borderRadius: look?.borderRadius,
-              )
-            : null,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -255,7 +268,7 @@ class RefractionBrandNetworkCell extends StatelessWidget {
                       domain,
                       style: type.title
                           .apply(fontSizeFactor: 0.8)
-                          .copyWith(color: colors.cardForeground)
+                          .copyWith(color: colors.cardForeground, height: 1.375)
                           .merge(look?.domainStyle),
                     ),
                     if (current)

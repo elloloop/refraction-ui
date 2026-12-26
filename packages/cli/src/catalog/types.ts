@@ -64,6 +64,11 @@ export interface Component {
    * `hsl(var(--primary))`. Absent when it styles itself with Tailwind classes alone.
    */
   reads?: string[]
+  /**
+   * The custom properties it can be styled with, such as `--rfr-button-bg`. Absent when it has
+   * none, and in Flutter, where a style class such as `RefractionButtonStyle` is one of its types.
+   */
+  settings?: string[]
 }
 
 export interface Token {

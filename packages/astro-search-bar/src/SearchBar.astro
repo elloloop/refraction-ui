@@ -13,10 +13,16 @@ import { cn } from '@refraction-ui/shared'
 import { connectResults } from './search-bar-parts.js'
 
 /** Everything else goes to the input: `name`, `aria-label`, `placeholder`, … */
-interface Props extends Omit<astroHTML.JSX.InputHTMLAttributes, 'value'> {
+interface Props extends Omit<astroHTML.JSX.InputHTMLAttributes, 'value' | 'size'> {
+  /** The height and the text size, as those of an `Input`. The results have its text size. */
+  size?: 'sm' | 'default' | 'lg'
   /** The text the input starts with. */
   value?: string
   loading?: boolean
+  /** What a screen reader says of the spinner. */
+  loadingLabel?: string
+  /** The name of the button that empties the bar. */
+  clearLabel?: string
   debounceMs?: number
   /**
    * What was searched for before, the newest first. They open below the bar
@@ -28,8 +34,11 @@ interface Props extends Omit<astroHTML.JSX.InputHTMLAttributes, 'value'> {
 }
 
 const {
+  size,
   value = '',
   loading = false,
+  loadingLabel = 'Loading',
+  clearLabel = 'Clear search',
   debounceMs = 300,
   recentSearches = [],
   recentLabel = 'Recent searches',
@@ -40,7 +49,8 @@ const {
 
 const api = createSearchBar({ value, loading, debounceMs })
 const results = connectResults((await Astro.slots.render('default')) ?? '', api.listProps.id)
-const fixed = Boolean(props.disabled || props.readonly)
+const readOnly = Boolean(props.readonly)
+const fixed = Boolean(props.disabled) || readOnly
 // A field with a list is a combobox, one without is not.
 const hasList = results.id !== undefined || (recentSearches.length > 0 && !fixed)
 // The script cannot see who listens. A bar with a list searches; one without may only filter.
@@ -51,7 +61,8 @@ const waits = results.html.trim() !== '' || recentSearches.length > 0
   data-rfr-search-bar
   data-rfr-search-debounce={String(debounceMs)}
   data-rfr-search-waits={waits ? '' : undefined}
-  class={cn(searchBarVariants(), className)}
+  data-readonly={readOnly ? '' : undefined}
+  class={cn(searchBarVariants({ size }), className)}
 >
   <span class={cn('rfr-search-icon', searchBarIconVariants())} aria-hidden="true">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -65,6 +76,7 @@ const waits = results.html.trim() !== '' || recentSearches.length > 0
     aria-expanded={hasList ? results.id !== undefined && api.inputProps['aria-expanded'] : undefined}
     aria-controls={results.id}
     aria-autocomplete={hasList ? api.inputProps['aria-autocomplete'] : undefined}
+    data-readonly={readOnly ? '' : undefined}
     value={value}
     class={cn('rfr-search-input', searchBarInputVariants())}
     data-rfr-search-input
@@ -73,7 +85,7 @@ const waits = results.html.trim() !== '' || recentSearches.length > 0
     class={cn('rfr-search-spinner', searchBarIconVariants())}
     hidden={!loading}
     role="status"
-    aria-label="Loading"
+    aria-label={loadingLabel}
     data-rfr-search-spinner
   >
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="animate-spin motion-reduce:animate-none">
@@ -85,7 +97,7 @@ const waits = results.html.trim() !== '' || recentSearches.length > 0
     type="button"
     class={cn('rfr-search-clear', searchBarClearVariants())}
     hidden={loading || fixed || !value}
-    aria-label="Clear search"
+    aria-label={clearLabel}
     data-rfr-search-clear
   >
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -210,7 +222,8 @@ const waits = results.html.trim() !== '' || recentSearches.length > 0
           event.preventDefault()
           showRecent(true)
         } else if (event.key === 'Escape') {
-          clear()
+          if (input.readOnly) highlightSearchResult(input)
+          else clear()
           showRecent(false)
         } else if (event.key === 'Enter') {
           clearTimeout(timer)

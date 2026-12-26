@@ -9,8 +9,8 @@ import {
   type PopoverAPI,
   type PopoverPosition,
 } from '@refraction-ui/popover'
-import type { Side } from '@refraction-ui/shared'
-import { cn, devWarn, getFocusableElements, keepInVisibleArea } from '@refraction-ui/shared'
+import type { Align, Side } from '@refraction-ui/shared'
+import { cn, devWarn, directionOf, getFocusableElements, keepInVisibleArea } from '@refraction-ui/shared'
 
 /* ------------------------------------------------------------------ */
 /*  Context                                                            */
@@ -233,7 +233,7 @@ function wantedSize(content: HTMLElement) {
  */
 function usePlacement(
   open: boolean,
-  side: Side,
+  { side, align, sideOffset }: { side: Side; align: Align; sideOffset: number },
   sheetOnPhone: boolean,
   triggerRef: React.RefObject<HTMLElement | null>,
   contentRef: React.RefObject<HTMLElement | null>,
@@ -252,6 +252,9 @@ function usePlacement(
         content: wantedSize(content),
         viewport: { width: window.innerWidth, height: window.innerHeight },
         side,
+        align,
+        direction: directionOf(trigger),
+        offset: sideOffset,
       }))
     }
     update()
@@ -264,7 +267,7 @@ function usePlacement(
       window.removeEventListener('scroll', update, true)
       growth?.disconnect()
     }
-  }, [open, side, sheetOnPhone, triggerRef, contentRef])
+  }, [open, side, align, sideOffset, sheetOnPhone, triggerRef, contentRef])
 
   // The field in it may bring up the keyboard, which would cover the sheet.
   const isSheet = open && placed === 'sheet'
@@ -285,15 +288,25 @@ function usePlacement(
 
 export interface PopoverContentProps extends React.HTMLAttributes<HTMLDivElement> {
   side?: Side
+  /** Which edges line up with the trigger. Defaults to `center`. */
+  align?: Align
+  /** Gap to the trigger, in px. Defaults to 8. */
+  sideOffset?: number
   /** On a phone, show it as a sheet at the bottom of the screen in place of beside the trigger. */
   sheetOnPhone?: boolean
 }
 
 export const PopoverContent = React.forwardRef<HTMLDivElement, PopoverContentProps>(
-  function PopoverContent({ side, sheetOnPhone = false, className, style, children, onKeyDown, ...props }, forwardedRef) {
+  function PopoverContent({ side, align = 'center', sideOffset = 8, sheetOnPhone = false, className, style, children, onKeyDown, ...props }, forwardedRef) {
     const { api, open, setOpen, triggerRef, contentRef, pressInsideRef, hasFocusRef } = usePopoverContext()
     const ref = useMergedRef(contentRef, forwardedRef)
-    const placement = usePlacement(open, side ?? api.placement, sheetOnPhone, triggerRef, contentRef)
+    const placement = usePlacement(
+      open,
+      { side: side ?? api.placement, align, sideOffset },
+      sheetOnPhone,
+      triggerRef,
+      contentRef,
+    )
 
     const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
       onKeyDown?.(e)
@@ -311,6 +324,7 @@ export const PopoverContent = React.forwardRef<HTMLDivElement, PopoverContentPro
         role={api.contentProps.role}
         id={api.contentProps.id}
         data-side={placement.side}
+        data-align={align}
         className={cn(popoverContentVariants({ side: placement.side, sheetOnPhone: sheetOnPhone ? 'true' : 'false' }), className)}
         style={{ ...placement.style, ...style }}
         tabIndex={-1}

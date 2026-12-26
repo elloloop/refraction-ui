@@ -10,6 +10,7 @@ const props = [
   { name: 'description', type: 'ReactNode', description: 'The text below it. Left out, it says what cookies are for.' },
   { name: 'policyUrl', type: 'string', description: 'Address of the full policy. Left out, there is no link.' },
   { name: 'policyLabel', type: 'string', default: "'Cookie policy'", description: 'Text of that link.' },
+  { name: 'labels', type: 'Partial<CookieConsentLabels>', description: 'The other words: `banner` (its name for a screen reader), `customize`, `rejectAll`, `acceptAll`, `settingsTitle`, `settingsDescription`, `alwaysOn`, `back` and `save`. What is left out stays English.' },
   { name: 'className', type: 'string', description: 'Additional CSS classes.' },
 ]
 
@@ -64,6 +65,7 @@ const customCode = `const consent = useCookieConsent({
   description="One cookie keeps you signed in. Another one counts visits, if you let it."
   policyUrl="/privacy"
   policyLabel="Read our policy"
+  labels={{ customize: 'Choose', acceptAll: 'Allow both' }}
 />`
 
 const customAstroCode = `---
@@ -80,6 +82,7 @@ const categories = [
   description="One cookie keeps you signed in. Another one counts visits, if you let it."
   policyUrl="/privacy"
   policyLabel="Read our policy"
+  labels={{ customize: 'Choose', acceptAll: 'Allow both' }}
 />`
 
 const brandCode = `/* Once for the whole app. Buttons and switches follow --rfr-button-* and --rfr-switch-*. */
@@ -139,7 +142,7 @@ export default function CookieConsentPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Your own words and categories</h2>
         <p className="text-sm text-muted-foreground">
-          At the top of the window, with two categories and a text of its own.
+          At the top of the window, with two categories, a text of its own and other names on two of its buttons.
         </p>
         <CookieConsentExamples section="custom" />
         <CodeBlock frameworks={{ react: customCode, astro: customAstroCode }} />

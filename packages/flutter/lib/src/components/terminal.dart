@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
+
+import '../internal/announce.dart';
 import '../internal/code_text.dart';
 import '../internal/keyboard_scroll_region.dart';
+import '../internal/new_lines.dart';
+import '../internal/said_region.dart';
+import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
@@ -54,7 +59,15 @@ class RefractionTerminalStyle
   /// The shadow. There is none by default.
   final List<BoxShadow>? shadow;
 
-  /// The room around the lines. It scrolls with them.
+  /// The focus ring, which shows while the arrow keys can scroll the lines.
+  final Color? focusRingColor;
+
+  /// The greatest height, in place of the one of
+  /// [RefractionTerminal.maxHeight].
+  final double? maxHeight;
+
+  /// The room around the lines. It scrolls with them. 14 above and below and
+  /// 16 beside them by default.
   final EdgeInsetsGeometry? padding;
 
   /// Every line, on top of the theme's body in its font for code.
@@ -78,6 +91,9 @@ class RefractionTerminalStyle
   /// The room above a command that follows other lines.
   final double? commandSpacing;
 
+  /// Corrections for single sizes. They win over the fields beside them.
+  final Map<TerminalMaxHeight, RefractionTerminalStyle> sizes;
+
   /// Creates a style. Everything is optional.
   const RefractionTerminalStyle({
     this.background,
@@ -85,6 +101,8 @@ class RefractionTerminalStyle
     this.borderWidth,
     this.borderRadius,
     this.shadow,
+    this.focusRingColor,
+    this.maxHeight,
     this.padding,
     this.textStyle,
     this.commandStyle,
@@ -93,6 +111,7 @@ class RefractionTerminalStyle
     this.infoStyle,
     this.successStyle,
     this.commandSpacing,
+    this.sizes = const {},
   });
 
   @override
@@ -104,6 +123,8 @@ class RefractionTerminalStyle
       borderWidth: borderWidth ?? other.borderWidth,
       borderRadius: borderRadius ?? other.borderRadius,
       shadow: shadow ?? other.shadow,
+      focusRingColor: focusRingColor ?? other.focusRingColor,
+      maxHeight: maxHeight ?? other.maxHeight,
       padding: padding ?? other.padding,
       textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
       commandStyle: other.commandStyle?.merge(commandStyle) ?? commandStyle,
@@ -112,26 +133,49 @@ class RefractionTerminalStyle
       infoStyle: other.infoStyle?.merge(infoStyle) ?? infoStyle,
       successStyle: other.successStyle?.merge(successStyle) ?? successStyle,
       commandSpacing: commandSpacing ?? other.commandSpacing,
+      sizes: sizes.isEmpty ? other.sizes : sizes,
     );
+  }
+
+  /// The style of a terminal in one size: the corrections for it, then the fields
+  /// that hold for every size.
+  RefractionTerminalStyle of(TerminalMaxHeight size) =>
+      sizes[size]?.merge(this) ?? this;
+
+  /// The style of a terminal in [context], with [own] before the theme's.
+  static RefractionTerminalStyle? resolve(
+    BuildContext context,
+    RefractionTerminalStyle? own,
+    TerminalMaxHeight size,
+  ) {
+    final themed = RefractionTheme.of(context).data
+        .componentStyle<RefractionTerminalStyle>()
+        ?.of(size);
+    return own?.of(size).merge(themed) ?? themed;
   }
 }
 
 /// A read-only output console panel.
 ///
 /// It scrolls once its lines are taller than [maxHeight], with the arrow keys
-/// too.
+/// too. Lines that are added are said to a screen reader. They run from left to
+/// right on every page, as in a terminal.
+///
+/// For one that is always dark, put a [RefractionTheme] with a dark theme
+/// around it.
 class RefractionTerminal extends StatefulWidget {
   /// Lines to render in order. Each line's kind determines its styling.
   final List<TerminalLine> lines;
 
-  /// Prompt symbol prepended to command lines.
+  /// Prompt symbol prepended to command lines. Copying the lines leaves it out.
   final String promptSymbol;
 
-  /// Maximum height of the scroll region before it becomes scrollable.
+  /// How tall it grows before its lines scroll: 192, 320 or 512, or without
+  /// end.
   final TerminalMaxHeight maxHeight;
 
-  /// Accessible label for the live region.
-  final String? ariaLabel;
+  /// What a screen reader calls it.
+  final String semanticLabel;
 
   /// The look of this terminal. It comes before the theme's
   /// [RefractionTerminalStyle].
@@ -143,9 +187,14 @@ class RefractionTerminal extends StatefulWidget {
     required this.lines,
     this.promptSymbol = '\$',
     this.maxHeight = TerminalMaxHeight.md,
-    this.ariaLabel,
+    String? semanticLabel,
+    @Deprecated('Use semanticLabel') String? ariaLabel,
     this.style,
-  });
+  }) : semanticLabel = semanticLabel ?? ariaLabel ?? 'Terminal output';
+
+  /// Accessible label for the live region.
+  @Deprecated('Use semanticLabel')
+  String? get ariaLabel => semanticLabel;
 
   @override
   State<RefractionTerminal> createState() => _RefractionTerminalState();
@@ -153,6 +202,22 @@ class RefractionTerminal extends StatefulWidget {
 
 class _RefractionTerminalState extends State<RefractionTerminal> {
   final ScrollController _scroll = ScrollController();
+  late List<TerminalLine> _lines = List.of(widget.lines);
+  String _said = '';
+
+  @override
+  void didUpdateWidget(RefractionTerminal old) {
+    super.didUpdateWidget(old);
+    final added = newLines(
+      _lines,
+      widget.lines,
+      (a, b) => a.id == b.id && a.kind == b.kind && a.text == b.text,
+    ).map((line) => line.text).where((text) => text.isNotEmpty).join('\n');
+    _lines = List.of(widget.lines);
+    if (added.isEmpty) return;
+    _said = added;
+    announce(context, added);
+  }
 
   @override
   void dispose() {
@@ -164,12 +229,16 @@ class _RefractionTerminalState extends State<RefractionTerminal> {
   Widget build(BuildContext context) {
     final data = RefractionTheme.of(context).data;
     final colors = data.colors;
-    final style = RefractionComponentStyle.resolve(context, widget.style);
+    final style = RefractionTerminalStyle.resolve(
+      context,
+      widget.style,
+      widget.maxHeight,
+    );
 
     final text = codeText(
       data,
       data.resolvedTypography.body,
-    ).copyWith(color: colors.foreground).merge(style?.textStyle);
+    ).copyWith(color: colors.foreground, height: 1.625).merge(style?.textStyle);
     final command = text
         .copyWith(fontWeight: FontWeight.w600)
         .merge(style?.commandStyle);
@@ -178,14 +247,15 @@ class _RefractionTerminalState extends State<RefractionTerminal> {
         .merge(style?.promptStyle);
 
     Widget line(TerminalLine line) => switch (line.kind) {
-      TerminalLineKind.command => Text.rich(
-        TextSpan(
-          children: [
-            TextSpan(text: '${widget.promptSymbol} ', style: prompt),
-            TextSpan(text: line.text),
-          ],
-        ),
-        style: command,
+      // It wraps beside the prompt, not under it.
+      TerminalLineKind.command => Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SelectionContainer.disabled(
+            child: Text('${widget.promptSymbol} ', style: prompt),
+          ),
+          Expanded(child: Text(line.text, style: command)),
+        ],
       ),
       TerminalLineKind.stdout => Text(line.text, style: text),
       TerminalLineKind.stderr => Text(
@@ -208,8 +278,9 @@ class _RefractionTerminalState extends State<RefractionTerminal> {
       ),
     };
 
-    final borderWidth = style?.borderWidth ?? data.borderWidth;
-    final radius = style?.borderRadius ?? BorderRadius.circular(data.radiusMd);
+    final borderWidth = style?.borderWidth ?? data.lineWidth;
+    final radius = style?.borderRadius ?? BorderRadius.circular(data.radiusLg);
+    final corners = radius - BorderRadius.circular(borderWidth);
     return Semantics(
       container: true,
       // As wide as there is room, so that its width does not follow the lines.
@@ -218,12 +289,14 @@ class _RefractionTerminalState extends State<RefractionTerminal> {
         child: Container(
           width: double.infinity,
           constraints: BoxConstraints(
-            maxHeight: switch (widget.maxHeight) {
-              TerminalMaxHeight.sm => 192,
-              TerminalMaxHeight.md => 320,
-              TerminalMaxHeight.lg => 512,
-              TerminalMaxHeight.none => double.infinity,
-            },
+            maxHeight:
+                style?.maxHeight ??
+                switch (widget.maxHeight) {
+                  TerminalMaxHeight.sm => 192,
+                  TerminalMaxHeight.md => 320,
+                  TerminalMaxHeight.lg => 512,
+                  TerminalMaxHeight.none => double.infinity,
+                },
           ),
           decoration: BoxDecoration(
             color: style?.background ?? colors.card,
@@ -236,35 +309,44 @@ class _RefractionTerminalState extends State<RefractionTerminal> {
           ),
           child: ClipRRect(
             // Inside the outline, so that lines scroll away under its edge.
-            borderRadius: radius - BorderRadius.circular(borderWidth),
-            child: KeyboardScrollRegion(
-              vertical: _scroll,
-              semanticLabel: widget.ariaLabel ?? 'Terminal output',
-              child: SingleChildScrollView(
-                controller: _scroll,
-                padding:
-                    style?.padding ??
-                    EdgeInsets.symmetric(
-                      horizontal: data.spacingLg,
-                      vertical: data.spacingMd,
+            borderRadius: corners,
+            child: SaidRegion(
+              said: _said,
+              child: Directionality(
+                textDirection: TextDirection.ltr,
+                child: KeyboardScrollRegion(
+                  vertical: _scroll,
+                  semanticLabel: widget.semanticLabel,
+                  ringColor: style?.focusRingColor,
+                  borderRadius: corners,
+                  child: SingleChildScrollView(
+                    controller: _scroll,
+                    padding:
+                        style?.padding ??
+                        EdgeInsets.symmetric(
+                          horizontal: data.spacingLg,
+                          vertical: 14,
+                        ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // As tall as with a line, before there is one.
+                        if (widget.lines.isEmpty)
+                          ExcludeSemantics(child: Text('', style: text)),
+                        for (final (index, entry) in widget.lines.indexed)
+                          if (index > 0 &&
+                              entry.kind == TerminalLineKind.command)
+                            Padding(
+                              padding: EdgeInsets.only(
+                                top: style?.commandSpacing ?? data.spacingSm,
+                              ),
+                              child: line(entry),
+                            )
+                          else
+                            line(entry),
+                      ],
                     ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // As tall as with a line, before there is one.
-                    if (widget.lines.isEmpty)
-                      ExcludeSemantics(child: Text('', style: text)),
-                    for (final (index, entry) in widget.lines.indexed)
-                      if (index > 0 && entry.kind == TerminalLineKind.command)
-                        Padding(
-                          padding: EdgeInsets.only(
-                            top: style?.commandSpacing ?? data.spacingSm,
-                          ),
-                          child: line(entry),
-                        )
-                      else
-                        line(entry),
-                  ],
+                  ),
                 ),
               ),
             ),

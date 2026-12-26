@@ -11,6 +11,8 @@ import {
   SheetDescription,
   SheetClose,
   sheetContentVariants,
+  sheetHandleBarStyles,
+  sheetHandleVariants,
   type SheetSide,
 } from '@refraction-ui/react-sheet';
 import { buttonVariants } from '@refraction-ui/react-button';
@@ -87,7 +89,7 @@ export const Variants: Story = {
       {(['top', 'right', 'bottom', 'left'] as const).map((side) => (
         <Sheet key={side} side={side}>
           <SheetTrigger className={buttonVariants({ variant: 'outline' })}>From the {side}</SheetTrigger>
-          <SheetContent>
+          <SheetContent showDragHandle={side === 'top' || side === 'bottom'}>
             <Form />
           </SheetContent>
         </Sheet>
@@ -101,16 +103,25 @@ function Panel({
   name,
   side,
   className = '',
+  handle = false,
   children,
 }: {
   name: string;
   side: SheetSide;
   className?: string;
+  handle?: boolean;
   children: React.ReactNode;
 }) {
+  const bar = handle && (
+    <div aria-hidden="true" className={sheetHandleVariants({ side })}>
+      <span className={sheetHandleBarStyles} />
+    </div>
+  );
   return (
     <div role="dialog" aria-label={name} className={sheetContentVariants({ side, className: `absolute! ${className}` })}>
+      {side !== 'top' && bar}
       {children}
+      {side === 'top' && bar}
     </div>
   );
 }
@@ -169,7 +180,7 @@ export const Everything: Story = {
 
       <Page className="h-80">
         <SheetOverlay className="absolute!" />
-        <Panel name="From the bottom" side="bottom">
+        <Panel name="From the bottom" side="bottom" handle>
           <SheetHeader>
             <SheetTitle>Move the quarterly planning documents and everything linked from them?</SheetTitle>
             <SheetDescription>
@@ -182,7 +193,7 @@ export const Everything: Story = {
       </Page>
 
       <Page className="h-72">
-        <Panel name="From the top" side="top">
+        <Panel name="From the top" side="top" handle>
           <Confirm />
         </Panel>
       </Page>

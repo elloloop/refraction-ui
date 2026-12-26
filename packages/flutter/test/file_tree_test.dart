@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:refraction_ui/refraction_ui.dart';
 
 import 'theme_sweep.dart';
+import 'widget_test_helper.dart';
 
 void main() {
   Widget buildTestApp({required Widget child}) {
@@ -110,6 +111,7 @@ void main() {
       await tester.pumpWidget(
         buildTestApp(
           child: RefractionFileTree(
+            // ignore: deprecated_member_use_from_same_package
             onNodeToggle: (id) => toggledId = id,
             nodes: const [
               RefractionFileTreeNode(
@@ -144,6 +146,7 @@ void main() {
       await tester.pumpWidget(
         buildTestApp(
           child: RefractionFileTree(
+            // ignore: deprecated_member_use_from_same_package
             onNodeSelect: (id) => selectedId = id,
             nodes: const [RefractionFileTreeNode(id: 'file1', label: 'File 1')],
           ),
@@ -190,7 +193,7 @@ void main() {
         buildTestApp(
           child: RefractionFileTree(
             expandedIds: {'f1', 'f1_f2'},
-            onNodeSelect: (id) => selectedId = id,
+            onSelectionChange: (id) => selectedId = id,
             nodes: testNodes,
           ),
         ),
@@ -215,8 +218,8 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
 
-      // Since f1_f2 is a folder, enter toggles it, it doesn't select it, so selectedId remains f1_1.
-      expect(selectedId, 'f1_1');
+      // Enter does what a press does, also on a folder.
+      expect(selectedId, 'f1_f2');
 
       // Let's send arrow down to f1_f2_1 which is a file and select it.
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
@@ -245,15 +248,7 @@ void main() {
           child: StatefulBuilder(
             builder: (context, setState) => RefractionFileTree(
               expandedIds: expanded,
-              onNodeToggle: (id) {
-                setState(() {
-                  if (expanded.contains(id)) {
-                    expanded.remove(id);
-                  } else {
-                    expanded.add(id);
-                  }
-                });
-              },
+              onExpandedChange: (ids) => setState(() => expanded = ids),
               nodes: testNodes,
             ),
           ),
@@ -290,7 +285,7 @@ void main() {
           child: StatefulBuilder(
             builder: (context, setState) => RefractionFileTree(
               expandedIds: expanded,
-              onNodeSelect: (id) => selectedId = id,
+              onSelectionChange: (id) => selectedId = id,
               nodes: testNodes,
             ),
           ),
@@ -335,6 +330,7 @@ void main() {
     ];
 
     Widget themed(Widget child, [RefractionThemeData? data]) => MaterialApp(
+      theme: ThemeData(platform: TargetPlatform.macOS),
       home: RefractionTheme(
         data: data ?? RefractionThemeData.minimalLight(),
         child: Scaffold(
@@ -385,10 +381,7 @@ void main() {
 
       await tester.pumpWidget(themed(tree));
       expect(fill(tester, nodes[1].label).color, tokens.colors.accent);
-      expect(
-        tester.getSize(find.byType(AnimatedContainer).first).height,
-        tokens.controlHeightSm,
-      );
+      expect(tester.getSize(find.byType(AnimatedContainer).first).height, 28);
 
       final branded = tokens.copyWith(
         componentStyles: const [
@@ -466,6 +459,242 @@ void main() {
         isSemantics(label: 'page.dart', isSelected: true),
       );
       handle.dispose();
+    });
+  });
+
+  group('RefractionFileTree - as on the web', () {
+    const nodes = [
+      RefractionFileTreeNode(
+        id: 'app',
+        label: 'app',
+        children: [RefractionFileTreeNode(id: 'page', label: 'page.dart')],
+      ),
+      RefractionFileTreeNode(id: 'empty', label: 'empty', children: []),
+      RefractionFileTreeNode(
+        id: 'gen',
+        label: 'generated',
+        disabled: true,
+        children: [RefractionFileTreeNode(id: 'client', label: 'client.dart')],
+      ),
+      RefractionFileTreeNode(id: 'env', label: '.env'),
+    ];
+
+    /// The colour behind the row of [label].
+    Color? fill(WidgetTester tester, String label) {
+      final row = tester.widget<AnimatedContainer>(
+        find
+            .ancestor(
+              of: find.text(label),
+              matching: find.byType(AnimatedContainer),
+            )
+            .first,
+      );
+      return (row.decoration! as BoxDecoration).color;
+    }
+
+    Future<void> press(WidgetTester tester, LogicalKeyboardKey key) async {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+    }
+
+    final accent = RefractionThemeData.minimalLight().colors.accent;
+
+    testWidgets('keeps track of what is open and selected itself', (
+      tester,
+    ) async {
+      final heard = <Object>[];
+      await tester.pumpWidget(
+        themed(
+          RefractionFileTree(
+            nodes: nodes,
+            initialExpandedIds: const {'app'},
+            initialSelectedId: 'page',
+            onExpandedChange: heard.add,
+            onSelectionChange: heard.add,
+          ),
+        ),
+      );
+      expect(fill(tester, 'page.dart'), accent);
+
+      await tester.tap(find.text('empty'));
+      await tester.pumpAndSettle();
+      expect(fill(tester, 'page.dart'), isNot(accent));
+      expect(fill(tester, 'empty'), accent);
+      expect(heard, [
+        {'app', 'empty'},
+        'empty',
+      ]);
+
+      await tester.tap(find.text('app'));
+      await tester.pumpAndSettle();
+      expect(find.text('page.dart'), findsNothing);
+      expect(heard.skip(2), [
+        {'empty'},
+        'app',
+      ]);
+    });
+
+    testWidgets('shows no row as selected once its owner takes it back', (
+      tester,
+    ) async {
+      Widget tree(String? selected) =>
+          themed(RefractionFileTree(nodes: nodes, selectedId: selected));
+      await tester.pumpWidget(tree('env'));
+      expect(fill(tester, '.env'), accent);
+      await tester.pumpWidget(tree(null));
+      await tester.pumpAndSettle();
+      expect(fill(tester, '.env'), isNot(accent));
+    });
+
+    testWidgets('a node with children is a folder, also an empty one', (
+      tester,
+    ) async {
+      await tester.pumpWidget(themed(const RefractionFileTree(nodes: nodes)));
+      expect(find.byIcon(Icons.folder_outlined), findsNWidgets(3));
+      expect(find.byIcon(Icons.keyboard_arrow_right), findsNWidgets(3));
+      await tester.tap(find.text('empty'));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.folder_open), findsOneWidget);
+      // There is nothing in it to go to.
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(find.byIcon(Icons.folder_open), findsNothing);
+    });
+
+    testWidgets('a disabled node is greyed out and does nothing', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final heard = <Object>[];
+      await tester.pumpWidget(
+        themed(
+          RefractionFileTree(
+            nodes: nodes,
+            onExpandedChange: heard.add,
+            onSelectionChange: heard.add,
+            style: const RefractionFileTreeStyle(disabledOpacity: 0.3),
+          ),
+        ),
+      );
+      final row = find.text('generated');
+      expect(
+        tester
+            .widget<Opacity>(
+              find.ancestor(of: row, matching: find.byType(Opacity)).first,
+            )
+            .opacity,
+        0.3,
+      );
+      expect(
+        tester.getSemantics(row),
+        isSemantics(hasEnabledState: true, isEnabled: false),
+      );
+
+      await tester.tap(row);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await press(tester, LogicalKeyboardKey.end);
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      expect(tester.getSemantics(row), isSemantics(isFocused: true));
+      for (final key in [
+        LogicalKeyboardKey.enter,
+        LogicalKeyboardKey.space,
+        LogicalKeyboardKey.arrowRight,
+      ]) {
+        await press(tester, key);
+      }
+      expect(heard, isEmpty);
+      handle.dispose();
+    });
+
+    testWidgets('from right to left the arrow keys follow the chevrons', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        themed(
+          const RefractionFileTree(nodes: nodes),
+          direction: TextDirection.rtl,
+        ),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      expect(find.text('page.dart'), findsNothing);
+      await press(tester, LogicalKeyboardKey.arrowLeft);
+      expect(find.text('page.dart'), findsOneWidget);
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      expect(find.text('page.dart'), findsNothing);
+      // The dot stays in front, and the name at the start of the row.
+      final name = tester.widget<Text>(find.text('.env'));
+      expect(name.textDirection, TextDirection.ltr);
+      expect(name.textAlign, TextAlign.right);
+    });
+
+    testWidgets(
+      'a row is 44 high under a finger, and takes its own time to change',
+      (tester) async {
+        await tester.pumpWidget(
+          themed(
+            const RefractionFileTree(
+              nodes: nodes,
+              style: RefractionFileTreeStyle(duration: Duration(seconds: 1)),
+            ),
+          ),
+        );
+        final row = find.byType(AnimatedContainer).first;
+        expect(tester.getSize(row).height, 44);
+        expect(
+          tester.widget<AnimatedContainer>(row).duration,
+          const Duration(seconds: 1),
+        );
+      },
+    );
+
+    testWidgets('has a name, and tells which row the keys are on', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        themed(
+          const RefractionFileTree(
+            nodes: nodes,
+            initialSelectedId: 'env',
+            semanticLabel: 'Project files',
+          ),
+        ),
+      );
+      expect(find.bySemanticsLabel('Project files'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(
+        tester.getSemantics(find.text('.env')),
+        isSemantics(isFocused: true, isSelected: true),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('brings the row of the keys into view', (tester) async {
+      final scroll = ScrollController();
+      addTearDown(scroll.dispose);
+      await tester.pumpWidget(
+        themed(
+          SizedBox(
+            height: 100,
+            child: SingleChildScrollView(
+              controller: scroll,
+              child: RefractionFileTree(
+                nodes: [
+                  for (var i = 0; i < 20; i++)
+                    RefractionFileTreeNode(id: '$i', label: 'file $i'),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await press(tester, LogicalKeyboardKey.end);
+      expect(scroll.offset, scroll.position.maxScrollExtent);
+      await press(tester, LogicalKeyboardKey.home);
+      expect(scroll.offset, 0);
     });
   });
 

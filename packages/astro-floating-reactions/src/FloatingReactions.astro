@@ -1,7 +1,7 @@
 ---
 import {
   createFloatingReactions,
-  laneOffsetPercent,
+  laneLeft,
   floatingReactionsVariants,
   floatingReactionItemClass,
   floatingReactionLabelClass,
@@ -42,12 +42,11 @@ const { ariaProps, dataAttributes, itemDataAttributes } = createFloatingReaction
   <style is:inline set:html={floatingReactionsStyles} />
   {
     (reactions || []).map((reaction) => {
-      const left = laneOffsetPercent(reaction.lane ?? 0, lanes)
       return (
         <>
           <span
             class={floatingReactionItemClass}
-            style={`left:${left}%`}
+            style={`left:${laneLeft(reaction.lane, lanes)}`}
             aria-hidden="true"
             {...itemDataAttributes}
           >

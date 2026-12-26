@@ -9,12 +9,19 @@ import {
   numberedStepsOrdinalClass,
   numberedStepsTitleClass,
   numberedStepsBodyClass,
-  type NumberedStepItem,
   type NumberedStepsTitleLevel,
 } from '@refraction-ui/numbered-steps'
 import { cn } from '@refraction-ui/shared'
 
-export type { NumberedStepItem, NumberedStepsTitleLevel }
+export type { NumberedStepsTitleLevel }
+
+/** A single step of the grid. */
+export interface NumberedStepItem {
+  /** The title below the number. */
+  title: React.ReactNode
+  /** The text below the title. */
+  body: React.ReactNode
+}
 
 export interface NumberedStepsProps
   extends Omit<React.HTMLAttributes<HTMLDivElement>, 'color' | 'content'> {

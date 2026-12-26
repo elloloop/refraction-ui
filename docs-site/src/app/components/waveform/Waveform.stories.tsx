@@ -35,6 +35,7 @@ export const Branded = {
       className="max-w-lg"
       style={{
         '--rfr-waveform-fg': 'hsl(var(--category-4))',
+        '--rfr-waveform-height': '3rem',
         '--rfr-waveform-bar-radius': '0px',
       } as React.CSSProperties}
     >

@@ -35,11 +35,11 @@ export interface SnackbarProps extends Omit<React.HTMLAttributes<HTMLDivElement>
  * Snackbar — a short message about something that just happened, with at most one action.
  *
  * It sits at the bottom-start corner, announces itself politely, waits while a
- * person points at it or has focus inside it, and closes by itself when its
- * time runs out.
+ * person points at it or has focus inside it, where Escape dismisses it, and
+ * closes by itself when its time runs out.
  */
 export const Snackbar = React.forwardRef<HTMLDivElement, SnackbarProps>(function Snackbar(
-  { open, message, actionLabel, onAction, onClose, duration = SNACKBAR_DEFAULT_DURATION, dismissLabel = 'Dismiss', container, className, onMouseEnter, onMouseLeave, onFocus, onBlur, ...props },
+  { open, message, actionLabel, onAction, onClose, duration = SNACKBAR_DEFAULT_DURATION, dismissLabel = 'Dismiss', container, className, onMouseEnter, onMouseLeave, onFocus, onBlur, onKeyDown, ...props },
   ref,
 ) {
   const close = React.useRef(onClose)
@@ -60,6 +60,11 @@ export const Snackbar = React.forwardRef<HTMLDivElement, SnackbarProps>(function
   if (!open) return null
   const target = container ?? (typeof document === 'undefined' ? null : document.body)
   if (!target) return null
+
+  const dismiss = () => {
+    timer.current?.cancel()
+    onClose('dismiss')
+  }
 
   const bar = (
     <div
@@ -83,6 +88,14 @@ export const Snackbar = React.forwardRef<HTMLDivElement, SnackbarProps>(function
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) timer.current?.resume()
         onBlur?.(event)
       }}
+      onKeyDown={(event) => {
+        onKeyDown?.(event)
+        if (event.key !== 'Escape' || event.defaultPrevented) return
+        // Nothing behind the bar closes with it.
+        event.stopPropagation()
+        event.preventDefault()
+        dismiss()
+      }}
       {...props}
     >
       <span className={snackbarMessageVariants()}>{message}</span>
@@ -103,10 +116,7 @@ export const Snackbar = React.forwardRef<HTMLDivElement, SnackbarProps>(function
         type="button"
         className={snackbarDismissVariants()}
         aria-label={dismissLabel}
-        onClick={() => {
-          timer.current?.cancel()
-          onClose('dismiss')
-        }}
+        onClick={dismiss}
       >
         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true" focusable="false">
           <path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />

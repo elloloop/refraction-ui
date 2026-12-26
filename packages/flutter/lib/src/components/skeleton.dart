@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
@@ -14,8 +15,11 @@ enum SkeletonShape {
   /// matched automatically so the shape stays round.
   circular,
 
-  /// A generic rounded rectangle. The default value.
+  /// A block with square corners, such as a picture that fills its frame.
   rectangular,
+
+  /// A block with the theme's corners. The default value.
+  rounded,
 }
 
 /// The look of a [RefractionSkeleton] and a [RefractionSkeletonText].
@@ -26,7 +30,7 @@ class RefractionSkeletonStyle
   /// The fill.
   final Color? color;
 
-  /// The corners of a [SkeletonShape.rectangular] block.
+  /// The corners of a [SkeletonShape.rounded] block.
   final BorderRadius? borderRadius;
 
   /// The corners of a line of text.
@@ -36,9 +40,9 @@ class RefractionSkeletonStyle
   final double? textHeight;
 
   /// The room between lines of text.
-  final double? lineGap;
+  final double? textGap;
 
-  /// One breath of the pulse.
+  /// One breath of the pulse, two seconds by default.
   final Duration? pulseDuration;
 
   /// Creates a style. Everything is optional.
@@ -47,9 +51,14 @@ class RefractionSkeletonStyle
     this.borderRadius,
     this.textBorderRadius,
     this.textHeight,
-    this.lineGap,
+    double? textGap,
+    @Deprecated('Use textGap') double? lineGap,
     this.pulseDuration,
-  });
+  }) : textGap = textGap ?? lineGap;
+
+  /// The old name of [textGap].
+  @Deprecated('Use textGap')
+  double? get lineGap => textGap;
 
   @override
   RefractionSkeletonStyle merge(RefractionSkeletonStyle? other) {
@@ -59,7 +68,7 @@ class RefractionSkeletonStyle
       borderRadius: borderRadius ?? other.borderRadius,
       textBorderRadius: textBorderRadius ?? other.textBorderRadius,
       textHeight: textHeight ?? other.textHeight,
-      lineGap: lineGap ?? other.lineGap,
+      textGap: textGap ?? other.textGap,
       pulseDuration: pulseDuration ?? other.pulseDuration,
     );
   }
@@ -67,11 +76,9 @@ class RefractionSkeletonStyle
 
 /// A pulsing placeholder block used while real content is loading.
 ///
-/// `RefractionSkeleton` is the Flutter version of the `RefractionSkeleton`
-/// component shipped with the React and Astro Refraction UI
-/// packages (a shadcn-equivalent pattern). Its opacity oscillates while
-/// [animate] is `true`, and holds still where the platform asks for reduced
-/// motion.
+/// It fades to half and back while [animate] is `true`, and holds still where
+/// the platform asks for reduced motion. A screen reader does not hear of it:
+/// tell of the loading in the words around it.
 ///
 /// Pick a [shape] to match the content being replaced and supply [width]
 /// and/or [height] explicitly:
@@ -98,7 +105,7 @@ class RefractionSkeletonStyle
 ///  * [RefractionSkeletonText], a convenience that builds a paragraph of
 ///    text-shaped skeletons.
 class RefractionSkeleton extends StatefulWidget {
-  /// The visual primitive to render. Defaults to [SkeletonShape.rectangular].
+  /// The visual primitive to render. Defaults to [SkeletonShape.rounded].
   final SkeletonShape shape;
 
   /// Optional fixed width. When omitted the skeleton expands to fill its
@@ -125,7 +132,7 @@ class RefractionSkeleton extends StatefulWidget {
   /// Creates a skeleton placeholder.
   const RefractionSkeleton({
     super.key,
-    this.shape = SkeletonShape.rectangular,
+    this.shape = SkeletonShape.rounded,
     this.width,
     this.height,
     this.animate = true,
@@ -140,10 +147,9 @@ class RefractionSkeleton extends StatefulWidget {
 class _RefractionSkeletonState extends State<RefractionSkeleton>
     with SingleTickerProviderStateMixin {
   late final _controller = AnimationController(vsync: this);
-  late final _opacity = Tween<double>(
-    begin: 0.4,
-    end: 1.0,
-  ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
+  late final Animation<double> _opacity = _controller
+      .drive(CurveTween(curve: const Cubic(0.4, 0, 0.6, 1)))
+      .drive(Tween(begin: 1, end: 0.5));
 
   RefractionSkeletonStyle? _style;
 
@@ -165,7 +171,7 @@ class _RefractionSkeletonState extends State<RefractionSkeleton>
         widget.animate &&
         !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
     if (!pulses) {
-      _controller.value = 1.0;
+      _controller.value = 0;
       return;
     }
     // A breath is there and back.
@@ -205,13 +211,15 @@ class _RefractionSkeletonState extends State<RefractionSkeleton>
           color: color,
           borderRadius:
               _style?.textBorderRadius ??
-              BorderRadius.circular(theme.radiusSm / 2),
+              BorderRadius.circular(theme.radiusMd / 2),
         );
       case SkeletonShape.rectangular:
+        decoration = BoxDecoration(color: color);
+      case SkeletonShape.rounded:
         decoration = BoxDecoration(
           color: color,
           borderRadius:
-              _style?.borderRadius ?? BorderRadius.circular(theme.radiusMd),
+              _style?.borderRadius ?? BorderRadius.circular(theme.radiusSm),
         );
     }
 
@@ -255,7 +263,7 @@ class RefractionSkeletonText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = RefractionTheme.of(context).data;
-    final gap = RefractionComponentStyle.resolve(context, style)?.lineGap;
+    final gap = RefractionComponentStyle.resolve(context, style)?.textGap;
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth.isFinite

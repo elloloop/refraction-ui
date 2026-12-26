@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  swatchOptionClass,
   swatchPickerTokens,
   swatchPickerVariants,
   swatchTickEdgeClass,
@@ -9,6 +10,7 @@ import {
 
 const classes = [
   swatchPickerVariants(),
+  swatchOptionClass,
   ...(['true', 'false'] as const).map((chosen) => swatchVariants({ chosen })),
   swatchTickEdgeClass,
   swatchTickMarkClass,

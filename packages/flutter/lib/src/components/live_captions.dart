@@ -1,4 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+
+import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
@@ -13,7 +17,7 @@ enum RefractionLiveCaptionsPosition {
 
 /// A single caption cue inside the overlay.
 class RefractionCaptionCue {
-  /// Unique identifier for this cue.
+  /// Tells the cue apart. Keep it the same while its words still change.
   final String id;
 
   /// Speaker name, shown as a prefix when present.
@@ -22,7 +26,7 @@ class RefractionCaptionCue {
   /// The caption text.
   final String text;
 
-  /// Whether this cue is finalised (true) or still being transcribed (false).
+  /// False while the words are still being heard and may change.
   final bool isFinal;
 
   /// Creates a [RefractionCaptionCue].
@@ -44,7 +48,7 @@ class RefractionLiveCaptionsStyle
   /// Finished captions.
   final Color? foreground;
 
-  /// The line still being heard, and the words shown before the first one.
+  /// The line still being heard.
   final Color? interimColor;
 
   /// The name of the speaker.
@@ -120,7 +124,20 @@ class RefractionLiveCaptionsStyle
 /// A rolling caption overlay for meeting / video surfaces.
 ///
 /// Only the last [maxLines] cues are shown; non-final (interim) cues are muted
-/// and italic.
+/// and italic. Before the first cue it draws nothing. A screen reader reads each
+/// new cue.
+///
+/// It is as wide as its place up to 672 pixels, and stands in the middle of what
+/// is wider.
+///
+/// ```dart
+/// RefractionLiveCaptions(
+///   cues: const [
+///     RefractionCaptionCue(id: '1', speaker: 'Mina', text: 'Is that the moon?'),
+///     RefractionCaptionCue(id: '2', text: 'I think so', isFinal: false),
+///   ],
+/// )
+/// ```
 class RefractionLiveCaptions extends StatelessWidget {
   /// The full ordered list of caption cues.
   final List<RefractionCaptionCue> cues;
@@ -150,11 +167,9 @@ class RefractionLiveCaptions extends StatelessWidget {
     final theme = context.refractionTheme;
     final colors = theme.colors;
     final style = RefractionComponentStyle.resolve(context, this.style);
-    final borderWidth = style?.borderWidth ?? theme.borderWidth;
+    final borderWidth = style?.borderWidth ?? theme.lineWidth;
 
-    final shown = cues.length > maxLines
-        ? cues.sublist(cues.length - maxLines)
-        : cues;
+    final shown = cues.skip(math.max(0, cues.length - math.max(0, maxLines)));
     final base = theme.resolvedTypography.body
         .copyWith(height: 1.375)
         .merge(style?.textStyle);
@@ -194,7 +209,6 @@ class RefractionLiveCaptions extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: style?.gap ?? theme.spacingXs,
         children: [
-          if (shown.isEmpty) Text('Waiting for captions...', style: interim),
           for (final cue in shown)
             Text.rich(
               TextSpan(
@@ -212,13 +226,21 @@ class RefractionLiveCaptions extends StatelessWidget {
       ),
     );
 
-    if (position == RefractionLiveCaptionsPosition.absolutePosition) {
+    if (shown.isEmpty) {
+      content = const SizedBox.shrink();
+    } else if (position == RefractionLiveCaptionsPosition.absolutePosition) {
       content = Align(
         alignment: Alignment.bottomCenter,
         child: Padding(
           padding: EdgeInsets.all(theme.spacingLg),
           child: content,
         ),
+      );
+    } else {
+      content = Align(
+        alignment: Alignment.topCenter,
+        heightFactor: 1,
+        child: content,
       );
     }
 

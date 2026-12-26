@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+
 import '../internal/field_text.dart';
 import '../internal/focus_ring.dart';
+import '../internal/theme_measures.dart';
 import '../theme/refraction_category_colors.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
@@ -18,6 +20,10 @@ enum StickyNoteColor {
 
   /// Its place among the [RefractionCategoryColors] of the theme.
   final int _category;
+
+  /// The color after this one, and the first one after the last: for a board
+  /// that gives each new note another color.
+  StickyNoteColor get next => values[(index + 1) % values.length];
 }
 
 /// The look of a [RefractionStickyNote]. What a field leaves out comes from the
@@ -41,6 +47,9 @@ class RefractionStickyNoteStyle
 
   /// The shadows around the note.
   final List<BoxShadow>? shadow;
+
+  /// The shadows while the note is dragged.
+  final List<BoxShadow>? activeShadow;
 
   /// The ring around the note while its text is edited.
   final Color? focusRingColor;
@@ -78,6 +87,7 @@ class RefractionStickyNoteStyle
     this.borderWidth,
     this.borderRadius,
     this.shadow,
+    this.activeShadow,
     this.focusRingColor,
     this.padding,
     this.gap,
@@ -99,6 +109,7 @@ class RefractionStickyNoteStyle
       borderWidth: borderWidth ?? other.borderWidth,
       borderRadius: borderRadius ?? other.borderRadius,
       shadow: shadow ?? other.shadow,
+      activeShadow: activeShadow ?? other.activeShadow,
       focusRingColor: focusRingColor ?? other.focusRingColor,
       padding: padding ?? other.padding,
       gap: gap ?? other.gap,
@@ -143,8 +154,12 @@ class RefractionStickyNote extends StatefulWidget {
   /// Called with the new position after a drag update.
   final ValueChanged<Offset>? onMove;
 
-  /// Optional custom child widget to display inside the note.
+  /// Content of your own, in place of [text]. It takes the note's text style.
   final Widget? child;
+
+  /// What the note is, for a screen reader. It names the note and its text
+  /// field, which is 'Note' without it.
+  final String? semanticLabel;
 
   /// The look of this one note. What it leaves out comes from the
   /// [RefractionStickyNoteStyle] of the theme, and then from its tokens.
@@ -161,6 +176,7 @@ class RefractionStickyNote extends StatefulWidget {
     this.draggable = false,
     this.onMove,
     this.child,
+    this.semanticLabel,
     this.style,
   });
 
@@ -191,8 +207,8 @@ class _RefractionStickyNoteState extends State<RefractionStickyNote> {
     final textStyle = theme.resolvedTypography.body
         .merge(style?.textStyle)
         .copyWith(color: foreground);
-    final radius = style?.borderRadius ?? BorderRadius.circular(theme.radiusMd);
-    final borderWidth = style?.borderWidth ?? theme.borderWidth;
+    final radius = style?.borderRadius ?? BorderRadius.circular(theme.radiusSm);
+    final borderWidth = style?.borderWidth ?? theme.lineWidth;
     final placed = widget.x != null && widget.y != null;
 
     Widget note = Container(
@@ -214,7 +230,9 @@ class _RefractionStickyNoteState extends State<RefractionStickyNote> {
                 width: borderWidth,
               )
             : null,
-        boxShadow: style?.shadow ?? theme.elevationMd,
+        boxShadow: _dragging
+            ? style?.activeShadow ?? theme.elevationLg
+            : style?.shadow ?? theme.elevationMd,
       ),
       // Never null: a box that comes and goes would rebuild the field in it,
       // and the text being typed would be lost.
@@ -240,12 +258,21 @@ class _RefractionStickyNoteState extends State<RefractionStickyNote> {
                     onFocusChange: (focused) =>
                         setState(() => _editing = focused),
                     child: _StickyNoteTextArea(
+                      label: widget.semanticLabel ?? 'Note',
                       text: widget.text ?? '',
                       onTextChange: widget.onTextChange,
                       textStyle: textStyle,
                     ),
                   )
-                : widget.child ?? Text(widget.text ?? '', style: textStyle),
+                : widget.child == null
+                ? Text(widget.text ?? '', style: textStyle)
+                : IconTheme.merge(
+                    data: IconThemeData(color: foreground),
+                    child: DefaultTextStyle.merge(
+                      style: textStyle,
+                      child: widget.child!,
+                    ),
+                  ),
           ),
           if (widget.author != null)
             Padding(
@@ -263,6 +290,13 @@ class _RefractionStickyNoteState extends State<RefractionStickyNote> {
             ),
         ],
       ),
+    );
+
+    note = Semantics(
+      container: true,
+      explicitChildNodes: widget.semanticLabel != null,
+      label: widget.semanticLabel,
+      child: note,
     );
 
     if (widget.draggable && widget.onMove != null) {
@@ -295,11 +329,13 @@ class _RefractionStickyNoteState extends State<RefractionStickyNote> {
 }
 
 class _StickyNoteTextArea extends StatefulWidget {
+  final String label;
   final String text;
   final ValueChanged<String>? onTextChange;
   final TextStyle textStyle;
 
   const _StickyNoteTextArea({
+    required this.label,
     required this.text,
     required this.onTextChange,
     required this.textStyle,
@@ -334,22 +370,27 @@ class _StickyNoteTextAreaState extends State<_StickyNoteTextArea> {
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
-      controller: _controller,
-      maxLines: null,
-      keyboardType: TextInputType.multiline,
-      style: fieldText(widget.textStyle),
-      cursorColor: widget.textStyle.color,
-      decoration: InputDecoration(
-        hintText: 'Type a note…',
-        hintStyle: fieldText(widget.textStyle).copyWith(
-          color: widget.textStyle.color?.withValues(alpha: 0.75),
+    return MergeSemantics(
+      child: Semantics(
+        label: widget.label,
+        child: TextField(
+          controller: _controller,
+          maxLines: null,
+          keyboardType: TextInputType.multiline,
+          style: fieldText(widget.textStyle),
+          cursorColor: widget.textStyle.color,
+          decoration: InputDecoration(
+            hintText: 'Type a note…',
+            hintStyle: fieldText(
+              widget.textStyle,
+            ).copyWith(color: widget.textStyle.color?.withValues(alpha: 0.75)),
+            border: InputBorder.none,
+            isDense: true,
+            contentPadding: EdgeInsets.zero,
+          ),
+          onChanged: widget.onTextChange,
         ),
-        border: InputBorder.none,
-        isDense: true,
-        contentPadding: EdgeInsets.zero,
       ),
-      onChanged: widget.onTextChange,
     );
   }
 }

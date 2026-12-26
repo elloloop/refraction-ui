@@ -91,6 +91,45 @@ for (const width of [390, 768, 1280]) {
   });
 }
 
+test('clipboard stages every image in order, and no other file', async ({ page }) => {
+  await page.goto('/');
+  const field = page.getByRole('textbox', { name: 'Message input' });
+  await field.click();
+  await expect(field).toBeFocused();
+  await page.keyboard.type('fixture draft');
+  await expect(field).toHaveValue('fixture draft');
+  await field.evaluate(node => {
+    const data = new DataTransfer();
+    for (const type of ['image/png', 'application/pdf', 'image/jpeg']) {
+      data.items.add(new File([new Uint8Array(4)], 'fixture', { type }));
+    }
+    node.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  await expect(page.getByText('clipboard-1.png', { exact: true })).toBeVisible();
+  await expect(page.getByText('clipboard-2.jpg', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^clipboard-/)).toHaveCount(2);
+  await expect(field).toHaveValue('fixture draft');
+  await expect(field).toBeFocused();
+});
+
+test('clipboard image above the size limit keeps the draft and says so', async ({ page }) => {
+  await page.goto('/');
+  const field = page.getByRole('textbox', { name: 'Message input' });
+  await field.click();
+  await expect(field).toBeFocused();
+  await page.keyboard.type('fixture draft');
+  await expect(field).toHaveValue('fixture draft');
+  await field.evaluate(node => {
+    const data = new DataTransfer();
+    const limit = 100 * 1024 * 1024;
+    data.items.add(new File([new Uint8Array(limit + 1)], 'fixture.png', { type: 'image/png' }));
+    data.setData('text/plain', 'not pasted');
+    node.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  await expect(page.getByText('Could not paste the clipboard. Try again or attach a file.')).toBeVisible();
+  await expect(page.getByText(/^clipboard-/)).toHaveCount(0);
+  await expect(field).toHaveValue('fixture draft');
+});
 
 test('real browser keyboard paste reads OS clipboard image', async ({ page, context }, testInfo) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);

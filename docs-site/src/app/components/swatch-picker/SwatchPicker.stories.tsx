@@ -16,6 +16,7 @@ const colours = [
   { value: 'success', label: 'Success', swatchClassName: 'bg-success' },
   { value: 'warning', label: 'Warning', swatchClassName: 'bg-warning' },
   { value: 'destructive', label: 'Destructive', swatchClassName: 'bg-destructive' },
+  { value: 'own', label: 'A colour of its own', color: '#0d9488' },
 ]
 
 /** Each colour chosen in turn, those of the page and its text too, and disabled. */

@@ -164,6 +164,17 @@ describe('keyboard navigation', () => {
     expect(document.activeElement).toBe(header('Done'))
   })
 
+  it('leaves an arrow key with a modifier to the browser', () => {
+    render(<Harness />)
+    row('a').focus()
+    const event = new KeyboardEvent('keydown', { key: 'ArrowDown', metaKey: true, bubbles: true, cancelable: true })
+    act(() => {
+      row('a').dispatchEvent(event)
+    })
+    expect(event.defaultPrevented).toBe(false)
+    expect(document.activeElement).toBe(row('a'))
+  })
+
   it('a folded group’s rows are skipped; unfolding the header brings them in', () => {
     render(<Harness />)
     expect(header('Done').getAttribute('aria-expanded')).toBe('false')
@@ -200,6 +211,83 @@ describe('completion', () => {
     expect(container.querySelector('li[data-task-id="a"]')).toBeNull()
     click(header('Done'))
     expect(completionBox('a').getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('the keys go on from the row that takes the place of a completed one', () => {
+    mockReducedMotion(true)
+    render(<Harness />)
+    row('a').focus()
+    press(' ')
+    expect(document.activeElement).toBe(row('b'))
+    press(' ')
+    expect(document.activeElement).toBe(row('c'))
+    // The last of its group: the header of the next group is there now.
+    press(' ')
+    expect(document.activeElement).toBe(header('Done'))
+  })
+
+  it('leaves the focus alone where a row goes that did not have it', () => {
+    mockReducedMotion(true)
+    render(<Harness />)
+    row('c').focus()
+    click(completionBox('a'))
+    expect(container.querySelector('li[data-task-id="a"]')).toBeNull()
+    expect(document.activeElement).toBe(row('c'))
+  })
+
+  it('a key held down completes once', () => {
+    vi.useFakeTimers()
+    const onCompletedChanged = vi.fn()
+    render(
+      <ul>
+        <TaskRow taskId="x" title="Held" onCompletedChanged={onCompletedChanged} />
+      </ul>,
+    )
+    row('x').focus()
+    press(' ')
+    act(() => {
+      row('x').dispatchEvent(new KeyboardEvent('keydown', { key: ' ', repeat: true, bubbles: true, cancelable: true }))
+    })
+    expect(completionBox('x').getAttribute('aria-checked')).toBe('true')
+    act(() => {
+      vi.runAllTimers()
+    })
+    expect(onCompletedChanged).toHaveBeenCalledExactlyOnceWith(true)
+  })
+
+  it('two tasks completed one after the other are both completed', () => {
+    vi.useFakeTimers()
+    // A host whose callback holds the tasks as they were when it was made.
+    function Host() {
+      const [done, setDone] = React.useState<string[]>([])
+      return (
+        <ul>
+          {['x', 'y'].map((id) => (
+            <TaskRow
+              key={id}
+              taskId={id}
+              title={id}
+              completed={done.includes(id)}
+              onCompletedChanged={() => setDone([...done, id])}
+            />
+          ))}
+        </ul>
+      )
+    }
+    render(<Host />)
+    click(completionBox('x'))
+    act(() => {
+      vi.advanceTimersByTime(300)
+    })
+    click(completionBox('y'))
+    act(() => {
+      vi.advanceTimersByTime(400)
+    })
+    act(() => {
+      vi.advanceTimersByTime(400)
+    })
+    expect(completionBox('x').getAttribute('aria-checked')).toBe('true')
+    expect(completionBox('y').getAttribute('aria-checked')).toBe('true')
   })
 
   it('with motion, shows the check at once and reports after the settle delay', () => {

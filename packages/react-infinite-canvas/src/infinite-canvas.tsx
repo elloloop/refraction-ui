@@ -7,6 +7,7 @@ import {
   transformToCss,
   createInfiniteCanvas,
   measureCanvasContent,
+  resolveInfiniteCanvasLabels,
   infiniteCanvasVariants,
   canvasGridStyle,
   canvasContentClass,
@@ -17,10 +18,11 @@ import {
   type CanvasPinch,
   type CanvasTransform,
   type Bounds,
+  type InfiniteCanvasLabels,
 } from '@refraction-ui/infinite-canvas'
 import { cn } from '@refraction-ui/shared'
 
-export type { CanvasTransform, Bounds }
+export type { CanvasTransform, Bounds, InfiniteCanvasLabels }
 
 export interface InfiniteCanvasProps
   extends Omit<React.HTMLAttributes<HTMLDivElement>, 'color' | 'content'> {
@@ -47,6 +49,8 @@ export interface InfiniteCanvasProps
   onTransformChange?: (transform: CanvasTransform) => void
   /** Content bounds used by the fit control. Measured from the content when left out. */
   contentBounds?: Bounds
+  /** The names of the zoom buttons in your own words, or another language. */
+  labels?: Partial<InfiniteCanvasLabels>
 }
 
 /** Pixels an arrow key moves the canvas. */
@@ -86,6 +90,7 @@ function ControlButton({
       type="button"
       className={canvasZoomButtonVariants()}
       aria-label={label}
+      title={label}
       aria-disabled={disabled || undefined}
       onClick={disabled ? undefined : onPress}
     >
@@ -130,6 +135,7 @@ export const InfiniteCanvas = React.forwardRef<HTMLDivElement, InfiniteCanvasPro
       showControls = false,
       onTransformChange,
       contentBounds,
+      labels,
       className,
       style,
       children,
@@ -283,6 +289,7 @@ export const InfiniteCanvas = React.forwardRef<HTMLDivElement, InfiniteCanvasPro
       )
     }
 
+    const words = resolveInfiniteCanvasLabels(labels)
     const api = createInfiniteCanvas({ zoom: transform.zoom })
 
     const setRefs = (node: HTMLDivElement | null) => {
@@ -331,22 +338,22 @@ export const InfiniteCanvas = React.forwardRef<HTMLDivElement, InfiniteCanvasPro
           <div
             className={canvasControlsClass}
             role="group"
-            aria-label="Zoom controls"
+            aria-label={words.zoomControls}
             onPointerDown={(e) => e.stopPropagation()}
           >
             <ControlButton
-              label="Zoom out"
+              label={words.zoomOut}
               icon="zoomOut"
               disabled={transform.zoom <= minZoom}
               onPress={() => zoomTo(latest.current.zoom / 1.25)}
             />
             <ControlButton
-              label="Zoom in"
+              label={words.zoomIn}
               icon="zoomIn"
               disabled={transform.zoom >= maxZoom}
               onPress={() => zoomTo(latest.current.zoom * 1.25)}
             />
-            <ControlButton label="Fit to content" icon="fit" onPress={handleFit} />
+            <ControlButton label={words.fit} icon="fit" onPress={handleFit} />
           </div>
         )}
       </div>

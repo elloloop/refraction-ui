@@ -42,7 +42,7 @@ const videoTileProps = [
     name: 'handRaised',
     type: 'boolean',
     default: 'false',
-    description: 'Shows a raised hand in the top left corner.',
+    description: 'Shows a raised hand in the top corner at the start: on the left, or on the right in a right-to-left language.',
   },
   {
     name: 'screenShare',
@@ -53,12 +53,13 @@ const videoTileProps = [
   {
     name: 'reaction',
     type: 'ReactNode',
-    description: 'An emoji in the top right corner. In Astro it is the `reaction` slot.',
+    description: 'An emoji in the top corner at the end. A screen reader does not hear it. In Astro it is the `reaction` slot.',
   },
   {
     name: 'menu',
     type: 'ReactNode',
-    description: 'The place in the top right corner for a button that opens options. In Astro it is the `menu` slot.',
+    description:
+      'The place in the top corner at the end for a button that opens options. A ghost button gets a fill there, to be seen on any picture. In Astro it is the `menu` slot.',
   },
   {
     name: 'fill',
@@ -112,13 +113,23 @@ import { VideoTile } from '@refraction-ui/astro'
 
 const optionsCode = `import { useState } from 'react'
 import {
-  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  IconButton,
   VideoTile,
 } from '@refraction-ui/react'
+
+function MoreIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor">
+      <circle cx="5" cy="12" r="2" />
+      <circle cx="12" cy="12" r="2" />
+      <circle cx="19" cy="12" r="2" />
+    </svg>
+  )
+}
 
 export function PinnableTile({ name }: { name: string }) {
   const [pinned, setPinned] = useState(false)
@@ -130,9 +141,7 @@ export function PinnableTile({ name }: { name: string }) {
       menu={
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="xs" aria-label={\`Options for \${name}\`}>
-              …
-            </Button>
+            <IconButton variant="ghost" icon={<MoreIcon />} label={\`Options for \${name}\`} />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem onSelect={() => setPinned(!pinned)}>
@@ -233,9 +242,9 @@ export default function VideoTilePage() {
         </h2>
         <p className="text-sm text-muted-foreground">
           <code className={code}>pinned</code> adds a line in the main colour and a pin,{' '}
-          <code className={code}>handRaised</code> a hand on the left, and{' '}
-          <code className={code}>reaction</code> any emoji on the right. All of them can be on one
-          tile.
+          <code className={code}>handRaised</code> a hand in the other corner, and{' '}
+          <code className={code}>reaction</code> any emoji beside the pin. All of them can be on
+          one tile.
         </p>
         <VideoTileExamples section="pinned" />
       </section>
@@ -254,7 +263,9 @@ export default function VideoTilePage() {
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Options on a tile</h2>
         <p className="text-sm text-muted-foreground">
           Put a button or a menu in <code className={code}>menu</code>. It stays above the picture
-          in the top right corner.
+          in the top corner. A button of the <code className={code}>ghost</code> variant gets a
+          fill and an edge there, so that it shows on any picture;{' '}
+          <code className={code}>--rfr-video-tile-menu-*</code> changes them.
         </p>
         <VideoTileExamples section="tile-options" />
         <CodeBlock frameworks={{ react: optionsCode, astro: optionsAstroCode }} />

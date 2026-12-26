@@ -15,17 +15,17 @@ export type { MascotMood, MascotAnimation, MascotSize }
 export interface MascotProps extends Omit<React.SVGProps<SVGSVGElement>, 'size'> {
   /** The mood of the mascot. Defaults to 'happy'. */
   mood?: MascotMood
-  /** The active animation style. Defaults to 'none'. */
+  /** How it moves: it stands still, jumps or floats. Defaults to 'none'. */
   animation?: MascotAnimation
   /** The size class of the mascot. Defaults to 'md'. */
   size?: MascotSize
-  /** Master switch for all animations. Defaults to true. */
+  /** Whether it moves, sways, waves and blinks, where the three below do not say otherwise. Defaults to true. */
   animate?: boolean
-  /** Whether the bobbing animation is enabled. Defaults to null, falling back to animate. */
+  /** Whether it jumps or floats, as `animation` says. Defaults to `animate`. */
   animateBobbing?: boolean
-  /** Whether the blinking timer animation is enabled. Defaults to null, falling back to animate. */
+  /** Whether it blinks. Defaults to `animate`. */
   animateBlinking?: boolean
-  /** Whether the sprout swaying animation is enabled. Defaults to null, falling back to animate. */
+  /** Whether the sprout sways while it jumps or floats. Defaults to `animate`. */
   animateSprout?: boolean
 }
 

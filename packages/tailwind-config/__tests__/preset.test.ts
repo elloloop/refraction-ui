@@ -11,11 +11,18 @@ import {
   signalTheme,
   pulseTheme,
   monoTheme,
+  minimalTheme,
+  fintechTheme,
+  wellnessTheme,
+  creativeTheme,
+  productivityTheme,
   glassaTheme,
   THEMES,
   DEFAULT_THEME,
   generateThemeCSS,
+  getDepthVariables,
   getThemeVariableNames,
+  parseHSL,
   validateThemeContrast,
   type ThemeDefinition,
 } from '../src/index.js'
@@ -307,8 +314,12 @@ describe('animation-keyframe consistency', () => {
 // ---------------------------------------------------------------------------
 
 describe('THEMES registry', () => {
-  it('contains exactly 6 themes', () => {
-    expect(Object.keys(THEMES)).toHaveLength(6)
+  it('contains exactly 11 themes', () => {
+    expect(Object.keys(THEMES)).toHaveLength(11)
+  })
+
+  it('has every theme under its own name', () => {
+    expect(Object.entries(THEMES).filter(([name, theme]) => theme.name !== name)).toEqual([])
   })
 
   it('contains all named themes', () => {
@@ -318,6 +329,11 @@ describe('THEMES registry', () => {
     expect(THEMES.signal).toBeDefined()
     expect(THEMES.pulse).toBeDefined()
     expect(THEMES.mono).toBeDefined()
+    expect(THEMES.minimal).toBe(minimalTheme)
+    expect(THEMES.fintech).toBe(fintechTheme)
+    expect(THEMES.wellness).toBe(wellnessTheme)
+    expect(THEMES.creative).toBe(creativeTheme)
+    expect(THEMES.productivity).toBe(productivityTheme)
   })
 
   it('DEFAULT_THEME is refraction', () => {
@@ -326,7 +342,7 @@ describe('THEMES registry', () => {
 })
 
 // ---------------------------------------------------------------------------
-// All 6 themes: structural validation
+// All themes: structural validation
 // ---------------------------------------------------------------------------
 
 const allThemes: [string, ThemeDefinition][] = Object.entries(THEMES)
@@ -351,7 +367,7 @@ describe.each(allThemes)('theme "%s" — structural', (_name, theme) => {
       '--border', '--input', '--ring', '--radius',
       '--card', '--card-foreground', '--popover', '--popover-foreground',
       '--chart-1', '--chart-2', '--chart-3', '--chart-4', '--chart-5',
-      '--sidebar-background', '--sidebar-foreground', '--sidebar-primary',
+      '--sidebar-background', '--sidebar-foreground', '--sidebar-primary', '--overlay',
     ]
     for (const v of requiredVars) {
       expect(theme.colors.light).toHaveProperty(v)
@@ -362,6 +378,16 @@ describe.each(allThemes)('theme "%s" — structural', (_name, theme) => {
     const lightKeys = Object.keys(theme.colors.light).sort()
     const darkKeys = Object.keys(theme.colors.dark).sort()
     expect(darkKeys).toEqual(lightKeys)
+  })
+
+  it('has the same variables as every other theme', () => {
+    expect(Object.keys(theme.colors.light).sort()).toEqual(Object.keys(refractionTheme.colors.light).sort())
+  })
+
+  it('dims the page behind a dialog in a dark colour, in both modes', () => {
+    for (const vars of [theme.colors.light, theme.colors.dark]) {
+      expect(parseHSL(vars['--overlay']).l).toBeLessThan(35)
+    }
   })
 
   it('light and dark have different background values', () => {
@@ -443,7 +469,7 @@ describe.each(allThemes)('theme "%s" — structural', (_name, theme) => {
 })
 
 // ---------------------------------------------------------------------------
-// All 6 themes: WCAG AA contrast validation
+// All themes: WCAG AA contrast validation
 // ---------------------------------------------------------------------------
 
 describe.each(allThemes)('theme "%s" — WCAG AA contrast', (_name, theme) => {
@@ -528,6 +554,19 @@ describe('generateThemeCSS', () => {
     expect(css).toContain('--button-shadow:')
   })
 
+  it('has the shadows of menus and dialogs, which no theme may leave to the default theme', () => {
+    const css = generateThemeCSS(luxeTheme)
+    expect(css).toContain('--shadow-xl:')
+    expect(css).toContain(`--dropdown-shadow: ${luxeTheme.shadows.lg}`)
+    expect(css).toContain('--dialog-shadow:')
+  })
+
+  it('has a darker shade behind a dialog in the dark', () => {
+    const [light, dark] = generateThemeCSS().split('.dark {')
+    expect(light).toContain('--overlay-opacity: 0.5;')
+    expect(dark).toContain('--overlay-opacity: 0.65;')
+  })
+
   it('includes radius variable', () => {
     const css = generateThemeCSS()
     expect(css).toContain('--radius:')
@@ -539,6 +578,8 @@ describe('generateThemeCSS', () => {
     expect(css).toContain('--overlay-opacity:')
     expect(css).toContain('--backdrop-blur:')
     expect(css).toContain('--glass-bg:')
+    // A theme that says nothing about the dark gets no pale pane there.
+    expect(css.slice(css.indexOf('.dark {'))).toContain('--glass-bg: ')
     // Spacing & density
     expect(css).toContain('--spacing-scale:')
     expect(css).toContain('--container-max-width:')
@@ -611,6 +652,36 @@ describe('generateThemeCSS', () => {
     const css = generateThemeCSS(monoTheme)
     expect(css).toContain("'JetBrains Mono'")
     expect(css).toContain('210 10% 23%') // mono primary (Stripe/GitHub slate)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// getDepthVariables
+// ---------------------------------------------------------------------------
+
+describe('getDepthVariables', () => {
+  it('gives menus and dialogs the largest shadows when a theme names none', () => {
+    const plain: ThemeDefinition = {
+      ...refractionTheme,
+      shadows: { sm: 'a', md: 'b', lg: 'c' },
+      dropdownShadow: undefined,
+      dialogShadow: undefined,
+      dark: undefined,
+    }
+    expect(getDepthVariables(plain, 'light')).toMatchObject({
+      '--shadow-xl': 'c',
+      '--dropdown-shadow': 'c',
+      '--dialog-shadow': 'c',
+    })
+    expect(getDepthVariables(plain, 'dark')).toEqual(getDepthVariables(plain, 'light'))
+  })
+
+  it('takes what a theme says of its dark mode', () => {
+    expect(getDepthVariables(minimalTheme, 'dark')).toMatchObject({
+      '--shadow-sm': minimalTheme.dark?.shadows?.sm,
+      '--card-shadow': minimalTheme.dark?.cardShadow,
+      '--overlay-opacity': '0.65',
+    })
   })
 })
 

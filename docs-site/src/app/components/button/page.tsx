@@ -20,7 +20,12 @@ const buttonProps = [
     name: 'loading',
     type: 'boolean',
     default: 'false',
-    description: 'Shows a spinner until the work is done. The button keeps the focus and is announced as busy; a press does nothing and sends no form.',
+    description: 'Shows a spinner in the place of the content until the work is done. The button keeps its width, its name and the focus, and is announced as busy; a press does nothing and sends no form.',
+  },
+  {
+    name: 'loadingLabel',
+    type: 'string',
+    description: 'Words beside the spinner, such as `Saving…`. They are the name of the button while it loads. An icon size has no room for them and only takes the name.',
   },
   {
     name: 'disabled',
@@ -44,7 +49,7 @@ const buttonProps = [
     name: 'shortcut',
     type: 'string',
     description:
-      'React only. Keys that click the button, such as `Ctrl+K`. Inside a `ShortcutProvider` they are shown on the button while Alt is held.',
+      'React only. Keys that press the button from anywhere on the page, such as `Alt+N`. `Mod` is ⌘ on a Mac and Ctrl elsewhere. Inside a `ShortcutProvider` they are shown on the button while Alt is held.',
   },
   {
     name: 'action',
@@ -63,7 +68,7 @@ const usageCode = `import { Button } from '@refraction-ui/react'
 export function Actions({ saving, onSave, onExport }) {
   return (
     <div className="flex gap-2">
-      <Button loading={saving} onClick={onSave}>
+      <Button loading={saving} loadingLabel="Saving…" onClick={onSave}>
         Save changes
       </Button>
       <Button variant="outline" onClick={onExport}>
@@ -152,10 +157,21 @@ export default function ButtonPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">States</h2>
         <p className="text-sm text-muted-foreground">
-          While it is loading, the button shows a spinner and cannot be pressed again, and the keyboard focus stays on it. A button with only an icon shows
-          the spinner in its place.
+          While it is loading, the button shows a spinner in the place of its content and cannot be pressed again. Its
+          width, its name and the keyboard focus stay as they are. Give it a{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">loadingLabel</code> to show words beside the spinner.
         </p>
         <ButtonExamples section="states" />
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Shortcuts</h2>
+        <p className="text-sm text-muted-foreground">
+          With a <code className="text-xs bg-muted px-1 rounded-sm">shortcut</code>, or the name of a common{' '}
+          <code className="text-xs bg-muted px-1 rounded-sm">action</code>, keys press the button from anywhere on the
+          page. Hold Alt to see them on it.
+        </p>
+        <ButtonExamples section="shortcut" />
       </section>
 
       <section className="space-y-4">
@@ -172,7 +188,7 @@ export default function ButtonPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Make it yours</h2>
         <p className="text-sm text-muted-foreground">
-          Corners, height, room, type and the colours of every variant are custom properties. Each one left out follows
+          Corners, height, room, type, the size of icons and the colours of every variant are custom properties. Each one left out follows
           the theme; <code className="text-xs bg-muted px-1 rounded-sm">buttonTokens</code> lists them all.
         </p>
         <CodeBlock code={brandCode} language="css" />

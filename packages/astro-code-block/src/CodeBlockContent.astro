@@ -4,11 +4,12 @@ import { cn } from '@refraction-ui/shared'
 
 /**
  * The code. It is a tab stop, so that the arrow keys can scroll long lines;
- * `tabindex={undefined}` takes that away.
+ * `tabindex={undefined}` takes that away. It runs from left to right on every
+ * page.
  */
 interface Props extends astroHTML.JSX.HTMLAttributes {}
 
-const { class: className, ...props } = { tabindex: 0, ...Astro.props }
+const { class: className, ...props } = { tabindex: 0, dir: 'ltr', ...Astro.props }
 const api = createCodeBlockContent()
 ---
 

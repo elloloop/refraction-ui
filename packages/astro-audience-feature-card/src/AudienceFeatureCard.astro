@@ -7,13 +7,15 @@ import {
   audienceFeatureCardBodyClass,
   audienceFeatureCardFooterClass,
 } from '@refraction-ui/audience-feature-card'
-import { cn } from '@refraction-ui/shared'
+import { cn, generateId, headingTag } from '@refraction-ui/shared'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
   /** Kicker text displayed above the title (e.g. "For teams"). */
   kicker?: string
   /** Main title — required (or pass content via default slot). */
   title?: string
+  /** Level of the title as a heading, 1 to 6. Defaults to `3`. */
+  headingLevel?: number
   /** Body copy. */
   body?: string
   /** Footer string (alternative to the named footer slot). */
@@ -24,24 +26,24 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
 const {
   kicker,
   title,
+  headingLevel = 3,
   body,
   footer,
   class: className,
   ...rest
 } = Astro.props
 
+const Title = headingTag(headingLevel)
+const titleId = generateId('rfr-audience-title')
 const { ariaProps, dataAttributes } = createAudienceFeatureCard()
 ---
 
 <div
   class={cn(audienceFeatureCardVariants(), className)}
-  {...{ ...ariaProps, ...dataAttributes, ...rest }}
+  {...{ ...ariaProps, 'aria-labelledby': rest['aria-label'] ? undefined : titleId, ...dataAttributes, ...rest }}
 >
   {kicker && <p class={audienceFeatureCardKickerClass}>{kicker}</p>}
-  {title
-    ? <p class={audienceFeatureCardTitleClass}>{title}</p>
-    : <p class={audienceFeatureCardTitleClass}><slot /></p>
-  }
+  <Title id={titleId} class={audienceFeatureCardTitleClass}>{title ? title : <slot />}</Title>
   {body && <p class={audienceFeatureCardBodyClass}>{body}</p>}
   {(footer || Astro.slots.has('footer')) && (
     <div class={audienceFeatureCardFooterClass}>

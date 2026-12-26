@@ -23,9 +23,9 @@ const commandDialogProps = [
   },
   {
     name: 'platform',
-    type: "'mac' | 'other'",
+    type: "'apple' | 'other'",
     description:
-      'Which keyboard `Mod` stands for. Found out in the browser; give it to be sure, for example in a test.',
+      'Whose keyboard `Mod` stands for. Found out in the browser; give it to be sure, for example in a test. `mac` is the older word for `apple`.',
   },
   {
     name: 'groups',
@@ -41,7 +41,14 @@ const commandDialogProps = [
     name: 'loading',
     type: 'boolean',
     default: 'false',
-    description: 'Says that it is searching, at the end of the search field and to assistive tech.',
+    description:
+      'Says that it is searching, at the end of the search field and to assistive tech. Enter waits for the results.',
+  },
+  {
+    name: 'error',
+    type: 'boolean',
+    default: 'false',
+    description: 'Says that the search failed, with `errorLabel` in place of the groups.',
   },
   {
     name: 'onQueryChange',
@@ -76,6 +83,12 @@ const commandDialogProps = [
   { name: 'placeholder', type: 'string', default: "'Search or jump to…'", description: 'Shown while the search field is empty.' },
   { name: 'emptyLabel', type: 'string', default: "'No results found.'", description: 'Shown when there is nothing to list and nothing on its way.' },
   { name: 'loadingLabel', type: 'string', default: "'Searching…'", description: 'Shown and read out while `loading`.' },
+  {
+    name: 'errorLabel',
+    type: 'string',
+    default: "'The search failed. Change the text to try again.'",
+    description: 'Shown and read out after an `error`.',
+  },
   {
     name: 'formatResultCount',
     type: '(count: number) => string',
@@ -149,6 +162,7 @@ const serverCode = `<CommandDialog
   groups={groups}
   groupOrder={['people', 'messages', 'files']}
   loading={isSearching}
+  error={hasFailed}
   onQueryChange={search}
   onSelect={openItem}
 />`
@@ -226,7 +240,8 @@ export default function CommandDialogPage() {
         <p className="text-sm text-muted-foreground">
           Set <code className={code}>loading</code> while the request is under way. The results already there stay until
           the new ones arrive, and <code className={code}>groupOrder</code> keeps the headings in place whichever source
-          answers first.
+          answers first. Enter does nothing until then, as the results are still those of the text before. When the
+          request fails, set <code className={code}>error</code>.
         </p>
         <CommandDialogExamples section="async" />
         <CodeBlock frameworks={{ react: serverCode }} />
@@ -257,11 +272,11 @@ export default function CommandDialogPage() {
           </li>
           <li>
             The filters are a <code className={code}>role=&quot;radiogroup&quot;</code>, one Tab stop after the field:
-            the arrow keys, Home and End move and choose. The chosen one is filled, bold and has a check mark, so it is
+            the arrow keys, Home and End move and choose, and follow right-to-left text. The chosen one is filled, bold and has a check mark, so it is
             not shown by colour alone.
           </li>
           <li>
-            “Searching…” and the number of results are read out, because marked letters are not. Icons of the results are
+            “Searching…”, a failure and the number of results are read out, because marked letters are not. Icons of the results are
             hidden from assistive tech.
           </li>
           <li>
@@ -281,45 +296,6 @@ export default function CommandDialogPage() {
           <code className={code}>commandDialogTokens</code> lists the dialog&apos;s own.
         </p>
         <CodeBlock code={brandCode} language="css" />
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">Accessibility</h2>
-        <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
-          <li>
-            A modal <code className={code}>role=&quot;dialog&quot;</code> named by a visually hidden
-            title. Focus moves to the search input on open, Tab is trapped inside, and focus returns
-            to whatever was focused before (the opener) when it closes.
-          </li>
-          <li>
-            Results use Command&apos;s listbox pattern: focus stays in the input, ↑/↓ move the active
-            option through <code className={code}>aria-activedescendant</code>, Enter selects,
-            Escape closes.
-          </li>
-          <li>
-            Filter chips are a <code className={code}>role=&quot;radiogroup&quot;</code> — exactly
-            one scope is active, &quot;All&quot; included — with a single Tab stop after the input;
-            arrow keys, Home and End move and select. The active chip is filled, bold and carries a
-            check mark, so it is not shown by colour alone.
-          </li>
-          <li>
-            A polite live region announces &quot;Searching…&quot; while loading and the result count
-            once a query has run, because highlight marks are not reliably announced.
-          </li>
-          <li>
-            Every filter has a visible <code className={code}>focus-visible</code> ring. In the
-            search field the caret and the highlighted result show where you are. The spinner and
-            transitions stop under <code className={code}>prefers-reduced-motion</code>.
-            Item icons are decorative and hidden from assistive tech.
-          </li>
-          <li>
-            <code className={code}>Mod+K</code> binds ⌘K on Apple platforms and Ctrl+K elsewhere —
-            never both — and prevents the browser&apos;s own binding for that one combination. So
-            Ctrl+K keeps deleting to the end of the line in macOS text fields. Pass{' '}
-            <code className={code}>platform</code> to override detection, or an explicit{' '}
-            <code className={code}>shortcut=&quot;Ctrl+K&quot;</code> to bind exactly that.
-          </li>
-        </ul>
       </section>
 
       <div className="h-px bg-border" />

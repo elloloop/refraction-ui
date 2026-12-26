@@ -9,7 +9,7 @@ import { cast, Face, type CastMember } from '../cast'
 const card = 'overflow-hidden rounded-[var(--card-radius,var(--radius))] border border-border bg-card'
 
 interface DataTableExamplesProps {
-  section: 'basic' | 'rich' | 'order' | 'select' | 'loading'
+  section: 'basic' | 'rich' | 'order' | 'select' | 'sizes' | 'loading'
 }
 
 const orders = [
@@ -173,6 +173,28 @@ export function DataTableExamples({ section }: DataTableExamplesProps) {
   }
 
   if (section === 'select') return <SelectExample />
+
+  if (section === 'sizes') {
+    return (
+      <div className="space-y-4">
+        {(['sm', 'lg'] as const).map((size) => (
+          <div key={size} className={card}>
+            <DataTable
+              aria-label={`Orders, ${size}`}
+              size={size}
+              getRowKey={(row) => row.id}
+              columns={[
+                { id: 'id', header: 'Order', accessor: (row) => row.id, sortable: true },
+                { id: 'customer', header: 'Customer', accessor: (row) => row.customer, sortable: true },
+                { id: 'items', header: 'Items', accessor: (row) => row.items, numeric: true, sortable: true },
+              ]}
+              data={orders}
+            />
+          </div>
+        ))}
+      </div>
+    )
+  }
 
   if (section === 'loading') return <LoadingExample />
 

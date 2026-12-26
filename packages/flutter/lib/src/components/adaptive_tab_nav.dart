@@ -1,8 +1,8 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
+
 import '../internal/docked_bar.dart';
 import '../internal/nav_look.dart';
+import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import 'badge.dart';
@@ -72,6 +72,14 @@ class RefractionAdaptiveTabNavStyle
   /// The room around the content of a tab in a bar at the top.
   final EdgeInsetsGeometry? pillPadding;
 
+  /// The size of an icon that has none of its own.
+  final double? iconSize;
+
+  /// The names in the bar at the bottom, on top of the theme's small text. They
+  /// stand under an icon, so the size of [entry] in the theme, which is one for
+  /// a row, is not theirs.
+  final TextStyle? dockedTextStyle;
+
   /// The count of a tab, on top of the look of every badge.
   final RefractionBadgeStyle? badge;
 
@@ -87,6 +95,8 @@ class RefractionAdaptiveTabNavStyle
     this.tabHeight,
     this.pillBorderRadius,
     this.pillPadding,
+    this.iconSize,
+    this.dockedTextStyle,
     this.badge,
   });
 
@@ -104,6 +114,9 @@ class RefractionAdaptiveTabNavStyle
       tabHeight: tabHeight ?? other.tabHeight,
       pillBorderRadius: pillBorderRadius ?? other.pillBorderRadius,
       pillPadding: pillPadding ?? other.pillPadding,
+      iconSize: iconSize ?? other.iconSize,
+      dockedTextStyle:
+          other.dockedTextStyle?.merge(dockedTextStyle) ?? dockedTextStyle,
       badge: badge?.merge(other.badge) ?? other.badge,
     );
   }
@@ -165,7 +178,7 @@ class RefractionAdaptiveTabNav<T> extends StatelessWidget {
     required this.active,
     required this.onSelected,
     this.docked,
-    this.semanticLabel,
+    this.semanticLabel = 'Main navigation',
     this.style,
   }) : assert(
          {for (final item in items) item.value}.length == items.length,
@@ -180,9 +193,14 @@ class RefractionAdaptiveTabNav<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.refractionTheme;
     final style = RefractionComponentStyle.resolve(context, this.style);
-    final look = NavLook.of(context, style?.entry);
+    final look = NavLook.of(
+      context,
+      own: style?.entry,
+      iconSize: style?.iconSize,
+      smallTextStyle: style?.dockedTextStyle,
+    );
     final docked = this.docked ?? isDocked(context);
-    final line = style?.borderWidth ?? math.max(1.0, theme.borderWidth);
+    final line = style?.borderWidth ?? theme.lineWidth;
     final background = style?.background ?? theme.colors.card;
     final tabs = Row(
       mainAxisSize: docked ? MainAxisSize.max : MainAxisSize.min,
@@ -200,7 +218,8 @@ class RefractionAdaptiveTabNav<T> extends StatelessWidget {
                     badge: style?.badge,
                     surface: background,
                     selected: item.value == active,
-                    minHeight: style?.tabHeight ?? 52,
+                    minHeight: style?.tabHeight ?? theme.controlHeightLg,
+                    verticalPadding: theme.spacingXs * 1.5,
                     onPressed: () => onSelected(item.value),
                   ),
                 )
@@ -261,7 +280,7 @@ class RefractionAdaptiveTabNav<T> extends StatelessWidget {
       label: navCountName(item.label, item.count, item.countLabel),
       borderRadius:
           style?.pillBorderRadius ?? BorderRadius.circular(theme.radiusPill),
-      builder: (context, text) => ConstrainedBox(
+      builder: (context, text, _) => ConstrainedBox(
         constraints: BoxConstraints(
           minHeight: style?.tabHeight ?? theme.controlHeightLg,
         ),

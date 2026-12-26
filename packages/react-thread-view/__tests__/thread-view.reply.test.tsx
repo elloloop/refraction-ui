@@ -36,8 +36,35 @@ describe('ThreadView Reply', () => {
     expect(onReply.mock.calls).toEqual([['m2', '']])
   })
 
-  it('does nothing without a listener', () => {
+  it('has no Reply button without a listener', () => {
     act(() => root.render(<ThreadView messages={[message('m1')]} />))
-    expect(() => act(() => host.querySelector('button')!.click())).not.toThrow()
+    expect(host.querySelector('button')).toBeNull()
+  })
+
+  it('shows the answers on a press, one in the other', () => {
+    const answer = { ...message('r1'), replies: [message('r2')] }
+    act(() => root.render(<ThreadView messages={[{ ...message('m1'), replies: [answer] }]} />))
+    const toggles = () => [...host.querySelectorAll<HTMLButtonElement>('button[aria-expanded]')]
+    expect(host.textContent).not.toContain('Message r1')
+    act(() => toggles()[0].click())
+    expect(host.textContent).toContain('Message r1')
+    expect(toggles()[0].getAttribute('aria-expanded')).toBe('true')
+    const answers = document.getElementById(toggles()[0].getAttribute('aria-controls')!)!
+    expect(answers.contains(toggles()[1])).toBe(true)
+    act(() => toggles()[1].click())
+    expect(host.textContent).toContain('Message r2')
+    act(() => toggles()[0].click())
+    expect(host.textContent).not.toContain('Message r1')
+  })
+
+  it('sends a reaction, or only shows it', () => {
+    const onReact = vi.fn()
+    const messages = [{ ...message('m1'), reactions: [{ emoji: '👍', count: 2, userReacted: true }] }]
+    act(() => root.render(<ThreadView messages={messages} onReact={onReact} />))
+    act(() => host.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')!.click())
+    expect(onReact.mock.calls).toEqual([['m1', '👍']])
+    act(() => root.render(<ThreadView messages={messages} />))
+    expect(host.querySelector('button')).toBeNull()
+    expect(host.querySelector('[role="img"]')!.getAttribute('aria-label')).toBe('👍 2 reactions, you reacted')
   })
 })

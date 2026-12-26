@@ -63,14 +63,50 @@ void main() {
     );
   });
 
-  testWidgets('RefractionLiveCaptions handles empty cues with waiting state', (
+  testWidgets('RefractionLiveCaptions draws nothing before the first cue', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
       buildTestApp(const RefractionLiveCaptions(cues: [])),
     );
 
-    expect(find.text('Waiting for captions...'), findsOneWidget);
+    final captions = find.byType(RefractionLiveCaptions);
+    expect(
+      find.descendant(of: captions, matching: find.byType(Container)),
+      findsNothing,
+    );
+    expect(tester.getSize(captions).height, 0);
+  });
+
+  testWidgets('maxLines of 0 or less shows nothing', (tester) async {
+    for (final maxLines in [0, -1]) {
+      await tester.pumpWidget(
+        buildTestApp(
+          RefractionLiveCaptions(cues: testCues, maxLines: maxLines),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('Come with me'), findsNothing);
+    }
+  });
+
+  testWidgets('it stops growing at its width, in the middle', (tester) async {
+    tester.view.physicalSize = const Size(1200, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      buildTestApp(
+        SizedBox(width: 1200, child: RefractionLiveCaptions(cues: testCues)),
+      ),
+    );
+    final box = tester.getRect(
+      find.descendant(
+        of: find.byType(RefractionLiveCaptions),
+        matching: find.byType(Container),
+      ),
+    );
+    expect(box.width, 672);
+    expect(box.center.dx, 600);
   });
 
   expectReadableInEveryTheme(
@@ -79,10 +115,7 @@ void main() {
       padding: const EdgeInsets.all(24),
       child: Column(
         spacing: 16,
-        children: [
-          RefractionLiveCaptions(cues: testCues, maxLines: 3),
-          const RefractionLiveCaptions(cues: []),
-        ],
+        children: [RefractionLiveCaptions(cues: testCues, maxLines: 3)],
       ),
     ),
   );

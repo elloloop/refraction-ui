@@ -3,10 +3,12 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+
 import '../internal/choice_area.dart';
 import '../internal/choice_keys.dart';
 import '../internal/focus_ring.dart';
 import '../internal/pointer_focus.dart';
+import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 import '../theme/refraction_theme_data.dart';
@@ -49,13 +51,14 @@ class RefractionEditorTabsStyle
   /// The line along the top of the open tab.
   final Color? selectedLineColor;
 
-  /// The width of that line. Zero leaves it out.
+  /// The width of that line. Zero leaves it out, and a negative one draws it
+  /// along the bottom.
   final double? selectedLineWidth;
 
   /// The corners of a tab.
   final BorderRadius? tabBorderRadius;
 
-  /// The room left and right in a tab.
+  /// The room at the start and end of a tab.
   final double? tabPadding;
 
   /// The room between the icon, the name and the dot.
@@ -82,6 +85,9 @@ class RefractionEditorTabsStyle
   /// The names, on top of the theme's. Their color is one of the foregrounds.
   final TextStyle? textStyle;
 
+  /// How long a tab takes from one look to another.
+  final Duration? duration;
+
   /// Creates a style. Everything is optional.
   const RefractionEditorTabsStyle({
     this.background,
@@ -106,6 +112,7 @@ class RefractionEditorTabsStyle
     this.closeBorderRadius,
     this.closeHoverBackground,
     this.textStyle,
+    this.duration,
   });
 
   @override
@@ -134,6 +141,7 @@ class RefractionEditorTabsStyle
       closeBorderRadius: closeBorderRadius ?? other.closeBorderRadius,
       closeHoverBackground: closeHoverBackground ?? other.closeHoverBackground,
       textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
+      duration: duration ?? other.duration,
     );
   }
 }
@@ -152,7 +160,8 @@ class EditorTabData {
   /// Whether the tab has unsaved changes (shows a dirty dot).
   final bool dirty;
 
-  /// Whether the tab shows a close button.
+  /// Whether the tab can be closed: with its close button, or with the Delete
+  /// key.
   final bool closable;
 
   /// Creates the entry of one open file.
@@ -180,8 +189,12 @@ class RefractionEditorTabs extends StatefulWidget {
   /// Called when the user clicks or navigates to a tab.
   final void Function(String id) onSelect;
 
-  /// Called when the user clicks the close button on a tab.
+  /// Called when the user closes a tab: with its close button or the Delete
+  /// key. Without it no tab can be closed.
   final void Function(String id)? onClose;
+
+  /// What a screen reader calls the bar, such as "Open files".
+  final String? semanticLabel;
 
   /// The look of this one bar, before the theme's own editor tabs style.
   final RefractionEditorTabsStyle? style;
@@ -193,6 +206,7 @@ class RefractionEditorTabs extends StatefulWidget {
     required this.activeId,
     required this.onSelect,
     this.onClose,
+    this.semanticLabel,
     this.style,
   });
 
@@ -280,6 +294,7 @@ class _RefractionEditorTabsState extends State<RefractionEditorTabs> {
                 container: true,
                 explicitChildNodes: true,
                 role: tabs.isEmpty ? null : SemanticsRole.tabBar,
+                label: widget.semanticLabel,
                 child: Row(
                   children: [
                     for (final (index, tab) in tabs.indexed)
@@ -315,8 +330,7 @@ class _Look {
   final RefractionEditorTabsStyle? style;
 
   Color get borderColor => style?.borderColor ?? theme.colors.border;
-  double get borderWidth =>
-      style?.borderWidth ?? math.max(1, theme.borderWidth);
+  double get borderWidth => style?.borderWidth ?? theme.lineWidth;
   double get padding => style?.tabPadding ?? theme.spacingMd;
   double get gap => style?.gap ?? theme.spacingSm;
   double get dotSize => style?.dotSize ?? 8;
@@ -369,7 +383,8 @@ class _EditorTabState extends State<_EditorTab> {
     final colors = theme.colors;
     final tab = widget.tab;
     final onClose = widget.onClose;
-    final duration = motionOf(context);
+    final duration = motionOf(context, style?.duration);
+    final line = style?.selectedLineWidth ?? 2;
     final radius = style?.tabBorderRadius ?? BorderRadius.zero;
     final foreground = look.foreground(open: widget.open, hovered: _hovered);
     final hoverFill =
@@ -384,9 +399,7 @@ class _EditorTabState extends State<_EditorTab> {
     );
 
     final content = ConstrainedBox(
-      constraints: BoxConstraints(
-        minHeight: style?.height ?? theme.controlHeightMd,
-      ),
+      constraints: BoxConstraints(minHeight: style?.height ?? theme.rowHeight),
       // The tab has said its name already.
       child: ExcludeSemantics(
         child: Row(
@@ -509,12 +522,13 @@ class _EditorTabState extends State<_EditorTab> {
                   if (!widget.first) _side(look, start: true),
                   _side(look, start: false),
                 ],
-                if (widget.open && style?.selectedLineWidth != 0)
+                if (widget.open && line != 0)
                   Positioned(
-                    top: 0,
+                    top: line > 0 ? 0 : null,
+                    bottom: line < 0 ? 0 : null,
                     left: 0,
                     right: 0,
-                    height: style?.selectedLineWidth ?? 2,
+                    height: line.abs(),
                     child: ColoredBox(
                       color: style?.selectedLineColor ?? colors.primary,
                     ),
@@ -574,7 +588,7 @@ class _EditorTabState extends State<_EditorTab> {
         onTap: onClose,
         child: SizedBox(
           width: look.closeSize + look.padding,
-          height: look.style?.height ?? look.theme.controlHeightMd,
+          height: look.style?.height ?? look.theme.rowHeight,
           child: Center(
             child: AnimatedContainer(
               duration: duration,
@@ -586,7 +600,7 @@ class _EditorTabState extends State<_EditorTab> {
                     : hoverFill.withValues(alpha: 0),
                 borderRadius:
                     look.style?.closeBorderRadius ??
-                    BorderRadius.circular(math.min(4, look.theme.radiusSm)),
+                    BorderRadius.circular(math.min(4, look.theme.radiusMd)),
               ),
               child: Icon(
                 Icons.close,

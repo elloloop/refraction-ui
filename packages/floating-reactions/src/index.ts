@@ -1,5 +1,7 @@
 export {
   createFloatingReactions,
+  addFloatingReaction,
+  laneLeft,
   laneOffsetPercent,
   REACTION_LIFETIME_MS,
   FLOATING_REACTION_ITEM_ATTRIBUTE,

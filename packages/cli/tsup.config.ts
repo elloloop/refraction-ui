@@ -14,7 +14,8 @@ export default defineConfig([
     banner: { js: "#!/usr/bin/env node\nimport { createRequire as __createRequire } from 'node:module';\nconst require = __createRequire(import.meta.url);" },
   },
   {
-    entry: { embed: 'src/embed.ts' },
+    // `sync` compares the React and the Flutter catalogue, for scripts/sync-check.mjs.
+    entry: { embed: 'src/embed.ts', sync: 'src/catalog/sync.ts' },
     format: ['esm'],
     platform: 'node',
     target: 'node22',

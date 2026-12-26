@@ -16,6 +16,7 @@ describe('PageHeader (SSR)', () => {
 
   it('honours the heading level', () => {
     expect(render({ title: 'Members', as: 'h2' })).toMatch(/<h2[^>]*>Members<\/h2>/)
+    expect(render({ title: 'Members', as: 'h6' })).toMatch(/<h6[^>]*>Members<\/h6>/)
   })
 
   it('renders kicker and description when given', () => {

@@ -1,14 +1,17 @@
 ---
-import { menuLabelClass } from '@refraction-ui/dropdown-menu'
+import { menuInsetClass, menuLabelClass } from '@refraction-ui/dropdown-menu'
 import { cn } from '@refraction-ui/shared'
 
-interface Props extends astroHTML.JSX.HTMLAttributes {}
+interface Props extends astroHTML.JSX.HTMLAttributes {
+  /** Indent the text to line up with rows that have an icon or a check. */
+  inset?: boolean
+}
 
-const { class: className, ...props } = Astro.props
+const { inset = false, class: className, ...props } = Astro.props
 ---
 
 <div
-  class={cn(menuLabelClass, className)}
+  class={cn(menuLabelClass, inset && menuInsetClass, className)}
   {...props}
 >
   <slot />

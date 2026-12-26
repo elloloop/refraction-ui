@@ -6,6 +6,8 @@ export {
   PaymentContent,
   PaymentFooter,
   PaymentButton,
+  PaymentSummary,
+  PaymentMethods,
   type PaymentProps,
   type PaymentHeaderProps,
   type PaymentTitleProps,
@@ -13,5 +15,14 @@ export {
   type PaymentContentProps,
   type PaymentFooterProps,
   type PaymentButtonProps,
+  type PaymentSummaryProps,
+  type PaymentMethod,
+  type PaymentMethodsProps,
 } from './payment.js';
-export { paymentTokens, paymentVariants } from '@refraction-ui/payment';
+export {
+  PAYMENT_DEFAULT_LABELS,
+  paymentTokens,
+  paymentVariants,
+  type PaymentItem,
+  type PaymentLabels,
+} from '@refraction-ui/payment';

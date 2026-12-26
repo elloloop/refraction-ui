@@ -54,7 +54,7 @@ void main() {
     layout: layout,
     timeout: timeout,
     remaining: remaining,
-    escape: escape,
+    escapeBehavior: escape,
     onAccept: () => calls.add('accept'),
     onDecline: () => calls.add('decline'),
     onDismiss: () => calls.add('dismiss'),
@@ -94,7 +94,7 @@ void main() {
           callerName: 'Ada Lovelace',
           kindLabel: 'Ringing',
           detail: 'Design review',
-          imageUrl: null,
+          avatarUrl: null,
           onAccept: () {},
           onDecline: () {},
         ),
@@ -145,6 +145,20 @@ void main() {
     await key(tester, LogicalKeyboardKey.tab);
     await key(tester, LogicalKeyboardKey.enter);
     expect(calls, ['decline', 'accept']);
+  });
+
+  testWidgets('still takes the names from before', (tester) async {
+    final old = RefractionIncomingCallCard(
+      callerName: 'Ada',
+      // ignore: deprecated_member_use_from_same_package
+      imageUrl: 'https://example.com/ada.png',
+      // ignore: deprecated_member_use_from_same_package
+      escape: RefractionIncomingCallEscape.decline,
+      onAccept: () {},
+      onDecline: () {},
+    );
+    expect(old.avatarUrl, 'https://example.com/ada.png');
+    expect(old.escapeBehavior, RefractionIncomingCallEscape.decline);
   });
 
   testWidgets('does with Escape what it is told', (tester) async {
@@ -208,6 +222,19 @@ void main() {
     expect(calls, ['decline']);
   });
 
+  testWidgets('writes an hour or more with the hours', (tester) async {
+    await tester.pumpWidget(
+      app(
+        card(
+          timeout: const Duration(hours: 2),
+          remaining: const Duration(seconds: 3725),
+          timesOut: true,
+        ),
+      ),
+    );
+    expect(find.text('Ends in 1:02:05'), findsOneWidget);
+  });
+
   testWidgets('shows the time the app keeps, and starts over with a new one', (
     tester,
   ) async {
@@ -255,6 +282,108 @@ void main() {
 
     await tester.pumpWidget(app(card()));
     expect(pulse(), findsNothing);
+  });
+
+  testWidgets('the pulse grows from behind the avatar and fades', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(
+        RefractionIncomingCallCard(
+          callerName: 'Ada',
+          autofocus: false,
+          style: const RefractionIncomingCallCardStyle(
+            pulseColor: Color(0xFF00FF00),
+            pulseDuration: Duration(seconds: 4),
+          ),
+          onAccept: () {},
+          onDecline: () {},
+        ),
+        still: false,
+      ),
+    );
+    final disc = find.byWidgetPredicate(
+      (w) =>
+          w is DecoratedBox &&
+          w.decoration is BoxDecoration &&
+          (w.decoration as BoxDecoration).color == const Color(0xFF00FF00),
+    );
+    double opacity() => tester
+        .widget<FadeTransition>(
+          find.ancestor(of: disc, matching: find.byType(FadeTransition)).first,
+        )
+        .opacity
+        .value;
+    expect(tester.getSize(disc).width, closeTo(64 * 0.8, 0.01));
+    expect(tester.getRect(disc).width, closeTo(64 * 0.8, 0.01));
+    expect(opacity(), 1);
+    await tester.pump(const Duration(milliseconds: 1500));
+    expect(tester.getRect(disc).width, greaterThan(64));
+    expect(opacity(), lessThan(0.5));
+    await tester.pump(const Duration(milliseconds: 1500));
+    expect(tester.getRect(disc).width, closeTo(64 * 1.6, 0.01));
+    expect(opacity(), 0);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('comes in from above, but not as a window of its own', (
+    tester,
+  ) async {
+    double top() => tester.getTopLeft(find.text('Ada Lovelace')).dy;
+    await tester.pumpWidget(app(card(), still: false));
+    final start = top();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(top() - start, closeTo(8, 0.01));
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      app(card(layout: RefractionIncomingCallLayout.window), still: false),
+    );
+    final window = top();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(top(), window);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the ring around the avatar goes thin when the time is up', (
+    tester,
+  ) async {
+    const idle = Color(0xFF112233);
+    BoxBorder? ring() =>
+        (tester
+                    .widget<Container>(
+                      find
+                          .ancestor(
+                            of: find.byType(RefractionAvatar),
+                            matching: find.byType(Container),
+                          )
+                          .first,
+                    )
+                    .decoration!
+                as BoxDecoration)
+            .border;
+    Future<double> pump(Duration left) async {
+      await tester.pumpWidget(
+        app(
+          RefractionIncomingCallCard(
+            callerName: 'Ada',
+            remaining: left,
+            style: const RefractionIncomingCallCardStyle(haloIdleColor: idle),
+            onTimeout: () {},
+            onAccept: () {},
+            onDecline: () {},
+          ),
+        ),
+      );
+      return tester.getTopLeft(find.text('Ada')).dy;
+    }
+
+    final ringing = await pump(const Duration(seconds: 5));
+    expect(ring()!.top.width, 4);
+    final still = await pump(Duration.zero);
+    expect(ring()!.top, const BorderSide(color: idle, width: 2));
+    expect(still, ringing);
+    expect(tester.getSize(find.byType(RefractionAvatar)), const Size(64, 64));
   });
 
   testWidgets('fills a window and fits large text in a small one', (

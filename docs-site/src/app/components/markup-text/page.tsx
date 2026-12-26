@@ -34,6 +34,12 @@ const markupTextProps = [
     description: 'When set, mention chips render as buttons and this is called with the activated mention.',
   },
   {
+    name: 'onLinkClick',
+    type: '(href: string, event: React.MouseEvent) => void',
+    description:
+      'Called when a link is clicked, for a router of your own: `event.preventDefault()` keeps the browser from opening it. Flutter `onLinkTap`.',
+  },
+  {
     name: 'strongClassName',
     type: 'string',
     description: 'Extra classes for bold runs (semibold by default). Flutter `strongStyle`.',
@@ -186,7 +192,9 @@ export default function MarkupTextPage() {
           The props keep the names of Flutter&apos;s {code('RefractionMarkupText')}:{' '}
           {code('text')} → {code('text')}, {code('style')} → {code('className')},{' '}
           {code('strongStyle')} → {code('strongClassName')}, {code('inline')} →{' '}
-          {code('inline')}, {code('textAlign')} → {code('textAlign')}.
+          {code('inline')}, {code('textAlign')} → {code('textAlign')}, {code('onMentionTap')} →{' '}
+          {code('onMentionClick')}, {code('onLinkTap')} → {code('onLinkClick')}. A Flutter text links addresses
+          only when it has {code('onLinkTap')}, as it cannot open them itself.
         </p>
       </section>
 

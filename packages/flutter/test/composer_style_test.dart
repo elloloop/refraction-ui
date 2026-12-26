@@ -122,6 +122,26 @@ void main() {
     );
   });
 
+  testWidgets('the hint of one that is only read has a color of its own', (
+    tester,
+  ) async {
+    const quiet = Color(0xFF112233);
+    const usual = Color(0xFF445566);
+    const style = RefractionComposerStyle(
+      placeholderColor: usual,
+      readOnlyPlaceholderColor: quiet,
+    );
+    Color? hint() => tester
+        .widget<TextField>(find.byType(TextField))
+        .decoration!
+        .hintStyle!
+        .color;
+    await _pump(tester, const RefractionComposer(style: style));
+    expect(hint(), usual);
+    await _pump(tester, const RefractionComposer(readOnly: true, style: style));
+    expect(hint(), quiet);
+  });
+
   testWidgets('its own style beats the theme style, which beats the tokens', (
     tester,
   ) async {
@@ -185,7 +205,7 @@ void main() {
     for (final part in [
       find.byType(EditableText),
       find.byIcon(Icons.attach_file),
-      find.byIcon(Icons.send_rounded),
+      find.byIcon(Icons.arrow_upward_rounded),
     ]) {
       expect(tester.getCenter(part).dy, moreOrLessEquals(middle, epsilon: 0.5));
     }
@@ -401,6 +421,121 @@ void main() {
     await tester.pumpAndSettle();
     expect(fill().a, greaterThan(0));
     expect(tester.getSize(disc()), const Size.square(28));
+  });
+
+  /// The disc of the button that shows [icon].
+  BoxDecoration disc(WidgetTester tester, IconData icon) =>
+      tester
+              .widget<AnimatedContainer>(
+                find.descendant(
+                  of: find.ancestor(
+                    of: find.byIcon(icon),
+                    matching: find.byType(IconButton),
+                  ),
+                  matching: find.byType(AnimatedContainer),
+                ),
+              )
+              .decoration!
+          as BoxDecoration;
+
+  Color ink(WidgetTester tester, IconData icon) =>
+      IconTheme.of(tester.element(find.byIcon(icon))).color!;
+
+  testWidgets('the send button is a filled disc, quiet with nothing to send', (
+    tester,
+  ) async {
+    const arrow = Icons.arrow_upward_rounded;
+    final controller = _controller();
+    await _pump(
+      tester,
+      RefractionComposer(
+        controller: controller,
+        surface: ComposerSurface.outlined,
+      ),
+    );
+    expect(disc(tester, arrow).color, _light.colors.muted);
+
+    controller.core.setValue('Hello');
+    await tester.pumpAndSettle();
+    expect(disc(tester, arrow).color, _light.colors.primary);
+    expect(ink(tester, arrow), _light.colors.primaryForeground);
+
+    controller.setBusy(true);
+    await tester.pumpAndSettle();
+    expect(disc(tester, Icons.stop_rounded).color, _light.colors.primary);
+  });
+
+  testWidgets('a brand colors the send button and makes it larger', (
+    tester,
+  ) async {
+    const green = Color(0xFF0B6E4F);
+    const red = Color(0xFFB00020);
+    final controller = _controller('Hello');
+    Widget composer(RefractionComposerStyle style) =>
+        RefractionComposer(controller: controller, style: style);
+    await _pump(tester, composer(const RefractionComposerStyle()));
+    final usual = tester.getSize(find.byWidget(_pill(tester))).height;
+
+    await _pump(
+      tester,
+      composer(
+        RefractionComposerStyle(
+          sendBackground: green,
+          stopBackground: red,
+          sendSize: 48,
+          sendBorderRadius: BorderRadius.circular(6),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    const arrow = Icons.arrow_upward_rounded;
+    expect(disc(tester, arrow).color, green);
+    expect(disc(tester, arrow).borderRadius, BorderRadius.circular(6));
+    expect(ink(tester, arrow), Colors.white);
+    expect(
+      tester.getSize(find.byWidget(_pill(tester))).height,
+      greaterThan(usual),
+    );
+
+    controller.setBusy(true);
+    await tester.pumpAndSettle();
+    expect(disc(tester, Icons.stop_rounded).color, red);
+  });
+
+  testWidgets('the older names of the colors still work', (tester) async {
+    const color = Color(0xFF0B6E4F);
+    const style = RefractionComposerStyle(
+      // ignore: deprecated_member_use_from_same_package
+      iconColor: color,
+      // ignore: deprecated_member_use_from_same_package
+      sendColor: color,
+      // ignore: deprecated_member_use_from_same_package
+      stopColor: color,
+    );
+    expect(style.actionForeground, color);
+    expect(style.sendBackground, color);
+    expect(style.stopBackground, color);
+  });
+
+  testWidgets('a part a style names less closely follows the nearer one', (
+    tester,
+  ) async {
+    const own = Color(0xFF112233);
+    const themed = Color(0xFF445566);
+    final merged =
+        const RefractionComposerStyle(
+          background: own,
+          sendBackground: own,
+        ).merge(
+          const RefractionComposerStyle(
+            filledBackground: themed,
+            sendHoverBackground: themed,
+            hoverBorderColor: themed,
+          ),
+        );
+    expect(merged.filledBackground, own);
+    expect(merged.sendHoverBackground, own);
+    expect(merged.hoverBorderColor, themed);
   });
 
   testWidgets('what is typed is spaced like the text around it', (

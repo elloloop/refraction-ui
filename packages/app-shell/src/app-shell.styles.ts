@@ -9,11 +9,13 @@ import type { TokenContract } from '@refraction-ui/shared'
 export const appShellTokens: TokenContract = {
   name: 'app-shell',
   tokens: {
+    bg: { variable: '--rfr-app-shell-bg', fallback: 'transparent', description: 'Fill of the whole shell; without one the page behind it shows' },
     'sidebar-bg': { variable: '--rfr-app-shell-sidebar-bg', fallback: 'hsl(var(--sidebar-background,var(--background)))', description: 'Fill of the sidebar' },
     'sidebar-fg': { variable: '--rfr-app-shell-sidebar-fg', fallback: 'hsl(var(--sidebar-foreground,var(--foreground)))', description: 'Text of the sidebar' },
     'sidebar-border': { variable: '--rfr-app-shell-sidebar-border', fallback: 'hsl(var(--sidebar-border,var(--border)))', description: 'Line between sidebar and page' },
+    'drawer-bg': { variable: '--rfr-app-shell-drawer-bg', fallback: 'var(--rfr-app-shell-sidebar-bg,hsl(var(--sidebar-background,var(--background))))', description: 'Fill of the sidebar while it lies over the page' },
     'drawer-shadow': { variable: '--rfr-app-shell-drawer-shadow', fallback: 'var(--shadow-lg)', description: 'Shadow of the sidebar while it lies over the page' },
-    'overlay-bg': { variable: '--rfr-app-shell-overlay-bg', fallback: 'hsl(var(--neutral-foreground,var(--foreground))/var(--overlay-opacity,0.5))', description: 'Shade over the page behind the open sidebar' },
+    'overlay-bg': { variable: '--rfr-app-shell-overlay-bg', fallback: 'hsl(var(--overlay,var(--neutral-foreground,var(--foreground)))/var(--overlay-opacity,0.5))', description: 'Shade over the page behind the open sidebar' },
     'header-bg': { variable: '--rfr-app-shell-header-bg', fallback: 'hsl(var(--background))', description: 'Fill of the header' },
     'header-border': { variable: '--rfr-app-shell-header-border', fallback: 'hsl(var(--border))', description: 'Line below the header' },
     'header-padding-x': { variable: '--rfr-app-shell-header-padding-x', fallback: '1rem', description: 'Room left and right in the header' },
@@ -59,14 +61,26 @@ export const appShellTokens: TokenContract = {
 const gutters =
   '[:where(&)]:px-[var(--rfr-app-shell-gutter,1rem)] sm:[:where(&)]:px-[var(--rfr-app-shell-gutter-sm,1.5rem)] lg:[:where(&)]:px-[var(--rfr-app-shell-gutter-lg,2rem)]'
 
-export const appShellStyles = 'flex w-full overflow-hidden [:where(&)]:h-screen'
+/** The whole shell: what stands in it is side by side, or one below the other if it holds a body. */
+export const appShellStyles = [
+  'flex w-full overflow-hidden [:where(&)]:h-screen [:where(&)]:bg-[var(--rfr-app-shell-bg,transparent)]',
+  'has-[>[data-shell-body]]:flex-col has-[>[data-rfr-shell-body]]:flex-col',
+].join(' ')
+
+/**
+ * What stands side by side below a header: the sidebars and the page. In a
+ * shell, the header then reaches over the sidebar; in the main column, over the
+ * second sidebar only.
+ */
+export const appShellBodyStyles = 'flex min-h-0 w-full flex-1'
 
 /**
  * For the app shell on a phone: while its mobile nav is on screen, the content
- * ends above that bar and not behind it. A BottomNav in there has the height of
- * its own tokens.
+ * ends above that bar and not behind it, or the footer does if there is one. A
+ * BottomNav in there has the height of its own tokens.
  */
 export const appShellMobileNavInsetStyles = [
+  'has-[[data-shell-footer]]:[--shell-content-inset:0px] has-[[data-rfr-shell-footer]]:[--shell-content-inset:0px]',
   'has-[[data-shell-mobile-nav]]:[--shell-bottom-inset:calc(var(--rfr-app-shell-mobile-nav-height,3.5rem)+env(safe-area-inset-bottom,0px))]',
   'has-[[data-rfr-shell-mobile-nav]:not([style*=none])]:[--shell-bottom-inset:calc(var(--rfr-app-shell-mobile-nav-height,3.5rem)+env(safe-area-inset-bottom,0px))]',
   'has-[[data-shell-mobile-nav]>[data-slot=bottom-nav]]:[--shell-bottom-inset:calc(var(--rfr-bottom-nav-tab-height,3.25rem)+2*var(--rfr-bottom-nav-padding,0.375rem)+var(--rfr-bottom-nav-border-width,max(1px,var(--border-width,1px)))+env(safe-area-inset-bottom,0px))]',
@@ -79,10 +93,14 @@ export const appShellMobileNavInsetStyles = [
  */
 export const appShellSidebarVariants = cva({
   base: [
-    'flex h-full shrink-0 flex-col overflow-y-auto overflow-x-hidden overscroll-contain border-solid',
-    '[:where(&)]:bg-[var(--rfr-app-shell-sidebar-bg,hsl(var(--sidebar-background,var(--background))))] text-[color:var(--rfr-app-shell-sidebar-fg,hsl(var(--sidebar-foreground,var(--foreground))))]',
+    'flex h-full shrink-0 flex-col overflow-y-auto overflow-x-hidden overscroll-contain border-solid outline-none',
+    // A Sidebar in here has a line of its own.
+    'has-[>[data-slot=sidebar]]:border-0',
+    '[:where(&)]:bg-[var(--shell-drawer-bg,var(--rfr-app-shell-sidebar-bg,hsl(var(--sidebar-background,var(--background)))))] data-[drawer]:[--shell-drawer-bg:var(--rfr-app-shell-drawer-bg,var(--rfr-app-shell-sidebar-bg,hsl(var(--sidebar-background,var(--background)))))]',
+    'text-[color:var(--rfr-app-shell-sidebar-fg,hsl(var(--sidebar-foreground,var(--foreground))))]',
     '[:where(&)]:border-[color:var(--rfr-app-shell-sidebar-border,hsl(var(--sidebar-border,var(--border))))]',
-    'transition-[width,transform,translate,visibility] duration-[var(--rfr-app-shell-duration,var(--transition-duration,150ms))] ease-out motion-reduce:transition-none',
+    // An open drawer is visible at once, so that it can take the focus.
+    'transition-[width,transform,translate,visibility] data-[open]:transition-[width,transform,translate] duration-[var(--rfr-app-shell-duration,var(--transition-duration,150ms))] ease-out motion-reduce:transition-none motion-reduce:data-[open]:transition-none',
   ].join(' '),
   variants: {
     position: {
@@ -113,6 +131,10 @@ export const appShellSidebarVariants = cva({
   },
 })
 
+/** The second sidebar, which has a width of its own and is never collapsed. */
+export const appShellRightSidebarStyles =
+  '[--shell-sidebar-width:var(--shell-right-sidebar-width)] [--shell-sidebar-full-width:var(--shell-right-sidebar-width)]'
+
 /** The column beside the sidebar. */
 export const appShellMainStyles = 'flex h-full min-w-0 flex-1 flex-col'
 
@@ -139,7 +161,7 @@ export const appShellContentScrollStyles = 'flex-1 overflow-y-auto'
 
 const contentPadding = [
   gutters,
-  '[:where(&)]:pt-[var(--rfr-app-shell-content-padding-y,1.5rem)] [:where(&)]:pb-[calc(var(--rfr-app-shell-content-padding-y,1.5rem)+var(--shell-bottom-inset,0px))]',
+  '[:where(&)]:pt-[var(--rfr-app-shell-content-padding-y,1.5rem)] [:where(&)]:pb-[calc(var(--rfr-app-shell-content-padding-y,1.5rem)+var(--shell-content-inset,var(--shell-bottom-inset,0px)))]',
 ].join(' ')
 
 /** The content where it has no greatest width: one element scrolls and has the room around it. */
@@ -147,6 +169,9 @@ export const appShellContentStyles = `${appShellContentScrollStyles} ${contentPa
 
 /** The content that has a greatest width, in the middle of what scrolls. */
 export const appShellContentInnerStyles = `mx-auto min-h-full w-full ${contentPadding}`
+
+/** The bar below the page. On a phone it stands above the mobile nav. */
+export const appShellFooterStyles = 'mb-[var(--shell-bottom-inset,0px)] w-full shrink-0'
 
 /** The bar at the bottom of a phone. Around a BottomNav, which has a look of its own, it only gives the place. */
 export const appShellMobileNavStyles = [
@@ -158,7 +183,7 @@ export const appShellMobileNavStyles = [
 
 /** Above the header and the mobile nav, below the drawer. */
 export const appShellOverlayStyles = [
-  'fixed inset-0 z-[35] bg-[var(--rfr-app-shell-overlay-bg,hsl(var(--neutral-foreground,var(--foreground))/var(--overlay-opacity,0.5)))]',
+  'fixed inset-0 z-[35] bg-[var(--rfr-app-shell-overlay-bg,hsl(var(--overlay,var(--neutral-foreground,var(--foreground)))/var(--overlay-opacity,0.5)))]',
   'transition-opacity duration-[var(--rfr-app-shell-duration,var(--transition-duration,150ms))] ease-out starting:opacity-0 motion-reduce:transition-none',
 ].join(' ')
 

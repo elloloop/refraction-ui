@@ -39,6 +39,26 @@ export interface CookieConsentConfig {
   onChange?: (preferences: ConsentPreferences) => void
 }
 
+/** The words of the banner beside its title and text. */
+export interface CookieConsentLabels {
+  /** What a screen reader calls the banner. */
+  banner: string
+  /** The button that opens the settings. */
+  customize: string
+  rejectAll: string
+  acceptAll: string
+  /** Heading of the settings. */
+  settingsTitle: string
+  /** The line under that heading. */
+  settingsDescription: string
+  /** Beside a required category, in the place of a switch. */
+  alwaysOn: string
+  /** The button that leads back from the settings. */
+  back: string
+  /** The button that saves what the switches say. */
+  save: string
+}
+
 /** Immutable store snapshot. */
 export interface CookieConsentState {
   /** Whether the user has made a choice (false → show the banner) */

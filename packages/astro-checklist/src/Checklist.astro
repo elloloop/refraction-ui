@@ -24,16 +24,26 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   items: ChecklistItemData[]
   /** Show a "{completed}/{total}" progress summary below the list. */
   showProgress?: boolean
+  /** Turns every item off. One item alone has its own `disabled`. */
+  disabled?: boolean
 }
 
-const { items, showProgress = false, class: className, ...rest } = Astro.props
+const {
+  items,
+  showProgress = false,
+  disabled = false,
+  class: className,
+  'aria-label': label,
+  'aria-labelledby': labelledBy,
+  ...rest
+} = Astro.props
 
 const { ariaProps, dataAttributes } = createChecklist()
 const progress = showProgress ? checklistProgress(items) : null
 ---
 
 <div data-rfr-checklist class={cn(checklistContainerClass, className)} {...{ ...dataAttributes, ...rest }}>
-  <ul class={checklistListClass} {...ariaProps}>
+  <ul class={checklistListClass} {...ariaProps} aria-label={label} aria-labelledby={labelledBy}>
     {
       items.map((item) => {
         const checked = Boolean(item.checked)
@@ -45,6 +55,7 @@ const progress = showProgress ? checklistProgress(items) : null
               data-rfr-checklist-item={item.id}
               aria-checked={checked}
               data-state={checked ? 'checked' : 'unchecked'}
+              disabled={disabled || item.disabled}
               class={checklistItemVariants({ checked: checked ? 'true' : 'false' })}
             >
               <span

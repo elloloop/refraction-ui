@@ -12,6 +12,7 @@ export const lineChartTokens: TokenContract = {
     'line-width': { variable: '--rfr-line-chart-line-width', fallback: '2px', description: 'Thickness of a line' },
     'area-opacity': { variable: '--rfr-line-chart-area-opacity', fallback: '0.16', description: 'How solid the area right under a line is' },
     'marker-border': { variable: '--rfr-line-chart-marker-border', fallback: 'hsl(var(--card))', description: 'Ring around a point, the colour of what is behind the chart' },
+    'marker-border-width': { variable: '--rfr-line-chart-marker-border-width', fallback: '2px', description: 'Thickness of the ring around a point' },
     'border-width': { variable: '--rfr-line-chart-border-width', fallback: 'max(1px,var(--border-width,1px))', description: 'Thickness of gridlines, zero line and crosshair' },
     'grid-border': { variable: '--rfr-line-chart-grid-border', fallback: 'hsl(var(--border-subtle,var(--border)))', description: 'Gridlines' },
     'baseline-border': { variable: '--rfr-line-chart-baseline-border', fallback: 'hsl(var(--muted-foreground)/0.35)', description: 'Line at zero' },
@@ -35,7 +36,8 @@ export const lineChartTokens: TokenContract = {
 /** Token-class styles for LineChart; no colour literals. */
 export const lineChartClasses = {
   root: 'relative',
-  svg: 'block w-full rounded-[calc(var(--radius)-2px)] focus-visible:[outline:2px_solid_var(--rfr-line-chart-ring,hsl(var(--ring)))] focus-visible:[outline-offset:2px]',
+  /** A finger that moves sideways goes along the values; the page scrolls when it moves up or down. */
+  svg: 'block w-full touch-pan-y rounded-[calc(var(--radius)-2px)] focus-visible:[outline:2px_solid_var(--rfr-line-chart-ring,hsl(var(--ring)))] focus-visible:[outline-offset:2px]',
   gridline:
     '[stroke:var(--rfr-line-chart-grid-border,hsl(var(--border-subtle,var(--border))))] [stroke-width:var(--rfr-line-chart-border-width,max(1px,var(--border-width,1px)))] [shape-rendering:crispEdges]',
   /** The gridline at zero. */
@@ -48,7 +50,7 @@ export const lineChartClasses = {
   line: '[stroke-width:var(--rfr-line-chart-line-width,2px)]',
   areaStart: '[stop-opacity:var(--rfr-line-chart-area-opacity,0.16)]',
   /** The ring is painted under the fill, so the point keeps its size. */
-  marker: '[paint-order:stroke] [stroke:var(--rfr-line-chart-marker-border,hsl(var(--card)))] [stroke-width:4px]',
+  marker: '[paint-order:stroke] [stroke:var(--rfr-line-chart-marker-border,hsl(var(--card)))] [stroke-width:calc(var(--rfr-line-chart-marker-border-width,2px)*2)]',
   /** The room beside the crosshair that the tooltip may take. */
   tooltipRoom: 'pointer-events-none absolute top-2 z-10 flex rtl:flex-row-reverse',
   tooltip:

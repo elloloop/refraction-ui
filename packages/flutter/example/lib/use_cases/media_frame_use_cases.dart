@@ -37,3 +37,24 @@ Widget defaultMediaFrame(BuildContext context) {
     ),
   );
 }
+
+@widgetbook.UseCase(name: 'Tones, empty', type: RefractionMediaFrame)
+Widget toneMediaFrame(BuildContext context) {
+  return Center(
+    child: Wrap(
+      spacing: 16,
+      runSpacing: 16,
+      children: [
+        for (final tone in RefractionMediaFrameTone.values)
+          SizedBox(
+            width: 224,
+            child: RefractionMediaFrame(
+              aspectRatio: 16 / 9,
+              tone: tone,
+              label: const Text('Rendering…'),
+            ),
+          ),
+      ],
+    ),
+  );
+}

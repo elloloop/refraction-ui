@@ -1,6 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { buttonTokens } from '@refraction-ui/button'
 import {
+  paymentSummaryClass,
+  paymentItemsClass,
+  paymentSumsClass,
+  paymentItemClass,
+  paymentTotalClass,
+  paymentDetailClass,
+  paymentSumLabelClass,
+  paymentSeparatorClass,
+  paymentMethodListClass,
+  paymentMethodClass,
+  paymentMethodIconClass,
+  paymentMethodTextClass,
+  paymentMethodMarkClass,
   paymentButtonClass,
   paymentContentClass,
   paymentDescriptionClass,
@@ -22,6 +35,19 @@ const classes = [
   paymentFooterClass,
   paymentButtonClass,
   paymentElementClass,
+  paymentSummaryClass,
+  paymentItemsClass,
+  paymentSumsClass,
+  paymentItemClass,
+  paymentTotalClass,
+  paymentDetailClass,
+  paymentSumLabelClass,
+  paymentSeparatorClass,
+  paymentMethodListClass,
+  paymentMethodClass,
+  paymentMethodIconClass,
+  paymentMethodTextClass,
+  paymentMethodMarkClass,
 ].join(' ')
 
 describe('paymentTokens', () => {
@@ -34,6 +60,7 @@ describe('paymentTokens', () => {
   it('reads nothing it does not declare', () => {
     const declared = new Set([paymentTokens, buttonTokens].flatMap(({ tokens }) => Object.values(tokens)).map((token) => token.variable))
     const read = [...classes.matchAll(/var\((--rfr-[\w-]+)/g)].map(([, name]) => name)
-    expect(read.filter((name) => !declared.has(name!))).toEqual([])
+    // The circle of a payment method is a Radio's.
+    expect(read.filter((name) => !declared.has(name!) && !name!.startsWith('--rfr-radio-'))).toEqual([])
   })
 })

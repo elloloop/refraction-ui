@@ -138,6 +138,24 @@ RefractionComposer(
   onSubmit: handleSubmission,
 )`} />
         <p>
+          In a browser that is all. On iOS, Android, macOS, Windows and Linux,
+          Flutter&apos;s own clipboard has plain text only. There, add the package
+          <code> refraction_ui_clipboard</code> and register it once:
+        </p>
+        <CodeBlock language="dart" code={`import 'package:refraction_ui_clipboard/refraction_ui_clipboard.dart';
+
+void main() {
+  RefractionSuperClipboard.register();
+  runApp(const MyApp());
+}`} />
+        <p>
+          It compiles native code, so your build machines need Rust;
+          <code> refraction_ui</code> itself does not. Without it, text is pasted as
+          usual, pasting an image does nothing, and a debug build prints what is
+          missing. To use another reader, extend <code>RefractionRichClipboard</code>
+          and set <code>RefractionRichClipboard.instance</code>.
+        </p>
+        <p>
           Desktop uses Cmd+V/Ctrl+V; Flutter context Paste also supports image-only
           clipboards. Web reads the user&apos;s browser paste event, without polling
           or requesting background clipboard access. Each item contributes PNG,
@@ -147,16 +165,12 @@ RefractionComposer(
           100 MiB during reading; hosts still apply their upload limits and errors.
         </p>
         <p>
-          <code>clipboardReader</code> injects a deterministic native test reader.
-          Flutter&apos;s text-only Clipboard API requires the Superlist
-          <code> super_clipboard</code> adapter for image formats and native
-          TIFF/DIB conversion. macOS, iOS context Paste and Chromium have executable integration
+          <code>clipboardReader</code> gives one composer a reader of its own, which
+          is useful in tests. macOS, iOS context Paste and Chromium have executable integration
           coverage. Windows, Linux, Android and mobile Safari remain unverified;
           software keyboards and multiple clipboard items have OS-specific limits.
           HTML image URLs, HEIC and Android keyboard content insertion are outside
           this clipboard API. Without the callback, existing text paste is unchanged.
-          Every native consumer still builds the Superlist plugins. Android requires
-          AGP/Gradle 8; AGP/Gradle 9 is unsupported by the current upstream adapter.
         </p>
       </section>
     </div>

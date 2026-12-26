@@ -46,7 +46,7 @@ function BasicExample() {
         <label htmlFor="tp-basic" className={labelClass}>
           Reminder
         </label>
-        <TimePicker id="tp-basic" value={value} onValueChange={setValue} hourCycle={12} />
+        <TimePicker id="tp-basic" value={value} onValueChange={setValue} use24HourClock={false} />
       </div>
       <p className="text-sm text-muted-foreground">
         {value === null ? 'No reminder' : `The value is ${value}: minutes since midnight`}
@@ -68,7 +68,7 @@ function RangeExample() {
           min={at(9)}
           max={at(17)}
           step={30}
-          hourCycle={12}
+          use24HourClock={false}
           aria-describedby="tp-range-help"
         />
         <p id="tp-range-help" className="text-xs text-muted-foreground">
@@ -94,7 +94,7 @@ function MeetingExample() {
           <label htmlFor="tp-start" className={labelClass}>
             Starts
           </label>
-          <TimePicker id="tp-start" value={start} onValueChange={handleStart} hourCycle={12} />
+          <TimePicker id="tp-start" value={start} onValueChange={handleStart} use24HourClock={false} />
         </div>
         <div className={field}>
           <label htmlFor="tp-end" className={labelClass}>
@@ -106,7 +106,7 @@ function MeetingExample() {
             onValueChange={setEnd}
             start={start ?? undefined}
             min={start === null ? undefined : start + 1}
-            hourCycle={12}
+            use24HourClock={false}
           />
         </div>
       </div>
@@ -146,7 +146,7 @@ function InvalidExample() {
           id="tp-invalid"
           min={at(11)}
           max={at(14)}
-          hourCycle={12}
+          use24HourClock={false}
           placeholder="Try 9:75, or 4pm"
           invalidMessage={(reason) =>
             reason === 'out-of-range'
@@ -170,19 +170,19 @@ function StatesExample() {
         <label htmlFor="tp-empty" className={labelClass}>
           Empty
         </label>
-        <TimePicker id="tp-empty" hourCycle={12} placeholder="e.g. 9:30" />
+        <TimePicker id="tp-empty" use24HourClock={false} placeholder="e.g. 9:30" />
       </div>
       <div className={field}>
         <label htmlFor="tp-readonly" className={labelClass}>
           Read-only
         </label>
-        <TimePicker id="tp-readonly" hourCycle={12} readOnly defaultValue={at(18, 30)} />
+        <TimePicker id="tp-readonly" use24HourClock={false} readOnly defaultValue={at(18, 30)} />
       </div>
       <div className={field}>
         <label htmlFor="tp-disabled" className={labelClass}>
           Disabled
         </label>
-        <TimePicker id="tp-disabled" hourCycle={12} disabled defaultValue={at(17)} />
+        <TimePicker id="tp-disabled" use24HourClock={false} disabled defaultValue={at(17)} />
       </div>
     </div>
   )
@@ -206,7 +206,7 @@ function BrandedExample() {
         <label htmlFor="tp-branded" className={labelClass}>
           Table for two
         </label>
-        <TimePicker id="tp-branded" hourCycle={12} defaultValue={at(19, 30)} step={30} />
+        <TimePicker id="tp-branded" use24HourClock={false} defaultValue={at(19, 30)} step={30} />
       </div>
     </div>
   )

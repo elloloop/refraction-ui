@@ -1,8 +1,9 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
+
 import '../internal/focus_ring.dart';
+import '../internal/heading_button.dart';
 import '../internal/pressable.dart';
+import '../internal/theme_measures.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
 
@@ -58,6 +59,12 @@ class RefractionAccordionStyle
   /// The room below the content.
   final double? contentPadding;
 
+  /// How long an item takes to open or close.
+  final Duration? duration;
+
+  /// The opacity of the title of an item that is not enabled.
+  final double? disabledOpacity;
+
   /// Creates a style. Everything is optional.
   const RefractionAccordionStyle({
     this.gap,
@@ -76,6 +83,8 @@ class RefractionAccordionStyle
     this.chevronSize,
     this.contentTextStyle,
     this.contentPadding,
+    this.duration,
+    this.disabledOpacity,
   });
 
   @override
@@ -100,6 +109,8 @@ class RefractionAccordionStyle
       contentTextStyle:
           other.contentTextStyle?.merge(contentTextStyle) ?? contentTextStyle,
       contentPadding: contentPadding ?? other.contentPadding,
+      duration: duration ?? other.duration,
+      disabledOpacity: disabledOpacity ?? other.disabledOpacity,
     );
   }
 }
@@ -110,20 +121,22 @@ class RefractionAccordionStyle
 /// or closed when its header is tapped. By default only one item can be open
 /// at a time; set [allowMultiple] to `true` to allow several open simultaneously.
 ///
-/// Mirrors the `Accordion` primitive from the React and Astro
-/// Refraction UI packages (which wrap shadcn-ui's `Accordion`).
+/// Give [initialValue] the items that are open at the start. To decide yourself
+/// which are open, give [value] and change it in [onChanged].
 ///
 /// ```dart
 /// RefractionAccordion(
-///   allowMultiple: false,
+///   initialValue: const ['cancel'],
 ///   children: const [
 ///     RefractionAccordionItem(
-///       title: Text('Is it accessible?'),
-///       content: Text('Yes. It uses keyboard focus and ARIA labels.'),
+///       value: 'cancel',
+///       title: Text('Can I cancel at any time?'),
+///       content: Text('Yes. Nothing is charged after that.'),
 ///     ),
 ///     RefractionAccordionItem(
-///       title: Text('Is it themeable?'),
-///       content: Text('Yes. It reads tokens from RefractionTheme.'),
+///       value: 'data',
+///       title: Text('Where is my data kept?'),
+///       content: Text('In the region you choose for the workspace.'),
 ///     ),
 ///   ],
 /// )
@@ -143,6 +156,24 @@ class RefractionAccordion extends StatefulWidget {
   /// item. When `true`, items expand and collapse independently.
   final bool allowMultiple;
 
+  /// Whether the open item can be closed again. With `false`, one item stays
+  /// open until another is. Without a meaning where [allowMultiple] is `true`.
+  final bool collapsible;
+
+  /// The open items, by their [RefractionAccordionItem.value], when your own
+  /// state decides. Of several, only the first is open where [allowMultiple] is
+  /// `false`.
+  final List<String>? value;
+
+  /// The items open at the start, by their [RefractionAccordionItem.value].
+  final List<String>? initialValue;
+
+  /// Called with the open items after each change.
+  final ValueChanged<List<String>>? onChanged;
+
+  /// The level of the titles as headings for a screen reader, from 1 to 6.
+  final int headingLevel;
+
   /// The look of this one accordion, before the theme's own accordion style.
   final RefractionAccordionStyle? style;
 
@@ -153,54 +184,67 @@ class RefractionAccordion extends StatefulWidget {
     super.key,
     required this.children,
     this.allowMultiple = false,
+    this.collapsible = true,
+    this.value,
+    this.initialValue,
+    this.onChanged,
+    this.headingLevel = 3,
     this.style,
-  });
+  }) : assert(
+         headingLevel >= 1 && headingLevel <= 6,
+         'headingLevel must be from 1 to 6',
+       );
 
   @override
   State<RefractionAccordion> createState() => _RefractionAccordionState();
 }
 
 class _RefractionAccordionState extends State<RefractionAccordion> {
-  final Set<int> _openIndexes = {};
+  late List<String> _own;
+
+  /// The names of the items that are open now.
+  List<String> get _open {
+    final open = widget.value ?? _own;
+    return widget.allowMultiple ? open : open.take(1).toList();
+  }
 
   @override
   void initState() {
     super.initState();
-    for (final (index, item) in widget.children.indexed) {
-      if (!item.defaultOpen) continue;
-      _openIndexes.add(index);
-      if (!widget.allowMultiple) break;
-    }
+    _own = widget.initialValue ?? const [];
   }
 
-  void _toggle(int index) {
-    setState(() {
-      if (_openIndexes.contains(index)) {
-        _openIndexes.remove(index);
-      } else {
-        if (!widget.allowMultiple) {
-          _openIndexes.clear();
-        }
-        _openIndexes.add(index);
-      }
-    });
+  String _nameOf(int index, RefractionAccordionItem item) =>
+      item.value ?? '$index';
+
+  void _toggle(String name) {
+    final open = _open;
+    final closes = open.contains(name);
+    if (closes && !widget.allowMultiple && !widget.collapsible) return;
+    final next = closes
+        ? [...open.where((other) => other != name)]
+        : [if (widget.allowMultiple) ...open, name];
+    if (widget.value == null) setState(() => _own = next);
+    widget.onChanged?.call(next);
   }
 
   @override
   Widget build(BuildContext context) {
     final style = RefractionComponentStyle.resolve(context, widget.style);
+    final open = _open;
     return Column(
       mainAxisSize: MainAxisSize.min,
       spacing: style?.gap ?? 0,
       children: List.generate(widget.children.length, (index) {
         final item = widget.children[index];
-        final isOpen = _openIndexes.contains(index);
+        final name = _nameOf(index, item);
 
         return _AccordionItemView(
           item: item,
-          isOpen: isOpen,
-          onToggle: () => _toggle(index),
+          isOpen: open.contains(name),
+          onToggle: () => _toggle(name),
           isLast: index == widget.children.length - 1,
+          headingLevel: widget.headingLevel,
           style: style,
         );
       }),
@@ -213,21 +257,27 @@ class _RefractionAccordionState extends State<RefractionAccordion> {
 /// Holds the [title] shown in the always-visible header row and the [content]
 /// revealed when the section is expanded.
 class RefractionAccordionItem {
+  /// Names the item in [RefractionAccordion.value],
+  /// [RefractionAccordion.initialValue] and [RefractionAccordion.onChanged].
+  /// Without one its name is its place in the list, from `'0'`.
+  final String? value;
+
   /// The widget rendered in the header row, typically a [Text] label.
   final Widget title;
 
   /// The widget rendered in the expanded body of the item.
   final Widget content;
 
-  /// Whether the item is open at the start. Of several, only the first is
-  /// where [RefractionAccordion.allowMultiple] is `false`.
-  final bool defaultOpen;
+  /// Whether the item can be opened and closed. One that cannot keeps its place
+  /// in the list.
+  final bool enabled;
 
   /// Creates a [RefractionAccordionItem] with the supplied [title] and [content].
   const RefractionAccordionItem({
+    this.value,
     required this.title,
     required this.content,
-    this.defaultOpen = false,
+    this.enabled = true,
   });
 }
 
@@ -236,6 +286,7 @@ class _AccordionItemView extends StatelessWidget {
   final bool isOpen;
   final VoidCallback onToggle;
   final bool isLast;
+  final int headingLevel;
   final RefractionAccordionStyle? style;
 
   const _AccordionItemView({
@@ -243,6 +294,7 @@ class _AccordionItemView extends StatelessWidget {
     required this.isOpen,
     required this.onToggle,
     required this.isLast,
+    required this.headingLevel,
     required this.style,
   });
 
@@ -251,8 +303,8 @@ class _AccordionItemView extends StatelessWidget {
     final theme = context.refractionTheme;
     final colors = theme.colors;
     final type = theme.resolvedTypography;
-    final duration = motionOf(context);
-    final borderWidth = style?.borderWidth ?? math.max(1, theme.borderWidth);
+    final duration = motionOf(context, style?.duration);
+    final borderWidth = style?.borderWidth ?? theme.lineWidth;
     final titlePadding =
         style?.titlePadding ?? EdgeInsets.symmetric(vertical: theme.spacingLg);
     final titleRadius =
@@ -274,50 +326,58 @@ class _AccordionItemView extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Pressable(
-            onPressed: onToggle,
-            builder: (context, hovered, focused) => Semantics(
-              expanded: isOpen,
-              child: Container(
-                padding: titlePadding,
-                decoration: BoxDecoration(
-                  color: hovered ? style?.hoverBackground : null,
-                  borderRadius: titleRadius,
-                ),
-                foregroundDecoration: focusRing(
-                  shown: focused,
-                  color: style?.focusRingColor ?? colors.ring,
-                  width: theme.focusRingWidth,
-                  borderRadius: titleRadius,
-                ),
-                child: Row(
-                  spacing: style?.titleGap ?? theme.spacingMd,
-                  children: [
-                    Expanded(
-                      child: DefaultTextStyle.merge(
-                        style: type.body
-                            .copyWith(
-                              fontWeight: type.label.fontWeight,
-                              height: 1.4,
-                              color: colors.foreground,
-                            )
-                            .merge(style?.titleTextStyle),
-                        child: item.title,
-                      ),
+          HeadingButton(
+            level: headingLevel,
+            child: Pressable(
+              onPressed: item.enabled ? onToggle : null,
+              builder: (context, hovered, focused) => Semantics(
+                expanded: isOpen,
+                child: Opacity(
+                  opacity: item.enabled
+                      ? 1
+                      : style?.disabledOpacity ?? theme.disabledOpacity,
+                  child: Container(
+                    padding: titlePadding,
+                    decoration: BoxDecoration(
+                      color: hovered ? style?.hoverBackground : null,
+                      borderRadius: titleRadius,
                     ),
-                    AnimatedRotation(
-                      turns: isOpen ? 0.5 : 0,
-                      duration: duration,
-                      curve: theme.motionCurve,
-                      child: Icon(
-                        Icons.keyboard_arrow_down,
-                        color: hovered
-                            ? style?.hoverChevronColor ?? colors.foreground
-                            : style?.chevronColor ?? colors.mutedForeground,
-                        size: style?.chevronSize ?? 20,
-                      ),
+                    foregroundDecoration: focusRing(
+                      shown: focused,
+                      color: style?.focusRingColor ?? colors.ring,
+                      width: theme.focusRingWidth,
+                      borderRadius: titleRadius,
                     ),
-                  ],
+                    child: Row(
+                      spacing: style?.titleGap ?? theme.spacingMd,
+                      children: [
+                        Expanded(
+                          child: DefaultTextStyle.merge(
+                            style: type.body
+                                .copyWith(
+                                  fontWeight: type.label.fontWeight,
+                                  height: 1.375,
+                                  color: colors.foreground,
+                                )
+                                .merge(style?.titleTextStyle),
+                            child: item.title,
+                          ),
+                        ),
+                        AnimatedRotation(
+                          turns: isOpen ? 0.5 : 0,
+                          duration: duration,
+                          curve: theme.motionCurve,
+                          child: Icon(
+                            Icons.keyboard_arrow_down,
+                            color: hovered
+                                ? style?.hoverChevronColor ?? colors.foreground
+                                : style?.chevronColor ?? colors.mutedForeground,
+                            size: style?.chevronSize ?? 16,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),

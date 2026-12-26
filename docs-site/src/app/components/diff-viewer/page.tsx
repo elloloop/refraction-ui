@@ -8,13 +8,13 @@ const diffViewerProps = [
     name: 'files',
     type: 'DiffFile[]',
     description:
-      'The files that changed. Each has a `path`, a `status` (`added`, `modified`, `deleted` or `renamed`), its `additions` and `deletions`, and an `oldPath` if it was renamed.',
+      'The files that changed. Each has a `path`, a `status` (`added`, `modified`, `deleted` or `renamed`), its `additions` and `deletions`, an `oldPath` if it was renamed, and its texts as `original` and `modified`.',
   },
   {
     name: 'activeFileIndex',
     type: 'number',
     default: '0',
-    description: 'The chosen file. Give it together with the two texts of that file.',
+    description: 'The chosen file. Without it the viewer starts at the first one.',
   },
   {
     name: 'onFileSelect',
@@ -24,14 +24,12 @@ const diffViewerProps = [
   {
     name: 'original',
     type: 'string',
-    default: "''",
-    description: 'The chosen file before the change.',
+    description: 'The text before the change. Without it, the `original` of the chosen file.',
   },
   {
     name: 'modified',
     type: 'string',
-    default: "''",
-    description: 'The same file after it.',
+    description: 'The text after the change. Without it, the `modified` of the chosen file.',
   },
   {
     name: 'language',
@@ -47,7 +45,7 @@ const diffViewerProps = [
   {
     name: 'onViewModeChange',
     type: '(mode: DiffViewMode) => void',
-    description: 'Called when the view changes. React only.',
+    description: 'Called when someone presses `v`, which changes between two columns and one. React only.',
   },
   {
     name: 'theme',
@@ -83,7 +81,8 @@ const diffViewerProps = [
     name: 'showStatusBar',
     type: 'boolean',
     default: 'true',
-    description: 'Shows the bar below the code, with the lines added and deleted in all files.',
+    description:
+      'Shows the bar below the code, with the lines added and deleted in all files. It is left out while there is nothing to say in it.',
   },
   {
     name: 'statusBarTitle',
@@ -119,28 +118,23 @@ const brandCode = `/* On :root for every diff viewer, or on any element around o
   --rfr-diff-viewer-syntax-string: hsl(var(--info-text));
 }`
 
-const usageCode = `import { useState } from 'react'
-import { DiffViewer, type DiffFile } from '@refraction-ui/react'
+const usageCode = `import { DiffViewer, type DiffFile } from '@refraction-ui/react'
 
-interface Change extends DiffFile {
-  original: string
-  modified: string
-}
+const files: DiffFile[] = [
+  {
+    path: 'src/greet.ts',
+    status: 'modified',
+    additions: 1,
+    deletions: 1,
+    original: 'export const greet = (name) => name',
+    modified: 'export const greet = (name: string) => name',
+  },
+]
 
-export function Changes({ changes }: { changes: Change[] }) {
-  const [index, setIndex] = useState(0)
-
+export function Changes() {
   return (
     <div style={{ height: 360 }}>
-      <DiffViewer
-        files={changes}
-        activeFileIndex={index}
-        onFileSelect={setIndex}
-        original={changes[index].original}
-        modified={changes[index].modified}
-        theme="light"
-        statusBarTitle="free-shipping"
-      />
+      <DiffViewer files={files} theme="light" statusBarTitle="typed-greeting" />
     </div>
   )
 }`
@@ -201,8 +195,10 @@ export default function DiffViewerPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Usage</h2>
         <p className="text-sm text-muted-foreground">
-          The viewer fills its parent, so give the parent a height. It shows one file at a time: pass the two
-          texts of that file, and change them when another is chosen.
+          The viewer fills its parent, so give the parent a height. Each file brings its two texts. To load
+          them only when a file is chosen, listen to <Code>onFileSelect</Code> and pass <Code>original</Code>{' '}
+          and <Code>modified</Code> to the viewer itself. The Astro one draws the file it starts with, so there
+          the page has to be drawn again for another.
         </p>
         <CodeBlock frameworks={{ react: usageCode, astro: astroCode }} />
       </section>

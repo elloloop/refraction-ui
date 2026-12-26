@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../internal/field_status.dart';
 import '../theme/refraction_component_style.dart';
 import '../theme/refraction_theme.dart';
@@ -18,31 +19,60 @@ class RefractionFormStyle
   final Color? errorBorderColor;
 
   /// The outline's width.
-  final double? borderWidth;
+  final double? errorBorderWidth;
 
   /// The corners.
-  final BorderRadius? borderRadius;
+  final BorderRadius? errorBorderRadius;
 
   /// The room around the text and the icon.
-  final EdgeInsetsGeometry? padding;
+  final EdgeInsetsGeometry? errorPadding;
 
   /// The room between the form and the message.
-  final double? gap;
+  final double? errorGap;
 
   /// The text, on top of the theme's. Its color is [errorColor].
-  final TextStyle? textStyle;
+  final TextStyle? errorTextStyle;
 
   /// Creates a style. Everything is optional.
   const RefractionFormStyle({
     this.errorColor,
     this.errorBackground,
     this.errorBorderColor,
-    this.borderWidth,
-    this.borderRadius,
-    this.padding,
-    this.gap,
-    this.textStyle,
-  });
+    double? errorBorderWidth,
+    BorderRadius? errorBorderRadius,
+    EdgeInsetsGeometry? errorPadding,
+    double? errorGap,
+    TextStyle? errorTextStyle,
+    @Deprecated('Use errorBorderWidth') double? borderWidth,
+    @Deprecated('Use errorBorderRadius') BorderRadius? borderRadius,
+    @Deprecated('Use errorPadding') EdgeInsetsGeometry? padding,
+    @Deprecated('Use errorGap') double? gap,
+    @Deprecated('Use errorTextStyle') TextStyle? textStyle,
+  }) : errorBorderWidth = errorBorderWidth ?? borderWidth,
+       errorBorderRadius = errorBorderRadius ?? borderRadius,
+       errorPadding = errorPadding ?? padding,
+       errorGap = errorGap ?? gap,
+       errorTextStyle = errorTextStyle ?? textStyle;
+
+  /// The old name of [errorBorderWidth].
+  @Deprecated('Use errorBorderWidth')
+  double? get borderWidth => errorBorderWidth;
+
+  /// The old name of [errorBorderRadius].
+  @Deprecated('Use errorBorderRadius')
+  BorderRadius? get borderRadius => errorBorderRadius;
+
+  /// The old name of [errorPadding].
+  @Deprecated('Use errorPadding')
+  EdgeInsetsGeometry? get padding => errorPadding;
+
+  /// The old name of [errorGap].
+  @Deprecated('Use errorGap')
+  double? get gap => errorGap;
+
+  /// The old name of [errorTextStyle].
+  @Deprecated('Use errorTextStyle')
+  TextStyle? get textStyle => errorTextStyle;
 
   @override
   RefractionFormStyle merge(RefractionFormStyle? other) {
@@ -51,11 +81,12 @@ class RefractionFormStyle
       errorColor: errorColor ?? other.errorColor,
       errorBackground: errorBackground ?? other.errorBackground,
       errorBorderColor: errorBorderColor ?? other.errorBorderColor,
-      borderWidth: borderWidth ?? other.borderWidth,
-      borderRadius: borderRadius ?? other.borderRadius,
-      padding: padding ?? other.padding,
-      gap: gap ?? other.gap,
-      textStyle: other.textStyle?.merge(textStyle) ?? textStyle,
+      errorBorderWidth: errorBorderWidth ?? other.errorBorderWidth,
+      errorBorderRadius: errorBorderRadius ?? other.errorBorderRadius,
+      errorPadding: errorPadding ?? other.errorPadding,
+      errorGap: errorGap ?? other.errorGap,
+      errorTextStyle:
+          other.errorTextStyle?.merge(errorTextStyle) ?? errorTextStyle,
     );
   }
 }
@@ -189,19 +220,52 @@ class RefractionFormState extends State<RefractionForm> {
     });
   }
 
-  /// Validates the form and triggers the [onSubmit] callback.
+  /// Moves the focus to the control in [field], and scrolls to it once its
+  /// error is there.
+  void _focus(FormFieldState<Object?> field) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!field.mounted) return;
+      for (final policy in const [
+        ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      ]) {
+        Scrollable.ensureVisible(field.context, alignmentPolicy: policy);
+      }
+    });
+
+    bool isInside(BuildContext? context) {
+      var inside = false;
+      context?.visitAncestorElements((element) {
+        inside = element is StatefulElement && element.state == field;
+        return !inside;
+      });
+      return inside;
+    }
+
+    final scope = FocusScope.of(context, createDependency: false);
+    for (final node in scope.traversalDescendants) {
+      if (isInside(node.context)) return node.requestFocus();
+    }
+  }
+
+  /// Validates the form and triggers the [onSubmit] callback. Where a value is
+  /// not valid, the focus moves to the first such field instead.
   ///
   /// This method sets [isLoading] to true, executes the submission future,
   /// catches exceptions, and resets the loading state when done.
   Future<void> submit() async {
-    if (widget.onSubmit == null || _isLoading) return;
+    if (_isLoading) return;
 
     // Check validation
-    if (!(_formKey.currentState?.validate() ?? false)) {
-      return;
+    final form = _formKey.currentState;
+    if (form == null) return;
+    if (form.validateGranularly().firstOrNull case final wrong?) {
+      return _focus(wrong);
     }
+    final onSubmit = widget.onSubmit;
+    if (onSubmit == null) return;
 
-    _formKey.currentState?.save();
+    form.save();
 
     setState(() {
       _isLoading = true;
@@ -209,7 +273,7 @@ class RefractionFormState extends State<RefractionForm> {
     });
 
     try {
-      await widget.onSubmit!();
+      await onSubmit();
       if (mounted && widget.onSuccess != null) {
         widget.onSuccess!();
       }
@@ -373,7 +437,7 @@ class _RefractionFormFieldState<T> extends FormFieldState<T> {
 }
 
 /// A [RefractionFormField] for text, in a [RefractionInput], a
-/// [RefractionTextarea] or a [RefractionPasswordField].
+/// [RefractionTextarea] or a [RefractionPasswordInput].
 ///
 /// The value is the text of the controller that the [builder] is given.
 ///
@@ -505,31 +569,32 @@ class _FormError extends StatelessWidget {
     final color = style?.errorColor ?? colors.destructiveText;
     final text = data.resolvedTypography.body
         .copyWith(fontWeight: FontWeight.w500)
-        .merge(style?.textStyle)
+        .merge(style?.errorTextStyle)
         .copyWith(color: color);
     final line =
         MediaQuery.textScalerOf(context).scale(text.fontSize!) *
         (text.height ?? 1);
 
     return Padding(
-      padding: EdgeInsets.only(top: style?.gap ?? data.spacingLg),
+      padding: EdgeInsets.only(top: style?.errorGap ?? data.spacingLg),
       // A screen reader says it as soon as it is there.
       child: Semantics(
         container: true,
         liveRegion: true,
         child: Container(
-          padding: style?.padding ?? EdgeInsets.all(data.spacingMd),
+          padding: style?.errorPadding ?? EdgeInsets.all(data.spacingMd),
           decoration: BoxDecoration(
             color:
                 style?.errorBackground ??
                 colors.destructiveText.withValues(alpha: 0.1),
             borderRadius:
-                style?.borderRadius ?? BorderRadius.circular(data.radiusSm),
+                style?.errorBorderRadius ??
+                BorderRadius.circular(data.radiusSm),
             border: Border.all(
               color:
                   style?.errorBorderColor ??
                   colors.destructiveText.withValues(alpha: 0.2),
-              width: style?.borderWidth ?? data.borderWidth,
+              width: style?.errorBorderWidth ?? data.borderWidth,
             ),
           ),
           child: Row(

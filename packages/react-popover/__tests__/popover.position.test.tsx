@@ -54,6 +54,18 @@ describe('PopoverContent placement', () => {
     expect(content().dataset.side).toBe('bottom')
   })
 
+  it('lines up with an edge of its trigger, which is the right one at the start of right-to-left text', () => {
+    render({}, { align: 'start', sideOffset: 20 })
+    expect(content().style).toMatchObject({ top: '360px', left: '400px' })
+    render({}, { align: 'end' })
+    expect(content().style.left).toBe('300px')
+    act(() => root.unmount())
+    root = createRoot(container)
+    container.style.direction = 'rtl'
+    render({}, { align: 'start' })
+    expect(content().style.left).toBe('300px')
+  })
+
   it('takes the side from the content before the one from the root', () => {
     render({ placement: 'top' })
     expect(content().dataset.side).toBe('top')

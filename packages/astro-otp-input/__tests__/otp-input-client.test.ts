@@ -106,6 +106,14 @@ describe('a code that arrives at once', () => {
     expect(focused()).toBe(5)
   })
 
+  it('changes nothing when it holds nothing for the boxes', () => {
+    show(3, { value: '12' })
+    boxes()[1].focus()
+    paste(1, 'none')
+    enter(0, 'none')
+    expect([values(), sent(), reports]).toEqual([['1', '2', ''], '12', []])
+  })
+
   it('keeps its letters where they may go', () => {
     show(4, { type: 'text' })
     paste(0, 'K7 Q4')
@@ -123,6 +131,13 @@ describe('keys', () => {
     expect(reports).toEqual([['change', '1'], ['change', '']])
     key(0, 'Backspace')
     expect(reports).toHaveLength(2)
+  })
+
+  it('the same character typed over itself moves on', () => {
+    show(2, { value: '1' })
+    expect(key(0, '1').defaultPrevented).toBe(true)
+    expect([values(), focused(), reports]).toEqual([['1', ''], 1, []])
+    expect(key(1, '1').defaultPrevented).toBe(false)
   })
 
   it('the arrows go to the box beside it', () => {

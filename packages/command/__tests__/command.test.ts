@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { resetIdCounter } from '@refraction-ui/shared'
-import { createCommand, type CommandItemData } from '../src/command.js'
+import { createCommand, isCommandFieldKey, type CommandItemData } from '../src/command.js'
 import {
   commandEmptyClass,
   commandGroupVariants,
@@ -11,6 +11,7 @@ import {
   commandItemVariants,
   commandListClass,
   commandSeparatorClass,
+  commandShortcutClass,
   commandTokens,
   commandVariants,
 } from '../src/command.styles.js'
@@ -232,6 +233,30 @@ describe('ARIA props', () => {
   })
 })
 
+describe('keys of the search field', () => {
+  const press = (init: KeyboardEventInit & { key: string }) =>
+    ({ isComposing: false, preventDefault: vi.fn(), ...init }) as unknown as KeyboardEvent
+
+  it('leaves it the keys that select, jump or compose', () => {
+    expect(isCommandFieldKey(press({ key: 'ArrowDown' }))).toBe(false)
+    for (const held of ['shiftKey', 'ctrlKey', 'metaKey', 'altKey', 'isComposing']) {
+      const api = createCommand({}, sampleItems)
+      const event = press({ key: 'ArrowDown', [held]: true })
+      api.keyboardHandlers.ArrowDown!(event)
+      expect(api.state.selectedIndex).toBe(0)
+      expect(event.preventDefault).not.toHaveBeenCalled()
+    }
+  })
+
+  it('leaves Escape to what is around while nobody asks to be told', () => {
+    const event = press({ key: 'Escape' })
+    createCommand({}, sampleItems).keyboardHandlers.Escape!(event)
+    expect(event.preventDefault).not.toHaveBeenCalled()
+    createCommand({ onOpenChange: vi.fn() }, sampleItems).keyboardHandlers.Escape!(event)
+    expect(event.preventDefault).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('command styles', () => {
   it('exports commandVariants', () => {
     const classes = commandVariants()
@@ -254,6 +279,10 @@ describe('command styles', () => {
   it('exports commandItemVariants with states', () => {
     expect(commandItemVariants({ state: 'selected' })).toContain('bg-[var(--rfr-menu-item-bg-active,hsl(var(--accent)))]')
     expect(commandItemVariants({ state: 'disabled' })).toContain('opacity-[var(--rfr-menu-item-opacity-disabled,var(--disabled-opacity,0.5))]')
+  })
+
+  it('starts a row where its text starts', () => {
+    expect(commandItemVariants().split(' ')).toContain('text-start')
   })
 
   it('gives the letters a search found a weight and no fill', () => {
@@ -283,6 +312,7 @@ describe('command styles', () => {
       commandGroupVariants(),
       commandHeadingClass,
       commandSeparatorClass,
+      commandShortcutClass,
     ]
       .join(' ')
       .replaceAll('_-_', ' - ')

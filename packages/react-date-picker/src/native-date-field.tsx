@@ -21,6 +21,7 @@ export const NativeDateField = React.forwardRef<HTMLInputElement, DateFieldProps
     maxDate,
     showTime = false,
     format,
+    formatDate: writeDate,
     presets,
     presetsLabel,
     today,
@@ -40,6 +41,8 @@ export const NativeDateField = React.forwardRef<HTMLInputElement, DateFieldProps
   const generatedId = React.useId()
   // Presets point at the input they fill, so it needs an id.
   const inputId = id ?? (presets?.length ? generatedId : undefined)
+  // The browser writes the date in its own form: yours stands beside it.
+  const written = value && (writeDate?.(value) ?? (format && formatDate(value, format, showTime)))
 
   return (
     <>
@@ -61,7 +64,7 @@ export const NativeDateField = React.forwardRef<HTMLInputElement, DateFieldProps
         disabled={disabled}
         {...props}
       />
-      {format && value ? <span className={datePickerValueStyles}>{formatDate(value, format, showTime)}</span> : null}
+      {written ? <span className={datePickerValueStyles}>{written}</span> : null}
       <DatePresets
         className={datePickerPresetsStyles}
         inputId={inputId}

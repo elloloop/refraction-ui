@@ -5,6 +5,7 @@ import {
   Form,
   FormControl,
   FormDescription,
+  FormError,
   FormField,
   FormItem,
   FormLabel,
@@ -12,7 +13,9 @@ import {
   useForm,
 } from '../src/index.js'
 
-function EmailForm({ message, described = true, error }: { message?: string; described?: boolean; error?: string }) {
+type ItemProps = Pick<React.ComponentProps<typeof FormItem>, 'required' | 'optional' | 'optionalLabel'>
+
+function EmailForm({ message, described = true, error, item }: { message?: string; described?: boolean; error?: string; item?: ItemProps }) {
   const form = useForm({
     defaultValues: { email: '' },
     errors: error ? { email: { type: 'required', message: error } } : undefined,
@@ -24,7 +27,7 @@ function EmailForm({ message, described = true, error }: { message?: string; des
           control={form.control}
           name="email"
           render={({ field }) => (
-            <FormItem>
+            <FormItem {...item}>
               <FormLabel>Email</FormLabel>
               <FormControl>
                 <input {...field} />
@@ -75,5 +78,46 @@ describe('Form primitives (SSR)', () => {
 
     const withoutMessage = renderToString(<EmailForm />)
     expect(withoutMessage).not.toContain('-form-item-message')
+  })
+
+  it('marks a required field with an asterisk, and tells a screen reader of it', () => {
+    const html = renderToString(<EmailForm item={{ required: true, optional: true }} />)
+    expect(html).toMatch(/Email<span aria-hidden="true"[^>]*>\*<\/span><\/label>/)
+    expect(html).toMatch(/<input[^>]*aria-required="true"/)
+    expect(html).not.toContain('(optional)')
+    expect(html).not.toMatch(/<div[^>]* (required|optional)=/)
+  })
+
+  it('says after the label that a field may stay empty', () => {
+    expect(renderToString(<EmailForm item={{ optional: true }} />)).toMatch(/Email<span[^>]*> \(optional\)<\/span>/)
+    expect(renderToString(<EmailForm item={{ optional: true, optionalLabel: '(freiwillig)' }} />)).toContain(' (freiwillig)')
+    const plain = renderToString(<EmailForm />)
+    expect(plain).toContain('>Email</label>')
+    expect(plain).not.toContain('aria-required')
+  })
+})
+
+describe('FormError', () => {
+  function Failed({ message, children }: { message?: string; children?: React.ReactNode }) {
+    const form = useForm({
+      defaultValues: { email: '' },
+      errors: message ? { root: { type: 'server', message } } : undefined,
+    })
+    return (
+      <Form {...form}>
+        <FormError className="mt-4">{children}</FormError>
+      </Form>
+    )
+  }
+
+  it('shows the error of the whole form, which a screen reader reads out', () => {
+    const html = renderToString(<Failed message="We could not reach the shop." />)
+    expect(html).toMatch(/^<div role="alert" class="[^"]*bg-\[var\(--rfr-form-error-bg,[^"]* mt-4"/)
+    expect(html).toContain('We could not reach the shop.')
+  })
+
+  it('shows its children while there is none, and nothing without them', () => {
+    expect(renderToString(<Failed>Try it again.</Failed>)).toContain('Try it again.')
+    expect(renderToString(<Failed />)).toBe('')
   })
 })

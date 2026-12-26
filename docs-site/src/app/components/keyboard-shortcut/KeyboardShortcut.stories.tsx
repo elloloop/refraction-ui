@@ -7,7 +7,7 @@ const meta: Meta<typeof ShortcutBadge> = {
   title: 'Utilities/KeyboardShortcut',
   component: ShortcutBadge,
   args: {
-    keys: ['Cmd', 'K'],
+    keys: ['Mod', 'K'],
   },
   argTypes: {
     keys: { control: 'object' },
@@ -46,7 +46,7 @@ export const Everything: Story = {
         <Row label="Save" keys={['Ctrl', 'S']} platform={false} />
         <Row label="Open the command palette" keys={['Ctrl', 'Shift', 'P']} platform={false} />
         <Row label="Take a picture of the screen" keys={['Ctrl', 'Alt', 'Shift', 'ArrowDown']} platform={false} />
-        <Row label="Search, as this platform writes it" keys={['Meta', 'K']} />
+        <Row label="Search, as this platform writes it" keys={['Mod', 'K']} />
       </div>
       <p className="text-sm leading-relaxed">
         Press <ShortcutBadge keys={['Ctrl', 'K']} platform={false} /> to search, or <ShortcutBadge keys={['?']} platform={false} /> to see every shortcut.

@@ -707,6 +707,277 @@ void main() {
     expect(find.text('Add card'), findsOneWidget);
   });
 
+  group('cards that open', () {
+    late List<String> opened;
+    setUp(() => opened = []);
+
+    Widget opening({
+      String Function(TestCard card)? label,
+      Widget Function(TestCard card)? content,
+      ValueChanged<KanbanMove>? onCardMove,
+      RefractionKanbanBoardStyle? style,
+    }) => buildTestApp(
+      RefractionKanbanBoard<TestCard>(
+        columns: const [KanbanColumnDef(id: 'todo', title: 'To Do')],
+        cards: const [
+          TestCard(id: 'c1', name: 'Task A', stage: 'todo'),
+          TestCard(id: 'c2', name: 'Task B', stage: 'todo'),
+        ],
+        getCardColumnId: (c) => c.stage,
+        getCardKey: (c) => c.id,
+        getCardLabel: label,
+        renderCard: (c, def) =>
+            RefractionKanbanCard(child: content?.call(c) ?? Text(c.name)),
+        onCardTap: (c) => opened.add(c.id),
+        onCardMove: onCardMove,
+        style: style,
+      ),
+    );
+
+    testWidgets('are buttons for a pointer, the keyboard and a screen '
+        'reader', (tester) async {
+      await tester.pumpWidget(opening());
+      await tester.tap(find.text('Task A'));
+      expect(opened, ['c1']);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect(opened, ['c1', 'c2']);
+
+      await tester.pump();
+      final node = tester.getSemantics(find.text('Task B'));
+      expect(
+        node,
+        isSemantics(
+          label: 'Task B',
+          isButton: true,
+          isFocusable: true,
+          isFocused: true,
+          hasTapAction: true,
+        ),
+      );
+    });
+
+    testWidgets('have the name the app gives them', (tester) async {
+      await tester.pumpWidget(opening(label: (card) => 'Open ${card.name}'));
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Open Task A')),
+        isSemantics(isButton: true, hasTapAction: true),
+      );
+    });
+
+    testWidgets('leave a press to a button that stands on them', (
+      tester,
+    ) async {
+      var deleted = 0;
+      await tester.pumpWidget(
+        opening(
+          content: (card) => RefractionButton(
+            onPressed: () => deleted++,
+            child: Text('Delete ${card.name}'),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Delete Task A'));
+      expect(deleted, 1);
+      expect(opened, isEmpty);
+    });
+
+    testWidgets('answer to the pointer without being told', (tester) async {
+      const hover = Color(0xFF112233);
+      const line = Color(0xFF445566);
+      await tester.pumpWidget(
+        opening(
+          style: const RefractionKanbanBoardStyle(
+            cardHoverBackground: hover,
+            cardHoverBorderColor: line,
+            duration: Duration(milliseconds: 40),
+          ),
+        ),
+      );
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: Offset.zero);
+      await mouse.moveTo(tester.getCenter(find.text('Task A')));
+      await tester.pump();
+      expect(card(tester, 'Task A').color, hover);
+      expect((card(tester, 'Task A').border! as Border).top.color, line);
+      expect(card(tester, 'Task B').color, isNot(hover));
+      expect(
+        tester
+            .widget<AnimatedContainer>(
+              find.ancestor(
+                of: find.text('Task A'),
+                matching: find.byType(AnimatedContainer),
+              ),
+            )
+            .duration,
+        const Duration(milliseconds: 40),
+      );
+    });
+
+    testWidgets('can be moved too', (tester) async {
+      await tester.pumpWidget(opening(onCardMove: (_) {}));
+      await tester.tap(find.text('Task A'));
+      expect(opened, ['c1']);
+      expect(find.byIcon(Icons.drag_indicator), findsNWidgets(2));
+    });
+  });
+
+  testWidgets('a board has a name, and its words can be in another language', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        RefractionKanbanBoard<TestCard>(
+          columns: const [KanbanColumnDef(id: 'todo', title: 'To Do')],
+          cards: const [
+            TestCard(id: 'c1', name: 'Task A', stage: 'todo'),
+            TestCard(id: 'c2', name: 'Task B', stage: 'todo'),
+          ],
+          cardCap: 1,
+          getCardColumnId: (c) => c.stage,
+          getCardKey: (c) => c.id,
+          renderCard: (c, def) => RefractionKanbanCard(child: Text(c.name)),
+          semanticLabel: 'Tafel',
+          labels: RefractionKanbanBoardLabels(more: (count) => 'noch $count'),
+        ),
+      ),
+    );
+    expect(find.bySemanticsLabel('Tafel'), findsOneWidget);
+    expect(find.text('noch 1'), findsOneWidget);
+  });
+
+  testWidgets('a column can have a header of its own', (tester) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        RefractionKanbanBoard<TestCard>(
+          columns: const [
+            KanbanColumnDef(id: 'todo', title: 'To Do'),
+            KanbanColumnDef(id: 'done', title: 'Done'),
+          ],
+          cards: const [TestCard(id: 'c1', name: 'Task A', stage: 'todo')],
+          getCardColumnId: (c) => c.stage,
+          getCardKey: (c) => c.id,
+          renderCard: (c, def) => RefractionKanbanCard(child: Text(c.name)),
+          columnHeader: (def, count) =>
+              def.id == 'todo' ? Text('Mine, $count') : null,
+        ),
+      ),
+    );
+    expect(find.text('Mine, 1'), findsOneWidget);
+    expect(find.text('To Do'), findsNothing);
+    expect(find.text('Done'), findsOneWidget);
+  });
+
+  testWidgets('a column without a board keeps room between its cards, and its '
+      'button right below them', (tester) async {
+    var added = 0;
+    await tester.pumpWidget(
+      buildTestApp(
+        RefractionKanbanColumn(
+          def: const KanbanColumnDef(
+            id: 'todo',
+            title: 'To Do',
+            accentColor: Color(0xFF112233),
+          ),
+          onAddCard: () => added++,
+          style: const RefractionKanbanBoardStyle(cardGap: 10, moreHeight: 40),
+          children: const [
+            RefractionKanbanCard(child: Text('Task A')),
+            RefractionKanbanCard(
+              accentColor: Color(0xFF445566),
+              child: Text('Task B'),
+            ),
+          ],
+        ),
+      ),
+    );
+    Rect cardAt(int index) =>
+        tester.getRect(find.byType(RefractionKanbanCard).at(index));
+    expect(cardAt(1).top - cardAt(0).bottom, 10);
+    expect(
+      tester.getRect(find.byType(RefractionButton)).top - cardAt(1).bottom,
+      lessThan(20),
+    );
+    expect(
+      tester.getSize(find.byType(RefractionButton)).height,
+      greaterThanOrEqualTo(40),
+    );
+    await tester.tap(find.text('Add card'));
+    expect(added, 1);
+
+    for (final color in const [Color(0xFF112233), Color(0xFF445566)]) {
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Container &&
+              (widget.color == color ||
+                  switch (widget.decoration) {
+                    BoxDecoration(color: final fill) => fill == color,
+                    _ => false,
+                  }),
+        ),
+        findsOneWidget,
+      );
+    }
+  });
+
+  testWidgets('the arrow keys scroll cards that hold nothing to press', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTestApp(
+        RefractionKanbanBoard<TestCard>(
+          columns: const [KanbanColumnDef(id: 'todo', title: 'To Do')],
+          cards: [
+            for (var i = 0; i < 30; i++)
+              TestCard(id: '$i', name: 'Task $i', stage: 'todo'),
+          ],
+          cardCap: 30,
+          getCardColumnId: (c) => c.stage,
+          getCardKey: (c) => c.id,
+          renderCard: (c, def) => RefractionKanbanCard(child: Text(c.name)),
+        ),
+      ),
+    );
+    await tester.pump();
+    final before = tester.getTopLeft(find.text('Task 1')).dy;
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    expect(tester.getTopLeft(find.text('Task 1')).dy, lessThan(before));
+  });
+
+  testWidgets('a column can have an outline and its own room above and below', (
+    tester,
+  ) async {
+    const line = Color(0xFF112233);
+    await tester.pumpWidget(
+      buildTestApp(
+        board(
+          style: const RefractionKanbanBoardStyle(
+            columnBorderColor: line,
+            columnBorderWidth: 3,
+            columnVerticalPadding: 40,
+          ),
+        ),
+      ),
+    );
+    final column = find.byType(RefractionKanbanColumn).first;
+    final box = tester.widget<Container>(
+      find.descendant(of: column, matching: find.byType(Container)).first,
+    );
+    final border = (box.decoration! as BoxDecoration).border! as Border;
+    expect(border.top.color, line);
+    expect(border.top.width, 3);
+    expect(
+      tester.getTopLeft(find.text('To Do')).dy - tester.getTopLeft(column).dy,
+      greaterThanOrEqualTo(43),
+    );
+  });
+
   testWidgets('the title of a column is a heading', (tester) async {
     await tester.pumpWidget(buildTestApp(board()));
     final title = tester.getSemantics(find.text('To Do'));
@@ -732,6 +1003,7 @@ void main() {
       getCardKey: (c) => c.id,
       getCardLabel: (c) => c.name,
       renderCard: (c, def) => RefractionKanbanCard(child: Text(c.name)),
+      onCardTap: (_) {},
       onCardMove: (_) {},
       onAddCard: (_) {},
     ),

@@ -1,7 +1,10 @@
-import { astroOnly, type Pair } from '../to-astro'
+import * as React from 'react'
+import { RichEditor } from '@refraction-ui/react-rich-editor'
 
-const RichEditor = astroOnly('RichEditor')
+export default <RichEditor defaultValue="<p>Two loaves, <strong>sliced</strong>.</p>" showCount name="note" />
 
-/** React has no component for it. */
-export default { react: null, astro: <RichEditor content="<p>Two loaves, <strong>sliced</strong>.</p>" showCount name="note" /> } satisfies Pair
-export const readOnly: Pair = { react: null, astro: <RichEditor content="<p>Two loaves.</p>" readOnly /> }
+export const empty = <RichEditor aria-label="Note" placeholder="Write a note" maxLength={200} />
+
+export const bare = <RichEditor showToolbar={false} />
+
+export const readOnly = <RichEditor defaultValue="<p>Two loaves.</p>" readOnly />

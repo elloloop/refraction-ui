@@ -30,6 +30,10 @@ describe('DeviceFrame (React SSR)', () => {
     expect(html).toContain('data-device="iphone"')
   })
 
+  it('is an iPhone when it is told nothing', () => {
+    expect(renderToString(<DeviceFrame />)).toBe(renderToString(<DeviceFrame device="iphone" />))
+  })
+
   it('renders with data-orientation attribute', () => {
     const html = renderToString(
       React.createElement(DeviceFrame, { device: 'iphone', orientation: 'landscape' }),

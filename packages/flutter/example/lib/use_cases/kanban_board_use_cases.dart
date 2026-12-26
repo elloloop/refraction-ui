@@ -15,6 +15,39 @@ Widget movingKanbanBoardUseCase(BuildContext context) {
   return const _MovingKanbanBoardDemo();
 }
 
+/// Cards that open on a press, a header of one's own, and accents of the theme.
+@widgetbook.UseCase(name: 'Opening cards', type: RefractionKanbanBoard)
+Widget openingKanbanBoardUseCase(BuildContext context) {
+  final colors = context.refractionColors;
+  return Padding(
+    padding: const EdgeInsets.all(16),
+    child: RefractionKanbanBoard<_Task>(
+      columns: [
+        KanbanColumnDef(id: 'todo', title: 'To do', accentColor: colors.primary),
+        KanbanColumnDef(id: 'done', title: 'Done', accentColor: colors.success),
+      ],
+      cards: const [
+        _Task(id: '1', title: 'Draft schema', stageId: 'todo'),
+        _Task(id: '2', title: 'Write tests', stageId: 'todo'),
+        _Task(id: '3', title: 'Code review', stageId: 'done'),
+      ],
+      getCardColumnId: (task) => task.stageId,
+      getCardKey: (task) => task.id,
+      getCardLabel: (task) => task.title,
+      renderCard: (task, column) => RefractionKanbanCard(child: Text(task.title)),
+      columnHeader: (column, count) => column.id == 'done'
+          ? RefractionBadge(
+              variant: RefractionBadgeVariant.success,
+              child: Text('Done, $count'),
+            )
+          : null,
+      onCardTap: (task) => ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Opened ${task.title}')),
+      ),
+    ),
+  );
+}
+
 class _Task {
   final String id;
   final String title;

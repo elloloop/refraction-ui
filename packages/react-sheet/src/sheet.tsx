@@ -1,20 +1,19 @@
 import * as React from 'react'
 import * as ReactDOM from 'react-dom'
-import { cn, createFocusTrap, createKeyboardHandler, devWarn, lockScroll } from '@refraction-ui/shared'
+import { Slot } from '@refraction-ui/react-slot'
+import { cn, createFocusTrap, devWarn, keepInVisibleArea, lockScroll } from '@refraction-ui/shared'
 import {
+  dragToClose,
   sheetContentVariants,
   sheetDescriptionStyles,
   sheetFooterStyles,
+  sheetHandleBarStyles,
+  sheetHandleVariants,
   sheetHeaderStyles,
   sheetOverlayStyles,
   sheetTitleStyles,
-} from './sheet.styles.js'
-
-// ---------------------------------------------------------------------------
-// Side
-// ---------------------------------------------------------------------------
-
-export type SheetSide = 'top' | 'right' | 'bottom' | 'left'
+  type SheetSide,
+} from '@refraction-ui/sheet'
 
 // ---------------------------------------------------------------------------
 // Context
@@ -24,6 +23,8 @@ interface SheetContextValue {
   open: boolean
   onOpenChange: (open: boolean) => void
   modal: boolean
+  closeOnPressOutside: boolean
+  closeOnEscape: boolean
   side: SheetSide
   contentId: string
   titleId: string
@@ -59,6 +60,10 @@ export interface SheetProps {
   defaultOpen?: boolean
   onOpenChange?: (open: boolean) => void
   modal?: boolean
+  /** Whether a press on the shade over the page closes it. */
+  closeOnPressOutside?: boolean
+  /** Whether Escape closes it. Without either way out, give it a `SheetClose`. */
+  closeOnEscape?: boolean
   side?: SheetSide
   children?: React.ReactNode
 }
@@ -68,6 +73,8 @@ export function Sheet({
   defaultOpen = false,
   onOpenChange,
   modal = true,
+  closeOnPressOutside = true,
+  closeOnEscape = true,
   side = 'right',
   children,
 }: SheetProps) {
@@ -97,6 +104,8 @@ export function Sheet({
       open,
       onOpenChange: handleOpenChange,
       modal,
+      closeOnPressOutside,
+      closeOnEscape,
       side,
       contentId: id,
       titleId: `${id}-title`,
@@ -107,7 +116,7 @@ export function Sheet({
       setHasDescription,
       triggerRef,
     }),
-    [open, handleOpenChange, modal, side, id, hasTitle, hasDescription],
+    [open, handleOpenChange, modal, closeOnPressOutside, closeOnEscape, side, id, hasTitle, hasDescription],
   )
 
   return React.createElement(SheetContext.Provider, { value: ctx }, children)
@@ -117,10 +126,13 @@ export function Sheet({
 // SheetTrigger
 // ---------------------------------------------------------------------------
 
-export interface SheetTriggerProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {}
+export interface SheetTriggerProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  /** Makes the one element inside the trigger, such as a `Button`, in place of a button around it. */
+  asChild?: boolean
+}
 
 export const SheetTrigger = React.forwardRef<HTMLButtonElement, SheetTriggerProps>(
-  function SheetTrigger({ onClick, children, ...props }, ref) {
+  function SheetTrigger({ asChild = false, onClick, children, ...props }, ref) {
     const { open, onOpenChange, contentId, triggerRef } = useSheetContext()
 
     const setRefs = React.useCallback(
@@ -136,22 +148,28 @@ export const SheetTrigger = React.forwardRef<HTMLButtonElement, SheetTriggerProp
     )
 
     const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
-      onOpenChange(!open)
       onClick?.(e)
+      if (!e.defaultPrevented) onOpenChange(!open)
     }
 
-    return React.createElement(
-      'button',
-      {
-        ref: setRefs,
-        type: 'button',
-        'aria-expanded': open,
-        'aria-controls': contentId,
-        'aria-haspopup': 'dialog',
-        onClick: handleClick,
-        ...props,
-      },
-      children,
+    const triggerProps = {
+      type: 'button' as const,
+      'aria-expanded': open,
+      'aria-controls': contentId,
+      'aria-haspopup': 'dialog' as const,
+      ...props,
+      onClick: handleClick,
+    }
+    if (asChild)
+      return (
+        <Slot ref={setRefs as React.Ref<HTMLElement>} {...(triggerProps as React.HTMLAttributes<HTMLElement>)}>
+          {children}
+        </Slot>
+      )
+    return (
+      <button ref={setRefs} {...triggerProps}>
+        {children}
+      </button>
     )
   },
 )
@@ -164,12 +182,12 @@ export interface SheetOverlayProps extends React.HTMLAttributes<HTMLDivElement> 
 
 export const SheetOverlay = React.forwardRef<HTMLDivElement, SheetOverlayProps>(
   function SheetOverlay({ className, onClick, ...props }, ref) {
-    const { open, onOpenChange } = useSheetContext()
+    const { open, onOpenChange, closeOnPressOutside } = useSheetContext()
 
     if (!open) return null
 
     const handleClick = (e: React.MouseEvent<HTMLDivElement>) => {
-      if (e.target === e.currentTarget) {
+      if (closeOnPressOutside && e.target === e.currentTarget) {
         onOpenChange(false)
       }
       onClick?.(e)
@@ -195,11 +213,10 @@ export interface SheetContentProps extends React.HTMLAttributes<HTMLDivElement> 
    * Overrides the `side` prop on the parent <Sheet> if provided.
    */
   side?: SheetSide
-  /**
-   * If true (default), an overlay is rendered behind the content and
-   * clicks outside the content close the sheet.
-   */
+  /** Whether the shade over the page is drawn along with it (default: true). */
   withOverlay?: boolean
+  /** Whether it has a handle, by which a finger or a mouse drags it back to its edge. */
+  showDragHandle?: boolean
 }
 
 /**
@@ -225,6 +242,7 @@ export const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
       onFocusCapture,
       side: sideProp,
       withOverlay = true,
+      showDragHandle = false,
       ...props
     },
     ref,
@@ -233,6 +251,7 @@ export const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
       open,
       onOpenChange,
       modal,
+      closeOnEscape,
       side: ctxSide,
       contentId,
       titleId,
@@ -292,18 +311,41 @@ export const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
 
     React.useEffect(() => (open && modal ? lockScroll() : undefined), [open, modal])
 
+    // An on-screen keyboard would cover a sheet from the bottom, and the end of one from a side.
+    React.useEffect(() => (open && contentRef.current ? keepInVisibleArea(contentRef.current) : undefined), [open, side])
+
+    const handleRef = React.useRef<HTMLDivElement | null>(null)
+    // A page that draws itself again while the sheet is dragged does not make it let go.
+    const closeRef = React.useRef(() => {})
+    React.useEffect(() => {
+      closeRef.current = () => onOpenChange(false)
+    }, [onOpenChange])
+    React.useEffect(
+      () =>
+        open && showDragHandle && handleRef.current && contentRef.current
+          ? dragToClose(handleRef.current, contentRef.current, side, () => closeRef.current())
+          : undefined,
+      [open, showDragHandle, side],
+    )
+
     const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-      const handler = createKeyboardHandler({
-        Escape: (ev: KeyboardEvent) => {
-          ev.preventDefault()
-          onOpenChange(false)
-        },
-      })
-      handler(e.nativeEvent)
       onKeyDown?.(e)
+      if (e.key !== 'Escape' || e.defaultPrevented || e.nativeEvent.defaultPrevented) return
+      // One press closes one thing: not also what is around this sheet, and nothing where this one stays.
+      e.stopPropagation()
+      if (!closeOnEscape) return
+      e.preventDefault()
+      onOpenChange(false)
     }
 
     if (!open) return null
+
+    // Escape and a SheetClose do the same for a keyboard and a screen reader.
+    const handle = showDragHandle && (
+      <div ref={handleRef} aria-hidden="true" className={sheetHandleVariants({ side })}>
+        <span className={sheetHandleBarStyles} />
+      </div>
+    )
 
     const contentEl = React.createElement(
       'div',
@@ -328,26 +370,20 @@ export const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
         tabIndex: -1,
         ...props,
       },
+      // The handle is on the free edge.
+      side !== 'top' && handle,
       children,
+      side === 'top' && handle,
     )
 
-    const tree = withOverlay
-      ? React.createElement(
-          React.Fragment,
-          null,
-          React.createElement('div', {
-            key: 'overlay',
-            className: sheetOverlayStyles,
-            'data-state': open ? 'open' : 'closed',
-            onClick: (e: React.MouseEvent<HTMLDivElement>) => {
-              if (e.target === e.currentTarget) {
-                onOpenChange(false)
-              }
-            },
-          }),
-          contentEl,
-        )
-      : contentEl
+    const tree = withOverlay ? (
+      <>
+        <SheetOverlay />
+        {contentEl}
+      </>
+    ) : (
+      contentEl
+    )
 
     if (typeof document !== 'undefined') {
       return ReactDOM.createPortal(tree, document.body)

@@ -50,6 +50,7 @@ export function CheckboxExamples({ section }: CheckboxExamplesProps) {
   const [checked1, setChecked1] = useState<CheckedState>(false)
   const [checked2, setChecked2] = useState<CheckedState>(true)
   const [checked3, setChecked3] = useState<CheckedState>('indeterminate')
+  const [checked4, setChecked4] = useState<CheckedState>(false)
 
   if (section === 'group') return <Group />
 
@@ -76,6 +77,10 @@ export function CheckboxExamples({ section }: CheckboxExamplesProps) {
           <label className="flex items-center gap-2.5 text-sm text-muted-foreground">
             <Checkbox disabled checked={true} />
             Disabled, checked
+          </label>
+          <label className="flex items-center gap-2.5 text-sm text-foreground">
+            <Checkbox aria-invalid checked={checked4} onCheckedChange={setChecked4} />
+            Invalid
           </label>
         </div>
       </div>

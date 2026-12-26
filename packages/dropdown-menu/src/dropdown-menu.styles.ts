@@ -43,13 +43,14 @@ export const menuTokens: TokenContract = {
   },
 }
 
-/** The shared menu's properties, and the two that only a destructive item reads. */
+/** The shared menu's properties, and the few that only a dropdown menu has. */
 export const dropdownMenuTokens: TokenContract = {
   name: 'dropdown-menu',
   tokens: {
     ...menuTokens.tokens,
     'destructive-fg': { variable: '--rfr-dropdown-menu-destructive-fg', fallback: 'hsl(var(--destructive-text,var(--destructive)))', description: 'Text and icon of a destructive row' },
     'destructive-bg-active': { variable: '--rfr-dropdown-menu-destructive-bg-active', fallback: 'hsl(var(--destructive-text,var(--destructive))/0.08)', description: 'Fill of a destructive row under the pointer or the keyboard' },
+    'indicator-fg': { variable: '--rfr-dropdown-menu-indicator-fg', fallback: 'currentColor', description: 'Check and dot of a chosen row' },
   },
 }
 
@@ -81,9 +82,17 @@ export const menuRowRadiusClass =
 export const menuRowClass = `flex min-h-[var(--rfr-menu-item-height,2rem)] w-full select-none items-center gap-[var(--rfr-menu-item-gap,0.5rem)] px-[var(--rfr-menu-item-padding-x,0.5rem)] py-[var(--rfr-menu-item-padding-y,0.25rem)] text-[length:var(--rfr-menu-item-font-size,var(--font-size-sm,0.875rem))] leading-5 ${menuRowRadiusClass}`
 
 /** A row that keeps room at its end for a check, and the check. Rows that always hold one show it by their `aria-selected`. */
-export const menuCheckRowClass = `${menuRowClass} pr-[calc(var(--rfr-menu-item-padding-x,0.5rem)_+_var(--rfr-menu-icon-size,1rem)_+_var(--rfr-menu-item-gap,0.5rem))]`
+export const menuCheckRowClass = `${menuRowClass} pe-[calc(var(--rfr-menu-item-padding-x,0.5rem)_+_var(--rfr-menu-icon-size,1rem)_+_var(--rfr-menu-item-gap,0.5rem))]`
 export const menuCheckClass =
-  'absolute right-[var(--rfr-menu-item-padding-x,0.5rem)] top-1/2 -translate-y-1/2 [[aria-selected=false]>&]:hidden'
+  'absolute end-[var(--rfr-menu-item-padding-x,0.5rem)] top-1/2 -translate-y-1/2 [[aria-selected=false]>&]:hidden'
+
+/** Text that starts where it does in a row with an icon. */
+export const menuInsetClass =
+  'ps-[calc(var(--rfr-menu-item-padding-x,0.5rem)_+_var(--rfr-menu-icon-size,1rem)_+_var(--rfr-menu-item-gap,0.5rem))]'
+
+/** The check or the dot of a chosen row, in the place of its icon. */
+export const menuIndicatorClass =
+  'pointer-events-none absolute start-[var(--rfr-menu-item-padding-x,0.5rem)] flex size-[var(--rfr-menu-icon-size,1rem)] items-center justify-center [&>svg]:text-current'
 
 /** The filled row: always, under the pointer, with the focus, or with `data-highlighted`. */
 export const menuRowActiveClass =
@@ -121,7 +130,7 @@ export const menuContentVariants = cva({
  * are muted by a selector without weight, so a colour on the icon itself wins.
  */
 export const menuItemVariants = cva({
-  base: `relative cursor-default text-left outline-none ${menuRowClass} ${menuRowFocusClass} ${menuRowHighlightedClass} ${menuRingClass} ${menuRowDisabledClass} ${menuIconClass} [:where(&:not(:focus,[data-highlighted],[data-state=open],[data-variant=destructive])_svg)]:text-[color:var(--rfr-menu-icon-fg,hsl(var(--muted-foreground)))] ${menuMatchClass}`,
+  base: `relative cursor-default text-start outline-none ${menuRowClass} ${menuRowFocusClass} ${menuRowHighlightedClass} ${menuRingClass} ${menuRowDisabledClass} ${menuIconClass} [:where(&:not(:focus,[data-highlighted],[data-state=open],[data-variant=destructive])_svg)]:text-[color:var(--rfr-menu-icon-fg,hsl(var(--muted-foreground)))] ${menuMatchClass}`,
 })
 
 /** Tone of an item. `destructive` is for an action that cannot be undone. */
@@ -140,11 +149,20 @@ export const dropdownMenuItemVariants = cva({
       destructive:
         'text-[color:var(--rfr-dropdown-menu-destructive-fg,hsl(var(--destructive-text,var(--destructive))))] data-[variant=destructive]:focus:bg-[var(--rfr-dropdown-menu-destructive-bg-active,hsl(var(--destructive-text,var(--destructive))/0.08))] data-[variant=destructive]:focus:text-[color:var(--rfr-dropdown-menu-destructive-fg,hsl(var(--destructive-text,var(--destructive))))] data-[variant=destructive]:data-[highlighted]:bg-[var(--rfr-dropdown-menu-destructive-bg-active,hsl(var(--destructive-text,var(--destructive))/0.08))] data-[variant=destructive]:data-[highlighted]:text-[color:var(--rfr-dropdown-menu-destructive-fg,hsl(var(--destructive-text,var(--destructive))))]',
     },
+    /** Lines the text up with that of rows with an icon or a check. */
+    inset: {
+      true: menuInsetClass,
+      false: '',
+    },
   },
   defaultVariants: {
     variant: 'default',
+    inset: 'false',
   },
 })
+
+/** The check or the dot of a chosen row of a DropdownMenu. */
+export const dropdownMenuIndicatorClass = `${menuIndicatorClass} text-[color:var(--rfr-dropdown-menu-indicator-fg,currentColor)]`
 
 /** The heading of a group of rows. */
 export const menuLabelClass =
@@ -160,4 +178,4 @@ export const menuSeparatorClass =
 
 /** The keys that do the same as a row, at its end; in the row's own colour while it is active. */
 export const menuShortcutClass =
-  '[:is(:focus,[data-highlighted],[data-selected],[data-state=open])>&]:text-current ml-auto whitespace-nowrap pl-4 text-[length:var(--rfr-menu-shortcut-font-size,var(--font-size-xs,0.75rem))] text-[color:var(--rfr-menu-shortcut-fg,hsl(var(--muted-foreground)))]'
+  '[:is(:focus,[data-highlighted],[data-selected],[data-state=open])>&]:text-current ms-auto whitespace-nowrap ps-4 text-[length:var(--rfr-menu-shortcut-font-size,var(--font-size-xs,0.75rem))] text-[color:var(--rfr-menu-shortcut-fg,hsl(var(--muted-foreground)))]'

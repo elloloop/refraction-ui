@@ -67,6 +67,10 @@ drive('radio', 'moves its choice with the arrow keys', async ({ page, one, two }
   // From the first to the last.
   await page.keyboard.press('ArrowUp')
   await expect(radio(one, 'Express')).toBeChecked()
+  await page.keyboard.press('Home')
+  await expect(radio(one, 'Standard')).toBeChecked()
+  await page.keyboard.press('End')
+  await expect(radio(one, 'Express')).toBeFocused()
   await expect(radio(two, 'Express')).toBeChecked()
   await expect(one.getByRole('radio', { checked: true })).toHaveCount(1)
 })
@@ -176,6 +180,16 @@ drive('search-bar', 'shows no spinner while it only filters', async ({ one }) =>
   expect(shown).toEqual({ spinner: false, clear: true })
 }, { example: 'filter' })
 
+drive('search-bar', 'keeps its text on Escape while it can only be read', async ({ one }) => {
+  const left = await one.locator('input').evaluate((field: HTMLInputElement) => {
+    field.value = 'pay'
+    field.readOnly = true
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    return field.value
+  })
+  expect(left).toBe('pay')
+}, { example: 'filter' })
+
 drive('search-bar', 'offers what was searched for before while it is empty', async ({ page, one, two, heard }) => {
   const field = one.locator('input')
   await expect(one.getByRole('listbox')).toBeHidden()
@@ -206,7 +220,8 @@ drive('slot-picker', 'chooses a day and one of its times', async ({ page, one, t
   await one.getByRole('radio', { name: 'Wed' }).click()
   await expect(one.getByRole('radio', { name: '4:30 PM' })).toBeHidden()
   await expect(two.getByRole('radio', { name: '4:30 PM' })).toBeVisible()
-}, { events: ['rfr-slot-change'] })
+  expect((await heard()).at(-1)).toEqual(['rfr-slot-day-change', { dayId: 'wed' }])
+}, { events: ['rfr-slot-change', 'rfr-slot-day-change'] })
 
 drive('tabs', 'moves between its tabs with the arrow keys', async ({ page, one, two }) => {
   const tab = (name: string) => one.getByRole('tab', { name })
@@ -233,6 +248,13 @@ drive('pagination', 'goes to a page and keeps to its ends', async ({ one, two, h
   expect((await heard()).map(([, detail]) => detail)).toEqual([{ page: 3 }, { page: 1 }])
 }, { events: ['rfr-page-change'] })
 
+drive('pagination', 'keeps its numbers, arrows and names while it goes on', async ({ one }) => {
+  await one.getByRole('button', { name: 'Weiter' }).click()
+  await expect(one.locator('[aria-current=page]')).toHaveAccessibleName('Page 11')
+  await expect(one.getByRole('button')).toHaveText(['←Zurück', '1', '10', '11', '12', '20', 'Weiter→'])
+  await expect(one.getByText('·')).toHaveCount(2)
+}, { example: 'own' })
+
 drive('wizard', 'goes on, back and to its end', async ({ one, two, heard }) => {
   const current = (copy: typeof one) => copy.locator('[aria-current=step]')
   await expect(current(one)).toHaveText('2')
@@ -244,6 +266,28 @@ drive('wizard', 'goes on, back and to its end', async ({ one, two, heard }) => {
   await expect(current(two)).toHaveText('2')
   expect((await heard()).map(([name]) => name)).toEqual(['rfr-wizard-step', 'rfr-wizard-complete', 'rfr-wizard-step'])
 }, { events: ['rfr-wizard-step', 'rfr-wizard-complete'] })
+
+drive('wizard', 'opens a finished step and keeps the focus on it', async ({ page, one, two, heard }) => {
+  const step = (copy: typeof one, name: string) => copy.getByRole('button', { name })
+  await step(one, 'Account').click()
+  await expect(one.locator('[aria-current=step]')).toHaveText('Account')
+  await expect(step(one, 'Account')).toBeFocused()
+  await expect(step(one, 'Team')).toHaveCount(0)
+  await expect(step(one, 'Review')).toHaveCount(0)
+  await page.keyboard.press('Enter')
+  await one.getByRole('button', { name: 'Next' }).click()
+  await expect(one.locator('[aria-current=step]')).toHaveText('Team')
+  await step(one, 'Account').press('Enter')
+  await expect(two.locator('[aria-current=step]')).toHaveText('Review')
+  expect((await heard()).map(([, detail]) => detail)).toEqual([{ index: 0 }, { index: 1 }, { index: 0 }])
+}, { example: 'opens', events: ['rfr-wizard-step'] })
+
+drive('wizard', 'stays on its step while it works', async ({ one, heard }) => {
+  await one.getByRole('button', { name: 'Sending…' }).click({ force: true })
+  await expect(one.getByRole('button', { name: 'Back' })).toBeDisabled()
+  await expect(one.getByRole('button', { name: 'Account' })).toBeDisabled()
+  expect(await heard()).toEqual([])
+}, { example: 'busy', events: ['rfr-wizard-step', 'rfr-wizard-complete'] })
 
 drive('theme', 'keeps the chosen theme and shows it on both toggles', async ({ page, one, two }) => {
   const dark = (copy: typeof one) => copy.getByRole('radio', { name: 'Dark' })
@@ -323,3 +367,17 @@ drive('calendar', 'moves by month and by day and takes one day', async ({ page, 
   await page.keyboard.press('PageDown')
   await expect(day(/July 12, 2026/)).toBeFocused()
 }, { events: ['rfr-calendar-select'] })
+
+drive('payment', 'chooses a way to pay with the first and the last key', async ({ page, two }) => {
+  // The copies share one name, under which a page has one choice: that of the last.
+  const way = (name: string) => two.getByRole('radio', { name })
+  await expect(way('Bank transfer')).toBeChecked()
+  await way('Bank transfer').focus()
+  await page.keyboard.press('Home')
+  await expect(way('Card')).toBeChecked()
+  await expect(way('Card')).toBeFocused()
+  await page.keyboard.press('End')
+  await expect(way('Bank transfer')).toBeChecked()
+  await two.getByText('Ending in 4242').click()
+  await expect(way('Card')).toBeChecked()
+}, { example: 'methods' })

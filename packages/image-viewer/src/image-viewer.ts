@@ -309,12 +309,13 @@ const NAVIGATE_DIRECTIONS: Record<string, 1 | -1> = { ArrowLeft: -1, ArrowRight:
  * - Arrow keys **pan when zoomed** (by `panStep`), and ArrowLeft / ArrowRight
  *   **switch images when not zoomed** — at 1× there is nothing to pan, so the
  *   arrows do the next most useful thing. Up / Down do nothing at 1×.
+ *   Previous sits where a line of text starts, so with `rtl` ArrowRight goes to it.
  *
  * Returns `null` for keys the viewer does not handle.
  */
 export function getImageViewerKeyAction(
   key: string,
-  options: { zoomed: boolean; panStep?: number },
+  options: { zoomed: boolean; panStep?: number; rtl?: boolean },
 ): ImageViewerKeyAction | null {
   if (ZOOM_IN_KEYS.has(key)) return { type: 'zoom-in' }
   if (ZOOM_OUT_KEYS.has(key)) return { type: 'zoom-out' }
@@ -327,7 +328,9 @@ export function getImageViewerKeyAction(
     return { type: 'pan', dx: pan.x * step + 0, dy: pan.y * step + 0 }
   }
   const direction = NAVIGATE_DIRECTIONS[key]
-  return direction ? { type: 'navigate', direction } : null
+  if (!direction) return null
+  if (options.rtl) return { type: 'navigate', direction: direction === 1 ? -1 : 1 }
+  return { type: 'navigate', direction }
 }
 
 /** Clamp an index into `[0, count - 1]` (0 for an empty set). */

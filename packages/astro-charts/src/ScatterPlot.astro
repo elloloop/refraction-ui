@@ -3,9 +3,9 @@
  * ScatterPlot — standalone scatter plot chart.
  * Accepts pre-computed x/y arrays and renders circles with axes.
  */
-import { combineDimensions, formatChartValue, DEFAULT_SERIES_COLOR, type Margin } from '@refraction-ui/charts'
+import { combineDimensions, formatChartValue, type Margin } from '@refraction-ui/charts'
 import ChartSvg from './ChartSvg.astro'
-import { drawPart, type ChartPart } from './charts-svg.js'
+import { drawPart, type ChartPart, type MarkFill } from './charts-svg.js'
 
 interface Props extends astroHTML.JSX.HTMLAttributes {
   /** X values for each data point */
@@ -18,8 +18,11 @@ interface Props extends astroHTML.JSX.HTMLAttributes {
   height?: number
   /** Circle radius (default 4) */
   r?: number
-  /** Fill color (default: the theme's first chart color) */
-  fill?: string
+  /**
+   * Fill color, or a list with that of each point (default: the theme's first
+   * chart color, also for one the list has no color for)
+   */
+  fill?: MarkFill
   /** What each point stands for. It is said before its two values. */
   labels?: string[]
   /** Custom margin */
@@ -32,7 +35,7 @@ const {
   width = 600,
   height = 400,
   r = 4,
-  fill = DEFAULT_SERIES_COLOR,
+  fill,
   labels,
   margin,
   ...props

@@ -6,6 +6,7 @@ import {
   resolveIncomingCallCountdown,
   tickIncomingCallCountdown,
   defaultIncomingCallCountdownLabel,
+  formatIncomingCallCountdown,
   INCOMING_CALL_KIND_LABELS,
   incomingCallCardVariants,
   incomingCallCardAvatarRingVariants,
@@ -41,13 +42,17 @@ export interface IncomingCallCardProps
   extends Omit<React.HTMLAttributes<HTMLDivElement>, 'role' | 'title'> {
   /** The caller's name — the dialog's accessible name. */
   callerName: string
-  /** Caller's avatar image; initials from `callerName` are the fallback. */
+  /** The caller's picture; initials from `callerName` are the fallback. */
+  avatarUrl?: string
+  /** @deprecated Use `avatarUrl`. */
   avatarSrc?: string
   /** Audio or video call. Picks the kind label and the Accept icon. */
   kind?: IncomingCallKind
   /** Overrides the "Incoming audio/video call" description (e.g. for i18n). */
   kindLabel?: string
-  /** Optional context, e.g. the meeting, channel or team the call is from. */
+  /** Where the call is from, such as a meeting, a channel or a team. */
+  detail?: React.ReactNode
+  /** @deprecated Use `detail`. */
   context?: React.ReactNode
   /** Called when the user answers. */
   onAccept: () => void
@@ -68,8 +73,8 @@ export interface IncomingCallCardProps
    * omitted and `timeoutSeconds` is set, the card counts down on its own.
    */
   remaining?: number
-  /** Visible countdown text for the seconds left. */
-  countdownLabel?: (remainingSeconds: number) => string
+  /** The words for the time left, which it gets in seconds and as `m:ss`. */
+  countdownLabel?: (remainingSeconds: number, time: string) => string
   /** What Esc does: nothing, decline, or dismiss. */
   escapeBehavior?: IncomingCallEscapeBehavior
   /** Floating overlay, or the whole content of a small separate window. */
@@ -227,9 +232,11 @@ export const IncomingCallCard = React.forwardRef<HTMLDivElement, IncomingCallCar
     {
       callerName,
       avatarSrc,
+      avatarUrl = avatarSrc,
       kind = 'audio',
       kindLabel,
       context,
+      detail = context,
       onAccept,
       onDecline,
       onDismiss,
@@ -290,7 +297,7 @@ export const IncomingCallCard = React.forwardRef<HTMLDivElement, IncomingCallCar
         >
           {ringing && <span className={incomingCallCardRingPulseClass} data-slot="ring-pulse" />}
           <Avatar size={AVATAR_SIZE}>
-            {avatarSrc && <AvatarImage src={avatarSrc} alt="" />}
+            {avatarUrl && <AvatarImage src={avatarUrl} alt="" />}
             <AvatarFallback>{getInitials(callerName)}</AvatarFallback>
           </Avatar>
         </span>
@@ -305,14 +312,14 @@ export const IncomingCallCard = React.forwardRef<HTMLDivElement, IncomingCallCar
               <KindIcon kind={kind} />
               <span>{kindLabel ?? INCOMING_CALL_KIND_LABELS[kind]}</span>
             </span>
-            {context != null && <span className={incomingCallCardContextClass}>{context}</span>}
+            {detail != null && <span className={incomingCallCardContextClass}>{detail}</span>}
           </div>
         </div>
 
         {countdown && (
           <div className={incomingCallCardCountdownClass} data-slot="countdown">
             <span role="timer" className={incomingCallCardCountdownTextClass}>
-              {countdownLabel(countdown.remaining)}
+              {countdownLabel(countdown.remaining, formatIncomingCallCountdown(countdown.remaining))}
             </span>
             {countdown.fraction !== null && (
               <div className={incomingCallCardCountdownTrackClass} aria-hidden="true">

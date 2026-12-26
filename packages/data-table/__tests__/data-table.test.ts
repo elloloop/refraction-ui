@@ -327,6 +327,14 @@ describe('data table styles', () => {
     expect(bar).toContain('motion-safe:animate-pulse')
   })
 
+  it('lines the header up with the cells of each size', () => {
+    const header = headerVariants()
+    expect(header).toContain('px-[var(--rfr-data-table-padding-x,0.75rem)]')
+    expect(tableVariants({ size: 'sm' })).toContain('[--rfr-data-table-padding-x:var(--rfr-data-table-padding-x-sm,0.5rem)]')
+    expect(tableVariants({ size: 'lg' })).toContain('[--rfr-data-table-padding-x:var(--rfr-data-table-padding-x-lg,1rem)]')
+    expect(tableVariants()).not.toContain('[--rfr-data-table-padding-x:')
+  })
+
   it('reads every custom property it declares, with the fallback it declares', () => {
     const classes = [
       ...Object.values(exported).filter((value) => typeof value === 'string'),

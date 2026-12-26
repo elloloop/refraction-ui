@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+
 import '../internal/message_bubble.dart';
+import '../internal/typing_dots.dart';
 import '../internal/time_text.dart';
 import '../theme/hsl_color.dart';
 import '../theme/refraction_component_style.dart';
@@ -343,95 +345,36 @@ class _RefractionMessageBubble extends StatelessWidget {
   }
 }
 
-/// Three dots that swell one after the other; they stand still for a person who
-/// asked for less motion.
-class _DefaultTypingIndicator extends StatefulWidget {
+/// The bubble of an answer that somebody is writing.
+class _DefaultTypingIndicator extends StatelessWidget {
   final BubbleLook look;
   final RefractionConversationStyle? style;
 
   const _DefaultTypingIndicator({required this.look, required this.style});
 
   @override
-  State<_DefaultTypingIndicator> createState() =>
-      _DefaultTypingIndicatorState();
-}
-
-class _DefaultTypingIndicatorState extends State<_DefaultTypingIndicator>
-    with SingleTickerProviderStateMixin {
-  static final _swell = TweenSequence<double>([
-    TweenSequenceItem(tween: Tween(begin: 0.35, end: 1), weight: 1),
-    TweenSequenceItem(tween: Tween(begin: 1, end: 0.35), weight: 1),
-  ]);
-
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1200),
-  );
-
-  late final List<Animation<double>> _dots = [
-    for (var i = 0; i < 3; i++)
-      _controller.drive(
-        _swell.chain(CurveTween(curve: Interval(i * 0.15, i * 0.15 + 0.6))),
-      ),
-  ];
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _controller.stop();
-    } else if (!_controller.isAnimating) {
-      _controller.repeat();
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final look = widget.look;
-    final size = widget.style?.typingDotSize ?? 6;
-    final still = MediaQuery.disableAnimationsOf(context);
-    return Align(
-      alignment: AlignmentDirectional.centerStart,
-      child: Semantics(
-        label: 'Typing',
-        liveRegion: true,
-        child: Container(
-          padding: look.padding,
-          decoration: look.decoration,
-          child: SizedBox(
-            // As high as a line of text, so the answer takes the same place.
-            height:
-                MediaQuery.textScalerOf(
-                  context,
-                ).scale(look.textStyle.fontSize!) *
-                (look.textStyle.height ?? 1.5),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 4,
-              children: [
-                for (final dot in _dots)
-                  FadeTransition(
-                    opacity: still ? const AlwaysStoppedAnimation(1) : dot,
-                    child: Container(
-                      width: size,
-                      height: size,
-                      decoration: BoxDecoration(
-                        color: widget.style?.typingColor ?? look.quiet,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ),
-              ],
+  Widget build(BuildContext context) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: Semantics(
+      label: 'Typing',
+      liveRegion: true,
+      child: Container(
+        padding: look.padding,
+        decoration: look.decoration,
+        child: SizedBox(
+          // As high as a line of text, so the answer takes the same place.
+          height:
+              MediaQuery.textScalerOf(context).scale(look.textStyle.fontSize!) *
+              (look.textStyle.height ?? 1.5),
+          child: Center(
+            widthFactor: 1,
+            child: TypingDots(
+              color: style?.typingColor ?? look.quiet,
+              size: style?.typingDotSize ?? 6,
             ),
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
 }

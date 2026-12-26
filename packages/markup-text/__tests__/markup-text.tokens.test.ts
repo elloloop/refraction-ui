@@ -29,4 +29,8 @@ describe('markup text look', () => {
   it('tells a link from the text by more than its colour', () => {
     expect(markupTextLinkClass).toMatch(/(^| )underline( |$)/)
   })
+
+  it('draws a thicker line under a link that is pointed at', () => {
+    expect(markupTextLinkClass.split(' ')).toContain('hover:decoration-2')
+  })
 })

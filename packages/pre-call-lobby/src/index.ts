@@ -1,5 +1,6 @@
 export {
   createPreCallLobby,
+  getDevicePrompt,
   micLevelToBars,
   type MediaDeviceOption,
   type DeviceKind,

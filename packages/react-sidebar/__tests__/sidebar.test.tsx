@@ -17,6 +17,8 @@ describe('Sidebar (React)', () => {
   it('renders an aside element', () => {
     const html = renderToString(React.createElement(Sidebar))
     expect(html).toContain('<aside')
+    // By this name an app shell knows that the line beside it is drawn.
+    expect(html).toContain('data-slot="sidebar"')
   })
 
   it('applies sidebar ARIA props', () => {

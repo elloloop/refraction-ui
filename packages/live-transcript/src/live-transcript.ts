@@ -201,12 +201,14 @@ export interface LiveTranscriptAPI {
  * Build the framework-agnostic container props for a live transcript panel.
  *
  * Returns `role="log"` and `aria-live="polite"` so screen readers announce
- * new transcript entries without interrupting the user.
+ * new transcript entries without interrupting the user, and a name, because
+ * the panel takes the keyboard's focus. Spread your own `aria-label` after it.
  */
 export function createLiveTranscript(): LiveTranscriptAPI {
   const ariaProps: Record<string, string | number | boolean> = {
     role: 'log',
     'aria-live': 'polite',
+    'aria-label': 'Live transcript',
   }
 
   const dataAttributes: Record<string, string> = {

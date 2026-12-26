@@ -91,9 +91,10 @@ Widget videoChatBubbleUseCase(BuildContext context) {
 
 @widgetbook.UseCase(name: 'File card', type: RefractionChatBubble)
 Widget fileChatBubbleUseCase(BuildContext context) {
-  return const RefractionChatBubble(
+  return RefractionChatBubble(
     text: 'Spec attached — have a look?',
-    attachments: [
+    onAttachmentTap: (_) {},
+    attachments: const [
       RefractionChatAttachment(
         id: 'f1',
         name: 'message-renderers-spec.pdf',

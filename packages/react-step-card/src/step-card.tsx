@@ -40,7 +40,7 @@ import {
   CollapsibleTrigger,
   CollapsibleContent,
 } from '@refraction-ui/react-collapsible'
-import { cn } from '@refraction-ui/shared'
+import { cn, headingTag } from '@refraction-ui/shared'
 
 /** Visually hidden but read by assistive technology. */
 const SR_ONLY_CLASS = 'sr-only'
@@ -127,6 +127,8 @@ export interface StepCardProps
   icon?: React.ReactNode
   /** Step name; also names the card and leads the status announcement. */
   title: string
+  /** Level of the title as a heading, 1 to 6. Defaults to `3`. */
+  headingLevel?: number
   /** Why the app needs this step. */
   reason?: React.ReactNode
   /** Current status. Defaults to `'notDetermined'`. */
@@ -135,7 +137,7 @@ export interface StepCardProps
   statusLabel?: string
   /** Label of the single action button. No label, no button. */
   actionLabel?: string
-  /** Called when the action button is pressed. */
+  /** Called when the action button is pressed. Without it the button is disabled. */
   onAction?: () => void
   /** Numbered instructions (MarkupText strings). */
   instructions?: readonly string[]
@@ -240,6 +242,7 @@ export const StepCard = React.forwardRef<HTMLDivElement, StepCardProps>(function
   {
     icon,
     title,
+    headingLevel = 3,
     reason,
     status = DEFAULT_STEP_STATUS,
     statusLabel,
@@ -258,6 +261,7 @@ export const StepCard = React.forwardRef<HTMLDivElement, StepCardProps>(function
   ref,
 ) {
   const titleId = React.useId()
+  const Title = headingTag(headingLevel)
   const api = createStepCard({ status, expanded })
   const label = resolveStepStatusLabel(status, statusLabel)
   const announcement = useStatusAnnouncement(title, status, statusLabel, liveHint)
@@ -285,9 +289,9 @@ export const StepCard = React.forwardRef<HTMLDivElement, StepCardProps>(function
         )}
         <div className={stepCardHeadingClass}>
           <div className={stepCardTitleRowClass}>
-            <h3 id={titleId} className={stepCardTitleClass}>
+            <Title id={titleId} className={stepCardTitleClass}>
               {title}
-            </h3>
+            </Title>
             <StepStatusPill status={status} label={label} />
           </div>
           {reason != null && <p className={stepCardReasonClass}>{reason}</p>}
@@ -306,7 +310,7 @@ export const StepCard = React.forwardRef<HTMLDivElement, StepCardProps>(function
             <InstructionList title={instructionsTitle} steps={steps} inline={inline} />
           )}
           {hasAction && (
-            <Button type="button" onClick={onAction} data-slot="step-card-action">
+            <Button type="button" onClick={onAction} disabled={!onAction} data-slot="step-card-action">
               {actionLabel}
             </Button>
           )}

@@ -12,6 +12,7 @@ const messageRowProps = [
   { name: 'timestamp', type: 'string', description: 'Pre-formatted time ("10:42"). On continuation rows it appears on hover or focus.' },
   { name: 'body', type: 'React.ReactNode', description: 'Message content. Always selectable.' },
   { name: 'continuation', type: 'boolean', default: 'false', description: 'Same sender, close in time: hide the avatar and name, show the time on hover or focus.' },
+  { name: 'outgoing', type: 'boolean', default: 'false', description: "The reader's own message. The avatar and the text stand at the end of the line, and the toolbar at the start. The row then has `data-outgoing`, so that a brand can give it a fill of its own." },
   { name: 'quote', type: 'React.ReactNode', description: 'Reply preview above the body. Not part of the row label.' },
   { name: 'labels', type: 'React.ReactNode', description: 'Labels next to the name, e.g. "Forwarded · #releases" or a bot badge.' },
   { name: 'editedLabel', type: 'React.ReactNode', description: 'Edited marker after the body, e.g. "(edited)". Included in the row label.' },
@@ -24,8 +25,8 @@ const messageRowProps = [
   { name: 'moreActionsLabel', type: 'string', default: "'More actions'", description: 'Label (name and tooltip) of the overflow menu button.' },
   { name: 'moreActionsIcon', type: 'React.ReactNode', description: 'Icon for the overflow menu button. Defaults to a horizontal ellipsis.' },
   { name: 'onTap', type: '() => void', description: 'Plain click on the row — not on a control inside it, not after selecting text, not after a long-press. Also Enter while the row has focus (the row becomes focusable).' },
-  { name: 'onLongPress', type: '() => void', description: 'Press and hold with a finger or a pen, without moving. A drag past 10 px (a text selection) or a scroll cancels it. A held mouse button never fires it: a mouse has the toolbar and the context menu. Not fired on tombstones.' },
-  { name: 'longPressDelay', type: 'number', default: '500', description: 'Hold time in ms before `onLongPress` fires.' },
+  { name: 'onLongPress', type: '() => void', description: 'Press and hold with a finger or a pen, without moving. Without it that opens a menu with all the `actions`. A drag past 10 px (a text selection) or a scroll cancels it. A held mouse button never fires it: a mouse has the toolbar and the context menu. Not fired on tombstones.' },
+  { name: 'longPressDelay', type: 'number', default: '500', description: 'Hold time in ms before that.' },
   { name: 'onContextMenu', type: 'React.MouseEventHandler<HTMLDivElement>', description: 'The native `contextmenu` event (right-click, the Menu key, Shift+F10), for a context menu. Skipped right after a touch long-press so two menus never open.' },
   { name: 'highlighted', type: 'boolean', default: 'false', description: 'Jump target: an outlined highlight that fades out after a second. Static under reduced motion.' },
   { name: 'semanticLabel', type: 'string', description: 'Overrides the row\'s accessible name. By default it reads author, time, text and the edited marker.' },
@@ -49,6 +50,11 @@ const brandCode = `/* Once for the whole app, or on any element around some rows
   --rfr-message-row-avatar-radius: 0.5rem;
   --rfr-message-row-quote-border: hsl(var(--primary));
   --rfr-message-row-toolbar-radius: 999px;
+}
+
+/* The reader's own messages alone. */
+[data-message-row][data-outgoing] {
+  --rfr-message-row-bg: hsl(var(--primary-soft));
 }`
 
 const usageCode = `import { MessageRow, Avatar, AvatarFallback } from '@refraction-ui/react'
@@ -108,6 +114,15 @@ export default function MessageRowPage() {
         <MessageRowExamples section="basic" />
       </section>
 
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Your own messages</h2>
+        <p className="text-sm text-muted-foreground">
+          With <code className={code}>outgoing</code> a message stands at the other side, as in most
+          chats between two people. Leave it out where everyone stands in one column.
+        </p>
+        <MessageRowExamples section="outgoing" />
+      </section>
+
       <section className="space-y-3">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Installation</h2>
         <InstallCommand frameworkPackages={{ react: '@refraction-ui/react' }} />
@@ -161,8 +176,9 @@ export default function MessageRowPage() {
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Tap, long-press and context menu</h2>
         <p className="text-sm text-muted-foreground">
           Row-level gestures. Controls inside the row keep their own clicks, and a drag that
-          selects text is never a tap or a long-press. Only a finger or a pen long-presses, so a
-          sheet of actions opened from it never appears under a mouse.
+          selects text is never a tap or a long-press. A finger or a pen that is held opens a menu with
+          every action, or calls <code className={code}>onLongPress</code> for a sheet of your own.
+          Under a mouse neither appears.
         </p>
         <MessageRowExamples section="gestures" />
       </section>

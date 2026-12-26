@@ -27,7 +27,9 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
+    "@refraction-ui/chat-bubble": "workspace:*",
     "@refraction-ui/conversation": "workspace:*",
+    "@refraction-ui/react-chat-bubble": "workspace:*",
     "@refraction-ui/react-markdown-renderer": "workspace:*",
     "@refraction-ui/rich-editor": "workspace:*",
     "@refraction-ui/shared": "workspace:*",

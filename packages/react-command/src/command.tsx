@@ -1,6 +1,7 @@
 import * as React from 'react'
 import {
   createCommand,
+  isCommandFieldKey,
   commandVariants,
   commandInputRowClass,
   commandInputIconClass,
@@ -11,9 +12,10 @@ import {
   commandGroupVariants,
   commandHeadingClass,
   commandSeparatorClass,
+  commandShortcutClass,
   type CommandItemData,
 } from '@refraction-ui/command'
-import { cn, createKeyboardHandler, Keys, devWarn } from '@refraction-ui/shared'
+import { cn, createKeyboardHandler, createLiveRegion, Keys, devWarn, type LiveRegion } from '@refraction-ui/shared'
 
 // ---------------------------------------------------------------------------
 // Context
@@ -105,7 +107,9 @@ const defaultFilter = (value: string, search: string) =>
 // ---------------------------------------------------------------------------
 
 export interface CommandProps {
+  /** What a screen reader is told about the list. The palette is always drawn. */
   open?: boolean
+  /** Called with `false` on Escape. Without it Escape is for what the palette stands in, such as a dialog. */
   onOpenChange?: (open: boolean) => void
   /** Custom filter — receives an item value and the search, returns true to keep it. */
   filter?: (value: string, search: string) => boolean
@@ -214,20 +218,24 @@ export function Command({
   const handleKeyDown = (e: React.KeyboardEvent) => {
     const handler = createKeyboardHandler({
       [Keys.ArrowDown]: (ev) => {
+        if (isCommandFieldKey(ev)) return
         ev.preventDefault()
         move(1)
       },
       [Keys.ArrowUp]: (ev) => {
+        if (isCommandFieldKey(ev)) return
         ev.preventDefault()
         move(-1)
       },
       [Keys.Enter]: (ev) => {
+        if (isCommandFieldKey(ev)) return
         ev.preventDefault()
         if (highlighted && !highlighted.disabled) registered.get(highlighted.value)?.select()
       },
       [Keys.Escape]: (ev) => {
+        if (ev.isComposing || !onOpenChange) return
         ev.preventDefault()
-        onOpenChange?.(false)
+        onOpenChange(false)
       },
     })
     handler(e.nativeEvent)
@@ -293,7 +301,7 @@ function SearchIcon() {
 export interface CommandInputProps extends React.InputHTMLAttributes<HTMLInputElement> {}
 
 export const CommandInput = React.forwardRef<HTMLInputElement, CommandInputProps>(
-  function CommandInput({ className, onChange, ...props }, ref) {
+  function CommandInput({ className, placeholder = 'Type a command or search...', onChange, ...props }, ref) {
     const { search, onSearch, inputId, listId, activeDescendant } = useCommandContext()
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -314,6 +322,7 @@ export const CommandInput = React.forwardRef<HTMLInputElement, CommandInputProps
           aria-activedescendant={activeDescendant}
           autoComplete="off"
           spellCheck={false}
+          placeholder={placeholder}
           value={search}
           onChange={handleChange}
           className={cn(commandInputVariants(), className)}
@@ -353,18 +362,45 @@ export const CommandList = React.forwardRef<HTMLDivElement, CommandListProps>(
 // CommandEmpty
 // ---------------------------------------------------------------------------
 
+/**
+ * The line shown when nothing matches. A screen reader hears it once a search
+ * finds nothing; `aria-live="off"` keeps it silent where the page says so itself.
+ */
 export interface CommandEmptyProps extends React.HTMLAttributes<HTMLDivElement> {}
 
 export const CommandEmpty = React.forwardRef<HTMLDivElement, CommandEmptyProps>(
   function CommandEmpty({ className, children, ...props }, ref) {
-    const { filteredItems } = useCommandContext()
+    const { filteredItems, search } = useCommandContext()
+    const line = React.useRef<HTMLDivElement>(null)
+    const region = React.useRef<LiveRegion | null>(null)
+    React.useImperativeHandle(ref, () => line.current as HTMLDivElement)
 
-    if (filteredItems.length > 0) return null
+    // There before it has something to say, or a screen reader may miss it.
+    const silent = props['aria-live'] === 'off'
+    React.useEffect(() => {
+      if (silent) return
+      const own = createLiveRegion()
+      own.announce('')
+      region.current = own
+      return () => {
+        own.destroy()
+        region.current = null
+      }
+    }, [silent])
+
+    const isEmpty = filteredItems.length === 0
+    const foundNothing = isEmpty && search !== ''
+    React.useEffect(() => {
+      if (foundNothing) region.current?.announce(line.current?.textContent ?? '')
+      else region.current?.clear()
+    }, [foundNothing])
+
+    if (!isEmpty) return null
 
     return React.createElement(
       'div',
       {
-        ref,
+        ref: line,
         className: cn(commandEmptyClass, className),
         role: 'presentation',
         ...props,
@@ -482,5 +518,18 @@ export const CommandSeparator = React.forwardRef<HTMLDivElement, CommandSeparato
       className: cn(commandSeparatorClass, className),
       ...props,
     })
+  },
+)
+
+// ---------------------------------------------------------------------------
+// CommandShortcut
+// ---------------------------------------------------------------------------
+
+export interface CommandShortcutProps extends React.HTMLAttributes<HTMLSpanElement> {}
+
+/** The keys that do the same as a CommandItem, at the end of it. */
+export const CommandShortcut = React.forwardRef<HTMLSpanElement, CommandShortcutProps>(
+  function CommandShortcut({ className, ...props }, ref) {
+    return <span ref={ref} className={cn(commandShortcutClass, className)} {...props} />
   },
 )
